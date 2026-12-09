@@ -6,7 +6,13 @@ import re
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from typing import TYPE_CHECKING
+
 from harness.graph.file_texts import FileTexts
+
+if TYPE_CHECKING:
+    from harness.graph.change_log import NodeChange
+    from harness.graph.persistent_node import PersistentNode
 
 # The attributes of a cell that name a cell by its id: its own, the cell it sits in, and the ends of a link.
 _NAMING_ATTRIBUTES = ("id", "parent", "source", "target")
@@ -25,6 +31,15 @@ class DrawnCells:
     def __init__(self, texts: FileTexts, path: Path) -> None:
         self._texts = texts
         self._path = path
+
+    def node_renamed(self, node: "PersistentNode", change: "NodeChange") -> bool:
+        """Write change, a rename of node, on every cell that draws node: the one its kind's id names (``cell_id_of``),
+        with the cells inside it (``inner_cell_ids_of``), and each that draws it again (``redrawn_cell_ids_of``);
+        whether every one of them was written."""
+        old, new = (change.node_path, change.node_name), (node.graph_path, node.name)
+        inside = (node.inner_cell_ids_of(*old), node.inner_cell_ids_of(*new))
+        redrawn = zip(node.redrawn_cell_ids_of(*old), node.redrawn_cell_ids_of(*new))
+        return all([self.renamed(node.cell_id_of(*old), node.cell_id_of(*new), old[1], new[1], inside), *(self.renamed(was, now, old[1], new[1]) for was, now in redrawn)])
 
     def renamed(self, old_id: str, new_id: str, old_name: str, new_name: str, inside: tuple[str, str] | None = None) -> bool:
         """Write new_name where the label of the cell whose id is old_id first writes old_name as a whole word, the

@@ -14,6 +14,7 @@ from harness.agent_tools import agent_toolset
 from harness.annotations.name import Name
 from harness.graph.model_node import ModelChildren
 from harness.graph.graph import Graph, Node
+from harness.whiteboard.whiteboard import ElementId
 
 from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
@@ -333,6 +334,22 @@ class Screen(ServesStories):
     def redrawn_cell_ids_of(self, path: str, name: str) -> tuple[str, ...]:
         """The screen's card on the drawing's site map, `flow/` and its path."""
         return (f"flow/{path}",)
+
+    def board_keys_renamed(self, change: Any) -> tuple[dict[str, str], set[str]]:
+        """The keys of the screen and of everything under it on a board, and besides them the key of each transition the
+        graph joins it by, which a board hashes from the names of the screens it joins and its trigger."""
+        keys, own = super().board_keys_renamed(change)
+        node = self._graph_node
+        edges = self.persisted_on.edges
+        map_node = edges.direct_parent(node)
+        for transition in (child for child in (edges.direct_children(map_node) if map_node is not None else []) if child.type == "Transition"):
+            joined = [edge.child for kind in ("from", "to") for edge in edges.from_parent(kind, transition)]
+            if node not in joined:
+                continue
+            trigger = transition.get_fact("trigger", "") or transition.name
+            named = lambda name: [name if screen is node else screen.name for screen in joined]
+            keys[ElementId.key_of(*named(change.node_name), trigger)] = ElementId.key_of(*named(self.name), trigger)
+        return keys, own
 
     @property
     def drawn_path(self) -> str:

@@ -20,7 +20,9 @@ from harness.annotations.annotation import hosted_only
 from harness.graph.change_log import ChangeSource, NodeChange
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.model_node import ModelNode
+from harness.graph.drawn_board import DrawnBoard
 from harness.graph.drawn_cells import DrawnCells
+from harness.whiteboard.whiteboard import ElementId
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_names import NodeNames
@@ -78,8 +80,8 @@ def _written_in(node: Node, file: str) -> bool:
     """Whether node is written in file: the file it was read from, or another it is written in (``Node.places``)."""
     return node.source is not None and (node.source.file == file or any(place.file == file for place in node.places.values()))
 
-# The formats that draw a node as a cell, each with the cells that rename it in place.
-DRAWN_FORMATS = {"drawio": DrawnCells}
+# The formats that draw a node, each with the drawing that renames it in place: a draw.io file's cells, a board's elements.
+DRAWN_FORMATS = {"drawio": DrawnCells, "whiteboard": DrawnBoard}
 
 
 class PersistentNodeNotFound(LookupError):
@@ -279,13 +281,7 @@ class PersistentNode(ModelNode):
             return False
         if format in DRAWN_FORMATS:
             drawing = self._drawing_in(format)
-            cells = DRAWN_FORMATS[format](self.persisted_on.file_texts, drawing) if drawing is not None else None
-            if cells is None:
-                return False
-            old, new = (change.node_path, change.node_name), (self._graph_node.path, self.name)
-            inside = (self.inner_cell_ids_of(*old), self.inner_cell_ids_of(*new))
-            redrawn = zip(self.redrawn_cell_ids_of(*old), self.redrawn_cell_ids_of(*new))
-            return all([cells.renamed(self.cell_id_of(*old), self.cell_id_of(*new), old[1], new[1], inside), *(cells.renamed(was, now, old[1], new[1]) for was, now in redrawn)])
+            return drawing is not None and DRAWN_FORMATS[format](self.persisted_on.file_texts, drawing).node_renamed(self, change)
         if Format(format).is_code:
             return self._code_renamed(format, change)
         return self._place_renamed(format, change)
@@ -374,6 +370,45 @@ class PersistentNode(ModelNode):
         """How the ids a render gives the cells drawn inside this node's cell start: its own id and a `/`, as the story
         map's render spells them; a practice whose render spells them otherwise says how."""
         return f"{self.cell_id_of(path, name)}/"
+
+    @property
+    def graph_path(self) -> str:
+        """Its path on the knowledge graph as it is now."""
+        return self._graph_node.path
+
+    def board_keys_renamed(self, change: NodeChange) -> tuple[dict[str, str], set[str]]:
+        """The keys a board's elements of this node and of every node under it are hashed from, before change, a rename,
+        and after it (``ElementId.key_of``), each from the names of the nodes above it and its own as its kind keys them
+        (``board_names``); and the node's own keys before it."""
+        node = self._graph_node
+        above = []
+        parent = self.persisted_on.edges.direct_parent(node)
+        while parent is not None and parent.type != "Practice":
+            above.insert(0, (parent.type, parent.name))
+            parent = self.persisted_on.edges.direct_parent(parent)
+        keys: dict[str, str] = {}
+        own: set[str] = set()
+        for below in self._chains_below(node):
+            before = self.board_names([*above, (node.type, change.node_name), *below])
+            after = self.board_names([*above, (node.type, self.name), *below])
+            if before is not None and after is not None:
+                keys[ElementId.key_of(*before)] = ElementId.key_of(*after)
+                own |= {ElementId.key_of(*before)} if not below else set()
+        return keys, own
+
+    def _chains_below(self, node: Node) -> list[list[tuple[str, str]]]:
+        """The type and name of each node from just under node down to each node under it, node's own chain empty."""
+        chains, pending = [], [(node, [])]
+        while pending:
+            each, chain = pending.pop()
+            chains.append(chain)
+            pending.extend((child, [*chain, (child.type, child.name)]) for child in self.persisted_on.edges.direct_children(each))
+        return chains
+
+    def board_names(self, chain: list[tuple[str, str]]) -> tuple[str, ...] | None:
+        """The names a board keys the node at the end of chain by, the type and name of each node from the root down to
+        it: their names, as a practice's board keys them unless it keys them otherwise; none for a node no board keys."""
+        return tuple(name for _type, name in chain)
 
     def redrawn_cell_ids_of(self, path: str, name: str) -> tuple[str, ...]:
         """The ids of the cells that draw this node at path called name again, on another page of the drawing, such as

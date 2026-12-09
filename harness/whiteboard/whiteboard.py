@@ -62,7 +62,12 @@ class ElementId(str):
     def of(cls, role: str, *names: str, length: int, parts: tuple[str, ...] = ()) -> ElementId:
         """The id of the node names name, in order from the map's root, as role, then parts, then the first length hex
         digits of the hash of those names: the one hash every practice keys its elements with."""
-        return cls(role, *parts, hashlib.sha1("/".join(names).encode("utf-8")).hexdigest()[:length])
+        return cls(role, *parts, cls.key_of(*names)[:length])
+
+    @staticmethod
+    def key_of(*names: str) -> str:
+        """The whole hash names, in order from the map's root, key an element by, of which an id keeps the first digits."""
+        return hashlib.sha1("/".join(names).encode("utf-8")).hexdigest()
 
     @classmethod
     def read(cls, written: str) -> ElementId:
@@ -85,6 +90,19 @@ class ElementId(str):
         """The id's last part, the key a drawn node's names hash to; the role for an id of one part."""
         return self.rsplit(self.SEPARATOR, 1)[-1]
 
+
+
+def _name_line_renamed(text: str, old_name: str, new_name: str) -> str:
+    """text with each line that writes old_name and nothing else but markdown's emphasis marks around it written with
+    new_name; a line that writes it among other words, such as a story's name holding a screen's, as it was."""
+    lines = text.split("\n")
+    renamed = [line.replace(old_name, new_name) if line.strip().strip("*_#").strip() == old_name else line for line in lines]
+    return "\n".join(renamed)
+
+
+def _whole_key(element_id: str) -> str:
+    """The key an element's id ends with, without the mark and number of a piece of it (``<id>~2``)."""
+    return ElementId.read(element_id).key.split(PIECE_MARK, 1)[0]
 
 @dataclass(frozen=True)
 class Box:
@@ -607,6 +625,42 @@ class Whiteboard:
         if parts:
             board["document_parts"] = [parts[number] for number in sorted(parts)]
         return cls.from_text(json.dumps(board, ensure_ascii=False))
+
+    def rekeyed(self, keys: Dict[str, str], own: Collection[str], old_name: str, new_name: str) -> bool:
+        """Give each element keyed by one of keys, the hash of a node's names before an edit to the hash of its names
+        after (``ElementId.of``), the key of its new names at the same length, its role and parts as they were, and the
+        arrows that join it and the versions the same, each in its place in the board's order; write new_name where an element keyed by one of own,
+        the node's own hashes, writes old_name on a line of its own, such as a card's name under its actor. Whether any
+        element was keyed by one of keys."""
+        renamed = {element.id: self._rekeyed_id(element.id, keys) for element in self.elements}
+        renamed = {was: now for was, now in renamed.items() if now is not None}
+        if not renamed:
+            return False
+        own_ids = {now for was, now in renamed.items() if any(full.startswith(_whole_key(was)) for full in own)}
+        elements = {}
+        for element in self.elements:
+            moved = replace(element, id=renamed.get(element.id, element.id))
+            for end in ("from_id", "to_id"):
+                if getattr(moved, end, None) in renamed:
+                    moved = replace(moved, **{end: renamed[getattr(moved, end)]})
+            if moved.id in own_ids and isinstance(getattr(moved, "text", None), str):
+                moved = replace(moved, text=_name_line_renamed(moved.text, old_name, new_name))
+            elements[moved.id] = moved
+        self._elements = elements
+        self._versions = {renamed.get(key, key): version for key, version in self._versions.items()}
+        return True
+
+    def _rekeyed_id(self, element_id: ElementId, keys: Dict[str, str]) -> Optional[ElementId]:
+        """element_id with its key, the first part of its last part before a piece's mark, the key of keys it starts at
+        rekeyed; none for an id keyed by none of them."""
+        key = _whole_key(element_id)
+        if not element_id.parts or not key:
+            return None
+        old = next((full for full in keys if full.startswith(key)), None)
+        if old is None:
+            return None
+        piece = element_id.key[len(key):]
+        return ElementId(element_id.role, *element_id.parts[:-1], keys[old][: len(key)] + piece)
 
     def keep_places(self, previous: Optional["Whiteboard"]) -> "Whiteboard":
         """This board with every element previous also held put back where it was on previous, so a place a person

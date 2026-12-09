@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import json
+import logging
+import sys
+from pathlib import Path
+
+from expects import be_empty, equal, expect
+
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.installation.data_class import data_of
+from harness.installation.repository_toolsets import RepositoryToolsets
+
+RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
+
+import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering  # noqa: E402
+from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
+from harness.markdown.format import Format  # noqa: E402
+from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
+from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from story_test import and_, given, scenario, story, then, when  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+
+# Epic: Map Work Into Knowledge Graph
+# Sub-epic: Write Edits To Active Formats
+# Map: ../../../../.context/story-map.md
+# Scenarios: write_node_edit_to_whiteboard_story.test.md#story-write-node-edit-to-whiteboard
+
+SESSION = "write-whiteboard"
+SESSION_FILE = f".sessions/{SESSION}/session.json"
+TOOLSETS = (
+    "space.session.sessions:Sessions",
+    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.graph.graph:Graph",
+    "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
+    "cdd_guidance.practices.ux.model.nodes:Screen",
+)
+UX_MAP_BOARD = "ux/ux.whiteboard"
+CLASS_MODEL_BOARD = "harness/graph/.context/change-log-persistence-model.whiteboard"
+
+
+class BoardProject:
+    """A throwaway project holding one practice's file and the board its whiteboard format renders of it, whose node
+    tools run on a cdd server's toolsets as an agent's chat calls them, with the whiteboard chosen for the fidelity that
+    writes both, beside the file's own format when a person picks it."""
+
+    def __init__(self, file: str, text: str, board: str, drawn: str, practice: str, fidelity: str) -> None:
+        self.root = ThrowawayProject().root
+        (self.root / ".git").mkdir()
+        session = self.root / ".sessions" / SESSION
+        session.mkdir(parents=True)
+        (session / "session.json").write_text(json.dumps({"name": SESSION}), encoding="utf-8")
+        self.board, self.drawn = board, drawn
+        for path, written in ((file, text), (board, drawn)):
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(written, encoding="utf-8")
+        self.server = ProjectToolsets(project=self.root)
+        self.server.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
+        self.server.invoke("sessions.switch", {"name": SESSION, "create": True})
+        own = Format.from_extension(Path(file).suffix)
+        for chosen in ((own.name, "whiteboard") if own.is_offered else ("whiteboard",)):
+            self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": chosen, "is_chosen": True})
+
+    def call_from_chat(self, tool: str, **arguments: str) -> dict:
+        """tool called as an agent in a chat calls it, as the cdd server answers a chat's call."""
+        answered = self.server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True)))
+        return json.loads(json.dumps(answered, default=data_of))
+
+    @property
+    def written(self) -> dict:
+        return json.loads((self.root / self.board).read_text(encoding="utf-8"))
+
+    def passed(self) -> int:
+        return ToolCall({}, self.root).session.graph.changes.position_of("whiteboard")
+
+    @property
+    def last_change(self) -> int:
+        return ToolCall({}, self.root).session.graph.changes.last_position
+
+
+class FailuresTold(logging.Handler):
+    """What the server's log is told of each write a format failed, which a graph whose session has no live chat tells
+    there instead of the chat."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.told: list[str] = []
+        logging.getLogger("harness.graph.write_failures").addHandler(self)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.told.append(record.getMessage())
+
+
+def board_of(practice: type, model: object) -> dict:
+    """model as the practice's whiteboard format renders it, read as the board file's JSON."""
+    return json.loads(practice().formats.adapter_class("whiteboard")().render(model))
+
+
+def ux_map_with_screen_renamed(old: str, new: str) -> object:
+    """The ordering UX map, its screen called old called new, as the model a fresh render of the renamed map draws."""
+    ux_map = Ux().formats.adapter_class("json")().parse(UX_MAP_TEXT)
+    next(screen for screen in ux_map.screens if screen.name == old).name = new
+    return ux_map
+
+
+# Story: Write Node Edit To Whiteboard
+# Actor: Agent
+with story("Write Node Edit To Whiteboard"):
+    with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | UX | screen Story Map | .context/information-architecture.whiteboard"):
+        with given("the whiteboard format is active for the UX practice"):
+            drawn = Ux().formats.adapter_class("whiteboard")().render(Ux().formats.adapter_class("json")().parse(UX_MAP_TEXT))
+            self.project = BoardProject(UX_MAP, UX_MAP_TEXT, UX_MAP_BOARD, drawn, "ux", "ia")
+        with and_("ux/ux.whiteboard holds the screen Catalog on its own lines"):
+            pass
+        with when("the Agent renames the screen Catalog through its node tool"):
+            # Agent -> screen.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            #   -> DrawnBoard.node_renamed -> Screen.board_keys_renamed (the screen, everything under it, its transitions)
+            #   -> Whiteboard.rekeyed -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
+        with then("ux/ux.whiteboard holds the new name on the screen's own lines"):
+            renamed = board_of(Ux, ux_map_with_screen_renamed("Catalog", "Story Map"))
+            screen = next(key for key, element in renamed["elements"].items() if key.startswith("screen.") and element.get("text") == "Story Map")
+            expect(self.project.written["elements"][screen]["text"]).to(equal("Story Map"))
+        with and_("every other line of ux/ux.whiteboard is as it was"):
+            # Every element of the screen, of what it holds and of the transitions joining it is at the key a fresh
+            # render of the renamed map gives it, in the board's order, and holds what that render writes.
+            renamed = board_of(Ux, ux_map_with_screen_renamed("Catalog", "Story Map"))
+            expect((self.project.written["elements"], self.project.written["order"])).to(equal((renamed["elements"], renamed["order"])))
+        with and_("the whiteboard format has passed the rename in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("A practice that cannot write whiteboard yet fails loudly and keeps the change"):
+        with given("the whiteboard format is active for a practice whose nodes cannot yet write their whiteboard lines"):
+            # Clean Engineering: its board keys a class's card by the card's draw.io cell id, not by the names of its
+            # path, so no key a rename works out from the path names a card.
+            formats = CleanEngineering().formats
+            drawn = formats.adapter_class("whiteboard")().render(formats.adapter_class("markdown")().parse(CLASS_MODEL_TEXT))
+            self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
+            self.failures = FailuresTold()
+        with when("the Agent renames one of its nodes"):
+            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            #   -> DrawnBoard.node_renamed -> Whiteboard.rekeyed -> False -> WriteFailuresTold.failed(FailedWrite)
+            self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal")
+        with then("the chat is sent a Failed Write naming the rename, the whiteboard format and the file"):
+            expect([told for told in self.failures.told if told.startswith(f"whiteboard could not write change 1 (rename on change-log) to {CLASS_MODEL}")]).not_to(be_empty)
+        with and_("the Change Log keeps the rename until the whiteboard format passes it"):
+            expect((self.project.passed(), self.project.last_change)).to(equal((0, 1)))
+            logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)

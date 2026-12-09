@@ -122,6 +122,43 @@ with description("a whiteboard") as self:
         with it("should refuse it as an unreadable board"):
             expect(lambda: Whiteboard.from_text("<mxfile/>")).to(raise_error(UnreadableBoard))
 
+    with context("whose node and the node under it are renamed"):
+        with before.each:
+            self.old, self.new = ElementId.key_of("epic:Sell", "story:Add Book"), ElementId.key_of("epic:Sell", "story:Add Title")
+            self.under_old, self.under_new = ElementId.key_of("epic:Sell", "story:Add Book", "scenario:One"), ElementId.key_of("epic:Sell", "story:Add Title", "scenario:One")
+            board = Whiteboard("Map")
+            board.draw(CardNode(f"story.user.{self.old[:10]}", (20, 40, 60, 50), "*Customer*\nAdd Book"))
+            board.draw(CardNode(f"scenario.{self.under_old[:10]}", (20, 120, 60, 50), "Add Book twice"))
+            board.draw(CardNode("story.user.ffffffffff", (100, 40, 60, 50), "Add Book Note"))
+            board.add(Arrow("arrow.ab", from_id=f"story.user.{self.old[:10]}", to_id="story.user.ffffffffff", label="then"))
+            self.board = read_at(board, {f"story.user.{self.old[:10]}": 3, "meta": 1})
+            self.written = self.board.rekeyed({self.old: self.new, self.under_old: self.under_new}, {self.old}, "Add Book", "Add Title")
+
+        with it("should key the node's element at the new names' key, of the same length, its role and parts as they were"):
+            expect(self.board.order[0]).to(equal(f"story.user.{self.new[:10]}"))
+
+        with it("should key the element of the node under it at its new names' key"):
+            expect(self.board.order[1]).to(equal(f"scenario.{self.under_new[:10]}"))
+
+        with it("should write the new name on the node's own line of its element, the line above as it was"):
+            expect(self.board.element(f"story.user.{self.new[:10]}").text).to(equal("*Customer*\nAdd Title"))
+
+        with it("should leave the words of the element under it, which write the old name among others, as they were"):
+            expect(self.board.element(f"scenario.{self.under_new[:10]}").text).to(equal("Add Book twice"))
+
+        with it("should join the arrow to the node's new key"):
+            expect(self.board.element("arrow.ab").from_id).to(equal(f"story.user.{self.new[:10]}"))
+
+        with it("should keep the version the node's element was read at under its new key"):
+            expect(json.loads(self.board.save())["versions"]).to(equal({f"story.user.{self.new[:10]}": 3, "meta": 1}))
+
+        with it("should leave an element no key names as it was, and say it rekeyed some"):
+            expect((self.board.element("story.user.ffffffffff").text, self.written)).to(equal(("Add Book Note", True)))
+
+    with context("whose rename keys none of its elements"):
+        with it("should say it rekeyed none"):
+            expect(board_of_two_cards().rekeyed({ElementId.key_of("story:Other"): ElementId.key_of("story:New")}, set(), "Other", "New")).to(equal(False))
+
     with context("with a previous board on which a person moved a shape"):
         with before.each:
             previous = board_of_two_cards(first_box=(500, 300, 60, 50))
