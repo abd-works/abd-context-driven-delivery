@@ -29,6 +29,7 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
+from cdd_guidance.practices.stories.model.drawn_taken_out import DrawnTakenOut
 from cdd_guidance.practices.stories.model.story_map_files import story_path_in
 from cdd_guidance.practices.stories.model.term_links import term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
@@ -376,8 +377,16 @@ class StoryNode(PersistentNode, ABC):
         story_map = self.story_map
         followed = story_map.opened.links_followed()
         self._blocks_before = self._code_blocks_of([self])
+        self._board_keys_before = self._board_keys_held()
         self.leave()
         return followed.saved_with(lambda: story_map.opened.save_removed(self))
+
+    def _board_keys_held(self) -> frozenset[str]:
+        """The keys a board draws this node and every node under it by, as the map holds it now; none for a node no
+        board draws, such as a scenario, a step or an increment."""
+        if self.semantic_type() not in _DRAWN_KINDS:
+            return frozenset()
+        return frozenset(self.board_keys_renamed(self.change("remove", {}))[0])
 
     def leave(self) -> None:
         """Take this node, and everything under it, off its story map, without saving it."""
@@ -413,13 +422,16 @@ class StoryNode(PersistentNode, ABC):
         """Write change in the drawing of its story map in format, which draws its epics and stories and leaves out
         their descriptions, and in the drawing of its thin slice when there is one: a rename renames the node's cell
         in place (*PersistentNode*), and any other edit draws the map again over the drawing, keeping what only the
-        drawing held (``OpenedStoryMap.drawn_again``); a file the session keeps no drawing of, such as a scenarios file,
+        drawing held (``OpenedStoryMap.drawn_again``) but for the cells of a node removed (*DrawnTakenOut*); a file the session keeps no drawing of, such as a scenarios file,
         draws only its thin slice. Whether it could."""
         if change.operation == "edit_description":
             return True
         opened = self.story_map.opened
         if not opened.draws_in(format):
             opened.slice_drawn_again(format)
+            return True
+        if change.operation == "remove":
+            opened.drawn_again(format, DrawnTakenOut(change.node_path, self.__dict__.get("_board_keys_before", frozenset())))
             return True
         if change.operation != "rename":
             opened.drawn_again(format)

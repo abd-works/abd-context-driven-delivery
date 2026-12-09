@@ -138,6 +138,22 @@ with story("Write Node Edit To Drawio"):
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
+    with scenario("A story removed is taken off the drawing"):
+        with given("the drawio format is active for the Stories practice"):
+            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, STORY_MAP_TEXT), "stories", "story_map")
+        with and_(".context/story-map.drawio holds the story Remove Book on its own lines"):
+            expect(cell_of(self.project.written, "sell-books/fill-cart/remove-book")).not_to(be_empty)
+        with when("the Agent removes the story Remove Book through its node tool"):
+            # Agent -> story.remove -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> StoryNode.drawn_in -> OpenedStoryMap.drawn_again(format, DrawnTakenOut) -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("story.remove", file=STORY_MAP, read_path="sell-books/fill-cart/remove-book")
+        with then(".context/story-map.drawio no longer draws the story Remove Book"):
+            expect(cell_of(self.project.written, "sell-books/fill-cart/remove-book")).to(be_empty)
+        with and_("it still draws the story Add Book"):
+            expect(cell_of(self.project.written, "sell-books/fill-cart/add-book")).not_to(be_empty)
+        with and_("the drawio format has passed the removal in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
     with scenario("Each practice writes its node's edit on the node's own lines in its drawio file | Clean Engineering | class ChangeLog | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is active for the Clean Engineering practice"):
             self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")

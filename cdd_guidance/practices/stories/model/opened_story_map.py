@@ -22,6 +22,7 @@ from harness.markdown.format import Format
 from harness.whiteboard import Whiteboard
 
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
+from cdd_guidance.practices.stories.model.drawn_taken_out import DrawnTakenOut
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
@@ -627,27 +628,28 @@ class OpenedStoryMap:
         parent's path."""
         return self._path_under(part.parent.read_path if part.parent is not None else "", part)
 
-    def drawn_again(self, format: str) -> None:
+    def drawn_again(self, format: str, taken_out: DrawnTakenOut | None = None) -> None:
         """Draw the map last shown again in format, a drawing, over the drawing the session keeps beside the file
-        (``_drawing_in``), through the practice's formats, keeping what only the drawing held, and the thin slice's
-        drawing in format beside it when there is one, as its increments' lanes; each written through the text the
-        graph keeps of it, so a drawing changed by hand is refused (*FileChangedOutside*)."""
-        self._drawn_over(self._drawing_in(format), Format(format), self._story_map)
-        self.slice_drawn_again(format)
+        (``_drawing_in``), through the practice's formats, keeping what only the drawing held but for the cells of a
+        node removed (taken_out), and the thin slice's drawing in format beside it when there is one, as its
+        increments' lanes; each written through the text the graph keeps of it, so a drawing changed by hand is refused
+        (*FileChangedOutside*)."""
+        self._drawn_over(self._drawing_in(format), Format(format), self._story_map, taken_out)
+        self.slice_drawn_again(format, taken_out)
 
     def draws_in(self, format: str) -> bool:
         """Whether the session keeps a drawing of the file in format beside it."""
         return long_path(self._drawing_in(format)).is_file()
 
-    def slice_drawn_again(self, format: str) -> None:
+    def slice_drawn_again(self, format: str, taken_out: DrawnTakenOut | None = None) -> None:
         """Draw the increments of the map last shown again in format, a drawing, over the thin slice's drawing beside
-        the file, when there is one."""
+        the file, when there is one, without the cells of a node removed (taken_out)."""
         # The Stories formats import the story map's module, which imports this one.
         from cdd_guidance.practices.stories.stories_formats import ThinSlicedMap
 
         drawing = self._slice_drawing(format)
         if drawing is not None:
-            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._story_map))
+            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._story_map), taken_out)
 
     def slice_renamed(self, part: StoryNode, change: NodeChange, format: str) -> None:
         """Rekey the lane cards of part, renamed by change, and of every story under it on the thin slice's board in
@@ -663,9 +665,10 @@ class OpenedStoryMap:
         drawing = path.with_suffix(Format(format).extension) if path is not None else None
         return drawing if drawing is not None and long_path(drawing).is_file() else None
 
-    def _drawn_over(self, drawing: Path, format: Format, drawn: object) -> None:
+    def _drawn_over(self, drawing: Path, format: Format, drawn: object, taken_out: DrawnTakenOut | None = None) -> None:
         texts = self._session.graph.file_texts
-        before = "".join(texts.of(drawing))
+        held = "".join(texts.of(drawing))
+        before = taken_out.from_drawing(format, held) if taken_out is not None else held
         # Handed as the model the graph drew, which a thin slice must be to be drawn as its increments' lanes.
         rendered = self._stories.formats.render(RenderRequest(format, previous=before, drawn=drawn))
         kept = KeptDocument(format, rendered.layout_kept, drawing, rewritten=rendered.rewritten).onto(before, str(rendered.content)).text

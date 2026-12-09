@@ -160,6 +160,22 @@ with story("Write Node Edit To Whiteboard"):
         with and_("the whiteboard format has passed the rename in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 
+    with scenario("A story removed is taken off the board"):
+        with given("the whiteboard format is active for the Stories practice"):
+            drawn = Stories().formats.adapter_class("whiteboard")().render(story_map_read(STORY_MAP_TEXT))
+            self.project = BoardProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_BOARD, drawn, "stories", "story_map")
+        with and_(".context/story-map.whiteboard holds the story Remove Book on its own lines"):
+            expect(any(element.get("text", "").endswith("Remove Book") for element in self.project.written["elements"].values())).to(equal(True))
+        with when("the Agent removes the story Remove Book through its node tool"):
+            # Agent -> story.remove (StoryNode.board_keys_renamed before it leaves the map) -> PersistentNode.write_in
+            #   -> StoryNode.drawn_in -> OpenedStoryMap.drawn_again(format, DrawnTakenOut) -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("story.remove", file=STORY_MAP, read_path="sell-books/fill-cart/remove-book")
+        with then(".context/story-map.whiteboard draws what the map now holds, without the story Remove Book"):
+            removed = board_of(Stories, story_map_read(self.project.file_text(STORY_MAP)))
+            expect(sorted(self.project.written["elements"])).to(equal(sorted(removed["elements"])))
+        with and_("the whiteboard format has passed the removal in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
     with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | UX | screen Story Map | .context/information-architecture.whiteboard"):
         with given("the whiteboard format is active for the UX practice"):
             drawn = Ux().formats.adapter_class("whiteboard")().render(ux_map_read(UX_MAP_TEXT))
