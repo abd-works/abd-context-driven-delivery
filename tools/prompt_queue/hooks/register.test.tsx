@@ -76,7 +76,7 @@ function promptQueueTools(prompts: Prompt[]) {
   const flushes: string[] = []
   // Whether the person switched the queue on for the chat; most tests work a queue that is on. These tests read the
   // single queue, so sub-agent mode is off; a test of sub-agent mode switches it on, and one of the default unsets it.
-  const switched: { isOn: boolean; isSubAgentMode?: boolean } = { isOn: true, isSubAgentMode: false }
+  const switched: { isOn: boolean; isSubAgentMode?: boolean; isMessageNoteDue?: boolean } = { isOn: true, isSubAgentMode: false }
   // The cards each send_to_chat sent, with the chat it sent them to, as the cdd server hands them to that chat's mailbox.
   const sends: { prompts: string[]; to_chat: string }[] = []
   // Each robot's theme, by its name, as bot.new and bot.set_theme keep it.
@@ -91,6 +91,8 @@ function promptQueueTools(prompts: Prompt[]) {
     chat: CHAT,
     prompts: shown().prompts.map(prompt => (prompt.is_done ? { id: prompt.id, text: prompt.text, is_done: true, robot: prompt.robot ?? '' } : answered(prompt))),
     is_on: switched.isOn,
+    // As Queue.is_message_note_due answers it: the queue is on and holds a card, unless a test has the server say otherwise.
+    is_message_note_due: switched.isMessageNoteDue ?? (switched.isOn && prompts.length > 0),
     ...(switched.isSubAgentMode === undefined ? {} : { is_sub_agent_mode: switched.isSubAgentMode }),
     themes: { ...themes },
     done_left_out: shown().leftOut,
@@ -356,7 +358,12 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     stored.queue = { value: server.call('queue.show_whole', {}), version: stored.queue!.version + 1 }
   }
 
-  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
+  /** The cdd server answers that no message note is due, whatever the queue holds. */
+  const answerNoNoteDue = () => {
+    server.switched.isMessageNoteDue = false
+  }
+
+  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, answerNoNoteDue, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -2235,6 +2242,13 @@ test('a message carries no note while the queue holds no card', async ($, on) =>
 
 test('a message carries no note from the queue the mod last read when the cdd server cannot answer for it now', async ($, on) => {
   const { carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis', seeded => seeded.refuse('queue.show_whole'))
+
+  expect(carried.join()).not.toContain('on no card')
+})
+
+// Card 2ad151d9599f: whether a note is due is the queue's own answer (Queue.is_message_note_due); the band decides nothing.
+test('a message carries no note when the cdd server answers that none is due, though the queue is on and holds cards', async ($, on) => {
+  const { carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis', seeded => seeded.answerNoNoteDue())
 
   expect(carried.join()).not.toContain('on no card')
 })

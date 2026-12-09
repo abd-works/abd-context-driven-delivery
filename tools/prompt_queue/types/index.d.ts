@@ -27,7 +27,8 @@ export type PromptStep = { text: string; state: StepState; tool?: StepTool }
 export type WaitingDecision = { item: string; step: number; question: string }
 
 /** waiting_decisions: every decision waiting on the person, in queue order, which the band lists in one place. */
-export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: string } | null; is_on?: boolean; is_sub_agent_mode?: boolean; themes?: Record<string, string>; done_left_out?: number; waiting_decisions?: WaitingDecision[] }
+/** is_message_note_due: whether a message the person sends is noted with the queue's goals, as Queue.is_message_note_due answers it. */
+export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: string } | null; is_on?: boolean; is_message_note_due?: boolean; is_sub_agent_mode?: boolean; themes?: Record<string, string>; done_left_out?: number; waiting_decisions?: WaitingDecision[] }
 
 /** The queue's latest failure, which CDD's shared failure line shows: what failed with its reason, the context it failed
  * in, and its number, which grows with each failure so a newer one shows after an older one was handled. */

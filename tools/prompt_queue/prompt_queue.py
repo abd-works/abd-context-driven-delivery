@@ -1204,6 +1204,14 @@ class Queue:
 
     @property
     @data_field
+    def is_message_note_due(self) -> bool:
+        """Whether a message the person sends in the chat is noted with the queue's goals: the queue is on and holds a
+        card. A chat that handed its queue off has it off and empty, so its messages go out with no note."""
+        held = self._file.read()
+        return held.get(_IS_ON, False) is True and bool(held.get("prompts"))
+
+    @property
+    @data_field
     def is_sub_agent_mode(self) -> bool:
         """Whether the person has the queue's work shared among robots, sub-agents that run side by side. The queue's
         file keeps the choice beside whether the queue is on, so a plugin reload, a chat restart or switching the queue

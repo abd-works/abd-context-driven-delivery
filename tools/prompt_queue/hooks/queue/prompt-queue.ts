@@ -1089,10 +1089,10 @@ export async function queueSentPrompt($: EngineInterface, text: string): Promise
   if (text.trim() === '' || text.trim() === words.of('Ask for the next prompt') || SYSTEM_NOTICE.test(text)) {
     return undefined
   }
-  // The queue as the server holds it now: the chat's start may have read it before the cdd server connected, and a
-  // chat that handed its queue off has it switched off and empty there. A queue the server could not answer for is
-  // noted not at all, never from the stale queue held.
-  if (!(await refreshQueue($)) || !(await isQueueOn($)) || (await heldQueue($)).prompts.length === 0 || (await isOnlyTalk($, text))) {
+  // The queue as the server holds it now: the chat's start may have read it before the cdd server connected. Whether a
+  // note is due is the queue's own answer (Queue.is_message_note_due); a queue the server could not answer for is noted
+  // not at all, never from the stale queue held.
+  if (!(await refreshQueue($)) || (await heldQueue($)).is_message_note_due !== true || (await isOnlyTalk($, text))) {
     return undefined
   }
   const edited = await editedCardOf($)

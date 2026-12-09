@@ -685,6 +685,10 @@ with describe(Queue):
         with it("switches the chat's own queue off"):
             expect(self.queue.is_on).to(equal(False))
 
+        # Card 2ad151d9599f: the band reads whether a note is due, so a chat that handed its queue off sends none.
+        with it("notes no message the chat sends after, its queue off and empty"):
+            expect(data_of(self.queue.show_whole())["is_message_note_due"]).to(equal(False))
+
         with it("keeps a copy of the chat's whole queue in its queue archive"):
             copies = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("prompt-queue-*.json")]
             expect(copies).to(equal([self.before_handoff]))
@@ -1158,6 +1162,10 @@ with describe(Queue):
         with it("is off, so the chat's messages, hand-outs and robots stay out of the way"):
             expect(self.queue.is_on).to(equal(False))
 
+        # Card 2ad151d9599f: the queue's answer says whether a message is noted, so the band decides nothing.
+        with it("notes no message the person sends, its queue off"):
+            expect(data_of(self.queue.show_whole())["is_message_note_due"]).to(equal(False))
+
         with context("that the person switches the queue on"):
             with before.each:
                 self.queue.switch_on()
@@ -1174,6 +1182,16 @@ with describe(Queue):
             with it("stays on when a prompt is queued after"):
                 self.queue.new_item("Fix the Files app")
                 expect(self.queue.is_on).to(equal(True))
+
+            with it("notes each message the person sends with the queue's goals"):
+                expect(data_of(self.queue.show_whole())["is_message_note_due"]).to(equal(True))
+
+            with context("that holds no card"):
+                with before.each:
+                    self.queue.clear()
+
+                with it("notes no message the person sends, having no goal to note"):
+                    expect(data_of(self.queue.show_whole())["is_message_note_due"]).to(equal(False))
 
             with context("that the person then switches it off"):
                 with before.each:
