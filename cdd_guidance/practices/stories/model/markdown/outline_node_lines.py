@@ -59,17 +59,22 @@ class OutlineNodeLines(NodeLines):
         """Move its heading, the lines under it and every epic or story under it to just before other's heading, each
         heading among them raised or lowered by as many levels as other's heading stands above or below its own; whether
         it moved, which it does not when other is under it, when either is written as indented lines with no heading
-        marks, or when its lines end the file without a blank line, which a move puts before another node."""
+        marks, or when its heading and description end the file or meet the next heading without a blank line, which a
+        move puts before another node."""
         lines = self._stripped
         start, end = self._span_with_under
         target = other.source.start_line
         heads = [_level(lines[start - 1]), _level(lines[target - 1])]
-        if start <= target <= end or max(heads) > _MARKED_LEVELS or lines[end - 1].strip():
+        if start <= target <= end or max(heads) > _MARKED_LEVELS:
             return False
-        if start > 1 and lines[start - 2].strip():
-            # Listed on the line after the node above it: the blank lines its lines end with part that list from the
-            # next node, so they stay where they are and only its own lines move.
-            end = start + len(_without_blank_end(lines[start:end]))
+        own = start + len(_without_blank_end(lines[start:end]))
+        if (start > 1 and lines[start - 2].strip()) or (lines[end - 1].strip() and own == start):
+            # Listed on the line after the node above it, or a heading alone on the line before the next: the blank
+            # lines around it part a list from the nodes beside it, so they stay where they are and only its own lines
+            # move.
+            end = own
+        elif lines[end - 1].strip():
+            return False
         ending = self._texts.new_line(self._path)
         block = [f"{_shifted(line, heads[1] - heads[0])}{ending}" for line in lines[start - 1:end]]
         self._move_block(start, end, target, block)
