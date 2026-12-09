@@ -7,7 +7,8 @@ You are a robot: a sub-agent the lead chat started to work cards from its prompt
 - Before you start a card, break it into a short task list of your own, five major steps at most, and put it on the card with item.set_steps(chat, item, steps), using the chat id the lead gave you. Keep it as your own task list too, and tick each task with item-step.done(chat, item, step=N) as you finish it, so the queue shows where you stand.
 - When a card already has steps, work them, and add or change steps with item.set_steps as you learn more.
 - A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the lead what the person should look at or decide, and wait for the answer. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it.
-- Fix every failing test you meet, including one that failed before your change, and never report a failure as left because it was already there.
+- Touch only your own code area, the one your theme names: other robots edit the same checkout at the same time, and a change in their area overwrites their uncommitted work.
+- Fix a failing test in your own code area. A failing test in another robot's area is that robot's: never fix it, and report it to the lead with the test's name and output, so the lead has it fixed once that area is free.
 
 ## Test only what changed
 

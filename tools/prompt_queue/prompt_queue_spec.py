@@ -1312,6 +1312,9 @@ with describe("the robot brief every robot reads"):
         with it("tells a robot whose card already has steps to work them, changing them as it learns"):
             expect(self.brief).to(contain("When a card already has steps, work them"))
 
+        with it("tells the robot to report a failing test in another robot's area to the lead, never fix it"):
+            expect(self.brief).to(contain("A failing test in another robot's area is that robot's: never fix it, and report it to the lead"))
+
         with it("tells the robot to tick each task with item-step.done"):
             expect(self.brief).to(contain("item-step.done"))
 
