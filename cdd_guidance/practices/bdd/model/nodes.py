@@ -94,19 +94,13 @@ class DescribeBlock(BehaviorNode):
         self.contexts.append(context)
         return context
 
-    @mcp
-    @agent_tool
-    @persisted
-    def new_context(self, name: str) -> Context:
+    def context_added(self, name: str) -> Context:
         """Add a context called name under this block, after every block under it in its realization's markdown, its
         heading one level below this block's, and answer it (``PersistentNode.put_under``)."""
         level = self._own_heading_lines("add").level
         return self.put_under([f"{'#' * (level + 1)} {name}"], f"{self.graph_path}/{Name(name).kebab}")
 
-    @mcp
-    @agent_tool
-    @persisted
-    def new_observation(self, name: str) -> DescribeBlock:
+    def observation_added(self, name: str) -> DescribeBlock:
         """Add an `it` called name, such as `should drop the change`, to this block, in a fence of its own after the
         lines it holds itself and before the first block headed under it in its realization's markdown, and answer the
         block (``PersistentNode.put_in``)."""
@@ -141,6 +135,22 @@ class Description(DescribeBlock):
         graph, and answer it (``PersistentNode.removed``)."""
         return self.removed()
 
+    @mcp
+    @agent_tool
+    @persisted
+    def new_context(self, name: str) -> Context:
+        """Add a context called name under this describe, after every block under it in its realization's markdown, and
+        answer it (``DescribeBlock.context_added``)."""
+        return self.context_added(name)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_observation(self, name: str) -> Description:
+        """Add an `it` called name to this describe in its realization's markdown, and answer the describe
+        (``DescribeBlock.observation_added``)."""
+        return self.observation_added(name)
+
 
 @agent_toolset
 class Context(DescribeBlock):
@@ -162,6 +172,22 @@ class Context(DescribeBlock):
         """Take this context and every block headed under it out of its realization's markdown and off the knowledge
         graph, and answer it (``PersistentNode.removed``)."""
         return self.removed()
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_context(self, name: str) -> Context:
+        """Add a context called name under this context, after every block under it in its realization's markdown, and
+        answer it (``DescribeBlock.context_added``)."""
+        return self.context_added(name)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_observation(self, name: str) -> Context:
+        """Add an `it` called name to this context in its realization's markdown, and answer the context
+        (``DescribeBlock.observation_added``)."""
+        return self.observation_added(name)
 
 
 class Observation(BehaviorNode):
