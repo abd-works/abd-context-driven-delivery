@@ -4,7 +4,7 @@ from expects import be_none, expect, equal
 import cdd_guidance.actions  # noqa: F401 — registers the actions a step's tool names
 import cdd_guidance.practices  # noqa: F401 — registers the practices whose fidelities a step's tool names
 from tools.prompt_queue.prompt_queue import Item
-from tools.prompt_queue.step_tool import StepTool
+from tools.prompt_queue.step_tool import StepTool, _name_in_words
 
 
 with describe(StepTool):
@@ -25,6 +25,22 @@ with describe(StepTool):
     with it("writes a practice's short words in capitals"):
         tool = StepTool.named_in("Map: generate ddd-bounded-context in drawio")
         expect(tool.words).to(equal("DDD · discovery · ddd-bounded-context · generate · drawio"))
+
+    with it("writes a two-letter practice's name in capitals"):
+        tool = StepTool.named_in("Screens: generate ux-ia in drawio")
+        expect(tool.words).to(equal("UX · discovery · ux-ia · generate · drawio"))
+
+    with it("writes a one-word practice's name with its first letter in capital"):
+        tool = StepTool.named_in("Map: generate stories-story-map in markdown")
+        expect(tool.words).to(equal("Stories · discovery · stories-story-map · generate · markdown"))
+
+    with describe("a practice's name in words, from its slug"):
+
+        with it("puts each long word in its first letter's capital"):
+            expect(_name_in_words("clean-engineering")).to(equal("Clean Engineering"))
+
+        with it("writes the short word of a many-word name in capitals, the long word beside it with a first capital"):
+            expect(_name_in_words("agent-bdd")).to(equal("Agent BDD"))
 
     with it("names no tool for a step that names none"):
         expect(StepTool.named_in("Run the unit specs and push")).to(be_none)
