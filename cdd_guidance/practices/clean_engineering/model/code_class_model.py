@@ -4,7 +4,9 @@ operation are subclasses of the domain parts that spell their own lines."""
 from __future__ import annotations
 
 import re
+import textwrap
 from functools import cached_property
+from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
 
 from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments, place_of
@@ -26,11 +28,13 @@ from cdd_guidance.practices.clean_engineering.model.source_facts import (
     OperationShape,
 )
 from cdd_guidance.practices.source_code import MeasuredBody
+from harness.graph.location import Location
+from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.guidance.practice_formats import Written
 
 if TYPE_CHECKING:
-    from harness.graph.node_lines import NodeLines
+    from harness.graph.file_texts import FileTexts
 
 
 class CodeProperty(Property):
@@ -188,8 +192,35 @@ class CodeClass(OoadClass):
         if not lines.declaration_renamed(self.code_shapes, self.name, name):
             raise OwnLinesNotWritten(self, "rename")
 
+    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> NodeLines:
+        """Its declaration in the code file, at place, else where it is read from: its class's lines with the
+        decorator lines just above them, which write its stereotypes."""
+        node = self._graph_node
+        at = place or Location(node.source.file, node.source.start_line, node.source.end_line)
+        held = texts.of(Path(node.practice.reading.in_graph.source_root) / at.file)
+        start = at.line or 1
+        while start > 1 and held[start - 2].strip().startswith("@"):
+            start -= 1
+        return NodeLines(node, texts, Location(at.file, start, at.end_line))
+
+    def span_read(self, lines: List[str], adapter: type) -> Optional["CodeClass"]:
+        """The class its declaration, lines, declares, read by a model of adapter, its language's, made for it alone;
+        none when the lines declare no class."""
+        model = adapter().parse(textwrap.dedent("\n".join(lines)))
+        read = next(iter(model.every_class()), None)
+        if read is not None:
+            read.declared_in = model
+        return read
+
+    def span_render(self, read: "CodeClass") -> List[str]:
+        """read's declaration as its language's model writes the class (``render_class``), each body as it was read."""
+        model = read.declared_in
+        return model.render_class(read, [], model)
+
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:
         super().__init__(name, sequential_order, intent)
+        # The model its declaration was read into on its own, which renders it again; none for a class not so read.
+        self.declared_in: Optional[CodeCleanEngineeringModel] = None
         self.method_count = 0
         self.operation_shapes: List[OperationShape] = []
         self.property_names: List[str] = []

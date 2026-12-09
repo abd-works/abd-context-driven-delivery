@@ -169,6 +169,22 @@ class ChangeLog:
     def _write(self, change: NodeChange) -> NodeChange:
         return change
 '''
+CLASS_TS_CODE = "harness/graph/change-log.ts"
+# The same change log's classes in TypeScript, which declares ChangeLog with its operations each on its own lines.
+CLASS_TS_CODE_TEXT = """export class NodeChange {
+  position: number = 0
+}
+
+export class ChangeLog {
+  append(change: NodeChange): NodeChange {
+    return this.write(change)
+  }
+
+  write(change: NodeChange): NodeChange {
+    return change
+  }
+}
+"""
 CLASS_USER = "harness/graph/edited_graph.py"
 # Code of another module that imports ChangeLog and creates one, the references the graph links to the class.
 CLASS_USER_TEXT = '''"""A graph that keeps its edits."""

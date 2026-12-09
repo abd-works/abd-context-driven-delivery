@@ -89,6 +89,12 @@ class MovedInGraph:
         node = self._read_here(path)
         if node is None:
             return False
+        self.node_removed(node)
+        return True
+
+    def node_removed(self, node: Node) -> None:
+        """Make the removal of node, read from this file, as ``removed`` makes it: a part no path names alone, such as
+        a class's property, is removed by the node itself."""
         parent = self._nodes.edge_index.direct_parent(node)
         dropped = {id(each) for each in self._read_here_under(node)}
         for practice in self._nodes.graph.practices.opened.values():
@@ -97,7 +103,6 @@ class MovedInGraph:
         if parent is not None:
             self._count_children_of(parent)
         self._tree_placed_again()
-        return True
 
     def read_again(self, path: str, parent: str | None) -> bool:
         """Make an edit of the node at path's own lines that changes what kind of node a read makes of them, such as a

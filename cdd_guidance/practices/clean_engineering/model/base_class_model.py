@@ -10,6 +10,8 @@ from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, pe
 from harness.mcp.mcp_annotations import mcp
 from harness.annotations.name import Name
 from harness.graph.model_node import ModelChildren
+from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_names import NodeNames
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph
 from harness.guidance.link_target import LinkTarget
@@ -239,14 +241,28 @@ class OoadClass(OoadNode):
     def span_taken(self, moved: Any, operation: str, arguments: dict) -> None:
         """Have the knowledge graph take operation's edit: a member taken off or renamed on a class read from the card
         just rendered is read again with the class from the card (``MovedInGraph.read_again``), as a read of the file
-        holds it; a class code declares keeps the members its code declares until the code format writes the edit.
-        Any other edit gives its node the fact a read of the span gives it."""
+        holds it; on a class code declares, the member node is taken off or renamed in the graph itself, as the code
+        format then writes it (``_member_taken``). Any other edit gives its node the fact a read of the span gives it."""
         node = self._graph_node
         if operation not in ("remove_member", "rename_member"):
             super().span_taken(moved, operation, arguments)
-            return
-        if node.source.file == self.change_file:
+        elif node.source.file == self.change_file and self.lines_format == "markdown":
             self.read_again_from_span(moved)
+        else:
+            self._member_taken(operation, arguments)
+
+    def _member_taken(self, operation: str, arguments: dict) -> None:
+        """Take the member arguments names off the graph's class, with its parameters, or call it by its new name
+        (*NodeNames*)."""
+        node = self._graph_node
+        in_graph = node.practice.reading.in_graph
+        member = next((edge.child for edge in in_graph.edge_index.leaving(node) if edge.child.type in ("Property", "Operation") and _names(edge.child, arguments["member"])), None)
+        if member is None:
+            raise MemberNotOnClass(self, arguments["member"])
+        if operation == "remove_member":
+            MovedInGraph(in_graph, member.source.file).node_removed(member)
+        else:
+            NodeNames(in_graph).call(member, arguments["name"])
 
     def read_again_from_span(self, moved: Any) -> None:
         """Have the knowledge graph read this class again from the span just rendered, under its parent, as a read of

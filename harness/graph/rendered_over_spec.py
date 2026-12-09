@@ -13,18 +13,29 @@ HELD = ["## ChangeLog", "", "The record, see [ChangeLog](#changelog).", "", "+ l
 BEFORE = ["## ChangeLog", "", "The record.", "", "------", "+ last_position: int", "----", "+ append(change: NodeChange): NodeChange", ""]
 
 
+def _written(after: list[str]) -> list[str] | None:
+    """HELD with each change RenderedOver finds from BEFORE to after written over its lines, as a node's lines write it."""
+    changes = RenderedOver(BEFORE, HELD).changes(after)
+    if changes is None:
+        return None
+    lines = list(HELD)
+    for start, end, written in changes:
+        lines[start:end] = written
+    return lines
+
+
 with description("a node's lines written again from its adapter's render"):
     with context("that an edit changes one line the file writes as the render does"):
         with before.all:
             after = [line.replace("+ append(", "+ add(") for line in BEFORE]
-            self.patched = RenderedOver(BEFORE, HELD).patched(after)
+            self.patched = _written(after)
 
         with it("should write the changed line over the file's line and keep every other line as the person wrote it"):
             expect(self.patched).to(equal([line.replace("+ append(", "+ add(") for line in HELD]))
 
     with context("that an edit takes a line out"):
         with before.all:
-            self.patched = RenderedOver(BEFORE, HELD).patched([line for line in BEFORE if line != "+ last_position: int"])
+            self.patched = _written([line for line in BEFORE if line != "+ last_position: int"])
 
         with it("should take the line out of the file alone"):
             expect(self.patched).to(equal([line for line in HELD if line != "+ last_position: int"]))
@@ -32,14 +43,14 @@ with description("a node's lines written again from its adapter's render"):
     with context("that an edit puts a line in above a line the file writes"):
         with before.all:
             after = BEFORE[:5] + ["+ first_position: int"] + BEFORE[5:]
-            self.patched = RenderedOver(BEFORE, HELD).patched(after)
+            self.patched = _written(after)
 
         with it("should put the line in before that line of the file"):
             expect(self.patched).to(equal(HELD[:4] + ["+ first_position: int"] + HELD[4:]))
 
     with context("that an edit changes a line the file writes nowhere"):
         with before.all:
-            self.patched = RenderedOver(BEFORE, HELD).patched([line.replace("------", "======") for line in BEFORE])
+            self.patched = _written([line.replace("------", "======") for line in BEFORE])
 
         with it("should write nothing"):
             expect(self.patched).to(be_none)

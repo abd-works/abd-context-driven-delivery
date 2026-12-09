@@ -87,12 +87,13 @@ class NodeLines:
         rendered as before: only the lines the edit changed in the render are written, each over the line of the file
         that writes it, so every line a person wrote that the edit did not change stays as they wrote it; whether each
         changed line was found in the file, and so was written."""
-        held = self.text
-        patched = RenderedOver(before, held).patched(after)
-        if patched is None:
+        changes = RenderedOver(before, self.text).changes(after)
+        if changes is None:
             return False
-        if patched != held:
-            self.write_over(patched)
+        first, _ = self._span
+        for start, end, written in changes:
+            # Each change is written over its own lines only, so every node of the file below it moves by as many lines.
+            self._replace(first + start, first + end - 1, written)
         return True
 
     def take_out(self) -> None:

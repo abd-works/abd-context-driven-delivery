@@ -22,7 +22,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_SPEC_CODE, BDD_SPEC_CODE_TEXT, BOUNDED_CONTEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, SCREEN_AGGREGATE, SCREEN_AGGREGATE_TEXT, SCREEN_VIEW, SCREEN_VIEW_TEXT, STORY_TEST, STORY_TEST_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_SPEC_CODE, BDD_SPEC_CODE_TEXT, BOUNDED_CONTEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_TS_CODE, CLASS_TS_CODE_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, SCREEN_AGGREGATE, SCREEN_AGGREGATE_TEXT, SCREEN_VIEW, SCREEN_VIEW_TEXT, STORY_TEST, STORY_TEST_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -88,6 +88,18 @@ class CodeProject:
         moved it to when it moved it."""
         now = (self.root / (moved_to or file)).read_text(encoding="utf-8").splitlines()
         return [(before, after) for before, after in zip(self.files[file].splitlines(), now) if before != after]
+
+    def members_held(self, path: str) -> list[tuple]:
+        """The name and lines of each member the session's knowledge graph holds on the class at path."""
+        graph = ToolCall({}, self.root).session.graph
+        nodes = graph.practices.opened["clean_engineering"].reading.in_graph
+        held = [(edge.child.type, edge.child.name, edge.child.source.file, edge.child.source.start_line) for oclass in nodes.nodes_at_path(path) for edge in nodes.edge_index.leaving(oclass) if edge.child.type in ("Property", "Operation")]
+        return sorted(held, key=str)
+
+    def members_read_again(self, path: str) -> list[tuple]:
+        """The members the graph holds on the class at path once it reads every file again (``members_held``)."""
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file) for file in self.files], apart=False, checks=False)
+        return self.members_held(path)
 
     def passed(self, format: str) -> int:
         return ToolCall({}, self.root).session.graph.changes.lowest_position_of(format)
@@ -238,6 +250,78 @@ with story("Write Node Edit To Code"):
             expect(self.project.lines_changed(STORY_TEST)).to(equal([]))
         with and_("the code format has passed the scenario in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A class's member edit is written into its code by rendering the class through the code format's adapter | python | harness/graph/change_log.py | takes off | operation | append(change: NodeChange): NodeChange | no method append"):
+        with given("the markdown format is active for the Clean Engineering practice's model, and python for its code"):
+            self.project = CodeProject({CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT, CLASS_CODE: CLASS_CODE_TEXT}, "clean_engineering", {"model": "markdown", "code": "python"})
+        with and_("harness/graph/change_log.py declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
+            pass
+        with when("the Agent takes off the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool, naming it by its card"):
+            # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
+            #   -> PersistentNode.write_in("python", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
+            #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("python")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="graph/change-log", member="append")
+        with then("harness/graph/change_log.py holds no method append, every other line as it was, as the python format's adapter renders the edited class"):
+            expect((self.project.root / CLASS_CODE).read_text(encoding="utf-8")).to(equal(CLASS_CODE_TEXT.replace('    def append(self, change: NodeChange) -> NodeChange:\n        return self._write(change)\n\n', '')))
+        with and_("the knowledge graph holds the class's members as a read of the files does now"):
+            held = self.project.members_held("graph/change-log")
+            expect(held).to(equal(self.project.members_read_again("graph/change-log")))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A class's member edit is written into its code by rendering the class through the code format's adapter | python | harness/graph/change_log.py | renames to add | operation | append(change: NodeChange): NodeChange | def add(self, change: NodeChange) -> NodeChange: in place of def append(...)"):
+        with given("the markdown format is active for the Clean Engineering practice's model, and python for its code"):
+            self.project = CodeProject({CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT, CLASS_CODE: CLASS_CODE_TEXT}, "clean_engineering", {"model": "markdown", "code": "python"})
+        with and_("harness/graph/change_log.py declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
+            pass
+        with when("the Agent renames to add the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool, naming it by its card"):
+            # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
+            #   -> PersistentNode.write_in("python", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
+            #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("python")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="graph/change-log", member="append", name="add")
+        with then("harness/graph/change_log.py holds def add(self, change: NodeChange) -> NodeChange: in place of def append(...), every other line as it was, as the python format's adapter renders the edited class"):
+            expect((self.project.root / CLASS_CODE).read_text(encoding="utf-8")).to(equal(CLASS_CODE_TEXT.replace('def append(', 'def add(')))
+        with and_("the knowledge graph holds the class's members as a read of the files does now"):
+            held = self.project.members_held("graph/change-log")
+            expect(held).to(equal(self.project.members_read_again("graph/change-log")))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A class's member edit is written into its code by rendering the class through the code format's adapter | typescript | harness/graph/change-log.ts | takes off | operation | append(change: NodeChange): NodeChange | no method append"):
+        with given("the markdown format is active for the Clean Engineering practice's model, and typescript for its code"):
+            self.project = CodeProject({CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT, CLASS_TS_CODE: CLASS_TS_CODE_TEXT}, "clean_engineering", {"model": "markdown", "code": "typescript"})
+        with and_("harness/graph/change-log.ts declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
+            pass
+        with when("the Agent takes off the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool, naming it by its card"):
+            # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
+            #   -> PersistentNode.write_in("typescript", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
+            #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("typescript")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="graph/change-log", member="append")
+        with then("harness/graph/change-log.ts holds no method append, every other line as it was, as the typescript format's adapter renders the edited class"):
+            expect((self.project.root / CLASS_TS_CODE).read_text(encoding="utf-8")).to(equal(CLASS_TS_CODE_TEXT.replace('  append(change: NodeChange): NodeChange {\n    return this.write(change)\n  }\n\n', '')))
+        with and_("the knowledge graph holds the class's members as a read of the files does now"):
+            held = self.project.members_held("graph/change-log")
+            expect(held).to(equal(self.project.members_read_again("graph/change-log")))
+        with and_("the typescript format has passed the edit in the Change Log"):
+            expect(self.project.passed("typescript")).to(equal(self.project.last_change))
+
+    with scenario("A class's member edit is written into its code by rendering the class through the code format's adapter | typescript | harness/graph/change-log.ts | renames to add | operation | append(change: NodeChange): NodeChange | add(change: NodeChange): NodeChange { in place of append(...) {"):
+        with given("the markdown format is active for the Clean Engineering practice's model, and typescript for its code"):
+            self.project = CodeProject({CLASS_MODEL: CLASS_MEMBERS_MODEL_TEXT, CLASS_TS_CODE: CLASS_TS_CODE_TEXT}, "clean_engineering", {"model": "markdown", "code": "typescript"})
+        with and_("harness/graph/change-log.ts declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
+            pass
+        with when("the Agent renames to add the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool, naming it by its card"):
+            # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
+            #   -> PersistentNode.write_in("typescript", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
+            #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("typescript")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="graph/change-log", member="append", name="add")
+        with then("harness/graph/change-log.ts holds add(change: NodeChange): NodeChange { in place of append(...) {, every other line as it was, as the typescript format's adapter renders the edited class"):
+            expect((self.project.root / CLASS_TS_CODE).read_text(encoding="utf-8")).to(equal(CLASS_TS_CODE_TEXT.replace('  append(', '  add(')))
+        with and_("the knowledge graph holds the class's members as a read of the files does now"):
+            held = self.project.members_held("graph/change-log")
+            expect(held).to(equal(self.project.members_read_again("graph/change-log")))
+        with and_("the typescript format has passed the edit in the Change Log"):
+            expect(self.project.passed("typescript")).to(equal(self.project.last_change))
 
     with scenario("A practice that cannot write code yet fails loudly and keeps the change"):
         with given("the code format is active for a practice whose nodes cannot yet write their code lines"):

@@ -20,18 +20,19 @@ class RenderedOver:
             if tag == "equal" or (tag == "replace" and end - start == held_end - held_start):
                 self._at.update({start + offset: held_start + offset for offset in range(end - start)})
 
-    def patched(self, after: list[str]) -> list[str] | None:
-        """The file's lines with every change from before to after written over the lines of the file that write it;
-        none when a changed line is written nowhere the render places it in the file, so nothing is written."""
-        lines = list(self._held)
-        # Each change is written from the last up, so the lines of the file a change has not reached keep their places.
-        changes = [opcode for opcode in SequenceMatcher(None, self._before, after, autojunk=False).get_opcodes() if opcode[0] != "equal"]
-        for _tag, start, end, after_start, after_end in reversed(changes):
+    def changes(self, after: list[str]) -> list[tuple[int, int, list[str]]] | None:
+        """Each change from before to after as the file's lines it is written over, from the last up, so writing each
+        in turn leaves the lines of the file a change has not reached in their places: the first line, the line after
+        the last, and the lines written there, counted from the node's first line; none when a changed line is written
+        nowhere the render places it in the file, so nothing is written."""
+        found = []
+        changed = [opcode for opcode in SequenceMatcher(None, self._before, after, autojunk=False).get_opcodes() if opcode[0] != "equal"]
+        for _tag, start, end, after_start, after_end in reversed(changed):
             span = self._held_span(start, end)
             if span is None:
                 return None
-            lines[span[0]:span[1]] = after[after_start:after_end]
-        return lines
+            found.append((span[0], span[1], after[after_start:after_end]))
+        return found
 
     def _held_span(self, start: int, end: int) -> tuple[int, int] | None:
         """The file's lines that write rendered lines start to end, or where lines put in at start go; none when they
