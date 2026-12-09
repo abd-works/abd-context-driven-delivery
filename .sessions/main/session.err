@@ -15989,3 +15989,39 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1336, in _found
     raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
 tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt 'bb3ec6fc1ef6' is on the queue of chat 2e7affd5-84aa-43c6-9667-4e6c3a25d14a, which holds nothing; bb3ec6fc1ef6 was taken off the queue at 2026-12-08T22:11:50.537257+00:00
+2026-12-08T22:44:09Z item-step.done StepNotPlanned: item 'e5d640aea846' has 4 steps, so it has no step 0
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 898, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 680, in done
+    return self._changing(lambda steps: steps.done(self._number))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 713, in _changing
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1177, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 713, in <lambda>
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 568, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 680, in <lambda>
+    return self._changing(lambda steps: steps.done(self._number))
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 268, in done
+    self._step(number)["state"] = "done"
+    ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 338, in _step
+    raise StepNotPlanned(self._prompt, number, len(self._steps))
+tools.prompt_queue.prompt_queue.StepNotPlanned: item 'e5d640aea846' has 4 steps, so it has no step 0
