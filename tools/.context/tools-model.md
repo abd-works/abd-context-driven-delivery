@@ -1,9 +1,9 @@
 # tools
 
-*Tools* are standalone toolsets an agent or an application calls beside the practices: *SubAgent* hands work to a background sub-agent, *Echo* shows an action's instructions inside a do-not-follow fence, *Granola* files meeting notes and writes the ones that matter as `.context` files, *PromptLog* writes what crossed to the model into the open session's logs, and *PromptNotify* shows a toast naming the guidance a tool call used. Each sits in its own package (`tools/sub_agent`, `tools/echo`, `tools/granola`, `tools/prompt_log`, `tools/prompt_notify`) and imports none of the others; they share one card, `tools/.context/module-context.md`. `tools/drawio_viewer` is a small local web server beside them, not a toolset, and imports nothing from the framework. Nothing in the framework imports this module. The whole model of PromptNotify, internals included, is `tools/prompt_notify/.context/prompt-notify-model.md`; that document is canonical for it.
+*Tools* are standalone toolsets an agent or an application calls beside the practices: *SubAgent* hands work to a background sub-agent, *Echo* shows an action's instructions inside a do-not-follow fence, *Granola* files meeting notes and writes the ones that matter as `.context` files, *PromptLog* writes what crossed to the model into the open session's logs, *PromptNotify* shows a toast naming the guidance a tool call used, and the prompt queue (*Queue*, *Bot*, *Item*, *ItemStep*) keeps the work a chat has queued for itself and its robots. Each sits in its own package (`tools/sub_agent`, `tools/echo`, `tools/granola`, `tools/prompt_log`, `tools/prompt_notify`, `tools/prompt_queue`) and imports none of the others; they share one card, `tools/.context/module-context.md`. `tools/drawio_viewer` is a small local web server beside them, not a toolset, and imports nothing from the framework. Nothing in the framework imports this module. The whole model of PromptNotify, internals included, is `tools/prompt_notify/.context/prompt-notify-model.md`; that document is canonical for it.
 
 - **Purpose:** Hold the toolsets that are useful on their own, outside any one practice or action: delegating to a sub-agent, reading what an action instructs, filing meeting notes as context, and showing and logging what crosses to the model.
-- **Seam (terms):** SubAgent, Echo, Granola, PromptLog, PromptNotify, ToastFile, Queue, Bot, Item, ItemStep, ChatIdNotAnId, QueueFileUnreadable, StepStateUnknown, ItemTextEmpty, SavedQueueNotFound
+- **Seam (terms):** SubAgent, Echo, Granola, PromptLog, PromptNotify, ToastFile, Queue, Bot, Item, ItemStep, ItemSteps, ChatIdNotAnId, ChatNotKnown, QueueFileUnreadable, StepStateUnknown, StepNotPlanned, HumanStepIsThePersons, ItemTextEmpty, SavedQueueNotFound, RobotNotNamed, RobotNameTaken, FullRunTiersUnknown, PromptNotQueued, PromptHandedOff
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/hooks, harness/mcp, harness/guidance, harness/chat, space/session
 
 ## SubAgent
@@ -126,18 +126,26 @@ The toast notice of one workspace folder, `.cursor/prompt-notify-toast.json`, wh
 
 ## Queue
 
-The items one chat has queued, in the order they will be done, kept in a file in that chat's own folder: its own items, given to no bot, and its bots, each with the items given to it. One toolset for each object of it (`queue`, `bot`, `item`, `item-step`): a call that creates an object creates it whole, a call that changes one answers only `{"ok": true}` (a create adds the ids it made), and `queue.show` answers the queue in brief, one line for each open item with steps only for an item being worked, and `queue.show_whole` alone answers the whole queue, for the band, so a chat's context is not filled with it after every change. Several processes change one chat's queue, the stable lane's cdd server and the dev lane's among them, so each change holds the queue's file from its read to its write and no caller's change is lost. The file keeps the shape it always had: a flat list of items, each naming its bot, beside the bots' themes, whether the queue is on, and the handoffs already queued.
+The items one chat has queued, in the order they will be done, kept in a file in that chat's own folder: its own items, given to no bot, and its bots, each with the items given to it. One toolset for each object of it (`queue`, `bot`, `item`, `item-step`): a call that creates an object creates it whole, a call that changes one answers only `{"ok": true}` (a create adds the ids it made), and `queue.show` answers the queue in brief, one line for each open item with steps only for an item being worked, and `queue.show_whole` alone answers the whole queue, for the band, so a chat's context is not filled with it after every change. Several processes change one chat's queue, the stable lane's cdd server and the dev lane's among them, so each change holds the queue's file from its read to its write and no caller's change is lost. The file keeps the shape it always had: a flat list of items, each naming its bot, beside the bots' themes, whether the queue and sub-agent mode are on, the handoffs already queued, and the cards the latest handoff took.
 
 + Queue(chat: str, file: Path, archive: Path | None = None)
 ------
 + chat: str
++ is_kept: bool
+	// whether the chat's own folder is there, which its first check-in or its first queued item makes
 + prompts: list[Item]
 	// every item, its own and its bots', as the file lists them
++ answered_prompts: list[Item | DonePromptBrief]
+	// the prompts data field show_whole answers: every open item in full and only the latest done items (DONE_PROMPTS_ANSWERED), each a DonePromptBrief
++ done_left_out: int
+	// how many older done items the answer leaves out
 + items: list[Item]
 	// its own items, given to no bot
 + bots: list[Bot]
 + themes: dict[str, str]
 + is_on: bool
++ is_sub_agent_mode: bool
+	// on for a chat that never chose
 + handed_off_cards: list[str]
 	// the ids of the cards the chat's latest handoff took off it (keep_with_handoff); the band tells each robot still working one that its card went with the handoff, then forgets the robot
 + is_message_note_due: bool
@@ -168,6 +176,9 @@ The items one chat has queued, in the order they will be done, kept in a file in
 	// keeps a copy of the queue it replaces in the archive first; a missing file raises SavedQueueNotFound, a file holding no queue QueueFileUnreadable
 + switch_on(): dict
 + switch_off(): dict
++ switch_sub_agent_mode_on(): dict
++ switch_sub_agent_mode_off(): dict
+	// every card keeps its robot, so switching it on again finds the robots as they were
 + flush(): dict
 	// takes off the done items only, archived; every open item and every bot's theme stay; with none done, nothing is taken off; the queue band's flush button calls it
 + take_off_items(taken: Callable[[Item], bool]): dict
@@ -180,26 +191,57 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + take_up_handoff(handoff: Handoff): int
 	// registered through OpenSessions.on_session_opened: once per handoff, loads the queue it kept exactly (bots, themes, cards, steps, states, is_on) when it holds a card not done, archiving the queue replaced; answers the cards not done loaded, 0 when none, and the handoff's next steps are queued instead
 + hand_out(handed: dict[str, str]): dict
-	// what the lead hands out in sub-agent mode: {unassigned, working, cards}; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over
+	// what the lead hands out in sub-agent mode: {unassigned, working, cards, lead}; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over; lead is the first card of the bot lead that waits, which no robot is handed
 + ask_full_run(tiers: list[str]): dict
 	// the person's full-run request from the band: queues a card on the bot lead asking for the whole of each tier named (unit, heavy, e2e, in that order), {"ok": true, "id": ...}; no tier, or a tier none of those, raises FullRunTiersUnknown
 + send_to_chat(items: list[str], to_chat: str): dict
+	// the sent items leave the queue, archived, only once the other chat got the message; none named raises NoPromptsToSend, this chat itself PromptsSentToOwnChat
+	-> Item.handed_over
+	-> Chat.send
 + is_only_talk(message: str): dict[str, bool]
+	-> SentMessage.is_only_talk
 + queue_once(source: str, texts: list[str]): int
 + change(item: str, change: Callable[[Item], None]): dict
++ move_item(item: str, to: int): dict
+	// to counts from 0 among the items show_whole answers
++ remove_item(item: str): dict
++ split_item(item: str): dict
+	-> Item.split_off
++ attach_to_item(item: str, pasted: PastedFile): dict
+	-> PastedFile.saved_as
++ set_theme(robot: str, theme: str): dict
++ rename_bot(robot: str, name: str): dict
+	// moves the robot's items and its theme in one write of the queue's file; a name another bot has, or the lead's, raises RobotNameTaken
++ remove_bot(robot: str): dict
++ keep_robot_run(robot: str, card: str, tokens: int, seconds: int): dict
+	// one line in robot-runs.jsonl beside the queue, its outcome Item.run_outcome, or handed off for a card a handoff took
++ robot_runs(): dict
+	// each robot's runs added up: runs, tokens, seconds and how many ended each way; a line that is not a run raises RobotRunsUnreadable
 ---<<reads and writes through, holding it for each change>>--> JsonFile
+---<<sends cards to another chat through>>--> Chat
+---<<keeps the queue beside>>--> Handoff
 ---<<raises>>--> ChatIdNotAnId
 ---<<raises>>--> ChatNotKnown
 ---<<raises>>--> QueueFileUnreadable
 ---<<raises>>--> ItemTextEmpty
 ---<<raises>>--> SavedQueueNotFound
 ---<<raises>>--> RobotNotNamed
+---<<raises>>--> RobotNameTaken
+---<<raises>>--> FullRunTiersUnknown
+---<<raises>>--> NoPromptsToSend
+---<<raises>>--> PromptsSentToOwnChat
+---<<raises>>--> RobotRunsUnreadable
+---<<raises>>--> PromptNotQueued
 ---<<raises>>--> PromptHandedOff
+---<<annotated with>>--> AgentToolSetAnnotation
+---<<annotated with>>--> Mcp
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 ---<<annotated with>>--> NoCatalog
 ---<<holds>>--> Item
 ---<<holds>>--> Bot
+---<<answers done items as>>--> DonePromptBrief
+---<<answers>>--> WaitingDecision
 
 ## Bot
 
@@ -212,25 +254,36 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 + items: list[Item]
 + next_item: Item | None
 	// its first item that waits (Item.is_waiting): never done, asking a decision, or waiting on another chat
++ is_lead: bool
+	// whether it stands for the lead chat itself (LEAD_ROBOT), which works its cards and starts no robot for them
 ----
 + load(chat: str, bot: str, call: ToolCall): Bot
 + new(chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, call: ToolCall): dict
 	// creates the bot with its theme and its items, each with its steps, in one call; a bot already on the queue gets the items after its own and keeps its theme when theme is empty
+	-> Queue.new_bot
 + set_theme(theme: str): dict
+	-> Queue.set_theme
 + rename(name: str): dict
 	// the robot's name press in the band: every item of it and its theme move to name in one change of the queue's file; a name of only spaces, or its own, changes nothing; a name another bot has (no regard to case) or the lead's raises RobotNameTaken
+	-> Queue.rename_bot
 + remove(): dict
 	// its items go back to no bot, keeping their work; its theme comes off
+	-> Queue.remove_bot
 + flush(): dict
 	// takes off its done items only, archived, as queue.flush does for the whole queue; its open items and its theme stay; the robot line's flush button calls it
+	-> Queue.take_off_items
 + clear(): dict
 	// the lead's MCP tool alone, never a button: takes off every item of it, done or not, archived; it keeps its theme
+	-> Queue.take_off_items
 + is_working(handed: str): bool
 	// whether the card it was last handed is still its next_item
 + record_run(card: str, tokens: int, seconds: int): dict
-	// Queue.keep_robot_run: one line in robot-runs.jsonl, its outcome read from the card; a card that went with the chat's handoff is kept as handed off, not refused
+	// one line in robot-runs.jsonl, its outcome read from the card; a card that went with the chat's handoff is kept as handed off, not refused
+	-> Queue.keep_robot_run
 ---<<changes through>>--> Queue
 ---<<raises>>--> RobotNameTaken
+---<<annotated with>>--> AgentToolSetAnnotation
+---<<annotated with>>--> Mcp
 ---<<annotated with>>--> NoCatalog
 
 ## Item
@@ -242,39 +295,74 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + id: str
 + text: str
 + << composition >> steps: ItemSteps
++ listed_steps: list[ShownStep]
+	// the steps data field: ItemSteps.shown, each step with the CDD tool it names
 + step_pointer: int
++ human_steps: list[int]
+	// the number, from 1, of each step whose text starts with [human review]
 + attachments: list[str]
 + is_done: bool
 + robot: str
 + waits_on_chat: str
 + is_waiting: bool
 	// neither done, nor asking a decision ([decision required]), nor waiting on another chat
++ waiting_decisions: list[WaitingDecision]
+	// while open: each human step not ticked, with its question; with none, itself when it asks a decision, as step 0
++ run_outcome: str
+	// how a robot's run on it ended: done, waiting on the person, waiting on another chat, or stopped, card not done
++ brief: list[str]
+	// its lines in queue.show: its id, bot and the start of its text, and its steps while one is under way
++ handed_off_state: str
+	// where it stands, as a handoff names it: done, waiting on a chat, waiting on a decision, the step being worked, or waiting to start
 + record: dict
 ----
 + new(text: str, steps: list[str] | None = None, robot: str = ""): Item
 + load(chat: str, item: str, call: ToolCall): Item
 + step(number: int = 0): ItemStep
 + edit(text: str): dict
+	-> Queue.change
 + done(): dict
+	-> Queue.change
 + reopen(): dict
+	-> Queue.change
 + move(to: int): dict
+	-> Queue.move_item
 + remove(): dict
 	// the files attached to it are deleted with it (delete_attachments)
+	-> Queue.remove_item
 + assign(bot: str): dict
+	-> Queue.change
 + wait_on_person(): dict
+	-> Queue.change
 + wait_on_chat(on_chat: str): dict
+	-> Queue.change
 + stop_waiting(): dict
+	-> Queue.change
 + add_interruption(text: str): dict
+	-> Queue.change
++ add_step(text: str): dict
+	// the person's words as its last step, not started; a done item opens again; text of only spaces adds nothing
+	-> Queue.change
 + split(): dict
 	// each [interruption] step not done becomes an item of its own right after it, given its bot
+	-> Queue.split_item
 + attach(filename: str, media_type: str, data: str): dict
 	// the pasted bytes come in as a PastedFile, saved beside the item in the chat's attachments folder
+	-> Queue.attach_to_item
 + set_steps(steps: list[PromptStep]): dict
 	// a step's state is one of STEP_STATES; any other raises StepStateUnknown
+	-> Queue.change
 + split_off(): list[Item]
+	-> ItemSteps.take_off_interruptions
 + delete_attachments(folder: Path)
 	// as it leaves the queue: deletes its files in the chat's attachments folder, and its record names them as deleted_attachments
++ handed_over(place: int, theme: str): str
+	// how it reads as card number place in a message that sends it to another chat: text, bot and theme, done, steps, files
 ---<<changes through>>--> Queue
+---<<creates>>--> PastedFile
+---<<answers>>--> WaitingDecision
+---<<annotated with>>--> AgentToolSetAnnotation
+---<<annotated with>>--> Mcp
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> NoCatalog
 
@@ -299,6 +387,8 @@ One step of an item on a chat's queue, named by its number counted from 1, or, w
 	// the person's tick from the band: the human step is done, the next is worked, and the item waits on the person no longer unless the next step is theirs too
 ---<<changes through>>--> Queue
 ---<<raises>>--> HumanStepIsThePersons
+---<<annotated with>>--> AgentToolSetAnnotation
+---<<annotated with>>--> Mcp
 ---<<annotated with>>--> NoCatalog
 
 ## PastedFile
@@ -306,9 +396,11 @@ One step of an item on a chat's queue, named by its number counted from 1, or, w
 An image or document pasted in a queued draft: its file name, its media type, and its bytes in base64. An item's attach hands it to the queue, which saves it named for the item and its place among the item's attachments.
 
 + PastedFile(filename: str, media_type: str, data: str)
+------
+----
 + saved_as(folder: Path, name: str): Path
 	// the extension is the pasted file name's, else its media type's
----<<saved by>>--> Item
+---<<saved by>>--> Queue
 
 ## ItemSteps
 
@@ -320,19 +412,33 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 + shown: list[ShownStep]
 	// listed, each step naming a CDD tool carrying its StepTool's data as tool; what Item's steps data field answers, while the queue's file keeps listed
 + pointer: int
++ human_steps: list[int]
+	// the number, from 1, of each step whose text starts with [human review]
++ decision_steps_not_done: list[tuple[int, str]]
+	// each human step not ticked: its number and its question, the text after the mark
++ is_at_human_step: bool
++ are_all_done: bool
+	// there are steps and every one is done
 ----
 + done(number: int)
+	// a human step not done is the person's, refused with HumanStepIsThePersons
 + edit(number: int, text: str)
 + move(step: int, place: int)
 + remove(step: int)
 + back(number: int = 0)
 + on(number: int = 0)
+	// refused on a human step not done, as done is
++ review_done(number: int = 0)
+	// the person's tick: the human step is done and the step after it is worked
 + restarted()
 + plan(steps: list[PromptStep])
+	// a human step marked done that was not done before raises HumanStepIsThePersons
 + add(text: str)
 + take_off_interruptions(): list[str]
 ---<<raises>>--> StepNotPlanned
 ---<<raises>>--> StepStateUnknown
+---<<raises>>--> HumanStepIsThePersons
+---<<holds>>--> PromptStep
 ---<<reads tool with>>--> StepTool
 
 ## StepTool
@@ -352,11 +458,74 @@ The CDD tool a step's text names, written `<action> <practice>-<fidelity> in <fo
 ----
 + named_in(text: str): StepTool | None
 	// none for text naming no action of the action catalogue before a fidelity slug, or a fidelity no registered practice has
+---<<looks action up in>>--> ActionCatalogue
 ---<<looks fidelity up in>>--> PracticeCatalogue
+
+## PromptStep
+
+One step of an item, as the queue's file and set_steps hold it: its text and where it stands. A step has no behaviour of its own: its item's ItemSteps change it, and ItemStep is the tool that names one.
+
+------
++ text: str
++ state: StepState
+	// one of STEP_STATES: pending, in_progress, done
+----
+
+## ShownStep : PromptStep
+
+A step as the band reads it: its text and state, and the CDD tool its text names, when it names one. The queue's file never keeps the tool.
+
+------
++ tool: dict
+	// StepTool.data
+----
+
+## WaitingDecision
+
+A decision waiting on the person: the item it is on, the number from 1 of its human step, or 0 for an item asking a decision itself, and its question, the text after its mark.
+
+------
++ item: str
++ step: int
++ question: str
+----
+
+## NewItem
+
+An item a call creates whole: its text, and the steps planned for it, in order, each not started.
+
+------
++ text: str
++ steps: list[str]
+----
+
+## DonePromptBrief
+
+A done item as the queue's answer brings it: its id, its text, that it is done, and its bot, so the band draws it dim in its place and its bot keeps its row. Its steps and files stay in the queue's file, so the answer stays short however many items are done.
+
++ DonePromptBrief(prompt: Item)
+------
++ id: str
++ text: str
++ is_done: bool
++ robot: str
+----
+---<<briefs>>--> Item
+---<<annotated with>>--> Identity
+
+## SentMessage
+
+A message the person sent straight to the chat, read for whether it asks for work.
+
++ SentMessage(text: str)
+------
++ is_only_talk: bool
+	// an answer, an acknowledgement, only marks, or a short question that asks for no work; a board viewer's state is not the person's words, and a message holding a paste is never only talk
+----
 
 ## ItemTextEmpty : ValueError
 
-A call asked for a new item whose text is only spaces: there is no work to queue.
+A call asked for a new item whose text is only spaces, or only a board viewer's state: there is no work to queue.
 
 + ItemTextEmpty(chat: str)
 ------
@@ -392,6 +561,42 @@ A robot was renamed to the name another robot on the queue has, matched with no 
 + name: str
 ----
 
+## FullRunTiersUnknown : ValueError
+
+The person asked the lead for a full run naming no tier the suite has (unit, heavy, e2e): there is nothing to run.
+
++ FullRunTiersUnknown(tiers: list[str])
+------
++ tiers: list[str]
+----
+
+## NoPromptsToSend : ValueError
+
+A call asked to send a chat's items to another chat and named none.
+
++ NoPromptsToSend(chat: str)
+------
++ chat: str
+----
+
+## PromptsSentToOwnChat : ValueError
+
+A call asked to send a chat's items to that chat itself, where they already are.
+
++ PromptsSentToOwnChat(chat: str)
+------
++ chat: str
+----
+
+## PromptNotQueued : LookupError
+
+A call named an item the queue does not hold, such as one already sent or removed; when the chat's queue archive says it was taken off, the message says when.
+
++ PromptNotQueued(prompt: str, chat: str, held: list[str], taken_off: str = "")
+------
++ prompt: str
+----
+
 ## PromptHandedOff : PromptNotQueued
 
 A call named a card the chat's latest handoff took off its queue: the chat that takes the handoff up works it now, so the robot still on it is told to stop its work, keep what is done and report what it changed.
@@ -411,9 +616,26 @@ A call named a chat by something that is not a chat id: empty, or a path that le
 + chat: str
 ----
 
+## ChatNotKnown : LookupError
+
+A call from one chat named another chat that no folder in the chats folder is kept for: a mistyped chat id, or a chat that never connected. Queued there, the item would wait on a queue nobody reads.
+
++ ChatNotKnown(chat: str, chats_folder: Path)
+------
++ chat: str
+----
+
 ## QueueFileUnreadable : JsonFileUnreadable
 
 A chat's queue file, or a saved queue file being loaded, does not hold a prompt queue: it is damaged, cut off, empty, or holds something other than items that each have an id of their own and a text. Nothing is written over it.
+
+------
+----
++ message(path: Path, cause: Exception): str
+
+## RobotRunsUnreadable : JsonFileUnreadable
+
+A chat's record of robot runs, robot-runs.jsonl, holds a line that is not a run. Nothing is written over it, so a person can repair it or move it away.
 
 ------
 ----
@@ -426,4 +648,25 @@ A call gave a step a state that is none of the states a step has.
 + StepStateUnknown(state: str)
 ------
 + state: str
+----
+
+## StepNotPlanned : LookupError
+
+A call named a step of an item that the item's steps do not reach.
+
++ StepNotPlanned(prompt: str, step: int, planned: int)
+------
++ prompt: str
++ step: int
++ planned: int
+----
+
+## HumanStepIsThePersons : PermissionError
+
+The agent tried to mark a human step done, one whose text starts with [human review]: only the person ticks it, from the queue band, once they have looked or decided.
+
++ HumanStepIsThePersons(prompt: str, step: str)
+------
++ prompt: str
++ step: str
 ----
