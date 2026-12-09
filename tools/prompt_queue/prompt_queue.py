@@ -1575,9 +1575,8 @@ class Queue:
             for item in held:
                 if item.robot.casefold() == robot.casefold():
                     item._assign(renamed)
-            self._keep(held)
-            self._keep_theme(robot, "")
-            self._keep_theme(renamed, theme)
+            themes = self._themes_with(self._themes_with(self.themes, robot, ""), renamed, theme)
+            self._keep(held, {_THEMES: themes})
         return _ok()
 
     def _refuse_taken_name(self, robot: str, name: str) -> None:
@@ -1598,11 +1597,13 @@ class Queue:
 
     def _keep_theme(self, robot: str, theme: str) -> None:
         """Keep theme as robot's one-line theme beside the other bots' themes. Its caller holds the queue's file."""
+        self._file.write({**self._file.read(), _THEMES: self._themes_with(self.themes, robot, theme)})
+
+    def _themes_with(self, themes: dict[str, str], robot: str, theme: str) -> dict[str, str]:
+        """themes with theme as robot's one-line theme in place of any it had; a theme of only spaces takes it off."""
         sentence = " ".join(theme.split())
-        themes = {held: said for held, said in self.themes.items() if held.casefold() != robot.casefold()}
-        if sentence:
-            themes[robot] = sentence
-        self._file.write({**self._file.read(), _THEMES: themes})
+        kept = {held: said for held, said in themes.items() if held.casefold() != robot.casefold()}
+        return {**kept, robot: sentence} if sentence else kept
 
     def _to_send(self, held: list[Item], prompts: list[str], to_chat: str) -> list[Item]:
         """The items of held whose ids are prompts, in queue order, to send to to_chat: refused when none is named, one
@@ -1723,10 +1724,11 @@ class Queue:
             self._file.write({**self._file.read(), choice: is_on})
         return _ok()
 
-    def _keep(self, prompts: list[Item]) -> None:
-        """Write prompts as the queue, beside whatever else the queue's file holds. Its caller holds the file from the
-        read prompts were made from, so no other caller's change comes between that read and this write."""
-        self._file.write({**self._file.read(), "prompts": [prompt.record for prompt in prompts]})
+    def _keep(self, prompts: list[Item], beside: dict[str, object] | None = None) -> None:
+        """Write prompts as the queue, and what beside holds, such as the themes, in the same write, beside whatever else
+        the queue's file holds. Its caller holds the file from the read prompts were made from, so no other caller's change
+        comes between that read and this write."""
+        self._file.write({**self._file.read(), "prompts": [prompt.record for prompt in prompts], **(beside or {})})
 
 
 def _chat_folder(chat: str) -> Path:

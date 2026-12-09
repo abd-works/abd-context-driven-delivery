@@ -1,9 +1,10 @@
 import tempfile
 from pathlib import Path
 
-from mamba import before, describe, it
+from mamba import before, context, describe, it
 from expects import equal, expect, raise_error
 
+from harness.installation.json_file import JsonFile
 from tools.prompt_queue.prompt_queue import Queue, RobotNameTaken
 
 
@@ -44,3 +45,38 @@ with describe("a robot renamed from the queue band"):
     with it("changes nothing for a name of only spaces"):
         self.queue.bot("Gears").rename("   ")
         expect(([prompt.robot for prompt in self.queue.prompts], self.queue.themes)).to(equal((["Gears", "Gears", "Sparky"], {"Gears": "The band's view"})))
+
+    with it("writes the queue's file once, so a failed write cannot leave its cards renamed and its theme under the old name"):
+        writes = []
+        write = JsonFile.write
+        JsonFile.write = lambda file, value: (writes.append(value), write(file, value))[1]
+        try:
+            self.queue.bot("Gears").rename("Cogs")
+        finally:
+            JsonFile.write = write
+        expect(len(writes)).to(equal(1))
+
+    with context("that the robot has a theme and no cards"):
+        with before.each:
+            self.queue.set_theme("Bolt", "Token savings")
+
+        with it("keeps its theme under the new name"):
+            self.queue.bot("Bolt").rename("Rivet")
+            expect(self.queue.themes).to(equal({"Gears": "The band's view", "Rivet": "Token savings"}))
+
+        with it("is refused a name another robot has"):
+            expect(lambda: self.queue.bot("Bolt").rename("Gears")).to(raise_error(RobotNameTaken))
+
+    with context("that another robot holds a name only by its theme"):
+        with before.each:
+            self.queue.set_theme("Bolt", "Token savings")
+
+        with it("refuses that name"):
+            expect(lambda: self.queue.bot("Gears").rename("bolt")).to(raise_error(RobotNameTaken))
+
+        with it("keeps both robots as they were when the name is refused"):
+            try:
+                self.queue.bot("Gears").rename("Bolt")
+            except RobotNameTaken:
+                pass
+            expect(([prompt.robot for prompt in self.queue.prompts], self.queue.themes)).to(equal((["Gears", "Gears", "Sparky"], {"Gears": "The band's view", "Bolt": "Token savings"})))
