@@ -611,7 +611,25 @@ export async function finishTurn($: EngineInterface, isAnswered: boolean): Promi
     await waitForDecision($)
     return
   }
+  if (await isPastHalfFull($)) {
+    return
+  }
   await sendNext($)
+}
+
+// Past this share of its context window a chat or a robot hands its work off: it works worse, and soon compacts.
+const HAND_OFF_PERCENT = 50
+
+/** Whether the lead's context window is past half full; when it is, the lead is asked to finish the card in hand and
+ * write the session handoff instead of taking the next card. */
+async function isPastHalfFull($: EngineInterface): Promise<boolean> {
+  const percent = (await $.session.usage()).context.percent ?? 0
+  if (percent < HAND_OFF_PERCENT) {
+    return false
+  }
+  const text = (await queueInstructions($)).of('Hand off at half full', { percent })
+  await $.prompt.submit({ text, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Asking the lead to hand off at half full'))
+  return true
 }
 
 /** A robot's sub-agent started a turn: it is working, so no check on it is due. */
@@ -640,7 +658,19 @@ async function recordRobotRun($: EngineInterface, agentId: string): Promise<void
   if (!agent) {
     return
   }
+  await askRobotHandOff($, robot, card, agentId, agent.tokenCount, agent.contextWindowSize)
   await botRecordRun($, robot, card, agent.tokenCount, Math.round((Date.now() - agent.startTime) / 1000))
+}
+
+/** A robot past half its context window: the lead is asked to have it write a mini handoff of its card and end, and to
+ * start a fresh robot on the card from it. */
+async function askRobotHandOff($: EngineInterface, robot: string, card: string, agentId: string, tokens: number, window: number | undefined): Promise<void> {
+  const percent = window ? Math.round((tokens / window) * 100) : 0
+  if (percent < HAND_OFF_PERCENT) {
+    return
+  }
+  const text = (await queueInstructions($)).of('Robot at half full', { robot, agent: agentId, card, percent, chat: await $.session.id() })
+  await $.prompt.submit({ text, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, `Asking ${robot} to hand off card [${card}]`))
 }
 
 async function scheduleRobotCheck($: EngineInterface, agentId: string, ms: number): Promise<void> {

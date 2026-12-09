@@ -44,3 +44,25 @@ Card 788e8c2fe1e4. Each time a robot's sub-agent ends a turn, the queue mod read
 *Given* Sparky has two runs, of 42,000 and 8,000 tokens, one done and one stopped
 *When* the lead asks for the robots' runs
 *Then* Sparky's line gives 2 runs, 50,000 tokens, their seconds added up, 1 done and 1 stopped
+
+### (S) Agent --> Hand Off Before Context Half Full
+
+Card 3b0477b5c825. A chat that works past half its context window works worse and soon compacts, losing what it held. When the lead's turn ends with its context window past half full and the queue playing, the queue mod asks it, instead of the next card, to finish the card in hand, write the session handoff (which keeps the queue beside it), and tell the person to start a new chat on the session, which picks the queue up. When a robot's sub-agent ends a turn past half its window, the mod asks the lead to have that robot write a mini handoff of its card as a step on the card (what is done, found and decided, the step it stands at, its uncommitted files), end, and start a fresh robot on the card from that step.
+
+#### Scenario: The lead passes half full while the queue plays
+
+*Given* the queue plays and the lead's context window is 55% full
+*When* the lead's turn ends
+*Then* the lead is asked to finish the card in hand and write the session handoff, not to take the next card
+
+#### Scenario: The lead under half full takes the next card
+
+*Given* the queue plays and the lead's context window is 30% full
+*When* the lead's turn ends
+*Then* the lead is asked to take the next card
+
+#### Scenario: A robot passes half full
+
+*Given* Sparky's sub-agent was handed Write the scenarios (a) and has used 110,000 tokens of a 200,000 window
+*When* Sparky's sub-agent ends a turn
+*Then* the lead is asked to have Sparky write a mini handoff of card [a] on the card, end, and start a fresh robot on card [a] from it

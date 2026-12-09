@@ -280,6 +280,9 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
   const instructions = { text: QUEUE_INSTRUCTIONS_COPY }
   on('fs.read', (_, e) => ((e as { path: string }).path.split('\\').join('/').endsWith(INSTRUCTIONS_FILE) ? { value: instructions.text } : { deny: `no file ${(e as { path: string }).path}` }) as never)
   // Each tool the mod called, with its arguments, and the tools the server refuses, as a test sets them.
+  // The lead's context window as the engine measures it, how full in percent: nearly empty, unless a test fills it.
+  const context = { percent: 5 }
+  on('session.usage', () => ({ value: { context: { window: 200_000, tokens: context.percent * 2_000, percent: context.percent } } }) as never)
   const calls: { tool: string; args: Record<string, unknown> }[] = []
   const refused = new Set<string>()
   // The tools that answer something other than a queue, as a test sets them.
@@ -329,7 +332,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     stored.queue = { value: server.call('queue.show_whole', {}), version: stored.queue!.version + 1 }
   }
 
-  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions }
+  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -567,6 +570,23 @@ async function unawaitedWorkSettled(): Promise<void> {
 }
 
 const FINISHED_TURN = { answer: 'Done.', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' } as const
+
+for (const percent of [55, 30]) {
+  test(`a finished turn with the lead's context window ${percent}% full asks it ${percent >= 50 ? 'to hand off instead of taking the next card' : 'for the next card'}`, async ($, on) => {
+    seedQueue(on, false, '', QUEUED, true).context.percent = percent
+    const submitted: string[] = []
+    on('prompt.submit', (_, e) => {
+      submitted.push(e.text)
+      return { text: e.text }
+    })
+    on('turn.complete', () => ({ text: 'Done.' }))
+
+    await $.turn.complete(FINISHED_TURN)
+    await unawaitedWorkSettled()
+
+    expect([submitted.some(text => text.includes('write the session handoff')), submitted.includes(ASK_FOR_NEXT)]).toEqual([percent >= 50, percent < 50])
+  })
+}
 
 for (const isPlaying of [true, false]) {
   test(`a finished turn ${isPlaying ? 'asks the agent for the next prompt while playing' : 'asks nothing while paused'}`, async ($, on) => {
@@ -3272,6 +3292,21 @@ test("a sub-agent that is no robot's keeps no run", async ($, on) => {
   const { seeded } = await robotStopped($, on, ROBOT_CARDS, 'helper')
 
   expect(seeded.calls.filter(call => call.tool === 'bot.record_run')).toEqual([])
+})
+
+test("a robot's sub-agent past half its context window has the lead ask it for a mini handoff of its card and start a fresh robot", async ($, on) => {
+  on('agent.list', () => ({ value: [{ id: 's1', tokenCount: 110_000, contextWindowSize: 200_000, startTime: Date.now() }] }) as never)
+  const { asked } = await robotStopped($, on)
+
+  const handOff = asked.find(text => text.includes('mini handoff')) ?? ''
+  expect([handOff.includes('Sparky'), handOff.includes('[a]'), handOff.includes('fresh robot')]).toEqual([true, true, true])
+})
+
+test("a robot's sub-agent under half its context window is asked for no handoff", async ($, on) => {
+  on('agent.list', () => ({ value: [{ id: 's1', tokenCount: 40_000, contextWindowSize: 200_000, startTime: Date.now() }] }) as never)
+  const { asked } = await robotStopped($, on)
+
+  expect(asked.filter(text => text.includes('mini handoff'))).toEqual([])
 })
 
 test('a robot whose sub-agent stops with its card not done is checked on a minute later', async ($, on) => {

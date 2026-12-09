@@ -146,6 +146,14 @@ start it with the Agent tool in the background, its description starting "{robot
 
 The person changed {robot}'s card [{card}]: {change}. Tell {robot} with SendMessage to {agent}, in those words, then carry on.
 
+## Hand off at half full
+
+Your context window is {percent}% full, past half, so do not take the next card. Finish the card in hand and mark it done, then write the session handoff with session.write_handoff, which keeps this chat's queue beside it. Then tell the person to start a new chat on this session: it loads the queue from the handoff and takes it up from the next card.
+
+## Robot at half full
+
+{robot}'s sub-agent {agent} is past half its context window, at {percent}%. Tell {robot} with SendMessage to {agent} to write a mini handoff of card [{card}] and end: one step on the card with item.add_step(chat="{chat}", item="{card}", text=...), its text starting "[handoff]", saying what is done, what it found and decided, the step it stands at, and its uncommitted files. Once it has, start a fresh robot on card [{card}] with an Agent call, telling it to read that [handoff] step first and go on from the step it names.
+
 ## Check on a stopped robot
 
 {robot}'s sub-agent {agent} has stopped, and its card [{card}] is not done. Nothing a sub-agent started runs once its turn ends, so do not take its word that work is still running.
