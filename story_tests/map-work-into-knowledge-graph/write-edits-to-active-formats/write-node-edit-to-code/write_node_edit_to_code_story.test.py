@@ -40,6 +40,9 @@ TOOLSETS = (
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
     "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
+    "cdd_guidance.practices.bdd.model.nodes:Description",
+    "cdd_guidance.practices.bdd.model.nodes:Context",
+    "cdd_guidance.practices.bdd.model.nodes:Observation",
     "cdd_guidance.practices.ux.model.nodes:Screen",
 )
 
@@ -101,12 +104,42 @@ class CodeProject:
         ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file) for file in self.files], apart=False, checks=False)
         return self.members_held(path)
 
+    def nodes_held_in(self, file: str) -> list[tuple]:
+        """The kind, name, path, lines and children of each node the session's knowledge graph reads from file."""
+        graph = ToolCall({}, self.root).session.graph
+        held = []
+        for practice in graph.practices.opened.values():
+            nodes = practice.reading.in_graph
+            held.extend((node.type, node.name, node.path, node.source.start_line, node.source.end_line, [child.name for child in nodes.edge_index.direct_children(node)]) for node in nodes.nodes() if node.source is not None and node.source.file == file)
+        return sorted(held, key=str)
+
+    def nodes_read_again_in(self, file: str) -> list[tuple]:
+        """The nodes the graph reads from file once it reads the file again (``nodes_held_in``)."""
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file)], apart=False, checks=False)
+        return self.nodes_held_in(file)
+
     def passed(self, format: str) -> int:
         return ToolCall({}, self.root).session.graph.changes.lowest_position_of(format)
 
     @property
     def last_change(self) -> int:
         return ToolCall({}, self.root).session.graph.changes.last_position
+
+
+# The describe of the spec change log in its code, and its two contexts, as the graph reads their paths.
+SPEC_DESCRIBE = "change-log-spec/the-change-log-a-graph-keeps-its-edits-in"
+APPENDED = f"{SPEC_DESCRIBE}/that-an-edit-is-appended"
+WITHDRAWN = f"{SPEC_DESCRIBE}/that-an-edit-is-withdrawn"
+APPENDED_BLOCK = """    with describe("that an edit is appended"):
+        with it("should give the change the next position"):
+            expect(ChangeLog().append(1)).to(equal(1))
+"""
+WITHDRAWN_BLOCK = """    with describe("that an edit is withdrawn"):
+        with it("should drop the change"):
+            pass
+"""
+# The spec change log with both its contexts, the second after a blank line.
+SPEC_TWO_CONTEXTS_TEXT = f"{BDD_SPEC_CODE_TEXT}\n{WITHDRAWN_BLOCK}"
 
 
 # Where the story test of Add Book is once the story is renamed Add Title: a rename is a move.
@@ -322,6 +355,114 @@ with story("Write Node Edit To Code"):
             expect(held).to(equal(self.project.members_read_again("graph/change-log")))
         with and_("the typescript format has passed the edit in the Change Log"):
             expect(self.project.passed("typescript")).to(equal(self.project.last_change))
+
+    with scenario("A spec's block edit is written into its code by rendering the block that holds the change through the code format's adapter | renames to that an edit is added | context that an edit is appended | with describe(\"that an edit is added\"): in place of its heading"):
+        with given("the python format is active for the BDD practice's behavior"):
+            self.project = CodeProject({BDD_SPEC_CODE: SPEC_TWO_CONTEXTS_TEXT}, "bdd", {"behavior": "python"})
+        with and_("harness/graph/change_log_spec.py holds the describe the change log a graph keeps its edits in with its contexts that an edit is appended and that an edit is withdrawn"):
+            pass
+        with when("the Agent renames to that an edit is added the context that an edit is appended through its node tool"):
+            # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered(operation, arguments)
+            #   -> BehaviorNode.span_lines -> PythonBddModel.block_read -> PythonBddModel.block_rendered
+            #   -> HoldsBlocks.span_edited -> NodeLines.rendered_over -> HoldsBlocks.span_taken -> ChangeLog.passed("python")
+            self.project.call_from_chat("context.rename", file=BDD_SPEC_CODE, read_path=APPENDED, name="that an edit is added")
+        with then("harness/graph/change_log_spec.py holds with describe('that an edit is added'): in place of its heading, every other line as it was, as the python format's adapter renders the edited block"):
+            expect((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8")).to(equal(SPEC_TWO_CONTEXTS_TEXT.replace('with describe("that an edit is appended"):', 'with describe("that an edit is added"):')))
+        with and_("the knowledge graph holds the nodes of harness/graph/change_log_spec.py as a read of the file does now"):
+            held = self.project.nodes_held_in(BDD_SPEC_CODE)
+            expect(held).to(equal(self.project.nodes_read_again_in(BDD_SPEC_CODE)))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A spec's block edit is written into its code by rendering the block that holds the change through the code format's adapter | renames to should number the change | it should give the change the next position | with it(\"should number the change\"): in place of its heading, its body as it was"):
+        with given("the python format is active for the BDD practice's behavior"):
+            self.project = CodeProject({BDD_SPEC_CODE: SPEC_TWO_CONTEXTS_TEXT}, "bdd", {"behavior": "python"})
+        with and_("harness/graph/change_log_spec.py holds the describe the change log a graph keeps its edits in with its contexts that an edit is appended and that an edit is withdrawn"):
+            pass
+        with when("the Agent renames to should number the change the it should give the change the next position through its node tool"):
+            # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered(operation, arguments)
+            #   -> BehaviorNode.span_lines -> PythonBddModel.block_read -> PythonBddModel.block_rendered
+            #   -> HoldsBlocks.span_edited -> NodeLines.rendered_over -> HoldsBlocks.span_taken -> ChangeLog.passed("python")
+            self.project.call_from_chat("observation.rename", file=BDD_SPEC_CODE, read_path=f"{APPENDED}/should-give-the-change-the-next-position", name="should number the change")
+        with then("harness/graph/change_log_spec.py holds with it('should number the change'): in place of its heading, its body as it was, every other line as it was, as the python format's adapter renders the edited block"):
+            expect((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8")).to(equal(SPEC_TWO_CONTEXTS_TEXT.replace('with it("should give the change the next position"):', 'with it("should number the change"):')))
+        with and_("the knowledge graph holds the nodes of harness/graph/change_log_spec.py as a read of the file does now"):
+            held = self.project.nodes_held_in(BDD_SPEC_CODE)
+            expect(held).to(equal(self.project.nodes_read_again_in(BDD_SPEC_CODE)))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A spec's block edit is written into its code by rendering the block that holds the change through the code format's adapter | moves before the context that an edit is appended | context that an edit is withdrawn | the context that an edit is withdrawn first, the blank line between the two kept between them"):
+        with given("the python format is active for the BDD practice's behavior"):
+            self.project = CodeProject({BDD_SPEC_CODE: SPEC_TWO_CONTEXTS_TEXT}, "bdd", {"behavior": "python"})
+        with and_("harness/graph/change_log_spec.py holds the describe the change log a graph keeps its edits in with its contexts that an edit is appended and that an edit is withdrawn"):
+            pass
+        with when("the Agent moves the context that an edit is withdrawn before the context that an edit is appended through its node tool"):
+            # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered(operation, arguments)
+            #   -> BehaviorNode.span_lines -> PythonBddModel.block_read -> PythonBddModel.block_rendered
+            #   -> HoldsBlocks.span_edited -> NodeLines.rendered_over -> HoldsBlocks.span_taken -> ChangeLog.passed("python")
+            self.project.call_from_chat("context.move_before", file=BDD_SPEC_CODE, read_path=WITHDRAWN, other={"file": BDD_SPEC_CODE, "read_path": APPENDED})
+        with then("harness/graph/change_log_spec.py holds the context that an edit is withdrawn first, the blank line between the two kept between them, every other line as it was, as the python format's adapter renders the edited block"):
+            expect((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8")).to(equal(SPEC_TWO_CONTEXTS_TEXT.replace(f"{APPENDED_BLOCK}\n{WITHDRAWN_BLOCK}", f"{WITHDRAWN_BLOCK}\n{APPENDED_BLOCK}")))
+        with and_("the knowledge graph holds the nodes of harness/graph/change_log_spec.py as a read of the file does now"):
+            held = self.project.nodes_held_in(BDD_SPEC_CODE)
+            expect(held).to(equal(self.project.nodes_read_again_in(BDD_SPEC_CODE)))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A spec's block edit is written into its code by rendering the block that holds the change through the code format's adapter | removes | context that an edit is withdrawn | no context that an edit is withdrawn"):
+        with given("the python format is active for the BDD practice's behavior"):
+            self.project = CodeProject({BDD_SPEC_CODE: SPEC_TWO_CONTEXTS_TEXT}, "bdd", {"behavior": "python"})
+        with and_("harness/graph/change_log_spec.py holds the describe the change log a graph keeps its edits in with its contexts that an edit is appended and that an edit is withdrawn"):
+            pass
+        with when("the Agent removes the context that an edit is withdrawn through its node tool"):
+            # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered(operation, arguments)
+            #   -> BehaviorNode.span_lines -> PythonBddModel.block_read -> PythonBddModel.block_rendered
+            #   -> HoldsBlocks.span_edited -> NodeLines.rendered_over -> HoldsBlocks.span_taken -> ChangeLog.passed("python")
+            self.project.call_from_chat("context.remove", file=BDD_SPEC_CODE, read_path=WITHDRAWN)
+        with then("harness/graph/change_log_spec.py holds no context that an edit is withdrawn, every other line as it was, as the python format's adapter renders the edited block"):
+            expect((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8")).to(equal(SPEC_TWO_CONTEXTS_TEXT.replace(f"\n{WITHDRAWN_BLOCK}", "")))
+        with and_("the knowledge graph holds the nodes of harness/graph/change_log_spec.py as a read of the file does now"):
+            held = self.project.nodes_held_in(BDD_SPEC_CODE)
+            expect(held).to(equal(self.project.nodes_read_again_in(BDD_SPEC_CODE)))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A spec's block edit is written into its code by rendering the block that holds the change through the code format's adapter | adds the context that the log is full to | context that an edit is appended | with context(\"that the log is full\"): and pass after its it, a blank line above"):
+        with given("the python format is active for the BDD practice's behavior"):
+            self.project = CodeProject({BDD_SPEC_CODE: SPEC_TWO_CONTEXTS_TEXT}, "bdd", {"behavior": "python"})
+        with and_("harness/graph/change_log_spec.py holds the describe the change log a graph keeps its edits in with its contexts that an edit is appended and that an edit is withdrawn"):
+            pass
+        with when("the Agent adds the context that the log is full to the context that an edit is appended through its node tool"):
+            # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered(operation, arguments)
+            #   -> BehaviorNode.span_lines -> PythonBddModel.block_read -> PythonBddModel.block_rendered
+            #   -> HoldsBlocks.span_edited -> NodeLines.rendered_over -> HoldsBlocks.span_taken -> ChangeLog.passed("python")
+            self.project.call_from_chat("context.new_context", file=BDD_SPEC_CODE, read_path=APPENDED, name="that the log is full")
+        with then("harness/graph/change_log_spec.py holds with context('that the log is full'): and pass after its it, a blank line above, every other line as it was, as the python format's adapter renders the edited block"):
+            expect((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8")).to(equal(SPEC_TWO_CONTEXTS_TEXT.replace(APPENDED_BLOCK, APPENDED_BLOCK + '\n        with context("that the log is full"):\n            pass\n')))
+        with and_("the knowledge graph holds the nodes of harness/graph/change_log_spec.py as a read of the file does now"):
+            held = self.project.nodes_held_in(BDD_SPEC_CODE)
+            expect(held).to(equal(self.project.nodes_read_again_in(BDD_SPEC_CODE)))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A spec's block edit is written into its code by rendering the block that holds the change through the code format's adapter | adds the it should flush the change to | context that an edit is appended | with it(\"should flush the change\"): and its signature marker after its it, a blank line above"):
+        with given("the python format is active for the BDD practice's behavior"):
+            self.project = CodeProject({BDD_SPEC_CODE: SPEC_TWO_CONTEXTS_TEXT}, "bdd", {"behavior": "python"})
+        with and_("harness/graph/change_log_spec.py holds the describe the change log a graph keeps its edits in with its contexts that an edit is appended and that an edit is withdrawn"):
+            pass
+        with when("the Agent adds the it should flush the change to the context that an edit is appended through its node tool"):
+            # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered(operation, arguments)
+            #   -> BehaviorNode.span_lines -> PythonBddModel.block_read -> PythonBddModel.block_rendered
+            #   -> HoldsBlocks.span_edited -> NodeLines.rendered_over -> HoldsBlocks.span_taken -> ChangeLog.passed("python")
+            self.project.call_from_chat("context.new_observation", file=BDD_SPEC_CODE, read_path=APPENDED, name="should flush the change")
+        with then("harness/graph/change_log_spec.py holds with it('should flush the change'): and its signature marker after its it, a blank line above, every other line as it was, as the python format's adapter renders the edited block"):
+            expect((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8")).to(equal(SPEC_TWO_CONTEXTS_TEXT.replace(APPENDED_BLOCK, APPENDED_BLOCK + '\n        with it("should flush the change"):\n            pass  # BDD: SIGNATURE\n')))
+        with and_("the knowledge graph holds the nodes of harness/graph/change_log_spec.py as a read of the file does now"):
+            held = self.project.nodes_held_in(BDD_SPEC_CODE)
+            expect(held).to(equal(self.project.nodes_read_again_in(BDD_SPEC_CODE)))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
 
     with scenario("A practice that cannot write code yet fails loudly and keeps the change"):
         with given("the code format is active for a practice whose nodes cannot yet write their code lines"):

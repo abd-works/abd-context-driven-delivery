@@ -172,11 +172,10 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         text = self._spec_text(file)
         if text is None:
             return
-        spec = self.practice.formats.for_file(file).parse_code(text)
+        spec = self.spec_as_read(file, text)
         self.specs.hold(relative, spec)
         spec.load_source_facts(text)
         spec.imported_classes = [list(reference) for reference in ScriptImports(text).class_references(file, Path(self.in_graph.source_root))]
-        spec.name = file.stem
         self._add_tree(spec, text.splitlines(), relative)
 
     def _realization_files(self, root: Path) -> list[Path]:
@@ -249,26 +248,39 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         self.graph.edges.link(_BEHAVIOR_EDGES[node.type], parent, added)
         return added
 
-    def parts_as_read(self, file: str) -> "RealizationAsRead | None":
-        """file, a BDD realization document, as it reads now, once an edit put a new block's lines in it
-        (*RealizationAsRead*); none for a spec written in code."""
-        return RealizationAsRead(self, file) if is_bdd_realization(Path(self.in_graph.source_root) / file) else None
+    def parts_as_read(self, file: str) -> "SpecAsRead | None":
+        """file, a spec written in code or a BDD realization document, as it reads now, once an edit put a new block's
+        lines in it (*SpecAsRead*); none for a file that is neither."""
+        path = Path(self.in_graph.source_root) / file
+        if not is_bdd_realization(path) and not self.reads_spec(path):
+            return None
+        return SpecAsRead(self, file)
+
+    def spec_as_read(self, file: Path, text: str) -> BddModel:
+        """The spec text holds, file's: a realization's as it draws it (*RealizationSpec*), else the describe tree the
+        model of file's language reads, named by file's stem as a read of the working copy names it."""
+        if is_bdd_realization(file):
+            return RealizationSpec(text).spec
+        spec = self.practice.formats.for_file(file).parse_code(text)
+        spec.name = file.stem
+        return spec
 
 
-class RealizationAsRead:
-    """*RealizationAsRead* are the *PartsAsRead* of a BDD realization document: the describe, context or `it` it now
-    writes at a path, read from the document as it is on disk now, its path the kebab case of the names from its spec
-    down, and that block recorded under its parent as a read of the document records it
-    (*BddGraphReading* ``behavior_added``)."""
+class SpecAsRead:
+    """*SpecAsRead* are the *PartsAsRead* of a spec, written in code or drawn by a BDD realization document: the
+    describe, context or `it` it now writes at a path, read from the file as it is on disk now by the model of its
+    format (``BddGraphReading.spec_as_read``), its path the kebab case of the names from its spec down, and that block
+    recorded under its parent as a read of the file records it (*BddGraphReading* ``behavior_added``)."""
 
     def __init__(self, reading: BddGraphReading, relative: str) -> None:
-        # The document is read from disk, so a batch of edits holding its writes writes them first.
+        # The file is read from disk, so a batch of edits holding its writes writes them first.
         reading.graph.file_texts.write_held()
         self._reading = reading
         self._relative = relative
-        text = (Path(reading.in_graph.source_root) / relative).read_text(encoding="utf-8")
+        file = Path(reading.in_graph.source_root) / relative
+        text = file.read_text(encoding="utf-8")
         self._lines = text.splitlines()
-        self._spec = RealizationSpec(text).spec
+        self._spec = reading.spec_as_read(file, text)
 
     def part_at(self, path: str, parent: str | None = None) -> "ModelNode | None":
         return next((node for node in self._spec.behavior_nodes() if self._path_of(node) == path), None)

@@ -9,7 +9,9 @@ from typing import Callable, Iterable, List, Optional, Tuple, Union
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.source_code import CODE_LANGUAGES, JAVASCRIPT, PYTHON, TYPESCRIPT, BraceCall, CodeBody, CodeLanguage, InsideLines, WrittenBlock
+from harness.graph.file_texts import FileTexts
 from harness.graph.graph import Graph
+from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 
@@ -33,19 +35,25 @@ BehaviorBlock = Union[Description, Context, Observation]
 ParentBlock = Union[BddModel, Description, Context]
 
 
-# The line of a spec's code that opens its top describe: `with description("...")`, `with describe("...")` or
-# `describe('...', () => {`, at the start of its line.
-_TOP_DESCRIBE = re.compile(r"^(?:with\s+)?(?:describe|description)\(")
+# The name of the describe a nested block is read inside when it is read standing alone (``block_read``), which no
+# render writes.
+_HELD_ALONE = "a block read alone"
 
 
-def _phrase_renamed(line: str, old: str, new: str) -> str:
-    """line with the first place it writes old as a whole phrase, in any case, written with new, in lower case where
-    line writes old in lower case."""
-    found = re.search(rf"(?<![\w$]){re.escape(old)}(?![\w$])", line, re.IGNORECASE)
+def _blocks_under(block: BehaviorBlock) -> List[BehaviorBlock]:
+    """Every context and `it` under block, at any depth."""
+    under = list(block.children_blocks())
+    return [*under, *(deeper for child in under for deeper in _blocks_under(child))]
+
+
+def _phrase_renamed(text: str, old: str, new: str) -> str:
+    """text with the first place it writes old as a whole phrase, in any case, written with new, in lower case where
+    text writes old in lower case."""
+    found = re.search(rf"(?<![\w$]){re.escape(old)}(?![\w$])", text, re.IGNORECASE)
     if found is None:
-        return line
+        return text
     written = new.lower() if found.group(0).islower() else new
-    return line[:found.start()] + written + line[found.end():]
+    return text[:found.start()] + written + text[found.end():]
 
 
 class UnreadableSpec(ValueError):
@@ -111,15 +119,33 @@ class CodeBddModel(BddModel):
         return self.parse_code(text)
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name in the spec's top describe, where it writes the spec's old name as a whole phrase, in the case the
-        describe writes it, as `describe('a comment box')` writes the spec Comment Box; every other line as it was. A
-        top describe that does not write the old name is not renamed (*OwnLinesNotWritten*)."""
-        text = lines.text
-        at = next((number for number, line in enumerate(text) if _TOP_DESCRIBE.match(line)), None)
-        renamed = _phrase_renamed(text[at], self.name, name) if at is not None else None
-        if renamed is None or renamed == text[at]:
+        """Write name in the spec's code, lines: the spec read from them by this language's adapter, its first top
+        describe that writes the spec's old name as a whole phrase renamed to write name there in the case it writes
+        it, as `describe('a comment box')` writes the spec Comment Box, and the spec rendered again by the adapter over
+        lines, only the lines the rename changed written (*NodeLines* ``rendered_over``). A spec whose top describes do
+        not write the old name is not renamed (*OwnLinesNotWritten*)."""
+        read = self.span_read(lines.text, type(self))
+        top = next((each for each in read.descriptions if _phrase_renamed(each.name, self.name, name) != each.name), None)
+        if top is None:
             raise OwnLinesNotWritten(self, "rename")
-        lines.write_over([*text[:at], renamed, *text[at + 1:]])
+        before = self.span_render(read)
+        top.name = _phrase_renamed(top.name, self.name, name)
+        lines.rendered_over(before, self.span_render(read))
+
+    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> NodeLines:
+        """The whole spec in its code file, at place, else the lines it is read from."""
+        return NodeLines(self._graph_node, texts, place)
+
+    def span_read(self, lines: List[str], adapter: type) -> "CodeBddModel":
+        """The spec lines write, read by a model of adapter, its language's, made for it alone, which renders it
+        again."""
+        read = adapter().parse_code("\n".join(lines))
+        read.read_in = read
+        return read
+
+    def span_render(self, read: "CodeBddModel") -> List[str]:
+        """read, the whole spec, rendered by the model that read it (``block_rendered``)."""
+        return read.block_rendered(read)
 
     def check_readable(self, text: str) -> None:
         """Raise UnreadableSpec when text is not valid code in this language. A language with no syntax check accepts any text."""
@@ -142,13 +168,45 @@ class CodeBddModel(BddModel):
         lines.extend(self.top_level_gap() + self._foreign(canonical.written and canonical.written.closing_body, ""))
         return "\n".join(lines).strip("\n") + "\n"
 
+    def block_read(self, lines: List[str]) -> Optional[BehaviorBlock]:
+        """The describe, context or `it` lines open with, read by this language standing alone at whatever depth its
+        file nests it, each line it holds numbered from the first of lines; none when they open no block. A nested
+        block is read inside a describe of its own, which no render writes. The block keeps this model, which renders
+        it again (``block_rendered``)."""
+        nested = bool(lines) and lines[0][:1].isspace()
+        held = [self.block_open("description", _HELD_ALONE), *lines, *self.block_close()] if nested else list(lines)
+        self.parse_code("\n".join(held))
+        top = self.descriptions[0] if self.descriptions else None
+        block = next(iter(top.children_in_order()), None) if nested and top is not None else top
+        if block is None:
+            return None
+        for read in [block, *_blocks_under(block)]:
+            read.line, read.end_line = read.line - int(nested), read.end_line - int(nested)
+        block.read_in = self
+        return block
+
+    def block_rendered(self, block: Union[BddModel, BehaviorBlock]) -> List[str]:
+        """block rendered as a render of its whole spec writes it: the whole spec, or a block from its heading down at
+        the depth its heading was read at, the lines that lead into it left to what is above it."""
+        if isinstance(block, BddModel):
+            return self.render(block).splitlines()
+        self._kept = type(self)()
+        heading = block.written.heading[0] if block.written is not None else ""
+        depth = (len(heading) - len(heading.lstrip())) // len(self.language.indent)
+        lines = self._render_block(block, ("",) * depth, first=True)
+        while lines and not lines[0].strip():
+            lines.pop(0)
+        return lines
+
     def _render_block(self, node: BehaviorBlock, parents: tuple, first: bool) -> List[str]:
-        """Written in this language under the same name: every line as read. Otherwise the generic spelling."""
+        """Written in this language under the same name: every line as read; renamed since it was read in this
+        language: every line as read but its heading, spelled again with its new name (``_heading``). Otherwise the
+        generic spelling."""
         path = parents + (node.name,)
         indent, inner = self._indents(path)
-        written = self._written(node, path)
+        written = self._written(node, path) or self._written_before_renamed(node)
         if written is not None:
-            opened, closing, closed = written.lead + written.heading, written.closing, written.close
+            opened, closing, closed = written.lead + self._heading(node, written), written.closing, written.close
         else:
             opened = self._gap(len(parents), first) + self._foreign(node.written and node.written.lead_body, indent)
             opened.append(f"{indent}{self.block_open(self._kind(node, len(parents)), node.name)}")
@@ -226,6 +284,23 @@ class CodeBddModel(BddModel):
             if written is not None and written.is_in(self.language, name):
                 return written
         return None
+
+    def _written_before_renamed(self, node: BehaviorBlock) -> Optional[WrittenBlock]:
+        """The block node was read as in this language under the name it had before a rename, which keeps every line
+        but its heading; none for a block read elsewhere, under no block it opened as, or written on one line, whose
+        heading holds its body."""
+        written = node.written
+        if written is None or written.language is not self.language or written.inline or not node.opened_as:
+            return None
+        return written
+
+    def _heading(self, node: BehaviorBlock, written: WrittenBlock) -> List[str]:
+        """The heading node is written with: as read while it keeps its name, else opened as the block it was read as,
+        such as `with describe(...)`, under its new name, at the heading's indent."""
+        if written.key == node.name:
+            return written.heading
+        first = written.heading[0]
+        return [f"{first[:len(first) - len(first.lstrip())]}{self.block_open(node.opened_as, node.name)}"]
 
     def _gap(self, depth: int, first: bool) -> List[str]:
         if depth == 0:
@@ -353,6 +428,7 @@ class PythonBddModel(CodeBddModel):
     def _node(self, statement: ast.With, node: BehaviorBlock, lead: List[str]) -> BehaviorBlock:
         """One `with <block>("name"):` statement read into the Description, Context, or Observation added for it."""
         node.line, node.end_line = statement.lineno, statement.end_lineno
+        node.opened_as = statement.items[0].context_expr.func.id
         if statement.body[0].lineno == statement.lineno:
             source = "\n".join(self._lines)
             inline = "\n".join(ast.get_source_segment(source, inner) or "" for inner in statement.body)
@@ -397,7 +473,7 @@ class TypeScriptBddModel(CodeBddModel):
         return SpecReshape(self.language, script_calls=DescribeCalls).onto(existing, rendered)
 
     def block_open(self, kind: str, name: str) -> str:
-        call = "it" if kind == "it" else "describe"
+        call = kind if kind in ("it", "test") else "describe"
         return f'{call}("{_escape(name)}", () => {{'
 
     def block_close(self) -> List[str]:
@@ -412,6 +488,7 @@ class TypeScriptBddModel(CodeBddModel):
 
     def _node(self, call: "DescribeCall", node: BehaviorBlock, lead: List[str]) -> BehaviorBlock:
         node.line, node.end_line = call.first_line + 1, call.last_line + 1
+        node.opened_as = call.kind
         if call.is_inline:
             whole = WrittenBlock(self.language, call.name, call.whole_lines)
             whole.lead = lead

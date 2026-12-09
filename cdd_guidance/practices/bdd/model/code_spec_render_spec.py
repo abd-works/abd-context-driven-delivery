@@ -13,7 +13,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 import cdd_guidance.practices  # noqa: F401
 from cdd_guidance.practices.bdd.bdd import Bdd
-from cdd_guidance.practices.bdd.model.code_spec_model import TypeScriptBddModel, UnreadableSpec
+from cdd_guidance.practices.bdd.model.code_spec_model import PythonBddModel, TypeScriptBddModel, UnreadableSpec
 
 _CART_PYTHON = '''\
 from expects import equal, expect
@@ -270,6 +270,36 @@ with description("a spec rendered to code"):
                 expect(lambda: _render("python", _CART_SKETCH, "markdown", previous=_UNFINISHED_PYTHON)).to(
                     raise_error(UnreadableSpec)
                 )
+
+    with context("whose one block is read standing alone, as a node edit renders it"):
+        with before.each:
+            self.lines = _CART_PYTHON.splitlines()
+            self.block_lines = self.lines[14:20]
+            self.block = PythonBddModel().block_read(self.block_lines)
+
+        with it("should read the block at its lines counted from the first line it was given"):
+            expect((self.block.type, self.block.name, self.block.line, self.block.end_line)).to(
+                equal(("Context", "with an item added", 1, 6))
+            )
+
+        with it("should render the block as a render of its whole spec writes it"):
+            expect(self.block.read_in.block_rendered(self.block)).to(equal(self.block_lines))
+
+        with it("should keep the block's opening keyword and every body under it when it is renamed"):
+            self.block.name = "with two items added"
+            expect(self.block.read_in.block_rendered(self.block)).to(
+                equal(['    with context("with two items added"):', *self.block_lines[1:]])
+            )
+
+        with it("should render a block added to it after every block it holds"):
+            self.block.add_child("it", "should count one item")
+            expect(self.block.read_in.block_rendered(self.block)[-3:]).to(
+                equal(["", '        with it("should count one item"):', "            pass  # BDD: SIGNATURE"])
+            )
+
+        with it("should read an it standing alone with its body"):
+            observation = PythonBddModel().block_read(self.lines[11:13])
+            expect(observation.read_in.block_rendered(observation)).to(equal(self.lines[11:13]))
 
     with context("that was read from a python spec that does not parse"):
         with it("should refuse to read it as an empty spec"):

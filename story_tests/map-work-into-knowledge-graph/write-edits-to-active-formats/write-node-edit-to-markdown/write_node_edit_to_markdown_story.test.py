@@ -630,7 +630,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent adds the context that an edit is replayed after its contexts, at the end of the file through the describe the change log a graph keeps its edits in's node tool"):
             # Agent -> description.new_context -> PersistentNode.persist(change) -> PersistentNode.put_under -> HeadingNodeLines.put_after_with_under
-            #   -> MovedInGraph.added -> RealizationAsRead -> BddGraphReading.behavior_added -> ChangeLog.passed("markdown")
+            #   -> MovedInGraph.added -> SpecAsRead -> BddGraphReading.behavior_added -> ChangeLog.passed("markdown")
             self.project.call_from_chat("description.new_context", file=BDD_REALIZATION, read_path="change-log/the-change-log-a-graph-keeps-its-edits-in", name="that an edit is replayed")
         with then(".context/change-log-bdd-realization.md holds the heading of that an edit is replayed at the end of the file, every other line as it was"):
             expect(self.project.written).to(equal(BDD_REALIZATION_TWO_CONTEXTS_TEXT + "\n#### that an edit is replayed\n"))
@@ -647,7 +647,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent adds the it should flush the change after its own it, before the next context through the context that an edit is appended's node tool"):
             # Agent -> context.new_observation -> PersistentNode.persist(change) -> PersistentNode.put_in -> HeadingNodeLines.put_in
-            #   -> MovedInGraph.added -> RealizationAsRead -> BddGraphReading.behavior_added -> ChangeLog.passed("markdown")
+            #   -> MovedInGraph.added -> SpecAsRead -> BddGraphReading.behavior_added -> ChangeLog.passed("markdown")
             self.project.call_from_chat("context.new_observation", file=BDD_REALIZATION, read_path="change-log/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-appended", name="should flush the change")
         with then(".context/change-log-bdd-realization.md holds a fence holding it should flush the change after the context's fence, before that an edit is withdrawn, every other line as it was"):
             expect(self.project.written).to(equal(BDD_REALIZATION_TWO_CONTEXTS_TEXT.replace("it should give the change the next position\n```\n", "it should give the change the next position\n```\n\n```\nit should flush the change\n```\n")))
@@ -664,7 +664,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent adds the context that the log is full under it, after its it through the context that an edit is appended's node tool"):
             # Agent -> context.new_context -> PersistentNode.persist(change) -> PersistentNode.put_under -> HeadingNodeLines.put_after_with_under
-            #   -> MovedInGraph.added -> RealizationAsRead -> BddGraphReading.behavior_added -> ChangeLog.passed("markdown")
+            #   -> MovedInGraph.added -> SpecAsRead -> BddGraphReading.behavior_added -> ChangeLog.passed("markdown")
             self.project.call_from_chat("context.new_context", file=BDD_REALIZATION, read_path="change-log/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-appended", name="that the log is full")
         with then(".context/change-log-bdd-realization.md holds the heading of that the log is full one level below the context's, after its fence, every other line as it was"):
             expect(self.project.written).to(equal(BDD_REALIZATION_TEXT + "\n##### that the log is full\n"))

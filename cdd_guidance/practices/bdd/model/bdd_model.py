@@ -11,7 +11,7 @@ from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
 from harness.graph.graph import Graph
 
 from cdd_guidance.practices.source_code import CallGraph, parse_arrow_line
-from cdd_guidance.practices.bdd.model.nodes import Context, Description, Observation, private_probe_in_text
+from cdd_guidance.practices.bdd.model.nodes import Context, Description, HoldsBlocks, Observation, private_probe_in_text
 from cdd_guidance.practices.bdd.model.spec_source import has_signature_marker, is_developed
 from cdd_guidance.practices.source_code import CodeBody
 from harness.guidance.practice_formats import FormatAdapter, Written
@@ -32,7 +32,7 @@ class SpecBodiesNotKept(ContentNotHeld):
 
 
 @agent_toolset
-class BddModel(PersistentNode, FormatAdapter):
+class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
     # Its node tools are a spec's, `spec.rename`.
     domain_slug = "spec"
     _semantic_type_name = "Spec"
@@ -45,6 +45,8 @@ class BddModel(PersistentNode, FormatAdapter):
         "imported_classes",
     )
     _belongs = {("Description", "Spec")}
+    # A spec's code holds its describe tree, so an edit of a block it holds is written there as it is made.
+    code_holds_own_lines = True
 
     def __init__(self, graph: Graph | None = None) -> None:
         super().__init__("spec", 0, graph)
@@ -78,6 +80,20 @@ class BddModel(PersistentNode, FormatAdapter):
         spec read from code, whose name is its file's, is not renamed on its lines (*OwnLinesNotWritten*)."""
         if self.lines_format != "markdown" or not lines.heading_renamed(self.name, name):
             raise OwnLinesNotWritten(self, "rename")
+
+    def held_blocks(self) -> list:
+        """Its outermost describes, in the order its file writes them."""
+        return list(self.descriptions)
+
+    def hold_blocks(self, blocks: list) -> None:
+        """Hold blocks as its outermost describes, in that order."""
+        for order, block in enumerate(blocks, start=1):
+            block.sequential_order = order
+        self.descriptions = blocks
+
+    def block_read(self, lines: list[str]) -> Description | Context | Observation | None:
+        """The block lines write, read standing alone; none in a format that reads no block alone."""
+        return None
 
     def parse(self, text: str, file: str = "") -> "BddModel":
         self.descriptions = []
