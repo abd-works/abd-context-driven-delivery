@@ -77,6 +77,8 @@ function promptQueueTools(prompts: Prompt[]) {
   // Whether the person switched the queue on for the chat; most tests work a queue that is on. These tests read the
   // single queue, so sub-agent mode is off; a test of sub-agent mode switches it on, and one of the default unsets it.
   const switched: { isOn: boolean; isSubAgentMode?: boolean; isMessageNoteDue?: boolean } = { isOn: true, isSubAgentMode: false }
+  // The ids of the cards the chat's latest handoff took off the queue, as Queue.handed_off_cards answers them.
+  const handedOff: string[] = []
   // The cards each send_to_chat sent, with the chat it sent them to, as the cdd server hands them to that chat's mailbox.
   const sends: { prompts: string[]; to_chat: string }[] = []
   // Each robot's theme, by its name, as bot.new and bot.set_theme keep it.
@@ -93,6 +95,7 @@ function promptQueueTools(prompts: Prompt[]) {
     is_on: switched.isOn,
     // As Queue.is_message_note_due answers it: the queue is on and holds a card, unless a test has the server say otherwise.
     is_message_note_due: switched.isMessageNoteDue ?? (switched.isOn && prompts.length > 0),
+    handed_off_cards: [...handedOff],
     ...(switched.isSubAgentMode === undefined ? {} : { is_sub_agent_mode: switched.isSubAgentMode }),
     themes: { ...themes },
     done_left_out: shown().leftOut,
@@ -358,12 +361,20 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     stored.queue = { value: server.call('queue.show_whole', {}), version: stored.queue!.version + 1 }
   }
 
+  /** The chat writes a handoff: the cdd server keeps the queue beside it, then takes every card off and switches the
+   * queue off, keeping which cards went, as Queue.keep_with_handoff does; the mod has not read the queue since. */
+  const handOff = () => {
+    server.handedOff.splice(0, server.handedOff.length, ...server.prompts.map(prompt => prompt.id))
+    server.prompts.splice(0, server.prompts.length)
+    server.switched.isOn = false
+  }
+
   /** The cdd server answers that no message note is due, whatever the queue holds. */
   const answerNoNoteDue = () => {
     server.switched.isMessageNoteDue = false
   }
 
-  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, answerNoNoteDue, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
+  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, answerNoNoteDue, handOff, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -3392,8 +3403,8 @@ test("a press on a themed robot opens its cards, and a second press closes them"
   expect(opened).toEqual([[0], []])
 })
 
-// The see-through press lies over the robot's picture alone, its blank label as wide as the picture: the picture and the
-// count open and close the robot's queue, and the name is a press of its own that opens its edit box.
+// The see-through press lies over the robot's picture alone, its label only blanks as wide as the picture, and the
+// robot's name is a press of its own, labelled with the name.
 test("a robot's press covers the robot, its name a press of its own", async ($, on) => {
   groupedQueue(on)
 
@@ -3467,6 +3478,36 @@ test("a sub-agent that is no robot's keeps no run", async ($, on) => {
   const { seeded } = await robotStopped($, on, ROBOT_CARDS, 'helper')
 
   expect(seeded.calls.filter(call => call.tool === 'bot.record_run')).toEqual([])
+})
+
+// Card 71bc8d721f7a: a robot still working a card the chat handed off is told to stop, instead of failing at its next call.
+async function handedOffWhileRobotsWork($: TestEngine, on: TestOn) {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.sentCards = { value: { Sparky: 'a', Bolt: 'b' }, version: 1 }
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  seeded.handOff()
+  await $.tool.call({ tool: 'mcp__cdd__session_write_handoff', content: '# Handoff' })
+  await unawaitedWorkSettled()
+  return { seeded, asked }
+}
+
+test("writing a handoff asks this chat to tell each robot still running that its card went with the handoff, by its sub-agent", async ($, on) => {
+  const { asked } = await handedOffWhileRobotsWork($, on)
+
+  expect([asked.length, asked[0]?.includes('SendMessage to s1'), asked[0]?.includes('[a]'), asked[0]?.includes('went with the handoff')]).toEqual([1, true, true, true])
+})
+
+test('a robot told its card went with the handoff is no longer one of the chat's robots', async ($, on) => {
+  const { seeded } = await handedOffWhileRobotsWork($, on)
+
+  expect([seeded.stored.robotAgents?.value, seeded.stored.sentCards?.value]).toEqual([{}, {}])
 })
 
 test("a robot's sub-agent past half its context window has the lead ask it for a mini handoff of its card and start a fresh robot", async ($, on) => {
