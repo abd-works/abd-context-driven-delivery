@@ -4282,3 +4282,37 @@ test("an empty name in a robot's name box renames nothing", async ($, on) => {
 
   expect(seeded.calls.some(call => call.tool === 'bot.rename')).toBe(false)
 })
+
+// Card 1245073826ec: a robot works from the brief it was started with, so a running robot renamed is told its new name.
+test('renaming a robot whose sub-agent runs asks this chat to tell it its new name, by its sub-agent', async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.robotAgents = { value: { Sparky: 'agent-7' }, version: 1 }
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+
+  const ui = await boxOpenedBy($, 'agent-name-1')
+  await ui.input({ key: EDIT_BOX, text: 'Cogs' })
+  await ui.unmount()
+  await unawaitedWorkSettled()
+
+  expect([asked.length, asked[0]?.includes('SendMessage to agent-7'), asked[0]?.includes('now named Cogs'), asked[0]?.includes('Sparky')]).toEqual([1, true, true, true])
+})
+
+test('renaming a robot with no sub-agent asks this chat nothing', async ($, on) => {
+  groupedQueue(on)
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+
+  const ui = await boxOpenedBy($, 'agent-name-1')
+  await ui.input({ key: EDIT_BOX, text: 'Cogs' })
+  await ui.unmount()
+  await unawaitedWorkSettled()
+
+  expect(asked).toEqual([])
+})

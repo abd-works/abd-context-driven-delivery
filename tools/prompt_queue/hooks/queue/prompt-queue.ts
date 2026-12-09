@@ -505,13 +505,23 @@ async function saveEditOf($: EngineInterface, edit: InPlaceEdit): Promise<void> 
 }
 
 /** Rename the robot on the cdd server; once it is renamed, the band keeps its sub-agent, its handed card and its
- * description under the new name, so the robot goes on as before. A name of only spaces, or its own, calls nothing. */
+ * description under the new name, so the robot goes on as before, and a robot whose sub-agent runs is told its new
+ * name, since its brief still carries the old one. A name of only spaces, or its own, calls nothing. */
 async function renameRobot($: EngineInterface, robot: string, name: string): Promise<void> {
   if (!name || name === robot || !(await changeQueue($, () => botRename($, robot, name)))) return
   const renamed = (byRobot: Record<string, string>) => Object.fromEntries(Object.entries(byRobot).map(([held, value]) => [isSameRobot(held, robot) ? name : held, value]))
   await update($, robotAgents, renamed)
   await update($, sentCards, renamed)
   await update($, tasks, described => described.map(task => (isSameRobot(task.name ?? '', robot) ? { ...task, name } : task)))
+  const card = await robotCardInHand($, name)
+  if (card) await tellRobotOfChange($, card, `its robot is now named ${name}, no longer ${robot}; use the new name in every report`)
+}
+
+/** The card a robot works now: the card it was handed, else its first card not done; none for a robot with no card. */
+async function robotCardInHand($: EngineInterface, robot: string): Promise<QueuedPrompt | undefined> {
+  const handed = (await read($, sentCards))[robot]
+  const cards = (await heldQueue($)).prompts.filter(prompt => prompt.robot && isSameRobot(prompt.robot, robot))
+  return cards.find(prompt => prompt.id === handed) ?? cards.find(prompt => !prompt.is_done)
 }
 
 async function editCard($: EngineInterface, card: QueuedPrompt, text: string): Promise<void> {
