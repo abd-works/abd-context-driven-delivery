@@ -7,6 +7,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
+
+from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file, story_path_in
 from typing import TYPE_CHECKING
 
 from harness.graph.file_lines import long_path
@@ -15,7 +17,6 @@ from harness.graph.saved_graph import WRITTEN_IN_FACT, FactValue
 from harness.markdown.markdown import MarkdownText
 
 from cdd_guidance.practices.stories.model.story_recording import StoryRecording
-from cdd_guidance.practices.stories.model.story_map_files import story_path_in
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
@@ -72,9 +73,9 @@ class FileAsItReads:
 
     def path_of(self, part: StoryNode) -> str:
         """The path the knowledge graph holds part at once read: the path its parser's tree gives it, by the Stories
-        schema; below a story of a scenarios file, after the story's path, which the file's folders under
-        ``story_tests`` and the story's heading give (``story_path_in``), since the file writes none of the epics above;
-        at the path the graph read the story at, when it read it from this file (``_stories_read``)."""
+        schema; below a story the graph read from this file, after the path the graph holds that story at, the story
+        at the same place among the file's stories (``_stories_read``), since a scenarios file writes none of the epics
+        above its story."""
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Story
 
@@ -82,17 +83,38 @@ class FileAsItReads:
         while story is not None and not isinstance(story, Story):
             story = story.parent
         full = part.path_by(schema)
-        held_at = (self._stories_read.get(story.name) or story_path_in(self._file, story.name)) if story is not None else ""
+        held_at = self._held_path_of(story) if story is not None else ""
         if not held_at:
             return full
         own = story.path_by(schema)
         return held_at + full[len(own):] if full.startswith(own) else full
 
+    def _held_path_of(self, story: StoryNode) -> str:
+        """The path the knowledge graph holds story, a story of the file as it now reads, at: the path of the story the
+        graph read from this file, or heads in it while its story map holds it, whose path ends in story's own path's
+        last name; for a story the graph places in no such way, the path the folders the file sits in below
+        ``story_tests`` give (``story_path_in``); empty for a story map, whose stories the file places under their epics
+        itself."""
+        own = story.path_by(self._nodes.root.schema).rsplit("/", 1)[-1]
+        placed = next((node.path for node in self._stories_held if node.path.rsplit("/", 1)[-1] == own), None)
+        return placed if placed is not None else story_path_in(self._file, story.name)
+
     @cached_property
-    def _stories_read(self) -> dict[str, str]:
-        """The path the knowledge graph holds each story read from this file at, by its name in the file: a story of a
-        scenarios file no story map holds is read at its own path, not under the folders the file sits in."""
-        return {node.name: node.path for node in self._nodes.nodes() if node.type == "Story" and node.source is not None and node.source.file == self._file}
+    def _stories_held(self) -> list[Node]:
+        """The stories the knowledge graph places in this file, a scenarios file or a story test: read from it, or
+        headed in it while the story map holds them; none for a story map file, which writes the epics above its
+        stories."""
+        if is_story_map_file(Path(self._file)):
+            return []
+        return [node for node in self._nodes.nodes() if node.type == "Story" and self._places_here(node)]
+
+    def _places_here(self, node: Node) -> bool:
+        """Whether the graph reads node from this file or heads it in this file."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
+
+        read_here = node.source is not None and node.source.file == self._file
+        return read_here or any(file == self._file for file, _line in node.get_fact(HEADED_IN_FACT) or [])
 
     def example_at(self, node: Node) -> StoryNode | None:
         """The example node is as the file now reads: the one at node's place among the examples of the scenario that
