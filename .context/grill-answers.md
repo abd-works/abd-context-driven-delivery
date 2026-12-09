@@ -16,7 +16,19 @@ ModelNode (harness/graph/model_node.py) is annotated so the installer writes Mod
 
 Selecting or dragging a node calls only the domain operation through its generated client (Session.select, node.moveBefore, parent.addUnder); the page keeps nothing and every pane reads again on Session.after (cdd_architecture view-state-lives-in-the-domain).
 
-### Increment 3: generated base UI code goes in ui/base/
+### Increment 3: generated client and base UI code go in the practice's client/
 
-A practice's generated base UI code is written to its ui/base/ folder (the person, 2026-12-08: "actually ui/base"), shared by every UI folder beside it (ui/story_editor, ui/story_explorer, ui/knowledge_graph, ui/content_viewer), so each UI's kept views import from one place under ui/.
+A practice's generated client and base UI parts are written directly to its client/ folder, a peer of its domain (model/), with each app a folder inside it (client/story_editor, client/story_explorer, client/knowledge_graph, client/content_viewer); no ui/ and no base/ folder (the person, 2026-12-08: "like 2 but we don't need a ui folder, add other apps to client").
+
+### Increment 3: the graph filter and show rules live on the session's Graph
+
+Graph.filter (node types, relationships, overlays, today FilterSelection in the browser) and Graph.show_rules are one per session, set through the Graph's generated client, so every pane and the agent read the same. Show rules only says whether violations are drawn; RulesCollection and Rule.turn_on still choose which rules count. The practices stay on the GuidanceSelection.
+
+### Increment 3: open nodes live on the Pane
+
+Pane.open_nodes with open and close operations: each pane remembers its own expansion across reloads, and a parent's selection still opens the path to the selected node in the panes that follow it. Pane is on the graph-fixes branch (harness/panes), not yet on main.
+
+### Increment 3: the Knowledge Graph draws each node's generated whole view
+
+The Knowledge Graph Explorer draws each node with the generated whole view at the root of its practice's client/ (StoryViewGenerated from stories/client/), else ModelNodeViewGenerated; there are no hand-kept practice graph views and no client/knowledge_graph folders (the person, 2026-12-08). How the explorer finds a node type's view is still open, marked ? in the sketch.
 

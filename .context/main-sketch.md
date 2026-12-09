@@ -8,7 +8,7 @@
 - The Content Viewer, its own module apart from the File Explorer's, hands what is specific to a practice to the node's own view.
 - A practice explorer is bespoke: each node kind has one view for each UI it appears in, such as the Story Explorer's and the Story Editor's (Story UI) view of a story.
 - The class boxes the story explorer draws move to a class explorer; the UX mockup stays the design canvas, and its views move a person between the canvas and the other panes.
-- Views are written by hand and kept, in the practice's `ui/` folder, a peer of `model/`: each UI a folder, `ui/{ui}/`, with that UI's app and its view of each node. Generated: each node's typed client, the graphs, and the base UI code every app shares (events, fields, a control for each node tool), from the TypeScript generators extended for it.
+- Views are written by hand and kept, in the practice's `client/` folder, a peer of its domain (`model/`): the generated client and base UI parts directly in `client/`, and each app a folder, `client/{app}/`, with that UI's app and its view of each node. Generated: each node's typed client, the graphs, and the base UI code every app shares (events, fields, a control for each node tool), from the TypeScript generators extended for it.
 - Every explorer joins the guidance panel the same way: it shows only what the session's guidance selection lets through, follows the parent pane's selection through the Session while synced, narrows its nodes to those linked to the parent's selected node, shows its failures under the panel, and takes comments on any node or edge.
 - **No view models (the person, 2026-12-08):** a view holds its domain object's generated client and nothing else; no view model stands between them. Each app still has its composition root, its one `<<application>>` class (the person: "there still needs to be the master applications that wire everything together"): it makes the connection, builds the clients, mounts the views in its pane and follows the Session's version, and keeps no state of any object. Everything a page would keep — what is shown, toggled, opened or selected — is the domain's: when the domain lacks it, it is added to the Python object, such as show rules as a toggle on the Graph.
 - **Placement (the person, 2026-12-08):** one overarching panel page and app at the top, in `harness/guidance_panel/` since it spans more than `space/`; every other component sits in the module of the domain it shows, as cdd_architecture says — the session and its sub-domains (branch, repo) in `space/`, the fidelities and filters in `space/session/practices/`, the rules in `harness/guidance/`, the graph in `harness/graph/`. No module gathers the shared part; each explorer's view is handed the clients of the domain objects it uses, and the rule each one follows is decided in that object's Python.
@@ -205,6 +205,17 @@
 // existing: one pane's title (Parent, sync, stack, move, off) and the app it houses
 ```
 
+##### Pane
+
+```
+// existing model only, harness/panes/.context/panes-model.md (PaneLayout, Pane: turn_on, sync, make_parent); no Pane code yet, on main or graph-fixes
+// gains the nodes open in its tree (the person, 2026-12-08): each pane remembers its own expansion across reloads
+open_nodes                                // the nodes this pane's tree shows open
+? open node
+? close node
+// a parent's selection still opens the path to the selected node in the panes that follow it
+```
+
 #### graph/
 
 ```
@@ -236,7 +247,15 @@ addUnder parent
 
 ```
 // existing Python: the session's knowledge graph
-// gains what the explorers kept in the page: the filter (node types, relationships, overlays — today FilterSelection in the browser), show rules (a toggle), the trees of every practice, the node selected
+// gains what the explorers kept in the page (the person, 2026-12-08), one for the session, so every pane and the agent read the same
+filter                                    // node types, relationships, overlays — today FilterSelection in the browser; the practices stay on the GuidanceSelection
+set filter node_types relationships overlays
+show_rules                                // whether panes draw violations on their nodes at all
+toggle show rules
+   -> RulesCollection                     // still chooses which rules count; show rules only says whether they are drawn
+trees                                     // existing: the trees of every practice, filtered by filter and the GuidanceSelection
+// the selected node stays on the Session (Session.select), not here
+// each set or toggle moves the Session's version, so every pane reads again on Session.after
 ```
 
 ##### LinkedNodes
@@ -255,22 +274,24 @@ addUnder parent
 ##### KnowledgeGraphExplorerView
 
 ```
-// the base explorer pane, given the Graph's client: draws the Graph's trees, each node through its practice's graph view, else the base node view; the filter and show rules toggles call the Graph's operations
+// the base explorer pane, given the Graph's client and its Pane's: draws the Graph's trees, opening the Pane's open nodes
+// each node drawn by its generated whole view, the one at the root of its practice's client/ (StoryViewGenerated from stories/client/), else ModelNodeViewGenerated (the person, 2026-12-08)
+// the filter and show rules toggles call the Graph's operations: setFilter, toggleShowRules
 ```
 
 ##### NodeGraphView
 
 ```
 node                                      // a ModelNodeClientGenerated
-// any node the same way: name, kind, facts, edges
-// the base edits drawn with ModelNode's generated controls (rename, move before, delete)
+// one tree entry: draws the node's generated whole view inside it, and its children when the Pane has it open
+// open/close -> PaneClientGenerated.openNode / closeNode
 // select -> SessionClientGenerated.select, drag -> node.moveBefore, drop -> parent.addUnder: the domain operation only, nothing kept in the page; every pane reads again on Session.after
 ```
 
 ##### NodeGraphViews
 
 ```
-// the practices' graph views by node kind
+// ? how the explorer finds a node's generated whole view by its node type: each practice registers its client/ views with the Knowledge Graph app, as practices register with the catalogues, so harness/graph imports nothing from cdd_guidance
 ```
 
 #### installation/
@@ -279,20 +300,28 @@ node                                      // a ModelNodeClientGenerated
 // the TypeScript generators; read the Python classes' annotations
 ```
 
+##### LanguageAdapters
+
+```
+write_all                                 // existing install place, for each recorded class:
+   -> TypeScriptToolset.render            // its client, adapter and routes, to its practice's client/ (? today language-adapters/typescript)
+   -> TypeScriptViews.render              // then its views, to its practice's client/
+```
+
 ##### TypeScriptToolset
 
 ```
-// existing: {Object}ClientGenerated, {Object}Adapter, {object}Routes
+render                                    // existing: writes one annotated class's client, adapter and routes; no longer calls TypeScriptViews, its peer
 ```
 
 ##### TypeScriptViews
 
 ```
-render                                    // existing: writes one object's views
+render                                    // existing: writes one object's views; called by LanguageAdapters after TypeScriptToolset, its peer
    -> fieldParts                          // new: one component per data field
    -> operationParts                      // new: one component per operation
    -> wholeView                           // existing {Object}ViewGenerated, now composed of those parts
-   // writes a practice's node views to its ui/base/, generated on every install, never edited
+   // writes a practice's node views to its client/, generated on every install, never edited
    // ModelNode's views are written once; a node's views are only the fields and operations its own class adds
 ```
 
@@ -386,18 +415,18 @@ fields operations                          // existing overrides by name
 
 ```
 // Python domain (existing): StoryMap, Increment, Epic, Story, Scenario, Step, Example — each @agent_toolset, its node tools @agent_tool
-// ui/, a peer of model/ (the person, 2026-12-08: model is getting overloaded): each UI a folder, ui/{ui}/, holding that UI's app and its view of each node, hand-written and kept, each from its node's generated base UI code in ui/base/
+// client/, a peer of the domain in model/ (the person, 2026-12-08): the generated client and base UI parts sit directly in client/, and each app is a folder, client/{app}/, holding that app and its view of each node, hand-written and kept
 ```
 
-#### stories/ui/base/
+#### stories/client/
 
 ```
-// generated base UI code of the Stories nodes, written by the installer on every install, never edited
+// the generated Stories client and base UI parts, written by the installer on every install, never edited; the apps' folders sit beside them
 // StoryMap, Increment, Epic, Story, Scenario, Step, Example: each its {Object}ClientGenerated, use{Object}, one field component per data field, one control per node tool, and the whole {Object}ViewGenerated
-// every UI folder beside it imports from here
+// every app folder in client/ imports from here
 ```
 
-#### stories/ui/story_editor/
+#### stories/client/story_editor/
 
 ```
 // the Story Editor (the Story UI): app/ and the node views; moves from stories/app
@@ -422,7 +451,7 @@ fields operations                          // existing overrides by name
 // a story card on the map — likewise Epic, Increment
 ```
 
-#### stories/ui/story_explorer/
+#### stories/client/story_explorer/
 
 ```
 // the Story Explorer: app/ and the node views
@@ -447,25 +476,7 @@ fields operations                          // existing overrides by name
 // a story in the story hierarchy — likewise Scenario, Step, Example
 ```
 
-#### stories/ui/knowledge_graph/
-
-```
-// the Stories nodes' views in the Knowledge Graph Explorer; the app is harness/graph's
-```
-
-##### EpicGraphView : NodeGraphView
-
-```
-// the epic's icon, core facts, prime edges
-```
-
-##### StoryGraphView : NodeGraphView
-
-```
-// same for a story — likewise Increment, Scenario, Step, Example
-```
-
-#### stories/ui/content_viewer/
+#### stories/client/content_viewer/
 
 ```
 // the Stories nodes' views in the Content Viewer; the app is harness/content_viewer's
@@ -477,7 +488,7 @@ fields operations                          // existing overrides by name
 // a story's part of the story map or of its scenarios file
 ```
 
-#### clean_engineering/ui/class_explorer/
+#### clean_engineering/client/class_explorer/
 
 ```
 // the Class Explorer: app/ and the node views
@@ -500,14 +511,6 @@ fields operations                          // existing overrides by name
 
 ```
 // one class as a box with its operations and properties
-```
-
-#### clean_engineering/ui/knowledge_graph/
-
-##### ClassGraphView : NodeGraphView
-
-```
-// a class's icon, core facts, prime edges — likewise Module, Operation
 ```
 
 #### ux/
@@ -550,11 +553,11 @@ given the Stories practice's node classes are annotated for TypeScript
 given the Story class holds the data fields kind, acceptance tests and scenarios files
     and the node tools rename, change actor and new scenario
 when the Installer installs CDD
-    realization: adapters = LanguageAdapters(target, record)
-                 adapters.record(Story)
+    realization: adapters.record(Story)
                  adapters.write_all()
-                   -> TypeScriptViews(storyToolset, operations).render()
-then stories/ui/base holds StoryKindFieldGenerated, StoryAcceptanceTestsFieldGenerated and StoryScenariosFilesFieldGenerated
+                   -> TypeScriptToolset(Story).render()    // Story's client, adapter and routes, to stories/client/
+                   -> TypeScriptViews(Story).render()      // Story's field parts, control parts and whole view, to stories/client/
+then stories/client holds StoryKindFieldGenerated, StoryAcceptanceTestsFieldGenerated and StoryScenariosFilesFieldGenerated
     and StoryRenameControlGenerated, StoryChangeActorControlGenerated and StoryNewScenarioControlGenerated
     and StoryViewGenerated draws each of those parts, as the whole view does today
 ```
@@ -566,7 +569,7 @@ given the Story class's change actor tool changes its actor
     and no tool changes its kind
 when the Installer installs CDD
     realization: adapters.write_all()
-                   -> TypeScriptViews.render()          // a field's editing operation is the tool that returns the Story with that field changed
+                   -> TypeScriptViews(Story).render()      // a field's editing operation is the tool that returns the Story with that field changed
 then StoryActorFieldGenerated is editable and saves through StoryClientGenerated.changeActor
     and StoryKindFieldGenerated is read-only
 ```
@@ -579,19 +582,97 @@ given ModelNode holds the base edits: rename, change a field, delete, move befor
 when the Installer installs CDD
     realization: adapters.record(ModelNode)
                  adapters.write_all()
+                   -> TypeScriptToolset(ModelNode).render()   // ModelNodeClientGenerated
+                   -> TypeScriptViews(ModelNode).render()     // ModelNode's control parts
 then ModelNodeClientGenerated holds the base edits and a control part for each
     and StoryClientGenerated extends it, as Story extends CodeHeld extends ModelNode
     and no Stories node's own parts repeat a base edit
 ```
 
-###### an install writes ui/base again
+###### an install writes client/ again
 
 ```
-given stories/ui/base was written by the last install
+given stories/client was written by the last install
     and the Story class gained a data field since
 when the Installer installs CDD
     realization: adapters.write_all()
-then stories/ui/base holds a field part for the new field
-    and the kept views in stories/ui/story_editor and stories/ui/story_explorer are not written
-    // ui/base is generated and never edited; a view kept beside it imports from it
+then stories/client holds a field part for the new field
+    and the kept views in stories/client/story_editor and stories/client/story_explorer are not written
+    // client/ is generated and never edited; a view kept beside it imports from it
+```
+
+### Explore Knowledge Graph
+
+#### Filter Knowledge Graph
+
+##### Person --> Filter Graph By Node Type
+
+```
+given the session's graph holds the Stories and Clean Engineering practices' nodes
+    and the Knowledge Graph Explorer and the File Explorer are open in their panes
+```
+
+###### the filter is the session's, so every pane shows it
+
+```
+given no filter is set
+when the person chooses node types Story and Class in the Knowledge Graph Explorer
+    realization: graphClient.setFilter(node_types=["Story", "Class"], relationships=[], overlays=[])
+                   -> graph.set_filter                     // MCP: graph.set_filter
+                   -> Graph.set_filter(node_types, relationships, overlays)
+                        -> session.version moves
+then the Knowledge Graph Explorer shows only stories and classes
+    and the File Explorer shows only the files that hold them
+    realization: each pane on Session.after -> graphClient.trees() -> Graph.trees (filtered by Graph.filter and the GuidanceSelection)
+```
+
+##### Person --> Show Rule Violations On Nodes
+
+###### show rules draws the violations of the rules turned on
+
+```
+given the rule verb-noun-format is turned on in the guidance panel
+    and the story "data stuff" breaks it
+when the person turns show rules on
+    realization: graphClient.toggleShowRules()
+                   -> Graph.toggle_show_rules              // MCP: graph.toggle_show_rules
+then every pane draws the violation on "data stuff"
+    realization: Graph.trees -> each node's violations of the rules RulesCollection has on
+```
+
+###### rules turned on stay hidden while show rules is off
+
+```
+given show rules is off
+    and the rule verb-noun-format is turned on
+when the panes read the graph again
+then no pane draws a violation
+    and the rule stays turned on in the guidance panel
+```
+
+#### Browse Knowledge Graph
+
+##### Person --> Open Node In Pane
+
+###### a pane remembers the nodes open in it
+
+```
+given the epic "Sell Books" is closed in the Knowledge Graph Explorer
+when the person opens it
+    realization: ? paneClient.openNode(node)
+                   -> Pane.open_node                       // MCP: pane.open_node — Pane is modelled, not yet code
+and the person reloads the pane
+then "Sell Books" is still open in the Knowledge Graph Explorer
+    and it stays as it was in the File Explorer
+```
+
+###### a node is drawn by its practice's generated whole view
+
+```
+given the story "Add Book To Cart" is under "Sell Books"
+when the Knowledge Graph Explorer draws the tree
+    realization: NodeGraphView(node) draws StoryViewGenerated from stories/client/
+                 ? found by its node type through the views the Stories practice registered
+then "Add Book To Cart" shows its generated fields and controls
+    and a node of no practice class shows ModelNodeViewGenerated
 ```
