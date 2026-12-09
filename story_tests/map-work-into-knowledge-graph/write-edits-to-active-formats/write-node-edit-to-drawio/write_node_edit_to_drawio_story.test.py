@@ -26,7 +26,10 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import (  # noqa: E402
+    AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT,
+    DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT,
+)
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -73,6 +76,15 @@ class DrawioProject:
         # A format no person picks, such as a UX map's JSON, is written whatever is chosen, so only drawio is chosen.
         for chosen in ((own.name, "drawio") if own.is_offered else ("drawio",)):
             self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": chosen, "is_chosen": True})
+
+    def with_code(self, files: dict[str, str], practice: str, fidelity: str) -> DrawioProject:
+        """The project with the code files that declare its nodes, and python chosen for fidelity, the practice's
+        fidelity that writes code, so the graph reads those nodes from their code."""
+        for path, written in files.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(written, encoding="utf-8")
+        self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": "python", "is_chosen": True})
+        return self
 
     def call_from_chat(self, tool: str, **arguments: str) -> dict:
         """tool called as an agent in a chat calls it, as the cdd server answers a chat's call."""
@@ -211,6 +223,40 @@ with story("Write Node Edit To Drawio"):
             )
             arrows = [cell_of(self.project.written, f"{page}transition/ordering/story-map/to/ordering/cart") for page in ("", "site-")]
             expect((self.project.written, all('edge="1"' in arrow for arrow in arrows))).to(equal((moved, True)))
+        with and_("the drawio format has passed the rename in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("A node read from its code is drawn in the drawing of the model that holds it | Clean Engineering | class ChangeLog | code | harness/graph/.context/change-log-persistence-model.drawio"):
+        with given("the drawio format is active for the Clean Engineering practice's model, and its code format for its code"):
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+            self.project.with_code({CLASS_CODE: CLASS_CODE_TEXT, CLASS_USER: CLASS_USER_TEXT}, "clean_engineering", "code")
+        with and_("harness/graph/.context/change-log-persistence-model.drawio holds the class ChangeLog its code declares"):
+            pass
+        with when("the Agent renames the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> PersistentNode._drawn_in (the drawing beside the class model, which writes the class's card)
+            #   -> MarkdownOoadClass.cell_id_of -> DrawnCells.renamed -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("ooad-class.rename", file=CLASS_CODE, read_path="graph/change-log", name="ChangeJournal")
+        with then("harness/graph/.context/change-log-persistence-model.drawio holds the new name on the class's own lines"):
+            expect("ChangeJournal" in cell_of(self.project.written, "change-log-persistence-model--changejournal")).to(equal(True))
+        with and_("the drawio format has passed the rename in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("A node read from its code is drawn in the drawing of the model that holds it | DDD | aggregate Order | tactics | .context/domain-model.drawio"):
+        with given("the drawio format is active for the DDD practice's model, and its code format for its tactics"):
+            self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TEXT), "ddd", "model")
+            # The folder of the aggregate's code marks its bounded context with a card that names no owner.
+            self.project.with_code({AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", "tactics")
+        with and_(".context/domain-model.drawio holds the aggregate Order its code declares"):
+            pass
+        with when("the Agent renames the aggregate Order through its node tool"):
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> PersistentNode._drawn_in (the drawing beside the domain model, which heads the aggregate)
+            #   -> Aggregate.cell_id_of (its context's owner, kept from the domain model's heading) -> DrawnCells.renamed
+            #   -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
+        with then(".context/domain-model.drawio holds the new name on the aggregate's own lines"):
+            expect('value="Purchase"' in cell_of(self.project.written, "aggregate-ordering-custom-purchase")).to(equal(True))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 

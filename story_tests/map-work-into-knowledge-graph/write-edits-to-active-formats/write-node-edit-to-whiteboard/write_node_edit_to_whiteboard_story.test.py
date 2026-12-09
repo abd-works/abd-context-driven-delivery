@@ -25,7 +25,10 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import (  # noqa: E402
+    CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT,
+    UX_MAP, UX_MAP_TEXT,
+)
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -71,6 +74,15 @@ class BoardProject:
         own = Format.from_extension(Path(file).suffix)
         for chosen in ((own.name, "whiteboard") if own.is_offered else ("whiteboard",)):
             self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": chosen, "is_chosen": True})
+
+    def with_code(self, files: dict[str, str], practice: str, fidelity: str) -> BoardProject:
+        """The project with the code files that declare its nodes, and python chosen for fidelity, the practice's
+        fidelity that writes code, so the graph reads those nodes from their code."""
+        for path, written in files.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(written, encoding="utf-8")
+        self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": "python", "is_chosen": True})
+        return self
 
     def call_from_chat(self, tool: str, **arguments: str) -> dict:
         """tool called as an agent in a chat calls it, as the cdd server answers a chat's call."""
@@ -259,6 +271,23 @@ with story("Write Node Edit To Whiteboard"):
             # are a little longer.
             renamed = board_of(Ddd, domain_model_read(self.project.file_text(DOMAIN_MODEL)))
             expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(renamed), renamed["order"])))
+        with and_("the whiteboard format has passed the rename in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("A node read from its code is drawn on the board of the model that holds it | Clean Engineering | class ChangeLog | code | harness/graph/.context/change-log-persistence-model.whiteboard"):
+        with given("the whiteboard format is active for the Clean Engineering practice's model, and its code format for its code"):
+            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
+            self.project.with_code({CLASS_CODE: CLASS_CODE_TEXT, CLASS_USER: CLASS_USER_TEXT}, "clean_engineering", "code")
+        with and_("harness/graph/.context/change-log-persistence-model.whiteboard holds the class ChangeLog its code declares"):
+            pass
+        with when("the Agent renames the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            #   -> PersistentNode._drawn_in (the board beside the class model, which writes the class's card)
+            #   -> DrawnBoard.node_renamed -> OoadClass.board_keys_renamed -> Whiteboard.rekeyed -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("ooad-class.rename", file=CLASS_CODE, read_path="graph/change-log", name="ChangeJournal")
+        with then("harness/graph/.context/change-log-persistence-model.whiteboard holds the new name on the class's own lines"):
+            expect([key for key, element in self.project.written["elements"].items() if key.startswith("class.") and "**ChangeJournal**" in element.get("text", "")]).not_to(be_empty)
         with and_("the whiteboard format has passed the rename in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 

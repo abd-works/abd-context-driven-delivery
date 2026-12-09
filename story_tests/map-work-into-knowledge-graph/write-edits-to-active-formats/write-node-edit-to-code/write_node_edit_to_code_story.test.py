@@ -211,6 +211,17 @@ with story("Write Node Edit To Code"):
         with and_("the code format has passed the rename in the Change Log, with nothing to write"):
             expect(self.project.passed("typescript")).to(equal(self.project.last_change))
 
+    with scenario("A format on only for another fidelity passes a node none of its files shows"):
+        with given("the code format is active for the UX practice, and html is on for its mockups, none of which shows the screen Catalog"):
+            self.project = CodeProject({UX_MAP: UX_MAP_TEXT, SCREEN_VIEW: SCREEN_VIEW_TEXT}, "ux", {"front_end_code": "typescript"})
+        with when("the Agent renames the screen Catalog through its node tool"):
+            # Agent -> screen.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("html", change)
+            #   -> PersistentNode._place_renamed: no html place, html not on for the information architecture that writes
+            #   ux.json -> ChangeLog.passed("html")
+            self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
+        with then("the html format has passed the rename in the Change Log, with nothing to write"):
+            expect(self.project.passed("html")).to(equal(self.project.last_change))
+
     with scenario("A scenario added to a story whose story test holds scenarios no scenarios file names"):
         with given("the code format is active for the Stories practice"):
             self.project = CodeProject({STORY_MAP: STORY_MAP_TEXT, STORY_TEST: STORY_TEST_TEXT}, "stories", {"story_map": "markdown", "acceptance_tests": "python"})

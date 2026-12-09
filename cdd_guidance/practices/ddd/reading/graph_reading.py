@@ -1027,6 +1027,15 @@ class _DescribedDomain:
         under = heading if heading is not None and not self._links.written_by(heading) else None
         return under or self._contexts.around(folder_of(folder_of(document.relative))) or self._in_graph.root
 
+    def _owner_kept(self, described: BoundedContext, aggregate: Node) -> None:
+        """Keep the owner described, the context a document heads the aggregate under (`## Ordering | custom`), names on
+        the context whose folder holds the aggregate, when that folder's own card names none (`# Ordering`): a drawing
+        of the document spells the cells' ids of the context and its aggregates with it, so a context without it is
+        drawn under ids no drawing holds."""
+        context = self._contexts.around(aggregate.source.file)
+        if context is not None and described.owner and not context.owner:
+            context.owner = described.owner
+
     def _read_aggregate(self, document: _DomainDocument, described: Aggregate) -> Node:
         """The aggregate at the document's section for it: the aggregate the folder of that name under the folder the
         document describes holds, which takes the section's place, else one added at the section, under the bounded
@@ -1038,6 +1047,7 @@ class _DescribedDomain:
         if node is not None:
             node.written_at(Location(document.relative, start, end))
             node.name = described.name
+            self._owner_kept(described.parent, node)
         else:
             context = linked[0] if linked is not None else self._context_of(document, described)
             aggregate = Aggregate(described.name, 1)

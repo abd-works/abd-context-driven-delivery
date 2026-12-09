@@ -299,8 +299,8 @@ class PersistentNode(ModelNode):
         if change.operation != "rename":
             return False
         if format in DRAWN_FORMATS:
-            drawing = self._drawing_in(format)
-            return drawing is not None and DRAWN_FORMATS[format](self.persisted_on.file_texts, drawing).node_renamed(self, change)
+            drawn = self._drawn_in(format)
+            return drawn is not None and DRAWN_FORMATS[format](self.persisted_on.file_texts, drawn[0]).node_renamed(drawn[1], change)
         if Format(format).is_code:
             return self._code_renamed(format, change)
         return self._place_renamed(format, change)
@@ -320,11 +320,14 @@ class PersistentNode(ModelNode):
     def _place_renamed(self, format: str, change: NodeChange) -> bool:
         """Write the rename at the node's place in format, a format it is written in besides its own file's, such as the
         card a model document gives a class its code declares, as that format's node class writes its own lines;
-        whether the node has such a place and that class could write it there."""
+        whether that class could write it there. A node with no place in format has nothing to write there when format
+        is on only for fidelities other than the one that writes the node's own file, such as a screen of the
+        information architecture no html mockup shows; on for that fidelity, the node should be written in it, and
+        cannot be yet."""
         node = self._graph_node
         place = node.places.get(format)
         if place is None:
-            return False
+            return not any(fidelity.declared.includes(self.change_file) for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
         kind = type(self).kind_written_by(node.practice.formats.adapter_class(format))
         try:
             kind.named(change.node_name).standing_on(node).renamed_on_own_lines(NodeLines(node, self.persisted_on.file_texts, place), self.name)
@@ -452,18 +455,34 @@ class PersistentNode(ModelNode):
         before change, a rename, and after it; none for a node no such cell names."""
         return []
 
-    def _drawing_in(self, format: str) -> Path | None:
-        """The drawing in format the session keeps beside this node's file, or beside another file it is written in,
-        such as the class model a class its code declares is drawn from, where a render of that file saves it: the file
-        a fidelity format is chosen for places for it (``saved_beside``), else, for a file no fidelity declares, beside
-        it under its own name in format; none when format is no drawing or no such drawing is there."""
+    def _drawn_in(self, format: str) -> tuple[Path, PersistentNode] | None:
+        """The drawing in format the session keeps beside a file this node is written in, its own first, with the node
+        as that file's format writes it, whose render drew the drawing and spells its cells' ids, such as the class
+        model's card of a class its code declares; none when format is no drawing or no such drawing is there."""
         if format not in DRAWN_FORMATS:
             return None
-        chosen = [fidelity.session_output for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats]
-        files = [self.written_file, *self._graph_node.written_files[1:]]
-        placed = [output.written.saved_beside(file, format) for file in files for output in chosen]
-        beside = [file.with_suffix(Format(format).extension) for file in files]
-        return next((drawing for drawing in [*placed, *beside] if drawing is not None and drawing.is_file()), None)
+        drawing = self._drawing_beside(self.written_file, format)
+        if drawing is not None:
+            return drawing, self
+        node = self._graph_node
+        for written_in, place in node.places.items() if node.other_places else ():
+            drawing = self._drawing_beside(self._source_root / place.file, format)
+            if drawing is not None and place.file != self.change_file:
+                return drawing, self._written_by(written_in)
+        return None
+
+    def _drawing_beside(self, file: Path, format: str) -> Path | None:
+        """The drawing in format beside file, where a render of it saves it: the file a fidelity format is chosen for
+        places for it (``saved_beside``), else, for a file no fidelity declares, beside it under its own name in format;
+        none when no such drawing is there."""
+        chosen = (fidelity.session_output for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
+        placed = [output.written.saved_beside(file, format) for output in chosen]
+        return next((drawing for drawing in [*placed, file.with_suffix(Format(format).extension)] if drawing is not None and drawing.is_file()), None)
+
+    def _written_by(self, format: str) -> PersistentNode:
+        """This node, called as it is now, as format's own node class writes it, standing on the same graph node."""
+        node = self._graph_node
+        return type(self).kind_written_by(node.practice.formats.adapter_class(format)).named(self.name).standing_on(node)
 
     def change(self, operation: str, arguments: dict[str, str]) -> NodeChange:
         """The change operation makes on this node with arguments, made by whoever the call answering it serves."""
