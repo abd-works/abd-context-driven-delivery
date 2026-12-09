@@ -414,21 +414,19 @@ with story("Write Node Edit To Whiteboard"):
         with and_("the whiteboard format has passed the rename in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 
-    with scenario("A practice that cannot write whiteboard yet fails loudly and keeps the change"):
-        with given("the whiteboard format is active for a practice whose nodes cannot yet write their whiteboard lines"):
+    with scenario("A board that does not draw the node yet draws it under its new name"):
+        with given("the whiteboard format is active for a practice whose board was drawn before the node was written"):
             # Clean Engineering, with a board drawn before the class ChangeLog was written in the class model: no
-            # element is keyed by the class's path, so the board has no lines of it to write the rename on until it is
-            # rendered again.
+            # element is keyed by the class's path, so the board is drawn again from the graph and draws it anew.
             formats = CleanEngineering().formats
             drawn = formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT[CLASS_MODEL_TEXT.index("## NodeChange"):]))
             self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
-            self.failures = FailuresTold()
         with when("the Agent renames one of its nodes"):
             # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
-            #   -> DrawnBoard.node_renamed -> Whiteboard.rekeyed -> False -> WriteFailuresTold.failed(FailedWrite)
+            #   -> DrawnAgain.renamed (no element to give a new key) -> the board drawn again from the graph
+            #   -> ChangeLog.passed("whiteboard")
             self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal")
-        with then("the chat is sent a Failed Write naming the rename, the whiteboard format and the file"):
-            expect([told for told in self.failures.told if told.startswith(f"whiteboard could not write change 1 (rename on change-log) to {CLASS_MODEL}")]).not_to(be_empty)
-        with and_("the Change Log keeps the rename until the whiteboard format passes it"):
-            expect((self.project.passed(), self.project.last_change)).to(equal((0, 1)))
-            logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
+        with then("the class model's board draws the class under its new name"):
+            expect([key for key, element in self.project.written["elements"].items() if key.startswith("class.") and "**ChangeJournal**" in element.get("text", "")]).not_to(be_empty)
+        with and_("the whiteboard format has passed the rename in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))

@@ -678,6 +678,34 @@ class Whiteboard:
         piece = element_id.key[len(key):]
         return ElementId(element_id.role, *element_id.parts[:-1], keys[old][: len(key)] + piece)
 
+    def ids_moved(self, renamed: Dict[str, str]) -> bool:
+        """Give each element whose id is a key of renamed the id it maps to, with the arrows that join it and the
+        version it was read at, each in its place in the board's order; whether any element had such an id."""
+        if not any(element.id in renamed for element in self.elements):
+            return False
+        elements = {}
+        for element in self.elements:
+            moved = replace(element, id=ElementId.read(renamed.get(element.id, element.id)))
+            for end in ("from_id", "to_id"):
+                if getattr(moved, end, None) in renamed:
+                    moved = replace(moved, **{end: renamed[getattr(moved, end)]})
+            elements[moved.id] = moved
+        self._elements = elements
+        self._versions = {renamed.get(key, key): version for key, version in self._versions.items()}
+        return True
+
+    def taken_off(self, ids: Collection[str]) -> bool:
+        """Take off the board each element whose id is one of ids, each arrow that joins one and the version each was
+        read at, every other element as it was and in its place in the board's order; whether any element had such an
+        id."""
+        gone = {element.id for element in self.elements if element.id in ids}
+        if not gone:
+            return False
+        gone |= {element.id for element in self.arrows if element.from_id in gone or element.to_id in gone}
+        self._elements = {element_id: element for element_id, element in self._elements.items() if element_id not in gone}
+        self._versions = {element_id: version for element_id, version in self._versions.items() if element_id not in gone}
+        return True
+
     def taken_out(self, keys: Collection[str]) -> bool:
         """Take off the board each element keyed by one of keys, the hashes of the names of a node removed and of each
         node under it (``ElementId.of``), every piece of it, each arrow that joins one and the version each was read at,

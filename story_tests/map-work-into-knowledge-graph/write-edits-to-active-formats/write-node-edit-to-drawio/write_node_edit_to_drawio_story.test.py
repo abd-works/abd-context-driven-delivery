@@ -211,6 +211,8 @@ with story("Write Node Edit To Drawio"):
         with and_("every other line of .context/domain-model.drawio is as it was"):
             # The cards of the aggregate's classes take ids under its new name, as the next render gives them.
             moved = self.project.drawn.replace('"aggregate-ordering-custom-order"', '"aggregate-ordering-custom-purchase"').replace('value="Order" style="rounded=1', 'value="Purchase" style="rounded=1').replace('"ordering-custom-order--', '"ordering-custom-purchase--')
+            # Each card names the aggregate it is drawn in by its new name too.
+            moved = re.sub(r"(module=Ordering \| custom \S+ )Order;", r"\1Purchase;", moved)
             expect(self.project.written).to(equal(moved))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
@@ -235,6 +237,8 @@ with story("Write Node Edit To Drawio"):
                 .replace('transition/ordering/catalog/to/', 'transition/ordering/story-map/to/').replace('/to/ordering/catalog"', '/to/ordering/story-map"')
                 .replace('value="Catalog"', 'value="Story Map"')
             )
+            # The site map's note of the top nav names its destinations by the screens' new names and paths too.
+            moved = re.sub(r"(Destinations:&lt;/b&gt; )Catalog", r"\1Story Map", moved).replace("uxPaths=catalog,", "uxPaths=story-map,")
             arrows = [cell_of(self.project.written, f"{page}transition/ordering/story-map/to/ordering/cart") for page in ("", "site-")]
             expect((self.project.written, all('edge="1"' in arrow for arrow in arrows))).to(equal((moved, True)))
         with and_("the drawio format has passed the rename in the Change Log"):
@@ -405,19 +409,18 @@ with story("Write Node Edit To Drawio"):
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
-    with scenario("A practice that cannot write drawio yet fails loudly and keeps the change"):
-        with given("the drawio format is active for a practice whose nodes cannot yet write their drawio lines"):
+    with scenario("A drawing that does not draw the node yet draws it under its new name"):
+        with given("the drawio format is active for a practice whose drawing was rendered before the node was written"):
             # Stories, with a drawing rendered before the story Add Book was written on the map: no cell draws the
-            # story, so the drawing has no lines of it to write the rename on until it is drawn again.
+            # story, so the drawing is drawn again from the graph and draws it anew.
             without = STORY_MAP_TEXT.replace("### (S) Shopper --> Add Book\n", "")
             self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, without), "stories", "story_map")
-            self.failures = FailuresTold()
         with when("the Agent renames one of its nodes"):
             # Agent -> story.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
-            #   -> StoryNode.drawn_in -> DrawnCells.renamed -> False -> WriteFailuresTold.failed(FailedWrite)
+            #   -> DrawnAgain.renamed (no cell to give a new id) -> the drawing drawn again from the graph
+            #   -> ChangeLog.passed("drawio")
             self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
-        with then("the chat is sent a Failed Write naming the rename, the drawio format and the file"):
-            expect([told for told in self.failures.told if told.startswith(f"drawio could not write change 1 (rename on sell-books/fill-cart/add-book) to {STORY_MAP}")]).not_to(be_empty)
-        with and_("the Change Log keeps the rename until the drawio format passes it"):
-            expect((self.project.drawio_passed, self.project.last_change)).to(equal((0, 1)))
-            logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
+        with then(".context/story-map.drawio draws the story under its new name"):
+            expect('Add Title' in self.project.written).to(equal(True))
+        with and_("the drawio format has passed the rename in the Change Log"):
+            expect((self.project.drawio_passed, self.project.last_change)).to(equal((1, 1)))

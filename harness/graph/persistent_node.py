@@ -21,10 +21,7 @@ from harness.annotations.annotation import hosted_only
 from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.model_node import ModelNode
-from harness.graph.drawn_again import DrawnAgain
-from harness.graph.drawn_board import DrawnBoard
-from harness.graph.drawn_cells import DrawnCells
-from harness.graph.drawn_taken_out import DrawnTakenOut
+from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.removal_written import RemovalWritten
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
@@ -95,8 +92,8 @@ def _written_in(node: Node, file: str) -> bool:
     """Whether node is written in file: the file it was read from, or another it is written in (``Node.places``)."""
     return node.source is not None and (node.source.file == file or any(place.file == file for place in node.places.values()))
 
-# The formats that draw a node, each with the drawing that renames it in place: a draw.io file's cells, a board's elements.
-DRAWN_FORMATS = {"drawio": DrawnCells, "whiteboard": DrawnBoard}
+# The formats that draw a node: a draw.io file's cells, a board's elements, each drawn again from the graph's model.
+DRAWN_FORMATS = ("drawio", "whiteboard")
 # The edits a drawing draws nothing of: it keeps no order of a model's nodes, each where a person or a render put it,
 # and writes no description.
 _NOT_DRAWN = ("move_before", "edit_description")
@@ -201,13 +198,21 @@ class PersistentNode(ModelNode):
         return list(self._graph_node.practice.fidelities)
 
     @property
+    def _practice(self) -> PracticeGuidance | None:
+        """The practice whose fidelities write the node: the one its graph node was read by, else, for a node a model
+        shown was made of, such as a story of a map shown, the practice of the fidelities that write it; none for a
+        node no practice holds."""
+        practice = self._graph_node.practice
+        if practice is not None:
+            return practice
+        return next((fidelity.practice_guidance for fidelity in self.fidelities_writing), None)
+
+    @property
     def _practice_key(self) -> str:
         """The folder name of the practice whose fidelities write the node, which its changes name; empty for a node no
         practice holds."""
-        practice = self._graph_node.practice
-        if practice is not None:
-            return practice.key
-        return next((fidelity.practice_guidance.key for fidelity in self.fidelities_writing), "")
+        practice = self._practice
+        return practice.key if practice is not None else ""
 
     def fidelity_formats_of(self, format: str) -> list[FidelityFormat]:
         """format as each fidelity that writes the node writes it, whose positions in the change log say how far each
@@ -344,14 +349,15 @@ class PersistentNode(ModelNode):
         return self
 
     def _with_places_kept(self, change: NodeChange) -> NodeChange:
-        """change, kept with where each drawing and code format drew or declared this node when it is a removal
-        (``NodeChange.written_at``), read while the node is still on the graph, so each format writes the removal
-        without the node, then or, for a format switched off or failed now, later (*RemovalWritten*)."""
+        """change, kept with what each drawing beside a file this node is written in draws (*DrawnBefore*) and where
+        each code format declared the node when it removes it (``NodeChange.written_at``), read while the graph still
+        holds the node, so each format writes the removal then or, for a format switched off or failed now, later
+        (*RemovalWritten*)."""
         if change.operation != "remove":
             return change
-        drawings = {format: (found[0], DrawnTakenOut.of(found[1], self.change_path, self.name)) for format in DRAWN_FORMATS if (found := self._drawn_in(format)) is not None}
-        code = {format: self.code_files_in(format) for format in Format.CODE}
         root = self._source_root
+        drawings = {format: before for format in DRAWN_FORMATS if (before := self._drawn_before(format, root)) is not None}
+        code = {format: self.code_files_in(format) for format in Format.CODE}
         # Each other file that writes the node's own lines, such as the card a model document gives a class code
         # declares, by its format.
         cards = {format: root / at.file for format, at in self._graph_node.places.items() if at.file and format not in DRAWN_FORMATS and not Format(format).is_code and at.file != self.change_file}
@@ -518,7 +524,8 @@ class PersistentNode(ModelNode):
 
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change in this node's own lines in format, a format other than its own file's; whether it could. A
-        drawing draws the node as a cell, which a rename renames (*DrawnCells*); a code file writes its name in the
+        drawing draws the model again from the graph, a rename keeping the person's place for each cell of the node
+        (``_drawn_renamed``); a code file writes its name in the
         shapes its kind declares (*NamedLines*). Code keeps no order of a model's headings, so a move has nothing to
         write there, nor does a description, which no code writes, nor a removal of a node no code writes, nor an addition, a
         node no code declares yet. An edit its kind renders (``rendered_edits``) is rendered in every format but a
@@ -538,8 +545,7 @@ class PersistentNode(ModelNode):
         if change.operation != "rename":
             return False
         if format in DRAWN_FORMATS:
-            drawn = self._drawn_in(format)
-            return drawn is not None and DRAWN_FORMATS[format](self.persisted_on.file_texts, drawn[0]).node_renamed(drawn[1], change)
+            return self._drawn_renamed(format)
         if Format(format).is_code:
             return self._code_renamed(format, change)
         return self._place_renamed(format, change)
@@ -577,7 +583,28 @@ class PersistentNode(ModelNode):
     def _removal_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change, a removal, in format, a drawing or code, from where the change keeps that format drew or
         declared the node (*RemovalWritten*): the node has left the graph by then."""
-        return RemovalWritten(self.persisted_on.file_texts, self._source_root, change).written_in(format)
+        return RemovalWritten(self.persisted_on.file_texts, self._source_root, change, self._practice.formats, self.persisted_on).written_in(format)
+
+    def _drawn_before(self, format: str, root: Path) -> DrawnBefore | None:
+        """What the drawing in format beside a file this node is written in draws before an edit the graph has yet to
+        take (*DrawnBefore*), each path from root; none when no such drawing is there."""
+        drawn = self._drawn_in(format)
+        if drawn is None:
+            return None
+        drawing, file = drawn
+        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).before(self._practice.formats, self.persisted_on, file, root)
+
+    def _drawn_renamed(self, format: str) -> bool:
+        """Draw change, a rename, in the drawing in format beside a file this node is written in, from the model the
+        graph now holds of that file, each cell of the node and of every node under it given the id the practice's
+        adapter now gives it first, paired with the ids the drawing holds, so each stays where the person placed it
+        (*DrawnAgain* ``renamed``); whether it could. A file with no drawing beside it has nothing to draw, and
+        passes."""
+        drawn = self._drawn_in(format)
+        if drawn is None:
+            return True
+        drawing, file = drawn
+        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).renamed(self._practice.formats, self.persisted_on, [file])
 
     def _drawn_again(self, format: str) -> bool:
         """Draw the drawing in format beside a file this node is written in again from the model the graph now holds of
@@ -587,9 +614,8 @@ class PersistentNode(ModelNode):
         drawn = self._drawn_in(format)
         if drawn is None:
             return True
-        drawing, node = drawn
-        practice = self._graph_node.practice
-        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).drawn_from_graph(practice.formats, self.persisted_on, [node.written_file])
+        drawing, file = drawn
+        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).drawn_from_graph(self._practice.formats, self.persisted_on, [file])
 
     def _rendered_in(self, format: str, change: NodeChange) -> bool:
         """Write change, an edit this kind renders, in format, a format the node is written in besides its own file's,
@@ -680,16 +706,6 @@ class PersistentNode(ModelNode):
         written = self.written_file
         return Path(*written.parts[: len(written.parts) - len(Path(self.change_file).parts)])
 
-    def cell_id_of(self, path: str, name: str) -> str:
-        """The id a render of a drawing gives the cell of this node at path called name: the path itself, as the story
-        map's render spells it; a practice whose render spells it otherwise says how."""
-        return path
-
-    def inner_cell_ids_of(self, path: str, name: str) -> str:
-        """How the ids a render gives the cells drawn inside this node's cell start: its own id and a `/`, as the story
-        map's render spells them; a practice whose render spells them otherwise says how."""
-        return f"{self.cell_id_of(path, name)}/"
-
     @property
     def graph_path(self) -> str:
         """Its path on the knowledge graph as it is now."""
@@ -741,32 +757,32 @@ class PersistentNode(ModelNode):
         it; none for a node whose name its board writes nowhere else."""
         return {}
 
-    def redrawn_cell_ids_of(self, path: str, name: str) -> tuple[str, ...]:
-        """The ids of the cells that draw this node at path called name again, on another page of the drawing, such as
-        a screen's card on the site map, each with the cells drawn inside it under its own id and a `/`; none for a node
-        drawn once."""
-        return ()
-
-    def joined_cell_ids_renamed(self, change: NodeChange) -> list[tuple[str, str]]:
-        """The id of each cell a drawing keys by this node's path among others', such as an arrow between two screens,
-        before change, a rename, and after it; none for a node no such cell names."""
-        return []
-
-    def _drawn_in(self, format: str) -> tuple[Path, PersistentNode] | None:
-        """The drawing in format the session keeps beside a file this node is written in, its own first, with the node
-        as that file's format writes it, whose render drew the drawing and spells its cells' ids, such as the class
-        model's card of a class its code declares; none when format is no drawing or no such drawing is there."""
+    def _drawn_in(self, format: str) -> tuple[Path, Path] | None:
+        """The drawing in format the session keeps beside a file this node is written in, with the file a render of
+        which drew it (``_drawn_from``): a model document's drawing before code's, and its own file's first among each;
+        none when format is no drawing or no such drawing is there."""
         if format not in DRAWN_FORMATS:
             return None
-        drawing = self._drawing_beside(self.written_file, format)
-        if drawing is not None:
-            return drawing, self
-        node = self._graph_node
-        for written_in, place in node.places.items() if node.other_places else ():
-            drawing = self._drawing_beside(self._source_root / place.file, format)
-            if drawing is not None and place.file != self.change_file:
-                return drawing, self._written_by(written_in)
+        files = [self.written_file, *self._other_files_written()]
+        for file in sorted(files, key=lambda each: Format.from_extension(each.suffix).is_code):
+            drawing = self._drawing_beside(file, format)
+            if drawing is not None:
+                return drawing, self._drawn_from(drawing, file)
         return None
+
+    def _other_files_written(self) -> list[Path]:
+        """Each other file the graph places this node in (``Node.places``), as a path on disk."""
+        node = self._graph_node
+        places = node.places.values() if node.other_places else ()
+        return [self._source_root / place.file for place in places if place.file != self.change_file]
+
+    def _drawn_from(self, drawing: Path, file: Path) -> Path:
+        """The file a render of which drew drawing, found beside file: the model document beside the drawing under its
+        own name, such as the class model a class's code is drawn in, else file itself."""
+        drawn = Format.from_extension(drawing.suffix).group
+        beside = (other for other in drawing.parent.glob(f"{drawing.stem}.*") if other != drawing and other.is_file())
+        documents = [other for other in beside if (kind := Format.from_extension(other.suffix)).is_offered and not kind.is_code and kind.group != drawn]
+        return documents[0] if documents and file not in documents else file
 
     def _drawing_beside(self, file: Path, format: str) -> Path | None:
         """The drawing in format beside file, where a render of it saves it: the file a fidelity format is chosen for

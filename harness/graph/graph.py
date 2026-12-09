@@ -1941,8 +1941,9 @@ class Graph(GraphExplorer):
         format (``_card_taken_out``); whether it was written."""
         if change.operation != "remove":
             return False
-        root = Path(self.practices.named(change.practice).reading.in_graph.source_root)
-        removal = RemovalWritten(self.file_texts, root, change)
+        practice = self.practices.named(change.practice)
+        root = Path(practice.reading.in_graph.source_root)
+        removal = RemovalWritten(self.file_texts, root, change, practice.formats, self)
         card = removal.card_of(format)
         if card:
             return self._card_taken_out(change, card, call)
