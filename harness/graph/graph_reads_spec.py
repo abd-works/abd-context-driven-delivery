@@ -390,3 +390,21 @@ with description("a graph opened again from the graph saved for its folder") as 
 
         with it("should hold the file as the graph wrote it, not as a hand edit"):
             expect(self.again.file_texts.of(self.written)).to(equal(["class Basket:\n", "    def total(self) -> int:\n", "        return 2\n"]))
+
+    with context("with a file it keeps that no practice reads, changed since it was saved"):
+        with before.all:
+            folder = self.folder / "unread"
+            (folder / ".context").mkdir(parents=True)
+            (folder / ".context" / "story-map.md").write_text("# (E) Sell Books\n\n## (S) Customer --> Add Book\n", encoding="utf-8")
+            self.board = folder / ".context" / "story-map.whiteboard"
+            self.board.write_text('{"elements": {}}\n', encoding="utf-8")
+            stories = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            stories.reads.open(folder)
+            stories.reads.current(False)
+            # Written by a server whose save of the graph after the write was lost, as a restart can lose it.
+            self.board.write_bytes(b'{"elements": {"story.user.1": {}}}\n')
+            self.again = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "stories"])
+            self.again.reads.open_saved(folder)
+
+        with it("should hold the file as it is now, since no node of the graph was read from it"):
+            expect(self.again.file_texts.of(self.board)).to(equal(['{"elements": {"story.user.1": {}}}\n']))

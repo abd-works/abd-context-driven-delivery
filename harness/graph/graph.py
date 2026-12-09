@@ -1796,8 +1796,12 @@ class Graph(GraphExplorer):
         self._changes: ChangeLog | None = None
 
     def _read_as_is(self, path: Path) -> bool:
-        """Whether the graph's read of the file at path still holds it as it is: a file it never read holds no hand edit."""
-        return self.manifest is None or not self.manifest.file_key.changed_since_read(path)
+        """Whether the graph's read of the file at path still holds it as it is: a file it never read holds no hand edit,
+        nor does a file its manifest keeps that no practice reads its nodes from, such as a story map's whiteboard, whose
+        text now is what an edit writes on, so a server that held a graph saved before its last write still writes it."""
+        if self.manifest is None or not self.manifest.file_key.changed_since_read(path):
+            return True
+        return not any(practice.reading.may_read([path]) for practice in self.practices.opened.values())
 
     def _written_as_is(self, path: Path) -> None:
         """Keep the file at path, which the graph's nodes just wrote, in the manifest as it is now, so a server that
