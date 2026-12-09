@@ -22,6 +22,29 @@ it should give the change the next position
 """
 
 
+# Two describes whose contexts and observations write the same names, so only where each is read places it.
+_SAME_NAMES = """# BDD Realization — twice
+
+## behavior driven development:
+
+### a cart
+
+#### that holds a book
+
+```
+it should hold a book
+```
+
+### a basket
+
+#### that holds a book
+
+```
+it should hold a book
+```
+"""
+
+
 with description("the spec a BDD realization document holds"):
     with context("with a title and a describe tree in headings"):
         with it("should name the spec as its title writes it"):
@@ -40,6 +63,11 @@ with description("the spec a BDD realization document holds"):
         with it("should place each observation at the line in its fence that writes it"):
             observation = RealizationSpec(DOCUMENT).spec.descriptions[0].contexts[0].observations[0]
             expect((observation.line, observation.end_line)).to(equal((15, 15)))
+
+        with it("should place each node at the line that writes it, though an earlier line writes the same name"):
+            twice = RealizationSpec(_SAME_NAMES).spec.descriptions
+            placed = [(each.line, each.contexts[0].line, each.contexts[0].observations[0].line) for each in twice]
+            expect(placed).to(equal([(5, 7, 10), (13, 15, 18)]))
 
         with it("should end a describe at the last line of what it holds, its fences closed"):
             expect(RealizationSpec(DOCUMENT).spec.descriptions[0].end_line).to(equal(16))

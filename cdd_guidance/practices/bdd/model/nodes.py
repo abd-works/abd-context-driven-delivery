@@ -342,6 +342,9 @@ class DescribeBlock(HoldsBlocks, BehaviorNode):
         # The blank lines its file was read with above each block it holds, by the block's place among them, which a
         # render of its format lays each block it then holds out with (*CodeBddModel*).
         self.read_gaps: list[list[str]] = []
+        # The heading level a realization or sketch writes it at, which a render of it alone writes it at again; none
+        # for a block read from code.
+        self.heading_depth = 0
         self.contexts = ModelChildren(self, "contexts")
         # Spec code often puts `it` straight under the outermost describe.
         self.observations = ModelChildren(self, "observations")

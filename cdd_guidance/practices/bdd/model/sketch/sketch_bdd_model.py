@@ -12,10 +12,8 @@ from harness.guidance.guidance import SketchLens
 from harness.guidance.practice_formats import Written
 
 _FENCE = "```"
-_FENCE_LINE = re.compile(r"^([ \t]*)```.*$", re.MULTILINE)
-# WHY: the sketch outline drops fence lines when it turns headings into indentation, and the tree's reader needs them
-# to tell an observation's call lines from states. Each fence line crosses the outline as this line and is put back.
-_KEPT_FENCE = "⟦fence⟧"
+# A heading of the notation: its marks, then its name.
+_HEADING = re.compile(r"^(#+)\s+(.*?)\s*$")
 # `###` opens a subject, one level under the section's `##` heading; each state nested in it adds one `#`.
 _SUBJECT_DEPTH = 3
 
@@ -28,11 +26,25 @@ class SketchBddModel(BddModel):
     lens = SketchLens(("bdd:", "behavior driven development:"))
 
     def parse(self, text: str, file: str = "") -> BddModel:
-        outline = SketchOutline(_FENCE_LINE.sub(rf"\1{_KEPT_FENCE}", text))
-        if outline.holds(self.lens):
-            text = outline.body_for(self.lens).replace(_KEPT_FENCE, _FENCE)
+        """The describe tree of the sketch's BDD section, each node at the line of text that writes it: a subject one
+        heading level under the section's heading. A sketch with no BDD section is a section of its own when it opens
+        no other practice's, its subjects at its shallowest heading."""
+        lines = text.splitlines()
         self.descriptions = []
-        _SketchReader(self).read(text)
+        opening = next(((number, depth) for number, depth, title in _headings(lines) if self.lens.opens(title)), None)
+        if opening is not None:
+            number, depth = opening
+            end = next((other - 1 for other, other_depth, _ in _headings(lines) if other > number and other_depth <= depth), len(lines))
+            return self.tree_read(lines, depth + 1, number + 1, end)
+        if not SketchOutline(text).body_for(self.lens).strip():
+            return self
+        depths = [depth for _, depth, _ in _headings(lines)]
+        return self.tree_read(lines, min(depths) if depths else _SUBJECT_DEPTH, 1, len(lines))
+
+    def tree_read(self, lines: list[str], subject_depth: int, first: int, last: int) -> BddModel:
+        """The describe tree lines first to last write, a subject at each heading of subject_depth and a state one
+        level deeper for each level under it, each node at the line that writes it (*_HeadingReader*)."""
+        _HeadingReader(self, subject_depth).read(lines, first, last)
         return self
 
     def render(self, canonical: BddModel, written: Written = Written()) -> str:
@@ -84,64 +96,104 @@ class SketchBddModel(BddModel):
         return bool(observation.surface_lines or observation.call_graph)
 
 
-class _SketchReader:
-    """Reads one sketch's indented describe tree. It keeps what a read tracks from line to line: the contexts still
-    open, the fenced realization being collected, and surface lines waiting for the observation below them."""
+def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
+    """Each heading lines write outside a fence: its line number, its depth and its title."""
+    found, fenced = [], False
+    for number, raw in enumerate(lines, start=1):
+        if raw.strip().startswith(_FENCE):
+            fenced = not fenced
+            continue
+        heading = None if fenced else _HEADING.match(raw)
+        if heading is not None:
+            found.append((number, len(heading.group(1)), heading.group(2)))
+    return found
 
-    def __init__(self, spec: BddModel) -> None:
+
+class _HeadingReader:
+    """Reads a describe tree written in the heading notation, line by line, each node at the line that writes it: a
+    describe at a heading of the subject depth, a context one level under the block above it for each level deeper, and
+    each `it` at its line, with the call lines above it in its fence and the arrow lines under it. A block ends at the
+    last line it holds before the next heading as deep or shallower, a comment such as a spec's not held."""
+
+    def __init__(self, spec: BddModel, subject_depth: int) -> None:
         self.spec = spec
-        self._description: Description | None = None
-        self._open: list[tuple[int, Context]] = []
-        self._fence: list[str] | None = None
+        self._subject_depth = subject_depth
+        # The blocks open at the line read, the subject first and its innermost state last.
+        self._open: list[Description | Context] = []
+        self._fence: list[tuple[int, str]] | None = None
         self._pending_surface: list[str] = []
 
-    def read(self, text: str) -> None:
-        for raw in text.splitlines():
-            self._read_line(raw)
+    def read(self, lines: list[str], first: int, last: int) -> None:
+        for number in range(first, last + 1):
+            self._read_line(number, lines[number - 1])
 
-    def _read_line(self, raw: str) -> None:
+    def _read_line(self, number: int, raw: str) -> None:
         stripped = raw.strip()
-        if stripped.startswith("```"):
-            self._toggle_fence(raw)
+        if stripped.startswith(_FENCE):
+            self._held(number)
+            if self._fence is None:
+                self._fence = []
+            else:
+                self._close_fence()
             return
         if self._fence is not None:
-            self._fence.append(raw)
+            self._held(number)
+            self._fence.append((number, raw))
             return
-        if not stripped or stripped.startswith(("//", "#", "<!--", "Fidelity:")):
+        if not stripped or stripped.startswith(("<!--", "//")):
             return
+        heading = _HEADING.match(stripped)
+        if heading is not None:
+            self._read_heading(number, len(heading.group(1)), heading.group(2))
+            return
+        self._held(number)
         if stripped.startswith("->"):
             self._read_surface(stripped)
-            return
-        if stripped.startswith("it "):
-            self._read_observation(stripped[3:].strip(), self._level(raw))
-        else:
-            self._pending_surface = []
-            self._read_block(stripped, self._level(raw))
+        elif stripped.startswith("it "):
+            self._observed(number, stripped[3:].strip())
 
-    def _toggle_fence(self, raw: str) -> None:
-        if self._fence is not None:
-            self._close_fence()
+    def _read_heading(self, number: int, depth: int, name: str) -> None:
+        """A heading of the subject depth opens a describe; a deeper one a context in the block a level above it."""
+        level = depth - self._subject_depth
+        if level < 0:
             return
-        # An indented fence belongs to the node one level above it, so a fence one level under the description holds
-        # the description's own observations. A fence at the margin belongs to the innermost open context.
-        fence_level = self._level(raw)
-        if fence_level:
-            self._close_to(fence_level)
-        self._fence = []
+        self._open = self._open[:level]
+        if level and not self._open:
+            return
+        self._pending_surface = []
+        block = self._open[-1].add_child("context", name) if level else self.spec.add_child("description", name)
+        block.line = block.end_line = number
+        block.heading_depth = depth
+        self._open.append(block)
+        self._held(number)
+
+    def _held(self, number: int) -> None:
+        """Line number is held by every block open at it."""
+        for block in self._open:
+            block.end_line = number
+
+    def _observed(self, number: int, name: str) -> Observation | None:
+        owner = self._open[-1] if self._open else None
+        if owner is None:
+            return None
+        observation = owner.add_child("it", name)
+        observation.line = observation.end_line = number
+        observation.surface_lines, self._pending_surface = self._pending_surface, []
+        return observation
 
     def _close_fence(self) -> None:
-        """Each `it` in the fence takes the call-graph lines above it as its realization, each at its depth under the
-        fence's own margin, and the lines indented under it as its surface lines."""
-        owner, lines, self._fence = self._owner(), self._fence or [], None
-        written = [raw for raw in lines if raw.strip() and not raw.strip().startswith("//")]
-        if owner is None or not written:
+        """Each `it` in the fence takes the call lines above it as its realization, each at its depth under the fence's
+        own margin, and the lines indented under it as its surface lines."""
+        written = [(number, raw) for number, raw in self._fence or [] if raw.strip() and not raw.strip().startswith("//")]
+        self._fence = None
+        if not self._open or not written:
             return
-        margin = min(self._level(raw) for raw in written)
+        margin = min(_level(raw) for _, raw in written)
         call_graph, observation, observed_at = CallGraph(), None, 0
-        for raw in written:
-            stripped, level = raw.strip(), self._level(raw) - margin
+        for number, raw in written:
+            stripped, level = raw.strip(), _level(raw) - margin
             if stripped.startswith("it "):
-                observation, observed_at = owner.add_child("it", stripped[3:].strip()), level
+                observation, observed_at = self._observed(number, stripped[3:].strip()), level
                 observation.call_graph, call_graph = call_graph, CallGraph()
             elif observation is not None and level > observed_at:
                 arrow = parse_arrow_line(stripped)
@@ -151,52 +203,16 @@ class _SketchReader:
                 call_graph.add_line(stripped, level)
 
     def _read_surface(self, stripped: str) -> None:
-        """A surface line belongs to the observation above it; before any observation it waits for the next one."""
-        observation = self._current_observation()
+        """A surface line belongs to the `it` above it in the innermost block; before any, it waits for the next one."""
+        owner = self._open[-1] if self._open else None
+        observation = owner.observations[-1] if owner is not None and owner.observations else None
+        arrow = parse_arrow_line(stripped)
         if observation is None:
             self._pending_surface.append(stripped[2:].strip())
             return
-        arrow = parse_arrow_line(stripped)
         observation.surface_lines.append(arrow[1] if arrow else stripped)
 
-    def _read_observation(self, name: str, level: int) -> Observation | None:
-        # An `it` one level under a context belongs to it; one level under the description belongs to the description.
-        self._close_to(level)
-        owner = self._owner()
-        if owner is None:
-            return None
-        observation = owner.add_child("it", name)
-        observation.surface_lines, self._pending_surface = self._pending_surface, []
-        return observation
 
-    def _read_block(self, name: str, level: int) -> Description | Context | None:
-        """A line at the margin opens a description; an indented line opens a context inside the nearest open block.
-        Returns the block it opened, none for an indented line before any description."""
-        if level == 0:
-            self._description = self.spec.add_child("description", name)
-            self._open = []
-            return self._description
-        if self._description is None:
-            return None
-        self._close_to(level)
-        holder = self._open[-1][1] if self._open else self._description
-        self._open.append((level, holder.add_child("context", name)))
-        return self._open[-1][1]
-
-    def _close_to(self, level: int) -> None:
-        while self._open and self._open[-1][0] >= level:
-            self._open.pop()
-
-    def _owner(self) -> Context | Description | None:
-        """The node the next observation belongs to: the innermost open context, else the description itself."""
-        return self._open[-1][1] if self._open else self._description
-
-    def _current_observation(self) -> Observation | None:
-        owner = self._owner()
-        if owner is None or not owner.observations:
-            return None
-        return owner.observations[-1]
-
-    def _level(self, raw: str) -> int:
-        """Two spaces of indent per level."""
-        return (len(raw) - len(raw.lstrip(" "))) // 2
+def _level(raw: str) -> int:
+    """Two spaces of indent per level."""
+    return (len(raw) - len(raw.lstrip(" "))) // 2
