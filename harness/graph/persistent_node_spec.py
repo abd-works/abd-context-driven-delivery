@@ -9,7 +9,7 @@ from expects import be_empty, contain, equal, expect, raise_error
 from mamba import before, context, description, included_context, it, shared_context
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
-from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat
+from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.persistent_node import persisted
 from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
@@ -400,6 +400,45 @@ with shared_context("a persistent node of a practice"):
             expect(self.graph.changes.behind(DRAWIO)).to(equal(1))
 
 
+
+
+def _rendering_kind(holds_own_lines: bool) -> object:
+    """A node of a kind that renders its removal through its format's adapter, written in a spec's Python file, whose
+    code holds its own lines when holds_own_lines; each format it is rendered in kept to be read."""
+    rendered: list[str] = []
+    kind = type("RenderedDescribe", (OoadNode,), {
+        "rendered_edits": ("remove",),
+        "code_holds_own_lines": holds_own_lines,
+        "lines_format": property(lambda self: "python"),
+        "_rendered_in": lambda self, format, change: rendered.append(format) or True,
+    })
+    node = kind("Cart", 1)
+    node.rendered_formats = rendered
+    return node
+
+
+with description("a persistent node whose kind renders an edit through its format's adapter"):
+    with context("whose code holds its own lines, as a spec holds its describe tree"):
+        with before.each:
+            self.node = _rendering_kind(holds_own_lines=True)
+
+        with it("should write the edit in its code file as the edit is made, as markdown does"):
+            expect(self.node._writes_own_lines("remove")).to(equal(True))
+
+    with context("whose code is written after the graph takes the edit, as a class's is"):
+        with before.each:
+            self.node = _rendering_kind(holds_own_lines=False)
+
+        with it("should write no line of the edit in its code file as the edit is made"):
+            expect(self.node._writes_own_lines("remove")).to(equal(False))
+
+    with context("whose edit is written in another code file"):
+        with before.each:
+            self.node = _rendering_kind(holds_own_lines=True)
+            self.node.lines_written_in("typescript", NodeChange("RenderedDescribe", "cart", "cart_spec.py", "remove"))
+
+        with it("should render the edit there, never taking it for a removal code writes no line of"):
+            expect(self.node.rendered_formats).to(equal(["typescript"]))
 
 
 with description("a persistent node of each practice"):
