@@ -147,12 +147,13 @@ export class ChatBarClient {
     })
   }
 
-  // One dot per practice with fidelities in the stages shown, on or off, as Python's PracticeProgress sends them: a press
-  // turns the practice on or off for the session, all its fidelities of those stages.
+  // One dot per practice with fidelities in the stages shown, as Python's PracticeProgress sends them, on or off as the
+  // session's guidance selection holds the practice, so a press shows on the dot at once: a press turns the practice on
+  // or off for the session, all its fidelities of those stages.
   get practiceDots(): PracticeDotClient[] {
     const ticket = this.ticket
     if (!ticket) return []
-    return (ticket.practice_progress ?? []).map(progress => new PracticeDotClient(progress, progress.fidelities.flatMap(sent => {
+    return (ticket.practice_progress ?? []).map(progress => new PracticeDotClient({ ...progress, is_on: this.guidance ? this.isPracticeOn(progress.practice.key) : progress.is_on }, progress.fidelities.flatMap(sent => {
       const shown = ticket.progress.find(each => each.fidelity.slug === sent.fidelity.slug)
       return shown ? [new FidelityProgressClient(shown, ticket, this)] : []
     })))

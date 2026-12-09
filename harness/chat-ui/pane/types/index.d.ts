@@ -129,9 +129,8 @@ declare module 'claude-code' {
       actionPicker: ActionPickerJson
       fidelityHelp: FidelityHelpJson
       guidance: object | null
-      // The stage, practice or format group a press is changing now, as part:name, so a second press waits for it and
-      // its chip shows the busy wheel; empty while no press is running.
-      pressedGuidance: string
+      // The presses on a stage, practice or format chip whose toggle the server has not answered yet.
+      pressesInFlight: number
       overlayChoices: OverlayChoicesJson
       busy: BusyJson
       chatTurns: ChatTurnsJson

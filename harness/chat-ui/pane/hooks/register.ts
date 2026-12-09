@@ -11,7 +11,7 @@ import { handEditRefusal } from './chat-bar/hand-edit-client'
 import { clearBusy, currentBusy } from './chat-bar/busy-client'
 import { currentActionPicker } from './chat-bar/action-picker-client'
 import { currentFormatChips } from './chat-bar/format-choices-client'
-import { clearPressedGuidance, currentPressedGuidance, followGuidance } from './chat-bar/guidance-client'
+import { clearPressesInFlight, followGuidance } from './chat-bar/guidance-client'
 import { currentOverlayChips, loadOverlayChoices } from './chat-bar/overlay-choices-client'
 import { currentFidelityHelp, forgetHelp, HELP_PANE } from './chat-bar/fidelity-help-client'
 import { FidelityHelpView } from './chat-bar/fidelity-help-view'
@@ -95,7 +95,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'board', description: 'Open the CDD session board, starting it when it is not running' })
     await clearBusy($)
-    await clearPressedGuidance($)
+    await clearPressesInFlight($)
     await chatStarted($)
     const chat = await $.session.id()
     // The cdd server can still be connecting at session start, or restarting for a repin; a check-in that keeps failing
@@ -207,7 +207,7 @@ export const register: Register = on => {
     return ChatBarView($, elements, {
       chatBar,
       failure: await currentFailure($),
-      formats: currentFormatChips(chatBar, await currentPressedGuidance($), busy.wheel),
+      formats: currentFormatChips(chatBar),
       overlays: await currentOverlayChips($, chatBar),
       view: await currentChatBarView($),
       picker: await currentActionPicker($),

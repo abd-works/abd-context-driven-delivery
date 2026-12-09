@@ -1,6 +1,6 @@
-// Requested 2026-11-26 from pml-web: a press on a format chip can take a while to filter, and nothing showed it was
-// working. While session.toggle_guidance runs, the pressed chip shows the busy wheel and the bar says what it filters
-// by; both clear once the answer lands, and a second press while one runs starts no second toggle.
+// Requested 2026-12-09: a press on a chip, a stage or a practice's dot must show at once and never wait for cdd. The bar
+// shows the chip turned the moment it is pressed and sends session.toggle_guidance without waiting; a second press is
+// taken at once and sends its own toggle; an answer to an earlier press never draws over a later one still on its way.
 // The bar reads the board and follows the session's guidance selection once the chat starts, never while it draws, so
 // each test starts the chat and waits for the chip before pressing it.
 import { expect, test } from 'claude-code/testing'
@@ -40,6 +40,7 @@ const selection = (version: number, isChosen: boolean) => ({
  * when the test lets it. */
 function chatWithFormatChip(on: TestOn) {
   const toggles: string[] = []
+  const answers: (() => void)[] = []
   let answerToggle: () => void = () => undefined
   const stored: Record<string, { value: unknown; version: number }> = {}
   const keyOf = (e: unknown) => {
@@ -62,8 +63,14 @@ function chatWithFormatChip(on: TestOn) {
     if (tool === 'session.guidance_selection_after') return new Promise(() => undefined)
     if (tool === 'session.toggle_guidance') {
       toggles.push(tool)
+      const version = toggles.length + 1
+      const previous = answerToggle
       return new Promise(resolve => {
-        answerToggle = () => resolve(answer(selection(2, true)))
+        answerToggle = () => {
+          previous()
+          resolve(answer(selection(version, version % 2 === 0)))
+        }
+        answers.push(() => resolve(answer(selection(version, version % 2 === 0))))
       })
     }
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
@@ -88,7 +95,7 @@ function chatWithFormatChip(on: TestOn) {
     stored[key] = { value: (e as { value: unknown }).value, version }
     return { value: { isSet: true, version } }
   })
-  return { toggles, answer: () => answerToggle() }
+  return { toggles, answer: () => answerToggle(), answerFirst: () => answers[0]!() }
 }
 
 const start = ($: Engine) => $.session.start({ cwd: FOLDER, surface: 'desktop', isInteractive: true })
@@ -116,45 +123,61 @@ async function drawnWithChip($: Engine) {
   return bar
 }
 
-// The bar with the markdown chip pressed, drawn again once its toggle runs: the press answers only when the toggle does,
-// so the test waits for the toggle call rather than for the press.
-async function pressedOnce($: Engine, chat: ReturnType<typeof chatWithFormatChip>) {
+// Whether the markdown chip is drawn chosen: its box carries the accent behind it.
+async function isChosen(bar: Awaited<ReturnType<typeof drawn>>) {
+  const chip = await bar.find({ type: 'Box', key: 'format-markdown' })
+  return Boolean(chip?.props.backgroundColor)
+}
+
+// The bar drawn again after a press on the markdown chip, with no answer from the server yet.
+async function pressedOnce($: Engine) {
   const bar = await drawnWithChip($)
-  void bar.press({ key: CHIP })
-  for (let tries = 0; tries < WAITS && !chat.toggles.length; tries += 1) await settled()
+  await bar.press({ key: CHIP })
   await bar.unmount()
   return drawn($)
 }
 
-const filteringLineOf = (ui: Awaited<ReturnType<typeof drawn>>) => ui.find({ type: 'Text', text: /filtering by markdown/ })
+test('a pressed format chip shows chosen before its toggle answers', async ($, on) => {
+  chatWithFormatChip(on)
 
-test('a pressed format chip says the bar is filtering by it while its toggle runs', async ($, on) => {
-  const chat = chatWithFormatChip(on)
+  const ui = await pressedOnce($)
 
-  const ui = await pressedOnce($, chat)
-
-  expect(await filteringLineOf(ui)).toBeDefined()
+  expect(await isChosen(ui)).toBe(true)
   await ui.unmount()
 })
 
-test('the filtering line clears once the toggle answers', async ($, on) => {
+test('a second press while the first toggle runs sends a second toggle', async ($, on) => {
   const chat = chatWithFormatChip(on)
-  ;(await pressedOnce($, chat)).unmount()
+  const ui = await pressedOnce($)
 
-  chat.answer()
-  const ui = await drawn($)
-
-  expect(await filteringLineOf(ui)).toBeUndefined()
-  await ui.unmount()
-})
-
-test('a second press while the toggle runs starts no second toggle', async ($, on) => {
-  const chat = chatWithFormatChip(on)
-  const ui = await pressedOnce($, chat)
-
-  void ui.press({ key: CHIP })
+  await ui.press({ key: CHIP })
   await settled()
 
-  expect(chat.toggles).toHaveLength(1)
+  expect(chat.toggles).toHaveLength(2)
+  await ui.unmount()
+})
+
+test('a second press shows the chip turned back before either toggle answers', async ($, on) => {
+  chatWithFormatChip(on)
+  const first = await pressedOnce($)
+  await first.press({ key: CHIP })
+  await first.unmount()
+
+  const ui = await drawn($)
+
+  expect(await isChosen(ui)).toBe(false)
+  await ui.unmount()
+})
+
+test('the first answer landing while the second press runs leaves the second press shown', async ($, on) => {
+  const chat = chatWithFormatChip(on)
+  const first = await pressedOnce($)
+  await first.press({ key: CHIP })
+  await first.unmount()
+
+  chat.answerFirst()
+  const ui = await drawn($)
+
+  expect(await isChosen(ui)).toBe(false)
   await ui.unmount()
 })

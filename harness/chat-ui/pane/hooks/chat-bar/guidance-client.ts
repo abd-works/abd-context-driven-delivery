@@ -6,7 +6,6 @@ import type { GuidanceSelectionData } from '@cdd/space/session/session'
 import { shownAsFailure } from '../error-display/failure-client'
 import { callTool } from '../shared/cdd-tool'
 import { clearChosenAction } from './action-picker-client'
-import { whileBusy } from './busy-client'
 
 // The session's guidance selection as the bar last drew it: the stages, practices, and format groups selected, the
 // fidelities they cover, the command each action runs on them, and the version every change raises. The session holds it
@@ -69,33 +68,52 @@ function isSessionNotFound(failure: unknown): boolean {
 // The part of the selection a press toggles, as Session.toggle_guidance names it.
 export type SelectionPart = 'stage' | 'practice' | 'format'
 
-// Atom pressedGuidance, declared in pane/types/index.d.ts and kept in this file: the press running now, as part:name.
-const pressedGuidance = atom({ plugin: 'cdd-board', key: 'pressedGuidance' } as const, '')
+// Atom pressesInFlight, declared in pane/types/index.d.ts and kept in this file: the presses whose toggle the server
+// has not answered yet. While one is on its way the bar draws no answer, so an earlier press's answer never draws over a
+// later press the bar already shows.
+const pressesInFlight = atom({ plugin: 'cdd-board', key: 'pressesInFlight' } as const, 0)
 
-// The press running now, as part:name, such as format:markdown; empty while none runs.
-export async function currentPressedGuidance($: EngineInterface): Promise<string> {
-  return read($, pressedGuidance)
+// A press on a stage button, a practice's dot, or a format chip: the bar shows it turned at once, and sends the toggle
+// to the session without waiting for it, so a press never waits on cdd and a second press is taken at once too. The
+// session's answer to the last press in flight is drawn when it lands; a failed press shows on the bar and the bar
+// reads the selection again.
+export async function toggleGuidance($: EngineInterface, session: string, part: SelectionPart, name: string): Promise<void> {
+  if (!session) return
+  await clearChosenAction($)
+  await update($, guidance, drawn => (drawn ? turned(drawn as GuidanceSelectionData, part, name) : drawn))
+  await update($, pressesInFlight, count => count + 1)
+  void sendToggle($, session, part, name)
 }
 
-// A press on a stage button, a practice's dot, or a format chip: one toggle, whose answer the bar draws. The session works
-// out the selection the press leaves, which can take a while with many files to filter, so the bar shows the busy wheel
-// and what it filters by until the answer lands, and a second press while one runs starts nothing.
-export async function toggleGuidance($: EngineInterface, session: string, part: SelectionPart, name: string): Promise<void> {
-  if (!session || (await read($, pressedGuidance))) return
-  await update($, pressedGuidance, () => `${part}:${name}`)
-  await clearChosenAction($)
+async function sendToggle($: EngineInterface, session: string, part: SelectionPart, name: string): Promise<void> {
   try {
-    await whileBusy($, `filtering by ${name}`, async () => drawPressed($, await callTool<GuidanceSelectionData>($, 'session.toggle_guidance', { session, part, name })))
+    const answer = await callTool<GuidanceSelectionData>($, 'session.toggle_guidance', { session, part, name })
+    if (await isLastInFlight($)) await drawPressed($, answer)
   } catch (failure) {
     await shownAsFailure($, `The ${name} ${part} was not changed`, `Pressing ${name} on the chat bar, calling session.toggle_guidance`)(failure)
+    if (await isLastInFlight($)) await drawPressed($, await callTool<GuidanceSelectionData>($, 'session.guidance_selection', { session }))
   } finally {
-    await update($, pressedGuidance, () => '')
+    await update($, pressesInFlight, count => Math.max(0, count - 1))
   }
 }
 
-// A reload cuts off the press that would clear it, so a fresh start clears it.
-export async function clearPressedGuidance($: EngineInterface): Promise<void> {
-  await update($, pressedGuidance, () => '')
+async function isLastInFlight($: EngineInterface): Promise<boolean> {
+  return (await read($, pressesInFlight)) <= 1
+}
+
+// The selection as the bar shows it the moment a press turns name of part: a stage, practice or format group turned on
+// or off, and the stages it covers, every stage while none is selected. The session's answer then draws what it decided.
+function turned(drawn: GuidanceSelectionData, part: SelectionPart, name: string): GuidanceSelectionData {
+  if (part === 'practice') return { ...drawn, practices: drawn.practices.map(each => (each.key === name ? { ...each, is_selected: !each.is_selected } : each)) }
+  if (part === 'format') return { ...drawn, formats: drawn.formats.map(each => (each.label === name ? { ...each, is_chosen: !each.is_chosen } : each)) }
+  const stages = drawn.stages.map(each => (each.name === name ? { ...each, is_selected: !each.is_selected } : each))
+  const selected = stages.filter(each => each.is_selected)
+  return { ...drawn, is_stage_chosen: true, stages, covered_stages: (selected.length ? selected : stages).map(each => each.title) }
+}
+
+// A reload cuts off the presses that would count themselves out, so a fresh start counts none.
+export async function clearPressesInFlight($: EngineInterface): Promise<void> {
+  await update($, pressesInFlight, () => 0)
 }
 
 // A press's answer is the selection as the press left it, so the bar draws it whatever version it drew before: a bar
@@ -108,6 +126,7 @@ async function drawPressed($: EngineInterface, answer: GuidanceSelectionData): P
 // session as it stands, after the chat moved to another session or session.json was written over, and is drawn; else
 // it is taken as accept takes an answer.
 async function acceptAfter($: EngineInterface, asked: number, answer: GuidanceSelectionData): Promise<void> {
+  if (await read($, pressesInFlight)) return
   if (answer.version < asked) {
     await update($, guidance, () => answer)
     return
@@ -117,6 +136,7 @@ async function acceptAfter($: EngineInterface, asked: number, answer: GuidanceSe
 
 // An answer older than the version drawn is one a press has already moved past.
 async function accept($: EngineInterface, answer: GuidanceSelectionData): Promise<void> {
+  if (await read($, pressesInFlight)) return
   const drawn = await currentGuidance($)
   if (drawn && answer.version < drawn.version) return
   await update($, guidance, () => answer)
