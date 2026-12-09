@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.agent_tools import agent_tool, agent_toolset
+from harness.annotations.name import Name
 from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_names import NodeNames
@@ -83,6 +84,15 @@ class InvariantObject(DomainNode, Property):
         super().__init__(name, sequential_order, kwargs.get("type_hint", ""))
         self.description = kwargs.get("description", "")
         self.stereotype = "invariant"
+
+
+class NoBuildingBlockNamed(LookupError):
+    """A new DDD class whose stereotypes name no building block: every DDD class carries one, such as `Value Object`."""
+
+    def __init__(self, name: str, stereotypes: list[str]) -> None:
+        super().__init__(f"{name} is not made: its stereotypes {stereotypes} name no DDD building block")
+        self.name = name
+        self.stereotypes = stereotypes
 
 
 @agent_toolset
@@ -165,6 +175,25 @@ class DomainClass(DomainNode, OoadClass):
         building block: its card rendered again with the member by the markdown format's adapter, where the card's
         notation writes a member, and answer it (``PersistentNode.rendered``)."""
         return self.rendered("new_member", declaration=declaration)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_class_after(self, name: str, stereotypes: list[str], description: str = "") -> "Node":
+        """Add a building block called name, the kind its stereotypes name, such as `Value Object` or `Entity`, with
+        description as what it is, just after this block's card under the same aggregate: its card rendered as the DDD
+        document writes one (*CardSection*), and the knowledge graph takes it as a read of the card gives it; answer it
+        (``PersistentNode.put_after``). Stereotypes that name no building block are refused before any line is written
+        (*NoBuildingBlockNamed*), since every DDD class carries one."""
+        from cdd_guidance.practices.ddd.model.markdown.class_cards import CardSection
+
+        if kind_named_by(ordered_stereotypes(stereotypes)) is None:
+            raise NoBuildingBlockNamed(name, stereotypes)
+        card = DomainClass.from_stereotypes(name, stereotypes)
+        card.intent = description.strip()
+        node = self._graph_node
+        parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
+        return self.put_after(CardSection(card).lines(), "/".join(each for each in (parent.path if parent is not None else "", Name(name).kebab) if each))
 
     @mcp
     @agent_tool

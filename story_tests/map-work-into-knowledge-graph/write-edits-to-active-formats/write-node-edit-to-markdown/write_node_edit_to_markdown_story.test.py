@@ -687,6 +687,40 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the addition in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
+    with scenario('Each practice adds a node with its own lines in its markdown file | DDD | root Order | value object Discount | just after it, its stereotypes Value Object | .context/domain-model.md | the card of Discount, its description under it, between the cards of Order and OrderRepository'):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_('.context/domain-model.md holds the root Order'):
+            pass
+        with when("the Agent adds the value object Discount just after it, its stereotypes Value Object through the root Order's node tool"):
+            # Agent -> domain-class.new_class_after -> CardSection.lines -> PersistentNode.put_after -> HeadingNodeLines.put_after
+            #   -> MovedInGraph.added -> DddReading.parts_as_read -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("domain-class.new_class_after", file=DOMAIN_MODEL, read_path="ordering/order/order", name="Discount", stereotypes=["Value Object"], description="A price cut on one line.")
+        with then('.context/domain-model.md holds the card of Discount, its description under it, between the cards of Order and OrderRepository, every other line as it was'):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("#### OrderRepository <<Repository>>", "#### Discount <<Value Object>>\n\nA price cut on one line.\n\n------\n\n#### OrderRepository <<Repository>>")))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario('Each practice adds a node with its own lines in its markdown file | DDD | repository OrderRepository | entity Shipment | just after it, its stereotypes Entity | .context/domain-model.md | the card of Shipment between the cards of OrderRepository and OrderLine'):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_('.context/domain-model.md holds the repository OrderRepository'):
+            pass
+        with when("the Agent adds the entity Shipment just after it, its stereotypes Entity through the repository OrderRepository's node tool"):
+            # Agent -> domain-class.new_class_after -> CardSection.lines -> PersistentNode.put_after -> HeadingNodeLines.put_after
+            #   -> MovedInGraph.added -> DddReading.parts_as_read -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("domain-class.new_class_after", file=DOMAIN_MODEL, read_path="ordering/order/order-repository", name="Shipment", stereotypes=["Entity"])
+        with then('.context/domain-model.md holds the card of Shipment between the cards of OrderRepository and OrderLine, every other line as it was'):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace(CARD_ORDER_LINE, "#### Shipment <<Entity>>\n\n------\n\n" + CARD_ORDER_LINE)))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
     with scenario("Each practice adds a node with its own lines in its markdown file | BDD | describe the change log a graph keeps its edits in | context that an edit is replayed | after its contexts, at the end of the file | .context/change-log-bdd-realization.md | the heading of that an edit is replayed at the end of the file"):
         with given("the markdown format is active for the BDD practice"):
             self.project = MarkdownProject(BDD_REALIZATION, BDD_REALIZATION_TWO_CONTEXTS_TEXT, "bdd", "realization")

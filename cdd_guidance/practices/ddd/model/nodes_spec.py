@@ -20,6 +20,7 @@ from cdd_guidance.practices.clean_engineering.model import OoadClass
 from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.clean_engineering.model import Property
 from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, Entity, ValueObject
+from cdd_guidance.practices.ddd.model.markdown.class_cards import CardSection
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext
 from cdd_guidance.practices.ddd.model.stereotypes import TacticalClass
 
@@ -55,6 +56,19 @@ with description("a class as DDD reads it"):
     with it("should say a name follows the value object convention it infers a value object from"):
         tactical = _class("PlanRequirement", [])
         expect((tactical.inferred_kind(set()), tactical.name_says("ValueObject"))).to(equal(("ValueObject", True)))
+
+
+with description("a new building block's card"):
+    with it("should be the building block its stereotypes name"):
+        expect(type(DomainClass.from_stereotypes("Discount", ["Value Object"]))).to(equal(ValueObject))
+
+    with it("should write its heading with the stereotypes it carries"):
+        expect(CardSection(DomainClass.from_stereotypes("Shipment", ["Entity"])).lines()[0]).to(equal("#### Shipment <<Entity>>"))
+
+    with it("should write what it is under its heading"):
+        card = DomainClass.from_stereotypes("Discount", ["Value Object"])
+        card.intent = "A price cut on one line."
+        expect(CardSection(card).lines()[:4]).to(equal(["#### Discount <<Value Object>>", "", "A price cut on one line.", ""]))
 
 
 with description("a DDD class"):
