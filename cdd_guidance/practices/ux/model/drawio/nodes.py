@@ -528,6 +528,7 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
                     "label": transition.trigger or transition.name,
                     "dashed": transition.nav_type.is_tab,
                     "navType": transition.nav_type,
+                    **transition.drawn_ids,
                 }
                 for transition in self.transitions
             ],

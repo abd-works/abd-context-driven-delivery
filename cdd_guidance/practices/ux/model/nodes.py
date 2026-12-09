@@ -341,16 +341,33 @@ class Screen(ServesStories):
         graph joins it by, which a board hashes from the names of the screens it joins and its trigger."""
         keys, own = super().board_keys_renamed(change)
         node = self._graph_node
-        edges = self.persisted_on.edges
-        map_node = edges.direct_parent(node)
-        for transition in (child for child in (edges.direct_children(map_node) if map_node is not None else []) if child.type == "Transition"):
-            joined = [edge.child for kind in ("from", "to") for edge in edges.from_parent(kind, transition)]
-            if node not in joined:
-                continue
+        for transition, joined in self._transitions_joining:
             trigger = transition.get_fact("trigger", "") or transition.name
             named = lambda name: [name if screen is node else screen.name for screen in joined]
             keys[ElementId.key_of(*named(change.node_name), trigger)] = ElementId.key_of(*named(self.name), trigger)
         return keys, own
+
+    def joined_cell_ids_renamed(self, change: Any) -> list[tuple[str, str]]:
+        """The ids of the arrows a drawing draws each transition the graph joins the screen by with, on each page, from
+        the paths of the screens it joins (``transition_cell_ids``), before change, a rename, and after it."""
+        node = self._graph_node
+        renamed = []
+        for _transition, joined in self._transitions_joining:
+            if len(joined) != 2:
+                continue
+            paths = lambda path: [path if screen is node else screen.path for screen in joined]
+            renamed.extend(zip(transition_cell_ids(*paths(change.node_path)), transition_cell_ids(*paths(node.path))))
+        return renamed
+
+    @property
+    def _transitions_joining(self) -> list[tuple[Node, list[Node]]]:
+        """Each transition of the screen's map the graph joins the screen by, with the screens it goes from and to."""
+        node = self._graph_node
+        edges = self.persisted_on.edges
+        map_node = edges.direct_parent(node)
+        transitions = [child for child in (edges.direct_children(map_node) if map_node is not None else []) if child.type == "Transition"]
+        joining = [(transition, [edge.child for kind in ("from", "to") for edge in edges.from_parent(kind, transition)]) for transition in transitions]
+        return [(transition, joined) for transition, joined in joining if node in joined]
 
     @property
     def drawn_path(self) -> str:
@@ -411,6 +428,13 @@ def screen_reference(screen: Optional[Node]) -> Optional[dict[str, str]]:
     return {"path": screen.local_name}
 
 
+def transition_cell_ids(from_path: str, to_path: str) -> tuple[str, str]:
+    """The ids a drawing gives the arrow from the screen at from_path to the screen at to_path, on the detailed page
+    and on the site map: from the two screens' paths, so a person's route for the arrow stays with it as screens are
+    added, and a rename of either screen gives it its new id."""
+    return f"transition/{from_path}/to/{to_path}", f"site-transition/{from_path}/to/{to_path}"
+
+
 def screen_reference_written(path: str) -> str:
     """The line a JSON document writes a record's reference to the screen at path on (``screen_reference``), indented
     as the document places it."""
@@ -451,6 +475,15 @@ class Transition(UxComponent):
     def to_name(self) -> str:
         """The name of the screen it goes to; blank while it goes to none."""
         return self.to_screen.name if self.to_screen is not None else ""
+
+    @property
+    def drawn_ids(self) -> dict[str, str]:
+        """The ids a drawing gives its arrow, on the detailed page (`id`) and on the site map (`flowId`), from the paths
+        of the screens it joins (``transition_cell_ids``); none while it joins fewer than two."""
+        if self.from_screen is None or self.to_screen is None:
+            return {}
+        detailed, site = transition_cell_ids(self.from_screen.drawn_path, self.to_screen.drawn_path)
+        return {"id": detailed, "flowId": site}
 
     @property
     def nav_type(self) -> NavType:

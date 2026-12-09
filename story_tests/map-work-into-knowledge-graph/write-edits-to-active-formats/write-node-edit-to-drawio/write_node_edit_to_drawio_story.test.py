@@ -167,13 +167,19 @@ with story("Write Node Edit To Drawio"):
         with when("the Agent renames the screen Catalog through its node tool"):
             # Agent -> screen.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
             #   -> Screen.cell_id_of, Screen.redrawn_cell_ids_of -> DrawnCells.renamed(old_id, new_id, old_name, new_name)
-            #   -> ChangeLog.passed("drawio")
+            #   -> Screen.joined_cell_ids_renamed -> DrawnCells.moved(old_id, new_id) -> ChangeLog.passed("drawio")
             self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
         with then("ux/ux.drawio holds the new name on the screen's own lines, on the detailed page and on the site map"):
             expect(('value="Story Map"' in cell_of(self.project.written, "screen/ordering/story-map"), 'value="Story Map"' in cell_of(self.project.written, "flow/ordering/story-map"))).to(equal((True, True)))
         with and_("every other line of ux/ux.drawio is as it was"):
-            # The cells drawn inside the screen take ids under its new path, as the next render gives them.
-            moved = self.project.drawn.replace('"screen/ordering/catalog', '"screen/ordering/story-map').replace('"flow/ordering/catalog"', '"flow/ordering/story-map"').replace('value="Catalog"', 'value="Story Map"')
-            expect(self.project.written).to(equal(moved))
+            # The cells drawn inside the screen take ids under its new path, and the arrows of the transitions joining
+            # it ids from the screens' new paths, on both pages, as the next render gives them.
+            moved = (
+                self.project.drawn.replace('"screen/ordering/catalog', '"screen/ordering/story-map').replace('"flow/ordering/catalog"', '"flow/ordering/story-map"')
+                .replace('transition/ordering/catalog/to/', 'transition/ordering/story-map/to/').replace('/to/ordering/catalog"', '/to/ordering/story-map"')
+                .replace('value="Catalog"', 'value="Story Map"')
+            )
+            arrows = [cell_of(self.project.written, f"{page}transition/ordering/story-map/to/ordering/cart") for page in ("", "site-")]
+            expect((self.project.written, all('edge="1"' in arrow for arrow in arrows))).to(equal((moved, True)))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))

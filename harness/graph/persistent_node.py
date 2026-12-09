@@ -416,6 +416,11 @@ class PersistentNode(ModelNode):
         drawn once."""
         return ()
 
+    def joined_cell_ids_renamed(self, change: NodeChange) -> list[tuple[str, str]]:
+        """The id of each cell a drawing keys by this node's path among others', such as an arrow between two screens,
+        before change, a rename, and after it; none for a node no such cell names."""
+        return []
+
     def _drawing_in(self, format: str) -> Path | None:
         """The drawing in format the session keeps beside this node's file, where a render of the file saves it: the
         file a fidelity format is chosen for places for it (``saved_beside``), else, for a file no fidelity declares,

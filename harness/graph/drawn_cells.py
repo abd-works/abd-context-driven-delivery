@@ -35,11 +35,24 @@ class DrawnCells:
     def node_renamed(self, node: "PersistentNode", change: "NodeChange") -> bool:
         """Write change, a rename of node, on every cell that draws node: the one its kind's id names (``cell_id_of``),
         with the cells inside it (``inner_cell_ids_of``), and each that draws it again (``redrawn_cell_ids_of``);
-        whether every one of them was written."""
+        whether every one of them was written. Each cell keyed by its path among others', such as an arrow between two
+        screens, is given its new id where the drawing draws it (``joined_cell_ids_renamed``)."""
         old, new = (change.node_path, change.node_name), (node.graph_path, node.name)
         inside = (node.inner_cell_ids_of(*old), node.inner_cell_ids_of(*new))
         redrawn = zip(node.redrawn_cell_ids_of(*old), node.redrawn_cell_ids_of(*new))
-        return all([self.renamed(node.cell_id_of(*old), node.cell_id_of(*new), old[1], new[1], inside), *(self.renamed(was, now, old[1], new[1]) for was, now in redrawn)])
+        written = all([self.renamed(node.cell_id_of(*old), node.cell_id_of(*new), old[1], new[1], inside), *(self.renamed(was, now, old[1], new[1]) for was, now in redrawn)])
+        for was, now in node.joined_cell_ids_renamed(change):
+            self.moved(was, now)
+        return written
+
+    def moved(self, old_id: str, new_id: str) -> None:
+        """Give the cell whose id is old_id new_id, with every parent, source and target that names it, its label as
+        it was; nothing for a drawing that draws no such cell."""
+        text = "".join(self._texts.of(self._path))
+        ids = (escape(old_id, _ESCAPED), escape(new_id, _ESCAPED))
+        moved = _ids_moved(text, ids, (f"{ids[0]}/", f"{ids[1]}/"))
+        if moved != text:
+            self._texts.write(self._path, moved.splitlines(keepends=True))
 
     def renamed(self, old_id: str, new_id: str, old_name: str, new_name: str, inside: tuple[str, str] | None = None) -> bool:
         """Write new_name where the label of the cell whose id is old_id first writes old_name as a whole word, the

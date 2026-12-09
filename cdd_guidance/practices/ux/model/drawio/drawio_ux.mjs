@@ -651,7 +651,9 @@ function generateXml(state) {
         `entryX=${((entryX - tgtPos.x) / tgtPos.w).toFixed(3)};entryY=0;entryDx=0;entryDy=0;`
     }
 
+    // The arrow's id is the one its state gives it, from the paths of the screens it joins, else numbered.
     cells.push(mkCell(counter, {
+      id: conn.id,
       value: label,
       style: edgeStyle,
       edge: true, source: src, target: tgt, parent: '1',
@@ -786,7 +788,8 @@ function generateSiteMapPage(state) {
     const srcId = nameToId[conn.from]
     const tgtId = nameToId[conn.to]
     if (!srcId || !tgtId) continue
-    const id      = String(++idCtr)
+    // The arrow's id is the one its state gives it, from the paths of the screens it joins, else numbered.
+    const id      = conn.flowId || String(++idCtr)
     const isBidi  = siteConnSet.has(revKey)
     const revConn = isBidi ? conns.find(c => c.from === conn.to && c.to === conn.from) : null
     const label   = isBidi && revConn?.label && revConn.label !== (conn.label || '')

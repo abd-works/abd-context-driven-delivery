@@ -86,3 +86,20 @@ with description("the cells a node is drawn as in a draw.io file"):
         with it("should write the name escaped"):
             _written, drawing = renamed("sell-books/fill-cart/add-book", "sell-books/fill-cart/add-a-b", "Add Book", 'Add "A" & <B>')
             expect('value="Add &quot;A&quot; &amp; &lt;B&gt;"' in drawing).to(equal(True))
+
+    with context("that keys a cell by the node's path among others', such as an arrow between two screens"):
+        with before.each:
+            path = Path(tempfile.mkdtemp()) / "ux.drawio"
+            path.write_text(DRAWING, encoding="utf-8")
+            DrawnCells(FileTexts(), path).moved("link", "transition/a/to/b")
+            self.drawing = path.read_text(encoding="utf-8")
+
+        with it("should give the cell its new id, its label and its ends as they were"):
+            expect('<mxCell id="transition/a/to/b" edge="1" source="sell-books/fill-cart/add-book" target="sell-books/fill-cart" parent="1" />' in self.drawing).to(equal(True))
+
+    with context("that draws no cell keyed by the old id"):
+        with it("should leave the drawing as it was"):
+            path = Path(tempfile.mkdtemp()) / "ux.drawio"
+            path.write_text(DRAWING, encoding="utf-8")
+            DrawnCells(FileTexts(), path).moved("transition/gone/to/b", "transition/still-gone/to/b")
+            expect(path.read_text(encoding="utf-8")).to(equal(DRAWING))
