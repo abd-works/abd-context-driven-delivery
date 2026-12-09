@@ -193,7 +193,12 @@ class PersistentNode(ModelNode):
         """The node of the kind the format of node's file writes (``kind_written_by``) standing on node, a plain node of
         the knowledge graph; its edits are made on node."""
         adapter = practice.formats.adapter_class(Format.from_extension(Path(node.source.file).suffix).name)
-        return cls.kind_written_by(adapter)(node.name, 1).standing_on(node)
+        return cls.kind_written_by(adapter).named(node.name).standing_on(node)
+
+    @classmethod
+    def named(cls, name: str) -> PersistentNode:
+        """A node of this kind called name, made to stand on the knowledge graph's node of it."""
+        return cls(name, 1)
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:

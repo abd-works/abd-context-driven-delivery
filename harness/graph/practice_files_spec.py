@@ -219,8 +219,9 @@ with description("the files a practice's fidelity is written in, as the graph re
             written_at = self.drawn_domain.fidelity_of("shop/.context/domain-model.md")
             expect([self.drawn_domain.fidelity_of(drawing) for drawing in drawings]).to(equal([written_at, written_at]))
 
-    # A BDD realization draws the describe tree of the specs it names, each under a comment naming the spec's file, so
-    # it is placed at the realization fidelity when it names a spec the graph read, and nowhere when it names none.
+    # A BDD realization draws the describe tree of the specs it names, each under a comment naming the spec's file, and
+    # is its spec's source until development writes the spec in code, so BDD reads it as a spec of its own, at the
+    # realization fidelity, whether or not it names a spec the graph read.
     with context("with a spec and a BDD realization that names it"):
         with before.all:
             files = {
@@ -235,12 +236,12 @@ with description("the files a practice's fidelity is written in, as the graph re
         with it("should hold the realization at the realization fidelity"):
             expect(self.realized.fidelity_of("basket/.context/basket-bdd-realization.md")).to(equal("realization"))
 
-        with it("should hold a realization naming no spec the graph read at none"):
-            expect(self.realized.fidelity_of("basket/.context/gone-bdd-realization.md")).to(equal(""))
+        with it("should hold a realization naming no spec the graph read at the realization fidelity, as its spec's source"):
+            expect(self.realized.fidelity_of("basket/.context/gone-bdd-realization.md")).to(equal("realization"))
 
-        with it("should say a realization naming no spec the graph read holds none of its model"):
+        with it("should say a realization naming no spec the graph read holds its model"):
             reading = self.realized_fixture.practice.reading
-            expect(reading.holds_none_of_its_model(self.realized_fixture.root / "basket/.context/gone-bdd-realization.md")).to(equal(True))
+            expect(reading.holds_none_of_its_model(self.realized_fixture.root / "basket/.context/gone-bdd-realization.md")).to(equal(False))
 
     # A scenario realization holds the calls of the scenarios it heads, so it is placed at the scenarios fidelity when
     # it heads a scenario the graph read, and nowhere when it heads none.

@@ -34,6 +34,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
+    "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
 )
 STORY_MAP = ".context/story-map.md"
 STORY_MAP_TEXT = """# (E) Sell Books
@@ -60,6 +61,29 @@ One edit to the model.
 DOMAIN_MODEL = ".context/domain-model.md"
 # The bookshop's domain model, whose Ordering context holds the aggregate Order under its `### Order` heading.
 DOMAIN_MODEL_TEXT = (Path(__file__).resolve().parents[4] / "cdd_guidance/practices/ddd/model/_examples/trip/domain-model.md").read_text(encoding="utf-8")
+
+
+BDD_REALIZATION = ".context/change-log-bdd-realization.md"
+# The realization of the change log's spec, the spec's source until it is written in code; its title names the spec.
+BDD_REALIZATION_TEXT = """# BDD Realization — change log
+
+Fidelity: realization
+
+The spec tree of `harness/graph/change_log_spec.py`, each `it should` with the operations it calls. `->` is a call.
+
+## behavior driven development:
+
+<!-- spec: harness/graph/change_log_spec.py -->
+
+### the change log a graph keeps its edits in
+
+#### that an edit is appended
+
+```
+-> ChangeLog.append(change)
+it should give the change the next position
+```
+"""
 
 
 class MarkdownProject:
@@ -128,7 +152,7 @@ with story("Write Node Edit To Markdown"):
         with and_("harness/graph/.context/change-log-persistence-model.md holds the class ChangeLog on its own lines"):
             pass
         with when("the Agent renames the class ChangeLog through its node tool"):
-            # Agent -> ooad-class.rename -> OoadNode.persist(change) -> MarkdownOoadClass.renamed_on_own_lines
+            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> MarkdownOoadClass.renamed_on_own_lines
             #   -> NodeLines.first_written_over -> NodeNames.call -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal")
         with then("harness/graph/.context/change-log-persistence-model.md holds the new name on the class ChangeLog's own lines"):
@@ -144,7 +168,7 @@ with story("Write Node Edit To Markdown"):
         with and_(".context/domain-model.md holds the aggregate Order on its own lines"):
             pass
         with when("the Agent renames the aggregate Order through its node tool"):
-            # Agent -> aggregate.rename -> OoadNode.persist(change) -> Aggregate.renamed_on_own_lines
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> Aggregate.renamed_on_own_lines
             #   -> NodeLines.heading_renamed -> NodeNames.call -> ChangeLog.passed("markdown")
             self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
         with then(".context/domain-model.md holds the new name on the aggregate Order's own lines"):
@@ -154,3 +178,18 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the rename in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
+    with scenario("Each practice writes its node's edit on the node's own lines in its markdown file | BDD | spec change log | .context/change-log-bdd-realization.md"):
+        with given("the markdown format is active for the BDD practice"):
+            self.project = MarkdownProject(BDD_REALIZATION, BDD_REALIZATION_TEXT, "bdd", "realization")
+        with and_(".context/change-log-bdd-realization.md holds the spec change log on its own lines"):
+            pass
+        with when("the Agent renames the spec change log through its node tool"):
+            # Agent -> spec.rename -> PersistentNode.persist(change) -> BddModel.renamed_on_own_lines
+            #   -> NodeLines.heading_renamed -> NodeNames.call -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("spec.rename", file=BDD_REALIZATION, read_path="change-log", name="graph change log")
+        with then(".context/change-log-bdd-realization.md holds the new name on the spec change log's own lines"):
+            expect(self.project.lines_changed()).to(equal([("# BDD Realization — change log", "# BDD Realization — graph change log")]))
+        with and_("every other line of .context/change-log-bdd-realization.md is as it was"):
+            expect(len(self.project.written.splitlines())).to(equal(len(BDD_REALIZATION_TEXT.splitlines())))
+        with and_("the markdown format has passed the rename in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))

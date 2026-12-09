@@ -19,9 +19,9 @@ def is_realization_document(file: Path) -> bool:
 class RealizationDocuments:
     """The realization documents in the ``.context`` folders at and above each file one read of a practice read, under
     the folder it reads from, each named from that folder. A realization draws the calls of what a practice read, the
-    spec tree of a BDD spec or the steps of a story's scenarios, and no reading reads it as nodes of its own, so the
-    practice whose nodes it names places it at the fidelity that writes it, and no fidelity has to find it by its
-    declared pattern. Each folder is looked in once, and each document read once, for one read of the practice."""
+    spec tree of a BDD spec or the steps of a story's scenarios, so the practice whose nodes it names places it at the
+    fidelity that writes it, besides any nodes a practice reads from it, as BDD reads a spec from its own, and no
+    fidelity has to find it by its declared pattern. Each folder is looked in once, and each document read once, for one read of the practice."""
 
     def __init__(self, root: Path) -> None:
         self._root = root

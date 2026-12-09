@@ -24,6 +24,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile, CodeSpan
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.source_code import ClassReference, ScriptImports
+from cdd_guidance.practices.bdd.model.realization import RealizationSpec, is_bdd_realization
 from cdd_guidance.practices.bdd.model.relinked_specs import RelinkedSpecs
 
 if TYPE_CHECKING:
@@ -91,14 +92,15 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         """Whether a read of files may change what the practice holds: a folder, a file in a language it reads specs
         in, a spec or not, since an edit can make a file one, or the project's config, which names its test code. Any
         other file, such as a story map, it reads none of."""
-        return any(Path(file).is_dir() or Path(file).suffix in self.practice.formats.suffixes or Path(file).name == CONFIG_NAME for file in files)
+        return any(Path(file).is_dir() or Path(file).suffix in self.practice.formats.suffixes or Path(file).name == CONFIG_NAME or is_bdd_realization(Path(file)) for file in files)
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root in a language the practice reads specs in, a spec or not, since a file is told for a
         spec by its name and, for a ``test_*.py``, by the tests it declares, which an edit can change; and the project's
         config, which names its test code."""
         config = ContextConfig(root).path
-        return sorted({*files_read_under(root, self.practice.formats.suffixes), *({config} if config.is_file() else set())})
+        realizations = [file for file in files_read_under(root, {".md"}) if is_bdd_realization(file)]
+        return sorted({*files_read_under(root, self.practice.formats.suffixes), *realizations, *({config} if config.is_file() else set())})
 
     def read_working_copy(self) -> None:
         """Each spec file's language model reads its describe tree, whose spec, descriptions, contexts, and observations
@@ -112,6 +114,8 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
                 relative = file.relative_to(root).as_posix()
                 report_progress(f"bdd · specs · {index}/{len(specs)} · {relative}")
                 self._add_spec(file, relative)
+            for file in self._realization_files(root):
+                self._add_realization(file, file.relative_to(root).as_posix())
         self._record_developed_specs()
         clean = self.clean_engineering_reading
         if clean is not None:
@@ -120,8 +124,8 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
     def fidelities_shown(self, node: Node) -> dict[str, str]:
         """The fidelity node shows each file it is written in to be at; a spec shows, besides, each BDD realization near
         it that draws its spec tree, one whose spec comment names the spec's file, at the realization fidelity
-        (*RealizationDocuments*). No reading reads a realization as nodes of its own, and one that names no spec the
-        graph read is placed nowhere."""
+        (*RealizationDocuments*). A realization is also read as a spec of its own, its spec's source until the spec is
+        written in code (*RealizationSpec*)."""
         shown = super().fidelities_shown(node)
         realizations = self._realization_documents()
         if node.type != "Spec" or realizations is None:
@@ -131,9 +135,9 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         return shown
 
     def holds_none_of_its_model(self, file: Path) -> bool:
-        """A realization document the graph placed at no fidelity, once BDD is read, draws no spec it read, so no BDD
-        fidelity lists it by the pattern it declares."""
-        return bool(self.in_graph.source_root) and is_realization_document(file)
+        """A realization document of another practice, such as a scenario realization, holds none of BDD's model once
+        BDD is read, so no BDD fidelity lists it by the pattern it declares; a BDD realization holds its spec."""
+        return bool(self.in_graph.source_root) and is_realization_document(file) and not is_bdd_realization(file)
 
     def _realization_documents(self) -> RealizationDocuments | None:
         """The realization documents beside what this read read, looked for once for each read; none before a read."""
@@ -151,7 +155,7 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         # The fidelity each spec was read at, by what it holds: finished test bodies are development, signatures are
         # behavior. A realization's call graphs are not told apart from behavior here. Its blocks answer the spec's.
         for spec in self.in_graph.nodes("Spec"):
-            spec.read_at("development" if spec.source.file in finished else "behavior")
+            spec.read_at(_REALIZATION if is_bdd_realization(Path(spec.source.file)) else "development" if spec.source.file in finished else "behavior")
         for kind in ("Observation", "Context"):
             for node in self.in_graph.nodes(kind):
                 node.set_fact("in_developed_spec", node.source.file in finished)
@@ -175,6 +179,22 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         spec.name = file.stem
         self._add_tree(spec, text.splitlines(), relative)
 
+    def _realization_files(self, root: Path) -> list[Path]:
+        """The BDD realization documents a read reads: every one in a ``.context`` folder under the folders the scope
+        keeps to, or only the edited ones when the scope names files."""
+        if self.scope.edited_files is not None:
+            return [file for file in self.scope.edited_files if is_bdd_realization(file)]
+        return sorted({file for folder in self.scope.roots(root) for file in files_read_under(folder, {".md"}) if is_bdd_realization(file)})
+
+    def _add_realization(self, file: Path, relative: str) -> None:
+        """The spec a BDD realization document draws, read as its spec's source until development writes the spec in
+        code (*RealizationSpec*), its spec at the document's title and each node of its tree at its own line."""
+        text = self._spec_text(file)
+        if text is None:
+            return
+        realization = RealizationSpec(text)
+        self._add_tree(realization.spec, text.splitlines(), relative, realization.title_line)
+
     def _spec_text(self, file: Path) -> str | None:
         """The spec file's text, a byte that is not UTF-8 read as a replacement character, so a spec saved in another
         code page is still read and checked; none for a file gone since the scan listed it."""
@@ -183,11 +203,12 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         except OSError:
             return None
 
-    def _add_tree(self, spec: BddModel, lines: list[str], relative: str) -> None:
-        """The spec and each node of its describe tree, each at its own lines with the facts its span holds."""
+    def _add_tree(self, spec: BddModel, lines: list[str], relative: str, first_line: int = 1) -> None:
+        """The spec, from first_line, the line that names it, to the file's end, and each node of its describe tree,
+        each at its own lines with the facts its span holds."""
         behavior = spec.behavior_nodes()
         parents = {id(node): node.parent for node in behavior}
-        added = {id(spec): self.in_graph.add(spec, f"bdd:Spec:{relative}", Location(relative, 1, max(1, len(lines))))}
+        added = {id(spec): self.in_graph.add(spec, f"bdd:Spec:{relative}", Location(relative, first_line, max(first_line, len(lines))))}
         self.graph.edges.link("owns", self.in_graph.root, added[id(spec)])
         for node in behavior:
             node.load_span_facts("\n".join(lines[node.line - 1 : node.end_line]))
@@ -251,7 +272,7 @@ class ObservationLinks:
         relinked = RelinkedSpecs(self.bdd, self.clean)
         by_file: dict[str, list[Node]] = {}
         for node in self.bdd.in_graph.nodes():
-            if node.type in _BEHAVIOR_EDGES and node.source.file and relinked.links(node.source.file):
+            if node.type in _BEHAVIOR_EDGES and node.source.file and not is_bdd_realization(Path(node.source.file)) and relinked.links(node.source.file):
                 by_file.setdefault(node.source.file, []).append(node)
         if relinked.is_partial:
             self._forget_links_of({id(node) for nodes in by_file.values() for node in nodes})

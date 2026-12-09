@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 
 from harness.graph.model_node import ModelChildren
-from harness.graph.persistent_node import PersistentNode
+from harness.agent_tools import agent_toolset
+from harness.graph.node_lines import NodeLines
+from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
 from harness.graph.graph import Graph
 
 from cdd_guidance.practices.source_code import CallGraph, parse_arrow_line
@@ -29,7 +31,10 @@ class SpecBodiesNotKept(ContentNotHeld):
         self.tests = tests
 
 
+@agent_toolset
 class BddModel(PersistentNode, FormatAdapter):
+    # Its node tools are a spec's, `spec.rename`.
+    domain_slug = "spec"
     _semantic_type_name = "Spec"
     graph_facts = (
         "patches_infrastructure",
@@ -55,6 +60,19 @@ class BddModel(PersistentNode, FormatAdapter):
     def descriptions(self, descriptions: list[Description]) -> None:
         self._descriptions.refill(descriptions)
 
+
+    @classmethod
+    def named(cls, name: str) -> "BddModel":
+        """A spec called name, with no describe tree yet, as a node tool makes one to stand on the knowledge graph's."""
+        spec = cls()
+        spec.name = name
+        return spec
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name in the title of the realization document the spec is read from, every other line as it was; a
+        spec read from code, whose name is its file's, is not renamed on its lines (*OwnLinesNotWritten*)."""
+        if self.lines_format != "markdown" or not lines.heading_renamed(self.name, name):
+            raise OwnLinesNotWritten(self, "rename")
 
     def parse(self, text: str, file: str = "") -> "BddModel":
         self.descriptions = []
@@ -175,7 +193,7 @@ class _SketchReader:
         if self._fence is not None:
             self._fence.append(raw)
             return
-        if not stripped or stripped.startswith(("//", "#", "Fidelity:")):
+        if not stripped or stripped.startswith(("//", "#", "<!--", "Fidelity:")):
             return
         if stripped.startswith("->"):
             self._read_surface(stripped)
