@@ -486,16 +486,6 @@ class OpenedStoryMap(OpenedModel):
                 self._file_rewritten(file, text)
         return all(text is not None for _, text in written)
 
-    def _file_rewritten(self, path: Path, text: str) -> None:
-        """Write path as text through the lines the knowledge graph keeps of the file (*NodeLines* ``rewrite_file`` on
-        its File node), so the graph's nodes read from it below the change move with it."""
-        texts = self._session.graph.file_texts
-        held = self._practice.reading.in_graph.file_node(self._named_in_graph(path))
-        if held is None:
-            texts.write(path, text.splitlines(keepends=True))
-            return
-        NodeLines(held, texts).rewrite_file(text)
-
     def path_now(self, part: StoryNode) -> str:
         """The path the knowledge graph holds part at once an edit renamed it: the kebab case of its name under its
         parent's path."""

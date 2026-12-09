@@ -166,6 +166,16 @@ class OpenedModel(ABC):
         in_graph = self.moved_in_graph(self._practice.reading.in_graph, self._file_in_graph)
         return self._session.session_graph.changed_in_place(paths, lambda: edit.change(in_graph))
 
+    def _file_rewritten(self, path: Path, text: str) -> None:
+        """Write path as text through the lines the knowledge graph keeps of the file (*NodeLines* ``rewrite_file`` on
+        its File node), so the graph's nodes read from it below the change move with it."""
+        texts = self._session.graph.file_texts
+        held = self._practice.reading.in_graph.file_node(self._named_in_graph(path))
+        if held is None:
+            texts.write(path, text.splitlines(keepends=True))
+            return
+        NodeLines(held, texts).rewrite_file(text)
+
     def _refuse_changed_by_hand(self) -> None:
         """Refuse the edit when the file changed by hand since the knowledge graph read it (*FileChangedOutside*): the
         model the edit was made on does not hold that change, so writing it would undo it. The node that persists the
