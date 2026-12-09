@@ -1424,6 +1424,9 @@ body {
 .increment-cards-dropzone.unassigned-lane { z-index: 15; box-shadow: 0 calc(-1 * var(--row-gap)) 0 var(--bg); }
 .story-cell.unassigned-lane, .empty-parent-dropzone.unassigned-lane { z-index: 17; background: transparent; }
 .row-buttons.unassigned-lane { z-index: 18; }
+/* A card's open question, such as Delete's, is drawn above every other card and lane: a neighbouring card, lifted as
+   the pointer passes over it, would otherwise cover the question's Delete and take the click. */
+.story-cell:has(.add-node-popover-card) { z-index: 22; }
 /* A story held over it still lights it, on a background nothing shows through. */
 .increment-row.unassigned-lane.drag-over,
 .increment-cards-dropzone.unassigned-lane.drag-over { background: linear-gradient(var(--accent-dim), var(--accent-dim)), var(--bg); }
