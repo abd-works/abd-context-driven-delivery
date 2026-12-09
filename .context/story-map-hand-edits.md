@@ -618,6 +618,22 @@ Card 905283a4263b. The person reads and changes what every robot is told from th
 *When* the queue hands out Bolt's card [a]
 *Then* Bolt's brief holds the standing rules and the global instructions, with no Project or Session heading
 
+#### Scenario: The lead writes the project and session instructions it finds missing
+
+Card b7f2ce8e8d8a. Each level's file holds pointers to where its rules are written, not the rules restated: global, where CDD keeps its tools, rules and context and the gotchas of working beside robots; project, the whole architecture as mandatory, the practices and rules to follow and the gotchas written nowhere else; session, the run's goal, its scope, each robot's code area and the portion of the architecture it works in.
+
+*Given* sub-agent mode is on, and robot-brief.show_whole answers the project file not written and the session file holding only its heading
+*When* the lead sets up the queue's robots and their cards
+*Then* the lead writes the project file with the architecture, the practices and rules to follow and the gotchas written nowhere else
+*And* the session file with the run's goal, its scope, each robot's code area and the portion of the architecture it works in
+
+#### Scenario: The person reviews each level's file before the first robot starts
+
+*Given* no robot of this chat has started, and Sparky holds Write the scenarios (a)
+*When* the queue hands out Sparky's card [a]
+*Then* the lead gives the person a link to the global, project and session files first
+*And* starts Sparky once the person has seen them
+
 ### (S) Person --> Open A Level's Instructions File From The Band
 
 Card 2df588b44564. Robot instructions is the last button on the band's button row, an icon with a tip. Pressing it shows the global, project and session levels beside it on that row, each a button that opens its file in the chat bar's file viewer, where the person reads and edits it; there is no edit box in the band. A refresh button, shown only while the levels are open, joins the robots' brief again, so the next robot started reads the files as they are now. The global level is kept beside the standing rules in the CDD the server runs from, so it is versioned and shipped with CDD, and an install keeps it as the person edited it unless told to replace it.
