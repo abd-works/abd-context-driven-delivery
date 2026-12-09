@@ -1,6 +1,7 @@
 """One commit of a checkout, built for a lane into a folder of its own, and checked before the lane serves it."""
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Callable
 
@@ -77,6 +78,19 @@ class RuntimeBuild:
             FolderDeletion(building).delete()
             raise
         building.rename(self.folder)
+
+    def keep_edits_from(self, served: Path) -> list[str]:
+        """Copy into this build the markdown files the person edited in served, the build the lane serves, such as the
+        global robot instructions kept beside the standing rules, so a pin keeps them; answers their paths. Only markdown
+        is kept, since code must be the commit's; a file this build's commit no longer holds is left out, and a served
+        folder that is this build, or no build, keeps nothing."""
+        if served.resolve() == self.folder.resolve() or not (served / ".git").exists():
+            return []
+        edited = self._git(Git(served), "diff", "--name-only", "--", "*.md").splitlines()
+        kept = [path for path in edited if (self.folder / path).is_file()]
+        for path in kept:
+            shutil.copyfile(served / path, self.folder / path)
+        return kept
 
     def require_checked(self) -> None:
         """Refuse a build whose toolsets were never checked, before a lane serves it."""

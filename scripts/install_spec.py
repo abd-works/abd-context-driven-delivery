@@ -29,9 +29,12 @@ class FakeServed:
 
     def __init__(self) -> None:
         self.updated = 0
+        # Whether each update kept the person's edits in the build served before.
+        self.kept_edits: list[bool] = []
 
-    def update(self) -> str:
+    def update(self, keeps_edits: bool = True) -> str:
         self.updated += 1
+        self.kept_edits.append(keeps_edits)
         return "running (pid 7, pinned C:/home/dev/runtime)"
 
 
@@ -66,7 +69,7 @@ class FakeInstaller:
 with description("the cdd server's restart in an install from the latest release"):
     with before.each:
         self.server = FakeServer()
-        self.result = install._serve_this_checkout(FakeInstaller(), self.server)
+        self.result = install._serve_this_checkout(FakeInstaller(), self.server, keeps_edits=True)
 
     with it("should serve the checkout's current commit on its lane, so the chat bar shows the release just merged"):
         expect(self.server.served.updated).to(equal(1))
@@ -80,7 +83,7 @@ with description("the cdd server's restart in an install from the latest release
     with description("for an IDE other than Claude Code"):
         with it("should leave the chats' entry alone, since only Claude Code chats read it"):
             server = FakeServer()
-            install._serve_this_checkout(FakeInstaller(is_claude_code=False), server)
+            install._serve_this_checkout(FakeInstaller(is_claude_code=False), server, keeps_edits=True)
             expect(server.cdd_entry.pointed).to(equal(0))
 
 
@@ -304,8 +307,11 @@ class _PinnedServed:
 
     def __init__(self) -> None:
         self.home = type("Home", (), {"mode": "checkout", "PINNED": "pinned"})()
+        # Whether each pin kept the person's edits in the build served before.
+        self.kept_edits: list[bool] = []
 
-    def pin(self) -> str:
+    def pin(self, keeps_edits: bool = True) -> str:
+        self.kept_edits.append(keeps_edits)
         return "running (pid 9, pinned C:/home/runtime)"
 
 
@@ -366,7 +372,7 @@ with description("the lines an install prints"):
 class _ServedThatDoesNotStart(FakeServed):
     """The code a lane serves, whose server does not start once the lane switches to it."""
 
-    def pin(self) -> str:
+    def pin(self, keeps_edits: bool = True) -> str:
         from harness.process.server_daemon import ServerRestartFailed
 
         raise ServerRestartFailed("the cdd server", ValueError("Task Scheduler did not run the launcher"), None)
@@ -379,10 +385,27 @@ with description("a pin whose server does not start"):
         self.server.served = _ServedThatDoesNotStart()
         self.errors = io.StringIO()
         with redirect_stdout(io.StringIO()), redirect_stderr(self.errors):
-            self.exit = install._switch_server_only(argparse.Namespace(update=False, serve_from_checkout=False, pin_runtime=True), FakeInstaller(), self.server)
+            self.exit = install._switch_server_only(argparse.Namespace(update=False, serve_from_checkout=False, pin_runtime=True, replace_edited_instructions=False), FakeInstaller(), self.server)
 
     with it("should fail the install"):
         expect(self.exit).to(equal(install.SERVER_NOT_STARTED_EXIT))
 
     with it("should say the server did not start, and why"):
         expect(self.errors.getvalue()).to(contain("cdd server not started: the cdd server did not restart: Task Scheduler did not run the launcher"))
+
+
+# Card 2df588b44564: the global robot instructions live in the build the lane serves, so a pin keeps the person's edits
+# there unless the install is told to replace them.
+def _pinned_with(*options: str) -> _PinnedServer:
+    server = _PinnedServer()
+    with redirect_stdout(io.StringIO()):
+        install._switch_server_only(install._parser().parse_args(["--pin-runtime", *options]), _StaleInstaller(""), server)
+    return server
+
+
+with description("a pin of the code a lane serves"):
+    with it("should keep the markdown the person edited in the build served before"):
+        expect(_pinned_with().served.kept_edits).to(equal([True]))
+
+    with it("should replace it with the commit's when told to replace edited instructions"):
+        expect(_pinned_with("--replace-edited-instructions").served.kept_edits).to(equal([False]))

@@ -184,14 +184,17 @@ class CddHome:
         if not placed.is_file() or placed.read_text(encoding="utf-8") != text:
             placed.write_text(text, encoding="utf-8")
 
-    def pin(self, checkout: Path | str) -> str:
+    def pin(self, checkout: Path | str, keeps_edits: bool = True) -> str:
         """Serve ``checkout``'s current commit from a checked build of its own (``build``, ``switch_to``); a commit with a
         toolset that does not import is refused with *ToolsetsDoNotImport*, and the lane keeps serving what it served.
         A checked build is readied (*BuildReadying*, such as its apps' packages installed) before the lane serves it, so
-        the chats it moves find the new code ready. Answers the commit, and the uncommitted changes to the checkout's
-        code the pin left out."""
+        the chats it moves find the new code ready. Markdown the person edited in the build the lane serves, such as the
+        global robot instructions, is kept in the new build unless keeps_edits is false. Answers the commit, and the
+        uncommitted changes to the checkout's code the pin left out."""
         build = self.build(checkout)
         build.check()
+        if keeps_edits and self.is_installed and self.mode == self.PINNED:
+            build.keep_edits_from(self.source)
         BUILD_READYING.ready(build)
         self.switch_to(build)
         return str(build)
@@ -222,13 +225,14 @@ class CddHome:
             if build.is_dir() and build.resolve() != served:
                 FolderDeletion(build).delete_apart()
 
-    def serve_current(self, checkout: Path | str) -> None:
+    def serve_current(self, checkout: Path | str, keeps_edits: bool = True) -> None:
         """Serve ``checkout``'s current code the way the server already serves it: as it is on disk for a person working
-        on CDD itself, who chose that, else pinned to its current commit."""
+        on CDD itself, who chose that, else pinned to its current commit, keeping the person's edits unless keeps_edits
+        is false."""
         if self.is_installed and self.mode == self.CHECKOUT:
             self.serve_from(checkout)
             return
-        self.pin(checkout)
+        self.pin(checkout, keeps_edits)
 
     def serve_from(self, checkout: Path | str) -> None:
         """Run the server on ``checkout`` as it is on disk, so a ``cdd.restart`` picks up its edits."""

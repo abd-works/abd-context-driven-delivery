@@ -126,3 +126,27 @@ with description("a lane serving a checkout from disk") as self:
 
     with it("should leave the lane's runtime record as it was"):
         expect(self.home.runtime_record.read_text(encoding="utf-8")).to(equal(self.record))
+
+    # Card 2df588b44564: the global robot instructions live in the CDD the lane serves, so an install keeps the person's
+    # edit to them, and to any markdown file of the served build, unless told to replace them.
+    with context("with markdown instructions the person edited in the build the lane serves"):
+        with before.all:
+            (self.checkout / "instructions.md").write_text("as CDD ships them\n", encoding="utf-8")
+            commit_all(self.checkout, "instructions")
+            self.lane.served.pin()
+            (self.home.source / "instructions.md").write_text("as the person edited them\n", encoding="utf-8")
+            (self.checkout / "later.md").write_text("a later change\n", encoding="utf-8")
+            commit_all(self.checkout, "a later change")
+            self.lane.served.pin()
+
+        with it("should keep the person's edit in the build of the later commit"):
+            expect((self.home.source / "instructions.md").read_text(encoding="utf-8").strip()).to(equal("as the person edited them"))
+
+        with context("pinned again, told to replace edited instructions"):
+            with before.all:
+                (self.checkout / "latest.md").write_text("the latest change\n", encoding="utf-8")
+                commit_all(self.checkout, "the latest change")
+                self.lane.served.pin(keeps_edits=False)
+
+            with it("should hold the instructions as the commit ships them"):
+                expect((self.home.source / "instructions.md").read_text(encoding="utf-8").strip()).to(equal("as CDD ships them"))

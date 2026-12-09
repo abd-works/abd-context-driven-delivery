@@ -179,20 +179,21 @@ class ServedCheckout:
         self._installed_home()
         return self.daemon.status(self.daemon.ensure())
 
-    def pin(self) -> str:
-        """Serve the checkout's current commit from its build, ``~/.cdd/runtime-<commit>``, restarting the server onto it;
-        a commit with a toolset that does not import is refused before the server is touched."""
-        pinned = self._installed_home().pin(self.checkout)
+    def pin(self, keeps_edits: bool = True) -> str:
+        """Serve the checkout's current commit from its build, ``~/.cdd/runtime-<commit>``, restarting the server onto it,
+        keeping the markdown the person edited in the build served before unless keeps_edits is false; a commit with a
+        toolset that does not import is refused before the server is touched."""
+        pinned = self._installed_home().pin(self.checkout, keeps_edits)
         return f"pinned {pinned}; {self._restarted_status()}"
 
-    def update(self) -> str:
+    def update(self, keeps_edits: bool = True) -> str:
         """Serve the checkout's current code the way the server already serves it, pinned or as it is on disk,
         restarting the server onto it; either way the code is refused before the server is touched when a toolset there
         does not import."""
         home = self._installed_home()
         if home.mode == home.CHECKOUT:
             self._check_on_disk()
-        home.serve_current(self.checkout)
+        home.serve_current(self.checkout, keeps_edits)
         return self._restarted_status()
 
     def serve_on_disk(self) -> str:

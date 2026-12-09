@@ -66,6 +66,12 @@ def _add_install_options(parser: argparse.ArgumentParser) -> None:
         help="Leave files from the previous install in place.",
     )
     parser.add_argument(
+        "--replace-edited-instructions",
+        action="store_true",
+        help="Replace the markdown edited in the build the lane serves, such as the global robot instructions, with the "
+        "text the new commit ships. A pin otherwise keeps the person's edits there.",
+    )
+    parser.add_argument(
         "--dev-lane",
         action="store_true",
         help="Point the chats of the project installed into at the dev lane's cdd server. A project other than this "
@@ -233,7 +239,7 @@ def _install_in_full(args: argparse.Namespace, installer: Installer, server: Mcp
     if not args.restart_everything:
         _install_toolsets(args, installer, server)
         return 0
-    stopped = _restart_everything(installer, server)
+    stopped = _restart_everything(args, installer, server)
     _step_started(4)
     _install_toolsets(args, installer, server)
     _step_done(4, _started_again(stopped))
@@ -412,11 +418,11 @@ def _switch_server(args: argparse.Namespace, server: McpInstallation) -> str:
     if args.serve_from_checkout:
         return server.served.serve_on_disk()
     if args.update:
-        return server.served.update()
-    return server.served.pin()
+        return server.served.update(keeps_edits=not args.replace_edited_instructions)
+    return server.served.pin(keeps_edits=not args.replace_edited_instructions)
 
 
-def _restart_everything(installer: Installer, server: McpInstallation) -> StoppedAppServers:
+def _restart_everything(args: argparse.Namespace, installer: Installer, server: McpInstallation) -> StoppedAppServers:
     """Stop each server an install replaces the code of, so none keeps serving what it loaded before, and answer the app
     servers stopped, which step 4 starts again once the install is done. The cdd server
     starts again at once rather than after the install: a chat that connects while it is down runs its header helper,
@@ -427,7 +433,7 @@ def _restart_everything(installer: Installer, server: McpInstallation) -> Stoppe
     stopped = _registered_apps().stop_servers()
     _step_done(2, f"stopped {', '.join(stopped.labels)}" if stopped.labels else "no app server was running")
     _step_started(3)
-    _step_done(3, _serve_this_checkout(installer, server))
+    _step_done(3, _serve_this_checkout(installer, server, keeps_edits=not args.replace_edited_instructions))
     return stopped
 
 
@@ -467,11 +473,12 @@ def _builds_readied_with_apps(installer: Installer) -> Iterator[None]:
         BUILD_READYING.ready_with(replaced)
 
 
-def _serve_this_checkout(installer: Installer, server: McpInstallation) -> str:
+def _serve_this_checkout(installer: Installer, server: McpInstallation, keeps_edits: bool) -> str:
     """Restart the cdd server on this checkout's current commit, served the way its lane already serves it, and point the
     chats at that lane. A lane pinned to another branch's older commit would keep serving it, and the chat bar would
-    show that branch's version, not the release just merged."""
-    served = server.served.update()
+    show that branch's version, not the release just merged. Markdown the person edited in the build served before is kept
+    unless keeps_edits is false."""
+    served = server.served.update(keeps_edits=keeps_edits)
     if installer.layout.is_claude_code:
         server.cdd_entry.point_chats_at_served_lane()
     return served
