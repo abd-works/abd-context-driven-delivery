@@ -3,7 +3,7 @@
   "prompts": [
     {
       "id": "f42b7fad8eb5",
-      "text": "Robots stop fixing each other's tests: a failing test in another robot's area is reported to the lead, not fixed",
+      "text": "[decision required] Robots stop fixing each other's tests: a failing test in another robot's area is reported to the lead, not fixed",
       "steps": [
         {
           "text": "Story map: generate stories-story-map in markdown (validate runs with it); new story Agent --> Report Failing Test Outside Own Area under Share Queue Among Robots, in .context/story-map.md and thin-slice.md (left uncommitted)",
@@ -137,8 +137,13 @@
         {
           "text": "Unit specs and mod tests, commit --only and push",
           "state": "pending"
+        },
+        {
+          "text": "[interruption] A helper sub-agent the lead starts, such as the handoff writer, is never taken for a robot: only a sub-agent started for a card's robot is tied to that robot and its cards, so the stop check never reports a helper as a robot whose card is not done",
+          "state": "pending"
         }
       ],
+      "is_done": false,
       "robot": "Sparky"
     },
     {
@@ -155,6 +160,33 @@
         },
         {
           "text": "Reinstall is left to the final card; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "3b0477b5c825",
+      "text": "Hand off before the context window passes half full: the lead finishes the card in hand, writes the session handoff and a new chat picks up the queue; a robot writes a mini handoff of just its card (what is done, found and decided, the step it stands at, its uncommitted files) on the card, ends, and a fresh robot starts from it",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the stories under Share Queue Among Robots: lead hands off at half full; robot hands off its card at half full",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); the lead passes half full mid-card; a robot passes half full mid-step; a fresh robot starts from the mini handoff",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); how a chat and a robot learn how full their context is, and where a robot's mini handoff is kept on its card",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); queue-instructions.md, the robot brief, and the check that warns at half full",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
           "state": "pending"
         }
       ],
