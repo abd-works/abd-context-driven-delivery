@@ -1,0 +1,46 @@
+import tempfile
+from pathlib import Path
+
+from mamba import before, describe, it
+from expects import equal, expect, raise_error
+
+from tools.prompt_queue.prompt_queue import Queue, RobotNameTaken
+
+
+with describe("a robot renamed from the queue band"):
+    with before.each:
+        self.queue = Queue("chat-1", Path(tempfile.mkdtemp()) / "prompt-queue.json")
+        self.queue.new_bot("Gears", "The band's view", [{"text": "Write the scenarios"}, {"text": "Run the unit tier"}])
+        self.queue.new_bot("Sparky", "", [{"text": "Write the brief"}])
+
+    with it("gives every card of the robot the new name"):
+        self.queue.bot("gears").rename("Cogs")
+        expect([prompt.robot for prompt in self.queue.prompts]).to(equal(["Cogs", "Cogs", "Sparky"]))
+
+    with it("keeps the robot's theme under the new name"):
+        self.queue.bot("Gears").rename("Cogs")
+        expect(self.queue.themes).to(equal({"Cogs": "The band's view"}))
+
+    with it("answers only that it worked"):
+        expect(self.queue.bot("Gears").rename("Cogs")).to(equal({"ok": True}))
+
+    with it("changes the spelling of the robot's own name"):
+        self.queue.bot("Gears").rename("GEARS")
+        expect(self.queue.prompts[0].robot).to(equal("GEARS"))
+
+    with it("refuses a name another robot has, matched with no regard to case"):
+        expect(lambda: self.queue.bot("Gears").rename(" sparky ")).to(raise_error(RobotNameTaken))
+
+    with it("keeps the robot's cards under its name when the new name is refused"):
+        try:
+            self.queue.bot("Gears").rename("Sparky")
+        except RobotNameTaken:
+            pass
+        expect([prompt.robot for prompt in self.queue.prompts]).to(equal(["Gears", "Gears", "Sparky"]))
+
+    with it("refuses the lead's name"):
+        expect(lambda: self.queue.bot("Gears").rename("Lead")).to(raise_error(RobotNameTaken))
+
+    with it("changes nothing for a name of only spaces"):
+        self.queue.bot("Gears").rename("   ")
+        expect(([prompt.robot for prompt in self.queue.prompts], self.queue.themes)).to(equal((["Gears", "Gears", "Sparky"], {"Gears": "The band's view"})))

@@ -171,6 +171,13 @@ function promptQueueTools(prompts: Prompt[]) {
       themes[String(args.bot)] = String(args.theme)
       return ok
     },
+    // As Bot.rename: the bot's cards and theme move to the new name.
+    'bot.rename': args => {
+      const [robot, name] = [String(args.bot), String(args.name).trim()]
+      prompts.filter(prompt => prompt.robot?.toLowerCase() === robot.toLowerCase()).forEach(prompt => { prompt.robot = name })
+      if (robot in themes) { themes[name] = themes[robot]!; delete themes[robot] }
+      return ok
+    },
     // As Bot.flush: this bot's done cards come off; its open cards and every other card stay.
     'bot.flush': args => {
       prompts.splice(0, prompts.length, ...prompts.filter(prompt => !(prompt.is_done && prompt.robot?.toLowerCase() === String(args.bot).toLowerCase())))
@@ -736,7 +743,7 @@ test('a message the person sends carries no note while the queue is switched off
 })
 
 /** What the band keeps while a text box is open in place: what it edits, and the text typed into it so far. */
-type InPlaceEdit = { target: 'card' | 'step' | 'new-step' | 'topic'; item: string; step: number; robot: string; text: string }
+type InPlaceEdit = { target: 'card' | 'step' | 'new-step' | 'topic' | 'robot'; item: string; step: number; robot: string; text: string }
 
 // The one text box the band opens in place, whichever card, step or topic it edits.
 const EDIT_BOX = 'queue-edit-box'
@@ -3343,15 +3350,12 @@ test("a press on a themed robot opens its cards, and a second press closes them"
 
 // The see-through press lies over the whole row, so a press on the robot's name or count opens its queue too: its blank
 // label reaches past the robot's picture, a gap, the name, a gap and the count.
-test("a robot's whole row takes the press, its robot, its name and its count", async ($, on) => {
+// Card 5a575eb58918: the robot's name is a press of its own, which edits it, so the robot's press covers the robot alone.
+test("a robot's press covers the robot, its name a press of its own", async ($, on) => {
   groupedQueue(on)
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const press = await ui.find({ type: 'Button', key: 'collapse-agent-1' })
-  const count = await ui.find({ type: 'Text', key: 'agent-progress-1' })
-  const nameAndCount = `Sparky ${count?.text ?? ''}`.length
-
-  expect(String(press?.props.label).length).toBeGreaterThan(nameAndCount + 1)
+  const presses = await Promise.all(['collapse-agent-1', 'agent-name-1'].map(key => ui.find({ type: 'Button', key })))
   await ui.unmount()
 })
 
@@ -3383,6 +3387,8 @@ async function robotStopped($: TestEngine, on: TestOn, prompts: Prompt[] = ROBOT
     return { text: e.text }
   })
   on('turn.start', (_, e) => e)
+
+  expect(presses.map(press => press?.props.label)).toEqual(['   ', 'Sparky'])
   on('turn.complete', () => ({ text: 'Done.' }))
   await $.turn.start({ text: 'Card [a]: Write the scenarios', turnId: 'r1', agentId } as never)
   await $.turn.complete({ ...FINISHED_TURN, agentId } as never)
@@ -4149,4 +4155,71 @@ test('a task naming no CDD tool shows its text only', async ($, on) => {
   const { line, row } = await stepLineOf($, on, { text: 'Run the unit specs and push', state: 'pending' })
 
   expect([line, row?.text.includes('Run the unit specs and push')]).toEqual([undefined, true])
+})
+
+// Card 5a575eb58918: a robot's name is edited in the band as its topic is.
+test("a press on a robot's name opens a text box on its line holding its name", async ($, on) => {
+  groupedQueue(on)
+
+  const ui = await boxOpenedBy($, 'agent-name-1')
+  const box = await ui.find({ type: 'Input', key: EDIT_BOX })
+  const line = await ui.find({ type: 'Box', key: 'agent-robot-1' })
+  await ui.unmount()
+
+  expect([box?.props.value, JSON.stringify(line).includes(EDIT_BOX)]).toEqual(['Sparky', true])
+})
+
+test("Enter in a robot's name box renames the robot through bot.rename", async ($, on) => {
+  const seeded = groupedQueue(on)
+
+  const ui = await boxOpenedBy($, 'agent-name-1')
+  await ui.input({ key: EDIT_BOX, text: 'Cogs' })
+  await ui.unmount()
+
+  expect(seeded.calls.filter(call => call.tool === 'bot.rename').map(call => [call.args.bot, call.args.name])).toEqual([['Sparky', 'Cogs']])
+})
+
+test("a renamed robot's cards follow its new name in the band", async ($, on) => {
+  groupedQueue(on)
+
+  const renaming = await boxOpenedBy($, 'agent-name-1')
+  await renaming.input({ key: EDIT_BOX, text: 'Cogs' })
+  await renaming.unmount()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const robot = await ui.find({ type: 'Box', key: 'agent-robot-1' })
+  await ui.unmount()
+
+  expect(robot?.text.includes('Cogs')).toBe(true)
+})
+
+test('a renamed robot keeps its sub-agent under its new name', async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.robotAgents = { value: { Sparky: 'agent-7' }, version: 1 }
+
+  const ui = await boxOpenedBy($, 'agent-name-1')
+  await ui.input({ key: EDIT_BOX, text: 'Cogs' })
+  await ui.unmount()
+
+  expect(seeded.stored.robotAgents?.value).toEqual({ Cogs: 'agent-7' })
+})
+
+test("a name the cdd server refuses, such as another robot's, is shown as the queue's failure and the robot keeps its name", async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.refuse('bot.rename')
+
+  const ui = await boxOpenedBy($, 'agent-name-1')
+  await ui.input({ key: EDIT_BOX, text: 'Bolt' })
+  await ui.unmount()
+
+  expect([(seeded.stored.failure?.value as { context: string } | undefined)?.context.includes('bot.rename'), seeded.prompts.filter(prompt => prompt.robot === 'Sparky').length]).toEqual([true, 1])
+})
+
+test("an empty name in a robot's name box renames nothing", async ($, on) => {
+  const seeded = groupedQueue(on)
+
+  const ui = await boxOpenedBy($, 'agent-name-1')
+  await ui.input({ key: EDIT_BOX, text: '   ' })
+  await ui.unmount()
+
+  expect(seeded.calls.some(call => call.tool === 'bot.rename')).toBe(false)
 })

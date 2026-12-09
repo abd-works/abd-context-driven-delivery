@@ -4,7 +4,7 @@ import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAt
 import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
-import { botFlush, botNew, botRecordRun, botSetTheme } from './bot-client'
+import { botFlush, botNew, botRecordRun, botRename, botSetTheme } from './bot-client'
 import { queueInstructions, ROBOT_BRIEF_FILE, type QueueInstructions } from './queue-instructions'
 import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
@@ -462,6 +462,11 @@ export async function editTopic($: EngineInterface, robot: string, theme: string
 /** Open the one text box in place, closing any other without saving it. The box is drawn autoFocus, so it holds the
  * band's keys as the band takes them; a click on it gives them too. */
 async function openEdit($: EngineInterface, edit: InPlaceEdit): Promise<void> {
+/** A press on a robot's name: a text box opens on its line holding the name. */
+export async function editRobotName($: EngineInterface, robot: string): Promise<void> {
+  await openEdit($, { target: 'robot', item: '', step: 0, robot, text: robot })
+}
+
   await update($, editing, () => edit)
 }
 
@@ -488,6 +493,8 @@ async function saveEditOf($: EngineInterface, edit: InPlaceEdit): Promise<void> 
   } else if (card && edit.target === 'card' && edit.text.trim() !== card.text) {
     await editCard($, card, edit.text)
   } else if (card && edit.target === 'step' && edit.text.trim() !== (card.steps ?? [])[edit.step - 1]?.text) {
+  } else if (edit.target === 'robot') {
+    await renameRobot($, edit.robot, edit.text.trim())
     await changeStepsBy($, card, () => itemStepEdit($, card.id, edit.step, edit.text))
   } else if (card && edit.target === 'new-step' && edit.text.trim() !== '') {
     await changeStepsBy($, card, () => itemAddStep($, card.id, edit.text))
@@ -497,6 +504,16 @@ async function saveEditOf($: EngineInterface, edit: InPlaceEdit): Promise<void> 
 async function editCard($: EngineInterface, card: QueuedPrompt, text: string): Promise<void> {
   if (await changeQueue($, () => itemEdit($, card.id, text))) {
     await tellRobotOfChange($, card, `its words are now: ${text.trim()}`)
+/** Rename the robot on the cdd server; once it is renamed, the band keeps its sub-agent, its handed card and its
+ * description under the new name, so the robot goes on as before. A name of only spaces, or its own, calls nothing. */
+async function renameRobot($: EngineInterface, robot: string, name: string): Promise<void> {
+  if (!name || name === robot || !(await changeQueue($, () => botRename($, robot, name)))) return
+  const renamed = (byRobot: Record<string, string>) => Object.fromEntries(Object.entries(byRobot).map(([held, value]) => [isSameRobot(held, robot) ? name : held, value]))
+  await update($, robotAgents, renamed)
+  await update($, sentCards, renamed)
+  await update($, tasks, described => described.map(task => (isSameRobot(task.name ?? '', robot) ? { ...task, name } : task)))
+}
+
   }
 }
 

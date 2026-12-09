@@ -23,6 +23,7 @@ import {
   sendStepNow,
   editStep,
   editTopic,
+  editRobotName,
   typeEdit,
   saveEdit,
   cancelEdit,
@@ -455,7 +456,7 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
 }
 
 /** One robot on its own line, read as name - topic - progress: the robot, which opens its queue under its line and
- * closes it again, its name, its topic in full, which a press opens a box to edit, how many of its items are done, such as
+ * closes it again, its name and its topic in full, each of which a press opens a box to edit, how many of its items are done, such as
  * 3/5, and where it stands, done, working or not started, read from its cards (robotStateOf). The topic shows whether the robot's cards are open or closed, so a person can always tell the robots apart. */
 function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueState, task: SubAgentTask, place: number) {
   const elements = $.ui.resolve(e)
@@ -472,16 +473,19 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   const theme = themeOf(state.themes, name)
   const topic = topicOf(theme)
   const isEditingTopic = state.editing?.target === 'topic' && state.editing.robot === name
-  // The see-through Button lies over the robot and its name, so a press there opens the queue; the topic is a button of
-  // its own, and a press on it opens a box to edit it.
-  const rowBlanks = ' '.repeat(ROBOT_COLUMNS + 1 + [...name].length)
+  const isEditingName = state.editing?.target === 'robot' && state.editing.robot === name
+  // The see-through Button lies over the robot, so a press there opens the queue; the name and the topic are buttons of
+  // their own, and a press on either opens a box to edit it.
+  const rowBlanks = ' '.repeat(ROBOT_COLUMNS)
 
   return (
     <Box key={`agent-robot-${number}`} flexDirection="row" alignItems="center" gap={1}>
       <Box key={`robot-box-${number}`} flexShrink={0}>
         {picture}
       </Box>
-      <Text bold color={isOpen ? LOOK.accent : LOOK.muted}>{name}</Text>
+      {isEditingName
+        ? EditBoxView($, e, state.editing!)
+        : <Button key={`agent-name-${number}`} plain bold color={isOpen ? LOOK.accent : LOOK.muted} label={name} onPress={() => editRobotName($, name)} />}
       <Text color={LOOK.muted}>-</Text>
       {isEditingTopic
         ? EditBoxView($, e, state.editing!)

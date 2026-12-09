@@ -34,8 +34,8 @@ export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: st
 export type QueueFailure = { id: number; failure: string; context: string }
 
 /** The text box the band opens in place: what it edits (a card, one of its steps by number from 1, a new task for a
- * card, or a robot's topic), and the text typed into it so far. */
-export type InPlaceEdit = { target: 'card' | 'step' | 'new-step' | 'topic'; item: string; step: number; robot: string; text: string }
+ * card, a robot's topic, or a robot's name), and the text typed into it so far. */
+export type InPlaceEdit = { target: 'card' | 'step' | 'new-step' | 'topic' | 'robot'; item: string; step: number; robot: string; text: string }
 
 /** One task a sub-agent runs: the queued prompts the model grouped together. */
 /** name: what the person called the sub-agent; until then it goes by a fun name for its place. */

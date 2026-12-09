@@ -948,6 +948,12 @@ class Bot:
 
     @mcp
     @agent_tool
+    def rename(self, name: str) -> dict:
+        """Rename this bot to name, as a press on its name in the queue band does: every item of it and its theme move to name in one change. A name of only spaces changes nothing; a name another bot on the queue has, matched with no regard to case, or the lead's, is refused. Answers only that it worked."""
+        return self._queue.rename_bot(self._name, name)
+
+    @mcp
+    @agent_tool
     def remove(self) -> dict:
         """Take this bot off the queue: its items go back to no bot, keeping their work, and its theme comes off. Answers only that it worked."""
         return self._queue.remove_bot(self._name)
@@ -1003,6 +1009,16 @@ class DonePromptBrief:
     def robot(self) -> str:
         """The bot it was given to; empty for none."""
         return self._prompt.robot
+
+
+class RobotNameTaken(ValueError):
+    """A robot was renamed to the name another robot on the queue has, matched with no regard to case, or to the
+    lead's: two robots of one name would share their cards."""
+
+    def __init__(self, robot: str, name: str) -> None:
+        super().__init__(f"{name.strip()} is already a robot's name on the queue: give {robot} another name")
+        self.robot = robot
+        self.name = name
 
 
 class ChatIdNotAnId(ValueError):
@@ -1537,6 +1553,29 @@ class Queue:
         with self._file.held():
             self._keep_theme(self._robot_as_spelled(robot), theme)
         return _ok()
+
+    def rename_bot(self, robot: str, name: str) -> dict:
+        """Move every item of the bot named robot, and its theme, to name; a name of only spaces changes nothing, and a
+        name another bot has, or the lead's, is refused."""
+        renamed = " ".join(name.split())
+        if not renamed:
+            return _ok()
+        with self._file.held():
+            self._refuse_taken_name(robot, renamed)
+            theme = self.bot(robot).theme
+            held = self.prompts
+            for item in held:
+                if item.robot.casefold() == robot.casefold():
+                    item._assign(renamed)
+            self._keep(held)
+            self._keep_theme(robot, "")
+            self._keep_theme(renamed, theme)
+        return _ok()
+
+    def _refuse_taken_name(self, robot: str, name: str) -> None:
+        taken = {item.robot.casefold() for item in self.prompts} | {held.casefold() for held in self.themes} | {LEAD_ROBOT}
+        if name.casefold() != robot.casefold() and name.casefold() in taken:
+            raise RobotNameTaken(robot, name)
 
     def remove_bot(self, robot: str) -> dict:
         """Give every item of the bot named robot back to no bot and take its theme off."""
