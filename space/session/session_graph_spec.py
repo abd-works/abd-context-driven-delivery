@@ -436,6 +436,29 @@ with description("a session's graph"):
         with it("should never make the session's whole graph current"):
             expect(self.times_made_current).to(equal(0))
 
+    # A sketch or a note no practice reads has no File node with sections on the graph, and a person reading it still
+    # folds it at its headings, as an IDE does (the person, 2026-12-08: "add regular folds for headings").
+    with context("asked, as the viewer asks, for the folds of a markdown file no practice reads"):
+        with before.all:
+            def read(session):
+                # The graph is read before the sketch is written, as a session's graph is before its first sketch.
+                session.session_graph.current()
+                (Path(session.work_root) / "notes").mkdir(parents=True, exist_ok=True)
+                (Path(session.work_root) / "notes" / "sketch.md").write_text(
+                    "# Sketch\n\nWhy.\n\n## clean engineering:\n\n### graph/\n\nThe graph.\n\n## stories:\n\nThe map.\n", encoding="utf-8"
+                )
+                return [(fold.range.start_line, fold.range.end_line, fold.kind, fold.name) for fold in session.file("work/notes/sketch.md", folds=True).folds]
+
+            self.folds = _read_once(read)
+
+        with it("should answer a section fold for each heading, from its own text"):
+            expect(self.folds).to(equal([
+                (1, 13, "section", "sketch"),
+                (5, 9, "section", "clean-engineering"),
+                (7, 9, "section", "graph"),
+                (11, 13, "section", "stories"),
+            ]))
+
     # Every session a server works in stays held while it runs, so a graph it no longer asks for is let go: the graph is
     # saved in the session's work folder, and is opened from there again when next asked for.
     with context("not asked for in longer than a graph is kept idle"):
