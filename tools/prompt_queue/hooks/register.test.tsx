@@ -3392,9 +3392,8 @@ test("a press on a themed robot opens its cards, and a second press closes them"
   expect(opened).toEqual([[0], []])
 })
 
-// The see-through press lies over the whole row, so a press on the robot's name or count opens its queue too: its blank
-// label reaches past the robot's picture, a gap, the name, a gap and the count.
-// Card 5a575eb58918: the robot's name is a press of its own, which edits it, so the robot's press covers the robot alone.
+// The see-through press lies over the robot's picture alone, its blank label as wide as the picture: the picture and the
+// count open and close the robot's queue, and the name is a press of its own that opens its edit box.
 test("a robot's press covers the robot, its name a press of its own", async ($, on) => {
   groupedQueue(on)
 
