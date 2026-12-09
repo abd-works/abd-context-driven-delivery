@@ -4,11 +4,17 @@ step as the `*Given* a cart` line it is read from and written as."""
 from __future__ import annotations
 
 import re
-from typing import Dict, List, NamedTuple, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional
 
 from cdd_guidance.practices.stories.model.example_links import EXAMPLE_LINK
 from cdd_guidance.practices.stories.model.markdown.links import unlink
-from cdd_guidance.practices.stories.model.story_map import Example, Step
+from harness.graph.persistent_node import OwnLinesNotWritten
+from cdd_guidance.practices.stories.model.story_map import Example, Scenario, Step
+
+if TYPE_CHECKING:
+    from harness.graph.file_texts import FileTexts
+    from harness.graph.location import Location
+    from harness.graph.node_lines import NodeLines
 
 _BOLD_TERM = re.compile(r"\*\*([^*]+)\*\*")
 _ITALIC_VALUE = re.compile(r"(?<!\*)\*([^*\n]+)\*(?!\*)")
@@ -43,6 +49,11 @@ def plain_words(text: str) -> str:
     """A step's words as a reader says them: its links, bold terms, underlined terms, italic values and backticks
     reduced to the words they mark, for a page that shows the step rather than the markdown it is written in."""
     return _ITALIC_VALUE.sub(r"\1", _TERM_MARKS.sub("", unlink(text)))
+
+
+def _table_cells(line: str) -> List[str]:
+    """The cells of a table line, each without the spaces around it."""
+    return [cell.strip() for cell in TABLE_LINE.match(line).group(1).split("|")]
 
 
 class ExampleRowLine(NamedTuple):
@@ -90,6 +101,42 @@ class MarkdownExample(Example):
         """The path of each example a cell of its row links by name (``[from three subscriptions](#choose-lines/apply-family-discount/from-three-subscriptions)``),
         in the order its cells write them: the examples it refers to."""
         return [found.group("path") for found in EXAMPLE_LINK.finditer(self.line() or self.read.line)]
+
+    @classmethod
+    def named(cls, name: str) -> "MarkdownExample":
+        """An example called name, read from no row yet, made to stand on the knowledge graph's node of it."""
+        return cls(name, {}, ExampleRowLine("", []))
+
+    def span_lines(self, texts: "FileTexts", place: "Optional[Location]") -> "NodeLines":
+        """Its table from the header row down to its own row (*ExampleTableLines*)."""
+        # The example's lines import this module.
+        from cdd_guidance.practices.stories.model.markdown.example_node_lines import ExampleTableLines
+
+        return ExampleTableLines(self._graph_node, texts, place)
+
+    def span_read(self, lines: List[str], adapter: type) -> "Optional[MarkdownExample]":
+        """The example its span, lines, writes: its own row, the last, under the header row, the first; none when they
+        are not a table."""
+        if len(lines) < 2 or not TABLE_LINE.match(lines[0]) or not TABLE_LINE.match(lines[-1]):
+            return None
+        headers, cells = _table_cells(lines[0]), _table_cells(lines[-1])
+        fields = dict(zip(headers, cells))
+        name = next((fields[column] for column in Example.naming_columns if fields.get(column)), "example")
+        read = type(self)(name, fields, ExampleRowLine(lines[-1], headers))
+        read.table_above = lines[:-1]
+        # A row is written only while a scope holds it (``line``): the scenario its table is read under.
+        Scenario("").examples[name] = read
+        return read
+
+    def span_render(self, read: "MarkdownExample") -> List[str]:
+        """Its table down to its row as read, the row as it says now."""
+        return [*read.table_above, read.line().rstrip("\r\n")]
+
+    def span_edited(self, read: "MarkdownExample", operation: str, arguments: Dict[str, Any]) -> None:
+        """Write the row it says now (``row``), a field edited or its rename, in each column its table names."""
+        if operation != "example_written":
+            raise OwnLinesNotWritten(self, operation)
+        read.value = {column: arguments["row"].get(column, value) for column, value in read.value.items()}
 
     def line(self) -> str:
         """Its row as it stands now: the line it was read from while no cell under its headers changed, the line with the
@@ -148,6 +195,16 @@ class MarkdownStep(Step):
         if self.markdown_line is None or self.markdown_line[:2] != (self.keyword, self.text):
             return None
         return self.markdown_line[2]
+
+    def line_said_again(self) -> Optional[str]:
+        """The line this step was read from with what it says now written in it, the line's indent, its line break and
+        its line ending kept; none for a step read from no line."""
+        if self.markdown_line is None:
+            return None
+        read = self.markdown_line[2]
+        words = read.rstrip("\r\n")
+        indent = words[: len(words) - len(words.lstrip())]
+        return indent + step_line(self) + (_LINE_BREAK if words.endswith(_LINE_BREAK) else "") + read[len(words):]
 
     def display_text(self) -> str:
         """Step text without a leading And or But. The keyword already says which."""

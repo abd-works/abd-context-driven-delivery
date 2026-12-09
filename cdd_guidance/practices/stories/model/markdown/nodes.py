@@ -17,9 +17,12 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from harness.graph.file_lines import long_path
+from harness.graph.heading_node_lines import without_blank_end
+from harness.graph.location import Location
+from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
@@ -29,9 +32,10 @@ from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFF
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, OutlineMapReading, ReplacedOutline, described, has_map_structure, is_outline, read_at, read_map
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines, outline_level
-from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks
-from cdd_guidance.practices.stories.model.markdown.scenario_file import SCENARIO_HEADING, ScenarioFileReading, ScenarioFiles
-from cdd_guidance.practices.stories.model.markdown.read_lines import HeadingLine, HeldLines, ReadLine, ReadScenarioDocument, written_lines
+from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup
+from cdd_guidance.practices.stories.model.markdown.scenario_file import SCENARIO_HEADING, ScenarioFileReading, ScenarioFiles, heading_of
+from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
+from cdd_guidance.practices.stories.model.markdown.read_lines import ExampleLine, HeadingLine, HeldLines, KeptLine, ReadLine, ReadScenarioDocument, StepLines, written_lines
 from cdd_guidance.practices.stories.model.markdown.scenario_parts import StorySection
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 from cdd_guidance.practices.stories.model.markdown.thin_slice import MarkdownIncrement, ThinSlice
@@ -39,7 +43,6 @@ from harness.guidance.practice_formats import OnFile, Written
 
 if TYPE_CHECKING:
     from harness.graph.file_texts import FileTexts
-    from harness.graph.location import Location
     from cdd_guidance.practices.stories.model.story_map import Step, StoryNode
 
 # The heading a sketch writes its Stories section under, which tells a sketch from a story map already written.
@@ -65,13 +68,34 @@ _SCENARIOS_FILE_SUFFIX = STORY_FILE_SUFFIXES[0]
 
 
 class MarkdownScenario(Scenario):
-    """Scenario leaf node for the Markdown format; a scenarios file is read into these by ScenarioFileReading."""
+    """Scenario leaf node for the Markdown format; a scenarios file is read into these by ScenarioFileReading. An edit
+    renders it through the markdown adapter (*PersistentNode* ``_span_rendered``): its span is its heading, its
+    description, its steps and its examples (*ScenarioNodeLines*), read as a scenarios file reads them and written as
+    it writes them (``document_text``)."""
+
+    example_class = MarkdownExample
 
     def __init__(self, name: str = "", sequential_order: int = 0) -> None:
         super().__init__(name, sequential_order)
         # The lines the scenario was read with, its heading first, so an unchanged scenario is written back as read;
         # None for a scenario not read from a scenarios document.
         self.read_lines: Optional[List[ReadLine]] = None
+        # The description its lines were read with, between its heading and its first step.
+        self.read_description = ""
+
+    def take_description(self) -> None:
+        """Take as its description the lines read between its heading and its first step, and keep it as read."""
+        self.read_description = "".join(line.text for line in self._description_lines()).strip()
+        self.description_text = self.read_description
+
+    def _description_lines(self) -> List[KeptLine]:
+        """The lines read just under its heading, up to its first step, example or heading."""
+        under = []
+        for line in (self.read_lines or [])[1:]:
+            if not isinstance(line, KeptLine) or line.text.lstrip().startswith("#"):
+                break
+            under.append(line)
+        return under
 
     def heading(self, marks: str) -> str:
         """`### Scenario: name`, or `### Scenario Outline: name` for an outline, at the heading level marks gives."""
@@ -109,13 +133,52 @@ class MarkdownScenario(Scenario):
         where the model changed them; a scenario not read from a document is written whole, as ``lines`` writes it."""
         if self.read_lines is None:
             return "\n".join(self.lines())
-        return written_lines(self.read_lines)
+        return written_lines(self._lines_described())
+
+    def _lines_described(self) -> List[ReadLine]:
+        """The lines it was read with, its description written between its heading and its first step as it is now,
+        after a blank line, when it changed: a blank line before a step below it, none at its end."""
+        if self.description_text.strip() == self.read_description:
+            return self.read_lines
+        heading, under = self.read_lines[0], self._description_lines()
+        rest = self.read_lines[1 + len(under):]
+        ending = heading.text[len(heading.text.rstrip("\r\n")):] or "\n"
+        paragraph = described(self.description_text) or [""]
+        if not any(isinstance(line, (StepLines, ExampleLine)) for line in rest):
+            paragraph = paragraph[:-1]
+        return [heading, *(KeptLine(line + ending) for line in paragraph), *rest]
 
     def heading_written(self, read: HeadingLine) -> str:
         """Its heading as read while it says the same name and kind, else written anew at the level read."""
         if read.said == (self.name, self.is_outline):
             return read.text
         return f"{self.heading(read.text.split(' ', 1)[0])}\n"
+
+    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> ScenarioNodeLines:
+        """Its heading and every line of it in its scenarios file, at place, else where it is read from."""
+        return ScenarioNodeLines(self._graph_node, texts, place)
+
+    def span_read(self, lines: List[str], adapter: type) -> Optional["MarkdownScenario"]:
+        """The scenario its span, lines, writes, read as a scenarios file reads it; none when they write none."""
+        sections = ScenarioFileReading("\n".join(lines) + "\n", "", type(self)).read()
+        return next((scenario for section in sections for scenario in section.scenarios), None)
+
+    def span_render(self, read: "MarkdownScenario") -> List[str]:
+        """read as a scenarios file writes it: each line as read, what the edit changed written anew."""
+        return read.document_text().splitlines()
+
+    def span_edited(self, read: "MarkdownScenario", operation: str, arguments: Dict[str, Any]) -> None:
+        """Make operation's edit on read: its name, its description, or what its at-th step says, counting each And
+        and But."""
+        if operation == "rename":
+            read.name = arguments["name"]
+        elif operation == "edit_description":
+            read.description_text = arguments["description"].strip()
+        elif operation == "step_said":
+            step = [each for first in read.steps for each in (first, *first.ands)][arguments["at"]]
+            step.keyword, step.text = arguments["keyword"], arguments["text"]
+        else:
+            raise OwnLinesNotWritten(self, operation)
 
 
 def _example_tables(examples: "Examples") -> List[tuple]:
@@ -151,30 +214,70 @@ def example_table_lines(examples: "Examples", marks: str = "###") -> List[str]:
 # -- Leaf node types -----------------------------------------------------------
 
 class OutlinedNode:
-    """*OutlinedNode* is how an epic or story of an outline story map writes its own lines when an edit renders it
-    through the markdown adapter (*PersistentNode* ``_span_rendered``): its span is its heading and the lines under it
-    up to the next heading (*OutlineNodeLines*), read as the outline's reading reads it at its level, rendered as the
-    outline writes it, and the edit made on what was read: a rename, a description, or the actor a story points
-    from."""
+    """*OutlinedNode* is how an epic or story writes its own lines when an edit renders it through the markdown adapter
+    (*PersistentNode* ``_span_rendered``). On an outline story map its span is its heading and the lines under it up to
+    the next heading (*OutlineNodeLines*), read as the outline's reading reads it at its level and rendered as the
+    outline writes it. In a scenarios file its span is the heading that names it there, a ``Story:`` or ``Sub-epic:``
+    heading, and the lines under it up to the next heading, read as that file's reading reads the heading and
+    rendered as it writes it (``heading_written``), its description under it. The edit is made on what was read: a
+    rename, a description, or the actor a story points from."""
 
     # The heading level its span was read at, which its render writes it at; none until it is read from a span.
     span_level = 0
+    # The heading a scenarios file names it under, as read from its span; none for a node read from a story map.
+    span_heading: Optional[HeadingLine] = None
+    # The lines under that heading as read, up to the next heading.
+    span_under: List[str] = []
 
-    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> OutlineNodeLines:
-        """Its heading and the lines under it on the story map, at place, else where it is read from."""
-        return OutlineNodeLines(self._graph_node, texts, place)
+    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> NodeLines:
+        """Its heading and the lines under it, at place, else where it is read from: on a story map as the outline
+        spans them (*OutlineNodeLines*), in a scenarios file up to the next heading."""
+        node = self._graph_node
+        file = place.file if place is not None else node.source.file
+        root = Path(node.practice.reading.in_graph.source_root)
+        if is_story_map_file(root / file):
+            return OutlineNodeLines(node, texts, place)
+        start = place.line if place is not None else node.source.start_line
+        lines = texts.of((root / file).resolve())
+        end = next((at for at in range(start + 1, len(lines) + 1) if lines[at - 1].lstrip().startswith("#")), len(lines) + 1) - 1
+        return NodeLines(node, texts, Location(file, start, end))
 
     def span_read(self, lines: List[str], adapter: type) -> Optional["StoryNode"]:
-        """The epic or story its span, lines, writes, read as the outline's reading reads it at its heading's level;
-        none when the first line heads neither."""
-        read = OutlineMapReading(adapter(), "").read_one(lines)
-        if read is not None:
-            read.span_level = outline_level(lines[0])
+        """The epic or story its span, lines, writes: read as the outline's reading reads it at its heading's level,
+        else as a scenarios file reads the heading that names it, with the lines under it as its description; none when
+        the first line heads neither."""
+        if not lines:
+            return None
+        if is_outline(lines[:1]):
+            read = OutlineMapReading(adapter(), "").read_one(lines)
+            if read is not None:
+                read.span_level = outline_level(lines[0])
+            return read
+        kind, found = heading_of(lines[0])
+        if kind not in ("story", "tree"):
+            return None
+        read = type(self).named(strip_markup(found.group(found.lastindex)))
+        read.span_heading = HeadingLine(read, read.name if kind == "story" else (found.group(1), read.name), lines[0])
+        read.span_under = lines[1:]
+        read.description_text = "\n".join(read.span_under).strip()
         return read
 
     def span_render(self, read: "StoryNode") -> List[str]:
-        """read as the outline writes it at the level it was read: its heading and the lines under it."""
-        return read.outline_lines(read.span_level, None)
+        """read as the outline writes it at the level it was read: its heading and the lines under it; or its heading
+        as a scenarios file writes it, its description under it."""
+        if read.span_heading is None:
+            return read.outline_lines(read.span_level, None)
+        return [read.heading_written(read.span_heading).rstrip("\r\n"), *self._under_heading(read)]
+
+    def _under_heading(self, read: "StoryNode") -> List[str]:
+        """The lines under its heading in a scenarios file: as read while its description is unchanged, else the
+        description as a paragraph after a blank line, followed by the blank lines the span ended with, at least one."""
+        under = read.span_under
+        if read.description_text.strip() == "\n".join(under).strip():
+            return under
+        paragraph = described(read.description_text)[:-1]
+        ending = [""] * (len(under) - len(without_blank_end(under)))
+        return [*paragraph, *(ending or ([""] if paragraph else []))]
 
     def span_edited(self, read: "StoryNode", operation: str, arguments: Dict[str, str]) -> None:
         """Make operation's edit on read: its name, its description, or the actor a story points from, none when the

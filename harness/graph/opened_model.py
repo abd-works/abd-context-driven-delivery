@@ -39,8 +39,8 @@ class LinesEdit:
     change: Callable[[MovedInGraph], bool]
     also: tuple[Path, Callable[[], bool]] | None = None
     # Each heading that another file, in the format of the nodes' own lines, writes one of the nodes under, paired
-    # with that node; write writes the heading as it writes the node's own lines.
-    headings: list[tuple[Node, Location]] = field(default_factory=list)
+    # with the write of the edit there.
+    headings: list[tuple[Location, Callable[[], bool]]] = field(default_factory=list)
 
 
 class OpenedModel(ABC, Generic[Model]):
@@ -155,13 +155,12 @@ class OpenedModel(ABC, Generic[Model]):
     def _paths_written(self, edit: LinesEdit) -> list[Path]:
         """The files the edit writes: each of its nodes', and its other file."""
         root = Path(self._practice.reading.in_graph.source_root)
-        return sorted({(root / node.source.file).resolve() for node in edit.nodes} | {(root / place.file).resolve() for _, place in edit.headings} | ({edit.also[0]} if edit.also is not None else set()))
+        return sorted({(root / node.source.file).resolve() for node in edit.nodes} | {(root / place.file).resolve() for place, _ in edit.headings} | ({edit.also[0]} if edit.also is not None else set()))
 
     def _written_on_lines(self, edit: LinesEdit) -> bool:
         """Write the edit on each of its nodes' lines and in its other file; whether every one wrote it. Refused when a
         file changed outside since it was kept."""
-        texts = self._session.graph.file_texts
-        wrote = [edit.write(self._lines_of(node), node) for node in edit.nodes] + [edit.write(NodeLines(node, texts, place), node) for node, place in edit.headings] + ([edit.also[1]()] if edit.also is not None else [])
+        wrote = [edit.write(self._lines_of(node), node) for node in edit.nodes] + [write() for _, write in edit.headings] + ([edit.also[1]()] if edit.also is not None else [])
         return all(wrote)
 
     def _taken_in_graph(self, edit: LinesEdit, paths: list[Path]) -> bool:

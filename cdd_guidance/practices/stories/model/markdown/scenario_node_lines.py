@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 
 from harness.graph.node_lines import NodeLines
 
-from cdd_guidance.practices.stories.model.markdown.map_reading import described
 from cdd_guidance.practices.stories.model.markdown.markup import _CONTINUATION_INDENT, _LINE_BREAK, STEP_LINE, step_line
 
 if TYPE_CHECKING:
@@ -22,16 +21,6 @@ class ScenarioNodeLines(NodeLines):
     heading, a description under it, its steps, each a line starting with its keyword (``*Given*``), and its examples
     table. A step added goes after its last step line, a scenario added after its last line and the blank line that
     parts it from the next, each written as the scenarios document writes it."""
-
-    def described(self, description: str) -> None:
-        """Write description as the paragraph between its heading and its first step; no paragraph for an empty
-        description."""
-        held = self.text
-        first = next((at for at, line in enumerate(held) if at and STEP_LINE.match(line)), len(held))
-        paragraph = described(description) or [""]
-        if first == len(held):
-            paragraph = paragraph[:-1]
-        self.write_over([held[0], *paragraph, *held[first:]])
 
     def taken_out(self) -> None:
         """Take its lines out of the file with the blank line that parts it from the next, every line after them moved
@@ -53,17 +42,6 @@ class ScenarioNodeLines(NodeLines):
         self._replace(at + 1, at, added)
         if at >= end:
             self._node.source.end_line = at + len(added)
-
-    def step_said(self, at: int, step: Step) -> bool:
-        """Write step's line in place of its at-th step line, counting each And and But, keeping the line's indent and
-        its line break; whether it has so many step lines, and so was written."""
-        line = self._step_line(at)
-        if line is None:
-            return False
-        held = self._stripped[line - 1]
-        indent = held[: len(held) - len(held.lstrip())]
-        self._replace(line, line, [indent + step_line(step) + (_LINE_BREAK if held.endswith(_LINE_BREAK) else "")])
-        return True
 
     def continuation_put_after(self, at: int, step: Step) -> bool:
         """Put in step, an And or But, indented under the step it continues, just after its at-th step line, ending in

@@ -111,7 +111,7 @@ class SectionSteps:
         return pending
 
     def _line(self, step: "Step", continuation: bool) -> str:
-        as_read = step.line_as_read() if isinstance(step, MarkdownStep) else None
+        as_read = (step.line_as_read() or step.line_said_again()) if isinstance(step, MarkdownStep) else None
         if as_read is not None:
             return as_read
         indent = "  " if continuation else ""

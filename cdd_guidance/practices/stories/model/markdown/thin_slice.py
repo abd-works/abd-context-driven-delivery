@@ -9,12 +9,19 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
+
+from harness.graph.node_lines import NodeLines
+from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.stories.model.markdown.map_reading import described
 from cdd_guidance.practices.stories.model.markdown.markup import strip_markup
 from cdd_guidance.practices.stories.model.story_map_files import NEW_THIN_SLICE_FILE, StoryMapFiles, path_from, source_at
 from cdd_guidance.practices.stories.model.story_map import Increment, Story, StoryMap
+
+if TYPE_CHECKING:
+    from harness.graph.file_texts import FileTexts
+    from harness.graph.location import Location
 
 _INCREMENT_H3 = re.compile(r"^###\s+Increment\s+(\d+)\s*:\s*(.+?)\s*$", re.IGNORECASE)
 _KV_OUTCOME = re.compile(r"^\*\*Outcome\s*:\*\*\s*(.+)$", re.IGNORECASE)
@@ -48,11 +55,33 @@ class IncrementLines:
 
 
 class MarkdownIncrement(Increment):
-    """An increment of a thin slice; one read from a thin slice keeps the lines it was read with (``lines``)."""
+    """An increment of a thin slice; one read from a thin slice keeps the lines it was read with (``lines``). An edit
+    renders it through the markdown adapter (*PersistentNode* ``_span_rendered``): its span is its heading and the lines
+    under it, read as the thin slice reads an increment and written as it writes one, numbered as read."""
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.lines: Optional[IncrementLines] = None
+
+    def span_lines(self, texts: "FileTexts", place: "Optional[Location]") -> NodeLines:
+        """Its heading and the lines under it in the thin slice, at place, else where it is read from."""
+        return NodeLines(self._graph_node, texts, place)
+
+    def span_read(self, lines: List[str], adapter: type) -> Optional["MarkdownIncrement"]:
+        """The increment its span, lines, writes, read as the thin slice reads it; each story bullet is kept as written,
+        since the span holds no story of the map; none when the first line heads no increment."""
+        read = _ThinSliceReading(StoryMap(), "").read(lines)
+        return read[0] if read and _INCREMENT_H3.match(lines[0].strip()) else None
+
+    def span_render(self, read: "MarkdownIncrement") -> List[str]:
+        """read as the thin slice writes it, at the number it was read with."""
+        return read.thin_slice_lines(read.lines.said[1])
+
+    def span_edited(self, read: "MarkdownIncrement", operation: str, arguments: Dict[str, Any]) -> None:
+        """Make operation's edit on read: a rename."""
+        if operation != "rename":
+            raise OwnLinesNotWritten(self, operation)
+        read.name = arguments["name"]
 
     def thin_slice_lines(self, number: int) -> List[str]:
         """This increment as the thin slice writes it, numbered number: as read where it is unchanged."""

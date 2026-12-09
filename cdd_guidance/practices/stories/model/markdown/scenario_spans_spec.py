@@ -1,0 +1,148 @@
+"""The lines a scenarios file writes a node on, rendered through the markdown adapter: a scenario renamed, described or
+with a step saying something new, an example's row written, a story's heading renamed, and an increment of the thin
+slice renamed, only the lines the edit changed written, every other line of the file left as it was."""
+
+import shutil
+import tempfile
+from pathlib import Path
+
+from expects import be_true, equal, expect
+from mamba import after, before, context, description, it
+
+from harness.graph.graph import Graph
+from harness.graph.location import Location
+from cdd_guidance.practices.stories.model.story_map import Example, Increment, Scenario, Story
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+
+_MAP_FILE = "story-map.md"
+_STORY_MAP = (
+    "# (E) Sell Books\n"
+    "## (E) Take Orders\n"
+    "### (S) Customer --> Gift Order\n"
+)
+_SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
+_SCENARIOS = (
+    "# Sub-epic: Take Orders\n"
+    "\n"
+    "## Story: Gift Order\n"
+    "\n"
+    "#### Scenario: Gift an order\n"
+    "\n"
+    "*Given* a Customer with an open order  \n"
+    "  *And* the order holds a book  \n"
+    "*When* the Customer marks the order as a gift  \n"
+    "*Then* the order is wrapped  \n"
+    "\n"
+    "#### Scenario Outline: Gift an order to a named friend\n"
+    "\n"
+    "A friend is named on the order.\n"
+    "\n"
+    "*Given* a Customer with an open order\n"
+    "*When* the Customer gifts the order to ${friend}\n"
+    "*Then* the order ships to ${friend}\n"
+    "\n"
+    "##### Examples\n"
+    "\n"
+    "| scenario | friend |\n"
+    "| --- | --- |\n"
+    "| to a neighbour | Sam |\n"
+    "| to a sister | Ann |\n"
+)
+_THIN_SLICE_FILE = "thin-slice.md"
+_THIN_SLICE = (
+    "# Thin slicing\n"
+    "\n"
+    "## Increments\n"
+    "\n"
+    "### Increment 1: First Sales\n"
+    "\n"
+    "**Outcome:** customers can order a book.\n"
+    "\n"
+    "**Stories in this increment:**\n"
+    "\n"
+    "- *Gift Order* (partly built)\n"
+)
+
+
+def _with_line(text: str, old: str, new: str) -> str:
+    """text with the one line old written as new."""
+    expect(text.count(old)).to(equal(1))
+    return text.replace(old, new)
+
+
+with description("the lines a scenarios file writes a node on, rendered through the markdown adapter"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / _SCENARIOS_FILE).parent.mkdir(parents=True)
+        (self.root / _MAP_FILE).write_text(_STORY_MAP, encoding="utf-8")
+        (self.root / _SCENARIOS_FILE).write_text(_SCENARIOS, encoding="utf-8")
+        (self.root / _THIN_SLICE_FILE).write_text(_THIN_SLICE, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE, _SCENARIOS_FILE, _THIN_SLICE_FILE])
+        self.stories = self.graph.practices.named("stories").reading.in_graph
+        self.node = lambda kind, name: next(node for node in self.stories.nodes() if node.type == kind and node.name == name)
+        self.text = lambda: (self.root / _SCENARIOS_FILE).read_text(encoding="utf-8")
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("of a scenario, rendered with a new name"):
+        with before.each:
+            self.wrote = Scenario("Gift an order").rendered_on(self.node("Scenario", "Gift an order"), None, "rename", {"name": "Wrap an order"})
+
+        with it("should change only its heading"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "#### Scenario: Gift an order\n", "#### Scenario: Wrap an order\n")))
+
+        with it("should say it wrote the edit"):
+            expect(self.wrote).to(be_true)
+
+    with context("of a scenario, rendered with a description where it had none"):
+        with before.each:
+            Scenario("Gift an order").rendered_on(self.node("Scenario", "Gift an order"), None, "edit_description", {"description": "A gift is wrapped."})
+
+        with it("should put the paragraph between blank lines under its heading"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "#### Scenario: Gift an order\n\n", "#### Scenario: Gift an order\n\nA gift is wrapped.\n\n")))
+
+    with context("of a scenario outline, rendered with its description taken away"):
+        with before.each:
+            Scenario("Gift an order to a named friend").rendered_on(self.node("Scenario", "Gift an order to a named friend"), None, "edit_description", {"description": ""})
+
+        with it("should keep one blank line between its heading and its first step"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "A friend is named on the order.\n\n", "")))
+
+    with context("of a scenario, rendered with its continuing step saying something new"):
+        with before.each:
+            Scenario("Gift an order").rendered_on(self.node("Scenario", "Gift an order"), None, "step_said", {"at": 1, "keyword": "And", "text": "the order holds two books"})
+
+        with it("should write the step's line again, its indent and its line break kept"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "  *And* the order holds a book  \n", "  *And* the order holds two books  \n")))
+
+    with context("of an example, rendered with a field written"):
+        with before.each:
+            Example("to a sister").rendered_on(self.node("Example", "to a sister"), None, "example_written", {"row": {"scenario": "to a sister", "friend": "Anna"}})
+
+        with it("should write only the cell the edit changed in its row"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "| to a sister | Ann |\n", "| to a sister | Anna |\n")))
+
+    with context("of a story, rendered with a new name at the heading its scenarios file names it under"):
+        with before.each:
+            story = self.node("Story", "Gift Order")
+            Story("Gift Order").rendered_on(story, Location(_SCENARIOS_FILE, 3, 3), "rename", {"name": "Wrap Order"})
+
+        with it("should change only that heading"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "## Story: Gift Order\n", "## Story: Wrap Order\n")))
+
+    with context("of a story, rendered with a description under the heading its scenarios file names it under"):
+        with before.each:
+            Story("Gift Order").rendered_on(self.node("Story", "Gift Order"), Location(_SCENARIOS_FILE, 3, 3), "edit_description", {"description": "A gift is wrapped."})
+
+        with it("should put the paragraph between blank lines under that heading"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "## Story: Gift Order\n\n", "## Story: Gift Order\n\nA gift is wrapped.\n\n")))
+
+    with context("of an increment of the thin slice, rendered with a new name"):
+        with before.each:
+            Increment("First Sales").rendered_on(self.node("Increment", "First Sales"), None, "rename", {"name": "First Orders"})
+
+        with it("should change only its heading, its stories' bullets kept as written"):
+            expect((self.root / _THIN_SLICE_FILE).read_text(encoding="utf-8")).to(equal(_with_line(_THIN_SLICE, "### Increment 1: First Sales\n", "### Increment 1: First Orders\n")))

@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from harness.graph.graph import Node, Source
+    from harness.graph.location import Location
 
     from .story_file import StoryBlock
     from .story_test_blocks import StoryTestBlock
@@ -410,14 +411,15 @@ class StoryNode(PersistentNode, ABC):
             node = getattr(node, "parent", None)
         return False
 
-    def rendered_on(self, node: Node, operation: str, arguments: Dict[str, Any]) -> bool:
+    def rendered_on(self, node: Node, place: Optional[Location], operation: str, arguments: Dict[str, Any]) -> bool:
         """Write operation's edit, with arguments, on node's own lines, node being the knowledge graph's node of this
-        one read from its file: this node as that file's format writes it (``kind_written_by``), standing on node,
-        rendered through the format's adapter over its span before and after the edit
-        (*PersistentNode* ``_span_rendered``), only the lines the edit changed written; whether it could."""
-        format = Format.from_extension(Path(node.source.file).suffix).name
-        written = type(self).kind_written_by(node.practice.formats.adapter_class(format)).named(self.name).standing_on(node)
-        return written._span_rendered(format, None, operation, arguments)
+        one: at place, a heading another file names it under, else in the file node is read from. This node as that
+        file's format writes it (``kind_written_by``), standing on node, is rendered through the format's adapter over
+        its span before and after the edit (*PersistentNode* ``_span_rendered``), only the lines the edit changed
+        written; whether it could."""
+        format_name = Format.from_extension(Path((place or node.source).file).suffix).name
+        written = type(self).kind_written_by(node.practice.formats.adapter_class(format_name)).named(self.name).standing_on(node)
+        return written._span_rendered(format_name, place, operation, arguments)
 
     # -- how an edit is written in each other format active for its story map: its drawings and its story tests in code
 
@@ -571,6 +573,11 @@ class Example(StoryNode):
     graph_facts = (*StoryNode.graph_facts, "row", "outline_row", "named_by_its_place")
     # The columns an example's row may name it by, in the order a table is read for its name.
     naming_columns = ("example", "name", "scenario")
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:
+        """The example class adapter's format writes, held by the scenarios of its maps."""
+        return adapter.epic_class.story_class.scenario_class.example_class
 
     def __init__(self, name: str, example_value: ExampleValue = None) -> None:
         super().__init__(name=name, sequential_order=0)
@@ -801,6 +808,11 @@ class Increment(StoryNode):
     stay on the map as its spine until this increment replaces them."""
 
     _semantic_type_name = "Increment"
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:
+        """The increment class adapter's format writes."""
+        return adapter.increment_class
 
     def __init__(self, name: str, sequential_order: int = 0, stories: Optional[List["Story"]] = None) -> None:
         super().__init__(name=name, sequential_order=sequential_order)
@@ -1252,6 +1264,13 @@ class Scenario(CodeHeld):
     background_class = Background
     """The step and background classes this format's scenarios are made of; a scenario copied into this format makes
     its parts of them."""
+    example_class = Example
+    """The example class this format's scenarios hold."""
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:
+        """The scenario class adapter's format writes, held by the stories of its maps."""
+        return adapter.epic_class.story_class.scenario_class
 
     def __init__(self, name: str = "", sequential_order: int = 0) -> None:
         super().__init__(name=name, sequential_order=sequential_order)

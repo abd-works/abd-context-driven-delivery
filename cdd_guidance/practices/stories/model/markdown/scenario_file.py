@@ -59,7 +59,7 @@ _HEADINGS = (
 )
 
 
-def _heading_of(raw: str) -> tuple:
+def heading_of(raw: str) -> tuple:
     """The kind of heading a line is, with its match; ("", None) for a line that is no heading."""
     return next(((kind, match) for kind, pattern in _HEADINGS for match in [pattern.match(raw)] if match), ("", None))
 
@@ -161,7 +161,7 @@ class ScenarioFileReading:
         section = self.section
         if section is None or not section.is_taking_notes or self.number == section.line:
             return
-        kind, match = _heading_of(self.raw)
+        kind, match = heading_of(self.raw)
         is_step = _ITALIC_STEP.match(self.raw) or _BULLET_STEP.match(self.raw)
         ends_notes = is_step or kind not in ("", "heading") or (kind == "heading" and strip_markup(self._level()[1]).lower() == _BEHAVIORS)
         section.is_taking_notes = not ends_notes
@@ -175,7 +175,7 @@ class ScenarioFileReading:
         elif self.fence.accept(self.raw):
             self.container.append(KeptLine(self.kept))
         else:
-            kind, match = _heading_of(self.raw)
+            kind, match = heading_of(self.raw)
             self._read_heading(kind, match) if kind else self._read_text()
 
     def _read_heading(self, kind: str, match: re.Match) -> None:
@@ -299,5 +299,6 @@ class ScenarioFileReading:
     def _close_scenario(self) -> None:
         if self.scenario is None:
             return
+        self.scenario.take_description()
         self.backgrounds.give(self.scenario, self.section)
         self.scenario = None

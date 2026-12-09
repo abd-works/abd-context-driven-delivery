@@ -143,10 +143,10 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         return LinksFollowed(self._model, self._session)
 
     def save_renamed(self, part: StoryNode) -> StoryMap:
-        """Save the rename of part, made on the map last shown, by rendering it on its own lines of the story map
-        (``_rendered_or``) and writing its new name in the heading of each scenarios file the knowledge graph read a
-        node of its path from, and of each heading a scenarios file writes it under (``StoriesReading.headings_of``)
-        (*NodeLines* ``renamed``), every other line left as it was, and each bullet of the thin slice naming it when an increment
+        """Save the rename of part, made on the map last shown, by rendering it through the markdown adapter on its
+        own lines in each markdown file the knowledge graph read a node of its path from, and at each heading a
+        scenarios file writes it under (``StoriesReading.headings_of``) (*StoryNode* ``rendered_on``), every other line
+        left as it was, and each bullet of the thin slice naming it when an increment
         delivers it, and having the graph call those nodes by it (*MovedInGraph* ``renamed``). Answer the map as it then
         holds it. The folder of story files its old path names moves once every format wrote the rename
         (``folders_moved``). Refused when the graph holds no node of its path in markdown, or an increment retires it."""
@@ -155,8 +155,9 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             self._refused_off_own_lines()
         old = nodes[0].name
         delivered = any(part in increment.stories for increment in self._model.increments)
-        headings = [(node, place) for node in nodes for place in self._practice.reading.headings_of(node) if self._holds_own_lines(place.file)]
-        return self._save_on_own_lines(LinesEdit(part, nodes, self._rendered_or(part, "rename", {"name": part.name}, lambda lines, node: lines.renamed(node.name, part.name)), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None, headings))
+        renamed = {"name": part.name}
+        headings = [(place, lambda node=node, place=place: part.rendered_on(node, place, "rename", renamed)) for node in nodes for place in self._practice.reading.headings_of(node) if self._holds_own_lines(place.file)]
+        return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None, headings))
 
     def save_actor_changed(self, story: StoryNode) -> StoryMap:
         """Save the actor change of story, made on the map last shown, by rendering its heading on the story map
@@ -169,7 +170,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             self._refused_off_own_lines()
         with self._taking_turns:
             self._refuse_changed_by_hand()
-            wrote = [story.rendered_on(node, "change_actor", {"actor": " ".join(story.actors[:1])}) for node in nodes]
+            wrote = [story.rendered_on(node, None, "change_actor", {"actor": " ".join(story.actors[:1])}) for node in nodes]
             self._session.session_graph.read_again(sorted({(root / node.source.file).resolve() for node in nodes}))
         if not all(wrote):
             self._refused_off_own_lines()
@@ -218,15 +219,13 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         return path, write
 
     def save_described(self, part: StoryNode) -> StoryMap:
-        """Save the description edit of part, made on the map last shown, by rendering it on its own lines of the story
-        map (``_rendered_or``), or by writing the lines between a scenario's heading and its first step in its scenarios
-        file (*ScenarioNodeLines* ``described``), every other line left as it was, and giving the graph's node read from
+        """Save the description edit of part, made on the map last shown, by rendering it through the markdown adapter
+        on its own lines in this file (*StoryNode* ``rendered_on``), every other line left as it was, and giving the graph's node read from
         this file the description (*MovedInGraph* ``given_descriptions``); answer the map as it then holds it. An epic or
         story edited through a scenarios file keeps its description on the story map the graph read it from, so it is
         written there (``_described_on``), and one no story map holds under its heading in the scenarios file. Refused
         when the graph holds no node of part read from this file."""
-        # The story map's module imports this one, and the markdown story map's module imports it.
-        from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
+        # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Increment, Scenario
 
         if isinstance(part, Increment):
@@ -238,29 +237,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         nodes = self._nodes_read_here(part)
         if not nodes:
             self._refused_off_own_lines()
-        texts = self._session.graph.file_texts
-        # An epic or story no story map holds keeps its description under its heading in its scenarios file, as an
-        # outline writes it.
-        headed = on_map or isinstance(part, Scenario)
-        written = self._rendered_or(part, "edit_description", {"description": part.description_text}, lambda lines, node: (lines if headed else OutlineNodeLines(node, texts, self._heading_lines(node))).described(part.description_text) is None)
-        return self._save_on_own_lines(LinesEdit(part, nodes, written, lambda in_graph: in_graph.given_descriptions({part.read_path: part.description_text})))
-
-    def _rendered_or(self, part: StoryNode, operation: str, arguments: dict[str, str], otherwise: Callable[[NodeLines, Node], bool]) -> Callable[[NodeLines, Node], bool]:
-        """The write of operation's edit, made on part, on a node's lines: rendered through the markdown adapter on the
-        node's own lines of an outline story map (*StoryNode* ``rendered_on``), else written by otherwise, such as on a
-        scenarios file's lines."""
-        # The markdown story map's module imports this one.
-        from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
-
-        return lambda lines, node: part.rendered_on(node, operation, arguments) if isinstance(lines, OutlineNodeLines) else otherwise(lines, node)
-
-    def _heading_lines(self, node: Node) -> Location:
-        """The heading node is read at and the lines under it up to the next heading, such as the scenarios under a
-        story's heading in its scenarios file, which its description is written among."""
-        lines = self._session.graph.file_texts.of(Path(self._practice.reading.in_graph.source_root, node.source.file).resolve())
-        start = node.source.start_line
-        end = next((at for at in range(start + 1, len(lines) + 1) if lines[at - 1].lstrip().startswith("#")), len(lines) + 1) - 1
-        return Location(node.source.file, start, end)
+        described = {"description": part.description_text}
+        return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "edit_description", described), lambda in_graph: in_graph.given_descriptions({part.read_path: part.description_text})))
 
     def _map_holding(self, part: StoryNode) -> OpenedStoryMap | None:
         """The story map the knowledge graph read part from, opened in the session; none when it read part from no
@@ -585,38 +563,38 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
     def save_example_written(self, example: StoryNode) -> StoryMap:
         """Save a field of example edited, or its rename, made on the map last shown, by writing its row over its own in
-        its scenarios file (*ExampleNodeLines* ``row_written``), every other line left as it was, and having the
+        its scenarios file, the example rendered through the markdown adapter (*StoryNode* ``rendered_on``), every other
+        line left as it was, and having the
         knowledge graph take the example as its row now reads (*MovedInGraph* ``example_written``). Refused
         (``_refused_off_own_lines``) when this file is not a scenarios document or the graph holds no node of the example read from
         it."""
-        # The markdown story map's module imports this one.
-        from cdd_guidance.practices.stories.model.markdown.example_node_lines import ExampleNodeLines
-
         if self.refusal:
             raise StoryMapEditRefused(self._model, "save", self.refusal)
         nodes = self._nodes_read_here(example) if not is_story_map_file(self._path) else []
         if len(nodes) != 1:
             self._refused_off_own_lines()
-        texts = self._session.graph.file_texts
-        return self._save_on_own_lines(LinesEdit(example, [], lambda lines, node: True, lambda in_graph: in_graph.example_written(example.read_path), (Path(self._practice.reading.in_graph.source_root, nodes[0].source.file).resolve(), lambda: ExampleNodeLines(nodes[0], texts).row_written(example))))
+        written = {"row": example.row}
+        return self._save_on_own_lines(LinesEdit(example, [], lambda lines, node: True, lambda in_graph: in_graph.example_written(example.read_path), (Path(self._practice.reading.in_graph.source_root, nodes[0].source.file).resolve(), lambda: example.rendered_on(nodes[0], None, "example_written", written))))
 
     def save_step_said(self, step: StoryNode) -> StoryMap:
-        """Save what step now says, made on the map last shown, by writing its line in its scenario's lines in its
-        scenarios file (*ScenarioNodeLines* ``step_said``), every other line left as it was, and having the knowledge
+        """Save what step now says, made on the map last shown, by rendering its scenario through the markdown adapter
+        with the step's line saying it (*StoryNode* ``rendered_on``), every other line left as it was, and having the knowledge
         graph take the step as its lines now read (*MovedInGraph* ``step_read_again``, or ``continuations_read_again`` for
         what is chained onto it). Refused
         (``_refused_off_own_lines``) when the step is not a scenario's, or the graph holds no node of its scenario read from this
         file."""
-        return self._save_step_lines(step, lambda lines, at: lines.step_said(at, step), True)
+        said = {"keyword": step.keyword, "text": step.text}
+        return self._save_step_lines(step, lambda lines, node, scenario, at: scenario.rendered_on(node, None, "step_said", {**said, "at": at}), True)
 
     def save_continued(self, continued: StoryNode) -> StoryMap:
         """Save continued, an And or But chained onto a step, made on the map last shown, by putting in its line after
         the line above it (*ScenarioNodeLines* ``continuation_put_after``) and having the graph take the steps chained
         onto that step as they now read, as ``save_step_said`` saves a step."""
-        return self._save_step_lines(continued, lambda lines, at: lines.continuation_put_after(at - 1, continued), False)
+        return self._save_step_lines(continued, lambda lines, node, scenario, at: lines.continuation_put_after(at - 1, continued), False)
 
-    def _save_step_lines(self, step: StoryNode, write: Callable[[ScenarioNodeLines, int], bool], whole: bool) -> StoryMap:
-        """Write step's lines in its scenario's, as write writes them at step's place among the scenario's step lines,
+    def _save_step_lines(self, step: StoryNode, write: Callable[[ScenarioNodeLines, Node, StoryNode, int], bool], whole: bool) -> StoryMap:
+        """Write step's lines in its scenario's, as write writes them on the lines of the graph's node of its scenario at
+        step's place among the scenario's step lines,
         and have the graph read the step it is, or continues, again, whole or only what is chained onto it."""
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Scenario, Step
@@ -630,7 +608,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             self._refused_off_own_lines()
         at = _place_among(step, [each for first in scenario.steps for each in (first, *first.ands)])
         place = _place_among(top, scenario.steps)
-        return self._save_on_own_lines(LinesEdit(step, nodes, lambda lines, node: write(lines, at), lambda in_graph: (in_graph.step_read_again if whole and step is top else in_graph.continuations_read_again)(scenario.read_path, place, self._practice)))
+        return self._save_on_own_lines(LinesEdit(step, nodes, lambda lines, node: write(lines, node, scenario, at), lambda in_graph: (in_graph.step_read_again if whole and step is top else in_graph.continuations_read_again)(scenario.read_path, place, self._practice)))
 
     def _save_added_to_scenarios(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         """Save a scenario added to a story by putting in its heading after the story's scenario
