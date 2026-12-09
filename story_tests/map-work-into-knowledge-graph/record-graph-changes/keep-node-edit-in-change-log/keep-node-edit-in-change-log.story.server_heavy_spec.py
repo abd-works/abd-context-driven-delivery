@@ -77,6 +77,7 @@ _TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
+    "cdd_guidance.practices.ddd.model.building_blocks:DomainClass",
     "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
     "cdd_guidance.practices.ux.model.nodes:Screen",
 )
@@ -324,6 +325,13 @@ def _member_added() -> _Renamed:
 
 
 @functools.cache
+def _block_marked() -> _Renamed:
+    # The aggregate Order is renamed Purchase first, so the block is named under the aggregate's path as it is then.
+    _aggregate_renamed()
+    return _project().renamed("domain-class.set_stereotypes", file=DOMAIN_MODEL, read_path="ordering/purchase/order-line", stereotypes=["Entity"])
+
+
+@functools.cache
 def _screen_renamed() -> _Renamed:
     return _project().renamed("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
 
@@ -415,6 +423,13 @@ with description("a single node edit, made from a chat's node tool on a project 
 
         with it("writes the addition in the change log"):
             expect(_member_added().logged).to(equal(["new_member"]))
+
+    with context("a building block marked an entity"):
+        with it("answers within a second"):
+            expect(_block_marked().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+        with it("writes the edit in the change log"):
+            expect(_block_marked().logged).to(equal(["set_stereotypes"]))
 
 with description("a single node edit, made from the Story editor on a project the size of this repository's story map with markdown, drawio, whiteboard and code active") as self:
     with context("a story renamed"):

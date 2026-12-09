@@ -1102,25 +1102,30 @@ class _DescribedDomain:
     def _read_blocks(self, document: _DomainDocument, aggregate: Node, described: Aggregate) -> None:
         """A building block under aggregate for each class the document's section draws in it that is one, at the card
         that draws it: the block the code declares, else one added at the card, with its members."""
-        names = [oclass.name for oclass in described.classes]
-        start = aggregate.source.start_line
         for oclass in described.classes:
-            tactical = TacticalClass(oclass)
-            kind = tactical.inferred_kind(names)
-            if kind is None:
-                continue
-            document.cards.place(oclass)
-            location = Location(document.relative, oclass.line or start, oclass.end_line or start)
-            block = self._declared_block(aggregate, oclass)
-            if block is not None:
-                block.written_at(location)
-            else:
-                block = self._blocks.add(aggregate, self._blocks.block_of(tactical, kind), location)
-                block.set_fact(DESCRIBED_FACT, True)
-            self._read_members(document, block, oclass)
-            self._described.setdefault(document.relative, []).append((block, oclass))
-            if kind == "EntityRoot":
-                self._roots[self._keys.of(described)] = block
+            self.block_added(document, aggregate, described, oclass)
+
+    def block_added(self, document: _DomainDocument, aggregate: Node, described: Aggregate, oclass: OoadClass) -> None:
+        """The building block oclass, a class the document's section for described draws, is, under aggregate at the
+        card that draws it: the block the code declares, else one added at the card, with its members; nothing for a
+        class that is no building block."""
+        tactical = TacticalClass(oclass)
+        kind = tactical.inferred_kind([each.name for each in described.classes])
+        if kind is None:
+            return
+        document.cards.place(oclass)
+        start = aggregate.source.start_line
+        location = Location(document.relative, oclass.line or start, oclass.end_line or start)
+        block = self._declared_block(aggregate, oclass)
+        if block is not None:
+            block.written_at(location)
+        else:
+            block = self._blocks.add(aggregate, self._blocks.block_of(tactical, kind), location)
+            block.set_fact(DESCRIBED_FACT, True)
+        self._read_members(document, block, oclass)
+        self._described.setdefault(document.relative, []).append((block, oclass))
+        if kind == "EntityRoot":
+            self._roots[self._keys.of(described)] = block
 
     def _declared_block(self, aggregate: Node, card: OoadClass) -> Node | None:
         """The building block the code declares in aggregate that card, the document's card, describes: the one at the
@@ -1247,11 +1252,28 @@ class DomainModelAsRead:
         reading.graph.file_texts.write_held()
         self._document = _DomainDocument(relative, (reading.root / relative).read_text(encoding="utf-8"))
         self._domain = _DescribedDomain(reading, _ContextFolders(), _LinkedAggregates())
+        # The aggregate each class part_at found draws it, by the class.
+        self._holders: dict[int, Aggregate] = {}
 
-    def part_at(self, path: str, parent: str | None = None) -> Aggregate | None:
-        return next((each for each in self._document.map.every_aggregate if "/".join(heading_path(each)) == path), None)
+    def part_at(self, path: str, parent: str | None = None) -> Aggregate | OoadClass | None:
+        """The aggregate the document heads at path; else the class whose card the aggregate at path parent draws, its
+        name's kebab case ending path, as a read places a building block under its aggregate."""
+        aggregates = self._document.map.every_aggregate
+        found = next((each for each in aggregates if "/".join(heading_path(each)) == path), None)
+        holder = next((each for each in aggregates if parent is not None and "/".join(heading_path(each)) == parent), None)
+        if found is not None or holder is None:
+            return found
+        card = next((each for each in holder.classes if Name(each.name).kebab == path.rsplit("/", 1)[-1]), None)
+        if card is not None:
+            self._holders[id(card)] = holder
+        return card
 
-    def recorded(self, part: Aggregate, parent: Node) -> None:
+    def recorded(self, part: Aggregate | OoadClass, parent: Node) -> None:
+        """Record part under parent: an aggregate under its bounded context, a class as the building block it is under
+        its aggregate, as a read of the document records each."""
+        if id(part) in self._holders:
+            self._domain.block_added(self._document, parent, self._holders[id(part)], part)
+            return
         self._domain.aggregate_added(self._document, part, parent)
 
 

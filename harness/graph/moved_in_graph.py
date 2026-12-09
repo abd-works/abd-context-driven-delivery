@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
 from harness.graph.file_lines import long_path
+from harness.graph.model_node import schema_sync_paused
 from harness.graph.node_names import NodeNames
 from harness.graph.saved_graph import FactValue
 from harness.markdown.markdown import MarkdownText
@@ -91,6 +92,13 @@ class MovedInGraph:
         self._tree_placed_again()
         return True
 
+    def read_again(self, path: str, parent: str | None) -> bool:
+        """Make an edit of the node at path's own lines that changes what kind of node a read makes of them, such as a
+        class card marked a value object where it was an entity: the node and every node under it dropped as a removal
+        drops them (``removed``), and taken again under the node at path parent as an addition takes them, from the file
+        as it now reads (``added``); whether the graph took both."""
+        return self.removed(path) and self.added(path, parent)
+
     def added(self, path: str, parent: str | None) -> bool:
         """Make the addition of the node at path under the node at path parent (``_parent_node``), the practice's root
         when none, as its lines were put in (*NodeLines*), which moved every line the graph names in the file after them
@@ -106,11 +114,15 @@ class MovedInGraph:
         parent_node = self._parent_node(parts, made, parent) if made is not None else None
         if parent_node is None:
             return False
-        parts.recorded(made, parent_node)
+        # The practice's read records the part's edges itself, as a read of the working copy does, so no model object
+        # of the graph is synched with the schema's edges while it does.
+        with schema_sync_paused():
+            parts.recorded(made, parent_node)
         node = self._read_here(path)
         if node is None:
             return False
         self._place_among_held(node)
+        self._place_among_siblings(node, parent_node)
         self._count_children_of(parent_node)
         self._tree_placed_again()
         return True
@@ -202,6 +214,17 @@ class MovedInGraph:
         if below:
             self._nodes.edge_index.move_before(_FILE_HOLDS, node, min(below, key=lambda each: each.source.start_line))
         self._read_sections_of(self._file)
+
+    def _place_among_siblings(self, node: Node, parent: Node) -> None:
+        """Put node among parent's children it hangs with, by the edge that hangs it there, just before the first one
+        this file writes below it, as a read of the file orders them."""
+        index = self._nodes.edge_index
+        edge = index.direct_edge(node)
+        if edge is None or edge.parent is not parent:
+            return
+        below = [each.child for each in index.from_parent(edge.kind, parent) if each.child is not node and each.child.source is not None and each.child.source.file == self._file and each.child.source.start_line > node.source.start_line]
+        if below:
+            index.move_before(edge.kind, node, min(below, key=lambda each: each.source.start_line))
 
     def _tree_placed_again(self) -> None:
         """Have the practice's explorer tree placed again from its edges before it is next read (``rebuild_trees``),

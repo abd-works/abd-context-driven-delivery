@@ -10,17 +10,24 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from harness.graph.persistent_node import PersistentNode
+from dataclasses import replace
+
+from harness.agent_tools import agent_toolset
+from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
 from harness.markdown.markdown import heading_anchor
 
 from cdd_guidance.practices.clean_engineering.model import Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.clean_engineering.model import Property
 from cdd_guidance.practices.clean_engineering.model import marks_in
-from cdd_guidance.practices.ddd.model.stereotypes import TacticalClass, kind_named_by, plain_class_name
+from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import ClassHeading
+from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ddd.model.nodes import Aggregate
+    from harness.graph.graph import Node
+    from harness.graph.moved_in_graph import MovedInGraph
+    from harness.guidance.guidance import PracticeGuidance
 
 # The order a card writes the stereotypes it knows, before any other.
 _ORDER = ("Aggregate Root", "Entity", "Value Object", "Repository")
@@ -72,6 +79,7 @@ class InvariantObject(DomainNode, Property):
         self.stereotype = "invariant"
 
 
+@agent_toolset
 class DomainClass(DomainNode, OoadClass):
     """A class of the DDD model: a Clean Engineering class that is one of the domain's building blocks, made with its
     name, its order, and its intent. It holds its *TacticalClass*, the one reading of which building block its
@@ -91,6 +99,39 @@ class DomainClass(DomainNode, OoadClass):
         # Whether the document writes the ``----`` that opens a card's operations when the card has none, as a person
         # may; the template writes none under a value object's properties, and a drawing shows none.
         self.divides_no_operations = False
+
+    @classmethod
+    def loads_type(cls, node_type: str) -> bool:
+        """A DDD class's tools name the node of any building block, its type the kind its stereotypes make it."""
+        return node_type in BUILDING_BLOCK_KINDS
+
+    @classmethod
+    def from_graph_node(cls, node: "Node", practice: "PracticeGuidance", file: str = "") -> "DomainClass":
+        """The class standing on node, a building block of the knowledge graph written in file, by default the file it
+        was read from, whose card's heading its edits write."""
+        loaded = DomainClass(node.name, 1).standing_on(node)
+        loaded._loaded_from = file or node.source.file
+        return loaded
+
+    def heading_with(self, heading: str, facts: dict) -> str:
+        """heading, its card's heading line, with facts, its stereotypes or bases, written as a class card writes them
+        (*ClassHeading*), its marks, name and note as they were."""
+        marks = heading[: len(heading) - len(heading.lstrip("#"))]
+        read = ClassHeading.read(heading[len(marks):].strip())
+        return f"{marks} {replace(read, **facts).card_text()}"
+
+    def heading_taken(self, moved: "MovedInGraph", facts: dict) -> None:
+        """Have the knowledge graph read the building block again from its card, under its aggregate: its stereotypes
+        make it the kind of block it is, a root, an entity or a value object, which a fact given to the node it was
+        cannot change (``MovedInGraph.read_again``). A block the code declares is the kind the code makes it, which its
+        card's heading does not change, so it is given the facts as any node is."""
+        node = self._graph_node
+        if node.source.file != self.change_file:
+            super().heading_taken(moved, facts)
+            return
+        parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
+        if not moved.read_again(node.path, parent.path if parent is not None else None):
+            raise OwnLinesNotWritten(self, "edit_heading")
 
     @staticmethod
     def named(name: str, stereotypes: list[str]) -> "DomainClass":

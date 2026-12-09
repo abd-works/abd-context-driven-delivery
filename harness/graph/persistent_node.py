@@ -253,12 +253,18 @@ class PersistentNode(ModelNode):
         practice = graph.graph.practices.of(cls.practice_class)
         in_graph = practice.reading.in_graph
         read_from = Path(os.path.relpath(held, in_graph.source_root)).as_posix()
-        found = next((node for node in in_graph.nodes_at_path(read_path) if node.type == cls._semantic_type_name and _written_in(node, read_from)), None)
+        found = next((node for node in in_graph.nodes_at_path(read_path) if cls.loads_type(node.type) and _written_in(node, read_from)), None)
         if found is None:
             raise PersistentNodeNotFound(file, read_path, cls)
         if isinstance(found, cls) and found.source.file == read_from:
             return found
         return cls.from_graph_node(found, practice, read_from)
+
+    @classmethod
+    def loads_type(cls, node_type: str) -> bool:
+        """Whether a tool of this kind names a node of the knowledge graph of node_type: its own type, unless the kind
+        stands for several, such as a DDD class for every building block."""
+        return node_type == cls._semantic_type_name
 
     @classmethod
     def from_graph_node(cls, node: Node, practice: PracticeGuidance, file: str = "") -> PersistentNode:
@@ -363,10 +369,15 @@ class PersistentNode(ModelNode):
             lines = self._own_heading_lines("edit_heading")
             if not lines.heading_written(self.heading_with(lines.text[0], facts)):
                 raise OwnLinesNotWritten(self, "edit_heading")
-        moved = MovedInGraph(node.practice.reading.in_graph, node.source.file)
-        for fact, value in facts.items():
-            moved.fact_given(node, fact, value)
+        self.heading_taken(MovedInGraph(node.practice.reading.in_graph, node.source.file), facts)
         return self
+
+    def heading_taken(self, moved: MovedInGraph, facts: dict[str, Any]) -> None:
+        """Have the knowledge graph take facts just written on this node's heading: each given to its node as a read of
+        the heading gives it (``fact_given``); a kind whose read makes another kind of node of a heading with other
+        facts, such as a DDD class marked a value object, has its node read again (``MovedInGraph.read_again``)."""
+        for fact, value in facts.items():
+            moved.fact_given(self._graph_node, fact, value)
 
     def heading_with(self, heading: str, facts: dict[str, Any]) -> str:
         """heading, this node's heading line, as its format writes it with facts; a format's node class says how, and a
