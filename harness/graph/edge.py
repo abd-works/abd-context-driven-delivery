@@ -247,6 +247,10 @@ class EdgeIndex:
         """The edges of kind leaving parent, in the order they were recorded."""
         return list(self._from_parent.get(kind, {}).get(id(parent), []))
 
+    def leaving(self, parent: Node) -> list[Edge]:
+        """The edges of every kind leaving parent, each kind's in the order they were recorded."""
+        return [edge for by_parent in self._from_parent.values() for edge in by_parent.get(id(parent), [])]
+
     def direct_children(self, parent: Node) -> list[Node]:
         """The nodes the direct edges leaving parent hang under it, of every kind, in the order each kind was recorded."""
         return [

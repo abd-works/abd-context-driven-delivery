@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Iterable, List, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
-from harness.graph.persistent_node import OwnLinesNotWritten, persisted
+from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.annotations.name import Name
 from harness.graph.model_node import ModelChildren
@@ -40,6 +40,20 @@ MODULE_FUNCTION_HOLDER = "_module"
 class UnreadableSource(ValueError):
     """A source file its language cannot read, such as Python that does not parse. Reading it as an empty or partial
     model would drop its classes from every check without saying so."""
+
+
+class MemberNotOnClass(LookupError):
+    """A member edit named a property or operation the class's card or declaration does not hold; nothing is written."""
+
+    def __init__(self, oclass: "OoadClass", member: str) -> None:
+        super().__init__(f"{oclass.name} holds no property or operation named {member!r}")
+        self.oclass = oclass
+        self.member = member
+
+
+def _names(member: "Operation | Property", named: str) -> bool:
+    """Whether named names member: its own name, or the kebab case its path ends in."""
+    return member.name == named or Name(member.name).kebab == Name(named).kebab
 
 
 def path_parent(name: str) -> Optional[str]:
@@ -170,18 +184,77 @@ class OoadClass(OoadNode):
     @agent_tool
     @persisted
     def set_stereotypes(self, stereotypes: list[str]) -> OoadClass:
-        """Mark this class with stereotypes, such as Value Object, in place of the ones it has, on its card's heading in
-        its markdown file, its name, bases and note as they were, and answer it (``PersistentNode.headed``)."""
-        return self.headed({"stereotypes": list(stereotypes)})
+        """Mark this class with stereotypes, such as Value Object, in place of the ones it has: its card and its
+        declaration rendered again by each format's adapter, and answer it (``PersistentNode.rendered``)."""
+        return self.rendered("set_stereotypes", stereotypes=list(stereotypes))
 
     @mcp
     @agent_tool
     @persisted
     def set_bases(self, bases: list[str]) -> OoadClass:
-        """Give this class bases as the classes it extends, in place of the ones it has, written after ` : ` on its
-        card's heading in its markdown file, its name, stereotypes and note as they were, and answer it
-        (``PersistentNode.headed``)."""
-        return self.headed({"bases": list(bases)})
+        """Give this class bases as the classes it extends, in place of the ones it has: its card and its declaration
+        rendered again by each format's adapter, and answer it (``PersistentNode.rendered``)."""
+        return self.rendered("set_bases", bases=list(bases))
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_member(self, member: str) -> OoadClass:
+        """Take the property or operation named member, its own name or the kebab case its path ends in, off this
+        class: its card rendered again without it by the markdown format's adapter, and answer the class
+        (``PersistentNode.rendered``)."""
+        return self.rendered("remove_member", member=member)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def rename_member(self, member: str, name: str) -> OoadClass:
+        """Call the property or operation named member, its own name or the kebab case its path ends in, name: its
+        card rendered again with the member's new name by the markdown format's adapter, and answer the class
+        (``PersistentNode.rendered``)."""
+        return self.rendered("rename_member", member=member, name=name)
+
+    # The edits a class writes by rendering its card and its declaration through each format's adapter.
+    rendered_edits = ("set_stereotypes", "set_bases", "remove_member", "rename_member")
+
+    def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
+        """Make operation's edit on read, this class as a format's adapter read it from its card or its declaration:
+        its stereotypes or bases given, or one of its members taken off or renamed."""
+        if operation == "set_stereotypes":
+            read.stereotypes = list(arguments["stereotypes"])
+        elif operation == "set_bases":
+            read.bases = list(arguments["bases"])
+        elif operation in ("remove_member", "rename_member") and not any(_names(each, arguments["member"]) for each in [*read.properties, *read.operations]):
+            raise MemberNotOnClass(self, arguments["member"])
+        elif operation == "remove_member":
+            read.properties = [each for each in read.properties if not _names(each, arguments["member"])]
+            read.operations = [each for each in read.operations if not _names(each, arguments["member"])]
+        elif operation == "rename_member":
+            for each in [*read.properties, *read.operations]:
+                if _names(each, arguments["member"]):
+                    each.name = arguments["name"]
+        else:
+            super().span_edited(read, operation, arguments)
+
+    def span_taken(self, moved: Any, operation: str, arguments: dict) -> None:
+        """Have the knowledge graph take operation's edit: a member taken off or renamed on a class read from the card
+        just rendered is read again with the class from the card (``MovedInGraph.read_again``), as a read of the file
+        holds it; a class code declares keeps the members its code declares until the code format writes the edit.
+        Any other edit gives its node the fact a read of the span gives it."""
+        node = self._graph_node
+        if operation not in ("remove_member", "rename_member"):
+            super().span_taken(moved, operation, arguments)
+            return
+        if node.source.file == self.change_file:
+            self.read_again_from_span(moved)
+
+    def read_again_from_span(self, moved: Any) -> None:
+        """Have the knowledge graph read this class again from the span just rendered, under its parent, as a read of
+        the file now holds it (``MovedInGraph.read_again``); refused when the file reads no class at its path."""
+        node = self._graph_node
+        parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
+        if not moved.read_again(node.path, parent.path if parent is not None and parent is not node.practice.reading.in_graph.root else None):
+            raise OwnLinesNotWritten(self, "read_again")
 
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.
     property_type: type = Property

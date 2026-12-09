@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Callable
 
 from harness.graph.file_texts import FileTexts
 from harness.graph.named_lines import in_shapes_renamed
+from harness.graph.rendered_over import RenderedOver
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.markdown import MarkdownText
 
@@ -72,14 +73,6 @@ class NodeLines:
         self._first_written_over(named.sub(lambda _found: new, heading, count=1))
         return True
 
-    def heading_written(self, line: str) -> bool:
-        """Write line in place of its first line, a markdown heading, every other line as it was; whether its first
-        line is a heading, and so was written."""
-        if not self.text[0].startswith("#"):
-            return False
-        self._first_written_over(line)
-        return True
-
     def _first_written_over(self, line: str) -> None:
         start, _ = self._span
         self._replace(start, start, [line])
@@ -88,6 +81,19 @@ class NodeLines:
         """Write lines in place of its own, every line after them moved by as many as lines adds or takes out."""
         start, end = self._span
         self._replace(start, end, lines)
+
+    def rendered_over(self, before: list[str], after: list[str]) -> bool:
+        """Write after, its node as its format's adapter renders it once edited, over its own lines, which the adapter
+        rendered as before: only the lines the edit changed in the render are written, each over the line of the file
+        that writes it, so every line a person wrote that the edit did not change stays as they wrote it; whether each
+        changed line was found in the file, and so was written."""
+        held = self.text
+        patched = RenderedOver(before, held).patched(after)
+        if patched is None:
+            return False
+        if patched != held:
+            self.write_over(patched)
+        return True
 
     def take_out(self) -> None:
         """Take its lines out of the file, every line after them moved up."""

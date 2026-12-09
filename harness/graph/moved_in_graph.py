@@ -14,6 +14,7 @@ from harness.graph.saved_graph import FactValue
 from harness.markdown.markdown import MarkdownText
 
 if TYPE_CHECKING:
+    from harness.graph.edge import Edge
     from harness.graph.graph import Node, PracticeNodes
 
 # The edge a file's File node holds each node read from it by.
@@ -21,6 +22,12 @@ _FILE_HOLDS = "holds"
 # The fact a markdown file's File node keeps the lines of each of its headings in.
 _SECTIONS_FACT = "sections"
 _CHILD_COUNT_FACT = "child_count"
+
+
+def _written_within(part: Node, node: Node) -> bool:
+    """Whether part is written within node's own lines of the same file."""
+    held, within = part.source, node.source
+    return held is not None and within is not None and held.file == within.file and bool(held.start_line) and (within.start_line or 0) <= held.start_line <= (within.end_line or within.start_line or 0)
 
 
 class PartsAsRead(Protocol):
@@ -257,15 +264,27 @@ class MovedInGraph:
 
     def _read_here_under(self, node: Node) -> list[Node]:
         """node and every node under it that the graph read from this file, under the kinds of edge its practice holds
-        its parts by (``under_kinds``), else under every direct edge."""
+        its parts by (``under_kinds``), else under every direct edge and every edge to a part no direct edge places,
+        such as a class's property its group holds or an operation's parameter (``_parts_of``)."""
         found, pending = [], [node]
         index = self._nodes.edge_index
         while pending:
             each = pending.pop()
             found.append(each)
-            edges = [edge for kind in self.under_kinds for edge in index.from_parent(kind, each)] if self.under_kinds else [edge for edge in (index.direct_edge(child) for child in index.direct_children(each)) if edge is not None]
-            pending.extend(edge.child for edge in edges if edge.display == "direct" and edge.child.source is not None and edge.child.source.file == self._file and self._held_only_by(edge.child, edge.kind, each))
+            if self.under_kinds:
+                edges = [edge for kind in self.under_kinds for edge in index.from_parent(kind, each) if edge.display == "direct"]
+            else:
+                edges = self._parts_of(each)
+            pending.extend(edge.child for edge in edges if edge.child.source is not None and edge.child.source.file == self._file and self._held_only_by(edge.child, edge.kind, each))
         return found
+
+    def _parts_of(self, node: Node) -> list[Edge]:
+        """The edges node holds its parts by: each direct edge it hangs a child under, and each edge to a child no
+        direct edge places that is written within node's own lines, such as a class's property its group holds or an
+        operation's parameter."""
+        index = self._nodes.edge_index
+        direct = [edge for edge in (index.direct_edge(child) for child in index.direct_children(node)) if edge is not None]
+        return direct + [edge for edge in index.leaving(node) if edge.display != "direct" and index.direct_parent(edge.child) is None and _written_within(edge.child, node)]
 
     def _held_only_by(self, child: Node, kind: str, parent: Node) -> bool:
         """Whether parent is the only node holding child by kind, as an example two scenarios share is not; a kind of

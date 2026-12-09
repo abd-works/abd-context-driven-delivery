@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
 
@@ -45,6 +45,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     OoadClass,
 )
 from harness.annotations.name import Name
+from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import REPOSITORY_IN_ROOT, ClassCard
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
@@ -54,6 +55,8 @@ from harness.markdown.markdown import heading_anchor
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
+    from harness.graph.file_texts import FileTexts
+    from harness.graph.location import Location
     from harness.graph.node_lines import NodeLines
     from harness.guidance.link_target import LinkTarget
 
@@ -63,6 +66,8 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 # writes it, or plain and followed by its stereotypes (`#### Cart <<Aggregate Root>>`), as the DDD model template that
 # extends it writes it.
 _CARD_HEADING = re.compile(r"^(#{2,6})\s+(?:\*\*[^*]+\*\*|[A-Za-z_]\w*\s*<<)")
+# A heading a class may be written under, in a card document or a plain model document: `## ChangeLog`.
+_CLASS_HEADING = re.compile(r"^#{2,6}\s+\S")
 _FENCE = re.compile(r"^\s*(```|~~~)")
 # A call code writes on a class in its words, `Ledger.record` or `Ledger.record(entry)`: the class, then the rest.
 _CALL_ON_CLASS = re.compile(r"^(?P<owner>[A-Za-z_]\w*)\.(?P<rest>[A-Za-z_].*)$")
@@ -135,6 +140,8 @@ class MarkdownOoadClass(OoadClass):
         self._writes_constructor = True
         # Whether its card is a `**Name** «Repository»` block inside its root's card rather than under its own heading.
         self._in_root = False
+        # The level of the heading its card was read under, which a card rendered again keeps.
+        self.card_level = 2
 
     def render(self, known_names: Optional[List[str]] = None) -> str:
         lines: List[str] = [f"## {self.heading(known_names or []).text()}", ""]
@@ -168,12 +175,26 @@ class MarkdownOoadClass(OoadClass):
         notation puts a member (*ClassCard* ``member_put``)."""
         return ClassCard(card).member_put(declaration)
 
-    def heading_with(self, heading: str, facts: dict) -> str:
-        """heading, its card's heading line, with facts, its stereotypes or bases, written as a card writes them
-        (*ClassHeading*): its marks, name, bold and note as they were."""
-        marks = heading[: len(heading) - len(heading.lstrip("#"))]
-        read = ClassHeading.read(heading[len(marks):].strip())
-        return f"{marks} {replace(read, **facts).card_text()}"
+    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> Optional[HeadingNodeLines]:
+        """Its card in the markdown file: its heading and the lines under it up to the next heading, at place, else
+        where it is read from; none for a class written in a block inside its root's card."""
+        return None if self._in_root else HeadingNodeLines(self._graph_node, texts, place)
+
+    def span_read(self, lines: List[str], adapter: type) -> Optional["MarkdownOoadClass"]:
+        """The class its card, lines, writes, read as the markdown format reads a class under its heading
+        (``read_card``), keeping the heading as it is written, in bold or plain; none when its first line is no
+        heading."""
+        if not _CLASS_HEADING.match(lines[0]):
+            return None
+        heading = ClassHeading.read(lines[0].lstrip("#"))
+        read = type(self).read_card(heading, "\n".join(lines[1:]), 1)
+        read._card_heading = heading
+        read.card_level = len(lines[0]) - len(lines[0].lstrip("#"))
+        return read
+
+    def span_render(self, read: "MarkdownOoadClass") -> List[str]:
+        """read's card as the markdown format writes it from the model (``card_rendered``), at the level it was read."""
+        return read.card_rendered(read.card_level).splitlines()
 
     def heading(self, known_names: List[str]) -> ClassHeading:
         """The class's heading: its stereotypes, then the bases its declaration names."""
@@ -204,6 +225,11 @@ class MarkdownOoadClass(OoadClass):
         inside its root's card when it was read as one, else under its heading."""
         if self._card is not None and self.render() == self._card_model:
             return self._card
+        return self.card_rendered(level)
+
+    def card_rendered(self, level: int) -> str:
+        """The card written from the model, whatever card it was read from: a block inside its root's card when it was
+        read as one, else under its heading at level."""
         body = self.render().split("\n", 1)[1]
         if self._in_root:
             return f"**{self.name}** «Repository»\n{body}\n"

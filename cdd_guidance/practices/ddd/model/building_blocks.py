@@ -10,22 +10,22 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dataclasses import replace
-
 from harness.agent_tools import agent_toolset
-from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
+from harness.graph.heading_node_lines import HeadingNodeLines
+from harness.graph.persistent_node import PersistentNode
 from harness.markdown.markdown import heading_anchor
 
-from cdd_guidance.practices.clean_engineering.model import Module, OoadClass
+from cdd_guidance.practices.clean_engineering.model import CleanEngineeringModel, Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.clean_engineering.model import Property
 from cdd_guidance.practices.clean_engineering.model import marks_in
-from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import ClassHeading
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ddd.model.nodes import Aggregate
+    from harness.graph.file_texts import FileTexts
     from harness.graph.graph import Node
+    from harness.graph.location import Location
     from harness.graph.moved_in_graph import MovedInGraph
     from harness.guidance.guidance import PracticeGuidance
 
@@ -113,25 +113,40 @@ class DomainClass(DomainNode, OoadClass):
         loaded._loaded_from = file or node.source.file
         return loaded
 
-    def heading_with(self, heading: str, facts: dict) -> str:
-        """heading, its card's heading line, with facts, its stereotypes or bases, written as a class card writes them
-        (*ClassHeading*), its marks, name and note as they were."""
-        marks = heading[: len(heading) - len(heading.lstrip("#"))]
-        read = ClassHeading.read(heading[len(marks):].strip())
-        return f"{marks} {replace(read, **facts).card_text()}"
+    @classmethod
+    def kind_written_by(cls, adapter: type) -> type:
+        """The class a format writes a building block as: the card itself in the DDD documents and drawings, which
+        write each block as its card; the class a code format's model declares in code."""
+        return super().kind_written_by(adapter) if issubclass(adapter, CleanEngineeringModel) else cls
 
-    def heading_taken(self, moved: "MovedInGraph", facts: dict) -> None:
+    def span_lines(self, texts: "FileTexts", place: "Location | None") -> "HeadingNodeLines | None":
+        """Its `####` card in the DDD document: its heading and the lines under it up to the next heading, at place,
+        else where it is read from; none for a repository written inside its root's card."""
+        return None if self.written_in_root else HeadingNodeLines(self._graph_node, texts, place)
+
+    def span_read(self, lines: list[str], adapter: type) -> "DomainClass | None":
+        """The block its card, lines, writes, read as the DDD document reads each card under an aggregate
+        (``cards_of``); none when its first line is no card's heading."""
+        # The DDD document's cards are read and written by its markdown adapter, which builds on these blocks.
+        from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, cards_of
+
+        return cards_of(lines)[0] if lines[0].startswith(CARD) else None
+
+    def span_render(self, read: "DomainClass") -> list[str]:
+        """read's card as the DDD document writes it (*CardSection*)."""
+        from cdd_guidance.practices.ddd.model.markdown.class_cards import CardSection
+
+        return CardSection(read).lines()
+
+    def span_taken(self, moved: "MovedInGraph", operation: str, arguments: dict) -> None:
         """Have the knowledge graph read the building block again from its card, under its aggregate: its stereotypes
         make it the kind of block it is, a root, an entity or a value object, which a fact given to the node it was
-        cannot change (``MovedInGraph.read_again``). A block the code declares is the kind the code makes it, which its
-        card's heading does not change, so it is given the facts as any node is."""
-        node = self._graph_node
-        if node.source.file != self.change_file:
-            super().heading_taken(moved, facts)
+        cannot change (``read_again_from_span``). A block the code declares is the kind the code makes it, which its
+        card does not change, so it is given the facts as any node is."""
+        if self._graph_node.source.file != self.change_file:
+            super().span_taken(moved, operation, arguments)
             return
-        parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
-        if not moved.read_again(node.path, parent.path if parent is not None else None):
-            raise OwnLinesNotWritten(self, "edit_heading")
+        self.read_again_from_span(moved)
 
     @staticmethod
     def named(name: str, stereotypes: list[str]) -> "DomainClass":

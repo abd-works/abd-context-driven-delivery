@@ -19,7 +19,7 @@ from harness.agent_tools.agent_tools import tool_subject
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
-from harness.graph.file_texts import FileChangedOutside
+from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.model_node import ModelNode
 from harness.graph.drawn_again import DrawnAgain
 from harness.graph.drawn_board import DrawnBoard
@@ -41,6 +41,7 @@ from harness.mcp.mcp_annotations import mcp
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
     from harness.graph.graph import Graph, Node
+    from harness.graph.location import Location
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
 Answer = TypeVar("Answer")
@@ -102,8 +103,6 @@ _NOT_DRAWN = ("move_before", "edit_description")
 # The edits a code file writes no line of: code keeps no order of a model's nodes and writes no description, and a
 # removal of a node code declares is code's own to write, which it cannot yet.
 _NO_CODE_LINE = ("move_before", "edit_description", "remove")
-# The edits that write facts of a node on its heading, such as a class's stereotypes or bases, by the fact each sets.
-HEADING_FACTS = {"set_stereotypes": "stereotypes", "set_bases": "bases"}
 
 
 class PersistentNodeNotFound(LookupError):
@@ -358,33 +357,71 @@ class PersistentNode(ModelNode):
         """Whether the file its tools named it by writes edit on its own lines as the edit is made: a code file writes
         no line of a move, a description, a removal or a fact on a heading, and is written as any other format is after
         the graph takes the edit."""
-        return not (Format(self.lines_format).is_code and (edit in _NO_CODE_LINE or edit in HEADING_FACTS))
+        return not (Format(self.lines_format).is_code and (edit in _NO_CODE_LINE or edit in self.rendered_edits))
 
-    def headed(self, facts: dict[str, Any]) -> PersistentNode:
-        """Write facts, such as a class's stereotypes or its bases, on this node's heading as its format writes them
-        (``heading_with``), its name and every other line as they were (*NodeLines* ``heading_written``), and give the
-        knowledge graph's node each fact as a read of the heading gives it (*MovedInGraph* ``fact_given``); answer the
-        node. A node its tools named by a code file writes no line there: code is written as a format of its own. A
-        practice's node class declares a tool for each fact, such as ``ooad-class.set_stereotypes``."""
+    # The edits this kind of node writes by rendering itself through its format's adapter over its own span in each
+    # format (``rendered``), such as a class's stereotypes or a member taken off its card; none for a kind that writes
+    # none so.
+    rendered_edits: tuple[str, ...] = ()
+
+    def rendered(self, operation: str, **arguments: Any) -> PersistentNode:
+        """Make operation's edit, with arguments, by rendering this node through the adapter of its own file's format
+        over its own span there, the one node a whole render of the file would write (``_span_rendered``), and have the
+        knowledge graph take it (``span_taken``); answer the node. A node its tools named by a code file is written
+        there as any other format is, once the graph has taken the edit. A practice's node class declares a tool for
+        each such edit, such as ``ooad-class.set_stereotypes``, and says what it changes (``span_edited``)."""
         node = self._graph_node
-        if self._writes_own_lines(next(edit for edit, fact in HEADING_FACTS.items() if fact in facts)):
-            lines = self._own_heading_lines("edit_heading")
-            if not lines.heading_written(self.heading_with(lines.text[0], facts)):
-                raise OwnLinesNotWritten(self, "edit_heading")
-        self.heading_taken(MovedInGraph(node.practice.reading.in_graph, node.source.file), facts)
+        if self._writes_own_lines(operation) and not self._span_rendered(self.lines_format, self._own_place, operation, arguments):
+            raise OwnLinesNotWritten(self, operation)
+        self.span_taken(MovedInGraph(node.practice.reading.in_graph, node.source.file), operation, arguments)
         return self
 
-    def heading_taken(self, moved: MovedInGraph, facts: dict[str, Any]) -> None:
-        """Have the knowledge graph take facts just written on this node's heading: each given to its node as a read of
-        the heading gives it (``fact_given``); a kind whose read makes another kind of node of a heading with other
-        facts, such as a DDD class marked a value object, has its node read again (``MovedInGraph.read_again``)."""
-        for fact, value in facts.items():
+    def _span_rendered(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any]) -> bool:
+        """Write operation's edit in format: this node's own span in format's file, its place there or the lines it is
+        read from (``span_lines``), read by format's adapter into the one node it writes there (``span_read``), rendered
+        by the adapter (``span_render``) before and after the edit is made on that node (``span_edited``), and only the
+        lines the edit changed written over the span (*NodeLines* ``rendered_over``), every other line of the file as it
+        was; whether format's kind of node has a span there that writes each line the edit changed."""
+        written = self._written_by(format)
+        lines = written.span_lines(self.persisted_on.file_texts, place)
+        read = written.span_read(lines.text, self._graph_node.practice.formats.adapter_class(format)) if lines is not None else None
+        if read is None:
+            return False
+        before = written.span_render(read)
+        self.span_edited(read, operation, arguments)
+        return lines.rendered_over(before, written.span_render(read))
+
+    def span_lines(self, texts: FileTexts, place: Location | None) -> NodeLines | None:
+        """This node's own span in its format's file, at place, else the lines it is read from, as this format's kind
+        of node spans it; none for a kind no format renders one node of."""
+        return None
+
+    def span_read(self, lines: list[str], adapter: Any) -> PersistentNode | None:
+        """The one node of this kind adapter, the class of its format's adapter, reads from lines, this node's span;
+        none when the lines write none."""
+        return None
+
+    def span_render(self, read: PersistentNode) -> list[str]:
+        """read, the node span_read read, rendered by its format's adapter as a whole render of the file writes it."""
+        raise OwnLinesNotWritten(self, "render")
+
+    def span_edited(self, read: PersistentNode, operation: str, arguments: dict[str, Any]) -> None:
+        """Make operation's edit, with arguments, on read, this node as a format's adapter read it from its span; a
+        practice's node class says what each edit it renders changes (``rendered_edits``)."""
+        raise OwnLinesNotWritten(self, operation)
+
+    def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
+        """Have the knowledge graph take operation's edit, just rendered: each argument given to its node as the fact a
+        read of the span gives it (``fact_given``). A kind whose edit changes more than a fact, such as a member taken
+        off a class, or what kind of node a read makes of its span, says how."""
+        for fact, value in arguments.items():
             moved.fact_given(self._graph_node, fact, value)
 
-    def heading_with(self, heading: str, facts: dict[str, Any]) -> str:
-        """heading, this node's heading line, as its format writes it with facts; a format's node class says how, and a
-        node no format's class writes facts on refuses the edit (*OwnLinesNotWritten*)."""
-        raise OwnLinesNotWritten(self, "edit_heading")
+    @property
+    def _own_place(self) -> Location | None:
+        """Its place in the file its tools named it by, when that is not the file it was read from."""
+        node = self._graph_node
+        return None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
 
     def described(self, description: str) -> PersistentNode:
         """Write description as the paragraphs just under this node's heading, every other line as it was
@@ -479,15 +516,14 @@ class PersistentNode(ModelNode):
             return self._removal_written_in(format, change)
         if Format(format).is_code and (change.operation in _NO_CODE_LINE or change.operation.startswith("new_")):
             return True
-        if Format(format).is_code and change.operation in HEADING_FACTS:
-            # A fact on the heading of a node no code declares has nothing to write in code.
-            return not self.code_files_in(format)
-        if format == "markdown" and (change.operation in ("move_before", "edit_description", "remove") or change.operation in HEADING_FACTS):
-            return self._card_written(change)
         if format in DRAWN_FORMATS and change.operation in _NOT_DRAWN:
             return True
-        if format in DRAWN_FORMATS and (change.operation.startswith("new_") or change.operation in HEADING_FACTS):
+        if format in DRAWN_FORMATS and (change.operation.startswith("new_") or change.operation in self.rendered_edits):
             return self._drawn_again(format)
+        if change.operation in self.rendered_edits:
+            return self._rendered_in(format, change)
+        if format == "markdown" and change.operation in ("move_before", "edit_description", "remove"):
+            return self._card_written(change)
         if change.operation != "rename":
             return False
         if format in DRAWN_FORMATS:
@@ -544,6 +580,19 @@ class PersistentNode(ModelNode):
         practice = self._graph_node.practice
         return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).drawn_from_graph(practice.formats, self.persisted_on, [node.written_file])
 
+    def _rendered_in(self, format: str, change: NodeChange) -> bool:
+        """Write change, an edit this kind renders, in format, a format the node is written in besides its own file's,
+        by rendering the node through format's adapter over its span at its place there (``_span_rendered``); a node
+        with no place in format has nothing to write there (``_nothing_to_write_in``), a node no code declares nothing
+        in code. The file its tools named it by is written at its own place there, a code file that is written once the
+        graph has taken the edit (``_writes_own_lines``)."""
+        if format == self.lines_format:
+            return self._span_rendered(format, self._own_place, change.operation, self._arguments_of(change))
+        place = next((at for at in self._graph_node.places.values() if Path(at.file).suffix == Format(format).extension and at.file != self.change_file), None)
+        if place is None:
+            return Format(format).is_code or self._nothing_to_write_in(format)
+        return self._span_rendered(format, place, change.operation, self._arguments_of(change))
+
     def _card_written(self, change: NodeChange) -> bool:
         """Write change, a move, a description or a removal, at the node's heading in the markdown file it is written in besides
         the file its tools named, such as the card of a class code declares, found by its path there, as its own
@@ -560,9 +609,6 @@ class PersistentNode(ModelNode):
         if change.operation == "remove":
             lines.taken_out_with_under()
             return True
-        if change.operation in HEADING_FACTS:
-            fact = HEADING_FACTS[change.operation]
-            return lines.heading_written(self._written_by("markdown").heading_with(lines.text[0], {fact: json.loads(change.arguments[fact])}))
         before = next((each for each in node.practice.reading.in_graph.nodes_at_path(change.arguments["other"]) if _written_in(each, place.file)), None)
         return before is not None and lines.moved_before(before)
 
@@ -720,9 +766,11 @@ class PersistentNode(ModelNode):
         return next((drawing for drawing in [*placed, file.with_suffix(Format(format).extension)] if drawing is not None and drawing.is_file()), None)
 
     def _written_by(self, format: str) -> PersistentNode:
-        """This node, called as it is now, as format's own node class writes it, standing on the same graph node."""
+        """This node, called as it is now, as format's own node class writes it, standing on the same graph node: itself
+        when its own class writes format."""
         node = self._graph_node
-        return type(self).kind_written_by(node.practice.formats.adapter_class(format)).named(self.name).standing_on(node)
+        kind = type(self).kind_written_by(node.practice.formats.adapter_class(format))
+        return self if isinstance(self, kind) else kind.named(self.name).standing_on(node)
 
     def change(self, operation: str, arguments: dict[str, str]) -> NodeChange:
         """The change operation makes on this node with arguments, made by whoever the call answering it serves."""
@@ -838,9 +886,13 @@ class PersistentNode(ModelNode):
     def _made_by(self, change: NodeChange) -> Callable[[], Any]:
         """Making change's edit on this node, as the log keeps it, without persisting it."""
         edit = inspect.unwrap(getattr(type(self), change.operation))
-        hints = typing.get_type_hints(edit)
-        arguments = {name: self._argument(hints.get(name, str), value) for name, value in change.arguments.items()}
+        arguments = self._arguments_of(change)
         return lambda: edit(self, **arguments)
+
+    def _arguments_of(self, change: NodeChange) -> dict[str, Any]:
+        """The arguments change's edit was made with, as the log keeps them, each made again as the edit takes it."""
+        hints = typing.get_type_hints(inspect.unwrap(getattr(type(self), change.operation)))
+        return {name: self._argument(hints.get(name, str), value) for name, value in change.arguments.items()}
 
     def _made_in_own_format(self, logged: NodeChange, made: Callable[[], Answer], replaying: bool, hand_edit_read: bool = False) -> Answer:
         log, format = self.persisted_on.changes, self.lines_format
