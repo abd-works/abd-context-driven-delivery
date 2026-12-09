@@ -5,7 +5,9 @@ answered or later through ``graph.synch`` once a failed write is fixed, cannot f
 or declared. The removal's change keeps that instead (``NodeChange.written_at``), read while the node was still on the
 graph: for a drawing, the drawing beside the node's file and the cells and board elements that drew it and every node
 under it (*DrawnTakenOut*); for code, the files that declare it. Each format writes the removal from there alone, so
-the formats stay independent of each other and of the graph."""
+the formats stay independent of each other and of the graph. For a file that writes the node's own lines besides
+the one its tools named, such as the card a model document gives a class code declares, the change keeps the file, and
+the graph finds the node there again by its path (``Graph._card_taken_out``)."""
 
 from __future__ import annotations
 
@@ -34,8 +36,8 @@ class RemovalWritten:
     def written_in(self, format: str) -> bool:
         """Write the removal in format; whether it could. A drawing takes off the cells or elements that drew the node,
         every other line as it was, and passes when nothing beside the node's file drew it. Code passes a node no code
-        declared, and cannot yet take out one it did. A format the change keeps no place of, such as the card a model
-        document gave a class, cannot be written once the node is gone."""
+        declared, and cannot yet take out one it did. Any other format, such as the card a model document gave a class,
+        is written by the graph, which finds the node in the file the change keeps by its path (``card_of``)."""
         place = self._change.written_at.get(format)
         if Format(format).is_code:
             return not place
@@ -50,12 +52,20 @@ class RemovalWritten:
             self._texts.write(drawing, left.splitlines(keepends=True))
         return True
 
+    def card_of(self, format: str) -> str:
+        """The file that wrote the node's own lines in format besides the file its tools named, as the change keeps it,
+        from the project's root; empty when it keeps none."""
+        place = self._change.written_at.get(format)
+        return place.get("card", "") if isinstance(place, dict) else ""
+
     @classmethod
-    def kept_for(cls, drawings: dict[str, tuple[Path, DrawnTakenOut]], code: dict[str, list[Path]], root: Path) -> dict:
+    def kept_for(cls, drawings: dict[str, tuple[Path, DrawnTakenOut]], code: dict[str, list[Path]], root: Path, cards: dict[str, Path]) -> dict:
         """What a removal's change keeps (``NodeChange.written_at``): each drawing by its format, with what the removal
-        takes off it, and each code format's files that declare the node, each path from root."""
+        takes off it, each code format's files that declare the node, and each other format's file that writes its own
+        lines (cards), each path from root."""
         kept: dict = {format: {"drawing": _relative(drawing, root), **taken_out.said()} for format, (drawing, taken_out) in drawings.items()}
         kept.update({format: [_relative(file, root) for file in files] for format, files in code.items() if files})
+        kept.update({format: {"card": _relative(file, root)} for format, file in cards.items()})
         return kept
 
 

@@ -512,7 +512,11 @@ with story("Write Node Edit To Markdown"):
     with scenario("A removal the markdown missed is taken off its card by a later synch, the node already off the graph"):
         with given("the markdown format is switched off for the Clean Engineering practice's model"):
             self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
-            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "markdown", "is_chosen": False})
+            # The modules fidelity has markdown on too, and writes the class's card as the model does, so both are off:
+            # modules keeps drawio, since a fidelity keeps one format at least.
+            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "modules", "format": "drawio", "is_chosen": True})
+            for fidelity in ("model", "modules"):
+                self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": fidelity, "format": "markdown", "is_chosen": False})
         with and_("the Agent removed the class NodeChange its code declares, naming it by harness/graph/change_log.py, while harness/graph/.context/change-log-persistence-model.md still holds its card"):
             # Agent -> ooad-class.remove -> PersistentNode.persist -> PersistentNode._with_places_kept (the card's file,
             #   kept with the change while the node is on the graph) -> PersistentNode.removed -> ChangeLog.append

@@ -351,7 +351,11 @@ class PersistentNode(ModelNode):
             return change
         drawings = {format: (found[0], DrawnTakenOut.of(found[1], self.change_path, self.name)) for format in DRAWN_FORMATS if (found := self._drawn_in(format)) is not None}
         code = {format: self.code_files_in(format) for format in Format.CODE}
-        return replace(change, written_at=RemovalWritten.kept_for(drawings, code, self._source_root))
+        root = self._source_root
+        # Each other file that writes the node's own lines, such as the card a model document gives a class code
+        # declares, by its format.
+        cards = {format: root / at.file for format, at in self._graph_node.places.items() if format not in DRAWN_FORMATS and not Format(format).is_code and at.file != self.change_file}
+        return replace(change, written_at=RemovalWritten.kept_for(drawings, code, root, cards))
 
     def _writes_own_lines(self, edit: str) -> bool:
         """Whether the file its tools named it by writes edit on its own lines as the edit is made: a code file writes
