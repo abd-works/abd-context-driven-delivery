@@ -43,8 +43,6 @@ if TYPE_CHECKING:
 _EPIC_OR_STORY_HEADING = re.compile(r"^#{1,6}\s+(?:\((?:E|S)\)|(?:sub-)?epic:|story:)", re.IGNORECASE | re.MULTILINE)
 # The kinds of node (``semantic_type``) such a heading writes.
 _HEADED_KINDS = ("Epic", "Story")
-# The suffix of a markdown file.
-MARKDOWN_SUFFIX = ".md"
 # The characters a line of a file may end with.
 _LINE_ENDINGS = "\r\n"
 # The drawn format a board in Claude is saved in.
@@ -151,20 +149,13 @@ class OpenedStoryMap(OpenedModel):
         delivers it, and having the graph call those nodes by it (*MovedInGraph* ``renamed``). Answer the map as it then
         holds it. The folder of story files its old path names moves once every format wrote the rename
         (``folders_moved``). Refused when the graph holds no node of its path in markdown, or an increment retires it."""
-        nodes = self._nodes_in_markdown(part)
+        nodes = self._nodes_on_own_lines(part)
         if not nodes or any(part in increment.retires for increment in self._model.increments):
             self._refused_off_own_lines()
         old = nodes[0].name
         delivered = any(part in increment.stories for increment in self._model.increments)
-        headings = [(node, place) for node in nodes for place in self._practice.reading.headings_of(node) if place.file.endswith(MARKDOWN_SUFFIX)]
+        headings = [(node, place) for node in nodes for place in self._practice.reading.headings_of(node) if self._holds_own_lines(place.file)]
         return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: lines.renamed(node.name, part.name), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None, headings))
-
-    def _nodes_in_markdown(self, part: StoryNode) -> list[Node]:
-        """The knowledge graph's nodes at part's path read from a markdown file, such as the story map and a story's
-        scenarios file; the formats written beside them write it there themselves."""
-        if self.refusal or not part.read_path:
-            return []
-        return [node for node in self._graph_nodes(part) if node.source is not None and node.source.file.endswith(MARKDOWN_SUFFIX)]
 
     def save_actor_changed(self, story: StoryNode) -> StoryMap:
         """Save the actor change of story, made on the map last shown, by writing its heading on the story map pointing
@@ -175,7 +166,7 @@ class OpenedStoryMap(OpenedModel):
         from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
 
         root = Path(self._practice.reading.in_graph.source_root)
-        nodes = [node for node in self._nodes_in_markdown(story) if is_story_map_file(root / node.source.file)]
+        nodes = [node for node in self._nodes_on_own_lines(story) if is_story_map_file(root / node.source.file)]
         if not nodes:
             self._refused_off_own_lines()
         with self._taking_turns:
@@ -246,7 +237,7 @@ class OpenedStoryMap(OpenedModel):
         holding = self._map_holding(part) if not on_map and not isinstance(part, Scenario) else None
         if holding is not None:
             return self._described_on(holding, part)
-        nodes = [node for node in self._nodes_in_markdown(part) if node.source.file == self._file_in_graph] if on_map else self._nodes_read_here(part)
+        nodes = self._nodes_read_here(part)
         if not nodes:
             self._refused_off_own_lines()
         texts = self._session.graph.file_texts

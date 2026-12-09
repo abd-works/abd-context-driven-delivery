@@ -54,6 +54,8 @@ class OpenedModel(ABC):
     # The edit of the knowledge graph's nodes a save makes once their lines are written; a practice whose reading
     # records more than its parts under each other names its own.
     moved_in_graph: type[MovedInGraph] = MovedInGraph
+    # The format of the files an edit writes on a node's own lines; the formats beside them write the node themselves.
+    lines_format = Format("markdown")
 
     def __init__(self, path: Path, session: Any, practice: PracticeGuidance) -> None:
         self._path = Path(path).resolve()
@@ -182,10 +184,23 @@ class OpenedModel(ABC):
         return path.relative_to(Path(self._practice.reading.in_graph.source_root).resolve()).as_posix()
 
     def _nodes_read_here(self, part: Any) -> list[Node]:
-        """The knowledge graph's node at part's path read from this file, a markdown file; none otherwise."""
-        if self.refusal or not part.read_path or self.own_format != Format("markdown"):
+        """The knowledge graph's node at part's path read from this file, when its own lines are written in it
+        (``_nodes_on_own_lines``); none otherwise."""
+        return [node for node in self._nodes_on_own_lines(part) if node.source.file == self._file_in_graph]
+
+    def _nodes_on_own_lines(self, part: Any) -> list[Node]:
+        """The knowledge graph's nodes at part's path read from a file in the format a node's own lines are written in
+        (``lines_format``), as the practice's formats read each file, such as a story's heading on the story map and in
+        its scenarios file; the drawings and code written beside them write it there themselves. None when an edit is
+        refused here or part was read at no path."""
+        if self.refusal or not part.read_path:
             return []
-        return [node for node in self._graph_nodes(part) if node.source is not None and node.source.file == self._file_in_graph]
+        return [node for node in self._graph_nodes(part) if node.source is not None and self._holds_own_lines(node.source.file)]
+
+    def _holds_own_lines(self, file: str) -> bool:
+        """Whether file, as the knowledge graph names it, is in the format a node's own lines are written in
+        (``lines_format``), as the practice's formats read it."""
+        return Format(self._practice.formats.reading(Path(self._practice.reading.in_graph.source_root, file))) == self.lines_format
 
     def _graph_nodes(self, part: Any) -> list[Node]:
         """The knowledge graph's nodes of part, one for each file it is written in: those at the path the model shown
