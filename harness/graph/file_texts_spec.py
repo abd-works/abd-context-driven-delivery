@@ -83,6 +83,17 @@ with description("the text a graph keeps of a file its nodes are written in"):
             with it("should answer the file written"):
                 expect(self.writes.written).to(equal([self.file.resolve()]))
 
+        with context("that are written now, as a read of the file from disk asks"):
+            with before.each:
+                self.texts.write_held()
+
+            with it("should write the file as it last reads"):
+                expect(self.file.read_bytes()).to(equal(b"# Map\r\n\r\n## Three\r\n"))
+
+            with it("should hold a write made after"):
+                self.texts.write(self.file, ["# Map\r\n", "\r\n", "## Four\r\n"])
+                expect(self.file.read_bytes()).to(equal(b"# Map\r\n\r\n## Three\r\n"))
+
         with context("that end by a failure"):
             with before.each:
                 self.held.__exit__(LookupError, LookupError("the next edit failed"), None)

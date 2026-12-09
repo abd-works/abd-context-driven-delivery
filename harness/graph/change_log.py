@@ -54,6 +54,12 @@ def _position_line(key: str, at: int) -> str:
     return json.dumps({"practice": parts[0], "fidelity": parts[1], "format": parts[2], "passed": at})
 
 
+def _taken_line(key: str, at: int) -> str:
+    """The line of the log that keeps a change at, which the fidelity's format key names took while it waited."""
+    practice, fidelity, format = key.split("/")
+    return json.dumps({"practice": practice, "fidelity": fidelity, "format": format, "took": at})
+
+
 @dataclass(frozen=True)
 class NodeChange:
     """*NodeChange* is one edit made on a node: the node's type and path, the file its model was opened from, the
@@ -193,6 +199,8 @@ class ChangeLog:
         # Whether this thread is making a change now, so an edit an edit calls, such as a story's rename calling the
         # rename every node shares, is part of that change and not a change of its own.
         self._making = threading.local()
+        # The changes each fidelity's format took while it waited for an earlier one, by its key (``took``).
+        self._taken: dict[str, set[int]] = {}
         # The passes held (``passes_held``) while they are; none while they are not.
         self._held: HeldPasses | None = None
 
@@ -214,7 +222,7 @@ class ChangeLog:
             with self._lock:
                 for written, position in held.kept.items():
                     if position > held.before.get(written.key, 0):
-                        self._written_line(self._passed_line(written, position))
+                        self._written_line(_position_line(written.key, position))
                     self._positions[written.key] = position
 
     @property
@@ -278,11 +286,23 @@ class ChangeLog:
             if self._held is not None:
                 self._held.passing(written, position, self._positions.get(written.key, 0))
             else:
-                self._written_line(self._passed_line(written, position))
+                self._written_line(_position_line(written.key, position))
             self._positions[written.key] = position
 
-    def _passed_line(self, written: FidelityFormat, position: int) -> str:
-        return json.dumps({"practice": written.practice, "fidelity": written.fidelity, "format": written.format, "passed": position})
+    def took(self, written: FidelityFormat, position: int) -> None:
+        """Record that a fidelity's format (written) holds the change at position already, though it waits for an
+        earlier one: a batch wrote it in every file of that format's fidelity it writes, while another of those files
+        refused an earlier change. A synch passes it rather than writing it twice."""
+        with self._lock:
+            self._read()
+            self._written_line(_taken_line(written.key, position))
+            self._taken.setdefault(written.key, set()).add(position)
+
+    def has_taken(self, written: FidelityFormat, position: int) -> bool:
+        """Whether a fidelity's format (written) holds the change at position already (``took``)."""
+        with self._lock:
+            self._read()
+            return position in self._taken.get(written.key, set())
 
     def position_of(self, written: FidelityFormat) -> int:
         """The last position a fidelity's format (written) has written; one that wrote none since the log began is
@@ -340,13 +360,13 @@ class ChangeLog:
         read again first, since another cdd server may have appended to it, as one started in this one's place does
         while this one saves on its way out."""
         with self._lock:
-            self._changes, self._positions, self._last = None, {}, 0
+            self._changes, self._positions, self._taken, self._last = None, {}, {}, 0
             self._read()
             kept = [change for change in self._changes if change.position > position]
             self._changes = kept
             if self._file is None:
                 return
-            lines = [json.dumps({"last": self._last}), *(change.line for change in kept), *(_position_line(name, at) for name, at in self._positions.items())]
+            lines = [json.dumps({"last": self._last}), *(change.line for change in kept), *(_position_line(name, at) for name, at in self._positions.items()), *(_taken_line(name, at) for name, taken in self._taken.items() for at in sorted(taken) if at > position)]
             long_path(self._file.parent).mkdir(parents=True, exist_ok=True)
             with open(long_path(self._file), "w", encoding="utf-8", newline="\n") as written:
                 written.write("".join(f"{line}\n" for line in lines))
@@ -379,7 +399,7 @@ class ChangeLog:
                         self._take(line, number)
         except ChangeLogUnreadable:
             # Read again from the start next time, so the log is never held as the changes before the line it refused.
-            self._changes, self._positions, self._last = None, {}, 0
+            self._changes, self._positions, self._taken, self._last = None, {}, {}, 0
             raise
 
     def _take(self, line: str, number: int) -> None:
@@ -394,6 +414,8 @@ class ChangeLog:
             self._changes = [each for each in self._changes if each.position != int(said["withdrawn"])]
         elif "last" in said:
             self._last = max(self._last, int(said["last"]))
+        elif "took" in said:
+            self._taken.setdefault(FidelityFormat(str(said["practice"]), str(said["fidelity"]), str(said["format"])).key, set()).add(int(said["took"]))
         elif "fidelity" in said:
             self._positions[FidelityFormat(str(said["practice"]), str(said["fidelity"]), str(said["format"])).key] = int(said["passed"])
         elif "format" in said:

@@ -83,6 +83,17 @@ class FileTexts:
             for path, before in held.before.items():
                 self._held_written(held, path, before)
 
+    def write_held(self) -> None:
+        """Write now each file whose writes are held, as it reads, so a read of the files from disk, such as the
+        graph's reading them again, reads what was written; writes made after are held again. Nothing while writes are
+        not held."""
+        held = self._held
+        if held is None:
+            return
+        for path, before in list(held.before.items()):
+            self._held_written(held, path, before)
+        held.before.clear()
+
     def write(self, path: Path, lines: list[str]) -> None:
         """Write lines, each with its line ending, as the whole file, and keep them as its text; refused when the file
         changed since its text was kept. While writes are held, the file is written once they are (``held``)."""
@@ -105,7 +116,8 @@ class FileTexts:
         except FileChangedOutside as refused:
             held.refused.append(refused)
             return
-        held.written.append(path)
+        if path not in held.written:
+            held.written.append(path)
 
     def _written_once(self, resolved: Path, lines: list[str]) -> None:
         """Write lines as the whole file at resolved, and keep them as its text, refused when it changed since."""

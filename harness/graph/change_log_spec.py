@@ -167,6 +167,25 @@ with description("the change log a graph keeps its edits in"):
             with it("should keep that place on disk"):
                 expect(ChangeLog(self.file).position_of(MARKDOWN)).to(equal(1))
 
+    with context("that a format took a change while it waits for an earlier one"):
+        with before.each:
+            for name in ("Orders", "Invoices", "Refunds"):
+                self.log.append(_change(name))
+            self.log.took(MARKDOWN, 2)
+
+        with it("should hold the change as taken"):
+            expect(self.log.has_taken(MARKDOWN, 2)).to(equal(True))
+
+        with it("should keep it on disk, read back by another log of the file"):
+            expect(ChangeLog(self.file).has_taken(MARKDOWN, 2)).to(equal(True))
+
+        with it("should not hold it as taken by another fidelity's format"):
+            expect(self.log.has_taken(SCENARIOS_DRAWIO, 2)).to(equal(False))
+
+        with it("should keep it when the log is trimmed below it"):
+            self.log.trim_to(1)
+            expect(ChangeLog(self.file).has_taken(MARKDOWN, 2)).to(equal(True))
+
     with context("that its file keeps one position for a format, as a log written before positions were kept for each fidelity"):
         with before.each:
             self.file.write_text(_change("Orders").at(1).line + "\n" + '{"format": "drawio", "passed": 1}\n', encoding="utf-8")

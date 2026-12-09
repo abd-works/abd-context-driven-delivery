@@ -141,9 +141,9 @@ class NodeBatch:
         with log.taking_turns, log.passes_held(taken.passed) as passes:
             with self._graph.file_texts.held(taken.wrote) as writes:
                 answered = self._made_in_order(edits)
+            after = log.last_position
             for refused in writes.refused:
-                self._told_hand_edit(refused, taken.first_passes_of(refused.path), passes)
-        after = log.last_position
+                self._told_hand_edit(refused, taken.positions_writing(refused.path), passes, after)
         kept = (before + 1, after) if after > before else (0, 0)
         return BatchAnswered(answered, self._named(writes.written), self._named([refused.path for refused in writes.refused]), *kept)
 
@@ -160,15 +160,22 @@ class NodeBatch:
             self._graph.answers_put_off = False
         return answered
 
-    def _told_hand_edit(self, refused: FileChangedOutside, first: dict[FidelityFormat, int], passes: HeldPasses) -> None:
-        """Tell the chat the file refused was changed by hand, as one edit's refusal is told, and leave each format
-        that wrote it waiting from the first change it took, so graph.synch reads it again and writes them on top."""
-        log = self._graph.changes
-        for written, position in first.items():
-            passes.put_back(written, position - 1)
-            edit = HandEdit.of(log.after(position - 1)[0], refused, written.format)
-            log.failed(written.format, edit.said, Path(edit.file))
-            self._graph.failures_told.hand_edit(edit)
+    def _told_hand_edit(self, refused: FileChangedOutside, missed: list[int], passes: HeldPasses, last: int) -> None:
+        """Tell the chat the file refused was changed by hand, as one edit's refusal is told, and leave each fidelity's
+        format whose outputs name the file waiting from the first change the file did not take, so graph.synch reads it
+        again and writes them on top; each later change of the batch that did not write the file is one that format
+        took, so graph.synch passes it rather than writing it twice in the files that did take it."""
+        log, format = self._graph.changes, Format.from_extension(refused.path.suffix).name
+        if not missed:
+            return
+        edit = HandEdit.of(log.after(missed[0] - 1)[0], refused, format)
+        for written in self._graph.fidelity_formats_declaring(self._named([refused.path])[0], format):
+            passes.put_back(written, missed[0] - 1)
+            for position in range(missed[0] + 1, last + 1):
+                if position not in missed:
+                    log.took(written, position)
+        log.failed(format, edit.said, Path(edit.file))
+        self._graph.failures_told.hand_edit(edit)
 
     def _named(self, paths: list[Path]) -> list[str]:
         """Each path from the project's root, as a chat names it."""
@@ -192,28 +199,20 @@ class NodeBatch:
 
 
 class _WritesTaken:
-    """The files a batch's edits wrote, in order, and which each format's pass took: the files written since the pass
-    before it, or, for a format passed with nothing written since, as another fidelity's format of the same name that
-    wrote the same change, the files that pass took."""
+    """The files each change of a batch wrote: those written since the pass before the first pass of its position,
+    since a change is written in each format and then passed."""
 
     def __init__(self) -> None:
         self._since: list[Path] = []
-        self._passes: list[tuple[FidelityFormat, int, set[Path]]] = []
+        self._written: dict[int, set[Path]] = {}
 
     def wrote(self, path: Path) -> None:
         self._since.append(path)
 
     def passed(self, written: FidelityFormat, position: int) -> None:
-        files = set(self._since)
-        if not files and self._passes and self._passes[-1][0].format == written.format and self._passes[-1][1] == position:
-            files = self._passes[-1][2]
-        self._passes.append((written, position, files))
+        self._written.setdefault(position, set()).update(self._since)
         self._since = []
 
-    def first_passes_of(self, path: Path) -> dict[FidelityFormat, int]:
-        """Each format whose pass took path, at the first position it did."""
-        first: dict[FidelityFormat, int] = {}
-        for written, position, files in self._passes:
-            if path in files:
-                first.setdefault(written, position)
-        return first
+    def positions_writing(self, path: Path) -> list[int]:
+        """The position of each change of the batch that wrote path, in the order made."""
+        return sorted(position for position, files in self._written.items() if path in files)

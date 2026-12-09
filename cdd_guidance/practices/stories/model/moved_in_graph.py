@@ -64,6 +64,8 @@ class FileAsItReads:
         from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 
         root = Path(self._nodes.source_root)
+        # The file is read from disk, so a batch of edits holding its writes writes them first.
+        self._nodes.graph.file_texts.write_held()
         return MarkdownStoryMap().opened_from(root / self._file, root)
 
     def part_at(self, read: StoryMap, path: str) -> StoryNode | None:
@@ -468,7 +470,6 @@ class MovedInGraph:
                 files.add(node.source.file if node.source is not None else "")
         for file in files - {""}:
             self._read_sections_of(file)
-        self._nodes.root.tree.rebuild()
         return True
 
     def _held_for_renames(self, names: dict[str, str]) -> dict[str, list[Node]] | None:

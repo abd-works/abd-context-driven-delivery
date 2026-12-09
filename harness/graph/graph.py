@@ -1833,6 +1833,11 @@ class Graph(GraphExplorer):
         the change log keeps a position for each, which a synch catches up and a trim keeps."""
         return [FidelityFormat.of(fidelity, format) for practice in self.practices.held.values() for fidelity in practice.fidelities for format in fidelity.session_output.chosen_formats]
 
+    def fidelity_formats_declaring(self, path: str, format: str) -> list[FidelityFormat]:
+        """format as each fidelity of a practice the graph holds writes it, of those whose declared outputs name path in
+        format: whose position in the change log says how far that file has written."""
+        return [FidelityFormat.of(fidelity, format) for practice in self.practices.held.values() for fidelity in practice.fidelities if fidelity.declared.includes(path, format)]
+
     @active_formats.setter
     def active_formats(self, formats: list[str]) -> None:
         """Choose formats for every fidelity of every practice the graph holds that writes them, saved in the session,
@@ -1892,6 +1897,9 @@ class Graph(GraphExplorer):
                 log.failed(format, str(unreadable), failed)
                 return 0
         for change in behind:
+            if log.has_taken(written, change.position):
+                log.passed(written, change.position)
+                continue
             try:
                 node = self._replayed_on(change, call)
             except LookupError as gone:

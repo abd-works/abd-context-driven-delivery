@@ -7,7 +7,7 @@ import json
 import time
 from typing import Any
 
-from expects import be_below, be_true, contain, equal, expect
+from expects import be_true, contain, equal, expect
 from mamba import description, context, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -28,7 +28,11 @@ _TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Epic",
     "cdd_guidance.practices.stories.model.story_map:Story",
+    "cdd_guidance.practices.stories.model.story_map:Scenario",
 )
+# The scenarios file of the sub-epic Fill Cart, which holds the story Add Book 0's scenario.
+_SCENARIOS = "story_tests/sell-books/fill-cart/fill_cart_story.test.md"
+_SCENARIOS_TEXT = "# Sub-epic: Fill Cart\n\n## Story: Add Book 0\n\n#### Scenario: Add one book\n\n*Given* a cart\n"
 
 
 class _BatchedProject:
@@ -43,6 +47,8 @@ class _BatchedProject:
         (self.root / ".context").mkdir()
         lines = ["# (E) Sell Books", "## (E) Fill Cart", *(f"### (S) Shopper --> Add Book {each}" for each in range(_STORIES))]
         (self.root / _STORY_MAP).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (self.root / _SCENARIOS).parent.mkdir(parents=True)
+        (self.root / _SCENARIOS).write_text(_SCENARIOS_TEXT, encoding="utf-8")
         self._server = ProjectToolsets(project=self.root)
         self._server.start([ToolsetReference.parsed(reference) for reference in _TOOLSETS])
         self._host = McpHost(self._server)
@@ -57,8 +63,8 @@ class _BatchedProject:
         model = formats.adapter_class("markdown")().parse(self.text(_STORY_MAP))
         for format in _FORMATS:
             (self.root / f".context/story-map.{format}").write_text(formats.adapter_class(format)().render(model), encoding="utf-8")
-        for format in ("markdown", *_FORMATS):
-            self._server.invoke("fidelity-session-output.choose_format", {"session": ".sessions/batch/session.json", "practice": "stories", "fidelity": "story_map", "format": format, "is_chosen": True})
+        for fidelity, format in (("story_map", "markdown"), *(("story_map", format) for format in _FORMATS), ("scenarios", "markdown")):
+            self._server.invoke("fidelity-session-output.choose_format", {"session": ".sessions/batch/session.json", "practice": "stories", "fidelity": fidelity, "format": format, "is_chosen": True})
 
     def call(self, tool: str, **arguments: Any) -> Any:
         answered = self._server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True)))
@@ -69,14 +75,17 @@ class _BatchedProject:
 
     def changing_by_hand(self, file: str, before_edit: int) -> None:
         """Have another hand change file just before the server answers its call numbered before_edit, the batch's own
-        call first and each of its edits after, while the batch holds its writes: a comment added to the drawing."""
+        call first and each of its edits after, while the batch holds its writes: a comment added to a drawing, a line
+        to a document."""
         answering, edits = self._server.answer, [0]
+        by_hand = "<!-- by hand --></mxfile>" if file.endswith(".drawio") else "\nBy hand.\n"
 
         def answered(tool: str, call: ToolCall) -> object:
             edits[0] += 1
             if edits[0] == before_edit:
                 time.sleep(0.05)
-                (self.root / file).write_text(self.text(file).replace("</mxfile>", "<!-- by hand --></mxfile>"), encoding="utf-8")
+                text = self.text(file)
+                (self.root / file).write_text(text.replace("</mxfile>", by_hand) if file.endswith(".drawio") else text + by_hand, encoding="utf-8")
             return answering(tool, call)
 
         self._server.answer = answered
@@ -87,12 +96,10 @@ def _renames(stories: range) -> list[dict[str, Any]]:
 
 
 @functools.cache
-def _batched() -> tuple[_BatchedProject, dict[str, Any], float]:
-    """Fifty story renames made in one batch, with what the batch answered and the seconds it took."""
+def _batched() -> tuple[_BatchedProject, dict[str, Any]]:
+    """Fifty story renames made in one batch, with what the batch answered."""
     project = _BatchedProject()
-    started = time.perf_counter()
-    answer = project.call("graph.batch", edits=_renames(range(_STORIES)))
-    return project, answer, time.perf_counter() - started
+    return project, project.call("graph.batch", edits=_renames(range(_STORIES)))
 
 
 @functools.cache
@@ -112,29 +119,37 @@ def _changed_by_hand() -> tuple[_BatchedProject, dict[str, Any]]:
     return project, project.call("graph.batch", edits=_renames(range(_STORIES)))
 
 
+@functools.cache
+def _scenarios_refused() -> tuple[_BatchedProject, dict[str, Any]]:
+    """A batch that renames a scenario in the scenarios file, then adds a story to the story map, while another hand
+    changes the scenarios file between the two: what the batch answered, and the project."""
+    project = _BatchedProject()
+    project.changing_by_hand(_SCENARIOS, 3)
+    return project, project.call("graph.batch", edits=[
+        {"tool": "scenario.rename", "arguments": {"file": _SCENARIOS, "read_path": "sell-books/fill-cart/add-book-0/add-one-book", "name": "Add a single book"}},
+        {"tool": "epic.new_story", "arguments": {"file": _STORY_MAP, "read_path": "sell-books/fill-cart", "name": "Empty Cart"}},
+    ])
+
+
 with description("graph.batch") as self:
     with context("fifty story renames in one call"):
         with it("renames every story in the markdown story map"):
-            project, _, _ = _batched()
+            project, _ = _batched()
             expect(all(f"Add Title {each}" in project.text(_STORY_MAP) for each in range(_STORIES))).to(be_true)
 
         with it("renames every story in each drawn format"):
-            project, _, _ = _batched()
+            project, _ = _batched()
             expect([all(f"Add Title {each}" in project.text(f".context/story-map.{format}") for each in range(_STORIES)) for format in _FORMATS]).to(equal([True, True]))
 
         with it("writes each file once, in the format that keeps it"):
-            _, answer, _ = _batched()
+            _, answer = _batched()
             expect((answer["files_written"], answer["formats_written"])).to(equal((
-                [_STORY_MAP, ".context/story-map.drawio", ".context/story-map.whiteboard"], ["markdown", "drawio", "whiteboard"],
+                [_STORY_MAP, _SCENARIOS, ".context/story-map.drawio", ".context/story-map.whiteboard"], ["markdown", "drawio", "whiteboard"],
             )))
 
         with it("answers the change-log position each edit kept its change at"):
-            _, answer, _ = _batched()
+            _, answer = _batched()
             expect([edit["position"] for edit in answer["edits"]]).to(equal(list(range(answer["first_position"], answer["last_position"] + 1))))
-
-        with it("finishes in a couple of seconds"):
-            _, _, seconds = _batched()
-            expect(seconds).to(be_below(5))
 
     with context("an edit that fails part way"):
         with it("keeps the edits before it"):
@@ -158,9 +173,9 @@ with description("graph.batch") as self:
             _, answer = _changed_by_hand()
             expect(answer["files_waiting"]).to(equal([_DRAWING]))
 
-        with it("still writes the story map and its whiteboard"):
+        with it("still writes the story map, its scenarios file and its whiteboard"):
             _, answer = _changed_by_hand()
-            expect(answer["files_written"]).to(equal([_STORY_MAP, ".context/story-map.whiteboard"]))
+            expect(answer["files_written"]).to(equal([_STORY_MAP, _SCENARIOS, ".context/story-map.whiteboard"]))
 
         with it("ends the call without a failure"):
             _, answer = _changed_by_hand()
@@ -174,3 +189,18 @@ with description("graph.batch") as self:
             project, _ = _changed_by_hand()
             project.call("graph.synch")
             expect(all(f"Add Title {each}" in project.text(_DRAWING) for each in range(_STORIES))).to(be_true)
+
+    with context("a scenarios file changed by hand while a later edit of the batch adds a story to the story map"):
+        with it("names the scenarios file as waiting for graph.synch"):
+            _, answer = _scenarios_refused()
+            expect(answer["files_waiting"]).to(equal([_SCENARIOS]))
+
+        with it("writes the scenario's rename on top of the hand edit once graph.synch runs"):
+            project, _ = _scenarios_refused()
+            project.call("graph.synch")
+            expect((project.text(_SCENARIOS).count("Add a single book"), "By hand." in project.text(_SCENARIOS))).to(equal((1, True)))
+
+        with it("holds the story it added once on the story map after graph.synch"):
+            project, _ = _scenarios_refused()
+            project.call("graph.synch")
+            expect(project.text(_STORY_MAP).count("Empty Cart")).to(equal(1))

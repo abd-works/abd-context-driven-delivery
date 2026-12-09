@@ -42,11 +42,16 @@ class _EditedGraph:
         self.failures_told = _FailuresHeard()
         self.answers_put_off = False
 
+    def fidelity_formats_declaring(self, path: str, format: str) -> list[FidelityFormat]:
+        """The fidelity format whose outputs name path: the markdown file the story map's, the drawing its drawio."""
+        return {"map.md": [_MARKDOWN], "map.drawio": [_DRAWIO]}.get(path, [])
+
 
 class _Toolsets:
     """The checkout's toolsets as the MCP host answers each tool: an edit keeps one change in the log, adds its name as
     a line of the markdown file and of the drawing beside it, and passes each format; it answers whether its answer was
-    put off. A tool named "missing" fails, and one named "by hand" changes the markdown file by hand first."""
+    put off. A tool named "missing" fails, one named "by hand" changes the markdown file by hand first, and one named
+    "drawn only" changes the markdown file by hand and writes only the drawing."""
 
     def __init__(self, graph: _EditedGraph, root: Path) -> None:
         self._graph = graph
@@ -57,10 +62,11 @@ class _Toolsets:
         self.answered.append(tool)
         if tool == "missing":
             raise LookupError("no node at that path")
-        if tool == "by hand":
+        if tool in ("by hand", "drawn only"):
             _changed_by_hand(self._root / "map.md")
         position = self._graph.changes.append(NodeChange("stories.Story", "add-book", "map.md", "rename", {"name": call.arguments["name"]}, ChangeSource.CHAT, practice="stories")).position
-        for file, written in (("map.md", _MARKDOWN), ("map.drawio", _DRAWIO)):
+        files = (("map.drawio", _DRAWIO),) if tool == "drawn only" else (("map.md", _MARKDOWN), ("map.drawio", _DRAWIO))
+        for file, written in files:
             path = self._root / file
             self._graph.file_texts.write(path, [*self._graph.file_texts.of(path), call.arguments["name"] + "\n"])
             self._graph.changes.passed(written, position)
@@ -169,6 +175,19 @@ with description("a batch of node edits made in one call"):
 
         with it("should not say the batch failed"):
             expect(self.answer.failed).to(equal(False))
+
+    with context("that a file is changed by hand while later edits write only another fidelity's file"):
+        with before.each:
+            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Two", "drawn only")])
+
+        with it("should leave the format of the fidelity whose file was refused waiting from the change it missed"):
+            expect(self.graph.changes.position_of(_MARKDOWN)).to(equal(0))
+
+        with it("should keep the change that wrote no file of that fidelity as one it took"):
+            expect(self.graph.changes.has_taken(_MARKDOWN, 2)).to(equal(True))
+
+        with it("should leave the format of the fidelity whose file was written where it stood"):
+            expect(self.graph.changes.position_of(_DRAWIO)).to(equal(2))
 
     with context("that no server answers"):
         with before.each:
