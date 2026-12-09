@@ -109,8 +109,9 @@ export async function queueSendToChat($: EngineInterface, items: string[], toCha
 export type HandOutCard = { id: string; text: string; bot?: string }
 
 /** What queue.hand_out answers: the open cards on no bot, which stop every hand-out until each is given a bot; the bots
- * still working the card they were handed; and the cards to hand out, at most four robots running at once. */
-export type HandOut = { unassigned: HandOutCard[]; working: string[]; cards: Required<HandOutCard>[] }
+ * still working the card they were handed; the cards to hand out, at most four robots running at once; and the lead's
+ * own small card, which no robot is handed. */
+export type HandOut = { unassigned: HandOutCard[]; working: string[]; cards: Required<HandOutCard>[]; lead: HandOutCard | null }
 
 /** What the lead hands out next in sub-agent mode, as the cdd server's queue decides it from the card each robot was
  * last handed. */

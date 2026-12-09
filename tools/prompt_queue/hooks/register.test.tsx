@@ -104,12 +104,13 @@ function promptQueueTools(prompts: Prompt[]) {
     'queue.hand_out': args => {
       const handed = Object.fromEntries(Object.entries(args.handed as Record<string, string>).map(([robot, card]) => [robot.toLowerCase(), card]))
       const unassigned = prompts.filter(prompt => !prompt.is_done && !prompt.robot).map(({ id, text }) => ({ id, text }))
-      const bots = [...new Set(prompts.flatMap(prompt => (prompt.robot ? [prompt.robot] : [])))]
+      const bots = [...new Set(prompts.flatMap(prompt => (prompt.robot && prompt.robot !== 'lead' ? [prompt.robot] : [])))]
       const next = (bot: string) => prompts.find(prompt => prompt.robot === bot && answered(prompt).is_waiting)
+      const lead = next('lead')
       const working = bots.filter(bot => next(bot) !== undefined && next(bot)!.id === handed[bot.toLowerCase()])
       const free = bots.filter(bot => !working.includes(bot) && next(bot) !== undefined)
       const room = unassigned.length ? 0 : Math.max(0, 4 - working.length)
-      return { unassigned, working, cards: free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text })) }
+      return { unassigned, working, cards: free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text })), lead: lead ? { id: lead.id, text: lead.text } : null }
     },
     'queue.switch_on': () => {
       switched.isOn = true
@@ -2353,6 +2354,18 @@ const ROBOT_CARDS = [
   { id: 'c', text: 'Validate them', robot: 'Sparky' },
   { id: 'b', text: 'Run the unit tier', robot: 'Bolt' },
 ] as Prompt[]
+
+test("playing in sub-agent mode asks the lead to take its own small card beside the robots' cards", async ($, on) => {
+  const { asked } = await handOut($, on, [...ROBOT_CARDS, { id: 'l', text: 'Fix a typo in the brief', robot: 'lead' }] as Prompt[])
+
+  expect([asked.join(' ').includes('Take prompt [l] on the queue now'), asked.join(' ').includes('Sparky')]).toEqual([true, true])
+})
+
+test("with only the lead's own card to do, the lead is asked to take it and no robot is handed anything", async ($, on) => {
+  const { asked } = await handOut($, on, [{ id: 'l', text: 'Fix a typo in the brief', robot: 'lead' }] as Prompt[])
+
+  expect([asked.length, asked[0]?.startsWith('Take prompt [l] on the queue now')]).toEqual([1, true])
+})
 
 test("playing in sub-agent mode asks this chat to hand each robot its first card's words", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)

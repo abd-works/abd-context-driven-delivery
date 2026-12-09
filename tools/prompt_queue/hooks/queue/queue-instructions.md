@@ -113,12 +113,12 @@ NO THEME: give it one now with bot.set_theme, its code area in a few words
 
 ## Cards on no robot
 
-NO ROBOT: these cards are on no robot, so nobody works them. Before you answer, give each one with item.assign to the robot that owns its code area, or to a new robot given its theme with bot.set_theme:
+NO ROBOT: these cards are on no robot, so nobody works them. Before you answer, give each one with item.assign to the robot that owns its code area, or to a new robot given its theme with bot.set_theme. A small card that would cost a robot more to start than to do, such as a one-line fix, you keep yourself: give it to the bot lead with item.assign, and it comes back to you to do with each hand-out until it is done.
 {cards}
 
 ## Give cards a robot
 
-Nothing is handed out to the robots while a card is on no bot: in sub-agent mode every card belongs to a bot. Give each card below to the bot that owns its code area with item.assign, or, for a code area no bot has, to a new bot with bot.new and its theme. Then call queue.show and check no open card is on no bot; the hand-out follows.
+Nothing is handed out to the robots while a card is on no bot: in sub-agent mode every card belongs to a bot. Give each card below to the bot that owns its code area with item.assign, or, for a code area no bot has, to a new bot with bot.new and its theme. A small card that would cost a robot more to start than to do, such as a one-line fix, you keep yourself: give it to the bot lead with item.assign, and it comes back to you to do with each hand-out until it is done. Then call queue.show and check no open card is on no bot; the hand-out follows.
 {cards}
 
 ## Hand out

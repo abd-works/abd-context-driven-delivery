@@ -61,6 +61,8 @@ STEP_MARKS = {"done": "✓", "in_progress": "→", "pending": "·"}
 # How many robots run at once at most in sub-agent mode, so they do not contend for CPU, memory, files, the browser pane
 # or the cdd server; the rest wait for a later hand-out.
 MOST_ROBOTS_AT_ONCE = 4
+# The bot a card is given to when the lead keeps it for itself: a small card a robot would cost more to start than to do.
+LEAD_ROBOT = "lead"
 # The key under which the queue's file keeps whether the person switched the queue on for the chat.
 _IS_ON = "is_on"
 _IS_SUB_AGENT_MODE = "is_sub_agent_mode"
@@ -875,6 +877,11 @@ class Bot:
         or one waiting on another chat; none when no item of it waits, and then its robot is not started."""
         return next((item for item in self.items if item.is_waiting), None)
 
+    @property
+    def is_lead(self) -> bool:
+        """Whether it stands for the lead chat itself, which works the cards given to it and starts no robot for them."""
+        return self._name.casefold() == LEAD_ROBOT
+
     def is_working(self, handed: str) -> bool:
         """Whether its robot still works the item whose id is handed, the card it was last handed: that card is still
         its card to work. A robot whose handed card is done, or waits now, is free for its next card."""
@@ -1362,15 +1369,16 @@ class Queue:
     @mcp
     @agent_tool
     def hand_out(self, handed: dict[str, str]) -> dict:
-        """Answer what the lead hands out next in sub-agent mode, where every card belongs to a bot. handed is the card each robot was last handed, its id by the robot's name. While any open card is on no bot, unassigned lists each, id and text, and no card is handed out: the lead gives each one a bot by its code area first. Otherwise cards lists the bots to send work to, in queue order, each with its card to work (its first card that waits to be done: never a done card, one asking the person a decision, or one waiting on another chat), at most 4 robots running at once: working lists the bots still working the card they were handed, which count against the 4 and are handed nothing. A bot with no card waiting is not started. Changes nothing."""
-        bots = self.bots
+        """Answer what the lead hands out next in sub-agent mode, where every card belongs to a bot. handed is the card each robot was last handed, its id by the robot's name. While any open card is on no bot, unassigned lists each, id and text, and no card is handed out: the lead gives each one a bot by its code area first. Otherwise cards lists the bots to send work to, in queue order, each with its card to work (its first card that waits to be done: never a done card, one asking the person a decision, or one waiting on another chat), at most 4 robots running at once: working lists the bots still working the card they were handed, which count against the 4 and are handed nothing. A bot with no card waiting is not started. A card given to the bot lead is the lead's own small card: lead names the lead's first such card that waits, id and text, which no robot is handed, and none while it has none. Changes nothing."""
+        lead = Bot(self, LEAD_ROBOT).next_item
+        bots = [bot for bot in self.bots if not bot.is_lead]
         unassigned = [{"id": item.id, "text": item.text} for item in self.items if not item.is_done]
         handed_to = {robot.casefold(): card for robot, card in handed.items()}
         working = [bot for bot in bots if bot.is_working(handed_to.get(bot.name.casefold(), ""))]
         free = [bot for bot in bots if bot not in working and bot.next_item is not None]
         room = 0 if unassigned else max(0, MOST_ROBOTS_AT_ONCE - len(working))
         cards = [{"bot": bot.name, "id": bot.next_item.id, "text": bot.next_item.text} for bot in free[:room]]
-        return {"unassigned": unassigned, "working": [bot.name for bot in working], "cards": cards}
+        return {"unassigned": unassigned, "working": [bot.name for bot in working], "cards": cards, "lead": {"id": lead.id, "text": lead.text} if lead else None}
 
     @mcp
     @agent_tool

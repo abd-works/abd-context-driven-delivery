@@ -66,3 +66,19 @@ Card 3b0477b5c825. A chat that works past half its context window works worse an
 *Given* Sparky's sub-agent was handed Write the scenarios (a) and has used 110,000 tokens of a 200,000 window
 *When* Sparky's sub-agent ends a turn
 *Then* the lead is asked to have Sparky write a mini handoff of card [a] on the card, end, and start a fresh robot on card [a] from it
+
+### (S) Agent --> Keep Small Card For Lead
+
+Card e4d6d77f7965 (decided yes by the person, 2026-12-08). In sub-agent mode a small card that would cost a robot more to start than to do, such as a one-line fix, can stay with the lead: the lead gives it to the bot lead (`item.assign`), the hand-out never hands it to a robot or counts it as on no bot, and each hand-out names it again as the lead's own (`Queue.hand_out`'s lead) until it is done, so the lead working robots never loses its own card.
+
+#### Scenario: Hand the lead its own card beside the robots' cards
+
+*Given* sub-agent mode is on, Sparky holding Write the scenarios (a) and the lead holding Fix a typo in the brief (l)
+*When* the queue hands out
+*Then* the lead is asked to hand Sparky card [a], then to take card [l] itself
+
+#### Scenario: The lead's card comes back until it is done
+
+*Given* the lead holds Fix a typo in the brief (l), not done after its turn
+*When* the queue hands out again
+*Then* the lead is asked to take card [l] again

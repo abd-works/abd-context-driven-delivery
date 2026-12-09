@@ -382,12 +382,35 @@ with describe(Queue):
 
         with it("passes over a bot still working the card it was handed, counting it as working"):
             first = self.queue.prompts[0].id
-            expect(self.queue.hand_out({"bolt": first})).to(equal({"unassigned": [], "working": ["Bolt"], "cards": []}))
+            expect(self.queue.hand_out({"bolt": first})).to(equal({"unassigned": [], "working": ["Bolt"], "cards": [], "lead": None}))
 
         with it("hands a bot whose handed card is done its next card"):
             first = self.queue.prompts[0].id
             self.queue.item(first).done()
             expect([card["text"] for card in self.queue.hand_out({"Bolt": first})["cards"]]).to(equal(["Run the unit tier"]))
+
+        with context("with a small card the lead keeps for itself"):
+            with before.each:
+                self.queue.new_item("Fix a typo in the brief")
+                self.lead_card = self.queue.prompts[-1].id
+                self.queue.item(self.lead_card).assign("lead")
+
+            with it("hands the lead its own card, beside the bots' cards"):
+                expect(self.queue.hand_out({})["lead"]).to(equal({"id": self.lead_card, "text": "Fix a typo in the brief"}))
+
+            with it("counts the lead's card as on a bot, so nothing waits for it to be assigned"):
+                expect(self.queue.hand_out({})["unassigned"]).to(equal([]))
+
+            with it("never hands the lead's card to a robot"):
+                expect([card["bot"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Bolt"]))
+
+            with it("hands the lead its card again after a turn that left it not done, so the lead never loses it"):
+                self.queue.hand_out({})
+                expect(self.queue.hand_out({})["lead"]["id"]).to(equal(self.lead_card))
+
+            with it("hands the lead nothing once its card is done"):
+                self.queue.item(self.lead_card).done()
+                expect(self.queue.hand_out({})["lead"]).to(equal(None))
 
         with context("with six bots each holding a card that waits"):
             with before.each:

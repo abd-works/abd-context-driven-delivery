@@ -1366,11 +1366,15 @@ export async function sendTasksToSubAgents($: EngineInterface): Promise<void> {
     return
   }
   await update($, askedToAssign, () => '')
+  const words = await queueInstructions($)
+  const leadsOwn = decided.lead ? words.of('Send a card now', { card: decided.lead.id, text: decided.lead.text }) : ''
   if (decided.cards.length === 0) {
+    if (leadsOwn) await $.prompt.submit({ text: leadsOwn, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Asking the lead to take its own card'))
     return
   }
   await update($, sentCards, cards => ({ ...cards, ...Object.fromEntries(decided.cards.map(card => [card.bot, card.id])) }))
-  $.prompt.submit({ text: handOutOf(await queueInstructions($), decided.cards, await read($, robotAgents), await $.session.id(), `${$.plugin.root}/${ROBOT_BRIEF_FILE}`), asUser: true })
+  const handOut = handOutOf(words, decided.cards, await read($, robotAgents), await $.session.id(), `${$.plugin.root}/${ROBOT_BRIEF_FILE}`)
+  $.prompt.submit({ text: leadsOwn ? `${handOut}\n\nThen your own card: ${leadsOwn}` : handOut, asUser: true })
     .catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Playing the queue in sub-agent mode, asking this chat to hand out the robots\' cards'))
 }
 
