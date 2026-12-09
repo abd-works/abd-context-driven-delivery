@@ -1075,6 +1075,31 @@ with describe(Queue):
                 with it("is off"):
                     expect(self.queue.is_on).to(equal(False))
 
+        with it("has sub-agent mode on, as a chat that never chose has it"):
+            expect(self.queue.is_sub_agent_mode).to(equal(True))
+
+        with context("that the person switches sub-agent mode off"):
+            with before.each:
+                self.queue.item(self.queue.prompts[0].id).assign("Sparky")
+                self.queue.switch_sub_agent_mode_off()
+
+            with it("remembers sub-agent mode is off for the chat, read again from its file"):
+                expect(Queue("chat-1", self.folder / "prompt-queue.json").is_sub_agent_mode).to(equal(False))
+
+            with it("leaves every card on its robot"):
+                expect(self.queue.prompts[0].robot).to(equal("Sparky"))
+
+            with it("keeps sub-agent mode off when the queue is switched on"):
+                self.queue.switch_on()
+                expect(self.queue.is_sub_agent_mode).to(equal(False))
+
+            with context("that the person switches sub-agent mode on again"):
+                with before.each:
+                    self.queue.switch_sub_agent_mode_on()
+
+                with it("has sub-agent mode on"):
+                    expect(self.queue.is_sub_agent_mode).to(equal(True))
+
     with context("that the person sends cards to another chat"):
         with before.each:
             self.prior_chats = os.environ.get("CDD_CHATS_FOLDER")

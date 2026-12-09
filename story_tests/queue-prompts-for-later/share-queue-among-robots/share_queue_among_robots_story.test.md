@@ -205,6 +205,36 @@ Built 2026-11-24 (commit b123d6925).
 
 Evidence: plugin tests "a robot whose sub-agent is known is handed its next card by that sub-agent's id" and "a robot is handed out under the name it goes by, so this chat can message it by name".
 
+## Story: Keep Sub-Agent Mode As Set
+
+Built 2026-12-09 (card 8269e320b20c): sub-agent mode is kept in the chat's queue file beside whether the queue is on, so nothing but the person's press changes it. Evidence: `tools/prompt_queue/prompt_queue_spec.py` "that the person switches sub-agent mode off", and plugin tests "switching the queue on leaves sub-agent mode as the person set it", "a chat whose queue keeps sub-agent mode off sends no robot rules, as after a plugin reload", "switching sub-agent mode off keeps it off on the cdd server" and "switching sub-agent mode off leaves every card on its robot".
+
+#### Scenario: Find sub-agent mode on in a chat that never chose
+
+*Given* the chat's queue file says nothing about sub-agent mode
+*When* the person opens the prompt queue
+*Then* sub-agent mode is on
+
+#### Scenario: Keep sub-agent mode off through a plugin reload
+
+*Given* the person switched sub-agent mode off
+*When* the plugin is reloaded and the person opens the prompt queue
+*Then* sub-agent mode is still off
+*And* a message the person sends carries no robot rules
+
+#### Scenario: Leave sub-agent mode as it is when the queue is switched on
+
+*Given* the person switched sub-agent mode off, then the queue off
+*When* the person switches the queue on
+*Then* sub-agent mode is still off
+
+#### Scenario: Leave every card on its robot when sub-agent mode is switched off
+
+*Given* sub-agent mode is on, ++Sparky++ holding ++Write the scenarios++ (a) and ++Bolt++ holding ++Run the unit tier++ (b)
+*When* the person switches sub-agent mode off
+*Then* ++Write the scenarios++ is still ++Sparky++'s and ++Run the unit tier++ still ++Bolt++'s
+*And* switching sub-agent mode on again shows ++Sparky++ and ++Bolt++ with their cards
+
 ## Story: Rename Robot
 
 #### Scenario: Name a robot from the prompt box

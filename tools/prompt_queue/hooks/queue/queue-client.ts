@@ -89,6 +89,14 @@ export async function queueSwitchOff($: EngineInterface): Promise<Answered> {
   return changeTool($, 'queue.switch_off')
 }
 
+export async function queueSwitchSubAgentModeOn($: EngineInterface): Promise<Answered> {
+  return changeTool($, 'queue.switch_sub_agent_mode_on')
+}
+
+export async function queueSwitchSubAgentModeOff($: EngineInterface): Promise<Answered> {
+  return changeTool($, 'queue.switch_sub_agent_mode_off')
+}
+
 export async function queueFlush($: EngineInterface): Promise<Answered> {
   return changeTool($, 'queue.flush')
 }

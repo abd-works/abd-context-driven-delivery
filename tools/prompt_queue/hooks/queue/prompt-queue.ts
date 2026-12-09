@@ -8,7 +8,7 @@ import { botFlush, botNew, botSetTheme } from './bot-client'
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
-import { QueueCallFailed, SERVERS, chatsList, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShow, queueHandOut, queueSwitchOff, queueSwitchOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
+import { QueueCallFailed, SERVERS, chatsList, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShow, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
@@ -33,7 +33,6 @@ const INTERRUPTION_MARK = '[interruption]'
 const queue = atom({ plugin: 'prompt-queue', key: 'queue' } as const, { chat: '', prompts: [] } as QueueJson)
 const isExpanded = atom({ plugin: 'prompt-queue', key: 'isExpanded' } as const, false)
 // On by default: a queue hands its cards to robots, so every message's note carries the robot rules.
-const isSubAgentMode = atom({ plugin: 'prompt-queue', key: 'isSubAgentMode' } as const, true)
 const tasks = atom({ plugin: 'prompt-queue', key: 'tasks' } as const, [] as SubAgentTask[])
 const notice = atom({ plugin: 'prompt-queue', key: 'notice' } as const, '')
 /** The queue's latest failure, which CDD's shared failure line above the chat bar shows with its Fix and ✕. */
@@ -132,7 +131,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     doneLeftOut: (await heldQueue($)).done_left_out ?? 0,
     isOn: await isQueueOn($),
     isExpanded: await read($, isExpanded),
-    isSubAgentMode: await read($, isSubAgentMode),
+    isSubAgentMode: await isSubAgentModeOn($),
     isPlaying: await read($, isPlaying),
     editing: await read($, editing),
     openSteps: await read($, openSteps),
@@ -158,7 +157,6 @@ export async function isQueueOn($: EngineInterface): Promise<boolean> {
 export async function toggleQueueOn($: EngineInterface): Promise<void> {
   if (!(await isQueueOn($))) {
     await changeQueue($, () => queueSwitchOn($))
-    await update($, isSubAgentMode, () => true)
     return
   }
   if (await changeQueue($, () => queueSwitchOff($))) {
@@ -265,7 +263,7 @@ export async function queueDraft($: EngineInterface): Promise<void> {
 
 /** In sub-agent mode, the robot whose queue is open, which + adds to; none while no robot is open or the mode is off. */
 async function openRobotOf($: EngineInterface): Promise<string | undefined> {
-  if (!(await read($, isSubAgentMode))) {
+  if (!(await isSubAgentModeOn($))) {
     return undefined
   }
   const open = (await read($, expandedAgents))[0]
@@ -565,26 +563,23 @@ export async function toggleExpanded($: EngineInterface): Promise<void> {
   await update($, isExpanded, open => !open)
 }
 
-/** The sub-agents button: switching sub-agent mode on groups the work not done into robots; switching it off makes the
- * work the chat's own again, so every robot comes off the queue with the sub-agents they went by. */
+/** The sub-agents button: switching sub-agent mode on groups the work not done and on no robot into robots;
+ * switching it off makes the chat work the queue itself, and every card keeps its robot, so switching it on again finds
+ * the robots as they were. The cdd server keeps the choice in the queue's file, so a reload finds it as it was left. */
 export async function toggleSubAgentMode($: EngineInterface): Promise<void> {
-  await update($, isSubAgentMode, on => !on)
-  if (await read($, isSubAgentMode)) {
-    await groupIntoTasks($)
+  if (await isSubAgentModeOn($)) {
+    await changeQueue($, () => queueSwitchSubAgentModeOff($))
     return
   }
-  await takeRobotsOff($)
+  if (await changeQueue($, () => queueSwitchSubAgentModeOn($))) {
+    await groupIntoTasks($)
+  }
 }
 
-/** Every card given to a robot is given to none, and the robots, their sub-agents and their open queues are forgotten. */
-async function takeRobotsOff($: EngineInterface): Promise<void> {
-  for (const goal of (await heldQueue($)).prompts.filter(prompt => prompt.robot)) {
-    await changeQueue($, () => itemAssign($, goal.id, ''))
-  }
-  await update($, tasks, () => [])
-  await update($, robotAgents, () => ({}))
-  await update($, robotLaunches, () => ({}))
-  await update($, expandedAgents, () => [])
+/** Whether the person has sub-agent mode on for this chat, as the cdd server last answered: a chat that never chose
+ * has it on. */
+async function isSubAgentModeOn($: EngineInterface): Promise<boolean> {
+  return (await heldQueue($)).is_sub_agent_mode !== false
 }
 
 /** The play and pause button: playing starts with the next prompt at once when no turn is running. */
@@ -663,7 +658,7 @@ async function checkOnRobot($: EngineInterface, agentId: string, check: number):
 /** The robot a stopped sub-agent works for and its cards not done, in order; none when the sub-agent works again, is no
  * robot's, or its robot has finished every card. */
 async function stoppedRobotOf($: EngineInterface, agentId: string): Promise<{ robot: string; cards: QueuedPrompt[] } | undefined> {
-  if (!(await read($, isSubAgentMode)) || !(await isQueueOn($)) || (await read($, workingAgents)).includes(agentId)) {
+  if (!(await isSubAgentModeOn($)) || !(await isQueueOn($)) || (await read($, workingAgents)).includes(agentId)) {
     return undefined
   }
   const robot = Object.entries(await read($, robotAgents)).find(([, id]) => id === agentId)?.[0]
@@ -947,7 +942,7 @@ export async function queueSentPrompt($: EngineInterface, text: string): Promise
   const goals = (await heldQueue($)).prompts.filter(prompt => !prompt.is_done && prompt.id !== edited)
   const working = await interruptedPrompt($)
   const sentNote = sentNoteOf(words, await isGivenOnce($, words, 'Message sent in the chat'), await $.session.id(), working?.id, goals)
-  if (!(await read($, isSubAgentMode))) {
+  if (!(await isSubAgentModeOn($))) {
     return { id: '', note: sentNote }
   }
   const robots = robotsOf(goals, await read($, tasks))
@@ -1243,7 +1238,7 @@ export function hasInterruptionsToDo(prompt: QueuedPrompt): boolean {
 
 /** What a finished turn sends: the next prompt, or every task to its own sub-agent. */
 export async function sendNext($: EngineInterface): Promise<void> {
-  if (await read($, isSubAgentMode)) {
+  if (await isSubAgentModeOn($)) {
     await sendTasksToSubAgents($)
     return
   }

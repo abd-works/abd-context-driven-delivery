@@ -57,6 +57,7 @@ DONE_PROMPTS_ANSWERED = 10
 MOST_ROBOTS_AT_ONCE = 4
 # The key under which the queue's file keeps whether the person switched the queue on for the chat.
 _IS_ON = "is_on"
+_IS_SUB_AGENT_MODE = "is_sub_agent_mode"
 # The key under which the queue's file keeps each robot's theme, by the robot's name as the queue spells it.
 _THEMES = "themes"
 # The key under which the queue's file lists each source, such as a handoff, whose prompts were queued once.
@@ -1084,6 +1085,14 @@ class Queue:
 
     @property
     @data_field
+    def is_sub_agent_mode(self) -> bool:
+        """Whether the person has the queue's work shared among robots, sub-agents that run side by side. The queue's
+        file keeps the choice beside whether the queue is on, so a plugin reload, a chat restart or switching the queue
+        on finds it as the person left it; a chat that never chose has it on."""
+        return self._file.read().get(_IS_SUB_AGENT_MODE, True) is not False
+
+    @property
+    @data_field
     def themes(self) -> dict[str, str]:
         """Each bot's theme, its purpose or topic in one sentence, by the bot's name as the queue spells it: the band
         shows it beside a bot whose items are closed. A bot nobody gave a theme has none."""
@@ -1199,6 +1208,18 @@ class Queue:
     def switch_off(self) -> dict:
         """Switch this chat's prompt queue off: its mod leaves the chat's messages alone and plays and hands out nothing, keeping every item queued until it is switched on again. Answers only that it worked."""
         return self._switched(False)
+
+    @mcp
+    @agent_tool
+    def switch_sub_agent_mode_on(self) -> dict:
+        """Switch sub-agent mode on for this chat: its mod hands the queue's work to robots, sub-agents that run side by side, and notes the robot rules beside the person's messages. Answers only that it worked."""
+        return self._kept(_IS_SUB_AGENT_MODE, True)
+
+    @mcp
+    @agent_tool
+    def switch_sub_agent_mode_off(self) -> dict:
+        """Switch sub-agent mode off for this chat: the chat works the queue itself, and every card keeps its robot, so switching it on again finds the robots as they were. Answers only that it worked."""
+        return self._kept(_IS_SUB_AGENT_MODE, False)
 
     @mcp
     @agent_tool
@@ -1472,9 +1493,14 @@ class Queue:
         return next((record.get("taken_off", "") for record in archived if any(item.get("id") == prompt for item in record.get("prompts", []))), "")
 
     def _switched(self, is_on: bool) -> dict:
-        """Keep whether the queue is on in its file, beside the items, holding the file from its read to its write."""
+        """Keep whether the queue is on in its file, beside the items."""
+        return self._kept(_IS_ON, is_on)
+
+    def _kept(self, choice: str, is_on: bool) -> dict:
+        """Keep one of the person's choices for the queue in its file, beside the items, holding the file from its read
+        to its write."""
         with self._file.held():
-            self._file.write({**self._file.read(), _IS_ON: is_on})
+            self._file.write({**self._file.read(), choice: is_on})
         return _ok()
 
     def _keep(self, prompts: list[Item]) -> None:

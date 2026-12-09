@@ -64,8 +64,9 @@ function promptQueueTools(prompts: Prompt[]) {
   let added = 0
   // The cards each flush took off, the copy the cdd server keeps of them in the queue archive.
   const flushes: string[] = []
-  // Whether the person switched the queue on for the chat; most tests work a queue that is on.
-  const switched = { isOn: true }
+  // Whether the person switched the queue on for the chat; most tests work a queue that is on. These tests read the
+  // single queue, so sub-agent mode is off; a test of sub-agent mode switches it on, and one of the default unsets it.
+  const switched: { isOn: boolean; isSubAgentMode?: boolean } = { isOn: true, isSubAgentMode: false }
   // The cards each send_to_chat sent, with the chat it sent them to, as the cdd server hands them to that chat's mailbox.
   const sends: { prompts: string[]; to_chat: string }[] = []
   // Each robot's theme, by its name, as bot.new and bot.set_theme keep it.
@@ -80,6 +81,7 @@ function promptQueueTools(prompts: Prompt[]) {
     chat: CHAT,
     prompts: shown().prompts.map(prompt => (prompt.is_done ? { id: prompt.id, text: prompt.text, is_done: true, robot: prompt.robot ?? '' } : answered(prompt))),
     is_on: switched.isOn,
+    ...(switched.isSubAgentMode === undefined ? {} : { is_sub_agent_mode: switched.isSubAgentMode }),
     themes: { ...themes },
     done_left_out: shown().leftOut,
   })
@@ -113,6 +115,14 @@ function promptQueueTools(prompts: Prompt[]) {
     },
     'queue.switch_off': () => {
       switched.isOn = false
+      return ok
+    },
+    'queue.switch_sub_agent_mode_on': () => {
+      switched.isSubAgentMode = true
+      return ok
+    },
+    'queue.switch_sub_agent_mode_off': () => {
+      switched.isSubAgentMode = false
       return ok
     },
     'queue.is_only_talk': args => ({ is_only_talk: TALK.includes(String(args.message)) }),
@@ -293,8 +303,6 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     isPlaying: { value: isPlaying, version: 1 },
     editing: { value: editing, version: 1 },
     askedAbout: { value: askedAbout, version: 1 },
-    // These tests read the single queue; a test of sub-agent mode seeds it on, and one of the default takes this off.
-    isSubAgentMode: { value: false, version: 1 },
   }
   on('state.get', (_, e) => {
     const key = (e as { key: string }).key
@@ -313,7 +321,13 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     stored.queue = { value: { chat: CHAT, prompts: server.prompts.map(answered), is_on: false }, version: stored.queue!.version + 1 }
   }
 
-  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions }
+  /** Sub-agent mode as the person left it on the server, and as the mod last read it; undefined is a chat that never chose. */
+  const setSubAgentMode = (isOn: boolean | undefined) => {
+    server.switched.isSubAgentMode = isOn
+    stored.queue = { value: server.call('queue.show', {}), version: stored.queue!.version + 1 }
+  }
+
+  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -595,7 +609,7 @@ test('pressing the on/off button of a queue switched off switches it on for the 
 // Asked 2026-12-08: /queue sends the robot rules by default, so a chat whose queue is on hands its cards to robots.
 test('a chat that never chose sends the robot rules with each message, as sub-agent mode is on by default', async ($, on) => {
   const seeded = seedQueue(on, false)
-  delete seeded.stored.isSubAgentMode
+  seeded.setSubAgentMode(undefined)
   const carried: string[] = []
   on('prompt.submit', (_, e) => {
     carried.push(...(e.context ?? []))
@@ -607,7 +621,8 @@ test('a chat that never chose sends the robot rules with each message, as sub-ag
   expect(carried.join(' ')).toContain('Sub-agent mode is on')
 })
 
-test('switching the queue on puts sub-agent mode on, so its messages carry the robot rules', async ($, on) => {
+// Card 8269e320b20c: sub-agent mode stays as the person set it, kept on the cdd server's queue beside whether it is on.
+test('switching the queue on leaves sub-agent mode as the person set it', async ($, on) => {
   const seeded = seedQueue(on, false)
   seeded.switchOff()
 
@@ -615,7 +630,20 @@ test('switching the queue on puts sub-agent mode on, so its messages carry the r
   await ui.press({ key: 'queue-power' })
   await ui.unmount()
 
-  expect(seeded.stored.isSubAgentMode?.value).toBe(true)
+  expect(seeded.isSubAgentMode).toBe(false)
+})
+
+test('a chat whose queue keeps sub-agent mode off sends no robot rules, as after a plugin reload', async ($, on) => {
+  seedQueue(on, false)
+  const carried: string[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(...(e.context ?? []))
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
+
+  expect(carried.join(' ')).not.toContain('Sub-agent mode is on')
 })
 
 test('pressing the on/off button of a queue switched on switches it off for the chat', async ($, on) => {
@@ -999,7 +1027,7 @@ test('+ keeps the draft in the prompt box when the model cannot place it', async
 async function pressedQueue($: TestEngine, on: TestOn, prompts: Prompt[], keys: string[], isSubAgentMode = false) {
   const seeded = seedQueue(on, true, '', prompts)
   seeded.stored.openSteps = { value: prompts.map(prompt => prompt.id), version: 1 }
-  if (isSubAgentMode) seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  if (isSubAgentMode) seeded.setSubAgentMode(true)
   for (const key of keys) {
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
     await ui.press({ key })
@@ -2025,7 +2053,7 @@ test('a later message carries the queue in order without its rules again', async
 })
 
 test('a later message in sub-agent mode carries the robots without the robot rules again', async ($, on) => {
-  const carried = await messageSentAgain($, on, () => {}, seeded => { delete seeded.stored.isSubAgentMode })
+  const carried = await messageSentAgain($, on, () => {}, seeded => { seeded.setSubAgentMode(undefined) })
 
   expect([carried.includes('Give each robot one code area'), carried.includes('Sub-agent mode is on')]).toEqual([false, true])
 })
@@ -2080,32 +2108,32 @@ const GROUPED = [
 function groupedQueue(on: TestOn, tasks: { prompts: string[]; name: string }[] = GROUPED, queued = QUEUED) {
   const robotOf = (text: string) => tasks.find(task => task.prompts.includes(text))?.name
   const seeded = seedQueue(on, true, '', queued.map(prompt => ({ ...prompt, ...(robotOf(prompt.text) ? { robot: robotOf(prompt.text) } : {}) })))
-  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.setSubAgentMode(true)
   seeded.stored.tasks = { value: tasks, version: 1 }
   seeded.stored.expandedAgents = { value: tasks.map((_, place) => place), version: 1 }
   return seeded
 }
 
-// Out of sub-agent mode the work is the chat's own again, so no card keeps a robot and no robot stays on the queue.
-test('switching sub-agent mode off takes every robot off the queue', async ($, on) => {
+// Out of sub-agent mode the chat works the queue itself, and every card keeps its robot for when the mode comes back.
+test('switching sub-agent mode off keeps it off on the cdd server', async ($, on) => {
   const seeded = groupedQueue(on)
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-sub-agents' })
   await ui.unmount()
 
-  expect(seeded.prompts.map(prompt => prompt.robot ?? '')).toEqual(seeded.prompts.map(() => ''))
+  expect(seeded.isSubAgentMode).toBe(false)
 })
 
-test('switching sub-agent mode off forgets the robots and their sub-agents', async ($, on) => {
+test('switching sub-agent mode off leaves every card on its robot', async ($, on) => {
   const seeded = groupedQueue(on)
-  seeded.stored.robotAgents = { value: { Sparky: 'agent-1' }, version: 1 }
+  const robots = seeded.prompts.map(prompt => prompt.robot ?? '')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-sub-agents' })
   await ui.unmount()
 
-  expect([seeded.stored.tasks!.value, seeded.stored.robotAgents!.value, seeded.stored.expandedAgents!.value]).toEqual([[], {}, []])
+  expect(seeded.prompts.map(prompt => prompt.robot ?? '')).toEqual(robots)
 })
 
 /** The grouped queue with each robot's sub-agent running and its card handed to it, each robot's queue open. */
@@ -2282,7 +2310,7 @@ test("each sub-agent's robot differs from the others", async ($, on) => {
  * then asked to do, if anything. */
 async function handOut($: TestEngine, on: TestOn, prompts: Prompt[], sent: Record<string, string> = {}, tasks = GROUPED, agents: Record<string, string> = {}) {
   const seeded = seedQueue(on, true, '', prompts)
-  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.setSubAgentMode(true)
   seeded.stored.tasks = { value: tasks, version: 1 }
   seeded.stored.isPlaying = { value: true, version: 1 }
   seeded.stored.sentCards = { value: sent, version: 1 }
@@ -2488,7 +2516,7 @@ test('hands out again once the card is given a bot', async ($, on) => {
  * stored state after it. */
 async function agentStarted($: TestEngine, on: TestOn, description: string, prompt: string) {
   const seeded = seedQueue(on, true, '', ROBOT_CARDS)
-  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.setSubAgentMode(true)
   seeded.stored.tasks = { value: GROUPED, version: 1 }
   const started: string[] = []
   on('agent.spawn', (_, e) => {
@@ -2521,7 +2549,7 @@ test("a sub-agent started for a card is remembered as the card's robot", async (
  * answers as given. The queue's stored state after it. */
 async function agentCalled($: TestEngine, on: TestOn, answer: Record<string, unknown>) {
   const seeded = seedQueue(on, true, '', ROBOT_CARDS)
-  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.setSubAgentMode(true)
   seeded.stored.tasks = { value: GROUPED, version: 1 }
   on('agent.spawn', () => ({ model: 'sonnet', agentId: 's1' }))
   // The only tool call the test makes is the Agent call, so the engine's answer to every call is the Agent tool's.
@@ -3214,7 +3242,7 @@ test("a closed robot shows how many of its items are done beside it, such as 1/2
  * queue set to check on the robot again. */
 async function robotStopped($: TestEngine, on: TestOn, prompts: Prompt[] = ROBOT_CARDS, agentId = 's1') {
   const seeded = seedQueue(on, true, '', prompts)
-  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.setSubAgentMode(true)
   seeded.stored.tasks = { value: GROUPED, version: 1 }
   seeded.stored.isPlaying = { value: true, version: 1 }
   seeded.stored.sentCards = { value: { Sparky: 'a', Bolt: 'b' }, version: 1 }
@@ -3348,7 +3376,7 @@ const RESTARTED_CARDS = ROBOT_CARDS.map(card => (card.id === 'a' ? { ...card, st
  * What this chat is asked at its start, the git calls the mod made, and the queue and stored state after. */
 async function chatRestarted($: TestEngine, on: TestOn, listed: { id: string; status: string; cwd: string }[] = [], prompts: Prompt[] = RESTARTED_CARDS) {
   const seeded = seedQueue(on, true, '', prompts)
-  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.setSubAgentMode(true)
   seeded.stored.tasks = { value: GROUPED, version: 1 }
   seeded.stored.sentCards = { value: { Sparky: 'a', Bolt: 'b' }, version: 1 }
   seeded.stored.robotAgents = { value: { Sparky: 'a1111111111', Bolt: 'a2222222222' }, version: 1 }
@@ -3500,7 +3528,7 @@ test("a sub-agent this chat starts for a card is that card handed out, so the ro
 
 test("a card this chat sends a robot's sub-agent itself is that card handed out, so the robot is not handed it again", async ($, on) => {
   const seeded = seedQueue(on, true, '', ROBOT_CARDS)
-  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.setSubAgentMode(true)
   seeded.stored.tasks = { value: GROUPED, version: 1 }
   seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
   planToolAnswers(on)
@@ -3514,7 +3542,7 @@ test("a card this chat sends a robot's sub-agent itself is that card handed out,
 // sub-agent mode and the queue never learned their sub-agents. A message naming a robot's card ties them.
 test("a message to a sub-agent the queue does not know, naming a robot's card, ties that robot to the sub-agent", async ($, on) => {
   const seeded = seedQueue(on, true, '', ROBOT_CARDS)
-  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.setSubAgentMode(true)
   seeded.stored.tasks = { value: GROUPED, version: 1 }
   seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
   planToolAnswers(on)
