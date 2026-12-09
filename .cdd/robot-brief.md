@@ -4,6 +4,18 @@ What every robot working in this repository (abd-context-driven-delivery, the CD
 
 CDD is built with CDD (the *bootstrap* principle in `.context/principles.md`): a new feature goes through the same practices, patterns and tests it ships, so the framework's own story map, models and story tests stay a true account of the code.
 
+## The architecture is mandatory
+
+The CDD architecture is a model of its own, kept in the knowledge graph: the `cdd_architecture` pattern overlay reads every practice, its parts and every door into the domain as nodes, and its rules judge them. Read it before any change, and keep every change inside it; a change that does not fit it is a design question for the lead, never a shortcut.
+
+- **The whole architecture:** `cdd_guidance/patterns/cdd_architecture/cdd_architecture.md` and its drawing, [cdd_architecture.drawio](http://127.0.0.1:8791/edit?f=cdd_guidance%2Fpatterns%2Fcdd_architecture%2Fcdd_architecture.drawio). Its mandatory parts:
+  - **Components and Edges** (Overview): practice class, practice document, node schema, model, practice formats, graph reading, knowledge graph, MCP tool, language adapter, and how they link (`describedBy`, `formats`, `reading`, `declares`, `buildsOn`). Every practice has every part, each part has one job.
+  - **One way to load, save, and render:** a model comes only from its practice's reading of the graph, changes only as node edits, and is written only through its format adapters.
+  - **Reaching the domain from outside Python:** every caller, a skill, an agent, a mod or a web page, goes through the same `@mcp @agent_tool` operation, through the generated language adapter.
+  - **Its Shared rules** (practice folder layout, a practice owns its formats, the knowledge graph and the practice's formats, domain and state, one object one set of generated classes): these are the rules `validate` checks on the graph.
+- **A Claude Code mod** (the queue band, the chat bar, the Files app): `cdd_guidance/patterns/cdd_claude_mod/cdd_claude_mod.md`, a view of the CDD domain: its Shared rules on domain and layout, client and contract, one line from view to domain, and state and drawing.
+- **See the architecture as nodes:** turn the `cdd_architecture` overlay on for the session (`ticket.choose_overlays`, `graph.set_overlays`) and ask the graph for a practice's parts and the files that break its rules, rather than reading the code by name.
+
 ## Read before you change anything
 
 - **`AGENTS.md`** at the root: the repository's layout, which module imports which, where context and tests live, and the test tiers.
