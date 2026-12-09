@@ -165,21 +165,27 @@ class OoadClass(OoadNode):
     @persisted
     def new_member(self, declaration: str) -> OoadClass:
         """Add a property or an operation declaration writes, such as `position: int` or `append(change: NodeChange):
-        NodeChange`, to this class's card in its markdown file, where the markdown format puts a member
-        (``MarkdownOoadClass.member_put``), every other line as it was, and answer the class
-        (``PersistentNode.put_in``)."""
+        NodeChange`, to this class's card in its markdown file: the card rendered again with the member by the
+        markdown format's adapter over its own lines (``PersistentNode._span_rendered``), every other line as it was,
+        and the knowledge graph taking the member as the file now reads (``PersistentNode._taken_in``); answer the
+        class. A class its tools named by a file of another format refuses it (*OwnLinesNotWritten*)."""
         node = self._graph_node
-        at, lines, member = self._written_by("markdown").member_put(self._own_heading_lines("add").text, declaration)
+        member = self._written_by("markdown").member_of(declaration)
         # A property hangs under its class as one of a group, which adds nothing to its path; an operation is the class's own.
         kebab = Name(member.name).kebab
-        self.put_in(at, lines, kebab if isinstance(member, Property) else f"{node.path}/{kebab}")
+        self._taken_in(lambda: self._member_rendered(declaration), kebab if isinstance(member, Property) else f"{node.path}/{kebab}", node.path)
         return self
 
-    def member_put(self, card: List[str], declaration: str) -> tuple:
-        """Where a member declaration writes goes on card, this class's card as its format writes it, the lines put in
-        there and the member; a format's class says how, and a class no format's class writes refuses the addition
-        (*OwnLinesNotWritten*)."""
+    def member_of(self, declaration: str) -> "Property | Operation":
+        """The member declaration writes, as this class's format writes a member; a format's class says how, and a
+        class no format's class writes refuses the addition (*OwnLinesNotWritten*)."""
         raise OwnLinesNotWritten(self, "add")
+
+    def _member_rendered(self, declaration: str) -> None:
+        """This class's card in its markdown file rendered again with the member declaration writes; refused when the
+        file its tools named it by is no markdown, or holds no card of it to render (*OwnLinesNotWritten*)."""
+        if self.lines_format != "markdown" or not self._span_rendered("markdown", self._own_place, "new_member", {"declaration": declaration}):
+            raise OwnLinesNotWritten(self, "add")
 
     @mcp
     @agent_tool
@@ -223,6 +229,16 @@ class OoadClass(OoadNode):
         its stereotypes or bases given, or one of its members taken off or renamed."""
         if operation == "set_stereotypes":
             read.stereotypes = list(arguments["stereotypes"])
+        elif operation == "rename":
+            for constructor in [each for each in read.operations if each.name == read.name]:
+                constructor.name = arguments["name"]
+            read.name = arguments["name"]
+        elif operation == "new_member":
+            member = read.member_of(arguments["declaration"])
+            if isinstance(member, Property):
+                read.properties = [*read.properties, member]
+            else:
+                read.operations = [*read.operations, member]
         elif operation == "set_bases":
             read.bases = list(arguments["bases"])
         elif operation in ("remove_member", "rename_member") and not any(_names(each, arguments["member"]) for each in [*read.properties, *read.operations]):

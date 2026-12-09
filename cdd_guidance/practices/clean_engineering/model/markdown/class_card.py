@@ -75,6 +75,17 @@ def _operation_in(line: str) -> Optional[Operation]:
     return operation
 
 
+def member_declared(declaration: str) -> "Property | Operation":
+    """The member declaration writes as a member line of a class card, such as `position: int` or `- _write(change:
+    NodeChange): None`, `+ ` before it unless it marks its access: an operation when its name is followed by its
+    parameters, else a property. A declaration that writes no member is refused (*NoMemberWritten*)."""
+    line = declaration.strip() if declaration.strip()[:1] in ("+", "-", "#", "~") else f"+ {declaration.strip()}"
+    member = _operation_in(line) if _OPERATION_LINE.match(line) else _property_in(line)
+    if member is None:
+        raise NoMemberWritten(declaration)
+    return member
+
+
 class NoMemberWritten(ValueError):
     """A declaration handed to a class's new member writes no member line a card reads, so nothing is put in."""
 
@@ -236,9 +247,7 @@ class ClassCard:
         no ``----`` gets the divider the member needs. A declaration that writes no member is refused (*NoMemberWritten*)."""
         line = declaration.strip() if declaration.strip()[:1] in ("+", "-", "#", "~") else f"+ {declaration.strip()}"
         is_operation = bool(_OPERATION_LINE.match(line))
-        member = _operation_in(line) if is_operation else _property_in(line)
-        if member is None:
-            raise NoMemberWritten(declaration)
+        member = member_declared(declaration)
         lines = self._lines
         own = next(index for index in range(len(lines), 0, -1) if lines[index - 1].strip())
         properties = next((index for index, each in enumerate(lines) if each.strip() == PROPERTIES), None)

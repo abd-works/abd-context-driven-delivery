@@ -46,7 +46,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 )
 from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
-from cdd_guidance.practices.clean_engineering.model.markdown.class_card import REPOSITORY_IN_ROOT, ClassCard
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import REPOSITORY_IN_ROOT, ClassCard, member_declared
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
 from cdd_guidance.practices.source_code import split_top_level
 from harness.guidance.practice_formats import Written
@@ -58,6 +58,8 @@ if TYPE_CHECKING:
     from harness.graph.location import Location
     from harness.graph.node_lines import NodeLines
     from harness.guidance.link_target import LinkTarget
+    from cdd_guidance.practices.clean_engineering.model.operation import Operation
+    from cdd_guidance.practices.clean_engineering.model.property import Property
 
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
@@ -152,17 +154,16 @@ class MarkdownOoadClass(OoadClass):
         return "\n".join(lines)
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name in place of the class's name in its card's heading, which writes the name first, its marks,
-        bases, note and any comment after it left as they were, and every other line of the card as it was. A class
-        written in a block inside its root's card, or whose heading does not write its name, is not renamed
-        (*OwnLinesNotWritten*)."""
-        if self._in_root or not lines.heading_renamed(self.name, name):
+        """Write name as the class's name on its card: the card rendered again under name by the markdown format's
+        adapter over its own lines (``PersistentNode._span_rendered``), its marks, bases, note and every other line as
+        they were. A class written in a block inside its root's card has no card of its own to render, and is not
+        renamed (*OwnLinesNotWritten*)."""
+        if self._in_root or not self._span_rendered("markdown", self._own_place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
 
-    def member_put(self, card: List[str], declaration: str) -> tuple:
-        """Where the member declaration writes goes on card, the lines put in there and the member, as the class-card
-        notation puts a member (*ClassCard* ``member_put``)."""
-        return ClassCard(card).member_put(declaration)
+    def member_of(self, declaration: str) -> "Property | Operation":
+        """The member declaration writes as a member line of a class card (``member_declared``)."""
+        return member_declared(declaration)
 
     def span_lines(self, texts: FileTexts, place: Optional[Location]) -> Optional[HeadingNodeLines]:
         """Its card in the markdown file: its heading and the lines under it up to the next heading, at place, else
@@ -179,6 +180,8 @@ class MarkdownOoadClass(OoadClass):
         read = type(self).read_card(heading, "\n".join(lines[1:]), 1)
         read._card_heading = heading
         read.card_level = len(lines[0]) - len(lines[0].lstrip("#"))
+        # A card renders a constructor line only when it was written with one, as a card read whole keeps it.
+        read._writes_constructor = any(read.is_constructor(operation) for operation in read.operations)
         return read
 
     def span_render(self, read: "MarkdownOoadClass") -> List[str]:
