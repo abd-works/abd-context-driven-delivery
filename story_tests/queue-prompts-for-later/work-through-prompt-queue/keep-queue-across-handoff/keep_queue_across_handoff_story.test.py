@@ -20,6 +20,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 PRACTICE_CATALOGUE.create_all()
 
 # Epic: Queue Prompts For Later
+# Map: ../../../../.context/story-map.md#s-cdd-server----keep-queue-across-handoff
 # Sub-epic: Work Through Prompt Queue
 # Scenarios: keep_queue_across_handoff_story.test.md
 # Requested 2026-12-08 (card 19bf0f3318de): every handoff saves the chat's queue without being asked, and a session
