@@ -154,8 +154,9 @@ export async function typeOverName(page: Page, field: Locator, typed: string): P
   await page.keyboard.press('Enter')
 }
 
-// The failed saves the Story UI shows.
-export const failureShown = (page: Page): Locator => page.locator('.edit-failure')
+// The failed saves the Story UI shows: the failure band across the top, and each format badge red because a change
+// could not be written in that format after the Story UI was answered.
+export const failureShown = (page: Page): Locator => page.locator('.edit-failure, .format-badge.failed')
 
 // Seed: the bookshop story map whose Browse Catalogue sub-epic keeps its stories' scenarios in a scenarios file of its
 // own, as a project's story tests folder does: Search Books has a scenario and a scenario outline with two examples,
