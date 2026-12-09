@@ -37,12 +37,6 @@ ParentBlock = Union[BddModel, Description, Context]
 _HELD_ALONE = "a block read alone"
 
 
-def _blocks_under(block: BehaviorBlock) -> List[BehaviorBlock]:
-    """Every context and `it` under block, at any depth."""
-    under = list(block.children_blocks())
-    return [*under, *(deeper for child in under for deeper in _blocks_under(child))]
-
-
 def _phrase_renamed(text: str, old: str, new: str) -> str:
     """text with the first place it writes old as a whole phrase, in any case, written with new, in lower case where
     text writes old in lower case."""
@@ -51,6 +45,18 @@ def _phrase_renamed(text: str, old: str, new: str) -> str:
         return text
     written = new.lower() if found.group(0).islower() else new
     return text[:found.start()] + written + text[found.end():]
+
+
+def _blank_top(lead: List[str]) -> List[str]:
+    """The blank lines lead opens with: the space between a block and what is above it, which belongs to its place."""
+    count = next((at for at, line in enumerate(lead) if line.strip()), len(lead))
+    return lead[:count]
+
+
+def _laid_out(lead: List[str], gap: Optional[List[str]]) -> List[str]:
+    """lead, the lines a block was read with above it, opening with gap, the blank lines of the place it now sits in,
+    in place of its own; lead as read when its place has none."""
+    return lead if gap is None else gap + lead[len(_blank_top(lead)):]
 
 
 class UnreadableSpec(ValueError):
@@ -108,6 +114,8 @@ class CodeBddModel(BddModel):
 
     def __init__(self, graph: Optional[Graph] = None) -> None:
         super().__init__(graph)
+        # The number the first line of the text a parse reads has in its file (``parse_code``).
+        self._numbered_from = 1
         self._kept_lines = KeptLines(self.language, (self.marker_line(), self.language.comment(SIGNATURE)))
         self._kept_preamble = KeptLines(self.language, self.default_imports())
 
@@ -145,8 +153,9 @@ class CodeBddModel(BddModel):
         as_read = spec_lines.inside_for(preamble) if spec_lines is not None and own else None
         # Another language's imports stay as a note under this language's, so the trip back finds them.
         lines = as_read if as_read is not None else (own or self.default_imports() + preamble.lines_in(self.language, "", ""))
-        for description in canonical.descriptions:
-            lines = lines + self._render_block(description, (), first=False)
+        gaps = self._gaps_read(canonical)
+        for index, description in enumerate(canonical.descriptions):
+            lines = lines + self._render_block(description, (), first=False, gap=gaps[index] if index < len(gaps) else None)
         if spec_lines is not None:
             return "\n".join(lines + spec_lines.closing)
         lines.extend(self.top_level_gap() + self._foreign(canonical.written and canonical.written.closing_body, ""))
@@ -159,13 +168,12 @@ class CodeBddModel(BddModel):
         it again (``block_rendered``)."""
         nested = bool(lines) and lines[0][:1].isspace()
         held = [self.block_open("description", _HELD_ALONE), *lines, *self.block_close()] if nested else list(lines)
-        self.parse_code("\n".join(held))
+        # The describe a nested block is read inside is written on the line before lines' first, numbered 0.
+        self.parse_code("\n".join(held), numbered_from=0 if nested else 1)
         top = self.descriptions[0] if self.descriptions else None
         block = next(iter(top.children_in_order()), None) if nested and top is not None else top
         if block is None:
             return None
-        for read in [block, *_blocks_under(block)]:
-            read.line, read.end_line = read.line - int(nested), read.end_line - int(nested)
         block.read_in = self
         return block
 
@@ -182,15 +190,15 @@ class CodeBddModel(BddModel):
             lines.pop(0)
         return lines
 
-    def _render_block(self, node: BehaviorBlock, parents: tuple, first: bool) -> List[str]:
-        """Written in this language under the same name: every line as read; renamed since it was read in this
-        language: every line as read but its heading, spelled again with its new name (``_heading``). Otherwise the
-        generic spelling."""
+    def _render_block(self, node: BehaviorBlock, parents: tuple, first: bool, gap: Optional[List[str]] = None) -> List[str]:
+        """Written in this language under the same name: every line as read, the blank lines above it those of its
+        place, gap, when its holder was read with one there; renamed since it was read in this language: every line as
+        read but its heading, spelled again with its new name (``_heading``). Otherwise the generic spelling."""
         path = parents + (node.name,)
         indent, inner = self._indents(path)
         written = self._written(node, path) or self._written_before_renamed(node)
         if written is not None:
-            opened, closing, closed = written.lead + self._heading(node, written), written.closing, written.close
+            opened, closing, closed = _laid_out(written.lead, gap) + self._heading(node, written), written.closing, written.close
         else:
             opened = self._gap(len(parents), first) + self._foreign(node.written and node.written.lead_body, indent)
             opened.append(f"{indent}{self.block_open(self._kind(node, len(parents)), node.name)}")
@@ -244,9 +252,20 @@ class CodeBddModel(BddModel):
             setup, leads[0] = self._comment_above_first(setup, leads[0])
         node.setup = self._kept_lines.body("\n".join(setup))
         node.written.inside = setup
+        node.read_gaps = [_blank_top(lead) for lead in leads]
         for order, ((_first, _last, read), lead) in enumerate(zip(children, leads), 1):
             read(lead, order)
         return closing
+
+    def _gaps_read(self, holder: Union[BddModel, Description, Context]) -> List[List[str]]:
+        """The blank lines holder was read with above each block it holds, by the block's place among them, when it was
+        read in this language; none otherwise, as a spec read from markdown is."""
+        written = holder.written
+        return holder.read_gaps if written is not None and written.language is self.language else []
+
+    def _numbered(self, line: int) -> int:
+        """The number line, counted from 1 in the text a parse reads, has in its file."""
+        return line + self._numbered_from - 1
 
     def _comment_above_first(self, setup: List[str], lead: List[str]) -> Tuple[List[str], List[str]]:
         """setup, and the lines above a block's first child, with the comment lines written right above that child, and
@@ -270,8 +289,9 @@ class CodeBddModel(BddModel):
         as_read = written.inside_for(body) if written is not None and body.language is self.language else None
         setup = as_read if as_read is not None else body.lines_in(self.language, inner, "")
         lines = list(setup)
+        gaps = self._gaps_read(node)
         for index, child in enumerate(node.children_in_order()):
-            lines.extend(self._render_block(child, path, first=index == 0 and not setup))
+            lines.extend(self._render_block(child, path, first=index == 0 and not setup, gap=gaps[index] if index < len(gaps) else None))
         if lines or as_read is not None:
             return lines
         return [f"{inner}{line}" for line in self.empty_block()]
@@ -373,9 +393,11 @@ class PythonBddModel(CodeBddModel):
         except SyntaxError as error:
             raise UnreadableSpec(self.language.name, error) from error
 
-    def parse_code(self, text: str) -> "PythonBddModel":
-        """The describe tree of a mamba spec. The graph scan reads every spec file this way and still records the source
-        facts of one that does not parse, so such a file reads as a spec with no describe tree; `parse` refuses it."""
+    def parse_code(self, text: str, numbered_from: int = 1) -> "PythonBddModel":
+        """The describe tree of a mamba spec, each block numbered at the lines it is written on, text's first line
+        numbered numbered_from. The graph scan reads every spec file this way and still records the source facts of one
+        that does not parse, so such a file reads as a spec with no describe tree; `parse` refuses it."""
+        self._numbered_from = numbered_from
         try:
             tree = ast.parse(text)
         except SyntaxError:
@@ -428,7 +450,7 @@ class PythonBddModel(CodeBddModel):
 
     def _node(self, statement: ast.With, node: BehaviorBlock, lead: List[str]) -> BehaviorBlock:
         """One `with <block>("name"):` statement read into the Description, Context, or Observation added for it."""
-        node.line, node.end_line = statement.lineno, statement.end_lineno
+        node.line, node.end_line = self._numbered(statement.lineno), self._numbered(statement.end_lineno)
         node.opened_as = statement.items[0].context_expr.func.id
         if statement.body[0].lineno == statement.lineno:
             source = "\n".join(self._lines)
@@ -461,7 +483,10 @@ class TypeScriptBddModel(CodeBddModel):
     # The spec files this model reads.
     suffixes = language.suffixes
 
-    def parse_code(self, text: str) -> "TypeScriptBddModel":
+    def parse_code(self, text: str, numbered_from: int = 1) -> "TypeScriptBddModel":
+        """The describe tree of a script spec, each block numbered at the lines it is written on, text's first line
+        numbered numbered_from."""
+        self._numbered_from = numbered_from
         self._lines = text.split("\n")
         self._read_spec(self._lines, self._child_blocks(DescribeCalls(text).describes, self))
         return self
@@ -488,7 +513,7 @@ class TypeScriptBddModel(CodeBddModel):
         return lambda lead, order: self._node(call, parent.add_child(call.behavior_kind, call.name, order), lead)
 
     def _node(self, call: "DescribeCall", node: BehaviorBlock, lead: List[str]) -> BehaviorBlock:
-        node.line, node.end_line = call.first_line + 1, call.last_line + 1
+        node.line, node.end_line = self._numbered(call.first_line + 1), self._numbered(call.last_line + 1)
         node.opened_as = call.kind
         if call.is_inline:
             whole = WrittenBlock(self.language, call.name, call.whole_lines)

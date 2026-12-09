@@ -43,6 +43,20 @@ _COMMENTED_CART = _CART_PYTHON.replace(
     '    with context("that has been created"):', '    # A cart nobody has added to.\n    with context("that has been created"):'
 )
 
+# A describe with no setup, whose first `it` sits straight under its heading and whose second follows a blank line.
+_EMPTY_CHECK = '''    with it("should be empty"):
+        expect(Cart().items).to(equal([]))
+
+'''
+_TWO_CHECKS = f'''from expects import equal, expect
+from mamba import description, it
+
+
+with description("a cart"):
+{_EMPTY_CHECK}    with it("should be full"):
+        expect(Cart().items).to(equal(["apple"]))
+'''
+
 _CART_JAVASCRIPT = """\
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -305,6 +319,33 @@ with description("a spec rendered to code"):
         with it("should read an it standing alone with its body"):
             observation = PythonBddModel().block_read(self.lines[11:13])
             expect(observation.read_in.block_rendered(observation)).to(equal(self.lines[11:13]))
+
+    with context("whose blocks are moved and taken out among the blank lines between them"):
+        with before.each:
+            self.spec = PythonBddModel().parse_code(_TWO_CHECKS)
+            self.spec.read_in = self.spec
+            self.cart = self.spec.descriptions[0]
+
+        with it("should write the block moved first with no blank line under its holder's heading"):
+            empty, full = self.cart.held_blocks()
+            self.cart.hold_blocks([full, empty])
+            rendered = self.spec.block_rendered(self.spec)
+            expect(rendered[rendered.index('with description("a cart"):') + 1]).to(equal('    with it("should be full"):'))
+
+        with it("should keep the blank line above the block moved second"):
+            empty, full = self.cart.held_blocks()
+            self.cart.hold_blocks([full, empty])
+            rendered = self.spec.block_rendered(self.spec)
+            expect(rendered[rendered.index('    with it("should be empty"):') - 1]).to(equal(""))
+
+        with it("should write the block left first with no blank line under its holder's heading once the first is taken out"):
+            self.cart.hold_blocks(self.cart.held_blocks()[1:])
+            expect(self.spec.block_rendered(self.spec)).to(equal(_TWO_CHECKS.replace(_EMPTY_CHECK, "").splitlines()))
+
+    with context("whose text is told the line of its file it starts at"):
+        with it("should number each block at its lines in the file"):
+            spec = PythonBddModel().parse_code(_TWO_CHECKS, numbered_from=10)
+            expect([(each.line, each.end_line) for each in spec.descriptions[0].held_blocks()]).to(equal([(15, 16), (18, 19)]))
 
     with context("that was developed, with a comment written above a context"):
         with before.each:

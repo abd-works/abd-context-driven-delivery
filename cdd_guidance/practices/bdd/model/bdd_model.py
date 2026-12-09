@@ -54,6 +54,8 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         super().__init__("spec", 0, graph)
         self.preamble = CodeBody()
         self.written = None
+        # The blank lines its file was read with above each describe, by the describe's place among them.
+        self.read_gaps: list[list[str]] = []
         self._descriptions = ModelChildren(self, "descriptions")
 
     @property

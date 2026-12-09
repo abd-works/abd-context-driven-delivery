@@ -217,12 +217,12 @@ class HoldsBlocks:
             raise OwnLinesNotWritten(self, operation)
         rest = [block for block in blocks if block not in named]
         if operation == "take_out":
-            read.hold_blocks(_blank_leads_in_place(blocks, rest))
+            read.hold_blocks(rest)
         elif operation == "move":
             at = next((index for index, block in enumerate(rest) if block.name == arguments["before"]), None)
             if at is None:
                 raise OwnLinesNotWritten(self, operation)
-            read.hold_blocks(_blank_leads_in_place(blocks, [*rest[:at], *named, *rest[at:]]))
+            read.hold_blocks([*rest[:at], *named, *rest[at:]])
         elif operation in _ADDED_KINDS:
             read.add_child(_ADDED_KINDS[operation], arguments["name"])
         else:
@@ -280,46 +280,27 @@ class HoldsBlocks:
         kind = spec if isinstance(spec, HoldsBlocks) else adapter.from_graph_node(spec, practice, file)
         texts = self.persisted_on.file_texts
         written = len(texts.of(Path(practice.reading.in_graph.source_root) / file))
-        read = kind.span_read(kind.span_lines(texts, Location(file, at.line, written)).text, adapter)
+        read = kind.span_read(kind.span_lines(texts, Location(file, 1, written)).text, adapter)
         if read is None:
             return
         _placed(spec, file, at.line, written)
-        _lines_given(edges, spec, read, at.line - 1, file)
-
-
-def _blank_leads_in_place(before: list, after: list) -> list:
-    """after, the blocks of a holder once an edit took one out or moved one, each block at a place written with only
-    blank lines above it given the blank lines above the block at that place before, as a whole render lays them out:
-    the space between blocks stays where it was while the blocks move through it."""
-    leads = [_blank_lead(block) for block in before]
-    for place, block in enumerate(after):
-        if place < len(leads) and leads[place] is not None and _blank_lead(block) is not None:
-            block.written.lead = leads[place]
-    return after
-
-
-def _blank_lead(block: Any) -> list[str] | None:
-    """The lines a block was read with above it, when they are all blank; none for a block read with words above it,
-    or read with no lines of its own."""
-    written = getattr(block, "written", None)
-    lead = written.lead if written is not None else None
-    return lead if lead is not None and not any(line.strip() for line in lead) else None
+        _lines_given(edges, spec, read, file)
 
 
 # The kind of block each edit that adds one adds, as a block's reader names it.
 _ADDED_KINDS = {"new_context": "context", "new_observation": "it"}
 
 
-def _lines_given(edges: Any, held: Node, read: Any, before: int, file: str) -> None:
-    """Give each block the graph holds straight under held, and under it, the lines read writes the block of its path
-    at in file, counted after line before."""
+def _lines_given(edges: Any, held: Node, read: Any, file: str) -> None:
+    """Give each block the graph holds straight under held, and under it, the lines read, the whole of file as its
+    format's adapter reads it, writes the block of its path at."""
     for child in read.children_blocks() if isinstance(read, BehaviorNode) else read.held_blocks():
         path = f"{held.path}/{Name(child.name).kebab}"
         found = next((each for each in edges.direct_children(held) if each.path == path and each.source is not None), None)
         if found is None:
             continue
-        _placed(found, file, before + child.line, before + child.end_line)
-        _lines_given(edges, found, child, before, file)
+        _placed(found, file, child.line, child.end_line)
+        _lines_given(edges, found, child, file)
 
 
 def _placed(node: Node, file: str, start: int, end: int) -> None:
@@ -337,6 +318,9 @@ class DescribeBlock(HoldsBlocks, BehaviorNode):
 
     def __init__(self, name: str, sequential_order: int = 1) -> None:
         super().__init__(name=name, sequential_order=sequential_order)
+        # The blank lines its file was read with above each block it holds, by the block's place among them, which a
+        # render of its format lays each block it then holds out with (*CodeBddModel*).
+        self.read_gaps: list[list[str]] = []
         self.contexts = ModelChildren(self, "contexts")
         # Spec code often puts `it` straight under the outermost describe.
         self.observations = ModelChildren(self, "observations")
