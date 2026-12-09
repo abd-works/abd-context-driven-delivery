@@ -486,6 +486,11 @@ export async function editRobotName($: EngineInterface, robot: string): Promise<
   await openEdit($, { target: 'robot', item: '', step: 0, robot, text: robot })
 }
 
+/** The answer box under a waiting decision: an empty text box opens on a line of its own under its question. */
+export async function answerDecision($: EngineInterface, decision: WaitingDecision): Promise<void> {
+  await openEdit($, { target: 'answer', item: decision.item, step: decision.step, robot: '', text: '' })
+}
+
 /** Open the one text box in place, closing any other without saving it. The box is drawn autoFocus, so it holds the
  * band's keys as the band takes them; a click on it gives them too. */
 async function openEdit($: EngineInterface, edit: InPlaceEdit): Promise<void> {
@@ -510,7 +515,9 @@ export async function saveEdit($: EngineInterface, text?: string): Promise<void>
 
 async function saveEditOf($: EngineInterface, edit: InPlaceEdit): Promise<void> {
   const card = (await heldQueue($)).prompts.find(prompt => prompt.id === edit.item)
-  if (edit.target === 'topic') {
+  if (edit.target === 'answer') {
+    await sendAnswer($, edit)
+  } else if (edit.target === 'topic') {
     await changeQueue($, () => botSetTheme($, edit.robot, edit.text))
   } else if (edit.target === 'robot') {
     await renameRobot($, edit.robot, edit.text.trim())
@@ -541,6 +548,17 @@ async function robotCardInHand($: EngineInterface, robot: string): Promise<Queue
   const handed = (await read($, sentCards))[robot]
   const cards = (await heldQueue($)).prompts.filter(prompt => prompt.robot && isSameRobot(prompt.robot, robot))
   return cards.find(prompt => prompt.id === handed) ?? cards.find(prompt => !prompt.is_done)
+}
+
+/** The person's answer to a waiting decision goes to this chat, the lead, naming the card, the step and the question it
+ * answers; an answer of only spaces, or one to a decision no longer waiting, sends nothing. */
+async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> {
+  const answer = edit.text.trim()
+  const decision = ((await heldQueue($)).waiting_decisions ?? []).find(waiting => waiting.item === edit.item && waiting.step === edit.step)
+  if (answer === '' || !decision) return
+  const step = decision.step > 0 ? ` step ${decision.step}` : ''
+  const text = (await queueInstructions($)).of('Answer a decision', { card: decision.item, step, question: decision.question, answer })
+  await $.prompt.submit({ text, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, `Answering "${decision.question}"`))
 }
 
 async function editCard($: EngineInterface, card: QueuedPrompt, text: string): Promise<void> {

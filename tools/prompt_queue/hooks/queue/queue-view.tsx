@@ -35,6 +35,7 @@ import {
   moveStepPointerDown,
   reviewStepDone,
   copyQuestion,
+  answerDecision,
   isHumanStep,
   splitGoal,
   hasInterruptionsToDo,
@@ -48,7 +49,7 @@ import {
   FULL_RUN_TIERS,
   type QueueState,
 } from './prompt-queue'
-import type { InPlaceEdit, PromptStep, QueuedPrompt, SubAgentTask } from '../../types'
+import type { InPlaceEdit, PromptStep, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { progressOf } from './plan-steps'
 import { StepToolView } from './step-tool-view'
 import {
@@ -393,9 +394,6 @@ function isAddingStepTo(editing: InPlaceEdit | null, prompt: QueuedPrompt): bool
   return editing?.target === 'new-step' && editing.item === prompt.id
 }
 
-/** The one text box the band opens in place of what it edits, as wide as what it edits, holding the text typed so far,
- * and its cancel button: Enter saves, Tab off it saves, Escape, the focus leaving the band or the cancel button closes
- * it with nothing changed. */
 /** The lines the edit box is drawn with: one for a short text, more for a long one, so the whole text shows as it is
  * edited; Enter still saves a box of several lines. */
 function editRowsOf(text: string): number {
@@ -403,8 +401,15 @@ function editRowsOf(text: string): number {
 }
 
 const EDIT_LINE_COLUMNS = 60
+
+/** What an empty box says to type, for the boxes that open empty. */
+const EDIT_PLACEHOLDERS: Partial<Record<InPlaceEdit['target'], string>> = { 'new-step': 'Type the task', answer: 'Type your answer' }
 const EDIT_MOST_ROWS = 6
 
+/** The one text box the band opens, holding the text typed so far, and its cancel button. It fills the line it opens on,
+ * and every line it opens on is as wide as the chat: a card's, a step's, a new task's, a robot's edit line under the
+ * robot, and a decision's answer line. Enter saves, Tab off it saves, Escape, the focus leaving the band or the cancel
+ * button closes it with nothing changed. */
 function EditBoxView($: EngineInterface, e: AbovePromptEvent, edit: InPlaceEdit) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Input } = elements
@@ -412,7 +417,7 @@ function EditBoxView($: EngineInterface, e: AbovePromptEvent, edit: InPlaceEdit)
   return (
     <Box key="queue-edit" width="100%" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" gap={1}>
       <Box key="queue-edit-field" width="100%" flexGrow={1} flexShrink={1} minWidth={0}>
-        <Input key={EDIT_BOX} value={edit.text} placeholder={edit.target === 'new-step' ? 'Type the task' : ''} submitLabel="save" autoFocus
+        <Input key={EDIT_BOX} value={edit.text} placeholder={EDIT_PLACEHOLDERS[edit.target] ?? ''} submitLabel="save" autoFocus
           rows={editRowsOf(edit.text)}
           onInput={text => typeEdit($, text)} onSubmit={text => saveEdit($, text)} />
       </Box>
@@ -494,23 +499,26 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   // The robot's picture and its name each take their presses through a see-through press cut off at their own edge: a
   // press laid over the whole line reached past the picture on the desktop, as a native button does, and took the
   // name's press. The picture and the count open the robot's queue; the name and the topic open a box to edit them.
+  // The name's and the topic's boxes open on a line of their own under the robot's line, as wide as the chat: on the
+  // line itself they had only the room the name and the count left, and wrapped a theme onto many short lines.
   return (
-    <Box key={`agent-robot-${number}`} flexDirection="row" alignItems="center" gap={1} width="100%">
-      {ClippedPressView($, e, `robot-box-${number}`, `collapse-agent-${number}`, picture, () => toggleAgentQueue($, place))}
-      {isEditingName
-        ? EditBoxView($, e, state.editing!)
-        : ClippedPressView($, e, `agent-name-box-${number}`, `agent-name-${number}`,
-            <Text bold color={isOpen ? LOOK.accent : LOOK.muted}>{name}</Text>, () => editRobotName($, name))}
-      <Text color={LOOK.muted}>-</Text>
-      {isEditingTopic
-        ? EditBoxView($, e, state.editing!)
-        : <Box key={`agent-theme-box-${number}`} position="relative" overflow="hidden" flexGrow={1} flexShrink={1} minWidth={0}>
-            <Text wrap="wrap" dimColor>{topic || 'add a topic'}</Text>
-            {PressAreaView($, e, `agent-theme-${number}`, CARD_PRESS_AREA, () => editTopic($, name, theme))}
-          </Box>}
-      <Text color={LOOK.muted}>-</Text>
-      <Button key={`agent-progress-${number}`} plain dimColor label={progress} onPress={() => toggleAgentQueue($, place)} />
-      {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: `Flush ${name}: take its finished cards off, keeping a copy of each in the queue archive; its open cards stay` }, () => flushRobot($, name))}
+    <Box key={`agent-robot-${number}`} flexDirection="column" width="100%">
+      <Box key={`agent-robot-row-${number}`} flexDirection="row" alignItems="center" gap={1} width="100%">
+        {ClippedPressView($, e, `robot-box-${number}`, `collapse-agent-${number}`, picture, () => toggleAgentQueue($, place))}
+        {ClippedPressView($, e, `agent-name-box-${number}`, `agent-name-${number}`,
+          <Text bold color={isOpen ? LOOK.accent : LOOK.muted}>{name}</Text>, () => editRobotName($, name))}
+        <Text color={LOOK.muted}>-</Text>
+        <Box key={`agent-theme-box-${number}`} position="relative" overflow="hidden" flexGrow={1} flexShrink={1} minWidth={0}>
+          <Text wrap="wrap" dimColor>{topic || 'add a topic'}</Text>
+          {PressAreaView($, e, `agent-theme-${number}`, CARD_PRESS_AREA, () => editTopic($, name, theme))}
+        </Box>
+        <Text color={LOOK.muted}>-</Text>
+        <Button key={`agent-progress-${number}`} plain dimColor label={progress} onPress={() => toggleAgentQueue($, place)} />
+        {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: `Flush ${name}: take its finished cards off, keeping a copy of each in the queue archive; its open cards stay` }, () => flushRobot($, name))}
+      </Box>
+      {(isEditingName || isEditingTopic) && (
+        <Box key={`agent-edit-line-${number}`} flexDirection="row" width="100%">{EditBoxView($, e, state.editing!)}</Box>
+      )}
     </Box>
   )
 }
@@ -561,7 +569,7 @@ function WaitingDecisionsView($: EngineInterface, e: AbovePromptEvent, state: Qu
         const place = prompts.findIndex(prompt => prompt.id === decision.item)
         const where = decision.step > 0 ? `${place + 1}. step ${decision.step}: ` : `${place + 1}. `
         const key = `decision-${decision.item}-${decision.step}`
-        return (
+        return [
           <Box key={key} flexDirection="row" gap={1} alignItems="center" width="100%">
             <Box flexGrow={1} flexShrink={1} minWidth={0}>
               <Text wrap="wrap" color={LOOK.human}>{`${where}${decision.question}`}</Text>
@@ -570,9 +578,29 @@ function WaitingDecisionsView($: EngineInterface, e: AbovePromptEvent, state: Qu
               <Button key={`decision-copy-${decision.item}-${decision.step}`} label="⧉" onPress={press => copyQuestion($, decision.question, press.surface)} />)}
             {decision.step > 0 && place !== -1 && TipView(elements, `decision-review-${decision.item}-${decision.step}`, 'Reviewed', 'ticks your review done, so the agent goes on',
               <Button key={`decision-review-${decision.item}-${decision.step}`} label="✓" onPress={() => reviewStepDone($, prompts[place]!, decision.step - 1)} />)}
-          </Box>
-        )
+          </Box>,
+          AnswerLineView($, e, state, decision),
+        ]
       })}
+    </Box>
+  )
+}
+
+/** The answer box under a waiting decision, on a line of its own as wide as the chat: at rest a dim box saying to
+ * type an answer, which a press opens as the band's one text box; Enter sends the answer to the lead. */
+function AnswerLineView($: EngineInterface, e: AbovePromptEvent, state: QueueState, decision: WaitingDecision) {
+  const { Box, Text } = $.ui.resolve(e)
+  const where = `${decision.item}-${decision.step}`
+  const isAnswering = state.editing?.target === 'answer' && state.editing.item === decision.item && state.editing.step === decision.step
+
+  return (
+    <Box key={`decision-answer-line-${where}`} flexDirection="row" width="100%">
+      {isAnswering
+        ? EditBoxView($, e, state.editing!)
+        : <Box position="relative" overflow="hidden" flexGrow={1} flexShrink={1} minWidth={0} paddingX={1} borderStyle="round" borderColor={LOOK.card}>
+            <Text dimColor>Type your answer, sent to the lead</Text>
+            {PressAreaView($, e, `decision-answer-${where}`, CARD_PRESS_AREA, () => answerDecision($, decision))}
+          </Box>}
     </Box>
   )
 }
@@ -595,7 +623,7 @@ function StepsView($: EngineInterface, e: AbovePromptEvent, state: QueueState, p
       {isFolding && DoneStepsLineView($, e, prompt, pointer, isDoneShown)}
       {steps.map((step, index) => (isFolding && !isDoneShown && index < pointer ? null : StepView($, e, state, prompt, step, index,
         index === pointer ? PointerArrowsView($, e, `step-pointer-up-${prompt.id}`, `step-pointer-down-${prompt.id}`, up, down) : null)))}
-      <Box flexDirection="row" gap={1}>
+      <Box key={`add-step-line-${prompt.id}`} flexDirection="row" gap={1} width="100%">
         {PointerOverlayView($, e, pointer === steps.length ? PointerArrowsView($, e, `step-pointer-up-${prompt.id}`, '', up) : null)}
         {isAddingStepTo(state.editing, prompt)
           ? EditBoxView($, e, state.editing!)

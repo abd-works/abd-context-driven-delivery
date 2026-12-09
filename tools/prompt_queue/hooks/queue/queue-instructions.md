@@ -182,6 +182,14 @@ Tell the person which robots are gone. For each card, read the uncommitted chang
 
 No answer came within a minute. Put prompt [{card}] back on the queue as unfinished: give it with item.edit a text that starts with "[decision required]", then the question and your recommendation. Then take the next prompt on the queue.
 
+## Answer a decision
+
+The person answers the decision waiting on prompt [{card}]{step}: {question}
+
+Their answer: {answer}
+
+Act on their answer. A [human review] step stays the person's to tick in the band.
+
 ## Send a card now
 
 Take prompt [{card}] on the queue now: {text}

@@ -1259,6 +1259,57 @@ for (const [key, question] of [['decision-copy-a-0', 'Merge to main now?'], ['de
   })
 }
 
+// Card 9b57004e070d: each waiting decision is answered from the band, the answer going to the lead.
+test("the answer press under a waiting decision opens a text box on a line of its own under it, as wide as the chat", async ($, on) => {
+  await pressedQueue($, on, DECIDING.map(prompt => structuredClone(prompt)), ['decision-answer-b-2'])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const line = await ui.find({ type: 'Box', key: 'decision-answer-line-b-2' })
+  await ui.unmount()
+
+  expect([line?.props.width, JSON.stringify(line).includes(EDIT_BOX)]).toEqual(['100%', true])
+})
+
+/** The messages sent to the chat once the answer box of the decision pressed is given answer and Enter. */
+async function answerSent($: TestEngine, on: TestOn, press: string, answer: string): Promise<string[]> {
+  const submitted: string[] = []
+  on('prompt.submit', (_, e) => {
+    submitted.push(e.text)
+    return { text: e.text }
+  })
+  await pressedQueue($, on, DECIDING.map(prompt => structuredClone(prompt)), [press])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.input({ key: EDIT_BOX, text: answer })
+  await ui.unmount()
+  return submitted
+}
+
+test("Enter in a decision's answer box sends the answer to the chat, naming its card, its step and its question", async ($, on) => {
+  const submitted = await answerSent($, on, 'decision-answer-b-2', 'Yes, it reads well')
+
+  expect([submitted.length, ...['Yes, it reads well', '[b]', 'step 2', 'Look at the story map'].map(words => submitted[0]?.includes(words))]).toEqual([1, true, true, true, true])
+})
+
+test("Enter in a card decision's answer box sends the answer naming the card and its question", async ($, on) => {
+  const submitted = await answerSent($, on, 'decision-answer-a-0', 'Merge it')
+
+  expect([submitted.length, ...['Merge it', '[a]', 'Merge to main now?'].map(words => submitted[0]?.includes(words))]).toEqual([1, true, true, true])
+})
+
+test("an answer of only spaces sends nothing to the chat", async ($, on) => {
+  const submitted = await answerSent($, on, 'decision-answer-b-2', '   ')
+
+  expect(submitted).toEqual([])
+})
+
+test("the new task box's line is as wide as the chat", async ($, on) => {
+  await pressedQueue($, on, REVIEWED.map(prompt => structuredClone(prompt)), ['add-step-a'])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const line = await ui.find({ type: 'Box', key: 'add-step-line-a' })
+  await ui.unmount()
+
+  expect([line?.props.width, JSON.stringify(line).includes(EDIT_BOX)]).toEqual(['100%', true])
+})
+
 test("the full-run button opens a short form of the unit, heavy and e2e tiers, each on, and Ask", async ($, on) => {
   await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['queue-full-run'])
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -3388,6 +3439,21 @@ test("a press on a robot's topic opens a text box on its line holding its whole 
 
   expect([box?.props.value, JSON.stringify(line).includes(EDIT_BOX)]).toEqual([SPARKY_THEME, true])
 })
+
+// Card 9b57004e070d: on the robot's line the topic box had only the room the name and the count left, and wrapped the
+// theme onto many short lines; the topic and name boxes open on a line of their own under it, as wide as the chat.
+for (const [box, press] of [['topic', 'agent-theme-1'], ['name', 'agent-name-1']] as const) {
+  test(`a robot's ${box} box opens on a line of its own under the robot's line, as wide as the chat`, async ($, on) => {
+    themedQueue(on, [])
+
+    const ui = await boxOpenedBy($, press)
+    const line = await ui.find({ type: 'Box', key: 'agent-edit-line-1' })
+    const robot = await ui.find({ type: 'Box', key: 'agent-robot-row-1' })
+    await ui.unmount()
+
+    expect([line?.props.width, JSON.stringify(line).includes(EDIT_BOX), JSON.stringify(robot).includes(EDIT_BOX)]).toEqual(['100%', true, false])
+  })
+}
 
 test("Enter in a robot's topic box saves the theme through bot.set_theme", async ($, on) => {
   const seeded = themedQueue(on, [])
