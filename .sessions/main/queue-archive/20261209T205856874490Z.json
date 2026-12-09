@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T20:58:56.874490+00:00",
+  "prompts": [
+    {
+      "id": "f42b7fad8eb5",
+      "text": "Robots stop fixing each other's tests: a failing test in another robot's area is reported to the lead, not fixed",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); new story Agent --> Report Failing Test Outside Own Area under Share Queue Among Robots, in .context/story-map.md and thin-slice.md (left uncommitted)",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot meets a failing test in its own area (fixes it), and in another robot's area (reports it to the lead with its output)",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md, Hand out section of queue-instructions.md gains the report-not-fix rule",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); register.test.tsx; queue-instructions.md Hand out and its fixture copy",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

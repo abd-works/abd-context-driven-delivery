@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T20:58:48.883115+00:00",
+  "prompts": [
+    {
+      "id": "3b0477b5c825",
+      "text": "Hand off before the context window passes half full: the lead finishes the card in hand, writes the session handoff and a new chat picks up the queue; a robot writes a mini handoff of just its card (what is done, found and decided, the step it stands at, its uncommitted files) on the card, ends, and a fresh robot starts from it",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the stories under Share Queue Among Robots: lead hands off at half full; robot hands off its card at half full",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); the lead passes half full mid-card; a robot passes half full mid-step; a fresh robot starts from the mini handoff",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); how a chat and a robot learn how full their context is, and where a robot's mini handoff is kept on its card",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); queue-instructions.md, the robot brief, and the check that warns at half full",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

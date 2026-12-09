@@ -1,0 +1,24 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T21:00:36.126900+00:00",
+  "prompts": [
+    {
+      "id": "d11f70653e9e",
+      "text": "Gears's final card for the review plan: once its other cards are done, reinstall, cdd.restart, plugin reload, heavy and e2e queue specs",
+      "steps": [
+        {
+          "text": "Reinstall (python scripts/install.py --ide Claude) and cdd.restart, by the lead",
+          "state": "pending"
+        },
+        {
+          "text": "Whole unit tier, then prompt_queue heavy and e2e specs, by the lead",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Reload the plugin and check the band and a robot run by eye",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

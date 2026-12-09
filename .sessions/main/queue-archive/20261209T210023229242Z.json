@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T21:00:23.229242+00:00",
+  "prompts": [
+    {
+      "id": "fbb900f1cc2d",
+      "text": "Review each card before it is done: when a robot reports, a short-lived reviewer reads only that card's commits, and the person sees its summary at a [human review] step",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); review passes; review finds a problem and it is queued on the same robot",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

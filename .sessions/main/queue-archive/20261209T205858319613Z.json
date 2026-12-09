@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T20:58:58.319613+00:00",
+  "prompts": [
+    {
+      "id": "788e8c2fe1e4",
+      "text": "A per-robot record of tokens, time and outcome, so the pool's cost and failures can be seen",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under the prompt log's epic",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot starts and ends; its record shows tokens, time and outcome",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools/prompt_log",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

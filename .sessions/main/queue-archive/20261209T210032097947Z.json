@@ -1,0 +1,32 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T21:00:32.097947+00:00",
+  "prompts": [
+    {
+      "id": "5a575eb58918",
+      "text": "Robot names are editable in the band like topics: a press on a robot's name opens its edit box, and the new name follows onto its cards and theme",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); update Rename Robot under Build Prompt Queue",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); rename a robot; rename to a name another robot has; an empty name changes nothing",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); bot.rename on the server and the band's name press",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); prompt_queue.py, register.test.tsx and queue-view.tsx",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

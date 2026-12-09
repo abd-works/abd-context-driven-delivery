@@ -1,0 +1,37 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T21:00:18.222973+00:00",
+  "prompts": [
+    {
+      "id": "ae933c4525da",
+      "text": "The lead examines every plan and puts CDD tooling on each robot's steps: each step names its practice, stage, fidelity, action and format, unless the prompt or plan already names a CDD tool; formats by stage: drawio diagrams for discovery a person will look at, markdown otherwise; markdown for specification; code for implementation; the pattern overlays that fit the system's architecture are loaded",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a plan with no CDD tool gets one per step; a plan that already names one keeps it; discovery for a person gets drawio; specification markdown; implementation code; overlays chosen from the architecture",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); what the hand-out reads to choose practice, fidelity, action, format and overlays",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); the lead's instructions in queue-instructions.md",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Publish the robots' official CDD tool list, the practice, fidelity and action tools the lead chooses from, in a form the person can read and check",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    }
+  ]
+}
