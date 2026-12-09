@@ -338,7 +338,7 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the description edit in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
-    with scenario("A node code declares too is edited on its card's heading lines in its markdown file | Clean Engineering | moves before | class NodeChange | harness/graph/change_log.py | harness/graph/.context/change-log-persistence-model.md | the card of NodeChange just before the card of ChangeLog"):
+    with scenario("A node code declares too is edited on its card's heading lines in its markdown file | Clean Engineering | moves before | class NodeChange | harness/graph/change_log.py | harness/graph/.context/change-log-persistence-model.md | harness/graph/.context/change-log-persistence-model.md | the card of NodeChange just before the card of ChangeLog"):
         with given("the markdown format is active for the Clean Engineering practice"):
             self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
         with and_("harness/graph/change_log.py declares the class NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card under its heading"):
@@ -355,7 +355,24 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the moves before in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
-    with scenario("A node code declares too is edited on its card's heading lines in its markdown file | Clean Engineering | edits the description of | class ChangeLog | harness/graph/change_log.py | harness/graph/.context/change-log-persistence-model.md | the new description under the heading of ChangeLog"):
+    with scenario("A node code declares too is edited on its card's heading lines in its markdown file | Clean Engineering | moves before | class NodeChange | harness/graph/change_log.py | harness/graph/change_log.py | harness/graph/.context/change-log-persistence-model.md | the card of NodeChange just before the card of ChangeLog"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
+        with and_("harness/graph/change_log.py declares the class NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card under its heading"):
+            pass
+        with when("the Agent moves before the class NodeChange through its node tool, naming it by harness/graph/change_log.py"):
+            # Agent -> ooad-class.move_before -> PersistentNode.persist(change) -> PersistentNode.moved_before
+            #   -> python writes no line -> lines_written_in("markdown") -> HeadingNodeLines at the card -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.move_before", file=CLASS_CODE, read_path="graph/node-change", other={"file": CLASS_CODE, "read_path": "graph/change-log"})
+        with then("harness/graph/.context/change-log-persistence-model.md holds the card of NodeChange just before the card of ChangeLog, every other line as it was"):
+            expect(self.project.written).to(equal("# Change Log Persistence Model\n\n## NodeChange <<Value Object>>\n\nOne edit to the model.\n\n+ position: int\n\n## ChangeLog\n\nThe session's record of every edit, see [ChangeLog](#changelog).\n\n+ append(change: NodeChange): NodeChange\n- _write(change: NodeChange): None\n"))
+        with and_("the knowledge graph places each node of harness/graph/.context/change-log-persistence-model.md at the lines a read of the files does now"):
+            held = self.project.places_held()
+            expect(held).to(equal(self.project.places_read_again()))
+        with and_("the markdown format has passed the moves before in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A node code declares too is edited on its card's heading lines in its markdown file | Clean Engineering | edits the description of | class ChangeLog | harness/graph/change_log.py | harness/graph/.context/change-log-persistence-model.md | harness/graph/.context/change-log-persistence-model.md | the new description under the heading of ChangeLog"):
         with given("the markdown format is active for the Clean Engineering practice"):
             self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
         with and_("harness/graph/change_log.py declares the class ChangeLog, and harness/graph/.context/change-log-persistence-model.md holds its card under its heading"):
@@ -364,6 +381,23 @@ with story("Write Node Edit To Markdown"):
             # Agent -> ooad-class.edit_description -> PersistentNode.persist(change) -> PersistentNode.described
             #   -> HeadingNodeLines at the class's place in the card file -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.edit_description", file=CLASS_MODEL, read_path="graph/change-log", description="Every edit the session made, in order.")
+        with then("harness/graph/.context/change-log-persistence-model.md holds the new description under the heading of ChangeLog, every other line as it was"):
+            expect(self.project.lines_changed()).to(equal([("The session's record of every edit, see [ChangeLog](#changelog).", "Every edit the session made, in order.")]))
+        with and_("the knowledge graph places each node of harness/graph/.context/change-log-persistence-model.md at the lines a read of the files does now"):
+            held = self.project.places_held()
+            expect(held).to(equal(self.project.places_read_again()))
+        with and_("the markdown format has passed the edits the description of in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A node code declares too is edited on its card's heading lines in its markdown file | Clean Engineering | edits the description of | class ChangeLog | harness/graph/change_log.py | harness/graph/change_log.py | harness/graph/.context/change-log-persistence-model.md | the new description under the heading of ChangeLog"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
+        with and_("harness/graph/change_log.py declares the class ChangeLog, and harness/graph/.context/change-log-persistence-model.md holds its card under its heading"):
+            pass
+        with when("the Agent edits the description of the class ChangeLog through its node tool, naming it by harness/graph/change_log.py"):
+            # Agent -> ooad-class.edit_description -> PersistentNode.persist(change) -> PersistentNode.described
+            #   -> python writes no line -> lines_written_in("markdown") -> HeadingNodeLines at the card -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.edit_description", file=CLASS_CODE, read_path="graph/change-log", description="Every edit the session made, in order.")
         with then("harness/graph/.context/change-log-persistence-model.md holds the new description under the heading of ChangeLog, every other line as it was"):
             expect(self.project.lines_changed()).to(equal([("The session's record of every edit, see [ChangeLog](#changelog).", "Every edit the session made, in order.")]))
         with and_("the knowledge graph places each node of harness/graph/.context/change-log-persistence-model.md at the lines a read of the files does now"):

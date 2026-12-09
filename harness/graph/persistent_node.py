@@ -296,12 +296,13 @@ class PersistentNode(ModelNode):
         """Move this node to just before other, a node under the same parent in its file: its heading, the lines under
         it and every node headed under it go before other's heading (*HeadingNodeLines*), and the knowledge graph puts it
         before other among its parent's children (*MovedInGraph*); answer the node. A practice's node class declares the
-        tool, naming the kind other is, which a call loads it as. Other in another file or under another parent is
-        refused (*OwnLinesNotWritten*)."""
+        tool, naming the kind other is, which a call loads it as. A node its tools named by a code file writes no line,
+        since code keeps no order of a model's nodes. Other in another file or under another parent is refused
+        (*OwnLinesNotWritten*)."""
         node, before = self._graph_node, other._graph_node
         edges = node.practice.reading.in_graph.edge_index
-        lines = self._own_heading_lines("move_before")
-        if not _written_in(before, self.change_file) or edges.direct_parent(node) is not edges.direct_parent(before) or not lines.moved_before(before):
+        lines = None if Format(self.lines_format).is_code else self._own_heading_lines("move_before")
+        if not _written_in(before, self.change_file) or edges.direct_parent(node) is not edges.direct_parent(before) or (lines is not None and not lines.moved_before(before)):
             raise OwnLinesNotWritten(self, "move_before")
         MovedInGraph(node.practice.reading.in_graph, node.source.file).made(node.path, before.path)
         return self
@@ -317,9 +318,12 @@ class PersistentNode(ModelNode):
     def described(self, description: str) -> PersistentNode:
         """Write description as the paragraphs just under this node's heading, every other line as it was
         (*HeadingNodeLines*), and give the knowledge graph's node the description a read of them gives it, in the fact
-        its kind keeps it in (``description_fact``, *MovedInGraph* ``fact_given``); answer the node. A practice's node class declares the tool."""
+        its kind keeps it in (``description_fact``, *MovedInGraph* ``fact_given``); answer the node. A node its tools
+        named by a code file writes no line, since no code writes a model's description. A practice's node class
+        declares the tool."""
         node = self._graph_node
-        self._own_heading_lines("edit_description").described(description)
+        if not Format(self.lines_format).is_code:
+            self._own_heading_lines("edit_description").described(description)
         if self.description_fact:
             MovedInGraph(node.practice.reading.in_graph, node.source.file).fact_given(node, self.description_fact, " ".join(description.split()))
         return self
@@ -392,6 +396,8 @@ class PersistentNode(ModelNode):
         node no code declares yet. Every other edit is written only once a format's node class says how."""
         if Format(format).is_code and (change.operation in ("move_before", "edit_description", "remove") or change.operation.startswith("new_")):
             return change.operation != "remove" or not self.code_files_in(format)
+        if format == "markdown" and change.operation in ("move_before", "edit_description"):
+            return self._card_written(change)
         if change.operation != "rename":
             return False
         if format in DRAWN_FORMATS:
@@ -423,13 +429,35 @@ class PersistentNode(ModelNode):
         node = self._graph_node
         place = node.places.get(format)
         if place is None:
-            return not any(fidelity.declared.includes(self.change_file) for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
+            return self._nothing_to_write_in(format)
         kind = type(self).kind_written_by(node.practice.formats.adapter_class(format))
         try:
             kind.named(change.node_name).standing_on(node).renamed_on_own_lines(NodeLines(node, self.persisted_on.file_texts, place), self.name)
         except OwnLinesNotWritten:
             return False
         return True
+
+    def _card_written(self, change: NodeChange) -> bool:
+        """Write change, a move or a description, at the node's heading in the markdown file it is written in besides
+        the file its tools named, such as the card of a class code declares, found by its path there, as its own
+        format writes it (*HeadingNodeLines*); whether it was written, or there is nothing to write
+        (``_nothing_to_write_in``)."""
+        node = self._graph_node
+        place = next((at for at in node.places.values() if Path(at.file).suffix == Format("markdown").extension and at.file != self.change_file), None)
+        if place is None:
+            return self._nothing_to_write_in("markdown")
+        lines = HeadingNodeLines(node, self.persisted_on.file_texts, place)
+        if change.operation == "edit_description":
+            lines.described(change.arguments["description"])
+            return True
+        before = next((each for each in node.practice.reading.in_graph.nodes_at_path(change.arguments["other"]) if _written_in(each, place.file)), None)
+        return before is not None and lines.moved_before(before)
+
+    def _nothing_to_write_in(self, format: str) -> bool:
+        """Whether a node with no place in format has nothing to write there: format is on only for fidelities other
+        than the one that writes the node's own file, such as a screen of the information architecture no html mockup
+        shows; on for that fidelity, the node should be written in it, and cannot be yet."""
+        return not any(fidelity.declared.includes(self.change_file) for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
 
     def references_renamed(self, format: str, old: str, new: str) -> None:
         """Write new in place of old on each line of format's files that other nodes' code names this node on, when
