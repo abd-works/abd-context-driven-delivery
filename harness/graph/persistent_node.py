@@ -453,15 +453,17 @@ class PersistentNode(ModelNode):
         return []
 
     def _drawing_in(self, format: str) -> Path | None:
-        """The drawing in format the session keeps beside this node's file, where a render of the file saves it: the
-        file a fidelity format is chosen for places for it (``saved_beside``), else, for a file no fidelity declares,
-        beside it under its own name in format; none when format is no drawing or no such drawing is there."""
+        """The drawing in format the session keeps beside this node's file, or beside another file it is written in,
+        such as the class model a class its code declares is drawn from, where a render of that file saves it: the file
+        a fidelity format is chosen for places for it (``saved_beside``), else, for a file no fidelity declares, beside
+        it under its own name in format; none when format is no drawing or no such drawing is there."""
         if format not in DRAWN_FORMATS:
             return None
-        chosen = (fidelity.session_output for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
-        placed = [output.written.saved_beside(self.written_file, format) for output in chosen]
-        beside = self.written_file.with_suffix(Format(format).extension)
-        return next((drawing for drawing in [*placed, beside] if drawing is not None and drawing.is_file()), None)
+        chosen = [fidelity.session_output for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats]
+        files = [self.written_file, *self._graph_node.written_files[1:]]
+        placed = [output.written.saved_beside(file, format) for file in files for output in chosen]
+        beside = [file.with_suffix(Format(format).extension) for file in files]
+        return next((drawing for drawing in [*placed, *beside] if drawing is not None and drawing.is_file()), None)
 
     def change(self, operation: str, arguments: dict[str, str]) -> NodeChange:
         """The change operation makes on this node with arguments, made by whoever the call answering it serves."""
@@ -474,15 +476,17 @@ class PersistentNode(ModelNode):
         """Keep change in the log, unless it is replayed from there, make it (made) in the node's own format, then
         write it in each other active format; answer what made answers, or the node as the graph holds it when its own
         format is behind or refused the write. A change the edit refuses for its own reasons is withdrawn from the log.
-        A view's edit is answered before its other formats are written (*WritesAfterAnswer*), so the view shows it
-        within the second while their badges wait; the writes still waiting from an earlier edit are made first."""
+        An edit a call asked for, a view's or a chat's, is answered before its other formats are written
+        (*WritesAfterAnswer*), so the view shows it within the second while their badges wait, and a failed write is
+        told as ever (*WriteFailuresTold*); the writes still waiting from an earlier edit are made first. An edit no call
+        asked for, such as a replay, writes them before it answers."""
         log = self.persisted_on.changes
         writes = WRITES_AFTER_ANSWER.of(log)
         with log.taking_turns, log.making():
             writes.write_waiting()
             logged = change if replaying else log.append(change)
             answer = self._made_in_own_format(logged, made, replaying)
-            if logged.source is ChangeSource.UI and not replaying:
+            if CALLS_BEING_ANSWERED.current is not None and not replaying:
                 writes.add(lambda: self._written_in_other_formats(logged))
             else:
                 self._written_in_other_formats(logged)

@@ -8,7 +8,7 @@ from pathlib import Path
 from expects import be_empty, contain, equal, expect, raise_error
 from mamba import before, context, description, included_context, it, shared_context
 
-from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.change_log import ChangeLog, FidelityFormat
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.persistent_node import persisted
@@ -92,10 +92,11 @@ def _again(failure: Exception | None) -> None:
         raise failure
 
 
-def _renamed_from_a_view(node, name: str, seen):
-    """Rename node in a call a view made, holding the log's turn until the call answers, as the cdd server's call does,
-    and answer what seen sees when it answers."""
-    turns, answering = node.persisted_on.changes.taking_turns, CALLS_BEING_ANSWERED.answering(ToolCall())
+def _renamed_in_a_call(node, name: str, seen, chat: bool = False):
+    """Rename node in a call a view made, or a chat, holding the log's turn until the call answers, as the cdd server's
+    call does, and answer what seen sees when it answers."""
+    call = ToolCall(request=ToolRequest(answers_a_chat=chat))
+    turns, answering = node.persisted_on.changes.taking_turns, CALLS_BEING_ANSWERED.answering(call)
     turns.acquire()
     answering.__enter__()
     try:
@@ -191,7 +192,7 @@ with shared_context("a persistent node of a practice"):
         with before.each:
             self.outcome["draws"] = True
             self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
-            self.drawn_at_answer, self.behind_at_answer = _renamed_from_a_view(self.node, "Basket", lambda: (self.outcome["drawn"], self.graph.changes.behind(DRAWIO)))
+            self.drawn_at_answer, self.behind_at_answer = _renamed_in_a_call(self.node, "Basket", lambda: (self.outcome["drawn"], self.graph.changes.behind(DRAWIO)))
 
         with it("should answer before the other format is written"):
             expect(self.drawn_at_answer).to(equal(0))
@@ -205,10 +206,28 @@ with shared_context("a persistent node of a practice"):
 
         with context("that is renamed again before the other format is written"):
             with before.each:
-                self.drawn_at_second_answer = _renamed_from_a_view(self.node, "Trolley", lambda: self.outcome["drawn"])
+                self.drawn_at_second_answer = _renamed_in_a_call(self.node, "Trolley", lambda: self.outcome["drawn"])
 
             with it("should write the first change in the other format before making the second"):
                 expect(self.drawn_at_second_answer).to(equal(1))
+
+    with context("that is renamed from a chat, with another format active for it"):
+        with before.each:
+            self.outcome["draws"] = True
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            self.drawn_at_answer = _renamed_in_a_call(self.node, "Basket", lambda: self.outcome["drawn"], chat=True)
+
+        with it("should answer before the other format is written"):
+            expect(self.drawn_at_answer).to(equal(0))
+
+    with context("that is renamed from a chat into a format that cannot write it"):
+        with before.each:
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True)
+            WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+        with it("should tell the chat the format failed once it is written after the answer"):
+            expect([each.format for each in self.graph.failures_told.told]).to(equal(["drawio"]))
 
     with context("that is renamed in a file changed by hand"):
         with before.each:
