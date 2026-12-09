@@ -137,22 +137,41 @@ describe('a receipt', () => {
 })
 """
 
-_CART_SKETCH = """\
-a cart
-  that has been created
-    it should hold no items
-  with an item added
-    it should hold the item
-    it should count one item
+# A BDD realization document, as the markdown format writes it: its title, then its describe tree in headings.
+_CART_REALIZED = """\
+# BDD Realization — cart
+
+## behavior driven development:
+
+### a cart
+
+#### that has been created
+
+```
+it should hold no items
+```
+
+#### with an item added
+
+```
+it should hold the item
+it should count one item
+```
 """
 
 _CART_REALIZATION = """\
-a cart
-  that has been created
-    ```
-    -> cart.items
-    it should hold no items
-    ```
+# BDD Realization — cart
+
+## behavior driven development:
+
+### a cart
+
+#### that has been created
+
+```
+-> cart.items
+it should hold no items
+```
 """
 
 _PLAYWRIGHT = """\
@@ -251,10 +270,10 @@ with description("a spec rendered to code"):
                     equal([("Description", "a receipt"), ("Observation", "should print the store name")])
                 )
 
-    with context("that was read from a sketch"):
+    with context("that was read from a BDD realization document"):
         with context("that is rendered to python"):
             with before.each:
-                self.rendered = _render("python", _CART_SKETCH, "markdown")
+                self.rendered = _render("python", _CART_REALIZED, "markdown")
 
             with it("should be python that parses"):
                 ast.parse(self.rendered)
@@ -271,22 +290,22 @@ with description("a spec rendered to code"):
 
         with context("that is rendered to python with the previous python spec"):
             with before.each:
-                self.rendered = _render("python", _CART_SKETCH, "markdown", previous=_CART_PYTHON)
+                self.rendered = _render("python", _CART_REALIZED, "markdown", previous=_CART_PYTHON)
 
-            with it("should keep the previous file's body for an it the sketch still has"):
+            with it("should keep the previous file's body for an it the realization still has"):
                 expect(self.rendered).to(contain(f"            {_PYTHON_ASSERT}"))
 
-            with it("should keep the previous file's setup for a context the sketch still has"):
+            with it("should keep the previous file's setup for a context the realization still has"):
                 expect(self.rendered).to(contain('            self.cart.add("apple")'))
 
-            with it("should mark an it new to the sketch as still to write"):
+            with it("should mark an it new to the realization as still to write"):
                 expect(self.rendered).to(
                     contain('        with it("should count one item"):\n            pass  # BDD: SIGNATURE')
                 )
 
         with context("that is rendered to python over a previous python spec that does not parse"):
             with it("should refuse, so no hand-written test body is replaced"):
-                expect(lambda: _render("python", _CART_SKETCH, "markdown", previous=_UNFINISHED_PYTHON)).to(
+                expect(lambda: _render("python", _CART_REALIZED, "markdown", previous=_UNFINISHED_PYTHON)).to(
                     raise_error(UnreadableSpec)
                 )
 

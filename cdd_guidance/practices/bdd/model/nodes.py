@@ -223,14 +223,14 @@ class HoldsBlocks:
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
         """Have the knowledge graph take operation's edit as a read of the lines just written gives it: the block taken
         out dropped, the block moved held before the other, the block added read from the file, and this holder and
-        every block under it at the lines the adapter now reads it at (``lines_read_again``)."""
-        # A block added is read from the file the edit was written in, which a node read from code and drawn by its
-        # realization is not read from.
-        written_here = MovedInGraph(self._graph_node.practice.reading.in_graph, self.change_file)
+        every block under it at the lines the adapter now reads it at (``lines_read_again``). Each is taken in the file
+        the block is read from, which for a block only a realization draws, in a holder read from code, is the
+        realization; a block added is read from the file the edit was written in."""
+        in_graph = self._graph_node.practice.reading.in_graph
         taken = {
-            "take_out": lambda: moved.removed(arguments["path"]),
-            "move": lambda: moved.made(arguments["path"], arguments["before_path"]),
-            **dict.fromkeys(_ADDED_KINDS, lambda: written_here.added(arguments["path"], self.graph_path)),
+            "take_out": lambda: self._moved_over(arguments["path"], moved).removed(arguments["path"]),
+            "move": lambda: self._move_taken(arguments["path"], arguments["before_path"], moved),
+            **dict.fromkeys(_ADDED_KINDS, lambda: MovedInGraph(in_graph, self.change_file).added(arguments["path"], self.graph_path)),
         }
         if operation not in taken:
             super().span_taken(moved, operation, arguments)
@@ -239,16 +239,44 @@ class HoldsBlocks:
             raise OwnLinesNotWritten(self, operation)
         self.lines_read_again()
 
+    def _move_taken(self, path: str, before_path: str, moved: MovedInGraph) -> bool:
+        """Have the knowledge graph take the move of the block at path to before the block at before_path; whether it
+        could. Two blocks read from different files, one from code and one only a realization draws, keep their order
+        in the graph, which holds a joined spec's blocks in its code's order (*GraphReading* ``_join_tree``): the move
+        changes only their lines in the realization, which ``lines_read_again`` gives them."""
+        block, other = self._read_at(path), self._read_at(before_path)
+        if block is not None and other is not None and block.source.file != other.source.file:
+            return True
+        return self._moved_over(path, moved).made(path, before_path)
+
+    def _moved_over(self, path: str, moved: MovedInGraph) -> MovedInGraph:
+        """What moves the block at path in the knowledge graph: moved, over this holder's own file, when the block is
+        read from it, else one over the file the block is read from."""
+        block = self._read_at(path)
+        if block is None or block.source.file == self._graph_node.source.file:
+            return moved
+        return MovedInGraph(self._graph_node.practice.reading.in_graph, block.source.file)
+
+    def _read_at(self, path: str) -> Node | None:
+        """The block of the knowledge graph at path that is read from a file; none when no file holds it."""
+        return next((each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(path) if each.source is not None), None)
+
     def written_in(self, format: str, operation: str, arguments: dict[str, Any]) -> bool:
         """Make operation's edit, which this holder made in its own file for a block it holds, in format: this holder
         rendered through format's adapter over its place there (``PersistentNode._span_rendered``), and it and every
         block under it given the lines the adapter now reads them at there (``lines_read_again``); whether it was
         written. A holder with no place in format has nothing to write there when format is code, which writes a
         realization's spec only once development writes it."""
-        place = next((at for at in self._graph_node.places.values() if Path(at.file).suffix == Format(format).extension), None)
-        if place is None:
+        own = format == self.lines_format
+        place = self._own_place if own else self._other_place_in(format)
+        if place is None and not own:
             return Format(format).is_code or self._nothing_to_write_in(format)
-        if not self._span_rendered(format, place, operation, arguments):
+        try:
+            if not self._span_rendered(format, place, operation, arguments):
+                return False
+        except OwnLinesNotWritten:
+            # Format does not hold the block the edit names, such as code a realization's new context is not yet
+            # written in: it fails for itself, and every other format writes the edit.
             return False
         self.lines_read_again(place)
         return True

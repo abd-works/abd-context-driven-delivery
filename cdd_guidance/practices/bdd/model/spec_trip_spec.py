@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-from expects import contain, equal, expect, raise_error
+from expects import be_true, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -63,40 +63,74 @@ describe("a cart", () => {
 });
 """
 
+# A BDD realization document, as the markdown format writes it: its title, then its describe tree in headings.
 _CART_TREE = """\
-a cart
-  with a book added
-    it should hold one line for the book
-    it should total the book's price
-    that has the same book added again
-      it should total twice the book's price
+# BDD Realization — spec
+
+Fidelity: behavior
+
+## behavior driven development:
+
+### a cart
+
+#### with a book added
+
+```
+it should hold one line for the book
+it should total the book's price
+```
+
+##### that has the same book added again
+
+```
+it should total twice the book's price
+```
 """
 
+# A python spec whose state is written above an observation of the same block, an order a realization's headings
+# cannot write, since a heading holds its own observations above the headings nested in it.
 _STATE_BEFORE_OBSERVATION = """\
-a cart
-  with a book added
-    that has the same book added again
-      it should total twice the book's price
-    it should hold one line for the book
+from mamba import description, context, it
+from expects import expect
+
+
+with description("a cart"):
+    with context("with a book added"):
+        with context("that has the same book added again"):
+            with it("should total twice the book's price"):
+                pass  # BDD: SIGNATURE
+
+        with it("should hold one line for the book"):
+            pass  # BDD: SIGNATURE
 """
 
 _ORDER_REALIZATION_TREE = """\
-an order
-  that has been placed from a cart
-    ```
-    order.status
-      <- str
-    it should await payment
-    ```
-    with a payment taken
-      ```
-      order.pay(amount)
-        -> Payment(amount)
-        <- Payment
-      order.is_paid
-        <- bool
-      it should be paid
-      ```
+# BDD Realization — spec
+
+Fidelity: realization
+
+## behavior driven development:
+
+### an order
+
+#### that has been placed from a cart
+
+```
+order.status
+  <- str
+it should await payment
+```
+
+##### with a payment taken
+
+```
+order.pay(amount)
+  -> Payment(amount)
+  <- Payment
+order.is_paid
+  <- bool
+it should be paid
+```
 """
 
 _ORDER_REALIZATION_PYTHON = '''\
@@ -248,9 +282,9 @@ with description("a spec taken to another format and back"):
             expect(_render("markdown", _render("typescript", _CART_TREE, "markdown"), "typescript")).to(equal(_CART_TREE))
 
     with context("that holds a nested state before an observation"):
-        with it("should keep the state above the observation through python"):
-            rendered = _render("markdown", _render("python", _STATE_BEFORE_OBSERVATION, "markdown"), "python")
-            expect(rendered).to(equal(_STATE_BEFORE_OBSERVATION))
+        with it("should keep the state above the observation through typescript and back to python"):
+            rendered = _render("python", _render("typescript", _STATE_BEFORE_OBSERVATION, "python"), "typescript")
+            expect(rendered.index("that has the same book added again") < rendered.index("should hold one line for the book")).to(be_true)
 
     with context("that is a realization tree"):
         with it("should write each call graph as comments above the python signature marker"):
