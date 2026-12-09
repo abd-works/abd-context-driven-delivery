@@ -4175,10 +4175,12 @@ test("a robot's sub-agent ending a turn with its card done asks the lead to star
   expect([review.includes('git log --grep a'), review.includes('only')]).toEqual([true, true])
 })
 
-test("the review's summary goes on the card as a [human review] step the person ticks", async ($, on) => {
+// Card 5d3b1742f9a3 (2026-12-09): a summary asks nothing, so its own mark keeps it out of the decisions waiting.
+test("the review's summary goes on the card as a [review summary] step the person ticks, not a [human review] decision", async ($, on) => {
   const { asked } = await robotStopped($, on, CARD_A_DONE)
 
-  expect(asked.join('\n')).toContain('"[human review] Review: ')
+  const review = asked.join('\n')
+  expect([review.includes('"[review summary] '), review.includes('[human review]')]).toEqual([true, false])
 })
 
 test('a problem the reviewer found is queued as a card on the same robot', async ($, on) => {

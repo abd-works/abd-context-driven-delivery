@@ -52,6 +52,11 @@ _VIEWER_STATE = re.compile(r"\s*<artifact-view-context\b[^>]*>.*?(?:</artifact-v
 DECISION_MARK = "[decision required]"
 # What marks a human step: the person's own, to look at or decide; the agent stops at it and never marks it done.
 HUMAN_STEP_MARK = "[human review]"
+# What marks a reviewer's summary of a robot's card: a human step too, the person's to read and tick, but it asks
+# nothing, so it is never listed among the decisions waiting.
+REVIEW_SUMMARY_MARK = "[review summary]"
+# Every mark that makes a step the person's.
+HUMAN_STEP_MARKS = (HUMAN_STEP_MARK, REVIEW_SUMMARY_MARK)
 # How many done prompts the queue's answer brings, the latest in the queue's order, each in brief: a long history of
 # done prompts, each with its steps and files, made the answer too long for the chat's tool result limit.
 DONE_PROMPTS_ANSWERED = 10
@@ -263,8 +268,8 @@ class StepStateUnknown(ValueError):
 
 
 class HumanStepIsThePersons(PermissionError):
-    """The agent tried to mark a human step done, one whose text starts with [human review]: only the person ticks it,
-    from the queue band, once they have looked or decided."""
+    """The agent tried to mark a human step done, one whose text starts with [human review] or [review summary]: only
+    the person ticks it, from the queue band, once they have looked or decided."""
 
     def __init__(self, prompt: str, step: str) -> None:
         super().__init__(f"step {step!r} of item {prompt!r} is a human step: stop, tell the person what to look at or "
@@ -342,13 +347,15 @@ class ItemSteps:
 
     @property
     def human_steps(self) -> list[int]:
-        """The number, from 1, of each human step: one whose text starts with [human review], the person's to tick."""
-        return [number for number, step in enumerate(self._steps, start=1) if step["text"].startswith(HUMAN_STEP_MARK)]
+        """The number, from 1, of each human step: one whose text starts with [human review] or [review summary], the
+        person's to tick."""
+        return [number for number, step in enumerate(self._steps, start=1) if step["text"].startswith(HUMAN_STEP_MARKS)]
 
     @property
-    def human_steps_not_done(self) -> list[tuple[int, str]]:
-        """Each human step the person has not ticked: its number, from 1, and its question, its text after the mark."""
-        return [(number, self._steps[number - 1]["text"][len(HUMAN_STEP_MARK):].strip()) for number in self.human_steps if self._steps[number - 1]["state"] != "done"]
+    def decision_steps_not_done(self) -> list[tuple[int, str]]:
+        """Each [human review] step the person has not ticked: its number, from 1, and its question, its text after the
+        mark. A [review summary] step asks nothing, so it is left out."""
+        return [(number, step["text"][len(HUMAN_STEP_MARK):].strip()) for number, step in enumerate(self._steps, start=1) if step["text"].startswith(HUMAN_STEP_MARK) and step["state"] != "done"]
 
     @property
     def is_at_human_step(self) -> bool:
@@ -428,7 +435,7 @@ class ItemSteps:
         if unknown is not None:
             raise StepStateUnknown(unknown)
         reviewed = {step["text"] for step in self._steps if step["state"] == "done"}
-        ticked = next((step["text"] for step in steps if step["text"].startswith(HUMAN_STEP_MARK) and step["state"] == "done" and step["text"] not in reviewed), None)
+        ticked = next((step["text"] for step in steps if step["text"].startswith(HUMAN_STEP_MARKS) and step["state"] == "done" and step["text"] not in reviewed), None)
         if ticked is not None:
             raise HumanStepIsThePersons(self._prompt, ticked)
         worded = [{"text": persons_words(step["text"]), "state": step["state"]} for step in steps]
@@ -519,8 +526,9 @@ class Item:
     @property
     @data_field
     def human_steps(self) -> list[int]:
-        """The number, from 1, of each of its human steps, whose text starts with [human review]: the person's to look
-        at or decide and to tick done, never the agent's. Reaching one marks the item waiting on the person."""
+        """The number, from 1, of each of its human steps, whose text starts with [human review] or [review summary]: the
+        person's to look at or decide and to tick done, never the agent's. Reaching one marks the item waiting on the
+        person."""
         return self.steps.human_steps
 
     @property
@@ -554,12 +562,13 @@ class Item:
 
     @property
     def waiting_decisions(self) -> list[WaitingDecision]:
-        """The decisions it waits on the person for, while it is open: each human step not ticked, with its question;
-        with none, itself when its text starts with [decision required], its question the text after the mark."""
+        """The decisions it waits on the person for, while it is open: each [human review] step not ticked, with its
+        question; with none, itself when its text starts with [decision required], its question the text after the
+        mark, unless it waits at a human step, such as a [review summary], which put that mark on it and asks nothing."""
         if self.is_done:
             return []
-        steps = [WaitingDecision(item=self._id, step=number, question=question) for number, question in self.steps.human_steps_not_done]
-        if steps or not self._text.startswith(DECISION_MARK):
+        steps = [WaitingDecision(item=self._id, step=number, question=question) for number, question in self.steps.decision_steps_not_done]
+        if steps or self.steps.is_at_human_step or not self._text.startswith(DECISION_MARK):
             return steps
         return [WaitingDecision(item=self._id, step=0, question=self._text[len(DECISION_MARK):].strip())]
 

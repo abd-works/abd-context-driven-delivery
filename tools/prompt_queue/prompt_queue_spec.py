@@ -577,6 +577,27 @@ with describe(Queue):
             self.queue.item(self.queue.prompts[0].id).edit("[decision required] Merge to main now?")
             expect(data_of(self.queue.show_whole())["waiting_decisions"]).to(equal([{"item": self.queue.prompts[0].id, "step": 0, "question": "Merge to main now?"}]))
 
+    with context("that a reviewer's summary is on a card"):
+        with before.each:
+            self.goal = self.queue.prompts[0].id
+            self.queue.item(self.goal).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[review summary] No problems found", "state": "pending"}])
+
+        with it("keeps the summary a human step, the person's to tick"):
+            expect(self.queue.prompts[0].human_steps).to(equal([2]))
+
+        with it("refuses the agent's tick of the summary"):
+            expect(lambda: self.queue.item(self.goal).step(2).done()).to(raise_error(HumanStepIsThePersons))
+
+        with it("leaves the card waiting on the person at its summary"):
+            expect(self.queue.prompts[0].is_waiting).to(equal(False))
+
+        with it("lists no decision waiting for the summary or its card, since a summary asks nothing"):
+            expect(self.queue.waiting_decisions).to(equal([]))
+
+        with it("lists only the question of a card holding a summary and a question"):
+            self.queue.item(self.goal).add_step("[human review] Merge to main now?")
+            expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 3, "question": "Merge to main now?"}]))
+
     with context("that the person asks the lead for a full run from the band"):
         with it("queues a card on the lead asking for the whole of each tier named, in tier order"):
             self.queue.ask_full_run(["e2e", "unit", "heavy"])

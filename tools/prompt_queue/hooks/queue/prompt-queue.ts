@@ -738,7 +738,8 @@ export async function finishAgentTurn($: EngineInterface, agentId: string, isAbo
 
 /** A robot's sub-agent ended a turn with the card it was handed done: before the card counts as done, this chat is
  * asked, once for that card, to have a short-lived reviewer read only that card's commits and to put its summary on
- * the card as a [human review] step, which opens the card again until the person ticks it. */
+ * the card as a [review summary] step, which opens the card again until the person ticks it; a summary asks nothing,
+ * so the cdd server never lists it among the decisions waiting. */
 async function askForReview($: EngineInterface, agentId: string): Promise<void> {
   const robot = Object.entries(await read($, robotAgents)).find(([, agent]) => agent === agentId)?.[0]
   const card = robot ? (await read($, sentCards))[robot] : undefined
