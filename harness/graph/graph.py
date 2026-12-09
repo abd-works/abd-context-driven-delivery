@@ -25,6 +25,7 @@ from harness.graph.explorer import ExplorerEntry, FilteredNode, FormatsSynched, 
 from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
+from harness.graph.removal_written import RemovalWritten
 from harness.graph.file_texts import FileTexts
 from harness.graph.write_failures import FailedWrite, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.graph_build import GraphBuild
@@ -1917,6 +1918,9 @@ class Graph(GraphExplorer):
             try:
                 node = self.node_changed_by(change, call)
             except LookupError as gone:
+                if self._removal_written(change, format):
+                    log.passed(written, change.position)
+                    continue
                 self.failures_told.failed(FailedWrite(change, format, change.file, str(gone)))
                 break
             if written not in node.fidelity_formats_of(format):
@@ -1930,6 +1934,14 @@ class Graph(GraphExplorer):
             if log.position_of(written) < change.position:
                 break
         return len(behind) - len(log.waiting_for(written))
+
+    def _removal_written(self, change: NodeChange, format: str) -> bool:
+        """Write change in format when it removed a node the graph no longer holds, from where the change keeps that
+        format drew or declared it (*RemovalWritten*); whether it was written."""
+        if change.operation != "remove":
+            return False
+        root = Path(self.practices.named(change.practice).reading.in_graph.source_root)
+        return RemovalWritten(self.file_texts, root, change).written_in(format)
 
     def node_changed_by(self, change: NodeChange, call: ToolCall) -> PersistentNode:
         """The node change was made on, as the graph holds it now, found for call: at the path the change names, else at

@@ -278,6 +278,25 @@ with story("Write Node Edit To Drawio"):
         with and_("the drawio format has passed the stereotype in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
+    with scenario("A removal the drawing missed is taken off it by a later synch, the node already off the graph | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
+        with given("the drawio format is switched off for the Clean Engineering practice's model"):
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": False})
+        with and_("the Agent removed the class NodeChange, which the drawing still draws"):
+            # Agent -> ooad-class.remove -> PersistentNode.persist -> PersistentNode._with_places_kept (the drawing and
+            #   the cells that drew it, kept with the change while the node is on the graph) -> ChangeLog.append
+            self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
+            expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).not_to(be_empty)
+        with when("the drawio format is switched on and the graph synchs it"):
+            # graph.synch -> Graph._synched -> Graph.node_changed_by (no node at node-change) -> Graph._removal_written
+            #   -> RemovalWritten.written_in("drawio") -> DrawnTakenOut.from_said -> ChangeLog.passed("drawio")
+            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": True})
+            self.project.call_from_chat("graph.synch")
+        with then("harness/graph/.context/change-log-persistence-model.drawio no longer draws the class NodeChange, every other line as it was"):
+            expect(self.project.written).to(equal(without_cells(self.project.drawn, "change-log-persistence-model--nodechange")))
+        with and_("the drawio format has passed the removal in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
     with scenario("Each practice takes its removed node off its drawio file | DDD | aggregate Order | .context/domain-model.drawio"):
         with given("the drawio format is active for the DDD practice"):
             self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TWO_AGGREGATES_TEXT), "ddd", "model")

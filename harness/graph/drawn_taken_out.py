@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from harness.markdown.format import Format
 from harness.whiteboard.whiteboard import Whiteboard
@@ -47,6 +47,15 @@ class DrawnTakenOut:
             frozenset({node.inner_cell_ids_of(path, name), *(f"{cell}/" for cell in redrawn)}),
             frozenset(node.board_keys_renamed(node.change("remove", {}))[0]),
         )
+
+    def said(self) -> dict[str, list[str]]:
+        """The removal as a change keeps it (``NodeChange.written_at``)."""
+        return {"cells": sorted(self.cells), "inside": sorted(self.inside), "keys": sorted(self.keys)}
+
+    @classmethod
+    def from_said(cls, said: dict[str, Any]) -> DrawnTakenOut:
+        """The removal a change keeps (``said``)."""
+        return cls(frozenset(said.get("cells", ())), frozenset(said.get("inside", ())), frozenset(said.get("keys", ())))
 
     def from_drawing(self, format: Format, text: str) -> str:
         """text, a drawing in format, without this removal's cells or elements; text itself when it holds none."""

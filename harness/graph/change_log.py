@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 from harness.graph.file_lines import long_path
 from harness.installation.data_class import data_field
@@ -65,7 +66,10 @@ class NodeChange:
     """*NodeChange* is one edit made on a node: the node's type and path, the file its model was opened from, the
     operation and the arguments it was made with, each a string as a tool is called with it, and who made it. Its
     position is its place in the log, given when the log appends it. It keeps the node's name as it was before the
-    edit, which a format that writes the name inside more, such as a class card's label in a drawing, finds it by."""
+    edit, which a format that writes the name inside more, such as a class card's label in a drawing, finds it by. A
+    removal keeps where each format other than the node's own drew or declared it (written_at), read while the node was
+    still on the graph, so a format that writes the removal later, such as through ``graph.synch``, finds what to take
+    out without the node (*RemovalWritten*)."""
 
     node_type: str
     node_path: str
@@ -76,16 +80,18 @@ class NodeChange:
     position: int = 0
     node_name: str = ""
     practice: str = ""
+    written_at: dict[str, Any] = field(default_factory=dict)
 
     @property
     def line(self) -> str:
         """The change as one line of the log."""
-        return json.dumps({"position": self.position, "node_type": self.node_type, "node_path": self.node_path, "file": self.file, "operation": self.operation, "arguments": self.arguments, "source": self.source.value, "node_name": self.node_name, "practice": self.practice}, ensure_ascii=False)
+        said = {"position": self.position, "node_type": self.node_type, "node_path": self.node_path, "file": self.file, "operation": self.operation, "arguments": self.arguments, "source": self.source.value, "node_name": self.node_name, "practice": self.practice}
+        return json.dumps({**said, "written_at": self.written_at} if self.written_at else said, ensure_ascii=False)
 
     @classmethod
     def from_line(cls, said: dict) -> "NodeChange":
         """The change one line of the log says."""
-        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]), str(said.get("node_name", "")), str(said.get("practice", "")) or _practice_kept_in(said["node_type"]))
+        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]), str(said.get("node_name", "")), str(said.get("practice", "")) or _practice_kept_in(said["node_type"]), dict(said.get("written_at", {})))
 
 
     def at(self, position: int) -> "NodeChange":
