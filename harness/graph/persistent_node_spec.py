@@ -2,6 +2,7 @@
 made, then written in its own format, and in each other format active for it. The same behaviours run for the node of
 each practice."""
 
+import tempfile
 from pathlib import Path
 
 from expects import be_empty, contain, equal, expect, raise_error
@@ -88,8 +89,9 @@ def _edited_node(base: type, made) -> object:
         "change_file": property(lambda self: "cart.md"),
         "change_path": property(lambda self: "cart"),
         "formats_active": property(lambda self: ["markdown"]),
-        # No fidelity's session keeps a drawing beside cart.md, so drawio has no cell of it to write.
+        # No fidelity's session keeps a drawing beside cart.md, and none is there, so drawio has no cell of it to write.
         "fidelities_writing": property(lambda self: []),
+        "written_file": property(lambda self: Path(tempfile.gettempdir()) / "no-drawing-beside" / "cart.md"),
         "rename": persisted(rename),
     })
     node = made(kind)

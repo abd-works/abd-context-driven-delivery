@@ -41,7 +41,8 @@ class ChangeLogUnreadable(Exception):
 class NodeChange:
     """*NodeChange* is one edit made on a node: the node's type and path, the file its model was opened from, the
     operation and the arguments it was made with, each a string as a tool is called with it, and who made it. Its
-    position is its place in the log, given when the log appends it."""
+    position is its place in the log, given when the log appends it. It keeps the node's name as it was before the
+    edit, which a format that writes the name inside more, such as a class card's label in a drawing, finds it by."""
 
     node_type: str
     node_path: str
@@ -50,16 +51,17 @@ class NodeChange:
     arguments: dict[str, str] = field(default_factory=dict)
     source: ChangeSource = ChangeSource.CHAT
     position: int = 0
+    node_name: str = ""
 
     @property
     def line(self) -> str:
         """The change as one line of the log."""
-        return json.dumps({"position": self.position, "node_type": self.node_type, "node_path": self.node_path, "file": self.file, "operation": self.operation, "arguments": self.arguments, "source": self.source.value}, ensure_ascii=False)
+        return json.dumps({"position": self.position, "node_type": self.node_type, "node_path": self.node_path, "file": self.file, "operation": self.operation, "arguments": self.arguments, "source": self.source.value, "node_name": self.node_name}, ensure_ascii=False)
 
     @classmethod
     def from_line(cls, said: dict) -> "NodeChange":
         """The change one line of the log says."""
-        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]))
+        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]), str(said.get("node_name", "")))
 
     def at(self, position: int) -> "NodeChange":
         """The change at its place in the log."""

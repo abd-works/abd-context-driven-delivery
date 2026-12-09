@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import re
+import sys
 from pathlib import Path
 
 from expects import equal, expect
@@ -13,10 +15,15 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
+from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -31,14 +38,10 @@ TOOLSETS = (
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
+    "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
 )
-STORY_MAP = ".context/story-map.md"
-STORY_MAP_TEXT = """# (E) Sell Books
-## (E) Fill Cart
-### (S) Shopper --> Add Book
-### (S) Shopper --> Remove Book
-"""
 STORY_MAP_DRAWING = ".context/story-map.drawio"
+CLASS_MODEL_DRAWING = "harness/graph/.context/change-log-persistence-model.drawio"
 
 
 class DrawioProject:
@@ -59,7 +62,7 @@ class DrawioProject:
         self.server = ProjectToolsets(project=self.root)
         self.server.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
         self.server.invoke("sessions.switch", {"name": SESSION, "create": True})
-        for chosen in (Path(file).suffix.lstrip(".").replace("md", "markdown"), "drawio"):
+        for chosen in (Format.from_extension(Path(file).suffix).name, "drawio"):
             self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": chosen, "is_chosen": True})
 
     def call_from_chat(self, tool: str, **arguments: str) -> dict:
@@ -78,6 +81,12 @@ class DrawioProject:
     @property
     def last_change(self) -> int:
         return ToolCall({}, self.root).session.graph.changes.last_position
+
+
+def cell_of(drawing: str, cell_id: str) -> str:
+    """What drawing writes for the cell with cell_id, up to the next cell; empty when it draws none."""
+    found = re.search(rf'<(?:mxCell|UserObject)\b[^<]*?\bid="{re.escape(cell_id)}".*?(?=<mxCell\b|<UserObject\b|</root>)', drawing, re.DOTALL)
+    return found.group(0) if found else ""
 
 
 def drawn_by(practice: type, text: str) -> str:
@@ -103,5 +112,21 @@ with story("Write Node Edit To Drawio"):
         with and_("every other line of .context/story-map.drawio is as it was"):
             moved = self.project.drawn.replace('"sell-books/fill-cart/add-book', '"sell-books/fill-cart/add-title').replace('value="Add Book"', 'value="Add Title"')
             expect(self.project.written).to(equal(moved))
+        with and_("the drawio format has passed the rename in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its drawio file | Clean Engineering | class ChangeLog | harness/graph/.context/change-log-persistence-model.drawio"):
+        with given("the drawio format is active for the Clean Engineering practice"):
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.drawio holds the class ChangeLog on its own lines"):
+            pass
+        with when("the Agent renames the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> MarkdownOoadClass.cell_id_of -> DrawnCells.renamed(old_id, new_id, old_name, new_name) -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal")
+        with then("harness/graph/.context/change-log-persistence-model.drawio holds the new name on the class's own lines"):
+            expect("ChangeJournal" in cell_of(self.project.written, "change-log-persistence-model--changejournal")).to(equal(True))
+        with and_("every other line of harness/graph/.context/change-log-persistence-model.drawio is as it was"):
+            expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).to(equal(cell_of(self.project.drawn, "change-log-persistence-model--nodechange")))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))

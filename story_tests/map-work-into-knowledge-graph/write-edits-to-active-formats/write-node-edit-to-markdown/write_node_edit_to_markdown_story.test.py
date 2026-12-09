@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from expects import equal, expect
@@ -16,6 +17,9 @@ import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with 
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from node_edit_examples import BDD_REALIZATION, BDD_REALIZATION_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -36,56 +40,6 @@ TOOLSETS = (
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
     "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
 )
-STORY_MAP = ".context/story-map.md"
-STORY_MAP_TEXT = """# (E) Sell Books
-## (E) Fill Cart
-### (S) Shopper --> Add Book
-### (S) Shopper --> Remove Book
-"""
-CLASS_MODEL = "harness/graph/.context/change-log-persistence-model.md"
-CLASS_MODEL_TEXT = """# Change Log Persistence Model
-
-## ChangeLog
-
-The session's record of every edit, see [ChangeLog](#changelog).
-
-+ append(change: NodeChange): NodeChange
-- _write(change: NodeChange): None
-
-## NodeChange <<Value Object>>
-
-One edit to the model.
-
-+ position: int
-"""
-DOMAIN_MODEL = ".context/domain-model.md"
-# The bookshop's domain model, whose Ordering context holds the aggregate Order under its `### Order` heading.
-DOMAIN_MODEL_TEXT = (Path(__file__).resolve().parents[4] / "cdd_guidance/practices/ddd/model/_examples/trip/domain-model.md").read_text(encoding="utf-8")
-
-
-BDD_REALIZATION = ".context/change-log-bdd-realization.md"
-# The realization of the change log's spec, the spec's source until it is written in code; its title names the spec.
-BDD_REALIZATION_TEXT = """# BDD Realization — change log
-
-Fidelity: realization
-
-The spec tree of `harness/graph/change_log_spec.py`, each `it should` with the operations it calls. `->` is a call.
-
-## behavior driven development:
-
-<!-- spec: harness/graph/change_log_spec.py -->
-
-### the change log a graph keeps its edits in
-
-#### that an edit is appended
-
-```
--> ChangeLog.append(change)
-it should give the change the next position
-```
-"""
-
-
 class MarkdownProject:
     """A throwaway project holding one practice's markdown file, whose node tools run on a cdd server's toolsets as an
     agent's chat calls them, with markdown chosen for the fidelity that writes the file."""

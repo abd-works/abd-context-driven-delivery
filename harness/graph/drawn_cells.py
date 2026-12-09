@@ -26,25 +26,35 @@ class DrawnCells:
         self._texts = texts
         self._path = path
 
-    def renamed(self, old_id: str, new_id: str, label: str) -> bool:
-        """Label the cell whose id is old_id label and give it, and every cell under it, ids under new_id; whether the
-        file draws a cell with old_id, and so was written."""
+    def renamed(self, old_id: str, new_id: str, old_name: str, new_name: str) -> bool:
+        """Write new_name where the label of the cell whose id is old_id first writes old_name as a whole word, the
+        rest of the label, such as a class card's stereotype and members, as it was, and give the cell, and every cell
+        under it, ids under new_id; whether the file draws a cell with old_id whose label writes old_name, and so was
+        written."""
         text = "".join(self._texts.of(self._path))
         cell = re.search(rf'<(mxCell|UserObject)\b[^>]*\bid="{re.escape(escape(old_id, _ESCAPED))}"[^>]*>', text)
         if cell is None:
             return False
-        labelled = _labelled(cell.group(0), _LABEL_OF[cell.group(1)], escape(label, _ESCAPED))
+        labelled = _labelled(cell.group(0), _LABEL_OF[cell.group(1)], escape(old_name, _ESCAPED), escape(new_name, _ESCAPED))
+        if labelled is None:
+            return False
         text = text[: cell.start()] + labelled + text[cell.end():]
         self._texts.write(self._path, _ids_moved(text, escape(old_id, _ESCAPED), escape(new_id, _ESCAPED)).splitlines(keepends=True))
         return True
 
 
-def _labelled(tag: str, attribute: str, label: str) -> str:
-    """tag with its label attribute written as label, added when the tag writes none."""
-    written = re.compile(rf'\b{attribute}="[^"]*"')
-    if written.search(tag):
-        return written.sub(lambda _found: f'{attribute}="{label}"', tag, count=1)
-    return re.sub(r"^<(\w+)", lambda found: f'<{found.group(1)} {attribute}="{label}"', tag, count=1)
+def _labelled(tag: str, attribute: str, old_name: str, new_name: str) -> str | None:
+    """tag with new_name in place of the first whole word old_name its label attribute writes; none when it writes
+    no such word. A label may write the name escaped once more, as a card drawn in HTML does."""
+    label = re.search(rf'\b{attribute}="([^"]*)"', tag)
+    if label is None:
+        return None
+    for old, new in ((old_name, new_name), (escape(old_name), escape(new_name))):
+        named = re.compile(rf"(?<!\w){re.escape(old)}(?!\w)")
+        if named.search(label.group(1)):
+            written = named.sub(lambda _found: new, label.group(1), count=1)
+            return tag[: label.start(1)] + written + tag[label.end(1):]
+    return None
 
 
 def _ids_moved(text: str, old_id: str, new_id: str) -> str:

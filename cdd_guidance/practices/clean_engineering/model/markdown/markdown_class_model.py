@@ -44,6 +44,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     Module,
     OoadClass,
 )
+from harness.annotations.name import Name
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import REPOSITORY_IN_ROOT, ClassCard
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
@@ -143,6 +144,14 @@ class MarkdownOoadClass(OoadClass):
             lines.extend(ClassCard([], writes_constructor=self._writes_constructor).lines_of(self))
         lines.append("")
         return "\n".join(lines)
+
+    def cell_id_of(self, path: str, name: str) -> str:
+        """The id a render of a class diagram gives the card of the class called name: its module's name and its own,
+        `change-log-persistence-model--change-log`. Its module is the one the `#` heading nearest above its card names,
+        as a read of the document names it."""
+        lines = self.persisted_on.file_texts.of(self.written_file)[: self._graph_node.source.start_line]
+        module = next((_heading_words(line[1:]) for line in reversed(lines) if re.match(r"^#\s", line)), "")
+        return f"{Name(module).title_slug}--{Name(name).title_slug}"
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
         """Write name in place of the class's name in its card's heading, which writes the name first, its marks,

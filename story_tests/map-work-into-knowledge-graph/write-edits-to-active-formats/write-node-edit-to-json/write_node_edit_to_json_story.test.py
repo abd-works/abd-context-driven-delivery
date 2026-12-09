@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from expects import equal, expect
@@ -17,6 +18,9 @@ from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from node_edit_examples import UX_MAP, UX_MAP_TEXT  # noqa: E402
+
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
 # Map: ../../../../.context/story-map.md
@@ -29,9 +33,6 @@ TOOLSETS = (
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.ux.model.nodes:Screen",
 )
-UX_MAP = "ux/ux.json"
-# The ordering UX map, whose first screen, Catalog, the example renames Story Map, writing its `"name"` line.
-UX_MAP_TEXT = (Path(__file__).resolve().parents[4] / "cdd_guidance/practices/ux/model/_examples/trip/ordering-ux-map.json").read_text(encoding="utf-8")
 
 
 class JsonProject:

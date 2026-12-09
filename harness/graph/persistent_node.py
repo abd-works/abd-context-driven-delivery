@@ -257,28 +257,30 @@ class PersistentNode(ModelNode):
         if drawing is None or change.operation != "rename":
             return False
         cells = DRAWN_FORMATS[format](self.persisted_on.file_texts, drawing)
-        return cells.renamed(self.cell_id_at(change.node_path), self.cell_id_at(self._graph_node.path), self.name)
+        return cells.renamed(self.cell_id_of(change.node_path, change.node_name), self.cell_id_of(self._graph_node.path, self.name), change.node_name, self.name)
 
-    def cell_id_at(self, path: str) -> str:
-        """The id a render of a drawing gives the cell of the node at path: the path itself, as the story map's render
-        spells it; a practice whose render spells it otherwise says how."""
+    def cell_id_of(self, path: str, name: str) -> str:
+        """The id a render of a drawing gives the cell of this node at path called name: the path itself, as the story
+        map's render spells it; a practice whose render spells it otherwise says how."""
         return path
 
     def _drawing_in(self, format: str) -> Path | None:
-        """The drawing in format the session keeps beside this node's file, as a render of the file saves it there
-        (``saved_beside``) for a fidelity format is chosen for; none when format is no drawing or none is there."""
+        """The drawing in format the session keeps beside this node's file, where a render of the file saves it: the
+        file a fidelity format is chosen for places for it (``saved_beside``), else, for a file no fidelity declares,
+        beside it under its own name in format; none when format is no drawing or no such drawing is there."""
         if format not in DRAWN_FORMATS:
             return None
         chosen = (fidelity.session_output for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
-        placed = (output.written.saved_beside(self.written_file, format) for output in chosen)
-        return next((drawing for drawing in placed if drawing is not None and drawing.is_file()), None)
+        placed = [output.written.saved_beside(self.written_file, format) for output in chosen]
+        beside = self.written_file.with_suffix(Format(format).extension)
+        return next((drawing for drawing in [*placed, beside] if drawing is not None and drawing.is_file()), None)
 
     def change(self, operation: str, arguments: dict[str, str]) -> NodeChange:
         """The change operation makes on this node with arguments, made by whoever the call answering it serves."""
         call = CALLS_BEING_ANSWERED.current
         source = ChangeSource.CHAT if call is None or call.request.answers_a_chat else ChangeSource.UI
         kind = type(self)
-        return NodeChange(f"{kind.__module__}.{kind.__qualname__}", self.change_path, self.change_file, operation, arguments, source)
+        return NodeChange(f"{kind.__module__}.{kind.__qualname__}", self.change_path, self.change_file, operation, arguments, source, node_name=self.name)
 
     def persist(self, change: NodeChange, made: Callable[[], Answer], replaying: bool = False) -> Answer:
         """Keep change in the log, unless it is replayed from there, make it (made) in the node's own format, then

@@ -18,18 +18,18 @@ DRAWING = (
 )
 
 
-def renamed(old_id: str, new_id: str, label: str) -> tuple[bool, str]:
+def renamed(old_id: str, new_id: str, old_name: str, new_name: str) -> tuple[bool, str]:
     """Whether the drawing's cell old_id was renamed, and the drawing as it is after."""
     path = Path(tempfile.mkdtemp()) / "story-map.drawio"
     path.write_text(DRAWING, encoding="utf-8")
-    written = DrawnCells(FileTexts(), path).renamed(old_id, new_id, label)
+    written = DrawnCells(FileTexts(), path).renamed(old_id, new_id, old_name, new_name)
     return written, path.read_text(encoding="utf-8")
 
 
 with description("the cells a node is drawn as in a draw.io file"):
     with context("that draws the node's cell"):
         with before.all:
-            self.written, self.drawing = renamed("sell-books/fill-cart/add-book", "sell-books/fill-cart/add-title", "Add Title")
+            self.written, self.drawing = renamed("sell-books/fill-cart/add-book", "sell-books/fill-cart/add-title", "Add Book", "Add Title")
 
         with it("should say it wrote the drawing"):
             expect(self.written).to(equal(True))
@@ -48,14 +48,25 @@ with description("the cells a node is drawn as in a draw.io file"):
 
     with context("that draws the node in a cell wrapped to carry a link"):
         with it("should write the new name as the wrapper's label"):
-            _written, drawing = renamed("sell-books/fill-cart", "sell-books/stock-cart", "Stock Cart")
+            _written, drawing = renamed("sell-books/fill-cart", "sell-books/stock-cart", "Fill Cart", "Stock Cart")
             expect('<UserObject label="Stock Cart" id="sell-books/stock-cart">' in drawing).to(equal(True))
+
+    with context("that draws the node in a card whose label writes more than its name"):
+        with it("should write the new name in place of the old, the rest of the label as it was"):
+            path = Path(tempfile.mkdtemp()) / "model.drawio"
+            path.write_text('<mxCell id="m--changelog" value="&lt;b&gt;ChangeLog&lt;/b&gt;&lt;br&gt;+ append()" />', encoding="utf-8")
+            DrawnCells(FileTexts(), path).renamed("m--changelog", "m--changejournal", "ChangeLog", "ChangeJournal")
+            expect(path.read_text(encoding="utf-8")).to(equal('<mxCell id="m--changejournal" value="&lt;b&gt;ChangeJournal&lt;/b&gt;&lt;br&gt;+ append()" />'))
+
+    with context("whose cell's label does not write the old name"):
+        with it("should say it did not write the drawing"):
+            expect(renamed("sell-books/fill-cart/add-book", "sell-books/fill-cart/add-title", "Remove Book", "Add Title")[0]).to(equal(False))
 
     with context("that draws no cell for the node"):
         with it("should say it did not write the drawing"):
-            expect(renamed("sell-books/gone", "sell-books/still-gone", "Still Gone")).to(equal((False, DRAWING)))
+            expect(renamed("sell-books/gone", "sell-books/still-gone", "Gone", "Still Gone")).to(equal((False, DRAWING)))
 
     with context("with a name that XML must escape"):
         with it("should write the name escaped"):
-            _written, drawing = renamed("sell-books/fill-cart/add-book", "sell-books/fill-cart/add-a-b", 'Add "A" & <B>')
+            _written, drawing = renamed("sell-books/fill-cart/add-book", "sell-books/fill-cart/add-a-b", "Add Book", 'Add "A" & <B>')
             expect('value="Add &quot;A&quot; &amp; &lt;B&gt;"' in drawing).to(equal(True))
