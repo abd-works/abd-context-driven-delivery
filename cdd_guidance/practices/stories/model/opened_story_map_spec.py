@@ -1,0 +1,132 @@
+"""A story map opened in a session, a story's rename, description and actor saved by rendering the one story through
+the markdown adapter on its own lines, in the story map and at the heading its scenarios file names it under, every
+other line left as it was; an actor change no story map's own lines can take is refused, every file left as it was."""
+
+import json
+import shutil
+
+from expects import equal, expect, raise_error
+from mamba import after, before, context, description, it
+
+from harness.agent_tools.tool_call import ToolCall
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused
+from cdd_guidance.practices.stories.model.story_map import StoryMap
+from space.session.spec_support.throwaway_project import ThrowawayProject
+
+_MAP_FILE = ".context/story-map.md"
+_STORY_MAP = (
+    "# (E) Sell Books\n"
+    "\n"
+    "## (E) Take Orders\n"
+    "\n"
+    "### (S) Customer --> Gift Order\n"
+    "\n"
+    "A gift is wrapped.\n"
+    "\n"
+    "### (S) Customer --> Pay Order\n"
+)
+_SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
+_SCENARIOS = (
+    "# Sub-epic: Take Orders\n"
+    "\n"
+    "## Story: Gift Order\n"
+    "\n"
+    "#### Scenario: Gift an order\n"
+    "\n"
+    "*Given* a Customer with an open order\n"
+    "*When* the Customer marks the order as a gift\n"
+    "*Then* the order is wrapped\n"
+)
+_UNMAPPED_FILE = "story_tests/sell-books/ship-orders/ship_orders_story.test.md"
+_UNMAPPED = (
+    "# Sub-epic: Ship Orders\n"
+    "\n"
+    "## Story: Ship Order\n"
+    "\n"
+    "#### Scenario: Ship an order\n"
+    "\n"
+    "*Given* a paid order\n"
+    "*When* the order ships\n"
+    "*Then* the Customer is told\n"
+)
+
+
+class _Project:
+    """A throwaway project whose open session holds the story map, its scenarios file, and a scenarios file of a story
+    no story map lists, its knowledge graph read by the first load."""
+
+    def __init__(self) -> None:
+        self.root = ThrowawayProject().root
+        (self.root / ".git").mkdir()
+        session = self.root / ".sessions" / "orders"
+        session.mkdir(parents=True)
+        (session / "session.json").write_text(json.dumps({"name": "orders"}), encoding="utf-8")
+        for file, text in ((_MAP_FILE, _STORY_MAP), (_SCENARIOS_FILE, _SCENARIOS), (_UNMAPPED_FILE, _UNMAPPED)):
+            (self.root / file).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / file).write_text(text, encoding="utf-8")
+        self.call = ToolCall({}, self.root)
+
+    def story(self, file: str, name: str):
+        """The story called name, on the map the session's graph holds of file."""
+        story_map = StoryMap.load(file, call=self.call)
+        return next(story for epic in story_map.epics for sub_epic in epic.epics for story in sub_epic.stories if story.name == name)
+
+    def text(self, file: str) -> str:
+        return (self.root / file).read_text(encoding="utf-8")
+
+    def removed(self) -> None:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+
+with description("a story map opened in a session, a story's edit saved on its own lines"):
+    with context("of a story renamed"):
+        with before.all:
+            self.project = _Project()
+            self.project.story(_MAP_FILE, "Gift Order").rename("Wrap Order")
+
+        with after.all:
+            self.project.removed()
+
+        with it("should write only the story's heading on the story map"):
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("(S) Customer --> Gift Order", "(S) Customer --> Wrap Order")))
+
+        with it("should write only the heading its scenarios file names it under"):
+            expect(self.project.text(_SCENARIOS_FILE)).to(equal(_SCENARIOS.replace("## Story: Gift Order", "## Story: Wrap Order")))
+
+    with context("of a story described anew"):
+        with before.all:
+            self.project = _Project()
+            self.project.story(_MAP_FILE, "Gift Order").edit_description("A gift is wrapped in paper.")
+
+        with after.all:
+            self.project.removed()
+
+        with it("should write only the description under its heading on the story map"):
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("A gift is wrapped.", "A gift is wrapped in paper.")))
+
+    with context("of a story given another actor"):
+        with before.all:
+            self.project = _Project()
+            self.project.story(_MAP_FILE, "Gift Order").change_actor("Friend")
+
+        with after.all:
+            self.project.removed()
+
+        with it("should write only the story's heading, pointing from the new actor"):
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("(S) Customer --> Gift Order", "(S) Friend --> Gift Order")))
+
+    with context("of a story no story map lists, given an actor through its scenarios file"):
+        with before.all:
+            self.project = _Project()
+            self.story = self.project.story(_UNMAPPED_FILE, "Ship Order")
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be refused"):
+            expect(lambda: self.story.change_actor("Courier")).to(raise_error(StoryMapEditRefused))
+
+        with it("should leave its scenarios file as it was"):
+            expect(self.project.text(_UNMAPPED_FILE)).to(equal(_UNMAPPED))
