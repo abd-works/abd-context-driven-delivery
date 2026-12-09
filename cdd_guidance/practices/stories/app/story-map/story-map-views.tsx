@@ -1706,7 +1706,7 @@ function IncrementLabel({
         onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
         onChange={(e) => setEditName(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(); }
+          if (e.key === 'Enter') { e.preventDefault(); save(); }
           if (e.key === 'Escape') setEditName(increment.name);
         }}
         onBlur={save}
@@ -1820,7 +1820,7 @@ function StoryActorEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'
       onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
       onChange={(e) => setActor(e.target.value)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(); }
+        if (e.key === 'Enter') { e.preventDefault(); save(); }
         if (e.key === 'Escape') setActor(story.actor);
       }}
       onBlur={save}
