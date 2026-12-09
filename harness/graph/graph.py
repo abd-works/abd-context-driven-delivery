@@ -1809,9 +1809,12 @@ class Graph(GraphExplorer):
 
     def _written_as_is(self, path: Path) -> None:
         """Keep the file at path, which the graph's nodes just wrote, in the manifest as it is now, so a server that
-        holds the graph saved after the write does not take the graph's own write for a hand edit."""
+        holds the graph saved after the write does not take the graph's own write for a hand edit, and have the graph
+        saved before its file is read or the process ends (``GraphReads.changed_unsaved``): a server started after
+        it then opens the graph with the write, and reads none of the files its edits wrote again."""
         if self.manifest is not None:
             self.manifest = self.manifest.read_again([path])
+            self.reads.changed_unsaved()
 
     @property
     def changes(self) -> ChangeLog:

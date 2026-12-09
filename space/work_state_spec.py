@@ -53,3 +53,17 @@ with description("a chat's work state"):
 
         with it("should treat an unknown chat as no chat"):
             expect(self.state("unknown").session).to(equal("legacy-compare"))
+
+    with context("with sessions opened by two chats in this checkout, one in another, and a call naming no chat"):
+        with before.each:
+            self.state("chat-a").session = "self-care"
+            self.state("chat-b").session = "main"
+            self.state().session = "legacy-compare"
+            self.other = Path(tempfile.mkdtemp())
+            WorkState(self.other, "chat-c", home=self.home).session = "elsewhere"
+
+        with after.each:
+            shutil.rmtree(self.other, ignore_errors=True)
+
+        with it("should name each chat working in this checkout"):
+            expect(sorted(self.state().chats_working_here())).to(equal(["chat-a", "chat-b"]))

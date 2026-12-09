@@ -449,7 +449,7 @@ class GraphReads:
             manifest = self._graph.manifest
             if manifest is not None:
                 self._graph.manifest = manifest.read_with_added(files)
-            self._changed_unsaved()
+            self.changed_unsaved()
             return True
 
     def _beside_a_build(self) -> bool:
@@ -477,7 +477,7 @@ class GraphReads:
         self._edited_beside_build = []
         self._refresh(files, BuildTask(BuildStep.REFRESH, apart=False, checks=False))
 
-    def _changed_unsaved(self) -> None:
+    def changed_unsaved(self) -> None:
         """The graph changed and its file does not hold the change: write it once the changes stop, or before the file
         is read (``saving``), when the graph holds the whole working copy as read, as a restarted server trusts."""
         if self.holds_whole_read:
@@ -662,7 +662,7 @@ class GraphReads:
             states = RefreshedFiles.states_of(refreshing.named or [])
             graph.manifest = manifest if manifest is not None else self._read_again(graph.scope.named or [])
             self._build_or_mark_stale(task)
-            self._changed_unsaved()
+            self.changed_unsaved()
             self._refreshed.keep(states, graph.build.revision)
             return GraphLoaded(f"Refreshed {len(scope.named)} files.")
         if task.checked is not None:

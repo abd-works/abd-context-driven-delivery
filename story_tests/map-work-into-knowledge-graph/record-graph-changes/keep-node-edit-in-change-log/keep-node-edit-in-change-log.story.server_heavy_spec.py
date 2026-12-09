@@ -3,11 +3,16 @@ made through the cdd server's own node tools as a chat calls them, and one story
 Story editor calls them, on a throwaway project holding this repository's story map and its scenarios, with markdown,
 drawio, whiteboard and code active. The session's graph is current before the edit, as it is once the session is open
 and a view shows the node; only the call's answer is timed. The Story editor's edits are answered as the cdd server
-answers a call (``McpHost.answer_for_chat``), which writes the formats other than the node's own after the answer."""
+answers a call (``McpHost.answer_for_chat``), which writes the formats other than the node's own after the answer. The
+change log is the record of the edit: each is checked by the line the call wrote in the change log file, never by the
+graph's JSON, which is saved later and onto which a load replays the log. The first edit after a restart is made by a
+cdd server started in a process of its own on the same project once the first process ended, which warms the graph of
+every session open there as it starts."""
 
 import functools
 import json
 import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -33,6 +38,7 @@ from harness.agent_tools.agent_tools import ToolsetReference  # noqa: E402
 from harness.agent_tools.tool_call import ToolCall, ToolRequest  # noqa: E402
 from harness.graph.change_log import FidelityFormat  # noqa: E402
 from harness.graph.file_lines import long_path  # noqa: E402
+from harness.graph.unsaved_graphs import UNSAVED_GRAPHS  # noqa: E402
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.mcp.mcp_server import McpHost, ProjectToolsets  # noqa: E402
@@ -52,6 +58,9 @@ _STORY_MAP = ".context/story-map.md"
 # The story map's drawings, written after a Story editor edit is answered.
 _STORY_MAP_DRAWINGS = {format: FidelityFormat("stories", "story_map", format) for format in ("drawio", "whiteboard")}
 _SESSION_FILE = f".sessions/{_SESSION}/session.json"
+_CHANGE_LOG = f".sessions/{_SESSION}/change-log.jsonl"
+# The longest a restarted server's start may take to warm the session's graph before the spec gives up on it.
+_WARM_SECONDS = 120
 _TOOLSETS = (
     "space.session.sessions:Sessions",
     "space.session.practices.practice_session_output:FidelitySessionOutput",
@@ -121,12 +130,26 @@ class _SizedProject:
 
     def renamed(self, tool: str, **arguments: str) -> "_Renamed":
         """The rename tool makes with arguments, called as a chat calls it, with how long its answer took."""
-        log = ToolCall({}, self.root).session.graph.changes
-        before = log.last_position
+        before = ToolCall({}, self.root).session.graph.changes.last_position
         started = time.perf_counter()
         answered = self._server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True)))
         took = time.perf_counter() - started
-        return _Renamed(took, json.dumps(answered, default=data_of), log.last_position - before)
+        return _Renamed(took, json.dumps(answered, default=data_of), self.logged_since(before))
+
+    def logged_since(self, position: int) -> list[str]:
+        """The operation of each change the change log file holds after position, in the order its lines write them."""
+        lines = (json.loads(line) for line in (self.root / _CHANGE_LOG).read_text(encoding="utf-8").splitlines() if line.strip())
+        return [line["operation"] for line in lines if "operation" in line and line["position"] > position]
+
+    def restarted(self, edits: list[tuple[str, dict[str, str]]]) -> dict[str, float]:
+        """The seconds each of edits took to answer, made in order by a cdd server started in a process of its own on
+        this project once this one has ended as a process ends: its writes after the answers made, its graph saved."""
+        WRITES_AFTER_ANSWER.of(ToolCall({}, self.root).session.graph.changes).write_waiting()
+        UNSAVED_GRAPHS.save_all()
+        ran = subprocess.run([sys.executable, "-c", _RESTARTED_SERVER, str(self.root), str(_REPO), json.dumps(_TOOLSETS), json.dumps(edits), str(_WARM_SECONDS)], capture_output=True, text=True, encoding="utf-8", timeout=_WARM_SECONDS * 2)
+        if ran.returncode != 0:
+            raise RuntimeError(f"the restarted cdd server failed: {ran.stderr[-2000:]}")
+        return json.loads(ran.stdout.strip().splitlines()[-1])
 
 
     def edited_from_the_story_editor(self, tool: str, **arguments: str) -> "_EditedFromView":
@@ -142,7 +165,7 @@ class _SizedProject:
             behind = {format: log.behind(drawing) for format, drawing in _STORY_MAP_DRAWINGS.items()}
         WRITES_AFTER_ANSWER.of(log).write_waiting()
         caught_up = {format: log.behind(drawing) for format, drawing in _STORY_MAP_DRAWINGS.items()}
-        return _EditedFromView(_Renamed(took, json.dumps(answered), log.last_position - before), behind, caught_up)
+        return _EditedFromView(_Renamed(took, json.dumps(answered), self.logged_since(before)), behind, caught_up)
 
     def first_story(self) -> dict[str, Any]:
         """The first story the Story editor shows on the story map."""
@@ -183,9 +206,10 @@ class _EditedFromView:
 
 
 class _Renamed:
-    """One rename's answer: the seconds it took, the answer as its JSON, and how many changes the change log kept."""
+    """One rename's answer: the seconds it took, the answer as its JSON, and the operation of each change its call
+    wrote in the change log file."""
 
-    def __init__(self, seconds: float, answer: str, logged: int) -> None:
+    def __init__(self, seconds: float, answer: str, logged: list[str]) -> None:
         self.seconds = seconds
         self.answer = answer
         self.logged = logged
@@ -194,6 +218,48 @@ class _Renamed:
 @functools.cache
 def _project() -> _SizedProject:
     return _SizedProject()
+
+
+# A cdd server started on the project: its toolsets made, the graph of every session open there warmed as a server
+# warms them when it starts, then each edit made as a chat calls it, the seconds each answer took printed as JSON.
+_RESTARTED_SERVER = """
+import json, sys, time
+from pathlib import Path
+root, repo = Path(sys.argv[1]), Path(sys.argv[2])
+sys.path.insert(0, str(repo))
+from harness.installation.repository_toolsets import RepositoryToolsets
+RepositoryToolsets(repo).ensure_import_path()
+import cdd_guidance.practices
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import SESSION_OPENING, ToolCall, ToolRequest
+from harness.mcp.mcp_server import McpHost, ProjectToolsets
+server = ProjectToolsets(project=root)
+server.start([ToolsetReference.parsed(reference) for reference in json.loads(sys.argv[3])])
+host = McpHost(server)
+SESSION_OPENING.warm_open_in(ToolCall(project=root, request=ToolRequest(mcp_host=host, answers_a_chat=True)))
+graph, given_up = ToolCall({}, root).session.graph, time.monotonic() + float(sys.argv[5])
+while not graph.reads.holds_whole_read and time.monotonic() < given_up:
+    time.sleep(0.05)
+answered = {}
+for tool, arguments in json.loads(sys.argv[4]):
+    started = time.perf_counter()
+    server.answer(tool, ToolCall(arguments, root, ToolRequest(tool=tool, mcp_host=host, answers_a_chat=True)))
+    answered[tool] = time.perf_counter() - started
+print(json.dumps(answered))
+"""
+
+
+@functools.cache
+def _after_restart() -> dict[str, float]:
+    """Each rename's answer, in seconds, made by a cdd server restarted after the first server's renames."""
+    for renamed in (_class_renamed, _aggregate_renamed, _spec_renamed, _screen_renamed):
+        renamed()
+    return _project().restarted([
+        ("ooad-class.rename", {"file": CLASS_CODE, "read_path": "graph/change-journal", "name": "ChangeRecord"}),
+        ("aggregate.rename", {"file": DOMAIN_MODEL, "read_path": "ordering/purchase", "name": "Sale"}),
+        ("spec.rename", {"file": BDD_REALIZATION, "read_path": "change-journal", "name": "Change Record"}),
+        ("screen.rename", {"file": UX_MAP, "read_path": "ordering/story-map", "name": "Story Board"}),
+    ])
 
 
 @functools.cache
@@ -236,8 +302,8 @@ with description("a single node edit, made from a chat's node tool on a project 
         with it("answers with the renamed class"):
             expect(_class_renamed().answer).to(contain("ChangeJournal"))
 
-        with it("keeps the rename in the change log"):
-            expect(_class_renamed().logged).to(equal(1))
+        with it("writes the rename in the change log"):
+            expect(_class_renamed().logged).to(equal(["rename"]))
 
     with context("an aggregate renamed"):
         with it("answers within a second"):
@@ -246,8 +312,8 @@ with description("a single node edit, made from a chat's node tool on a project 
         with it("answers with the renamed aggregate"):
             expect(_aggregate_renamed().answer).to(contain("Purchase"))
 
-        with it("keeps the rename in the change log"):
-            expect(_aggregate_renamed().logged).to(equal(1))
+        with it("writes the rename in the change log"):
+            expect(_aggregate_renamed().logged).to(equal(["rename"]))
 
     with context("a spec renamed"):
         with it("answers within a second"):
@@ -256,8 +322,8 @@ with description("a single node edit, made from a chat's node tool on a project 
         with it("answers with the renamed spec"):
             expect(_spec_renamed().answer).to(contain("Change Journal"))
 
-        with it("keeps the rename in the change log"):
-            expect(_spec_renamed().logged).to(equal(1))
+        with it("writes the rename in the change log"):
+            expect(_spec_renamed().logged).to(equal(["rename"]))
 
     with context("a screen renamed"):
         with it("answers within a second"):
@@ -266,8 +332,8 @@ with description("a single node edit, made from a chat's node tool on a project 
         with it("answers with the renamed screen"):
             expect(_screen_renamed().answer).to(contain("Story Map"))
 
-        with it("keeps the rename in the change log"):
-            expect(_screen_renamed().logged).to(equal(1))
+        with it("writes the rename in the change log"):
+            expect(_screen_renamed().logged).to(equal(["rename"]))
 
 with description("a single node edit, made from the Story editor on a project the size of this repository's story map with markdown, drawio, whiteboard and code active") as self:
     with context("a story renamed"):
@@ -277,8 +343,8 @@ with description("a single node edit, made from the Story editor on a project th
         with it("answers with the renamed story"):
             expect(_story_renamed().answered.answer).to(contain(" Renamed"))
 
-        with it("keeps the rename in the change log"):
-            expect(_story_renamed().answered.logged).to(equal(1))
+        with it("writes the rename in the change log"):
+            expect(_story_renamed().answered.logged).to(equal(["rename"]))
 
         with it("answers before the story map's drawings hold the rename, each badge yellow"):
             expect(_story_renamed().behind).to(equal({"drawio": 1, "whiteboard": 1}))
@@ -293,5 +359,18 @@ with description("a single node edit, made from the Story editor on a project th
         with it("answers with the edited step"):
             expect(_step_edited().answered.answer).to(contain(" edited"))
 
-        with it("keeps the edit in the change log"):
-            expect(_step_edited().answered.logged).to(equal(1))
+        with it("writes the edit in the change log"):
+            expect(len(_step_edited().answered.logged)).to(equal(1))
+
+with description("the first node edits after the cdd server restarts, on a project the size of this repository's story map with every format active") as self:
+    with it("answers the first, a class renamed, within a second"):
+        expect(_after_restart()["ooad-class.rename"]).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+    with it("answers an aggregate renamed next within a second"):
+        expect(_after_restart()["aggregate.rename"]).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+    with it("answers a spec renamed next within a second"):
+        expect(_after_restart()["spec.rename"]).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+    with it("answers a screen renamed next within a second"):
+        expect(_after_restart()["screen.rename"]).to(be_below(_ANSWER_BUDGET_SECONDS))

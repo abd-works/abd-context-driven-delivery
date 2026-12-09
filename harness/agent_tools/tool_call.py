@@ -48,9 +48,10 @@ class SessionOpener(Protocol):
     def named_in(self, session_file: str, call: ToolCall) -> CallSession | None:
         """The session whose session.json is session_file, a path from the call's project or an absolute one."""
 
-    def warm_in(self, call: ToolCall) -> None:
-        """Start making the graph of the session open in the call's project current in the background, so the first
-        view a chat opens there finds the whole read under way."""
+    def warm_open_in(self, call: ToolCall) -> None:
+        """Start making the graph of every session open in the call's project current in the background, the one open
+        for no chat and the one each chat working there has open, so a chat's first view or edit after a restart finds
+        its session's graph read, or its read under way."""
 
 
 class AnsweringMcpHost(Protocol):
@@ -153,11 +154,11 @@ class SessionOpening:
             raise SessionsNotLoaded(session_file)
         return self._opener.named_in(session_file, call)
 
-    def warm_in(self, call: ToolCall) -> None:
-        """Start making the graph of the session open in the call's project current in the background, as a cdd
+    def warm_open_in(self, call: ToolCall) -> None:
+        """Start making the graph of every session open in the call's project current in the background, as a cdd
         server does for the checkout it serves when it starts; nothing when no sessions are registered."""
         if self._opener is not None:
-            self._opener.warm_in(call)
+            self._opener.warm_open_in(call)
 
 
 SESSION_OPENING = SessionOpening()

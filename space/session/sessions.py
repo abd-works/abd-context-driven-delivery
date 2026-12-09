@@ -10,6 +10,7 @@ from pathlib import Path
 from harness.installation.json_file import JsonFileUnreadable
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
+from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import SESSION_OPENING, ToolCall
 from harness.installation.files import command
 from harness.mcp.mcp_annotations import mcp
@@ -23,7 +24,7 @@ from space.session.open_sessions import OpenSessions
 from space.session.session import MAIN_SESSION_NAME, Session, SessionNotFoundError
 from space.session.session_record import SESSION_FILE, SessionFields
 from space.session.checkout_worktrees import CheckoutWorktrees
-from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
+from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER, WorkState
 
 BACKLOG_FOLDER = "_backlog"
 # Folders in `.sessions` whose names start with this are the ones the sessions share, such as the backlog.
@@ -375,10 +376,14 @@ class CallSessions:
         in its own worktree keeps that session's details in the worktree's ``.sessions``."""
         return self.of_project(call.project).current(call)
 
-    def warm_in(self, call: ToolCall) -> None:
-        """Start making the graph of the session the call's chat has open current on a thread of its own
-        (``SessionGraph.warm``)."""
+    def warm_open_in(self, call: ToolCall) -> None:
+        """Start making the graph of every session open in the call's checkout current, each on a thread of its own
+        (``SessionGraph.warm``): the one the call's chat has open, and the one each chat recorded as working there has
+        open. Chats on one session warm it once."""
         self.open_in(call).session_graph.warm(call)
+        for chat in WorkState(call.project).chats_working_here():
+            each = ToolCall(call.arguments, call.project, call.request.sent_by(ChatPointer(chat)))
+            self.open_in(each).session_graph.warm(each)
 
     def named_in(self, session_file: str, call: ToolCall) -> Session:
         project = call.project if call.project is not None else Path(session_file).resolve().parent
