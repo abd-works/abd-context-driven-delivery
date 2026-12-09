@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import Any, Iterable, List, Optional
 
 from harness.agent_tools import agent_toolset
 from harness.graph.model_node import ModelChildren
@@ -11,6 +11,7 @@ from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph
 from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
+from harness.whiteboard.whiteboard import ElementId
 
 from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
@@ -272,6 +273,23 @@ class OoadClass(OoadNode):
                 kept = same.of(member, place)
                 if kept is not None:
                     member.take_words_from(kept)
+
+    def board_names(self, chain: list[tuple[str, str]]) -> tuple[str, ...] | None:
+        """A board keys a class's card by the class's name alone, its path on the graph, as a class diagram names it
+        whatever module draws it; it draws nothing for the members under the class."""
+        type, name = chain[-1]
+        return (name,) if type == self.type else None
+
+    def board_keys_renamed(self, change: Any) -> tuple[dict[str, str], set[str]]:
+        """The key of the class's card before change, a rename, and after it, and besides it the key of each arrow that
+        may join the card to another class's or to itself, which a board hashes from the names of the classes at its
+        two ends."""
+        keys, own = super().board_keys_renamed(change)
+        others = [node.name for node in self._graph_node.practice.reading.in_graph.nodes(self.type) if node is not self._graph_node]
+        old, new = change.node_name, self.name
+        for before, after in [((old, old), (new, new)), *(pair for other in others for pair in (((old, other), (new, other)), ((other, old), (other, new))))]:
+            keys[ElementId.key_of(*before)] = ElementId.key_of(*after)
+        return keys, own
 
     def is_constructor(self, member: "Operation | Property") -> bool:
         """Whether member is the class's constructor, whatever its format calls it."""

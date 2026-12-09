@@ -98,9 +98,10 @@ def _element(role: str, *names: str, parts: Tuple[str, ...] = ()) -> ElementId:
     return ElementId.of(role, *names, length=_PlacedOnBoard.KEY_LENGTH, parts=parts)
 
 
-def _class_element(cell_id: str, card: Optional["WhiteboardClass"]) -> ElementId:
-    """The element id of the class card drawn at cell_id, keyed by its cell id."""
-    return _element("class", cell_id)
+def _class_element(card: "DiagramClass") -> ElementId:
+    """The element id of the card of a class, keyed by the class's name, its path on the knowledge graph, so a rename
+    of the class works out its card's key from the graph (``OoadClass.board_keys_renamed``)."""
+    return _element("class", card.name)
 
 
 def _text_box(text: str) -> Tuple[float, float]:
@@ -668,12 +669,12 @@ class _ClassBoardPage(ClassViewPage, DiagramNode):
     def _element_id(self, cell_id: str, page_name: str) -> ElementId:
         if self.is_imported(cell_id):
             return _element("imported", page_name, cell_id)
-        return _class_element(cell_id, self._laid[0].get(cell_id))
+        return _class_element(self._laid[0][cell_id])
 
     def _board_arrow(self, arrow: DiagramArrow, cards: Dict[str, DiagramClass], page_name: str) -> BoardElement:
         """The board's arrow for a routed arrow: its kind in its id, the ends it leaves and reaches by, and its route."""
         return _arrow_element(
-            arrow, (page_name, arrow.source, arrow.target),
+            arrow, (cards[arrow.source].name, cards[arrow.target].name),
             self._element_id(arrow.source, page_name), self._element_id(arrow.target, page_name),
             from_side=arrow.exit_side, to_side=arrow.entry_side,
             bends=None if arrow.straight else arrow.bends_from_middles(cards[arrow.source].geometry, cards[arrow.target].geometry),
@@ -701,7 +702,7 @@ class _LinksAcrossPages:
         if arrow.routed:
             self._routes.append(_off_its_ends(arrow.path))
         return _arrow_element(
-            arrow, (arrow.source, arrow.target), _class_element(arrow.source, cards.get(arrow.source)), _class_element(arrow.target, cards.get(arrow.target)), parts=("across",),
+            arrow, (cards[arrow.source].name, cards[arrow.target].name), _class_element(cards[arrow.source]), _class_element(cards[arrow.target]), parts=("across",),
             from_side=arrow.exit_side, to_side=arrow.entry_side,
             bends=arrow.bends_from_middles(cards[arrow.source].geometry, cards[arrow.target].geometry),
         )

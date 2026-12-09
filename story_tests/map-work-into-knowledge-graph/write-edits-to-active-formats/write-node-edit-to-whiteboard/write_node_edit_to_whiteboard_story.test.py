@@ -16,6 +16,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering  # noqa: E402
+from cdd_guidance.practices.ddd.ddd import Ddd  # noqa: E402
 from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
@@ -23,7 +24,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -38,9 +39,11 @@ TOOLSETS = (
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ux.model.nodes:Screen",
+    "cdd_guidance.practices.ddd.model.nodes:Aggregate",
 )
 UX_MAP_BOARD = "ux/ux.whiteboard"
 CLASS_MODEL_BOARD = "harness/graph/.context/change-log-persistence-model.whiteboard"
+DOMAIN_MODEL_BOARD = ".context/domain-model.whiteboard"
 
 
 class BoardProject:
@@ -103,6 +106,11 @@ def board_of(practice: type, model: object) -> dict:
     return json.loads(practice().formats.adapter_class("whiteboard")().render(model))
 
 
+def class_model_read(text: str) -> object:
+    """The class model text writes in markdown, as its format reads it."""
+    return CleanEngineering().formats.adapter_class("markdown")().parse(text)
+
+
 def ux_map_read(text: str) -> object:
     """The UX map text writes in JSON, as its format reads it."""
     return Ux().formats.adapter_class("json")().parse(text)
@@ -135,20 +143,41 @@ with story("Write Node Edit To Whiteboard"):
         with and_("the whiteboard format has passed the rename in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 
+    with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | Clean Engineering | class ChangeLog | harness/graph/.context/change-log-persistence-model.whiteboard"):
+        with given("the whiteboard format is active for the Clean Engineering practice"):
+            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.whiteboard holds the class ChangeLog on its own lines"):
+            pass
+        with when("the Agent renames the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            #   -> DrawnBoard.node_renamed -> OoadClass.board_keys_renamed (its card, and the arrows that may join it)
+            #   -> Whiteboard.rekeyed -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal")
+        with then("harness/graph/.context/change-log-persistence-model.whiteboard holds the new name on the class's own lines"):
+            renamed = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
+            card = next(key for key, element in renamed["elements"].items() if key.startswith("class.") and "**ChangeJournal**" in element.get("text", ""))
+            expect(self.project.written["elements"][card]["text"]).to(equal(renamed["elements"][card]["text"]))
+        with and_("every other line of harness/graph/.context/change-log-persistence-model.whiteboard is as it was"):
+            renamed = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
+            expect((self.project.written["elements"], self.project.written["order"])).to(equal((renamed["elements"], renamed["order"])))
+        with and_("the whiteboard format has passed the rename in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
     with scenario("A practice that cannot write whiteboard yet fails loudly and keeps the change"):
         with given("the whiteboard format is active for a practice whose nodes cannot yet write their whiteboard lines"):
-            # Clean Engineering: its board keys a class's card by the card's draw.io cell id, not by the names of its
-            # path, so no key a rename works out from the path names a card.
-            formats = CleanEngineering().formats
-            drawn = formats.adapter_class("whiteboard")().render(formats.adapter_class("markdown")().parse(CLASS_MODEL_TEXT))
-            self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
+            # DDD: its board keys an aggregate's module by the names of its module, not by the names of the aggregate's
+            # path under its bounded context, so no key a rename works out from the path names its module.
+            formats = Ddd().formats
+            drawn = formats.adapter_class("whiteboard")().render(formats.adapter_class("markdown")().parse(DOMAIN_MODEL_TEXT))
+            self.project = BoardProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_BOARD, drawn, "ddd", "model")
             self.failures = FailuresTold()
         with when("the Agent renames one of its nodes"):
-            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
             #   -> DrawnBoard.node_renamed -> Whiteboard.rekeyed -> False -> WriteFailuresTold.failed(FailedWrite)
-            self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal")
+            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
         with then("the chat is sent a Failed Write naming the rename, the whiteboard format and the file"):
-            expect([told for told in self.failures.told if told.startswith(f"whiteboard could not write change 1 (rename on change-log) to {CLASS_MODEL}")]).not_to(be_empty)
+            expect([told for told in self.failures.told if told.startswith(f"whiteboard could not write change 1 (rename on ordering/order) to {DOMAIN_MODEL}")]).not_to(be_empty)
         with and_("the Change Log keeps the rename until the whiteboard format passes it"):
             expect((self.project.passed(), self.project.last_change)).to(equal((0, 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)

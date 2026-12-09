@@ -5,7 +5,7 @@ from pathlib import Path
 from expects import be_above, be_false, be_true, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
-from harness.whiteboard.whiteboard import Arrow, Label, Section, Shape, UnreadableBoard, Whiteboard
+from harness.whiteboard.whiteboard import Arrow, ElementId, Label, Section, Shape, UnreadableBoard, Whiteboard
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass, UnreadableSource
 from cdd_guidance.practices.clean_engineering.model.diagram.class_layout import DiagramArrow
 from cdd_guidance.practices.clean_engineering.model.diagram.class_view import CLASSES_ON_ONE_PAGE
@@ -149,6 +149,13 @@ with description("a class model drawn on a Claude whiteboard") as self:
     with it("should draw each relationship as an arrow named by its kind"):
         arrows = {(element.role, element.from_id, element.to_id) for element in self.board.elements if isinstance(element, Arrow)}
         expect(arrows).to(contain(("inheritance", self.cards["PricedLine"].id, self.cards["Line"].id)))
+
+    with it("should key each class's card by the class's name, its path on the knowledge graph"):
+        expect(self.cards["Cart"].id).to(equal(str(ElementId.of("class", "Cart", length=len(self.cards["Cart"].id.key)))))
+
+    with it("should key each arrow by the names of the classes at its two ends"):
+        arrow = next(element for element in self.board.elements if isinstance(element, Arrow) and element.role == "inheritance")
+        expect(arrow.id.key).to(equal(ElementId.key_of("PricedLine", "Line")[:len(arrow.id.key)]))
 
     with it("should give each arrow the sides it leaves and reaches its cards by"):
         sides = [(element.from_side, element.to_side) for element in self.board.elements if isinstance(element, Arrow)]
