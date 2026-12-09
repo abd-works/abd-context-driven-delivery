@@ -8,6 +8,7 @@ its stereotypes, its members, and the invariants it lists. Each format writes th
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -207,7 +208,8 @@ class DomainClass(DomainNode, OoadClass):
         """Write name as the building block's name on lines, its own lines in one of its files: its card, read and
         rendered again with the new name as the DDD document writes a card, or its declaration in code, rendered again
         by the code format's adapter (``_span_rendered``), every line the rename does not change as it was. The class
-        code declares it as, found by its `isA` link, is called name too, as a read of the renamed code calls it."""
+        code declares it as, found by its `isA` link, is called name too, as a read of the renamed code calls it; and
+        on a card, each card whose members are typed by the block names it name too (``_references_renamed_on_cards``)."""
         card = self.span_read(lines.text, None) if lines.text else None
         if card is not None:
             before = self.span_render(card)
@@ -220,6 +222,28 @@ class DomainClass(DomainNode, OoadClass):
         declared = self._declared_class
         if declared is not None:
             NodeNames(declared.practice.reading.in_graph).call(declared, name)
+        if card is not None:
+            self._references_renamed_on_cards(name)
+
+    def _references_renamed_on_cards(self, name: str) -> None:
+        """Have each block whose card types a member by this block, a property's type or an operation's return type, as
+        the graph links the member to it (``hasType``, ``returnType``), name it name there: the card rendered again
+        through the markdown adapter with the member's type renamed, and the graph's member typed as a read of the card
+        now types it (``reference_renamed``)."""
+        node = self._graph_node
+        index = node.practice.reading.in_graph.edge_index
+        typed: dict[int, tuple[Node, list[str]]] = {}
+        for edge in (each for each in index.of() if each.child is node and each.kind in ("hasType", "returnType")):
+            owner = index.direct_parent(edge.parent)
+            if owner is not None and owner is not node and "markdown" in owner.places:
+                typed.setdefault(id(owner), (owner, []))[1].append(edge.parent.name)
+        for owner, members in typed.values():
+            place = owner.places["markdown"]
+            referring = DomainClass.from_graph_node(owner, owner.practice, place.file)
+            arguments = {"members": members, "old": self.name, "name": name}
+            if not referring._span_rendered("markdown", referring._own_place, "reference_renamed", arguments):
+                raise OwnLinesNotWritten(referring, "reference_renamed")
+            referring.span_taken(MovedInGraph(owner.practice.reading.in_graph, owner.source.file), "reference_renamed", arguments)
 
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
         """Make operation's edit on read, this block as a format's adapter read it from its card or its declaration:
@@ -229,6 +253,10 @@ class DomainClass(DomainNode, OoadClass):
         self._refused(operation)
         if operation == "rename":
             read.name = arguments["name"]
+        elif operation == "reference_renamed":
+            for member in [*read.properties, *read.operations]:
+                if member.name in arguments["members"]:
+                    _retyped(member, arguments["old"], arguments["name"])
         elif operation in ("edit_description", "new_member") and not isinstance(read, DomainClass):
             return
         elif operation == "edit_description":
@@ -257,6 +285,12 @@ class DomainClass(DomainNode, OoadClass):
         self._refused(operation)
         node = self._graph_node
         declared = self._declared_class
+        if operation == "reference_renamed":
+            index = node.practice.reading.in_graph.edge_index
+            for member in (edge.child for edge in index.leaving(node) if edge.child.type in ("Property", "Operation") and edge.child.name in arguments["members"]):
+                _retyped(member, arguments["old"], arguments["name"])
+                member.forget_rules()
+            return
         if node.source.file == self.change_file and self.lines_format == "markdown":
             self.read_again_from_span(moved)
         elif not (operation in ("remove_member", "rename_member") and not self._has_card):
@@ -476,6 +510,18 @@ class DomainEvent(DomainNode, Property):
         producer = _heading_link(self.producer) if self.producer is not None else ""
         consumers = ", ".join(item.name if isinstance(item, DomainService) else _heading_link(item) for item in self.consumers)
         return f"{self.name}: emitted by {producer}; consumed by {consumers}"
+
+
+def _retyped(member: "Property | Operation | Node", old: str, new: str) -> None:
+    """member, a property or an operation, typed new where its type named the class old, as its card writes it once
+    that class is renamed: a property's type, an operation's return type, or the type fact a saved graph keeps."""
+    word = re.compile(rf"\b{re.escape(old)}\b")
+    if isinstance(member, Property):
+        member.type_hint = word.sub(new, member.type_hint)
+    elif isinstance(member, Operation):
+        member.return_type = word.sub(new, member.return_type or "")
+    else:
+        member.set_fact("value_type", word.sub(new, str(member.get_fact("value_type") or "")))
 
 
 def _card_of(callee: str, drawn_in: dict[str, str]) -> str:

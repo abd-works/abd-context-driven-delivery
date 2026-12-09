@@ -5,7 +5,7 @@ import logging
 import sys
 from pathlib import Path
 
-from expects import be_empty, equal, expect
+from expects import be_empty, contain, equal, expect
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -209,12 +209,28 @@ with story("Write Node Edit To Markdown"):
         with when('the Agent renames the value object OrderLine through its node tool'):
             self.project.call_from_chat('domain-class.rename', file=DOMAIN_MODEL, read_path="ordering/order/order-line", name="Line")
         with then(".context/domain-model.md holds the new name on the value object OrderLine's own lines, every other line as it was"):
-            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("#### OrderLine <<Value Object>>\n", "#### Line <<Value Object>>\n")))
+            # Order's card types its lines by OrderLine, which the graph links to the class (hasType), so it names Line too.
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("#### OrderLine <<Value Object>>\n", "#### Line <<Value Object>>\n").replace("lines: OrderLine\n", "lines: Line\n")))
         with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
         with and_('the markdown format has passed the rename in the Change Log'):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A building block renamed on its card is renamed in each card that types a member by it, as the graph links them"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_("the root Order's card types its property lines by the value object OrderLine, which the knowledge graph links to OrderLine"):
+            pass
+        with when("the Agent renames the value object OrderLine to Line through its node tool"):
+            # Agent -> domain-class.rename -> DomainClass.renamed_on_own_lines -> DomainClass._references_renamed_on_cards
+            #   -> edge_index hasType/returnType -> Order's card: DomainClass._span_rendered("reference_renamed") -> span_taken
+            self.project.call_from_chat("domain-class.rename", file=DOMAIN_MODEL, read_path="ordering/order/order-line", name="Line")
+        with then("Order's card types its property lines by Line"):
+            expect(self.project.lines_changed()).to(contain(("+ << composition >> lines: OrderLine", "+ << composition >> lines: Line")))
+        with and_("the knowledge graph types the property lines by Line, as a read of the file does now"):
+            expect(self.project.fact_held("ordering/order/order/lines", "value_type")).to(equal("Line"))
+            expect(self.project.fact_read_again("ordering/order/order/lines", "value_type")).to(equal("Line"))
 
     with scenario("Each practice writes its node's edit on the node's own lines in its markdown file | DDD | bounded context Ordering | .context/domain-model.md"):
         with given("the markdown format is active for the DDD practice"):

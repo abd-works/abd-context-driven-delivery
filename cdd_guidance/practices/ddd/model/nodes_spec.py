@@ -71,6 +71,21 @@ with description("a new building block's card"):
         expect(CardSection(card).lines()[:4]).to(equal(["#### Discount <<Value Object>>", "", "A price cut on one line.", ""]))
 
 
+with description("a building block's card typing a member by a class renamed"):
+    with before.each:
+        model = (Path(__file__).resolve().parent / "_examples" / "trip" / "domain-model.md").read_text(encoding="utf-8").splitlines()
+        start = model.index("#### Order <<Aggregate Root>> <<Entity>>")
+        end = next(at for at in range(start + 1, len(model)) if model[at].startswith("####"))
+        self.card = DomainClass("Order", 1)
+        self.read = self.card.span_read(model[start:end], None)
+        self.before = self.card.span_render(self.read)
+
+    with it("should write the new name as the type of the member the graph links to the class, every other line as it was"):
+        self.card.span_edited(self.read, "reference_renamed", {"members": ["lines"], "old": "OrderLine", "name": "Line"})
+        changed = [(was, now) for was, now in zip(self.before, self.card.span_render(self.read)) if was != now]
+        expect(changed).to(equal([("+ << composition >> lines: OrderLine", "+ << composition >> lines: Line")]))
+
+
 with description("a DDD class"):
     with before.each:
         self.entity = Entity("ShoppingCart")
