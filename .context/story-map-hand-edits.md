@@ -467,7 +467,7 @@ Card 5a575eb58918; takes the place of the story of that name on `.context/story-
 
 ### (S) Person --> See Only Real Decisions Waiting
 
-Card 5d3b1742f9a3. The band's list of decisions waiting holds only questions the person must answer, so a glance at it says what the work waits on. A `[human review]` step not ticked is a question or a check the person must make, and is listed. A `[review summary]` step is a reviewer's summary of a robot's card: it stays on its card, the person's to read and tick, and the card waits on the person until they do, but it asks nothing, so it is never listed. A card waiting at a review summary is not listed by its own text either: the queue marks it as waiting on the person only so its pointer passes over it.
+Card 5d3b1742f9a3. The band's list of decisions waiting holds only questions the person must answer, so a glance at it says what the work waits on. A `[human review]` step not ticked is a question or a check the person must make, and is listed. A `[review summary]` step is a reviewer's summary of a robot's card: it stays on its card, the person's to read and tick, and the card waits on the person until they do, but it asks nothing, so it is never listed. A card waiting at a review summary carries no `[decision required]` mark either (card 5260b36ee252): the queue knows from the step itself that the card waits on the person, so its pointer, the hand-out and the stopped-robot check pass over it, and the robot's queue shows no decision the list does not hold. A card reaching a `[human review]` step is still marked `[decision required]`, as is a card the lead marks with item.wait_on_person; item.wait_on_person puts no mark on a card waiting at a review summary, since it waits already.
 
 #### Scenario: A question step is listed
 
@@ -487,6 +487,27 @@ Card 5d3b1742f9a3. The band's list of decisions waiting holds only questions the
 *Given* the queue holds Write the scenarios (a) whose step 2 is [review summary] No problems found and whose step 3 is [human review] Merge to main now?
 *When* the person opens the queue
 *Then* the band lists 1 decision waiting: card 1 step 3 Merge to main now?
+
+#### Scenario: A card waiting at a review summary carries no decision mark and is passed over
+
+*Given* Atlas holds Write the scenarios (a) and then Render the map (b)
+*When* a review summary No problems found is added to card [a] as its last step, not ticked
+*Then* card [a] reads Write the scenarios, with no [decision required] mark
+*And* the queue's pointer stands on card [b]
+*And* the band shows no list of waiting decisions
+
+#### Scenario: A stopped robot whose card waits at a review summary is not checked on
+
+*Given* Atlas holds only Write the scenarios (a), whose last step [review summary] No problems found is not ticked
+*When* Atlas's sub-agent stops and the check on a stopped robot falls due
+*Then* the chat is sent no check on Atlas
+
+#### Scenario: The lead's wait on the person puts no mark on a card waiting at a review summary
+
+*Given* Atlas holds Write the scenarios (a), whose last step [review summary] No problems found is not ticked
+*When* the lead marks card [a] waiting on the person
+*Then* card [a] reads Write the scenarios, with no [decision required] mark
+*And* the queue's pointer still passes over card [a]
 
 ## Under (E) Build Prompt Queue (Gears)
 
