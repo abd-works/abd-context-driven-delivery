@@ -101,6 +101,11 @@ export async function queueFlush($: EngineInterface): Promise<Answered> {
   return changeTool($, 'queue.flush')
 }
 
+/** The person's full-run request: a card on the lead asking for the whole of each tier in tiers. */
+export async function queueAskFullRun($: EngineInterface, tiers: string[]): Promise<Answered> {
+  return changeTool($, 'queue.ask_full_run', { tiers })
+}
+
 export async function queueSendToChat($: EngineInterface, items: string[], toChat: string): Promise<Answered> {
   return changeTool($, 'queue.send_to_chat', { items, to_chat: toChat })
 }

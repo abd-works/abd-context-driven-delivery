@@ -63,6 +63,8 @@ STEP_MARKS = {"done": "✓", "in_progress": "→", "pending": "·"}
 MOST_ROBOTS_AT_ONCE = 4
 # The bot a card is given to when the lead keeps it for itself: a small card a robot would cost more to start than to do.
 LEAD_ROBOT = "lead"
+# The tiers of the test suite a full run takes whole, in the order the lead runs them (scripts/test.ps1 -Suite).
+FULL_RUN_TIERS = ("unit", "heavy", "e2e")
 # The key under which the queue's file keeps whether the person switched the queue on for the chat.
 _IS_ON = "is_on"
 _IS_SUB_AGENT_MODE = "is_sub_agent_mode"
@@ -261,6 +263,14 @@ class ItemTextEmpty(ValueError):
     def __init__(self, chat: str) -> None:
         super().__init__(f"the new item for the queue of chat {chat} has no text: give it the words of its work")
         self.chat = chat
+
+
+class FullRunTiersUnknown(ValueError):
+    """The person asked the lead for a full run naming no tier the suite has: there is nothing to run."""
+
+    def __init__(self, tiers: list[str]) -> None:
+        super().__init__(f"a full run names the tiers {', '.join(FULL_RUN_TIERS)}; it was asked for {tiers}, none of them")
+        self.tiers = tiers
 
 
 class SavedQueueNotFound(FileNotFoundError):
@@ -1248,6 +1258,19 @@ class Queue:
         made = Item.new(text, steps)
         if not made.text:
             raise ItemTextEmpty(self._chat)
+        with self._file.held():
+            self._keep([*self.prompts, made])
+        return _ok(id=made.id)
+
+    @mcp
+    @agent_tool
+    def ask_full_run(self, tiers: list[str]) -> dict:
+        """The person's request from the queue band for a full run before every robot is done: queue a card on the bot lead, the lead's own card it takes at its next hand-out, asking for the whole of each tier in tiers (unit, heavy, e2e), run once in that order, then fixing what they find. A request naming none of those tiers is refused. Answers only that it worked, with the new card's id."""
+        asked = [tier for tier in FULL_RUN_TIERS if tier in tiers]
+        if not asked:
+            raise FullRunTiersUnknown(tiers)
+        named = asked[0] if len(asked) == 1 else f"{', '.join(asked[:-1])} and {asked[-1]}"
+        made = Item.new(f"Full run, asked by the person: run the whole {named} {'tier' if len(asked) == 1 else 'tiers'} once, then fix what they find", robot=LEAD_ROBOT)
         with self._file.held():
             self._keep([*self.prompts, made])
         return _ok(id=made.id)

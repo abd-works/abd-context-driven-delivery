@@ -126,6 +126,10 @@ export const PENCIL_SVG = (colour: string) =>
 export const SEND_TO_CHAT_SVG = (colour: string) =>
   svgOf(colour, '<path d="M2.5 3.5h7v9h-7zM9.5 8h5M12 5.5 14.5 8 12 10.5"/>')
 
+/** Full run: three stacked bars, the unit, heavy and e2e tiers, run whole. */
+export const FULL_RUN_SVG = (colour: string) =>
+  svgOf(colour, '<path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h11"/><circle cx="13.5" cy="3.5" r="1"/><circle cx="13.5" cy="8" r="1"/><circle cx="13.5" cy="12.5" r="1"/>')
+
 /** Claude-orange shades, one for each sub-agent's robot in turn. */
 const ROBOT_ORANGES = ['#D97757', '#E5531A', '#F0883E', '#C2410C', '#FB923C', '#EA580C']
 /** Robot eyes, one look for each sub-agent in turn: round, square, a visor, winking. */

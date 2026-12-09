@@ -13,7 +13,7 @@ from harness.chat.chat import CHATS_FOLDER
 from harness.installation.data_class import data_of
 from harness.installation.json_file import JsonFile, JsonFileBusy
 from harness.chat.chat import ChatNotConnectedError
-from tools.prompt_queue.prompt_queue import ChatIdNotAnId, ChatNotKnown, HumanStepIsThePersons, ItemTextEmpty, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
+from tools.prompt_queue.prompt_queue import ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
 
 
 
@@ -576,6 +576,22 @@ with describe(Queue):
         with it("answers the decisions waiting with the whole queue, for the band"):
             self.queue.item(self.queue.prompts[0].id).edit("[decision required] Merge to main now?")
             expect(data_of(self.queue.show_whole())["waiting_decisions"]).to(equal([{"item": self.queue.prompts[0].id, "step": 0, "question": "Merge to main now?"}]))
+
+    with context("that the person asks the lead for a full run from the band"):
+        with it("queues a card on the lead asking for the whole of each tier named, in tier order"):
+            self.queue.ask_full_run(["e2e", "unit", "heavy"])
+            expect([self.queue.prompts[-1].robot, self.queue.prompts[-1].text]).to(equal(["lead", "Full run, asked by the person: run the whole unit, heavy and e2e tiers once, then fix what they find"]))
+
+        with it("asks for only the tiers named"):
+            self.queue.ask_full_run(["unit", "heavy"])
+            expect(self.queue.prompts[-1].text).to(equal("Full run, asked by the person: run the whole unit and heavy tiers once, then fix what they find"))
+
+        with it("answers only that it worked, with the new card's id"):
+            expect(self.queue.ask_full_run(["unit"])).to(equal({"ok": True, "id": self.queue.prompts[-1].id}))
+
+        with it("refuses a request naming no tier it knows, queuing nothing"):
+            expect(lambda: self.queue.ask_full_run(["smoke"])).to(raise_error(FullRunTiersUnknown, contain("smoke")))
+            expect(len(self.queue.prompts)).to(equal(2))
 
     with it("refuses to file a message under a goal the queue does not hold"):
         expect(lambda: self.queue.item("gone").add_interruption("cut the text")).to(raise_error(PromptNotQueued))
@@ -1351,6 +1367,21 @@ with describe("the words the prompt queue mod sends"):
             fixture = (hooks / "queue-instructions.test.fixture.ts").read_text(encoding="utf-8")
             copied = json.loads(fixture.split("export const QUEUE_INSTRUCTIONS_COPY = ", 1)[1])
             expect(copied).to(equal((hooks / "queue-instructions.md").read_text(encoding="utf-8")))
+
+
+with describe("the lead's rule for heavy and e2e specs while robots work"):
+
+    with context("that the queue's instructions tell the lead when to run them"):
+
+        with before.all:
+            words = (Path(__file__).parent / "hooks" / "queue" / "queue-instructions.md").read_text(encoding="utf-8")
+            self.rule = words.split("## Test only what changed", 1)[1].split("\n## ", 1)[0]
+
+        with it("runs a finished robot's heavy and e2e specs, those its report names, as soon as it reports"):
+            expect(self.rule).to(contain("As soon as a robot reports a card done, the lead runs the heavy and e2e specs its report names"))
+
+        with it("keeps the whole tiers for when every robot is done or the person asks"):
+            expect(self.rule).to(contain("once every robot is done, or when the person asks from the band"))
 
 
 with describe("the robot brief every robot reads"):

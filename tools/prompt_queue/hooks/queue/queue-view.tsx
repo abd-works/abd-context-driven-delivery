@@ -39,6 +39,10 @@ import {
   toggleSelected,
   toggleChatChoices,
   sendSelectedToChat,
+  toggleFullRunForm,
+  toggleFullRunTier,
+  askFullRun,
+  FULL_RUN_TIERS,
   type QueueState,
 } from './prompt-queue'
 import type { InPlaceEdit, PromptStep, QueuedPrompt, SubAgentTask } from '../../types'
@@ -46,6 +50,7 @@ import { progressOf } from './plan-steps'
 import {
   ADD_SVG,
   FLUSH_SVG,
+  FULL_RUN_SVG,
   IconButtonView,
   PENCIL_SVG,
   TipView,
@@ -121,6 +126,7 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, state: QueueS
       {state.isExpanded && (state.isSubAgentMode && state.tasks.length > 0 ? AgentColumnsView($, e, state) : QueueListView($, e, state))}
       {state.notice !== '' && <Text color="warning">{state.notice}</Text>}
       {state.isExpanded && state.chatChoices !== null && ChatChoicesView($, e, state)}
+      {state.isExpanded && state.fullRunTiers !== null && FullRunFormView($, e, state.fullRunTiers)}
       <Box flexDirection="row" gap={1}>
         {IconButtonView(elements, powerIcon(state), () => toggleQueueOn($))}
         {IconButtonView(elements, stackIcon(state), () => toggleExpanded($))}
@@ -132,6 +138,7 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, state: QueueS
         {state.isExpanded && IconButtonView(elements, playIcon(state), () => togglePlaying($))}
         {state.isExpanded && IconButtonView(elements, subAgentsIcon(state), () => toggleSubAgentMode($))}
         {state.isExpanded && state.selected.length > 0 && IconButtonView(elements, sendToChatIcon(state), () => toggleChatChoices($))}
+        {state.isExpanded && IconButtonView(elements, fullRunIcon(state), () => toggleFullRunForm($))}
         {state.isExpanded && IconButtonView(elements, FLUSH_ICON, () => flushQueue($))}
       </Box>
     </Box>
@@ -178,6 +185,27 @@ function ChatChoicesView($: EngineInterface, e: AbovePromptEvent, state: QueueSt
     <Box key="chat-choices" flexDirection="row" flexWrap="wrap" gap={1} alignItems="center">
       <Text color={LOOK.muted}>{chats.length > 0 ? `Send ${state.selected.length} cards to:` : 'No other chat is connected to send the cards to'}</Text>
       {chats.map(chat => <Button key={`send-to-chat-${chat.id}`} label={chat.name} onPress={() => sendSelectedToChat($, chat.id)} />)}
+    </Box>
+  )
+}
+
+function fullRunIcon(state: QueueState): Icon {
+  return { key: 'queue-full-run', svg: FULL_RUN_SVG, glyph: '☰', tip: 'Full run: ask the lead to run the whole unit, heavy and e2e tiers now, choosing which to include', isOn: state.fullRunTiers !== null }
+}
+
+/** The full-run form: a toggle for each tier, on until pressed off, and Ask, which asks the lead for the tiers on; with
+ * every tier off there is nothing to ask, so Ask is not shown. */
+function FullRunFormView($: EngineInterface, e: AbovePromptEvent, tiers: string[]) {
+  const elements = $.ui.resolve(e)
+  const { Box, Button, Text } = elements
+
+  return (
+    <Box key="full-run-form" flexDirection="row" flexWrap="wrap" gap={1} alignItems="center">
+      <Text color={LOOK.muted}>Full run of:</Text>
+      {FULL_RUN_TIERS.map(tier => TipView(elements, `full-run-tier-${tier}`, tiers.includes(tier) ? 'Leave out' : 'Include', `the whole ${tier} tier`,
+        <Button key={`full-run-tier-${tier}`} label={`${tiers.includes(tier) ? '☑' : '☐'} ${tier}`} onPress={() => toggleFullRunTier($, tier)} />))}
+      {tiers.length > 0 && TipView(elements, 'full-run-ask', 'Ask', 'queues the lead a card asking for these tiers',
+        <Button key="full-run-ask" label="Ask the lead" onPress={() => askFullRun($)} />)}
     </Box>
   )
 }

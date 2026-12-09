@@ -8,7 +8,7 @@ import { botFlush, botNew, botRecordRun, botSetTheme } from './bot-client'
 import { queueInstructions, ROBOT_BRIEF_FILE, type QueueInstructions } from './queue-instructions'
 import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
-import { QueueCallFailed, SERVERS, chatsList, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
+import { QueueCallFailed, SERVERS, chatsList, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
@@ -92,6 +92,8 @@ const shownDoneSteps = atom({ plugin: 'prompt-queue', key: 'shownDoneSteps' } as
 const selected = atom({ plugin: 'prompt-queue', key: 'selected' } as const, [] as string[])
 /** The chats the person may send the selected cards to, while the list to pick from is open; null while it is closed. */
 const chatChoices = atom({ plugin: 'prompt-queue', key: 'chatChoices' } as const, null as ChatChoice[] | null)
+/** The tiers the full-run form has on, while the form is open; null while it is closed. */
+const fullRunTiers = atom({ plugin: 'prompt-queue', key: 'fullRunTiers' } as const, null as string[] | null)
 /** The places of the robots whose queues are collapsed to the robot alone, so the other queues take the room. */
 const expandedAgents = atom({ plugin: 'prompt-queue', key: 'expandedAgents' } as const, [] as number[])
 
@@ -118,6 +120,8 @@ export type QueueState = {
   selected: string[]
   /** Every decision waiting on the person, as the cdd server answers them, which the band lists in one place. */
   waitingDecisions: WaitingDecision[]
+  /** The tiers the full-run form has on, while it is open; null while it is closed. */
+  fullRunTiers: string[] | null
   /** The other chats to send the selected cards to, while the list to pick from is open; null while it is closed. */
   chatChoices: ChatChoice[] | null
 }
@@ -149,6 +153,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     notice: await read($, notice),
     selected: selectedOn((await heldQueue($)).prompts, await read($, selected)),
     waitingDecisions: (await heldQueue($)).waiting_decisions ?? [],
+    fullRunTiers: await read($, fullRunTiers),
     chatChoices: await read($, chatChoices),
   }
 }
@@ -564,6 +569,27 @@ export async function sendSelectedToChat($: EngineInterface, chat: string): Prom
   await update($, selected, () => [])
   await update($, chatChoices, () => null)
   await forgetRobotsNoCardNames($)
+}
+
+/** The tiers a full run takes whole, as Queue.ask_full_run names them: the form opens with each on. */
+export const FULL_RUN_TIERS = ['unit', 'heavy', 'e2e']
+
+/** The full-run button: opens the short form of the tiers to include, each on, or closes it. */
+export async function toggleFullRunForm($: EngineInterface): Promise<void> {
+  await update($, fullRunTiers, open => (open === null ? [...FULL_RUN_TIERS] : null))
+}
+
+/** A tier's toggle in the full-run form: on to off, or off to on, keeping the tiers' order. */
+export async function toggleFullRunTier($: EngineInterface, tier: string): Promise<void> {
+  await update($, fullRunTiers, open => (open === null ? null : FULL_RUN_TIERS.filter(each => (each === tier) !== open.includes(each))))
+}
+
+/** Ask in the full-run form: the cdd server queues the lead a card asking for the tiers on, and the form closes. */
+export async function askFullRun($: EngineInterface): Promise<void> {
+  const tiers = (await read($, fullRunTiers)) ?? []
+  if (tiers.length > 0 && (await changeQueue($, () => queueAskFullRun($, tiers)))) {
+    await update($, fullRunTiers, () => null)
+  }
 }
 
 export async function toggleExpanded($: EngineInterface): Promise<void> {

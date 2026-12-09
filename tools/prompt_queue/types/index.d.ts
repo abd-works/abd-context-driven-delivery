@@ -60,6 +60,8 @@ declare module 'claude-code' {
       expandedAgents: number[]
       selected: string[]
       chatChoices: { id: string; name: string }[] | null
+      // The tiers the full-run form has on, while it is open; null while it is closed.
+      fullRunTiers: string[] | null
       sentCards: Record<string, string>
       /** The instructions fingerprint each rule section was last given to this chat with, by section name. */
       givenRules: Record<string, string>

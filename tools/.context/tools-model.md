@@ -177,6 +177,8 @@ The items one chat has queued, in the order they will be done, kept in a file in
 	// registered through OpenSessions.on_session_opened: once per handoff, loads the queue it kept exactly (bots, themes, cards, steps, states, is_on) when it holds a card not done, archiving the queue replaced; answers the cards not done loaded, 0 when none, and the handoff's next steps are queued instead
 + hand_out(handed: dict[str, str]): dict
 	// what the lead hands out in sub-agent mode: {unassigned, working, cards}; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over
++ ask_full_run(tiers: list[str]): dict
+	// the person's full-run request from the band: queues a card on the bot lead asking for the whole of each tier named (unit, heavy, e2e, in that order), {"ok": true, "id": ...}; no tier, or a tier none of those, raises FullRunTiersUnknown
 + send_to_chat(items: list[str], to_chat: str): dict
 + is_only_talk(message: str): dict[str, bool]
 + queue_once(source: str, texts: list[str]): int

@@ -142,6 +142,11 @@ function promptQueueTools(prompts: Prompt[]) {
     'queue.is_only_talk': args => ({ is_only_talk: TALK.includes(String(args.message)) }),
     'queue.new_item': args => ({ ok: true, id: made(String(args.text), (args.steps as string[] | undefined) ?? []) }),
     // As Queue.flush: the done cards come off, archived; every open card and every robot's theme stay.
+    // As Queue.ask_full_run: a card on the bot lead asking for the whole of each tier named, in tier order.
+    'queue.ask_full_run': args => {
+      const asked = ['unit', 'heavy', 'e2e'].filter(tier => (args.tiers as string[]).includes(tier))
+      return { ok: true, id: made(`Full run, asked by the person: run the whole ${asked.join(', ')} tiers once, then fix what they find`, [], 'lead') }
+    },
     'queue.flush': () => {
       const finished = prompts.filter(prompt => prompt.is_done)
       if (finished.length) flushes.push(JSON.stringify(finished))
@@ -1176,6 +1181,40 @@ test('✓ on a human step in the list of waiting decisions ticks it done and tak
   await ui.unmount()
 
   expect([seeded.prompts[1]!.steps![1]!.state, listed.includes('Look at the story map')]).toEqual(['done', false])
+})
+
+test("the full-run button opens a short form of the unit, heavy and e2e tiers, each on, and Ask", async ($, on) => {
+  await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['queue-full-run'])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const form = JSON.stringify(await ui.find({ type: 'Box', key: 'full-run-form' }))
+  const ask = await ui.find({ type: 'Button', key: 'full-run-ask' })
+  await ui.unmount()
+
+  expect([['☑ unit', '☑ heavy', '☑ e2e'].every(words => form.includes(words)), Boolean(ask)]).toEqual([true, true])
+})
+
+test('Ask in the full-run form asks the lead for every tier and closes the form', async ($, on) => {
+  const seeded = await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['queue-full-run', 'full-run-ask'])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const form = await ui.find({ type: 'Box', key: 'full-run-form' })
+  await ui.unmount()
+
+  expect([seeded.calls.filter(call => call.tool === 'queue.ask_full_run').map(call => call.args.tiers), Boolean(form)]).toEqual([[['unit', 'heavy', 'e2e']], false])
+})
+
+test('a tier pressed off in the full-run form is left out of the request', async ($, on) => {
+  const seeded = await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['queue-full-run', 'full-run-tier-e2e', 'full-run-ask'])
+
+  expect(seeded.calls.filter(call => call.tool === 'queue.ask_full_run').map(call => call.args.tiers)).toEqual([['unit', 'heavy']])
+})
+
+test('with every tier pressed off the full-run form shows no Ask', async ($, on) => {
+  await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['queue-full-run', 'full-run-tier-unit', 'full-run-tier-heavy', 'full-run-tier-e2e'])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const ask = await ui.find({ type: 'Button', key: 'full-run-ask' })
+  await ui.unmount()
+
+  expect(Boolean(ask)).toBe(false)
 })
 
 test("in sub-agent mode each robot's queue has its own pointer", async ($, on) => {
@@ -3592,7 +3631,7 @@ test("in sub-agent mode the note on a new message says to check a robot is alive
 })
 
 
-test("in sub-agent mode the note on a new message says the lead runs every tier once all robots are done", async ($, on) => {
+test("in sub-agent mode the note on a new message says the lead runs a finished robot's heavy and e2e specs, and every tier once all robots are done", async ($, on) => {
   groupedQueue(on)
   const carried: string[] = []
   on('prompt.submit', (_, e) => {
@@ -3602,7 +3641,7 @@ test("in sub-agent mode the note on a new message says the lead runs every tier 
 
   await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
 
-  expect(carried.join(' ')).toContain('the lead runs the whole unit, heavy and e2e tiers once')
+  expect(['the lead runs the heavy and e2e specs its report names', 'the whole unit, heavy and e2e tiers only once every robot is done'].map(words => carried.join(' ').includes(words))).toEqual([true, true])
 })
 
 test("the hand-out tells this chat to check a robot is alive before saying it waits on it", async ($, on) => {
