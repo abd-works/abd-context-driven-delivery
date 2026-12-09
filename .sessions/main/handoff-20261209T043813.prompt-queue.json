@@ -1,0 +1,488 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "f42b7fad8eb5",
+      "text": "Robots stop fixing each other's tests: a failing test in another robot's area is reported to the lead, not fixed",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); new story Agent --> Report Failing Test Outside Own Area under Share Queue Among Robots, in .context/story-map.md and thin-slice.md (left uncommitted)",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot meets a failing test in its own area (fixes it), and in another robot's area (reports it to the lead with its output)",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md, Hand out section of queue-instructions.md gains the report-not-fix rule",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); register.test.tsx; queue-instructions.md Hand out and its fixture copy",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "ae933c4525da",
+      "text": "The lead examines every plan and puts CDD tooling on each robot's steps: each step names its practice, stage, fidelity, action and format, unless the prompt or plan already names a CDD tool; formats by stage: drawio diagrams for discovery a person will look at, markdown otherwise; markdown for specification; code for implementation; the pattern overlays that fit the system's architecture are loaded",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a plan with no CDD tool gets one per step; a plan that already names one keeps it; discovery for a person gets drawio; specification markdown; implementation code; overlays chosen from the architecture",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); what the hand-out reads to choose practice, fidelity, action, format and overlays",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); the lead's instructions in queue-instructions.md",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Publish the robots' official CDD tool list, the practice, fidelity and action tools the lead chooses from, in a form the person can read and check",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    },
+    {
+      "id": "d0815bbb7a21",
+      "text": "One brief file and one report format for every robot: the standing guardrails live in one file the hand-out names by path, and every report gives card id, robot, commits (attached to the card), files, specs run, heavy and e2e still to run, open questions",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot is started from the brief file; a robot reports in the fixed format",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "d4a7347e24d7",
+      "text": "Robots keep their step text current with what they found and decided, committing at each finished step, so a robot started after a reload picks up from it",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot records a finding on its step; a new robot after a reload starts from that step text",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "1385cea1476f",
+      "text": "Shorter queue.show: a compact answer for checks, open cards one line each and steps only for the card being worked",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); update Show Prompt Queue To Agent",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); the compact answer; the full answer on request",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); Queue.show in tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); instructions use the compact answer for checks",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    },
+    {
+      "id": "e3de4b2f7a97",
+      "text": "Send the robot rulebook once: the standing rules go once per chat start and when queue-instructions.md changes; each message carries only the goals, the robots' queues and a one-line reminder",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Track Working Prompt From Chat",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); first message of a chat; later messages; instructions file changed",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); in prompt-queue.ts",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    },
+    {
+      "id": "e87f2a8c1059",
+      "text": "The hand-out fits each robot to its card: robot and researcher agent definitions, each with its model, effort, tool list and the official CDD tool list it may use; the lead examines every plan and starts research, review and mechanical cards on the cheaper one; each step names its practice, stage, fidelity, action and format, unless the prompt or plan already names a CDD tool (drawio diagrams for discovery a person will look at, markdown otherwise; markdown for specification; code for implementation), with the pattern overlays that fit the system's architecture loaded",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a code robot and a researcher each start with their own model, effort and tools; a research, a review and a code card each get the right one",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); the agent definitions in cdd_guidance/agents (Installer._install_agents copies front matter verbatim) and the hand-out's choice",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); cdd_guidance/agents/robot.md and researcher.md; queue-instructions.md names them",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    },
+    {
+      "id": "fbb900f1cc2d",
+      "text": "Review each card before it is done: when a robot reports, a short-lived reviewer reads only that card's commits, and the person sees its summary at a [human review] step",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); review passes; review finds a problem and it is queued on the same robot",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "6758af70d351",
+      "text": "One place for waiting decisions: the band lists every [decision required] card and human step with its question",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Build Prompt Queue",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); no decisions waiting; several waiting; one answered",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); in the band",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "de864049c829",
+      "text": "Impacted heavy and e2e after each robot: the lead runs the heavy and e2e specs of the areas a robot changed as soon as it finishes, and the full run waits for every robot to be done or for the person's request from a band button",
+      "steps": [
+        {
+          "text": "Decided by the person (2026-12-08): after each robot finishes, the lead runs the heavy and e2e specs of only the areas it changed; the full unit, heavy and e2e run is kept for when every robot is done, or when the person asks",
+          "state": "done"
+        },
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown (validate runs with it); impacted run after each robot; full run when all are done; full run on request",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); what the queue and the band gain",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); queue-instructions.md and the test-timing rule source; a band button that asks the lead for a full run, with a short form for what to include",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "e4d6d77f7965",
+      "text": "[decision required] Let the lead keep a small card in sub-agent mode instead of every card needing a robot",
+      "steps": [
+        {
+          "text": "[human review] Decide: this changes the rule that every card has a robot before hand-out",
+          "state": "pending"
+        },
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); Queue.hand_out",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "b2919188e4b0",
+      "text": "[decision required] A worktree for each code robot: each robot commits on its own branch and the lead merges card by card",
+      "steps": [
+        {
+          "text": "[human review] Decide: the dev lane serves this checkout, so who runs the server while robots work in worktrees",
+          "state": "pending"
+        },
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); hand-out, gone-robot report, merge",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, heavy spec for the merge, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "07f62a08d709",
+      "text": "Each task step in the band shows its CDD tool beside its text, the same marks as the chat bar: its stage as one picture, its practice as one chip, and its action and format pictures",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Build Prompt Queue",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a step naming a CDD tool shows its stage, practice chip, action and format; a step naming none shows its text only",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); where a step keeps its practice, stage, fidelity, action and format, and the chat bar's marks the band reuses",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); register.test.tsx and queue-view.tsx",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "d11f70653e9e",
+      "text": "Gears's final card for the review plan: once its other cards are done, reinstall, cdd.restart, plugin reload, heavy and e2e queue specs",
+      "steps": [
+        {
+          "text": "Reinstall (python scripts/install.py --ide Claude) and cdd.restart, by the lead",
+          "state": "pending"
+        },
+        {
+          "text": "Whole unit tier, then prompt_queue heavy and e2e specs, by the lead",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Reload the plugin and check the band and a robot run by eye",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "788e8c2fe1e4",
+      "text": "A per-robot record of tokens, time and outcome, so the pool's cost and failures can be seen",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under the prompt log's epic",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot starts and ends; its record shows tokens, time and outcome",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools/prompt_log",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "cf8cb88687a1",
+      "text": "Tally's final card: once its other cards are done, reinstall and check a new chat's start-up tokens",
+      "steps": [
+        {
+          "text": "Reinstall (python scripts/install.py --ide Claude), by the lead",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Compare a new chat's start-up context with before",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "6247ba0fd0e4",
+      "text": "A lead's task list with no card of its own never overwrites another card's steps: today it is copied over the last card worked, which wiped Gizmo [de864049c829]'s steps",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Track Working Prompt From Chat",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a task list while a card is worked is that card's steps; a task list with no card worked leaves every card as it is",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); where the task list is copied onto a card and how it knows the card being worked",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "5a575eb58918",
+      "text": "Robot names are editable in the band like topics: a press on a robot's name opens its edit box, and the new name follows onto its cards and theme",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); update Rename Robot under Build Prompt Queue",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); rename a robot; rename to a name another robot has; an empty name changes nothing",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); bot.rename on the server and the band's name press",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); prompt_queue.py, register.test.tsx and queue-view.tsx",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    }
+  ],
+  "themes": {
+    "Pixel": "Story UI views: lanes, scrolling, cards, messages, comments",
+    "Robot 14": "Runtime pins: fast repin from a shared package store",
+    "Quill": "Stories guidance and templates: scenarios and examples",
+    "Scout": "Research: how others run agent pools and swarms, compared with our robots",
+    "Tally": "Token trimming in guidance and installer: skill descriptions, robot agent definitions, per-robot cost record",
+    "Gears": "Prompt queue: robots, hand-out, instructions and the band",
+    "Sparky": "bot coordinaton",
+    "Bolt": "token savings",
+    "Gizmo": "bot integration",
+    "Rivet": "token measuring"
+  }
+}
