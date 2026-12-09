@@ -68,12 +68,3 @@ with description("a waiting read of the guidance selection") as self:
         with it("should hold its thread running Python for almost none of the read"):
             expect(self.seconds_taken - self.seconds_waited).to(be_below(WAIT_SECONDS))
 
-    with context("that asks past a version the session never reached, as a chat bar drawn from another session does"):
-        with before.each:
-            self.selection._session.record.fields.guidance.version = 5
-            began = time.perf_counter()
-            self.selection.wait_past(9)
-            self.seconds_taken = time.perf_counter() - began
-
-        with it("should return at once"):
-            expect(self.seconds_taken).to(be_below(WAIT_SECONDS))

@@ -1,7 +1,8 @@
 // Found 2026-12-09: a press on a practice dot or a format chip changed the session but not the bar. The bar had drawn a
 // selection whose version was above the one session.json holds now, as after the chat switched sessions or the file was
-// written over, so it threw away every answer as older than what it showed. The waiting read now answers at once when
-// the version is below the one asked about, and the bar takes that answer: it is the session as it stands, not a stale one.
+// written over, so it threw away every answer as older than what it showed. The bar now draws a press's own answer, and
+// the waiting read's answer below the version it asked about, which comes when the read's wait ends: each is the session
+// as it stands, not a stale one.
 import { expect, test } from 'claude-code/testing'
 
 const BAND = {
@@ -37,7 +38,7 @@ const selection = (version: number, isChosen: boolean) => ({
 
 /** A chat in FOLDER whose bar last drew the selection at version 9 with markdown off, while session.json now holds
  * version 5 with markdown on, as the waiting read answers at once. */
-function chatDrawnPastItsSession(on: TestOn) {
+function chatDrawnPastItsSession(on: TestOn, isReadAnswering = true) {
   const stored: Record<string, { value: unknown; version: number }> = {
     'cdd-board:guidance': { value: selection(9, false), version: 1 },
   }
@@ -59,10 +60,11 @@ function chatDrawnPastItsSession(on: TestOn) {
     if (tool === 'board.overview') return answer(OVERVIEW)
     if (tool === 'session.guidance_selection') return answer(selection(5, true))
     if (tool === 'session.guidance_selection_after') {
-      if (isAnswered) return new Promise(() => undefined)
+      if (isAnswered || !isReadAnswering) return new Promise(() => undefined)
       isAnswered = true
       return answer(selection(5, true))
     }
+    if (tool === 'session.toggle_guidance') return answer(selection(6, true))
     return { value: { content: [{ type: 'text', text: 'not stubbed' }], isError: true } }
   })
   on('process.run', () => ({ value: { exitCode: 0, stdout: '', stderr: '' } }))
@@ -107,6 +109,25 @@ test('a bar drawn past its session draws the selection the session holds now', a
     await settled()
     bar = await $.ui.mount({ ...BAND, surface: 'desktop' })
   }
+
+  expect(await isMarkdownChosen(bar)).toBe(true)
+  await bar.unmount()
+})
+
+test('a press on a bar drawn past its session draws the selection the press left', async ($, on) => {
+  chatDrawnPastItsSession(on, false)
+  await $.session.start({ cwd: FOLDER, surface: 'desktop', isInteractive: true })
+  let bar = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  for (let tries = 0; tries < WAITS && !(await bar.find({ type: 'Button', key: 'format-chip-markdown' })); tries += 1) {
+    await bar.unmount()
+    await settled()
+    bar = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  }
+
+  await bar.press({ key: 'format-chip-markdown' })
+  await bar.unmount()
+  await settled()
+  bar = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
   expect(await isMarkdownChosen(bar)).toBe(true)
   await bar.unmount()

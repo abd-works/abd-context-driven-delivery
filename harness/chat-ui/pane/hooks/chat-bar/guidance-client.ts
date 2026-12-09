@@ -85,7 +85,7 @@ export async function toggleGuidance($: EngineInterface, session: string, part: 
   await update($, pressedGuidance, () => `${part}:${name}`)
   await clearChosenAction($)
   try {
-    await whileBusy($, `filtering by ${name}`, async () => accept($, await callTool<GuidanceSelectionData>($, 'session.toggle_guidance', { session, part, name })))
+    await whileBusy($, `filtering by ${name}`, async () => drawPressed($, await callTool<GuidanceSelectionData>($, 'session.toggle_guidance', { session, part, name })))
   } catch (failure) {
     await shownAsFailure($, `The ${name} ${part} was not changed`, `Pressing ${name} on the chat bar, calling session.toggle_guidance`)(failure)
   } finally {
@@ -98,8 +98,15 @@ export async function clearPressedGuidance($: EngineInterface): Promise<void> {
   await update($, pressedGuidance, () => '')
 }
 
-// The waiting read's answer to the version asked about. One below it is the session as it stands, after the chat moved
-// to another session or session.json was written over, and is drawn; else it is taken as accept takes an answer.
+// A press's answer is the selection as the press left it, so the bar draws it whatever version it drew before: a bar
+// drawn past its session's version, as after a session switch, would otherwise drop every press as older.
+async function drawPressed($: EngineInterface, answer: GuidanceSelectionData): Promise<void> {
+  await update($, guidance, () => answer)
+}
+
+// The waiting read's answer to the version asked about. One below it, which the read answers when its wait ends, is the
+// session as it stands, after the chat moved to another session or session.json was written over, and is drawn; else
+// it is taken as accept takes an answer.
 async function acceptAfter($: EngineInterface, asked: number, answer: GuidanceSelectionData): Promise<void> {
   if (answer.version < asked) {
     await update($, guidance, () => answer)
