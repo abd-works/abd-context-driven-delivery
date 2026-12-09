@@ -114,3 +114,9 @@ class EditedGraph:
     def edited(self, change):
         return self.changes.append(change)
 '''
+
+BOUNDED_CONTEXT = "ordering/.context/bounded-context.md"
+AGGREGATE_CODE = "ordering/order/order.py"
+# The code of the bookshop's Order aggregate, in its bounded context's folder, as the tactics fidelity lays it out.
+_BOOKSHOP = (Path(__file__).resolve().parents[3] / "cdd_guidance/practices/ddd/model/_examples/trip/bookshop.py").read_text(encoding="utf-8")
+AGGREGATE_CODE_TEXT = _BOOKSHOP[:_BOOKSHOP.index("# === Catalog")]

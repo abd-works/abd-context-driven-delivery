@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from pathlib import Path
 
-from expects import equal, expect
+from expects import be_empty, equal, expect
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -20,7 +21,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, STORY_TEST, STORY_TEST_TEXT  # noqa: E402
+from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, STORY_TEST, STORY_TEST_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -36,7 +37,21 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
+    "cdd_guidance.practices.ddd.model.nodes:Aggregate",
 )
+
+
+class FailuresTold(logging.Handler):
+    """What the server's log is told of each write a format failed, which a graph whose session has no live chat tells
+    there instead of the chat."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.told: list[str] = []
+        logging.getLogger("harness.graph.write_failures").addHandler(self)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.told.append(record.getMessage())
 
 
 class CodeProject:
@@ -117,3 +132,19 @@ with story("Write Node Edit To Code"):
             expect(self.project.lines_changed(CLASS_USER)).to(equal([("from harness.graph.change_log import ChangeLog", "from harness.graph.change_log import ChangeJournal"), ("        self.changes = ChangeLog()", "        self.changes = ChangeJournal()")]))
         with and_("the model document's card names the new name"):
             expect(self.project.lines_changed(CLASS_MODEL)).to(equal([("## ChangeLog", "## ChangeJournal")]))
+
+    with scenario("A practice that cannot write code yet fails loudly and keeps the change"):
+        with given("the code format is active for a practice whose nodes cannot yet write their code lines"):
+            # DDD: the graph does not yet join an aggregate the domain model describes with the code of its folder, so
+            # an aggregate declares no shape code writes it in.
+            self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
+            self.failures = FailuresTold()
+        with when("the Agent renames one of its nodes"):
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
+            #   -> PersistentNode.lines_written_in -> False -> WriteFailuresTold.failed(FailedWrite)
+            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="order", name="Purchase")
+        with then("the chat is sent a Failed Write naming the rename, the code format and the file"):
+            expect([told for told in self.failures.told if told.startswith("python could not write change 1 (rename on order) to .context/domain-model.md")]).not_to(be_empty)
+        with and_("the Change Log keeps the rename until the code format passes it"):
+            expect((self.project.passed("python"), self.project.last_change)).to(equal((0, 1)))
+            logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
