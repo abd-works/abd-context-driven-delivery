@@ -101,6 +101,17 @@ class MarkdownProject:
         ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / self.file)], apart=False, checks=False)
         return self.nodes_held()
 
+    def fact_held(self, path: str, fact: str) -> object:
+        """The fact the session's knowledge graph holds on the node at path read from the file."""
+        graph = ToolCall({}, self.root).session.graph
+        nodes = [node for practice in graph.practices.opened.values() for node in practice.reading.in_graph.nodes_at_path(path) if node.source is not None and node.source.file == self.file]
+        return nodes[0].get_fact(fact) if nodes else None
+
+    def fact_read_again(self, path: str, fact: str) -> object:
+        """The fact the graph holds on the node at path once it reads the file again (``fact_held``)."""
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / self.file)], apart=False, checks=False)
+        return self.fact_held(path, fact)
+
     def places_held(self) -> list[tuple]:
         """Each node of the practice the session's knowledge graph places in the file, read from it or from another file,
         by its kind, path and lines there."""
@@ -510,6 +521,36 @@ with story("Write Node Edit To Markdown"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
         with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | Clean Engineering | marks with stereotypes | class ChangeLog | Repository | harness/graph/.context/change-log-persistence-model.md | ## ChangeLog <<Repository>>"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model")
+        with when("the Agent marks with stereotypes the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.set_stereotypes -> PersistentNode.persist(change) -> PersistentNode.headed
+            #   -> MarkdownOoadClass.heading_with -> NodeLines.heading_written -> MovedInGraph.fact_given -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.set_stereotypes", file=CLASS_MODEL, read_path="change-log", stereotypes=["Repository"])
+        with then("harness/graph/.context/change-log-persistence-model.md writes ## ChangeLog <<Repository>> as the class's heading, every other line as it was"):
+            expect(self.project.lines_changed()).to(equal([("## ChangeLog", "## ChangeLog <<Repository>>")]))
+        with and_("the knowledge graph holds the class's stereotypes as a read of the file does now"):
+            held = (self.project.fact_held("change-log", "stereotypes"), self.project.nodes_held())
+            expect(held).to(equal((self.project.fact_read_again("change-log", "stereotypes"), self.project.nodes_held())))
+        with and_("the markdown format has passed the edit in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | Clean Engineering | gives base classes to | class NodeChange | ChangeLog | harness/graph/.context/change-log-persistence-model.md | ## NodeChange <<Value Object>> : ChangeLog"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model")
+        with when("the Agent gives base classes to the class NodeChange through its node tool"):
+            # Agent -> ooad-class.set_bases -> PersistentNode.persist(change) -> PersistentNode.headed
+            #   -> MarkdownOoadClass.heading_with -> NodeLines.heading_written -> MovedInGraph.fact_given -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.set_bases", file=CLASS_MODEL, read_path="node-change", bases=["ChangeLog"])
+        with then("harness/graph/.context/change-log-persistence-model.md writes ## NodeChange <<Value Object>> : ChangeLog as the class's heading, every other line as it was"):
+            expect(self.project.lines_changed()).to(equal([("## NodeChange <<Value Object>>", "## NodeChange <<Value Object>> : ChangeLog")]))
+        with and_("the knowledge graph holds the class's base classes as a read of the file does now"):
+            held = self.project.fact_held("node-change", "bases")
+            expect(held).to(equal(self.project.fact_read_again("node-change", "bases")))
+        with and_("the markdown format has passed the edit in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
     with scenario("A practice that cannot write markdown yet fails loudly and keeps the change"):

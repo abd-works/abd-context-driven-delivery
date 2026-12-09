@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
 
@@ -162,6 +162,13 @@ class MarkdownOoadClass(OoadClass):
         (*OwnLinesNotWritten*)."""
         if self._in_root or not lines.heading_renamed(self.name, name):
             raise OwnLinesNotWritten(self, "rename")
+
+    def heading_with(self, heading: str, facts: dict) -> str:
+        """heading, its card's heading line, with facts, its stereotypes or bases, written as a card writes them
+        (*ClassHeading*): its marks, name, bold and note as they were."""
+        marks = heading[: len(heading) - len(heading.lstrip("#"))]
+        read = ClassHeading.read(heading[len(marks):].strip())
+        return f"{marks} {replace(read, **facts).card_text()}"
 
     def heading(self, known_names: List[str]) -> ClassHeading:
         """The class's heading: its stereotypes, then the bases its declaration names."""

@@ -99,6 +99,8 @@ _NOT_DRAWN = ("move_before", "edit_description")
 # The edits a code file writes no line of: code keeps no order of a model's nodes and writes no description, and a
 # removal of a node code declares is code's own to write, which it cannot yet.
 _NO_CODE_LINE = ("move_before", "edit_description", "remove")
+# The edits that write facts of a node on its heading, such as a class's stereotypes or bases, by the fact each sets.
+HEADING_FACTS = {"set_stereotypes": "stereotypes", "set_bases": "bases"}
 
 
 class PersistentNodeNotFound(LookupError):
@@ -346,9 +348,30 @@ class PersistentNode(ModelNode):
 
     def _writes_own_lines(self, edit: str) -> bool:
         """Whether the file its tools named it by writes edit on its own lines as the edit is made: a code file writes
-        no line of a move, a description or a removal, and is written as any other format is after the graph takes the
-        edit."""
-        return not (Format(self.lines_format).is_code and edit in _NO_CODE_LINE)
+        no line of a move, a description, a removal or a fact on a heading, and is written as any other format is after
+        the graph takes the edit."""
+        return not (Format(self.lines_format).is_code and (edit in _NO_CODE_LINE or edit in HEADING_FACTS))
+
+    def headed(self, facts: dict[str, Any]) -> PersistentNode:
+        """Write facts, such as a class's stereotypes or its bases, on this node's heading as its format writes them
+        (``heading_with``), its name and every other line as they were (*NodeLines* ``heading_written``), and give the
+        knowledge graph's node each fact as a read of the heading gives it (*MovedInGraph* ``fact_given``); answer the
+        node. A node its tools named by a code file writes no line there: code is written as a format of its own. A
+        practice's node class declares a tool for each fact, such as ``ooad-class.set_stereotypes``."""
+        node = self._graph_node
+        if self._writes_own_lines(next(edit for edit, fact in HEADING_FACTS.items() if fact in facts)):
+            lines = self._own_heading_lines("edit_heading")
+            if not lines.heading_written(self.heading_with(lines.text[0], facts)):
+                raise OwnLinesNotWritten(self, "edit_heading")
+        moved = MovedInGraph(node.practice.reading.in_graph, node.source.file)
+        for fact, value in facts.items():
+            moved.fact_given(node, fact, value)
+        return self
+
+    def heading_with(self, heading: str, facts: dict[str, Any]) -> str:
+        """heading, this node's heading line, as its format writes it with facts; a format's node class says how, and a
+        node no format's class writes facts on refuses the edit (*OwnLinesNotWritten*)."""
+        raise OwnLinesNotWritten(self, "edit_heading")
 
     def described(self, description: str) -> PersistentNode:
         """Write description as the paragraphs just under this node's heading, every other line as it was
@@ -431,7 +454,7 @@ class PersistentNode(ModelNode):
         node no code declares yet. Every other edit is written only once a format's node class says how."""
         if Format(format).is_code and (change.operation in _NO_CODE_LINE or change.operation.startswith("new_")):
             return change.operation != "remove" or not self.code_files_in(format)
-        if format == "markdown" and change.operation in ("move_before", "edit_description", "remove"):
+        if format == "markdown" and (change.operation in ("move_before", "edit_description", "remove") or change.operation in HEADING_FACTS):
             return self._card_written(change)
         if format in DRAWN_FORMATS and change.operation in (*_NOT_DRAWN, "remove"):
             return self._drawing_written(format, change)
@@ -508,6 +531,9 @@ class PersistentNode(ModelNode):
         if change.operation == "remove":
             lines.taken_out_with_under()
             return True
+        if change.operation in HEADING_FACTS:
+            fact = HEADING_FACTS[change.operation]
+            return lines.heading_written(self._written_by("markdown").heading_with(lines.text[0], {fact: json.loads(change.arguments[fact])}))
         before = next((each for each in node.practice.reading.in_graph.nodes_at_path(change.arguments["other"]) if _written_in(each, place.file)), None)
         return before is not None and lines.moved_before(before)
 

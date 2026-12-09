@@ -72,6 +72,14 @@ class NodeLines:
         self._first_written_over(named.sub(lambda _found: new, heading, count=1))
         return True
 
+    def heading_written(self, line: str) -> bool:
+        """Write line in place of its first line, a markdown heading, every other line as it was; whether its first
+        line is a heading, and so was written."""
+        if not self.text[0].startswith("#"):
+            return False
+        self._first_written_over(line)
+        return True
+
     def _first_written_over(self, line: str) -> None:
         start, _ = self._span
         self._replace(start, start, [line])

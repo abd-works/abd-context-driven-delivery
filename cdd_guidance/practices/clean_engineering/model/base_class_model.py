@@ -145,6 +145,23 @@ class OoadClass(OoadNode):
         parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
         return self.put_after(card, "/".join(each for each in (parent.path if parent is not None else "", Name(name).kebab) if each))
 
+    @mcp
+    @agent_tool
+    @persisted
+    def set_stereotypes(self, stereotypes: list[str]) -> OoadClass:
+        """Mark this class with stereotypes, such as Value Object, in place of the ones it has, on its card's heading in
+        its markdown file, its name, bases and note as they were, and answer it (``PersistentNode.headed``)."""
+        return self.headed({"stereotypes": list(stereotypes)})
+
+    @mcp
+    @agent_tool
+    @persisted
+    def set_bases(self, bases: list[str]) -> OoadClass:
+        """Give this class bases as the classes it extends, in place of the ones it has, written after ` : ` on its
+        card's heading in its markdown file, its name, stereotypes and note as they were, and answer it
+        (``PersistentNode.headed``)."""
+        return self.headed({"bases": list(bases)})
+
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.
     property_type: type = Property
     operation_type: type = Operation
