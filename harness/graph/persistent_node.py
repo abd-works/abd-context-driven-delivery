@@ -28,7 +28,7 @@ from harness.whiteboard.whiteboard import ElementId
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_names import NodeNames
-from harness.graph.write_failures import EditWaitsInChangeLog, FailedWrite, HandEdit
+from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import SourceFile, data_field, identity
 from harness.markdown.format import Format
@@ -673,8 +673,13 @@ class PersistentNode(ModelNode):
             return self._waiting(logged, edit.said, replaying)
         except OSError as error:
             failure = FailedWrite(logged, format, getattr(error, "filename", "") or self.change_file, str(error))
+            if not replaying:
+                # The edit never reached the graph or the file: it is refused for whoever asked, the Story UI showing
+                # the failed save, and leaves the log, so no later edit waits behind it.
+                log.withdraw(logged)
+                raise EditNotSaved(failure) from error
             self._told_failed(failure, log)
-            return self._waiting(logged, failure.said, replaying)
+            return self.unwritten()
         except Exception:
             if not replaying:
                 log.withdraw(logged)

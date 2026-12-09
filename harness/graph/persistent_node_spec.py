@@ -12,7 +12,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.persistent_node import persisted
-from harness.graph.write_failures import EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
+from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -139,6 +139,8 @@ def _edited_node(base: type, made) -> object:
             raise FileChangedOutside(Path("cart.md"), ["# Cart\n"], ["# Cart by hand\n"])
         if outcome["written"] is ValueError:
             raise ValueError("the name is refused")
+        if outcome["written"] is PermissionError:
+            raise PermissionError(13, "Permission denied", "cart.md")
         self.name = name
         return self
 
@@ -261,6 +263,19 @@ with shared_context("a persistent node of a practice"):
 
         with it("should keep the change as a view's"):
             expect([change.source for change in self.graph.changes.after(0)]).to(equal([ChangeSource.UI]))
+
+    # Story UI spec "A delete the story map file refuses", 2026-12-09: a Story editor edit whose own file could not be
+    # written was answered as if it waited, so the page showed no failed save.
+    with context("that is renamed from a view, in its own file that cannot be written"):
+        with before.each:
+            self.outcome["written"] = PermissionError
+            self.renaming = _failure(lambda: _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True, from_a_view=True))
+
+        with it("should refuse the rename for the view, saying it was not saved"):
+            expect(lambda: _again(self.renaming)).to(raise_error(EditNotSaved, contain("Permission denied")))
+
+        with it("should keep no change in the log, so later edits are not held behind it"):
+            expect(self.graph.changes.after(0)).to(equal([]))
 
     with context("that is renamed from a chat, with another format active for it"):
         with before.each:

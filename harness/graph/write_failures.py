@@ -1,4 +1,4 @@
-"""FailedWrite, HandEdit, WriteFailuresTold, EditWaitsInChangeLog. What a persistent node could not write in one of the graph's active
+"""FailedWrite, HandEdit, WriteFailuresTold, EditWaitsInChangeLog, EditNotSaved. What a persistent node could not write in one of the graph's active
 formats, and who is told, so the change stays in the log and the format is brought up to it once the cause is fixed."""
 
 from __future__ import annotations
@@ -22,6 +22,17 @@ class EditWaitsInChangeLog(Exception):
     def __init__(self, said: str) -> None:
         super().__init__(f"{said}; the edit waits in the change log and is not on the map yet: graph.synch reads the file again and writes it")
         self.said = said
+
+
+class EditNotSaved(Exception):
+    """An edit whose node's own file could not be written, for a reason other than a hand edit, such as a file that
+    cannot be written: the edit is taken back out of the change log, and the graph and the file stay as they were, so
+    the person or agent that asked sees the failed save and makes the edit again once the cause is fixed, and no later
+    edit waits behind it."""
+
+    def __init__(self, failure: FailedWrite) -> None:
+        super().__init__(f"{failure.said}; the edit was not saved and nothing changed: fix the cause and make the edit again")
+        self.failure = failure
 
 
 @dataclass(frozen=True)
