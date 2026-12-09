@@ -1,7 +1,9 @@
 """A single node edit answers the person within a second: one rename of a class, an aggregate, a spec and a screen,
-made through the cdd server's own node tools as a chat calls them, on a throwaway project holding this repository's
-story map and its scenarios, with markdown, drawio, whiteboard and code active. The session's graph is current before
-the edit, as it is once the session is open and a view shows the node; only the call's answer is timed."""
+made through the cdd server's own node tools as a chat calls them, and one story rename and one step edit made as the
+Story editor calls them, on a throwaway project holding this repository's story map and its scenarios, with markdown,
+drawio, whiteboard and code active. The session's graph is current before the edit, as it is once the session is open
+and a view shows the node; only the call's answer is timed. The Story editor's edits are answered as the cdd server
+answers a call (``McpHost.answer_for_chat``), which writes the formats other than the node's own after the answer."""
 
 import functools
 import json
@@ -25,10 +27,13 @@ RepositoryToolsets(_REPO).ensure_import_path()
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering  # noqa: E402
 from cdd_guidance.practices.ddd.ddd import Ddd  # noqa: E402
+from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 from harness.agent_tools.agent_tools import ToolsetReference  # noqa: E402
 from harness.agent_tools.tool_call import ToolCall, ToolRequest  # noqa: E402
+from harness.graph.change_log import FidelityFormat  # noqa: E402
 from harness.graph.file_lines import long_path  # noqa: E402
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.mcp.mcp_server import McpHost, ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
@@ -43,6 +48,9 @@ from node_edit_examples import (  # noqa: E402
 # What the person waits for after the click: the view shows the edit within this.
 _ANSWER_BUDGET_SECONDS = 1.0
 _SESSION = "size"
+_STORY_MAP = ".context/story-map.md"
+# The story map's drawings, written after a Story editor edit is answered.
+_STORY_MAP_DRAWINGS = {format: FidelityFormat("stories", "story_map", format) for format in ("drawio", "whiteboard")}
 _SESSION_FILE = f".sessions/{_SESSION}/session.json"
 _TOOLSETS = (
     "space.session.sessions:Sessions",
@@ -50,6 +58,7 @@ _TOOLSETS = (
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
+    "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
     "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
@@ -57,7 +66,7 @@ _TOOLSETS = (
 )
 # Every format each practice offers its fidelities, chosen in the session.
 _CHOSEN = {
-    "stories": {"story_map": ("markdown",), "scenarios": ("markdown",)},
+    "stories": {"story_map": ("markdown", "drawio", "whiteboard"), "scenarios": ("markdown",), "acceptance_tests": ("python",)},
     "clean_engineering": {"model": ("markdown", "drawio", "whiteboard"), "code": ("python",)},
     "ddd": {"model": ("markdown", "drawio", "whiteboard"), "tactics": ("python",)},
     "bdd": {"realization": ("markdown",), "development": ("python",)},
@@ -92,6 +101,7 @@ class _SizedProject:
             DOMAIN_MODEL.replace(".md", ".whiteboard"): _drawn(Ddd, DOMAIN_MODEL_TEXT, "whiteboard"),
             "ux/ux.drawio": _drawn(Ux, UX_MAP_TEXT, "drawio", "json"),
             "ux/ux.whiteboard": _drawn(Ux, UX_MAP_TEXT, "whiteboard", "json"),
+            **{_STORY_MAP.replace(".md", f".{format}"): _drawn(Stories, (_REPO / _STORY_MAP).read_text(encoding="utf-8"), format) for format in _STORY_MAP_DRAWINGS},
         }
         for path, text in files.items():
             (self.root / path).parent.mkdir(parents=True, exist_ok=True)
@@ -119,6 +129,59 @@ class _SizedProject:
         return _Renamed(took, json.dumps(answered, default=data_of), log.last_position - before)
 
 
+    def edited_from_the_story_editor(self, tool: str, **arguments: str) -> "_EditedFromView":
+        """The edit tool makes with arguments, answered as the cdd server answers the Story editor's call, with how long
+        its answer took and how far the story map's drawings had written it when it answered. The test holds the change
+        log's turn until then, as the call does, so the drawings' writes, made after the answer, wait for it."""
+        log = ToolCall({}, self.root).session.graph.changes
+        before = log.last_position
+        with log.taking_turns:
+            started = time.perf_counter()
+            answered = self._host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host)), None)
+            took = time.perf_counter() - started
+            behind = {format: log.behind(drawing) for format, drawing in _STORY_MAP_DRAWINGS.items()}
+        WRITES_AFTER_ANSWER.of(log).write_waiting()
+        caught_up = {format: log.behind(drawing) for format, drawing in _STORY_MAP_DRAWINGS.items()}
+        return _EditedFromView(_Renamed(took, json.dumps(answered), log.last_position - before), behind, caught_up)
+
+    def first_story(self) -> dict[str, Any]:
+        """The first story the Story editor shows on the story map."""
+        return _first(self._host.answer_for_chat(ToolCall({"file": _STORY_MAP}, self.root, ToolRequest(tool="story-map.show", mcp_host=self._host)), None), "Story")
+
+    def first_step(self) -> dict[str, Any]:
+        """The first step of a scenario the Story editor shows, in the first scenarios file that writes one."""
+        for scenarios in sorted(self.root.glob("story_tests/**/*_story.test.md")):
+            file = scenarios.relative_to(self.root).as_posix()
+            step = _first(self._host.answer_for_chat(ToolCall({"file": file}, self.root, ToolRequest(tool="story-map.show", mcp_host=self._host)), None), "Step")
+            if step is not None:
+                return step
+        raise LookupError("no scenarios file of this repository writes a step")
+
+
+def _first(shown: Any, kind: str) -> dict[str, Any] | None:
+    """The first node of kind in shown, a map as a view's call answers it."""
+    waiting = [shown]
+    while waiting:
+        each = waiting.pop(0)
+        if isinstance(each, dict):
+            if each.get("type") == kind:
+                return each
+            waiting.extend(each.values())
+        elif isinstance(each, list):
+            waiting.extend(each)
+    return None
+
+
+class _EditedFromView:
+    """One Story editor edit's answer, with how many changes each story map drawing had still to write when it answered
+    (behind), and once the writes after the answer were made (caught_up)."""
+
+    def __init__(self, answered: "_Renamed", behind: dict[str, int], caught_up: dict[str, int]) -> None:
+        self.answered = answered
+        self.behind = behind
+        self.caught_up = caught_up
+
+
 class _Renamed:
     """One rename's answer: the seconds it took, the answer as its JSON, and how many changes the change log kept."""
 
@@ -131,6 +194,18 @@ class _Renamed:
 @functools.cache
 def _project() -> _SizedProject:
     return _SizedProject()
+
+
+@functools.cache
+def _story_renamed() -> _EditedFromView:
+    story = _project().first_story()
+    return _project().edited_from_the_story_editor("story.rename", file=story["file"], read_path=story["read_path"], name=f"{story['name']} Renamed")
+
+
+@functools.cache
+def _step_edited() -> _EditedFromView:
+    step = _project().first_step()
+    return _project().edited_from_the_story_editor("step.edit_text", file=step["file"], read_path=step["read_path"], text=f"{step['text']} edited")
 
 
 @functools.cache
@@ -193,3 +268,30 @@ with description("a single node edit, made from a chat's node tool on a project 
 
         with it("keeps the rename in the change log"):
             expect(_screen_renamed().logged).to(equal(1))
+
+with description("a single node edit, made from the Story editor on a project the size of this repository's story map with markdown, drawio, whiteboard and code active") as self:
+    with context("a story renamed"):
+        with it("answers within a second"):
+            expect(_story_renamed().answered.seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+        with it("answers with the renamed story"):
+            expect(_story_renamed().answered.answer).to(contain(" Renamed"))
+
+        with it("keeps the rename in the change log"):
+            expect(_story_renamed().answered.logged).to(equal(1))
+
+        with it("answers before the story map's drawings hold the rename, each badge yellow"):
+            expect(_story_renamed().behind).to(equal({"drawio": 1, "whiteboard": 1}))
+
+        with it("writes the rename in the story map's drawings after the answer"):
+            expect(_story_renamed().caught_up).to(equal({"drawio": 0, "whiteboard": 0}))
+
+    with context("a step's text edited"):
+        with it("answers within a second"):
+            expect(_step_edited().answered.seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+        with it("answers with the edited step"):
+            expect(_step_edited().answered.answer).to(contain(" edited"))
+
+        with it("keeps the edit in the change log"):
+            expect(_step_edited().answered.logged).to(equal(1))

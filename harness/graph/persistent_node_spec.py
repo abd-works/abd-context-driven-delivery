@@ -75,6 +75,13 @@ class _GraphKept:
         self.changes = ChangeLog(None)
         self.active_formats = ["markdown", "drawio"]
         self.failures_told = _Told()
+        # The node the graph holds now, which a write made after an edit's answer finds its change's node by.
+        self.held: object | None = None
+
+    def node_changed_by(self, change, call) -> object:
+        if self.held is None:
+            raise LookupError(f"no node at {change.node_path} in {change.file}")
+        return self.held
 
 
 def _failure(call) -> Exception | None:
@@ -128,11 +135,12 @@ def _edited_node(base: type, made) -> object:
         "fidelities_writing": property(lambda self: self.__dict__.setdefault("_fidelities", [_Fidelity("model", ["markdown"])])),
         # No fidelity's session keeps a drawing beside cart.md, and none is there, so drawio has no cell of it to write;
         # a drawing kept by a fidelity is counted as drawn.
-        "lines_written_in": lambda self, format, change: outcome.__setitem__("drawn", outcome["drawn"] + 1) or outcome.get("draws", False),
+        "lines_written_in": lambda self, format, change: outcome.__setitem__("drawn", outcome["drawn"] + 1) or outcome.setdefault("drawn_by", []).append(id(self)) or outcome.get("draws", False),
         "written_file": property(lambda self: Path(tempfile.gettempdir()) / "no-drawing-beside" / "cart.md"),
         "rename": persisted(rename),
     })
     node = made(kind)
+    graph.held = node
     return node, graph, outcome
 
 
@@ -210,6 +218,28 @@ with shared_context("a persistent node of a practice"):
 
             with it("should write the first change in the other format before making the second"):
                 expect(self.drawn_at_second_answer).to(equal(1))
+
+    with context("that is renamed from a view, and held by the graph as another node once answered"):
+        with before.each:
+            self.outcome["draws"] = True
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            self.graph.held = PRACTICE_NODES[self.practice][1](type(self.node))
+            self.graph.held.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            _renamed_in_a_call(self.node, "Basket", lambda: None)
+            WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+        with it("should write the other format on the node the graph holds then"):
+            expect(self.outcome["drawn_by"]).to(equal([id(self.graph.held)]))
+
+    with context("that is renamed from a view, and no longer held by the graph once answered"):
+        with before.each:
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            self.graph.held = None
+            _renamed_in_a_call(self.node, "Basket", lambda: None)
+            WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+
+        with it("should tell the other format failed, the change waiting in the log"):
+            expect([(each.format, self.graph.changes.behind(DRAWIO)) for each in self.graph.failures_told.told]).to(equal([("drawio", 1)]))
 
     with context("that is renamed from a chat, with another format active for it"):
         with before.each:

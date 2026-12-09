@@ -1901,7 +1901,7 @@ class Graph(GraphExplorer):
                 log.passed(written, change.position)
                 continue
             try:
-                node = self._replayed_on(change, call)
+                node = self.node_changed_by(change, call)
             except LookupError as gone:
                 self.failures_told.failed(FailedWrite(change, format, change.file, str(gone)))
                 break
@@ -1917,7 +1917,10 @@ class Graph(GraphExplorer):
                 break
         return len(behind) - len(log.waiting_for(written))
 
-    def _replayed_on(self, change: NodeChange, call: ToolCall) -> PersistentNode:
+    def node_changed_by(self, change: NodeChange, call: ToolCall) -> PersistentNode:
+        """The node change was made on, as the graph holds it now, found for call: at the path the change names, else at
+        the path the renames the log keeps after it give it (``_path_after_renames``); a lookup failure when the
+        graph holds none there, or the change names a kind that cannot be found again (*NodeNotReplayable*)."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import NodeNotReplayable, PersistentNode
 

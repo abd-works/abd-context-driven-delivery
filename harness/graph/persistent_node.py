@@ -486,11 +486,26 @@ class PersistentNode(ModelNode):
             writes.write_waiting()
             logged = change if replaying else log.append(change)
             answer = self._made_in_own_format(logged, made, replaying)
-            if CALLS_BEING_ANSWERED.current is not None and not replaying:
-                writes.add(lambda: self._written_in_other_formats(logged))
+            call = CALLS_BEING_ANSWERED.current
+            if call is not None and not replaying:
+                writes.add(lambda: self._written_after_answer(logged, call))
             else:
                 self._written_in_other_formats(logged)
             return answer
+
+    def _written_after_answer(self, change: NodeChange, call: ToolCall) -> None:
+        """Write change in each active format but the node's own, after the edit was answered, on the node the graph
+        holds for it then (``Graph.node_changed_by``): the node in hand may stand on no node of the graph by then, as a
+        story of the map an edit was shown from does once its answer showed the map again. A node the graph no longer
+        holds is told as a failed write in each of those formats, its change waiting in the log for ``graph.synch``."""
+        try:
+            node = self.persisted_on.node_changed_by(change, call)
+        except LookupError as gone:
+            for format in self.persisted_on.active_formats:
+                if format != self.lines_format:
+                    self._told_failed(FailedWrite(change, format, change.file, str(gone)), self.persisted_on.changes)
+            return
+        node._written_in_other_formats(change)
 
     def _written_in_other_formats(self, change: NodeChange) -> None:
         """Write change in each active format but the node's own, then finish it (``written_everywhere``)."""
