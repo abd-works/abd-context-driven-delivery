@@ -155,6 +155,14 @@ with description("a whiteboard") as self:
         with it("should leave an element no key names as it was, and say it rekeyed some"):
             expect((self.board.element("story.user.ffffffffff").text, self.written)).to(equal(("Add Book Note", True)))
 
+    with context("whose rename changes a line the elements under the node write besides its name"):
+        with it("should write the line as it reads after the rename, each other line as it was"):
+            board = Whiteboard("Map")
+            card = f"class.{ElementId.key_of('Order')[:10]}"
+            board.draw(CardNode(card, (20, 40, 60, 50), "`Ordering · Order`\n**Order**"))
+            board.rekeyed({ElementId.key_of("Order"): ElementId.key_of("Order")}, set(), "Order", "Purchase", {"`Ordering · Order`": "`Ordering · Purchase`"})
+            expect(board.element(card).text).to(equal("`Ordering · Purchase`\n**Order**"))
+
     with context("whose rename keys none of its elements"):
         with it("should say it rekeyed none"):
             expect(board_of_two_cards().rekeyed({ElementId.key_of("story:Other"): ElementId.key_of("story:New")}, set(), "Other", "New")).to(equal(False))

@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 from harness.agent_tools import agent_toolset
 from harness.graph.model_node import ModelChildren
@@ -233,6 +233,20 @@ class Aggregate(DomainNode, Module):
         """How the ids of the cards drawn for the aggregate's classes start: its place's and `--`, as a class view
         spells a card's id from its module's name and its own (`ordering-custom-order--order`)."""
         return f"{Name(self._drawn_place(name)).title_slug}--"
+
+    def board_names(self, chain: list[tuple[str, str]]) -> tuple[str, ...] | None:
+        """A board keys the aggregate's page by the names of its path, the contexts it sits in then its own, and the card
+        of each class it holds by the class's name alone, as a class diagram names it; it draws nothing for their
+        members."""
+        kinds = [kind for kind, _name in chain]
+        if kinds[-1] == "Aggregate":
+            return tuple(each for kind, each in chain if kind in ("BoundedContext", "Aggregate"))
+        return (chain[-1][1],) if len(kinds) > 1 and kinds[-2] == "Aggregate" else None
+
+    def board_lines_renamed(self, change: Any) -> dict[str, str]:
+        """The tag each of its classes' cards is headed by, naming the aggregate as a drawing places it, before change,
+        a rename, and after it (``_drawn_place``)."""
+        return {f"`{self._drawn_place(change.node_name)}`": f"`{self._drawn_place(self.name)}`"}
 
     def _drawn_place(self, name: str) -> str:
         """The aggregate called name as a drawing places it: the label of each context it sits in, outermost first,

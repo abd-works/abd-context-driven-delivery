@@ -416,6 +416,12 @@ class PersistentNode(ModelNode):
         it: their names, as a practice's board keys them unless it keys them otherwise; none for a node no board keys."""
         return tuple(name for _type, name in chain)
 
+    def board_lines_renamed(self, change: NodeChange) -> dict[str, str]:
+        """Each line a board's elements of this node and of the nodes under it write before change, a rename, as it
+        reads after, besides the node's name on its own line, such as a class card's tag naming the module that holds
+        it; none for a node whose name its board writes nowhere else."""
+        return {}
+
     def redrawn_cell_ids_of(self, path: str, name: str) -> tuple[str, ...]:
         """The ids of the cells that draw this node at path called name again, on another page of the drawing, such as
         a screen's card on the site map, each with the cells drawn inside it under its own id and a `/`; none for a node

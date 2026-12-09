@@ -100,6 +100,12 @@ def _name_line_renamed(text: str, old_name: str, new_name: str) -> str:
     return "\n".join(renamed)
 
 
+def _lines_written(text: str, lines: Dict[str, str]) -> str:
+    """text with each of its lines that is one of lines, its indent aside, written as lines has it after."""
+    written = [line[: len(line) - len(line.lstrip())] + lines[line.strip()] if line.strip() in lines else line for line in text.split("\n")]
+    return "\n".join(written)
+
+
 def _whole_key(element_id: str) -> str:
     """The key an element's id ends with, without the mark and number of a piece of it (``<id>~2``)."""
     return ElementId.read(element_id).key.split(PIECE_MARK, 1)[0]
@@ -626,12 +632,13 @@ class Whiteboard:
             board["document_parts"] = [parts[number] for number in sorted(parts)]
         return cls.from_text(json.dumps(board, ensure_ascii=False))
 
-    def rekeyed(self, keys: Dict[str, str], own: Collection[str], old_name: str, new_name: str) -> bool:
+    def rekeyed(self, keys: Dict[str, str], own: Collection[str], old_name: str, new_name: str, lines: Optional[Dict[str, str]] = None) -> bool:
         """Give each element keyed by one of keys, the hash of a node's names before an edit to the hash of its names
         after (``ElementId.of``), the key of its new names at the same length, its role and parts as they were, and the
         arrows that join it and the versions the same, each in its place in the board's order; write new_name where an element keyed by one of own,
-        the node's own hashes, writes old_name on a line of its own, such as a card's name under its actor. Whether any
-        element was keyed by one of keys."""
+        the node's own hashes, writes old_name on a line of its own, such as a card's name under its actor; and write
+        each of lines, a line an element keyed by one of keys writes before the edit, as it reads after, such as a class
+        card's tag naming the module that holds it. Whether any element was keyed by one of keys."""
         renamed = {element.id: self._rekeyed_id(element.id, keys) for element in self.elements}
         renamed = {was: now for was, now in renamed.items() if now is not None}
         if not renamed:
@@ -645,6 +652,8 @@ class Whiteboard:
                     moved = replace(moved, **{end: renamed[getattr(moved, end)]})
             if moved.id in own_ids and isinstance(getattr(moved, "text", None), str):
                 moved = replace(moved, text=_name_line_renamed(moved.text, old_name, new_name))
+            if element.id in renamed and lines and isinstance(getattr(moved, "text", None), str):
+                moved = replace(moved, text=_lines_written(moved.text, lines))
             elements[moved.id] = moved
         self._elements = elements
         self._versions = {renamed.get(key, key): version for key, version in self._versions.items()}

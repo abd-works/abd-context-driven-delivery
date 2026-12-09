@@ -120,6 +120,16 @@ def story_map_read(text: str) -> object:
     return Stories().formats.adapter_class("markdown")().parse(text)
 
 
+def drawn_words(board: dict) -> dict:
+    """Each element of board, by its key, without the size and place it is drawn at."""
+    return {key: {field: value for field, value in element.items() if field not in ("x", "y", "w", "h")} for key, element in board["elements"].items()}
+
+
+def domain_model_read(text: str) -> object:
+    """The domain model text writes in markdown, as its format reads it."""
+    return Ddd().formats.adapter_class("markdown")().parse(text)
+
+
 def ux_map_read(text: str) -> object:
     """The UX map text writes in JSON, as its format reads it."""
     return Ux().formats.adapter_class("json")().parse(text)
@@ -195,20 +205,45 @@ with story("Write Node Edit To Whiteboard"):
         with and_("the whiteboard format has passed the rename in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 
+    with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | DDD | aggregate Order | .context/domain-model.whiteboard"):
+        with given("the whiteboard format is active for the DDD practice"):
+            drawn = Ddd().formats.adapter_class("whiteboard")().render(domain_model_read(DOMAIN_MODEL_TEXT))
+            self.project = BoardProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_BOARD, drawn, "ddd", "model")
+        with and_(".context/domain-model.whiteboard holds the aggregate Order on its own lines"):
+            pass
+        with when("the Agent renames the aggregate Order through its node tool"):
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            #   -> DrawnBoard.node_renamed -> Aggregate.board_keys_renamed (its page, keyed by its path's names, and the
+            #   cards of other aggregates' classes it shows) -> Whiteboard.rekeyed -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
+        with then(".context/domain-model.whiteboard holds the new name on the aggregate's own lines"):
+            renamed = board_of(Ddd, domain_model_read(self.project.file_text(DOMAIN_MODEL)))
+            page = next(key for key, element in renamed["elements"].items() if key.startswith("page.") and element.get("text") == "Purchase")
+            expect(self.project.written["elements"][page]["text"]).to(equal("Purchase"))
+        with and_("every other line of .context/domain-model.whiteboard is as it was"):
+            # Each element is at the key a fresh render of the renamed model gives it, in its order, writing what that
+            # render writes; a card stays the size and place it had, which the next render keeps, though its new words
+            # are a little longer.
+            renamed = board_of(Ddd, domain_model_read(self.project.file_text(DOMAIN_MODEL)))
+            expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(renamed), renamed["order"])))
+        with and_("the whiteboard format has passed the rename in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
     with scenario("A practice that cannot write whiteboard yet fails loudly and keeps the change"):
         with given("the whiteboard format is active for a practice whose nodes cannot yet write their whiteboard lines"):
-            # DDD: its board keys an aggregate's module by the names of its module, not by the names of the aggregate's
-            # path under its bounded context, so no key a rename works out from the path names its module.
-            formats = Ddd().formats
-            drawn = formats.adapter_class("whiteboard")().render(formats.adapter_class("markdown")().parse(DOMAIN_MODEL_TEXT))
-            self.project = BoardProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_BOARD, drawn, "ddd", "model")
+            # Clean Engineering, with a board drawn before the class ChangeLog was written in the class model: no
+            # element is keyed by the class's path, so the board has no lines of it to write the rename on until it is
+            # rendered again.
+            formats = CleanEngineering().formats
+            drawn = formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT[CLASS_MODEL_TEXT.index("## NodeChange"):]))
+            self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
             self.failures = FailuresTold()
         with when("the Agent renames one of its nodes"):
-            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
             #   -> DrawnBoard.node_renamed -> Whiteboard.rekeyed -> False -> WriteFailuresTold.failed(FailedWrite)
-            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
+            self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal")
         with then("the chat is sent a Failed Write naming the rename, the whiteboard format and the file"):
-            expect([told for told in self.failures.told if told.startswith(f"whiteboard could not write change 1 (rename on ordering/order) to {DOMAIN_MODEL}")]).not_to(be_empty)
+            expect([told for told in self.failures.told if told.startswith(f"whiteboard could not write change 1 (rename on change-log) to {CLASS_MODEL}")]).not_to(be_empty)
         with and_("the Change Log keeps the rename until the whiteboard format passes it"):
             expect((self.project.passed(), self.project.last_change)).to(equal((0, 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)

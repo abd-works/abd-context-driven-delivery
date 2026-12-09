@@ -524,6 +524,11 @@ class ClassBoard(ClassView):
         """The words a module page's section is titled with."""
         return module.name.strip()
 
+    def page_names(self, module: Module) -> tuple[str, ...]:
+        """The names a module page's section, and each card it draws of another module's class, is keyed by: its
+        module's name."""
+        return (module.name.strip(),)
+
     def draw(self) -> Whiteboard:
         board = Whiteboard()
         board.add(Label(ElementId("title"), x=PAGE_MARGIN, y=PAGE_MARGIN - TITLE_ROOM, text=f"{self.channel.name or 'Model'} - Classes", size="large"))
@@ -607,7 +612,9 @@ class _ClassBoardPage(ClassViewPage, DiagramNode):
         self._laid = self.laid_out({})
         self._drawn_paths: List[List[Point]] = []
         DiagramNode.__init__(self, self.size()[0])
-        self.cell_id = str(_element("page", self._name))
+        # The names its section and the cards of other modules' classes it shows are keyed by.
+        self._keyed_by = view.page_names(module) if module is not None else ("",)
+        self.cell_id = str(_element("page", *self._keyed_by))
 
     def height(self) -> int:
         return int(self.size()[1])
@@ -642,16 +649,16 @@ class _ClassBoardPage(ClassViewPage, DiagramNode):
         if not cards:
             return Box(corner.x, corner.y, 0, 0)
         # The routes are written from the cards' middles, so they are worked out before the page moves.
-        lines = [self._board_arrow(arrow, cards, self._name) for arrow in routed]
+        lines = [self._board_arrow(arrow, cards) for arrow in routed]
         before = next(iter(cards.values())).geometry
         filled = self._moved_to(cards, corner, self._inset)
         after = next(iter(cards.values())).geometry
         self._drawn_paths = [[(x + after.x - before.x, y + after.y - before.y) for x, y in arrow.path] for arrow in routed if arrow.routed]
         self.geometry = filled
         if self._name:
-            board.add(Section(_element("page", self._name), box=filled, text=self._title))
+            board.add(Section(_element("page", *self._keyed_by), box=filled, text=self._title))
         for cell_id, card in cards.items():
-            board.add(card.card(self._element_id(cell_id, self._name)))
+            board.add(card.card(self._element_id(cell_id)))
         for line in lines:
             board.add(line)
         return filled
@@ -666,16 +673,16 @@ class _ClassBoardPage(ClassViewPage, DiagramNode):
         bottom = max(card.geometry.y + card.geometry.h for card in cards.values()) + inset
         return Box(corner.x, corner.y, right - corner.x, bottom - corner.y)
 
-    def _element_id(self, cell_id: str, page_name: str) -> ElementId:
+    def _element_id(self, cell_id: str) -> ElementId:
         if self.is_imported(cell_id):
-            return _element("imported", page_name, cell_id)
+            return _element("imported", *self._keyed_by, cell_id)
         return _class_element(self._laid[0][cell_id])
 
-    def _board_arrow(self, arrow: DiagramArrow, cards: Dict[str, DiagramClass], page_name: str) -> BoardElement:
+    def _board_arrow(self, arrow: DiagramArrow, cards: Dict[str, DiagramClass]) -> BoardElement:
         """The board's arrow for a routed arrow: its kind in its id, the ends it leaves and reaches by, and its route."""
         return _arrow_element(
             arrow, (cards[arrow.source].name, cards[arrow.target].name),
-            self._element_id(arrow.source, page_name), self._element_id(arrow.target, page_name),
+            self._element_id(arrow.source), self._element_id(arrow.target),
             from_side=arrow.exit_side, to_side=arrow.entry_side,
             bends=None if arrow.straight else arrow.bends_from_middles(cards[arrow.source].geometry, cards[arrow.target].geometry),
         )

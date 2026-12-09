@@ -26,15 +26,17 @@ class DrawnBoard:
 
     def node_renamed(self, node: "PersistentNode", change: "NodeChange") -> bool:
         """Write change, a rename of node, on the board: the elements of node and of every node under it rekeyed from
-        the hash of their names before it to the hash after (``PersistentNode.board_keys_renamed``)."""
+        the hash of their names before it to the hash after (``PersistentNode.board_keys_renamed``), and each line their
+        elements write that the rename changes written as it reads after (``PersistentNode.board_lines_renamed``)."""
         keys, own = node.board_keys_renamed(change)
-        return self.rekeyed(keys, own, change.node_name, node.name)
+        return self.rekeyed(keys, own, change.node_name, node.name, node.board_lines_renamed(change))
 
-    def rekeyed(self, keys: dict[str, str], own: set[str], old_name: str, new_name: str) -> bool:
+    def rekeyed(self, keys: dict[str, str], own: set[str], old_name: str, new_name: str, lines: dict[str, str]) -> bool:
         """Rekey the board's elements by keys, each hash of a node's names before the rename to the hash after, writing
-        new_name in the elements keyed by own; whether any element was keyed by one of keys, and so was written."""
+        new_name in the elements keyed by own and each of lines as it reads after; whether any element was keyed by one
+        of keys, and so was written."""
         board = Whiteboard.from_text("".join(self._texts.of(self._path)))
-        if not board.rekeyed(keys, own, old_name, new_name):
+        if not board.rekeyed(keys, own, old_name, new_name, lines):
             return False
         self._texts.write(self._path, board.save().splitlines(keepends=True))
         return True
