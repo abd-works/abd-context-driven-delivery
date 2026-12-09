@@ -526,6 +526,19 @@ with description("a story map edited through its tools") as self:
             with it("should show the edit"):
                 expect([epic["name"] for epic in self.again["epics"]]).to(contain("Pay Later"))
 
+        # Seen in the Story UI specs, 2026-12-09: a spec that wrote the map back as it was seeded after another spec's
+        # edit saw the edited map, as the graph held it, for minutes.
+        with context("after an edit through its tools, then its file written back by hand as it was before the edit"):
+            with before.all:
+                before_edit = self.project.text(MAP_FILE)
+                self.project.call_from_chat("story.remove", **self.project.named("Trace Story Through Artifacts"))
+                self.project.call_from_chat("story-map.open_in_session")
+                self.project.map.write_text(before_edit, encoding="utf-8")
+                self.again = self.project.call_from_chat("story-map.open_in_session")
+
+            with it("should show the map as the file holds it now"):
+                expect(self.project.story_names(self.again)).to(contain("Trace Story Through Artifacts"))
+
         # #163, 2026-12-08: the Story UI's read every two seconds waited more than 20 seconds on another call that held
         # the story files while it read the map again, and the page said the server was not answering.
         with context("while another call edits the story files"):

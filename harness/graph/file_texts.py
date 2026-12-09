@@ -133,18 +133,28 @@ class FileTexts:
         self._stamps[resolved] = _stamp(resolved)
         self._written(resolved)
 
+    def changed_since_kept(self, path: Path) -> bool:
+        """Whether the file at path no longer holds the text kept for it, as the graph read or last wrote it: another
+        hand changed it, or it is gone. A file whose time or size changed is compared by its text, so one written again
+        with the text kept has not changed. A file no text is kept of has not changed since."""
+        resolved = Path(path).resolve()
+        if resolved not in self._stamps:
+            return False
+        stamp = _stamp(resolved)
+        if self._stamps[resolved] == stamp:
+            return False
+        if stamp is None or _read(resolved) != self._lines[resolved]:
+            return True
+        # Written again with the text kept, as a format writing the same text does: not a hand edit.
+        self._stamps[resolved] = stamp
+        return False
+
     def _refused_if_changed(self, resolved: Path) -> None:
         """Refuse a write of the file at resolved that changed since its text was kept, or since the graph read it
         (*FileChangedOutside*)."""
-        stamp = _stamp(resolved)
-        if resolved in self._stamps and self._stamps[resolved] != stamp:
-            now = _read(resolved) if stamp is not None else []
-            if stamp is None or now != self._lines[resolved]:
-                raise FileChangedOutside(resolved, list(self._lines[resolved]), now)
-            # Written again with the text kept, as a format writing the same text does: not a hand edit.
-            self._stamps[resolved] = stamp
-            return
-        if resolved not in self._stamps and stamp is not None and not self._as_read(resolved):
+        if self.changed_since_kept(resolved):
+            raise FileChangedOutside(resolved, list(self._lines[resolved]), _read(resolved) if _stamp(resolved) is not None else [])
+        if resolved not in self._stamps and _stamp(resolved) is not None and not self._as_read(resolved):
             raise FileChangedOutside(resolved, [], _read(resolved))
 
 

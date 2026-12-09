@@ -35,6 +35,9 @@ with description("the text a graph keeps of a file its nodes are written in"):
     with it("should give a new line the file's line ending"):
         expect(self.texts.new_line(self.file)).to(equal("\r\n"))
 
+    with it("should say a file it keeps no text of has not changed since"):
+        expect(self.texts.changed_since_kept(self.file)).to(equal(False))
+
     with it("should hold no lines of a file that is not there"):
         expect(self.texts.of(self.root / "missing.md")).to(equal([]))
 
@@ -42,6 +45,9 @@ with description("the text a graph keeps of a file its nodes are written in"):
         with before.each:
             self.texts.of(self.file)
             self.texts.write(self.file, ["# Map\r\n", "\r\n", "## Two\r\n"])
+
+        with it("should hold the file as it wrote it"):
+            expect(self.texts.changed_since_kept(self.file)).to(equal(False))
 
         with it("should write the lines as the file, endings kept"):
             expect(self.file.read_bytes()).to(equal(b"# Map\r\n\r\n## Two\r\n"))
@@ -145,6 +151,9 @@ with description("the text a graph keeps of a file its nodes are written in"):
             refused = _refused(lambda: self.texts.write(self.file, ["# Map\n"]))
             expect((refused.kept, refused.now)).to(equal((["# Map\r\n", "\r\n", "## One\r\n"], ["# Map\n", "\n", "## Changed\n"])))
 
+        with it("should say the file changed since it kept its text"):
+            expect(self.texts.changed_since_kept(self.file)).to(equal(True))
+
         with it("should leave the other hand's change in the file"):
             _refused(lambda: self.texts.write(self.file, ["# Map\n"]))
             expect(self.file.read_text(encoding="utf-8")).to(equal("# Map\n\n## Changed\n"))
@@ -159,6 +168,9 @@ with description("the text a graph keeps of a file its nodes are written in"):
 
         with it("should answer the text it kept as the file's"):
             expect(self.texts.of(self.file)).to(equal(["# Map\r\n", "\r\n", "## One\r\n"]))
+
+        with it("should say the file holds the text it kept"):
+            expect(self.texts.changed_since_kept(self.file)).to(equal(False))
 
         with it("should write lines edited from that text"):
             self.texts.write(self.file, ["# Map\n"])

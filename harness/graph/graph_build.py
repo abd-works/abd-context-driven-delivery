@@ -580,7 +580,10 @@ class GraphBuild:
         if self._answer.file is not None:
             return BuildOrder.from_graph(graph, task, self._answer.file)
         edited = self._answer.file_with_edits if task.step is BuildStep.REFRESH else None
-        if edited is None:
+        if edited is None or any(graph.file_texts.changed_since_kept(file) for file in edited[1]):
+            # A file the edits wrote that another hand changed since, such as a story map written back by hand, no
+            # longer holds the edits, so the worker reading it would not hold what the graph holds, and would answer no
+            # change where the graph needs one: it starts from the whole graph instead.
             return BuildOrder.from_graph(graph, task, SavedGraph.from_graph(graph))
         # The worker reads the files edits wrote again, so it holds what the graph holds and answers only the changes:
         # writing the whole graph into the order and taking the whole graph back held the server's turn for a minute.
