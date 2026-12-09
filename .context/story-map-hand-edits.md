@@ -413,3 +413,29 @@ Card 74d64f49ecf1. The queue mod notes the queue beside each message the person 
 *And* queue.show_whole fails
 *When* the person sends a message
 *Then* no note is added to the message
+
+## Under (E) Share Queue Among Robots (Gears)
+
+### (S) Person --> Rename Robot
+
+Card 5a575eb58918; takes the place of the story of that name on `.context/story-map.md`, whose ✎ from the prompt box's draft was removed on 2026-11-17. A robot's name is edited in the band as its topic is: a press on the name opens a text box on its line holding the name, and Enter or Tab off the box renames the robot (`bot.rename`). The cdd server moves every card of the robot and its theme to the new name in one change of the queue's file, so the robot keeps its cards and topic, and the band keeps the robot's sub-agent under its new name. A name another robot on the queue has, matched with no regard to case, or the lead's, is refused and the robot keeps its name, since two robots of one name would share their cards; a name of only spaces, or the name unchanged, changes nothing.
+
+#### Scenario: Rename a robot
+
+*Given* Gears holds Write the scenarios (a) and Run the unit tier (b), with the topic The band's view
+*When* the person presses Gears's name, types Cogs and presses Enter
+*Then* cards [a] and [b] are Cogs's
+*And* Cogs's topic is The band's view
+
+#### Scenario: Rename to a name another robot has
+
+*Given* Gears holds Write the scenarios (a) and Sparky holds Run the unit tier (b)
+*When* the person renames Gears to sparky
+*Then* the band shows that Sparky is already a robot's name
+*And* card [a] stays Gears's
+
+#### Scenario: Rename to an empty name
+
+*Given* Gears holds Write the scenarios (a)
+*When* the person empties Gears's name box and presses Enter
+*Then* card [a] stays Gears's
