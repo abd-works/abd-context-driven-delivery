@@ -6,7 +6,7 @@ import re
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Annotated, Callable, Iterable, Iterator, Optional
+from typing import TYPE_CHECKING, Annotated, Any, Callable, Iterable, Iterator, Optional
 
 
 from harness.agent_tools import agent_tool, agent_toolset
@@ -20,6 +20,7 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.graph.edge import GATHERED, Edge, EdgeFacts, EdgeIndex, EdgeType
+from harness.graph.node_batch import BatchAnswered, NodeBatch
 from harness.graph.explorer import ExplorerEntry, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
@@ -1853,6 +1854,15 @@ class Graph(GraphExplorer):
             caught_up = sum(self._synched(each, call or ToolCall()) for each in self.active_fidelity_formats)
             written += caught_up
         return FormatsSynched(written, self.changes.last_position)
+
+    @mcp
+    @agent_tool
+    def batch(self, edits: list[dict[str, Any]], call: ToolCall | None = None) -> BatchAnswered:
+        """Make many node edits in one call, in order: each edit is {"tool": a node tool's published name, such as "story.rename", "epic.new_story" or "ooad-class.rename", "arguments": what that tool takes}. Each is made as its tool makes it alone, kept in the change log and written in every active format, but each file is written once, after the last edit. A failed edit stops the batch there, keeps the edits before it, and is answered by its failure. Answers each edit's answer or failure, the files and formats written, and the change-log positions kept. Use it for more than one edit of a model, rather than one call per edit."""
+        # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
+        from harness.agent_tools.tool_call import ToolCall
+
+        return NodeBatch(self, call or ToolCall()).answered(edits)
 
     def replayed_from_log(self) -> FormatsSynched:
         """Replay each change the Change Log keeps after the position an active format has written, in the order made,

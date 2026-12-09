@@ -111,6 +111,9 @@ with description("Stories model files"):
         with it("should list the scenario tools in the scenarios fidelity's instructions"):
             expect(self.stories.fidelities["scenarios"].instructions).to(contain("scenario.new_step"))
 
+        with it("should tell the agent to send more than one edit in one batch"):
+            expect(self.stories.fidelities["story_map"].instructions).to(contain("one call of `graph.batch`"))
+
 
 with description("A practice with no node toolsets"):
     with before.all:

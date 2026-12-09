@@ -1199,9 +1199,14 @@ class FidelityGuidance(Guidance):
         listed = "\n".join(f"- `{tool}`" for tool in tools)
         return (
             "#### Node tools\n\n"
-            "Change this fidelity's model only through these MCP tools, one node at a time: each edit changes the node in "
-            "the knowledge graph and only its own lines in its file. An Edit or Write of the model file is refused.\n\n"
-            f"{listed}"
+            "Change this fidelity's model through these MCP tools, one node at a time: each edit changes the node in "
+            "the knowledge graph and only its own lines in its file, and in every other active format.\n\n"
+            f"{listed}\n\n"
+            "To make more than one edit, send them together in one call of `graph.batch`, in the order they are to be "
+            'made: `edits` is a list of `{"tool": "<one of the tools above>", "arguments": {...}}`, each taking the '
+            "arguments its tool takes. Each file is written once, after the last edit, so fifty edits take about as long "
+            "as a few. A failed edit stops the batch there and keeps the edits before it: read its failure, fix that "
+            "edit, and send the edits from it on again."
         )
 
     def _format_guidance_part(self, format: Format) -> str:

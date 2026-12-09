@@ -4,7 +4,8 @@ without reading or rendering its whole file."""
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from harness.graph.file_lines import long_path
@@ -40,12 +41,16 @@ class FileTexts:
         self._as_read = as_read
         # Told each file written, which the graph then holds as it is.
         self._written = written
+        # The files written while writes are held (``held``), in the order first written; none while they are not.
+        self._held: list[Path] | None = None
 
     def of(self, path: Path) -> list[str]:
         """The file's lines, each with its line ending, as they were kept, or as the file now holds them once the graph
         has read it again; a file that is not there holds none. Refused when the file changed by hand and the graph has
         not read it since."""
         resolved = Path(path).resolve()
+        if self._held is not None and resolved in self._held:
+            return list(self._lines[resolved])
         stamp = _stamp(resolved)
         if resolved in self._lines and self._stamps[resolved] == stamp:
             return list(self._lines[resolved])
@@ -63,21 +68,55 @@ class FileTexts:
                 return ending
         return _NEW_LINE
 
+    @contextmanager
+    def held(self) -> Iterator[list[Path]]:
+        """Hold every write made while the block runs: each file's lines are kept as written and read back from here,
+        and each file is written once, as it last reads, when the block ends, even when it ends by a failure, so the
+        writes made before the failure are kept. Answers the list of files written, filled when the block ends. A block
+        inside another holds its writes for the outer one."""
+        if self._held is not None:
+            yield []
+            return
+        self._held = []
+        written: list[Path] = []
+        try:
+            yield written
+        finally:
+            held, self._held = self._held, None
+            for path in held:
+                self._written_once(path, self._lines[path])
+                written.append(path)
+
     def write(self, path: Path, lines: list[str]) -> None:
         """Write lines, each with its line ending, as the whole file, and keep them as its text; refused when the file
-        changed since its text was kept."""
+        changed since its text was kept. While writes are held, the file is written once they are (``held``)."""
         resolved = Path(path).resolve()
-        stamp = _stamp(resolved)
-        if resolved in self._stamps and self._stamps[resolved] != stamp:
-            raise FileChangedOutside(resolved, list(self._lines[resolved]), _read(resolved) if stamp is not None else [])
-        if resolved not in self._stamps and stamp is not None and not self._as_read(resolved):
-            raise FileChangedOutside(resolved, [], _read(resolved))
+        if self._held is None:
+            self._written_once(resolved, lines)
+            return
+        if resolved not in self._held:
+            self._refused_if_changed(resolved)
+            self._held.append(resolved)
+        self._lines[resolved] = list(lines)
+
+    def _written_once(self, resolved: Path, lines: list[str]) -> None:
+        """Write lines as the whole file at resolved, and keep them as its text, refused when it changed since."""
+        self._refused_if_changed(resolved)
         long_path(resolved.parent).mkdir(parents=True, exist_ok=True)
         with open(long_path(resolved), "w", encoding="utf-8", newline="") as file:
             file.write("".join(lines))
         self._lines[resolved] = list(lines)
         self._stamps[resolved] = _stamp(resolved)
         self._written(resolved)
+
+    def _refused_if_changed(self, resolved: Path) -> None:
+        """Refuse a write of the file at resolved that changed since its text was kept, or since the graph read it
+        (*FileChangedOutside*)."""
+        stamp = _stamp(resolved)
+        if resolved in self._stamps and self._stamps[resolved] != stamp:
+            raise FileChangedOutside(resolved, list(self._lines[resolved]), _read(resolved) if stamp is not None else [])
+        if resolved not in self._stamps and stamp is not None and not self._as_read(resolved):
+            raise FileChangedOutside(resolved, [], _read(resolved))
 
 
 def _stamp(path: Path) -> tuple[int, int] | None:

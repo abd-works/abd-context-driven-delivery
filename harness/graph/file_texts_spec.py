@@ -49,6 +49,44 @@ with description("the text a graph keeps of a file its nodes are written in"):
         with it("should keep what it wrote as the file's text"):
             expect(self.texts.of(self.file)).to(equal(["# Map\r\n", "\r\n", "## Two\r\n"]))
 
+    with context("that is written twice while its writes are held"):
+        with before.each:
+            self.told = []
+            self.texts = FileTexts(written=self.told.append)
+            self.held = self.texts.held()
+            self.written = self.held.__enter__()
+            self.texts.write(self.file, ["# Map\r\n", "\r\n", "## Two\r\n"])
+            self.texts.write(self.file, ["# Map\r\n", "\r\n", "## Three\r\n"])
+
+        with after.each:
+            self.held.__exit__(None, None, None)
+
+        with it("should leave the file as it was"):
+            expect(self.file.read_bytes()).to(equal(b"# Map\r\n\r\n## One\r\n"))
+
+        with it("should answer the lines last written as the file's text"):
+            expect(self.texts.of(self.file)).to(equal(["# Map\r\n", "\r\n", "## Three\r\n"]))
+
+        with context("that are no longer held"):
+            with before.each:
+                self.held.__exit__(None, None, None)
+
+            with it("should write the file as it last reads"):
+                expect(self.file.read_bytes()).to(equal(b"# Map\r\n\r\n## Three\r\n"))
+
+            with it("should write the file once"):
+                expect(self.told).to(equal([self.file.resolve()]))
+
+            with it("should answer the file written"):
+                expect(self.written).to(equal([self.file.resolve()]))
+
+        with context("that end by a failure"):
+            with before.each:
+                self.held.__exit__(LookupError, LookupError("the next edit failed"), None)
+
+            with it("should still write what was written before it"):
+                expect(self.file.read_bytes()).to(equal(b"# Map\r\n\r\n## Three\r\n"))
+
     with context("that another hand changes after it was kept"):
         with before.each:
             read_again = [True]
