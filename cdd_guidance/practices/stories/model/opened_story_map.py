@@ -13,8 +13,10 @@ from harness.annotations.name import Name
 from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.node_lines import NodeLines
+from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.markdown.format import Format
+from harness.whiteboard import Whiteboard
 
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
@@ -34,6 +36,7 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
     from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
     from cdd_guidance.practices.stories.model.story_map import Increment, StoryMap, StoryNode
+    from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
 
 # A heading of an epic, a sub-epic or a story, as a story map writes it (``# (E) ...``, ``### (S) ...``) and a scenarios
@@ -41,6 +44,10 @@ if TYPE_CHECKING:
 _EPIC_OR_STORY_HEADING = re.compile(r"^#{1,6}\s+(?:\((?:E|S)\)|(?:sub-)?epic:|story:)", re.IGNORECASE | re.MULTILINE)
 # The kinds of node (``semantic_type``) such a heading writes.
 _HEADED_KINDS = ("Epic", "Story")
+# The characters a line of a file may end with.
+_LINE_ENDINGS = "\r\n"
+# The drawn format a board in Claude is saved in.
+WHITEBOARD = "whiteboard"
 
 
 class StoryMapEditRefused(Exception):
@@ -292,17 +299,12 @@ class OpenedStoryMap:
         path, texts = self._slice_path, self._session.graph.file_texts
         if path is None:
             return None
-        held = self._stories.reading.in_graph.file_node(self._named_in_graph(path))
 
         def write() -> bool:
-            now = "".join(texts.of(path))
-            text = change(DeliveredLines(now))
+            text = change(DeliveredLines("".join(texts.of(path))))
             if text is None:
                 return False
-            if held is not None:
-                NodeLines(held, texts).rewrite_file(text)
-            else:
-                texts.write(path, text.splitlines(keepends=True))
+            self._file_rewritten(path, text)
             return True
 
         return path, write
@@ -538,6 +540,87 @@ class OpenedStoryMap:
             pending.extend(self._stories.reading.in_graph.graph.edges.direct_children(each))
         root = Path(self._stories.reading.in_graph.source_root)
         return sorted(root / file for file in found)
+
+    def story_test_blocks(self, path: str, format: str) -> list[StoryTestBlock]:
+        """The block each node the knowledge graph holds at path is written as in a story test of format, a code
+        format, at the place the graph holds it at there; none when the graph holds it in no story test of format."""
+        # The story test's blocks import the writing of the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
+
+        writing = self._stories.formats.adapter_class(format)().writing
+        texts = self._session.graph.file_texts
+        placed = [node for node in self._stories.reading.in_graph.nodes_at_path(path) if node.places.get(format) is not None and node.places[format].line]
+        return [StoryTestBlock(node, texts, format, writing) for node in placed]
+
+    def actor_written(self, story: StoryNode, format: str) -> bool:
+        """Write story's actor on the comment line its story tests in format write it on, in the comments just above the
+        line that opens the story's block, as the language's writing writes both (*StoryWriting* ``story_open``); the
+        line is put in under those comments when the story had no actor, and taken out when it has none now. Whether
+        every story test the knowledge graph read the nodes under story from opens its block so."""
+        writing = self._stories.formats.adapter_class(format)().writing
+        opening = writing.story_open(story)
+        marked = writing.language.comment("Actor: ").strip()
+        actor = [line for line in opening if line.strip().startswith(marked)]
+        texts = self._session.graph.file_texts
+        files = self.files_under(story, frozenset({Format(format).extension}))
+        written = [(file, _actor_written_in(texts.of(file), opening[-1].strip(), marked, actor)) for file in files]
+        for file, text in written:
+            if text is not None:
+                self._file_rewritten(file, text)
+        return all(text is not None for _, text in written)
+
+    def _file_rewritten(self, path: Path, text: str) -> None:
+        """Write path as text through the lines the knowledge graph keeps of the file (*NodeLines* ``rewrite_file`` on
+        its File node), so the graph's nodes read from it below the change move with it."""
+        texts = self._session.graph.file_texts
+        held = self._stories.reading.in_graph.file_node(self._named_in_graph(path))
+        if held is None:
+            texts.write(path, text.splitlines(keepends=True))
+            return
+        NodeLines(held, texts).rewrite_file(text)
+
+    def path_now(self, part: StoryNode) -> str:
+        """The path the knowledge graph holds part at once an edit renamed it: the kebab case of its name under its
+        parent's path."""
+        return self._path_under(part.parent.read_path if part.parent is not None else "", part)
+
+    def drawn_again(self, format: str) -> None:
+        """Draw the map last shown again in format, a drawing, over the drawing the session keeps beside the file
+        (``_drawing_in``), through the practice's formats, keeping what only the drawing held, and the thin slice's
+        drawing in format beside it when there is one, as its increments' lanes; each written through the text the
+        graph keeps of it, so a drawing changed by hand is refused (*FileChangedOutside*)."""
+        self._drawn_over(self._drawing_in(format), Format(format), self._story_map)
+        self.slice_drawn_again(format)
+
+    def draws_in(self, format: str) -> bool:
+        """Whether the session keeps a drawing of the file in format beside it."""
+        return long_path(self._drawing_in(format)).is_file()
+
+    def slice_drawn_again(self, format: str) -> None:
+        """Draw the increments of the map last shown again in format, a drawing, over the thin slice's drawing beside
+        the file, when there is one."""
+        # The Stories formats import the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.stories_formats import ThinSlicedMap
+
+        path = self._slice_path
+        drawing = path.with_suffix(Format(format).extension) if path is not None else None
+        if drawing is not None and long_path(drawing).is_file():
+            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._story_map))
+
+    def _drawn_over(self, drawing: Path, format: Format, drawn: object) -> None:
+        texts = self._session.graph.file_texts
+        before = "".join(texts.of(drawing))
+        rendered = self._stories.formats.render(RenderRequest(format, drawn, previous=before))
+        kept = KeptDocument(format, rendered.layout_kept, drawing, rewritten=rendered.rewritten).onto(before, str(rendered.content)).text
+        # A board keeps its title and the address it was published to, as the Render action saves it.
+        text = Whiteboard.published_to(Whiteboard.titled_for(kept, drawing), Whiteboard.board_in(before, drawing)) if format.name == WHITEBOARD else kept
+        texts.write(drawing, text.splitlines(keepends=True))
+
+    def _drawing_in(self, format: str) -> Path:
+        """The drawing in format the session keeps beside the file: where the fidelity declaring the file places it
+        (``saved_beside``), else beside the file under its own name in format."""
+        placed = self.fidelity.session_output.written.saved_beside(self._path, format)
+        return placed if placed is not None else self._path.with_suffix(Format(format).extension)
 
     def _nodes_read_here(self, part: StoryNode) -> list[Node]:
         """The knowledge graph's node at part's path read from this file, a markdown file; none otherwise."""
@@ -1060,6 +1143,23 @@ def _files_of(node: Node, reading: StoriesReading) -> list[str]:
     place, such as the drawing beside a story map, and each scenarios file that writes it under a heading of its own."""
     own = [node.source.file] if node.source is not None and node.source.file else []
     return [*own, *(place.file for place in [*node.other_places, *reading.headings_of(node)] if place.file)]
+
+
+def _actor_written_in(lines: list[str], opening: str, marked: str, actor: list[str]) -> str | None:
+    """lines, a story test's, with actor, the story's actor line or none, written over the actor line among the
+    comments just above opening, the line its story's block opens with, or under those comments when they hold none;
+    none when the file holds no such line."""
+    stripped = [line.strip() for line in lines]
+    if opening not in stripped:
+        return None
+    at = stripped.index(opening)
+    top = at
+    while top > 0 and stripped[top - 1].startswith(marked[0]):
+        top -= 1
+    held = next((number for number in range(top, at) if stripped[number].startswith(marked)), None)
+    ending = lines[at][len(lines[at].rstrip(_LINE_ENDINGS)):]
+    start, end = (held, held + 1) if held is not None else (at, at)
+    return "".join(lines[:start] + [f"{line}{ending}" for line in actor] + lines[end:])
 
 
 def _drawn_beside(drawing: str, file: str) -> bool:

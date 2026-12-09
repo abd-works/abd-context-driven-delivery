@@ -211,10 +211,12 @@ class MovedInGraph:
         others = [each.recorded_name for top in at.found.steps for each in (top, *top.ands) if top is not at.step]
         if at.node.name in others or at.step.recorded_name in others:
             return False
+        written = self._written_elsewhere([at.node, *self._chained_onto(at.node)])
         self._drop({id(each) for each in self._read_here_under(at.node)})
         recording = StoryRecording(at.read, practice, None)
         with at.read.batch_schema_sync():
             at.step.record(recording, self._file, at.scenario_node)
+        self._keep_written_elsewhere(written, [recording.node_of(each) for each in (at.step, *at.step.ands)])
         if place + 1 < len(at.held):
             self._nodes.edge_index.move_before("steps", recording.node_of(at.step), at.held[place + 1].child)
         return self._took(at.scenario_node)
@@ -226,12 +228,31 @@ class MovedInGraph:
         at = self._step_held_at(scenario, place)
         if at is None:
             return False
+        written = self._written_elsewhere(self._chained_onto(at.node))
         self._drop({id(each) for each in self._read_here_under(at.node) if each is not at.node})
         recording = StoryRecording(at.read, practice, None)
         with at.read.batch_schema_sync():
             for continuation in at.step.ands:
                 continuation.record(recording, self._file, at.node)
+        self._keep_written_elsewhere(written, [recording.node_of(each) for each in at.step.ands])
         return self._took(at.scenario_node)
+
+    def _chained_onto(self, step: Node) -> list[Node]:
+        """The steps the graph holds chained onto step, read from this file, in the order the file writes them."""
+        return [edge.child for edge in self._nodes.edge_index.from_parent("ands", step) if edge.child.source is not None and edge.child.source.file == self._file]
+
+    def _written_elsewhere(self, nodes: list[Node]) -> list[dict | None]:
+        """Where each of nodes is written besides this file, such as a step's block in its story test, as the graph
+        holds it before the nodes are read again."""
+        return [node.data.get(WRITTEN_IN_FACT) for node in nodes]
+
+    def _keep_written_elsewhere(self, written: list[dict | None], nodes: list[Node | None]) -> None:
+        """Give each of nodes, read again from this file, the places its node before was written in besides this file,
+        in order, so a story test that writes a step keeps being written there; a node read again past those the
+        graph held, such as a step just chained on, is written nowhere else yet."""
+        for places, node in zip(written, nodes):
+            if places and node is not None:
+                node.data[WRITTEN_IN_FACT] = places
 
     def _step_held_at(self, scenario: str, place: int) -> _HeldStep | None:
         """The step at place among the steps of the scenario carrying scenario, as the file now reads it and as the

@@ -204,6 +204,17 @@ class StoryWriting:
     def story_open(self, story: "Story") -> List[str]:
         raise NotImplementedError(f"{type(self).__name__} must spell story_open")
 
+    def scenario_block(self, scenario: "Scenario", indent: str) -> List[str]:
+        """The lines scenario is written as at indent: its opening, and each of its steps under it."""
+        return self._scenario_lines(scenario, indent)
+
+    def step_block(self, step: "Step", indent: str) -> List[str]:
+        """The lines step is written as at indent on its own, as a scenario's step or as an And or But chained onto a
+        step: its opening and its body."""
+        lines = self._and_lines(step, indent) if step.continuation else self._own_step_lines(self._verb(step), step, indent)
+        lines[-1] += self.statement_end
+        return lines
+
     def story_background_lines(self, background: "Background") -> List[str]:
         return []
 
@@ -240,14 +251,19 @@ class StoryWriting:
     def _step_lines(self, clause: StepClause, indent: str) -> List[str]:
         """One step and the steps chained onto it, each with its body. A body not written yet gets the placeholder."""
         step = clause.step
-        lines = [self._step_open(clause.verb, step, indent)] + self._body_lines(step, indent + self.language.indent)
-        lines.extend(self._closing(self.step_closing, indent))
+        lines = self._own_step_lines(clause.verb, step, indent)
         for extra in [*step.ands, *clause.continuations]:
-            lines.append(self._and_open(extra, indent))
-            lines.extend(self._body_lines(extra, indent + self.language.indent * self.and_body_depth))
-            lines.extend(self._closing(self.and_closing, indent))
+            lines.extend(self._and_lines(extra, indent))
         lines[-1] += self.statement_end
         return lines
+
+    def _own_step_lines(self, verb: str, step: "Step", indent: str) -> List[str]:
+        """step opened with verb, with its body, and none of the steps chained onto it."""
+        return [self._step_open(verb, step, indent), *self._body_lines(step, indent + self.language.indent), *self._closing(self.step_closing, indent)]
+
+    def _and_lines(self, step: "Step", indent: str) -> List[str]:
+        """step, an And or But chained onto a step, opened with its verb, with its body."""
+        return [self._and_open(step, indent), *self._body_lines(step, indent + self.language.indent * self.and_body_depth), *self._closing(self.and_closing, indent)]
 
     def _is_as_read(self, node: "Story | Scenario") -> bool:
         return as_read(node.written, self.language, node.code_key) is not None
