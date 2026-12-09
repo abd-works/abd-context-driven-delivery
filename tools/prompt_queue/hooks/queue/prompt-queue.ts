@@ -8,7 +8,7 @@ import { botFlush, botNew, botSetTheme } from './bot-client'
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
-import { QueueCallFailed, SERVERS, chatsList, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShow, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
+import { QueueCallFailed, SERVERS, chatsList, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
@@ -177,7 +177,7 @@ function isQueue(value: unknown): value is QueueJson {
   return typeof held?.chat === 'string' && Array.isArray(held.prompts)
 }
 
-/** Run change, one call of the queue's tools that answers only that it worked, then draw the queue queue.show
+/** Run change, one call of the queue's tools that answers only that it worked, then draw the queue queue.show_whole
  * answers; a failure shows in CDD's failure line, and the queue stays as the server last showed it. Answers what change
  * answered, such as the id of an item it created; nothing when it failed. */
 async function changeQueue($: EngineInterface, change: () => Promise<Answered>): Promise<Answered | undefined> {
@@ -191,11 +191,11 @@ async function changeQueue($: EngineInterface, change: () => Promise<Answered>):
   }
 }
 
-/** Store the whole queue queue.show answers, for the band to draw; an answer that is not a queue is a QueueCallFailed. */
+/** Store the whole queue queue.show_whole answers, for the band to draw; an answer that is not a queue is a QueueCallFailed. */
 async function drawQueue($: EngineInterface): Promise<void> {
-  const shown = await queueShow($)
+  const shown = await queueShowWhole($)
   if (!isQueue(shown)) {
-    throw new QueueCallFailed('queue.show', `queue.show answered something that is not a queue: ${JSON.stringify(shown).slice(0, 200)}`)
+    throw new QueueCallFailed('queue.show_whole', `queue.show_whole answered something that is not a queue: ${JSON.stringify(shown).slice(0, 200)}`)
   }
   await update($, queue, () => shown)
   await update($, notice, () => '')
@@ -1579,8 +1579,8 @@ export function isHumanStep(prompt: QueuedPrompt, number: number): boolean {
   return (prompt.human_steps ?? []).includes(number)
 }
 
-/** A call of the queue's tools the agent or a sub-agent made: queue.show's answer is the queue as the server now holds
- * it, drawn at once; any other call answered only that it worked, so the queue is read again. Either way the cards, the
+/** A call of the queue's tools the agent or a sub-agent made: queue.show_whole's answer is the queue as the server now
+ * holds it, drawn at once; any other call, queue.show's brief answer among them, is followed by reading the queue again. Either way the cards, the
  * pointer and the working mark keep up with the agent instead of waiting for the mod's next read. */
 export async function followQueueAnswer($: EngineInterface, ran: unknown): Promise<void> {
   const text = (ran as { result?: { content?: { text?: string }[] } } | undefined)?.result?.content?.[0]?.text ?? ''

@@ -72,9 +72,9 @@ async function answerOf($: EngineInterface, tool: string, args: Record<string, u
   }
 }
 
-/** The whole queue: the only call that answers it. */
-export async function queueShow($: EngineInterface): Promise<QueueJson> {
-  return callTool<QueueJson>($, 'queue.show')
+/** The whole queue, every card with its steps, for the band to draw: the only call that answers it. */
+export async function queueShowWhole($: EngineInterface): Promise<QueueJson> {
+  return callTool<QueueJson>($, 'queue.show_whole')
 }
 
 export async function queueNewItem($: EngineInterface, text: string, steps: string[] = []): Promise<Answered> {

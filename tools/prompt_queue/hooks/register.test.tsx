@@ -96,7 +96,9 @@ function promptQueueTools(prompts: Prompt[]) {
     return item.id
   }
   const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
-    'queue.show': () => answer(),
+    'queue.show_whole': () => answer(),
+    // As Queue.show: the queue in brief, one line for each open card.
+    'queue.show': () => prompts.filter(prompt => !prompt.is_done).map(prompt => `[${prompt.id}] ${prompt.text}`).join('\n'),
     // As Queue.hand_out decides: no card while an open card is on no bot; else each bot's first card that waits, at
     // most four robots running, a bot still working the card it was handed counted and passed over.
     'queue.hand_out': args => {
@@ -297,7 +299,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     return { value: { content: [{ type: 'text', text: JSON.stringify(server.call(tool, args)) }], isError: false } }
   })
   const stored: Record<string, { value: unknown; version: number }> = {
-    queue: { value: server.call('queue.show', {}), version: 1 },
+    queue: { value: server.call('queue.show_whole', {}), version: 1 },
     isExpanded: { value: isExpanded, version: 1 },
     queuedByKey: { value: queuedByKey, version: 1 },
     isPlaying: { value: isPlaying, version: 1 },
@@ -324,7 +326,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
   /** Sub-agent mode as the person left it on the server, and as the mod last read it; undefined is a chat that never chose. */
   const setSubAgentMode = (isOn: boolean | undefined) => {
     server.switched.isSubAgentMode = isOn
-    stored.queue = { value: server.call('queue.show', {}), version: stored.queue!.version + 1 }
+    stored.queue = { value: server.call('queue.show_whole', {}), version: stored.queue!.version + 1 }
   }
 
   return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions }
@@ -498,7 +500,7 @@ test('flush answers only success, so the mod draws the queue queue.show answers'
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-flush' })
 
-  expect([seeded.calls.map(call => call.tool).slice(-2), (seeded.stored.queue?.value as { prompts: { id: string }[] }).prompts.map(prompt => prompt.id)]).toEqual([['queue.flush', 'queue.show'], ['b']])
+  expect([seeded.calls.map(call => call.tool).slice(-2), (seeded.stored.queue?.value as { prompts: { id: string }[] }).prompts.map(prompt => prompt.id)]).toEqual([['queue.flush', 'queue.show_whole'], ['b']])
   await ui.unmount()
 })
 
@@ -1000,7 +1002,7 @@ test('/queue creates each card with its steps in one queue.new_item call', async
 
   await $.command.run({ command: 'queue', args: 'run the heavy tier', origin: { kind: 'composer' }, presentation: TERMINAL })
 
-  expect(seeded.calls.filter(call => call.tool !== 'queue.show').map(call => [call.tool, call.args.text, call.args.steps])).toEqual([
+  expect(seeded.calls.filter(call => call.tool !== 'queue.show_whole').map(call => [call.tool, call.args.text, call.args.steps])).toEqual([
     ['queue.new_item', 'Run the heavy tier', ['Run the specs', 'Fix what fails']],
   ])
 })
@@ -2781,10 +2783,21 @@ test("the first message of a chat is answered with the queue as the server holds
   expect(carried.join()).toContain('[b] Run the unit tier')
 })
 
-test("the queue is drawn from the answer of the agent's own queue.show call at once, without waiting for the next read", async ($, on) => {
+test("the queue is drawn from the answer of the agent's own queue.show_whole call at once, without waiting for the next read", async ($, on) => {
   const seeded = seedQueue(on, true)
   const answered = { chat: CHAT, prompts: [{ ...QUEUED[0], is_done: true }, QUEUED[1]] }
   on('tool.call', () => ({ result: { content: [{ type: 'text', text: JSON.stringify(answered) }], isError: false } }))
+
+  await $.tool.call({ tool: 'mcp__cdd__queue_show_whole' })
+
+  expect((seeded.stored.queue?.value as { prompts: Prompt[] }).prompts[0]!.is_done).toBe(true)
+})
+
+// Card 1385cea1476f: queue.show answers the agent in brief, so the band reads the whole queue again after it.
+test("the agent's own queue.show call, answered in brief, has the band read the whole queue again", async ($, on) => {
+  const seeded = seedQueue(on, true)
+  seeded.prompts[0]!.is_done = true
+  on('tool.call', () => ({ result: { content: [{ type: 'text', text: '[b] Run the unit tier' }], isError: false } }))
 
   await $.tool.call({ tool: 'mcp__cdd__queue_show' })
 
@@ -3696,7 +3709,7 @@ test('↓ on a card moves it below the next card on the server', async ($, on) =
 test('↑ on a card moves it on screen before the cdd server answers', async ($, on) => {
   const seeded = seedQueue(on, true, '', [...QUEUED, { id: 'c', text: 'Commit and push' }])
   // The server's answer of the queue never comes back readable, so what the band shows is its own move alone.
-  seeded.garble('queue.show')
+  seeded.garble('queue.show_whole')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'up-c' })

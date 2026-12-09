@@ -322,3 +322,29 @@ Answered 2026-11-23 (sparky-10): flush only ever takes off done prompts, so pres
 *When* the person flushes ++Spark++ on its line
 *Then* the queue holds ++Write the scenarios++, then ++Run the unit tier++
 *And* the queue archive holds one copy, holding ++Run the heavy tier++
+
+## Story: Show Queue In Brief
+
+Built 2026-12-09 (card 1385cea1476f): the agent checks the queue in brief with queue.show; the band reads the whole queue with queue.show_whole. Evidence: `tools/prompt_queue/prompt_queue_spec.py` "that the agent checks the queue with queue.show, its first card done", and plugin tests "the queue is drawn from the answer of the agent's own queue.show_whole call at once, without waiting for the next read" and "the agent's own queue.show call, answered in brief, has the band read the whole queue again".
+
+#### Scenario: Answer one line for each open card
+
+*Given* the chat's prompt queue holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b)
+*When* the agent calls queue.show
+*Then* it is answered that one card is done and [b] is next
+*And* it is answered one line for ++Run the unit tier++, its id and its text
+*But* it is answered no line for ++Write the scenarios++
+
+#### Scenario: Answer the steps only of a card being worked
+
+*Given* ++Write the scenarios++ (a) has "Read the epic", done, and "Write the stories", under way
+*And* ++Run the unit tier++ (b) has steps, none under way
+*When* the agent calls queue.show
+*Then* it is answered the steps of ++Write the scenarios++, each with its state
+*But* none of the steps of ++Run the unit tier++
+
+#### Scenario: Draw the band from the whole queue
+
+*Given* the chat's prompt queue holds ++Write the scenarios++ (a) with steps
+*When* the band draws the queue
+*Then* it reads it with queue.show_whole, every card with its steps

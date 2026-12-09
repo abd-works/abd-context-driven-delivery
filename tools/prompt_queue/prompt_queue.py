@@ -1,7 +1,7 @@
 """Queue - the items one chat has queued to do next, in order, its own and its bots', kept behind the cdd server so
 the chat's prompt-queue mod, the agent working in the chat, and a session starting in it all add to the same queue.
 One toolset for each object of it: queue, bot, item and item-step. A call that creates an object creates it whole, a
-call that changes one answers only that it worked, and queue.show alone answers the whole queue."""
+call that changes one answers only that it worked, queue.show answers the queue in brief, and queue.show_whole alone answers the whole queue, for the band."""
 
 from __future__ import annotations
 
@@ -52,6 +52,10 @@ HUMAN_STEP_MARK = "[human review]"
 # How many done prompts the queue's answer brings, the latest in the queue's order, each in brief: a long history of
 # done prompts, each with its steps and files, made the answer too long for the chat's tool result limit.
 DONE_PROMPTS_ANSWERED = 10
+# How much of a card's text queue.show's brief line keeps: enough to tell the cards apart.
+BRIEF_TEXT_COLUMNS = 100
+# How queue.show's brief answer marks a step by its state.
+STEP_MARKS = {"done": "✓", "in_progress": "→", "pending": "·"}
 # How many robots run at once at most in sub-agent mode, so they do not contend for CPU, memory, files, the browser pane
 # or the cdd server; the rest wait for a later hand-out.
 MOST_ROBOTS_AT_ONCE = 4
@@ -205,7 +209,7 @@ class NewItem(TypedDict, total=False):
 
 def _ok(**created: object) -> dict:
     """What a call that changes or creates something answers: only that it worked, with the id of each thing it created.
-    The whole queue is queue.show's answer alone, so a chat's context is not filled with it after every change."""
+    The whole queue is queue.show_whole's answer alone, and queue.show answers it in brief, so a chat's context is not filled with it after every change."""
     return {"ok": True, **created}
 
 
@@ -500,6 +504,17 @@ class Item:
         with [decision required] does, and waiting on no other chat. The queue's pointer stands on the first item that
         waits, and a bot's stopped sub-agent is checked on only for an item that waits to be done."""
         return not self.is_done and not self._text.startswith(DECISION_MARK) and not self._waits_on_chat
+
+    @property
+    def brief(self) -> list[str]:
+        """How queue.show lists it while it is open: one line of its id, its bot and the start of its text, then, while
+        one of its steps is under way, each step with its state."""
+        bot = f" ({self._robot})" if self._robot else ""
+        line = f"[{self._id}]{bot} {' '.join(self._text.split())[:BRIEF_TEXT_COLUMNS]}"
+        listed = self.steps.listed
+        if not any(step["state"] == "in_progress" for step in listed):
+            return [line]
+        return [line, *(f"  {STEP_MARKS[step['state']]} {step['text']}" for step in listed)]
 
     def step(self, number: int = 0) -> ItemStep:
         """Its step number, counted from 1; with no number, the step its pointer stands on."""
@@ -1115,8 +1130,18 @@ class Queue:
 
     @mcp
     @agent_tool
-    def show(self) -> Queue:
-        """Answer this chat's whole prompt queue: every item, first to be done first, each with its bot and steps, the bots' themes, whether the queue is on, and the item to do next. The only call that answers the whole queue."""
+    def show(self) -> str:
+        """Answer this chat's prompt queue in brief, to check it: whether it and sub-agent mode are on, how many items are done and the item to do next; then one line for each open item, first to be done first, its id, its bot and the start of its text, with its steps only while one is under way. Done items are counted, not listed."""
+        prompts = self.prompts
+        waiting = self.next
+        done = sum(prompt.is_done for prompt in prompts)
+        head = f"queue {'on' if self.is_on else 'off'}, sub-agent mode {'on' if self.is_sub_agent_mode else 'off'}, {done} done, next {f'[{waiting.id}]' if waiting else 'none'}"
+        return "\n".join([head, *(line for prompt in prompts if not prompt.is_done for line in prompt.brief)])
+
+    @mcp
+    @agent_tool
+    def show_whole(self) -> Queue:
+        """Answer this chat's whole prompt queue: every item, first to be done first, each with its bot and steps, the bots' themes, whether the queue and sub-agent mode are on, and the item to do next. The queue band draws from it; to check the queue, call queue.show."""
         return self
 
     @mcp

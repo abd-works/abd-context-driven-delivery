@@ -126,7 +126,7 @@ The toast notice of one workspace folder, `.cursor/prompt-notify-toast.json`, wh
 
 ## Queue
 
-The items one chat has queued, in the order they will be done, kept in a file in that chat's own folder: its own items, given to no bot, and its bots, each with the items given to it. One toolset for each object of it (`queue`, `bot`, `item`, `item-step`): a call that creates an object creates it whole, a call that changes one answers only `{"ok": true}` (a create adds the ids it made), and `queue.show` alone answers the whole queue, so a chat's context is not filled with it after every change. Several processes change one chat's queue, the stable lane's cdd server and the dev lane's among them, so each change holds the queue's file from its read to its write and no caller's change is lost. The file keeps the shape it always had: a flat list of items, each naming its bot, beside the bots' themes, whether the queue is on, and the handoffs already queued.
+The items one chat has queued, in the order they will be done, kept in a file in that chat's own folder: its own items, given to no bot, and its bots, each with the items given to it. One toolset for each object of it (`queue`, `bot`, `item`, `item-step`): a call that creates an object creates it whole, a call that changes one answers only `{"ok": true}` (a create adds the ids it made), and `queue.show` answers the queue in brief, one line for each open item with steps only for an item being worked, and `queue.show_whole` alone answers the whole queue, for the band, so a chat's context is not filled with it after every change. Several processes change one chat's queue, the stable lane's cdd server and the dev lane's among them, so each change holds the queue's file from its read to its write and no caller's change is lost. The file keeps the shape it always had: a flat list of items, each naming its bot, beside the bots' themes, whether the queue is on, and the handoffs already queued.
 
 + Queue(chat: str, file: Path, archive: Path | None = None)
 ------
@@ -149,8 +149,10 @@ The items one chat has queued, in the order they will be done, kept in a file in
 	// raises PromptNotQueued for an id the queue does not hold
 + bot(bot: str): Bot
 	// matched with no regard to case or outer spaces, spelled as the queue first held it
-+ show(): Queue
-	// the only call that answers the whole queue
++ show(): str
+	// the queue in brief, to check it: one line for each open item, steps only for an item being worked, done items counted
++ show_whole(): Queue
+	// the only call that answers the whole queue; the band draws from it
 + new_item(text: str, steps: list[str] | None = None): dict
 	// {"ok": true, "id": ...}; text that is only spaces raises ItemTextEmpty
 + new_bot(name: str, theme: str, items: list[NewItem]): dict

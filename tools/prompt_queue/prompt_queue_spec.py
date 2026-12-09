@@ -52,6 +52,34 @@ with describe(Queue):
         expect(lambda: self.queue.new_item("   ")).to(raise_error(ItemTextEmpty))
         expect(len(self.queue.prompts)).to(equal(2))
 
+    with context("that the agent checks the queue with queue.show, its first card done"):
+        with before.each:
+            self.queue.prompts[0].done()
+            self.queue.new_item("Run the heavy tier", steps=["Run the specs", "Fix what fails"])
+            self.heavy = self.queue.prompts[-1].id
+
+        with it("answers how many cards are done and which card is next"):
+            expect(self.queue.show().splitlines()[0]).to(contain("1 done", f"next [{self.queue.prompts[1].id}]"))
+
+        with it("answers one line for each open card, its id and its text"):
+            expect(self.queue.show()).to(contain(f"[{self.queue.prompts[1].id}] Run the unit tier"))
+
+        with it("answers no line for a done card"):
+            expect(self.queue.show()).not_to(contain("Write the scenarios"))
+
+        with it("answers no steps of a card none of whose steps is under way"):
+            expect(self.queue.show()).not_to(contain("Run the specs"))
+
+        with context("with a step of a card under way"):
+            with before.each:
+                self.queue.item(self.heavy).step(1).on()
+
+            with it("answers that card's steps, each with its state"):
+                expect(self.queue.show()).to(contain("✓ Run the specs", "→ Fix what fails"))
+
+        with it("answers the whole queue, every card with its steps, to queue.show_whole"):
+            expect([prompt.id for prompt in self.queue.show_whole().prompts]).to(equal([prompt.id for prompt in self.queue.prompts]))
+
     with it("answers only that it worked when an item is changed"):
         expect(self.queue.prompts[0].done()).to(equal({"ok": True}))
 

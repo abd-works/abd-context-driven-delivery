@@ -12,7 +12,7 @@ This chat's prompt queue: work the person queued for you, in order.
 
 - Finish what you are doing now, then take the first prompt below and do it as if the person had just sent it.
 - When it is done, call item.done with its id, then take the next, until the queue is empty or the person stops you.
-- queue.show reads the whole queue again; every other call of the queue answers only that it worked. Mark a prompt done only once its work is done; never take one off that you have not done.
+- queue.show answers the queue in brief: one line for each open card, with steps only for a card being worked; every other call of the queue answers only that it worked. Mark a prompt done only once its work is done; never take one off that you have not done.
 - A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band.
 - A prompt whose text starts with "[decision required]" waits for the person's answer; pass over it.
 - When you take a prompt, first call item.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.
