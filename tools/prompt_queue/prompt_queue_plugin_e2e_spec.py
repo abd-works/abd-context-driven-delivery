@@ -132,7 +132,7 @@ class HeadlessChat:
         self._queue.answer("queue.switch_on", chat=self.id)
 
     def prompts(self) -> list[dict]:
-        return self._queue.answer("queue.show", chat=self.id)["prompts"]
+        return self._queue.answer("queue.show_whole", chat=self.id)["prompts"]
 
     def start(self) -> None:
         self._process = subprocess.Popen(
