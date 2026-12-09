@@ -58,6 +58,12 @@ def read_map(adapter: "MarkdownStoryMap", lines: List[str], file: str) -> "Markd
     return reading(adapter, file).read(lines)
 
 
+def read_node(adapter: "MarkdownStoryMap", lines: List[str]) -> Optional["StoryNode"]:
+    """The one epic or story lines of an outline story map write, read by a reading made for it alone, so no reading is
+    left holding the epic no line writes (*OutlineMapReading* ``read_one``)."""
+    return OutlineMapReading(adapter, "").read_one(lines)
+
+
 def read_at(node: "StoryNode", file: str, line: int) -> None:
     """node was read on line of file, which it names as its source, a map read from text alone naming no file."""
     if file and line:
@@ -373,20 +379,19 @@ class OutlineMapReading(MapReading):
             node.outline.read_from(node)
         return self.story_map
 
-    @classmethod
-    def read_one(cls, adapter: "MarkdownStoryMap", lines: List[str]) -> Optional["StoryNode"]:
+    def read_one(self, lines: List[str]) -> Optional["StoryNode"]:
         """The one epic or story lines write, its heading first and the lines under it after, read as a read of the
         whole map reads it at its level: under an epic no line writes, which holds it as the map would hold it under
-        its parent. None when the first line heads no epic or story. The reading is made here and read through, so no
-        reading is left holding the epic no line writes."""
-        reading = cls(adapter, "")
-        holder = adapter.epic_class("", 0)
-        reading.epic = holder
-        reading.story_map.outline = OutlineLines()
+        its parent. None when the first line heads no epic or story. A reading reads one node once (``read_node``)."""
+        if not is_outline(lines[:1]):
+            return None
+        holder = self.adapter.epic_class("", 0)
+        self.epic = holder
+        self.story_map.outline = OutlineLines()
         for number, line in enumerate(lines, start=1):
-            reading._take(number, line)
-            reading._read_line()
-        read = next(iter([*holder.epics, *holder.stories, *reading.story_map.epics]), None)
+            self._take(number, line)
+            self._read_line()
+        read = next(iter([*holder.epics, *holder.stories, *self.story_map.epics]), None)
         if read is None or read.outline is None:
             return None
         read.outline.read_from(read)

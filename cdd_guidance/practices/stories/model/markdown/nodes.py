@@ -29,7 +29,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryTyp
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, StepType, Scenario
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
-from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, OutlineMapReading, ReplacedOutline, described, ending_as_read, has_map_structure, is_outline, read_at, read_map
+from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, ending_as_read, has_map_structure, is_outline, read_at, read_map, read_node
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines, outline_level
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup
 from cdd_guidance.practices.stories.model.markdown.scenario_file import SCENARIO_HEADING, ScenarioFileReading, ScenarioFiles, heading_of
@@ -248,7 +248,7 @@ class OutlinedNode:
         if not lines:
             return None
         if is_outline(lines[:1]):
-            read = OutlineMapReading.read_one(adapter(), lines)
+            read = read_node(adapter(), lines)
             if read is not None:
                 read.span_level = outline_level(lines[0])
             return read
