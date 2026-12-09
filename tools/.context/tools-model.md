@@ -460,9 +460,9 @@ The CDD tool a step's text names, written `<action> <practice>-<fidelity> in <fo
 + practice_name: str
 	// the practice's name in words, from its slug, such as Clean Engineering for clean-engineering and DDD for ddd
 + words: str
-	// the tool in words, as the chat bar's tip over the step's marks reads it: practice name, stage, fidelity, action and format, joined by middle dots
+	// the tool in words, as the queue band's tip over the step's marks reads it: practice name, stage, fidelity, action and format, joined by middle dots
 + data: dict
-	// the fields above, words included, which the band reads of each step
+	// action, fidelity, format, stage, practice, colour and words, which the band reads of each step; practice_name is not in it
 ----
 + named_in(text: str): StepTool | None
 	// none for text naming no action of the action catalogue before a fidelity slug, or a fidelity no registered practice has
