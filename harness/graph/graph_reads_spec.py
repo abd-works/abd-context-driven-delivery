@@ -322,3 +322,59 @@ with description("a graph's refresh made beside another call's worker build") as
 
         with it("should read them at once in the server's turn"):
             expect(self.beside.turn_held).to(equal([True]))
+
+
+def saved_shop(folder: Path) -> None:
+    """The shop of one class a file read whole by a graph made current on folder, which saves it with the manifest of
+    the files it read, as a cdd server saves a session's graph."""
+    for path in [FIRST, *WAITING]:
+        name = Path(path).stem.capitalize()
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text(f"class {name}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+    graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+    graph.reads.open(folder)
+    graph.reads.current(False)
+
+
+def opened_again(folder: Path) -> Graph:
+    """A graph made anew on folder, as a restarted cdd server makes it, holding the graph saved there as it was saved."""
+    graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
+    graph.reads.open_saved(folder)
+    return graph
+
+
+def classes_held(graph: Graph) -> set[str]:
+    return {node.name for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass")}
+
+
+# Seen walking the Story UI, 2026-12-09: a cdd server restarted while the last one held edits it had not saved yet held
+# the graph as it was saved, older than the files, and a view naming its practice read no file, so the map showed a
+# story the files no longer held and the next edit refused the file as changed by hand.
+with description("a graph opened again from the graph saved for its folder") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-opened-again-"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with a file changed since it was saved"):
+        with before.all:
+            saved_shop(self.folder / "changed")
+            (self.folder / "changed" / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+            graph = opened_again(self.folder / "changed")
+            graph.reads.current(False, ["clean_engineering"], [self.folder / "changed" / WAITING[0]])
+            self.held = classes_held(graph)
+
+        with it("should read the changed file the first time a view of its practice asks, whatever files it names"):
+            expect(self.held).to(equal({"Trolley", "Till", "Basket", "Receipt"}))
+
+    with context("checked once for a view of its practice"):
+        with before.all:
+            saved_shop(self.folder / "checked")
+            graph = opened_again(self.folder / "checked")
+            graph.reads.current(False, ["clean_engineering"])
+            self.build = counted(graph)
+            graph.reads.current(False, ["clean_engineering"])
+
+        with it("should read no file for the next view of it"):
+            expect(self.build.runs).to(equal(0))

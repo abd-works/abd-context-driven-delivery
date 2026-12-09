@@ -121,6 +121,9 @@ class GraphReads:
         # held, so the answer, made from the graph as it was before them, does not undo them.
         self._edited_beside_build: list[Path] = []
         self._refreshed = RefreshedFiles()
+        # The practices of a graph held as it was saved whose files no current has checked since: a server restarted
+        # while another still held edits it had not saved holds a graph older than the files.
+        self._unchecked: set[str] = set()
         # The files the last load of the practices' session roots read, each as it was then (``practice_roots``).
         self._roots_read = RefreshedFiles()
         # The files calls asked the graph to read after answering (``read_later``).
@@ -162,6 +165,7 @@ class GraphReads:
             if saved.holds(graph.practices.roots_by_key, graph.overlays):
                 graph.scope = LoadScope(folder)
                 graph.manifest = saved.manifest
+                self._unchecked = set(graph.practices.roots_by_key)
 
     def load_saved(self, folder: Path, apart: bool, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
         """Hold the graph saved in its JSON file for folder, unless the graph is open on folder already, then read again
@@ -306,10 +310,13 @@ class GraphReads:
 
     def _made_current(self, apart: bool, practices: list[str] | None, files: list[Path] | None) -> GraphRebuilt | None:
         graph = self._graph
-        if practices is not None and self.holds_whole_read:
-            # Objects loaded through the API from a graph already loaded read no file: every edit changes the nodes and
-            # writes the files from them, and files are read only on load or when a command asks for a refresh.
+        if practices is not None and self.holds_whole_read and not self._unchecked.intersection(practices):
+            # Objects loaded through the API from a graph already loaded and checked read no file: every edit changes
+            # the nodes and writes the files from them, and files are read only on load or when a command asks for a
+            # refresh. A graph held as it was saved is checked once for each practice, every file of it.
             return None
+        if practices is not None and self._unchecked.intersection(practices):
+            files = None
         if self.changing.is_held_elsewhere and self.holds_whole_read:
             report_progress("Reading the graph as last held, while another call changes it")
             return None
@@ -323,10 +330,12 @@ class GraphReads:
             if rebuilt is None and practices is not None:
                 rebuilt = self._read_changed_of(practices, sources, apart, files)
                 if rebuilt is None:
+                    self._unchecked -= set(practices)
                     return None
             check = None if rebuilt is not None else graph.manifest.check(sources.key, sources.files)
             if check is not None:
                 rebuilt = check.rebuilt
+            self._unchecked = set()
             if rebuilt is not None:
                 self._rebuild(rebuilt, sources, check, apart)
                 return rebuilt
@@ -366,6 +375,7 @@ class GraphReads:
         graph.scope = LoadScope(graph.scope.folder)
         graph.practices.hold(saved.of_practices(list(graph.practices.roots_by_key)))
         graph.manifest = saved.manifest
+        self._unchecked = set(graph.practices.roots_by_key)
         return None
 
     def _rebuild(self, rebuilt: GraphRebuilt, sources: GraphSources, check: ManifestCheck | None, apart: bool) -> None:
