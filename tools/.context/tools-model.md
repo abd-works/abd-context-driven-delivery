@@ -212,6 +212,8 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 + new(chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, call: ToolCall): dict
 	// creates the bot with its theme and its items, each with its steps, in one call; a bot already on the queue gets the items after its own and keeps its theme when theme is empty
 + set_theme(theme: str): dict
++ rename(name: str): dict
+	// the robot's name press in the band: every item of it and its theme move to name in one change of the queue's file; a name of only spaces, or its own, changes nothing; a name another bot has (no regard to case) or the lead's raises RobotNameTaken
 + remove(): dict
 	// its items go back to no bot, keeping their work; its theme comes off
 + flush(): dict
@@ -221,6 +223,7 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 + is_working(handed: str): bool
 	// whether the card it was last handed is still its next_item
 ---<<changes through>>--> Queue
+---<<raises>>--> RobotNameTaken
 ---<<annotated with>>--> NoCatalog
 
 ## Item
@@ -370,6 +373,16 @@ A call gave a theme or items to a bot with no name.
 ------
 + robot: str
 + theme: str
+----
+
+## RobotNameTaken : ValueError
+
+A robot was renamed to the name another robot on the queue has, matched with no regard to case, or to the lead's: two robots of one name would share their cards.
+
++ RobotNameTaken(robot: str, name: str)
+------
++ robot: str
++ name: str
 ----
 
 ## ChatIdNotAnId : ValueError
