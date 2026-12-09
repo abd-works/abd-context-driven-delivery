@@ -1221,6 +1221,20 @@ test('✓ on a human step in the list of waiting decisions ticks it done and tak
   expect([seeded.prompts[1]!.steps![1]!.state, listed.includes('Look at the story map')]).toEqual(['done', false])
 })
 
+// Card 893fa3f50080: the person could not select a waiting decision's question to copy it out of the band.
+for (const [key, question] of [['decision-copy-a-0', 'Merge to main now?'], ['decision-copy-b-2', 'Look at the story map']] as const) {
+  test(`the copy button beside a waiting decision copies its question, ${question}`, async ($, on) => {
+    const copied: string[] = []
+    on('ui.copy', ($, e) => {
+      copied.push(e.text)
+      return { value: { isCopied: true as const } }
+    })
+    await pressedQueue($, on, DECIDING.map(prompt => structuredClone(prompt)), [key])
+
+    expect(copied).toEqual([question])
+  })
+}
+
 test("the full-run button opens a short form of the unit, heavy and e2e tiers, each on, and Ask", async ($, on) => {
   await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['queue-full-run'])
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })

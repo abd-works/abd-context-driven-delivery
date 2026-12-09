@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAttachment, ToolCallResult } from 'claude-code'
+import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAttachment, ToolCallResult, UiCopyArgs } from 'claude-code'
 
 import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
@@ -1781,6 +1781,13 @@ export async function moveStepPointerDown($: EngineInterface, prompt: QueuedProm
 /** ✓ beside a human step: the person has looked or decided, so it is done and the agent goes on. */
 export async function reviewStepDone($: EngineInterface, prompt: QueuedPrompt, index: number): Promise<void> {
   await changeStepsBy($, prompt, () => itemStepReviewDone($, prompt.id, index + 1))
+}
+
+/** The copy button beside a waiting decision: its question goes to the clipboard of the surface pressed, since the
+ * band's text cannot be selected; a copy the surface refused is shown as the queue's failure. */
+export async function copyQuestion($: EngineInterface, question: string, surface: UiCopyArgs['surface']): Promise<void> {
+  const copied = await $.ui.copy({ text: question, surface })
+  if (!copied.isCopied) await showFailure($, `Not copied: ${copied.reason}`, `Copying the question "${question}"`)
 }
 
 /** Whether step number, from 1, of prompt is a human step, as the cdd server's human_steps name them. */

@@ -33,6 +33,7 @@ import {
   moveStepPointerUp,
   moveStepPointerDown,
   reviewStepDone,
+  copyQuestion,
   isHumanStep,
   splitGoal,
   hasInterruptionsToDo,
@@ -557,6 +558,8 @@ function WaitingDecisionsView($: EngineInterface, e: AbovePromptEvent, state: Qu
             <Box flexGrow={1} flexShrink={1} minWidth={0}>
               <Text wrap="wrap" color={LOOK.human}>{`${where}${decision.question}`}</Text>
             </Box>
+            {TipView(elements, `decision-copy-${decision.item}-${decision.step}`, 'Copy', 'copies the question, to paste it elsewhere',
+              <Button key={`decision-copy-${decision.item}-${decision.step}`} label="⧉" onPress={press => copyQuestion($, decision.question, press.surface)} />)}
             {decision.step > 0 && place !== -1 && TipView(elements, `decision-review-${decision.item}-${decision.step}`, 'Reviewed', 'ticks your review done, so the agent goes on',
               <Button key={`decision-review-${decision.item}-${decision.step}`} label="✓" onPress={() => reviewStepDone($, prompts[place]!, decision.step - 1)} />)}
           </Box>
