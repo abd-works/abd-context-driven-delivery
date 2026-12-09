@@ -39,7 +39,8 @@ def cards_of(section: list[str]) -> list[DomainClass]:
 
 
 class CardSection:
-    """A building block's `####` section: its heading with its stereotypes, its members, and the invariants it lists;
+    """A building block's `####` section: its heading with its stereotypes, what it is in its own words under the
+    heading (its intent), its members, and the invariants it lists;
     a repository drawn inside its root's card is a `**Name** «Repository»` line below the root's members."""
 
     def __init__(self, card: DomainClass) -> None:
@@ -55,4 +56,5 @@ class CardSection:
         card = self._card
         heading = f"**{card.name}** «Repository»" if card.written_in_root else f"{CARD}{card.heading}"
         members = _MEMBERS if card.divides_no_operations else _MEMBERS_UNDIVIDED
-        return [heading, "", *members.lines_of(card, card.plain_properties), ""]
+        about = [*card.intent.splitlines(), ""] if card.intent and not card.written_in_root else []
+        return [heading, "", *about, *members.lines_of(card, card.plain_properties), ""]

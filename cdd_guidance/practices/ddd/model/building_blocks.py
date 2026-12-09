@@ -10,11 +10,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from harness.agent_tools import agent_toolset
+from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
-from harness.graph.persistent_node import PersistentNode
+from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.markdown.markdown import heading_anchor
+from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.clean_engineering.model import CleanEngineeringModel, Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model import Operation
@@ -27,8 +28,11 @@ if TYPE_CHECKING:
     from harness.graph.file_texts import FileTexts
     from harness.graph.graph import Node
     from harness.graph.location import Location
+    from harness.graph.node_lines import NodeLines
     from harness.guidance.guidance import PracticeGuidance
 
+# The facts of a building block its declaration in code writes too, which the class Clean Engineering read there holds.
+_DECLARED_FACTS = frozenset({"stereotypes", "bases"})
 # The order a card writes the stereotypes it knows, before any other.
 _ORDER = ("Aggregate Root", "Entity", "Value Object", "Repository")
 
@@ -138,6 +142,65 @@ class DomainClass(DomainNode, OoadClass):
 
         return CardSection(read).lines()
 
+    # The edits a building block writes by rendering its card, and its declaration in code, through each format's
+    # adapter: a class's own, its description, and a new member.
+    rendered_edits = (*OoadClass.rendered_edits, "edit_description", "new_member")
+
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_description(self, description: str) -> "DomainClass":
+        """Write description as what the building block is, under its card's heading: its card rendered again by the
+        markdown format's adapter, and answer it (``PersistentNode.rendered``). Code writes no description of a
+        building block, so a code file keeps its lines."""
+        return self.rendered("edit_description", description=description)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_member(self, declaration: str) -> "DomainClass":
+        """Add the property or operation declaration writes, such as `quantity: int` or `total(): Money`, to the
+        building block: its card rendered again with the member by the markdown format's adapter, where the card's
+        notation writes a member, and answer it (``PersistentNode.rendered``)."""
+        return self.rendered("new_member", declaration=declaration)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: "DomainClass") -> "DomainClass":
+        """Move this building block's card to just before other's, a block of the same aggregate, and answer it
+        (``PersistentNode.moved_before``)."""
+        return self.moved_before(other)
+
+    def renamed_on_own_lines(self, lines: "NodeLines", name: str) -> None:
+        """Write name as the building block's name on its own lines in the file its tools named it by: its card, or its
+        declaration in code, rendered again by that format's adapter with the new name (``_span_rendered``), every line
+        the rename does not change as it was."""
+        if not self._span_rendered(self.lines_format, self._own_place, "rename", {"name": name}):
+            raise OwnLinesNotWritten(self, "rename")
+
+    def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
+        """Make operation's edit on read, this block as a format's adapter read it from its card or its declaration:
+        renamed, described, or given a new member on its card; code writes no description and takes no member a
+        card declares, so its declaration is left as it was; every other edit as any class makes it."""
+        if operation == "rename":
+            read.name = arguments["name"]
+        elif operation in ("edit_description", "new_member") and not isinstance(read, DomainClass):
+            return
+        elif operation == "edit_description":
+            read.intent = arguments["description"].strip()
+        elif operation == "new_member":
+            from cdd_guidance.practices.clean_engineering.model.markdown.class_card import ClassCard
+            from cdd_guidance.practices.ddd.model.markdown.class_cards import CardSection
+
+            _at, _lines, member = ClassCard(CardSection(read).lines()).member_put(arguments["declaration"])
+            if isinstance(member, Property):
+                read.properties = [*read.properties, member]
+            else:
+                read.operations = [*read.operations, member]
+        else:
+            super().span_edited(read, operation, arguments)
+
     def span_taken(self, moved: "MovedInGraph", operation: str, arguments: dict) -> None:
         """Have the knowledge graph take the edit as a read of the block's file gives it. A block read from its card is
         read again from the card, under its aggregate: its stereotypes make it the kind of block it is, a root, an
@@ -155,8 +218,8 @@ class DomainClass(DomainNode, OoadClass):
         if declared is None:
             return
         moved_in_code = MovedInGraph(declared.practice.reading.in_graph, declared.source.file)
-        for fact, value in arguments.items():
-            moved_in_code.fact_given(declared, fact, value)
+        for fact in _DECLARED_FACTS & set(arguments):
+            moved_in_code.fact_given(declared, fact, arguments[fact])
         node.practice.reading.block_retyped(node, kind_named_by(declared.get_fact("stereotypes") or []))
 
     @staticmethod

@@ -47,6 +47,10 @@ TOOLSETS = (
     "cdd_guidance.practices.bdd.model.nodes:Description",
     "cdd_guidance.practices.ux.model.nodes:Screen",
 )
+# The card of the value object OrderLine in the domain model, with the blank line after it.
+CARD_ORDER_LINE = '#### OrderLine <<Value Object>>\n\n------\n+ title: Title\n+ price: Money\n----\n\n'
+
+
 class MarkdownProject:
     """A throwaway project holding one practice's markdown file, whose node tools run on a cdd server's toolsets as an
     agent's chat calls them, with markdown chosen for the fidelity that writes the file."""
@@ -197,6 +201,21 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the rename in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
+    with scenario("Each practice writes its node's edit on the node's own lines in its markdown file | DDD | value object OrderLine | .context/domain-model.md"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_('.context/domain-model.md holds the value object OrderLine on its own lines'):
+            pass
+        with when('the Agent renames the value object OrderLine through its node tool'):
+            self.project.call_from_chat('domain-class.rename', file=DOMAIN_MODEL, read_path="ordering/order/order-line", name="Line")
+        with then(".context/domain-model.md holds the new name on the value object OrderLine's own lines, every other line as it was"):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("#### OrderLine <<Value Object>>\n", "#### Line <<Value Object>>\n")))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_('the markdown format has passed the rename in the Change Log'):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
     with scenario("Each practice writes its node's edit on the node's own lines in its markdown file | DDD | bounded context Ordering | .context/domain-model.md"):
         with given("the markdown format is active for the DDD practice"):
             self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
@@ -337,6 +356,36 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the removes in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
+    with scenario("Each practice moves or removes its node on the node's own heading lines in its markdown file | DDD | moves before | value object OrderLine | repository OrderRepository | .context/domain-model.md | the card of OrderLine just before the card of OrderRepository"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_('.context/domain-model.md holds the value object OrderLine under its heading, beside the repository OrderRepository under the same parent'):
+            pass
+        with when('the Agent moves before the value object OrderLine through its node tool'):
+            self.project.call_from_chat('domain-class.move_before', file=DOMAIN_MODEL, read_path="ordering/order/order-line", other={"file": DOMAIN_MODEL, "read_path": "ordering/order/order-repository"})
+        with then('.context/domain-model.md holds the card of OrderLine just before the card of OrderRepository, every other line as it was'):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace(CARD_ORDER_LINE, "").replace("#### OrderRepository", CARD_ORDER_LINE + "#### OrderRepository", 1)))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_('the markdown format has passed the moves before in the Change Log'):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice moves or removes its node on the node's own heading lines in its markdown file | DDD | removes | value object OrderLine | repository OrderRepository | .context/domain-model.md | no card of OrderLine"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_('.context/domain-model.md holds the value object OrderLine under its heading, beside the repository OrderRepository under the same parent'):
+            pass
+        with when('the Agent removes the value object OrderLine through its node tool'):
+            self.project.call_from_chat('domain-class.remove', file=DOMAIN_MODEL, read_path="ordering/order/order-line")
+        with then('.context/domain-model.md holds no card of OrderLine, every other line as it was'):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace(CARD_ORDER_LINE, "")))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_('the markdown format has passed the removes in the Change Log'):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
     with scenario("Each practice moves or removes its node on the node's own heading lines in its markdown file | BDD | moves before | context that an edit is withdrawn | context that an edit is appended | .context/change-log-bdd-realization.md | the context that an edit is withdrawn just before the context that an edit is appended"):
         with given("the markdown format is active for the BDD practice"):
             self.project = MarkdownProject(BDD_REALIZATION, BDD_REALIZATION_TWO_CONTEXTS_TEXT, "bdd", "realization")
@@ -421,6 +470,21 @@ with story("Write Node Edit To Markdown"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
         with and_("the markdown format has passed the description edit in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's description under the node's heading in its markdown file | DDD | value object OrderLine | .context/domain-model.md"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_('.context/domain-model.md holds the value object OrderLine under its heading, its description just under it'):
+            pass
+        with when('the Agent edits the description of the value object OrderLine through its node tool'):
+            self.project.call_from_chat('domain-class.edit_description', file=DOMAIN_MODEL, read_path="ordering/order/order-line", description="A line holds one title at its price.")
+        with then(".context/domain-model.md holds the new description under the value object OrderLine's heading, every other line as it was"):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("#### OrderLine <<Value Object>>\n\n", "#### OrderLine <<Value Object>>\n\nA line holds one title at its price.\n\n")))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_('the markdown format has passed the description edit in the Change Log'):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
     with scenario("A node code declares too is edited on its card's heading lines in its markdown file | Clean Engineering | moves before | class NodeChange | harness/graph/change_log.py | harness/graph/.context/change-log-persistence-model.md | harness/graph/.context/change-log-persistence-model.md | the card of NodeChange just before the card of ChangeLog"):
@@ -812,6 +876,51 @@ with story("Write Node Edit To Markdown"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
         with and_("the markdown format has passed the edit in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A building block's members are added, renamed or taken off by rendering its card again in the domain model | adds the property quantity: int to | + quantity: int just after + price: Money, before ----"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_('.context/domain-model.md holds the card of the value object OrderLine, its property price: Money on it'):
+            pass
+        with when('the Agent adds the property quantity: int to the value object OrderLine through its node tool'):
+            self.project.call_from_chat('domain-class.new_member', file=DOMAIN_MODEL, read_path="ordering/order/order-line", declaration="quantity: int")
+        with then("the card of the value object OrderLine holds + quantity: int just after + price: Money, before ----, every other line as it was, as the markdown format's adapter renders the edited block"):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("+ price: Money\n----\n\n## Catalog", "+ price: Money\n+ quantity: int\n----\n\n## Catalog")))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_('the markdown format has passed the edit in the Change Log'):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A building block's members are added, renamed or taken off by rendering its card again in the domain model | renames to cost the property price: Money of | + cost: Money in place of + price: Money"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_('.context/domain-model.md holds the card of the value object OrderLine, its property price: Money on it'):
+            pass
+        with when('the Agent renames to cost the property price: Money of the value object OrderLine through its node tool'):
+            self.project.call_from_chat('domain-class.rename_member', file=DOMAIN_MODEL, read_path="ordering/order/order-line", member="price", name="cost")
+        with then("the card of the value object OrderLine holds + cost: Money in place of + price: Money, every other line as it was, as the markdown format's adapter renders the edited block"):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("+ price: Money\n----\n\n## Catalog", "+ cost: Money\n----\n\n## Catalog")))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_('the markdown format has passed the edit in the Change Log'):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A building block's members are added, renamed or taken off by rendering its card again in the domain model | takes off the property price: Money of | no + price: Money"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_('.context/domain-model.md holds the card of the value object OrderLine, its property price: Money on it'):
+            pass
+        with when('the Agent takes off the property price: Money of the value object OrderLine through its node tool'):
+            self.project.call_from_chat('domain-class.remove_member', file=DOMAIN_MODEL, read_path="ordering/order/order-line", member="price")
+        with then("the card of the value object OrderLine holds no + price: Money, every other line as it was, as the markdown format's adapter renders the edited block"):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("+ price: Money\n----\n\n## Catalog", "----\n\n## Catalog")))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_('the markdown format has passed the edit in the Change Log'):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
     with scenario("Each practice writes a fact of its node on the node's heading in its markdown file | Clean Engineering | marks with stereotypes | class ChangeLog | Repository | harness/graph/.context/change-log-persistence-model.md | ## ChangeLog <<Repository>>"):
