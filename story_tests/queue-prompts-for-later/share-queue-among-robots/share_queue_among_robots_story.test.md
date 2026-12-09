@@ -297,6 +297,18 @@ Built 2026-11-24 (commit b123d6925).
 
 Evidence: plugin tests "pressing the open robot goes back to the main conversation" and "pressing the open robot closes its queue, leaving the robots alone".
 
+#### Scenario: Say a collapsed robot needs a decision in place of its count
+
+*Given* sub-agent mode is on, ++Sparky++ holding ++Write the scenarios++ (a), its current step a [human review] question, and ++Run the unit tier++ (b) waiting on a [review summary] tick, its queue collapsed
+*When* the person opens the prompt queue
+*Then* ++Sparky++ shows "decision required" under it in place of 0/2, in the person's colour, and pressing it opens ++Sparky++'s queue
+
+#### Scenario: Say a collapsed robot needs a review in place of its count
+
+*Given* sub-agent mode is on, ++Sparky++ holding ++Write the scenarios++ (a), done but for an unticked [review summary], and ++Run the unit tier++ (b), no card of it at a question, its queue collapsed
+*When* the person opens the prompt queue
+*Then* ++Sparky++ shows "please review" under it in place of 0/2, in the person's colour, and pressing it opens ++Sparky++'s queue
+
 ## Story: Send Queued Prompts To Another Chat
 
 Built 2026-11-26 on `ui-fixes-as-i-use-it` (`queue.send_to_chat`); scenarios written in the hardening round from Rivet's defect reports. No story of the story map holds it yet: it belongs beside Assign Queued Prompt To Robot, and the map needs the story added.
