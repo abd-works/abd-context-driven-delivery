@@ -1,7 +1,9 @@
 """Stories' model files are changed only through its node tools: each fidelity names the node tools that change the node
 types it writes, and a hand edit of the story map or a scenarios file is refused, naming those tools."""
 
+import json
 import sys
+import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -20,8 +22,20 @@ SCENARIOS = "story_tests/sell-books/fill-cart/add-book-to-cart/add_book_to_cart_
 STORY_TEST = "story_tests/sell-books/fill-cart/add-book-to-cart/add_book_to_cart_story.test.py"
 
 
-def _edit_of(path: str, tool: str = "Edit") -> HookPayload:
-    return HookPayload({"hook_event_name": "preToolUse", "tool_name": tool, "tool_input": {"file_path": path, "old_string": "a", "new_string": "b"}})
+def _project(refuses: bool) -> str:
+    """A project of its own whose `.context/config.json` refuses hand edits, or says nothing of them."""
+    root = Path(tempfile.mkdtemp())
+    (root / ".context").mkdir()
+    (root / ".context" / "config.json").write_text(json.dumps({"refuse_hand_edits": True} if refuses else {}), encoding="utf-8")
+    return str(root)
+
+
+REFUSING = _project(refuses=True)
+ALLOWING = _project(refuses=False)
+
+
+def _edit_of(path: str, tool: str = "Edit", project: str = REFUSING) -> HookPayload:
+    return HookPayload({"hook_event_name": "preToolUse", "tool_name": tool, "cwd": project, "tool_input": {"file_path": path, "old_string": "a", "new_string": "b"}})
 
 
 with description("Stories model files"):
@@ -73,7 +87,11 @@ with description("Stories model files"):
         with it("should allow the story map drawing, which a render writes"):
             expect(self.stories.hand_edit_refusal(".context/story-map.drawio")).to(equal(""))
 
-    with context("that hears the agent's edit before it runs"):
+    with context("that hears the agent's edit before it runs, in a project that says nothing of hand edits"):
+        with it("should let an Edit of the story map run, since hand edits are refused only when the project asks"):
+            expect(self.stories.refuse_hand_edit(_edit_of(STORY_MAP, project=ALLOWING))).to(equal({}))
+
+    with context("that hears the agent's edit before it runs, in a project that refuses hand edits"):
         with it("should deny an Edit of the story map"):
             expect(self.stories.refuse_hand_edit(_edit_of(STORY_MAP))["permission"]).to(equal("deny"))
 

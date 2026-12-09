@@ -33,7 +33,7 @@ from harness.agent_tools.agent_tools import (
     instructions,
     toolset_collection,
 )
-from harness.installation.context_config import CONTEXT_FOLDER
+from harness.installation.context_config import CONTEXT_FOLDER, ContextConfig
 from harness.installation.files import rules, skill
 from harness.installation.data_class import data_field, identity
 from harness.hooks.hooks import Hook, hook
@@ -668,8 +668,11 @@ class PracticeGuidance(Guidance):
     @hook("preToolUse")
     def refuse_hand_edit(self, tool_use: HookPayload) -> dict[str, Any]:
         """Refuse the agent's Edit or Write of this practice's model file before it runs, naming the node tools that
-        change it; let every other tool call run. tool_use is the call the IDE is about to run."""
-        reason = self.hand_edit_refusal(tool_use.edited_path()) if tool_use.is_edit else ""
+        change it, when the project the call runs in refuses hand edits (``ContextConfig.refuses_hand_edits``); let every
+        other tool call run. tool_use is the call the IDE is about to run."""
+        project = tool_use.project
+        refused = tool_use.is_edit and project is not None and ContextConfig(project).refuses_hand_edits
+        reason = self.hand_edit_refusal(tool_use.edited_path()) if refused else ""
         if not reason:
             return {}
         return {"permission": "deny", "user_message": reason, "agent_message": reason}

@@ -88,6 +88,13 @@ class ContextConfig:
         """Whether the project's ``guidelines`` list names the guideline called name."""
         return self._match_key(name) in {self._match_key(each) for each in self.guidelines() or []}
 
+    @property
+    def refuses_hand_edits(self) -> bool:
+        """Whether an agent's Edit or Write of a practice's model file is refused, as ``refuse_hand_edits`` says; off
+        when the project says nothing. Off, the agent writes a model file by hand and the graph reads it again, which
+        lets an agent change many nodes in one write instead of one node tool call for each."""
+        return self.load().get("refuse_hand_edits") is True
+
     def practice_folder(self, practice: str) -> str | None:
         return self._value_named("practice_folders", practice)
 

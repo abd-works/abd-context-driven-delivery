@@ -152,7 +152,9 @@ class SessionFileTools:
     @agent_tool
     @noSessionLog
     def hand_edit_refusal(self, path: str) -> str:
-        """Why the agent's Edit or Write of path, named from the project or absolute, is refused: path is a model file of a practice the session works on, such as the story map, changed only through that practice's node tools, which the answer lists (``PracticeGuidance.hand_edit_refusal``). Empty for any other file, which the agent may edit. Opens no graph, so it answers at once; the chat bar asks it before every Edit and Write the agent makes."""
+        """Why the agent's Edit or Write of path, named from the project or absolute, is refused: the project refuses hand edits (``refuse_hand_edits`` in its `.context/config.json`, off unless set) and path is a model file of a practice the session works on, such as the story map, changed only through that practice's node tools, which the answer lists (``PracticeGuidance.hand_edit_refusal``). Empty for any other file, which the agent may edit. Opens no graph, so it answers at once; the chat bar asks it before every Edit and Write the agent makes."""
+        if not self.context_config.refuses_hand_edits:
+            return ""
         reasons = (output.guidance.hand_edit_refusal(path) for output in self.own_practices.values())
         return next((reason for reason in reasons if reason), "")
 
