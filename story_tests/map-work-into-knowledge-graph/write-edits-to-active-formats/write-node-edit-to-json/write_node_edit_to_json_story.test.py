@@ -63,7 +63,7 @@ class JsonProject:
 
     @property
     def json_passed(self) -> int:
-        return ToolCall({}, self.root).session.graph.changes.position_of("json")
+        return ToolCall({}, self.root).session.graph.changes.lowest_position_of("json")
 
     @property
     def last_change(self) -> int:

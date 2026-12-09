@@ -90,7 +90,7 @@ class CodeProject:
         return [(before, after) for before, after in zip(self.files[file].splitlines(), now) if before != after]
 
     def passed(self, format: str) -> int:
-        return ToolCall({}, self.root).session.graph.changes.position_of(format)
+        return ToolCall({}, self.root).session.graph.changes.lowest_position_of(format)
 
     @property
     def last_change(self) -> int:

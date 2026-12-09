@@ -629,8 +629,9 @@ with description("a story map edited through its tools") as self:
                 self.project.write(drawing, '{"elements": {}}')
             # The shared project's log holds the edits of the contexts before, which the whiteboard, chosen just now,
             # never had to write: it starts in step with the log.
-            changes = ToolCall({}, self.project.root).session.graph.changes
-            changes.passed("whiteboard", changes.last_position)
+            graph = ToolCall({}, self.project.root).session.graph
+            for chosen in (each for each in graph.active_fidelity_formats if each.format == "whiteboard"):
+                graph.changes.passed(chosen, graph.changes.last_position)
             self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
             self.drawn = json.loads(self.project.text(".context/thin-slice.whiteboard"))
             self.project.call_from_chat("story.rename", **self.project.named("Open Kanban Side Panel From Chat Bar"), name="Open Board Side Panel From Chat Bar")

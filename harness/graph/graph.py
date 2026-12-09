@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Callable, Iterable, Iterator, Optional
 
@@ -11,6 +12,8 @@ from typing import TYPE_CHECKING, Annotated, Callable, Iterable, Iterator, Optio
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.annotation import hosted_only
 from harness.annotations.name import Name
+from harness.drawio.drawio import UnreadableDrawio
+from harness.whiteboard.whiteboard import UnreadableBoard
 from harness.agent_tools.progress import report_progress
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import SourceFile, attribute_data, data_field, language_adapter
@@ -20,7 +23,7 @@ from harness.graph.edge import GATHERED, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.explorer import ExplorerEntry, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
-from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, NodeChange
+from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileTexts
 from harness.graph.write_failures import FailedWrite, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.graph_build import GraphBuild
@@ -1810,6 +1813,12 @@ class Graph(GraphExplorer):
         graph holds, read from there, never kept by the graph."""
         return list(dict.fromkeys(format for practice in self.practices.held.values() for fidelity in practice.fidelities for format in fidelity.session_output.chosen_formats))
 
+    @property
+    def active_fidelity_formats(self) -> list[FidelityFormat]:
+        """Each format chosen in the session for a fidelity of a practice the graph holds, as that fidelity writes it:
+        the change log keeps a position for each, which a synch catches up and a trim keeps."""
+        return [FidelityFormat.of(fidelity, format) for practice in self.practices.held.values() for fidelity in practice.fidelities for format in fidelity.session_output.chosen_formats]
+
     @active_formats.setter
     def active_formats(self, formats: list[str]) -> None:
         """Choose formats for every fidelity of every practice the graph holds that writes them, saved in the session,
@@ -1827,9 +1836,12 @@ class Graph(GraphExplorer):
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall
 
-        written = 0
-        for format in self.active_formats:
-            written += self._synched(format, call or ToolCall())
+        written, caught_up = 0, None
+        # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so the
+        # formats are synched again until a pass writes nothing.
+        while caught_up != 0:
+            caught_up = sum(self._synched(each, call or ToolCall()) for each in self.active_fidelity_formats)
+            written += caught_up
         return FormatsSynched(written, self.changes.last_position)
 
     def replayed_from_log(self) -> FormatsSynched:
@@ -1840,30 +1852,39 @@ class Graph(GraphExplorer):
         from harness.agent_tools.tool_call import ToolCall
 
         log = self.changes
-        if not any(log.after(log.position_of(format)) for format in self.active_formats):
+        if not any(log.waiting_for(each) for each in self.active_fidelity_formats):
             return FormatsSynched(0, log.last_position)
         # Each change is replayed in the project the graph was read from, whose open session keeps it.
         return self.synch(ToolCall({}, self.scope.folder))
 
-    def _synched(self, format: str, call: ToolCall) -> int:
-        log = self.changes
-        behind = log.after(log.position_of(format))
+    def _synched(self, written: FidelityFormat, call: ToolCall) -> int:
+        log, format = self.changes, written.format
+        behind = log.waiting_for(written)
         failed = log.failed_file_of(format)
         if failed is not None and self.manifest is not None and self.manifest.file_key.changed_since_read(failed):
-            self.reads.refresh([str(failed)], apart=False, checks=False)
+            try:
+                self.reads.refresh([str(failed)], apart=False, checks=False)
+            except (UnreadableDrawio, UnreadableBoard) as unreadable:
+                # The file its last write failed on still cannot be read: the format stays failed, its changes waiting.
+                log.failed(format, str(unreadable), failed)
+                return 0
         for change in behind:
             try:
                 node = self._replayed_on(change, call)
             except LookupError as gone:
                 self.failures_told.failed(FailedWrite(change, format, change.file, str(gone)))
                 break
+            if written not in node.fidelity_formats_of(format):
+                # A change logged before changes named their practice, made on another practice's node.
+                log.passed(written, change.position)
+                continue
             if format == node.lines_format:
                 node.replay(change)
             else:
                 node.write_in(format, change)
-            if log.position_of(format) < change.position:
+            if log.position_of(written) < change.position:
                 break
-        return len(behind) - len(log.after(log.position_of(format)))
+        return len(behind) - len(log.waiting_for(written))
 
     def _replayed_on(self, change: NodeChange, call: ToolCall) -> PersistentNode:
         # The persistent node is a model node, whose module imports this one.
@@ -1872,7 +1893,27 @@ class Graph(GraphExplorer):
         kind = PersistentNode.kinds.get(change.node_type)
         if kind is None:
             raise NodeNotReplayable(change)
-        return kind.replayed_at(change, call)
+        try:
+            return kind.replayed_at(change, call)
+        except LookupError:
+            now = self._path_after_renames(change)
+            if now == change.node_path:
+                raise
+            return kind.replayed_at(replace(change, node_path=now), call)
+
+    def _path_after_renames(self, change: NodeChange) -> str:
+        """The path the node change was made on holds now, after the renames the log keeps from change on: a format
+        switched on after a node was renamed writes the rename on the node the graph holds at its new path, which the
+        rename's own name gives it (``Name.kebab``), and so does each later rename of it or of a node above it."""
+        path = change.node_path
+        for later in self.changes.after(change.position - 1):
+            renamed_to = later.arguments.get("name")
+            if later.operation != "rename" or renamed_to is None:
+                continue
+            if path == later.node_path or path.startswith(f"{later.node_path}/"):
+                parent, _, _ = later.node_path.rpartition("/")
+                path = "/".join(level for level in (parent, Name(renamed_to).kebab) if level) + path[len(later.node_path):]
+        return path
 
     def for_call(self, call: ToolCall) -> Graph:
         """The graph call works on: its session's, which the server holds between calls; this graph for a call that
@@ -2015,7 +2056,7 @@ class Graph(GraphExplorer):
         position = log.last_position
         saved = SavedGraph.from_graph(self).at_log_position(position)
         path = self.saved_file.save(saved if self.manifest is None else saved.with_manifest(self.manifest))
-        log.trim_to(min([position, *(log.position_of(format) for format in self.active_formats)]))
+        log.trim_to(min([position, *(log.position_of(each) for each in self.active_fidelity_formats), *log.held_positions]))
         return GraphSaved(str(path))
 
     @property

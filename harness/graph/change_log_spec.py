@@ -7,11 +7,17 @@ from pathlib import Path
 from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.graph.change_log import ChangeLog, ChangeLogUnreadable, ChangeSource, NodeChange
+from harness.graph.change_log import ChangeLog, ChangeLogUnreadable, ChangeSource, FidelityFormat, NodeChange
 
 
-def _change(name: str) -> NodeChange:
-    return NodeChange("stories.Epic", "orders", ".context/story-map.md", "rename", {"name": name}, ChangeSource.UI)
+MARKDOWN = FidelityFormat("stories", "story_map", "markdown")
+DRAWIO = FidelityFormat("stories", "story_map", "drawio")
+SCENARIOS_DRAWIO = FidelityFormat("stories", "scenarios", "drawio")
+MODEL_DRAWIO = FidelityFormat("ddd", "model", "drawio")
+
+
+def _change(name: str, practice: str = "stories") -> NodeChange:
+    return NodeChange("stories.Epic", "orders", ".context/story-map.md", "rename", {"name": name}, ChangeSource.UI, practice=practice)
 
 
 with description("the change log a graph keeps its edits in"):
@@ -37,26 +43,46 @@ with description("the change log a graph keeps its edits in"):
             expect(ChangeLog(self.file).after(0)).to(equal([self.logged]))
 
         with it("should count the change as one a format has not written"):
-            expect(self.log.behind("markdown")).to(equal(1))
+            expect(self.log.behind(MARKDOWN)).to(equal(1))
 
         with context("that a format passed it"):
             with before.each:
-                self.log.passed("markdown", 1)
+                self.log.passed(MARKDOWN, 1)
 
             with it("should hold the format's place on disk"):
-                expect(ChangeLog(self.file).position_of("markdown")).to(equal(1))
+                expect(ChangeLog(self.file).position_of(MARKDOWN)).to(equal(1))
 
             with it("should count the format caught up"):
-                expect(self.log.behind("markdown")).to(equal(0))
+                expect(self.log.behind(MARKDOWN)).to(equal(0))
 
             with context("that a later change is passed and the first passed again, as a synch replaying it does"):
                 with before.each:
                     self.log.append(_change("Invoices"))
-                    self.log.passed("markdown", 2)
-                    self.log.passed("markdown", 1)
+                    self.log.passed(MARKDOWN, 2)
+                    self.log.passed(MARKDOWN, 1)
 
                 with it("should keep the format at the later change, read back too"):
-                    expect(ChangeLog(self.file).position_of("markdown")).to(equal(2))
+                    expect(ChangeLog(self.file).position_of(MARKDOWN)).to(equal(2))
+
+        with context("that one fidelity's format passed it while another fidelity's has it switched off"):
+            with before.each:
+                self.log.passed(DRAWIO, 1)
+
+            with it("should count the change behind for the fidelity that has not written it"):
+                expect(self.log.behind(SCENARIOS_DRAWIO)).to(equal(1))
+
+            with it("should answer the format's lowest position from the fidelities that wrote it"):
+                expect(self.log.lowest_position_of("drawio")).to(equal(1))
+
+        with context("that another practice's change follows it"):
+            with before.each:
+                self.log.append(_change("Order", practice="ddd"))
+
+            with it("should count only its own practice's changes behind for a fidelity's format"):
+                expect(self.log.behind(DRAWIO)).to(equal(1))
+
+            with it("should count the other practice's change behind for that practice's fidelity"):
+                expect(self.log.behind(MODEL_DRAWIO)).to(equal(1))
 
         with context("that its edit refused it"):
             with before.each:
@@ -73,23 +99,33 @@ with description("the change log a graph keeps its edits in"):
                 self.log.failed("drawio", "drawio cannot write it", self.folder / "story-map.drawio")
 
             with it("should say what failed"):
-                expect(self.log.state_of("drawio", True).failure).to(equal("drawio cannot write it"))
+                expect(self.log.state_of(DRAWIO, True).failure).to(equal("drawio cannot write it"))
 
             with it("should forget the failure once the format passes the change"):
-                self.log.passed("drawio", 1)
+                self.log.passed(DRAWIO, 1)
                 expect(self.log.failure_of("drawio")).to(equal(""))
 
         with context("that it is trimmed to a position every format holds"):
             with before.each:
                 self.log.append(_change("Payments"))
-                self.log.passed("markdown", 1)
+                self.log.passed(MARKDOWN, 1)
                 self.log.trim_to(1)
 
             with it("should keep only the changes after it, read back too"):
                 expect([change.position for change in ChangeLog(self.file).after(0)]).to(equal([2]))
 
+            with it("should keep each fidelity's format's position, read back too"):
+                expect(ChangeLog(self.file).position_of(MARKDOWN)).to(equal(1))
+
             with it("should keep the last position given"):
                 expect(ChangeLog(self.file).last_position).to(equal(2))
+
+    with context("that its file keeps one position for a format, as a log written before positions were kept for each fidelity"):
+        with before.each:
+            self.file.write_text(_change("Orders").at(1).line + "\n" + '{"format": "drawio", "passed": 1}\n', encoding="utf-8")
+
+        with it("should stand each fidelity of the format at that position"):
+            expect(ChangeLog(self.file).position_of(SCENARIOS_DRAWIO)).to(equal(1))
 
     with context("that a line of its file is not a change"):
         with before.each:

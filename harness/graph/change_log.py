@@ -38,6 +38,22 @@ class ChangeLogUnreadable(Exception):
         super().__init__(f"{file} line {line}, after position {after}, is not a change the log can read: {reason}")
 
 
+def _practice_kept_in(node_type: str) -> str:
+    """The practice of a change logged before changes named their practice: the folder its node's class is kept in
+    under the practices, as ``cdd_guidance.practices.stories.model.story_map.Story`` is kept in ``stories``; empty for
+    a class kept elsewhere."""
+    parts = node_type.split(".")
+    return parts[parts.index("practices") + 1] if "practices" in parts[:-2] else ""
+
+
+def _position_line(key: str, at: int) -> str:
+    """The line of the log that keeps the position at of the fidelity's format key names, or of a format alone."""
+    parts = key.split("/")
+    if len(parts) != 3:
+        return json.dumps({"format": key, "passed": at})
+    return json.dumps({"practice": parts[0], "fidelity": parts[1], "format": parts[2], "passed": at})
+
+
 @dataclass(frozen=True)
 class NodeChange:
     """*NodeChange* is one edit made on a node: the node's type and path, the file its model was opened from, the
@@ -53,20 +69,48 @@ class NodeChange:
     source: ChangeSource = ChangeSource.CHAT
     position: int = 0
     node_name: str = ""
+    practice: str = ""
 
     @property
     def line(self) -> str:
         """The change as one line of the log."""
-        return json.dumps({"position": self.position, "node_type": self.node_type, "node_path": self.node_path, "file": self.file, "operation": self.operation, "arguments": self.arguments, "source": self.source.value, "node_name": self.node_name}, ensure_ascii=False)
+        return json.dumps({"position": self.position, "node_type": self.node_type, "node_path": self.node_path, "file": self.file, "operation": self.operation, "arguments": self.arguments, "source": self.source.value, "node_name": self.node_name, "practice": self.practice}, ensure_ascii=False)
 
     @classmethod
     def from_line(cls, said: dict) -> "NodeChange":
         """The change one line of the log says."""
-        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]), str(said.get("node_name", "")))
+        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]), str(said.get("node_name", "")), str(said.get("practice", "")) or _practice_kept_in(said["node_type"]))
+
 
     def at(self, position: int) -> "NodeChange":
         """The change at its place in the log."""
         return replace(self, position=position)
+
+
+@dataclass(frozen=True)
+class FidelityFormat:
+    """*FidelityFormat* is one format as one fidelity of a practice writes it, such as drawio for the Stories story map:
+    the change log keeps a position for each, so a format off for one fidelity falls behind on that fidelity's changes,
+    and catches up when it is switched on, while another fidelity that writes the format goes on writing it."""
+
+    practice: str
+    fidelity: str
+    format: str
+
+    @classmethod
+    def of(cls, fidelity: object, format: str) -> "FidelityFormat":
+        """format as fidelity, a fidelity of a practice's guidance, writes it."""
+        return cls(fidelity.practice_guidance.key, fidelity.name, format)
+
+    @property
+    def key(self) -> str:
+        """How the log names it: practice, fidelity and format, such as ``stories/story_map/drawio``."""
+        return f"{self.practice}/{self.fidelity}/{self.format}"
+
+    def writes(self, change: NodeChange) -> bool:
+        """Whether change is one of its practice's, which it writes; a change logged before changes named their
+        practice is every practice's."""
+        return not change.practice or change.practice == self.practice
 
 
 class FormatState:
@@ -116,6 +160,9 @@ class ChangeLog:
         # an edit is being made.
         self._turns = threading.RLock()
         self._changes: list[NodeChange] | None = None
+        # The last position each fidelity's format has written, by its key; a format alone, as a log written before
+        # positions were kept for each fidelity names it, is where each of its fidelities without a position of its own
+        # stands.
         self._positions: dict[str, int] = {}
         # The formats whose last write failed, with what failed and on which file, until a write of that format passes a
         # change.
@@ -180,31 +227,52 @@ class ChangeLog:
             self._read()
             return [change for change in self._changes if change.position > position]
 
-    def passed(self, format: str, position: int) -> None:
-        """Record that format has written every change up to position; a format already past it, as one a synch
-        replays an earlier change for, keeps its place."""
+    def passed(self, written: FidelityFormat, position: int) -> None:
+        """Record that a fidelity's format (written) has written every change up to position; one already past it, as
+        one a synch replays an earlier change for, keeps its place."""
         with self._lock:
             self._read()
-            self._failed.pop(format, None)
-            if position <= self._positions.get(format, 0):
+            self._failed.pop(written.format, None)
+            if position <= self._positions.get(written.key, 0):
                 return
-            self._written_line(json.dumps({"format": format, "passed": position}))
-            self._positions[format] = position
+            self._written_line(json.dumps({"practice": written.practice, "fidelity": written.fidelity, "format": written.format, "passed": position}))
+            self._positions[written.key] = position
 
-    def position_of(self, format: str) -> int:
-        """The last position format has written; a format that wrote none since the log began is at the start of what
-        the log holds."""
+    def position_of(self, written: FidelityFormat) -> int:
+        """The last position a fidelity's format (written) has written; one that wrote none since the log began is
+        where its format stood in a log that kept one position for each format, else at the start of what the log
+        holds."""
         with self._lock:
             self._read()
-            return self._positions.get(format, self._first_held - 1)
+            return self._positions.get(written.key, self._positions.get(written.format, self._first_held - 1))
 
-    def behind(self, format: str) -> int:
-        """How many changes format has not written."""
-        return len(self.after(self.position_of(format)))
+    def waiting_for(self, written: FidelityFormat) -> list[NodeChange]:
+        """Each change of its practice a fidelity's format (written) has not written, in the order made."""
+        return [change for change in self.after(self.position_of(written)) if written.writes(change)]
 
-    def state_of(self, format: str, active: bool) -> FormatState:
-        """Where format stands against the log, active or not."""
-        return FormatState(format, active, self.behind(format), self.failure_of(format))
+    def behind(self, written: FidelityFormat) -> int:
+        """How many changes of its practice a fidelity's format (written) has not written."""
+        return len(self.waiting_for(written))
+
+    def state_of(self, written: FidelityFormat, active: bool) -> FormatState:
+        """Where a fidelity's format (written) stands against the log, active for the fidelity or not."""
+        return FormatState(written.format, active, self.behind(written), self.failure_of(written.format))
+
+    def lowest_position_of(self, format: str) -> int:
+        """The lowest position held by the fidelities that have written format: how far format has written the changes
+        of every fidelity that has written it; the start of what the log holds when none has."""
+        with self._lock:
+            self._read()
+            held = [at for key, at in self._positions.items() if key == format or key.endswith(f"/{format}")]
+            return min(held, default=self._first_held - 1)
+
+    @property
+    def held_positions(self) -> list[int]:
+        """Each position the log holds for a fidelity's format, which a trim keeps every change after, so a format a
+        fidelity switched off catches up on every change it missed once it is switched on again."""
+        with self._lock:
+            self._read()
+            return list(self._positions.values())
 
     def failed(self, format: str, failure: str, file: Path) -> None:
         """Remember that format's last write failed on file, with what failed, until it passes a change."""
@@ -229,7 +297,7 @@ class ChangeLog:
             self._changes = kept
             if self._file is None:
                 return
-            lines = [json.dumps({"last": self._last}), *(change.line for change in kept), *(json.dumps({"format": name, "passed": at}) for name, at in self._positions.items())]
+            lines = [json.dumps({"last": self._last}), *(change.line for change in kept), *(_position_line(name, at) for name, at in self._positions.items())]
             long_path(self._file.parent).mkdir(parents=True, exist_ok=True)
             with open(long_path(self._file), "w", encoding="utf-8", newline="\n") as written:
                 written.write("".join(f"{line}\n" for line in lines))
@@ -277,6 +345,8 @@ class ChangeLog:
             self._changes = [each for each in self._changes if each.position != int(said["withdrawn"])]
         elif "last" in said:
             self._last = max(self._last, int(said["last"]))
+        elif "fidelity" in said:
+            self._positions[FidelityFormat(str(said["practice"]), str(said["fidelity"]), str(said["format"])).key] = int(said["passed"])
         elif "format" in said:
             self._positions[str(said["format"])] = int(said["passed"])
         else:

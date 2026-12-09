@@ -73,7 +73,7 @@ class MarkdownProject:
     @property
     def markdown_passed(self) -> int:
         """The last change of the session's change log the markdown format has written."""
-        return ToolCall({}, self.root).session.graph.changes.position_of("markdown")
+        return ToolCall({}, self.root).session.graph.changes.lowest_position_of("markdown")
 
     @property
     def last_change(self) -> int:

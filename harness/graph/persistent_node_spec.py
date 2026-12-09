@@ -8,7 +8,7 @@ from pathlib import Path
 from expects import be_empty, contain, equal, expect, raise_error
 from mamba import before, context, description, included_context, it, shared_context
 
-from harness.graph.change_log import ChangeLog
+from harness.graph.change_log import ChangeLog, FidelityFormat
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.persistent_node import persisted
 from harness.graph.write_failures import EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
@@ -46,6 +46,26 @@ class _Told(WriteFailuresTold):
         self.told.append(edit)
 
 
+class _Chosen:
+    """What a session keeps for one fidelity: the formats switched on for it."""
+
+    def __init__(self, formats: list[str]) -> None:
+        self.chosen_formats = formats
+
+
+class _Fidelity:
+    """A fidelity of the node's practice, as a session has it: its name, its practice, and the formats chosen for it."""
+
+    def __init__(self, name: str, formats: list[str]) -> None:
+        self.name = name
+        self.practice_guidance = type("Practice", (), {"key": "cart"})()
+        self.session_output = _Chosen(formats)
+
+
+MARKDOWN = FidelityFormat("cart", "model", "markdown")
+DRAWIO = FidelityFormat("cart", "model", "drawio")
+
+
 class _GraphKept:
     """The part of a graph a persistent node persists on: its change log, its active formats, and who is told."""
 
@@ -74,7 +94,7 @@ def _edited_node(base: type, made) -> object:
     """A node of base whose rename persists itself and writes markdown as a file of its practice does, on a graph kept
     apart from any session."""
     graph = _GraphKept()
-    outcome = {"written": True}
+    outcome = {"written": True, "drawn": 0}
 
     def rename(self, name: str) -> object:
         if outcome["written"] is FileChangedOutside:
@@ -88,9 +108,10 @@ def _edited_node(base: type, made) -> object:
         "persisted_on": property(lambda self: graph),
         "change_file": property(lambda self: "cart.md"),
         "change_path": property(lambda self: "cart"),
-        "formats_active": property(lambda self: ["markdown"]),
-        # No fidelity's session keeps a drawing beside cart.md, and none is there, so drawio has no cell of it to write.
-        "fidelities_writing": property(lambda self: []),
+        "fidelities_writing": property(lambda self: self.__dict__.setdefault("_fidelities", [_Fidelity("model", ["markdown"])])),
+        # No fidelity's session keeps a drawing beside cart.md, and none is there, so drawio has no cell of it to write;
+        # a drawing kept by a fidelity is counted as drawn.
+        "lines_written_in": lambda self, format, change: outcome.__setitem__("drawn", outcome["drawn"] + 1) or outcome.get("draws", False),
         "written_file": property(lambda self: Path(tempfile.gettempdir()) / "no-drawing-beside" / "cart.md"),
         "rename": persisted(rename),
     })
@@ -114,14 +135,41 @@ with shared_context("a persistent node of a practice"):
             expect(self.node.name).to(equal("Basket"))
 
         with it("should record its own format passed the change"):
-            expect(self.graph.changes.position_of("markdown")).to(equal(1))
+            expect(self.graph.changes.position_of(MARKDOWN)).to(equal(1))
 
-    with context("that is renamed while a format active for the graph does not write it"):
+    with context("that is renamed while a format active for the graph is switched off for its fidelity"):
         with before.each:
             self.node.rename("Basket")
 
-        with it("should pass the change in that format, which holds nothing of the node"):
-            expect(self.graph.changes.position_of("drawio")).to(equal(1))
+        with it("should keep the change waiting for that fidelity's format, never passing it"):
+            expect(self.graph.changes.behind(DRAWIO)).to(equal(1))
+
+        with context("that the format is switched on for its fidelity and the change written again, as a synch does"):
+            with before.each:
+                self.outcome["draws"] = True
+                self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+                self.node.write_in("drawio", self.graph.changes.after(0)[0])
+
+            with it("should catch the fidelity's format up"):
+                expect(self.graph.changes.behind(DRAWIO)).to(equal(0))
+
+    with context("with another fidelity that has the format switched on and wrote the change"):
+        with before.each:
+            self.outcome["draws"] = True
+            self.node.fidelities_writing.append(_Fidelity("code", ["drawio"]))
+            self.node.rename("Basket")
+            self.drawn = self.outcome["drawn"]
+
+        with context("that the format is switched on for the first fidelity and the change written again"):
+            with before.each:
+                self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+                self.node.write_in("drawio", self.graph.changes.after(0)[0])
+
+            with it("should catch the first fidelity's format up"):
+                expect(self.graph.changes.behind(DRAWIO)).to(equal(0))
+
+            with it("should not write the change in the node's files a second time"):
+                expect(self.outcome["drawn"]).to(equal(self.drawn))
 
     with context("that is renamed in a file changed by hand"):
         with before.each:
@@ -135,7 +183,7 @@ with shared_context("a persistent node of a practice"):
             expect([type(each).__name__ for each in self.graph.failures_told.told]).to(equal(["HandEdit"]))
 
         with it("should keep the change in the log for a synch"):
-            expect(self.graph.changes.behind("markdown")).to(equal(1))
+            expect(self.graph.changes.behind(MARKDOWN)).to(equal(1))
 
         with it("should write no later change before the synch"):
             self.outcome["written"] = True
@@ -158,14 +206,14 @@ with shared_context("a persistent node of a practice"):
 
     with context("whose format active for it cannot write one node's lines"):
         with before.each:
-            type(self.node).formats_active = property(lambda node: ["markdown", "drawio"])
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
             self.node.rename("Basket")
 
         with it("should tell the chat the format failed, never skipping it in silence"):
             expect([each.format for each in self.graph.failures_told.told]).to(equal(["drawio"]))
 
         with it("should keep the change waiting for that format"):
-            expect(self.graph.changes.behind("drawio")).to(equal(1))
+            expect(self.graph.changes.behind(DRAWIO)).to(equal(1))
 
 
 

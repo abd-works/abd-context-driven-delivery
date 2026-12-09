@@ -85,7 +85,7 @@ class DrawioProject:
 
     @property
     def drawio_passed(self) -> int:
-        return ToolCall({}, self.root).session.graph.changes.position_of("drawio")
+        return ToolCall({}, self.root).session.graph.changes.lowest_position_of("drawio")
 
     @property
     def last_change(self) -> int:

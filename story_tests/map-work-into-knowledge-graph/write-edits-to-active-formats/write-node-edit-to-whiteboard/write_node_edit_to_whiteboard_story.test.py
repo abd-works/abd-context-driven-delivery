@@ -85,7 +85,7 @@ class BoardProject:
         return (self.root / path).read_text(encoding="utf-8")
 
     def passed(self) -> int:
-        return ToolCall({}, self.root).session.graph.changes.position_of("whiteboard")
+        return ToolCall({}, self.root).session.graph.changes.lowest_position_of("whiteboard")
 
     @property
     def last_change(self) -> int:

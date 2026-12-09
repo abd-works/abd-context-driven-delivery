@@ -20,7 +20,7 @@ from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
 from harness.graph.persistent_node import PersistentNode, persisted
-from harness.graph.change_log import FormatState, NodeChange
+from harness.graph.change_log import FidelityFormat, FormatState, NodeChange
 from harness.markdown.format import Format
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.whiteboard import ElementId, WhiteboardNode
@@ -2048,12 +2048,14 @@ class StoryMap(StoryNode, FormatAdapter):
     @property
     @data_field
     def format_states(self) -> List[FormatState]:
-        """Where each format its fidelity offers stands against the session graph's change log: active or not, how many
-        changes it has not written, and what failed on its last write; the Story UI shows one badge for each."""
+        """Where each format its fidelity offers stands against the session graph's change log for that fidelity:
+        switched on or off for it, how many of the practice's changes it has not written for it, and what failed on its
+        last write; the Story UI shows one badge for each."""
         if not self.opened.file:
             return []
-        chosen, log = self.formats.chosen_formats, self.opened.graph.changes
-        return [log.state_of(format, format in chosen) for format in self.formats.offered_formats]
+        fidelity, log = self.opened.fidelity, self.opened.graph.changes
+        chosen = self.formats.chosen_formats
+        return [log.state_of(FidelityFormat.of(fidelity, format), format in chosen) for format in self.formats.offered_formats]
 
     @property
     @data_field
