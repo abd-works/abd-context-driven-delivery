@@ -26,7 +26,7 @@ from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from node_edit_examples import (  # noqa: E402
-    CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT,
+    CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT,
     STORY_MAP, STORY_MAP_TEXT,
     UX_MAP, UX_MAP_TEXT,
 )
@@ -296,7 +296,7 @@ with story("Write Node Edit To Whiteboard"):
             drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
             self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
         with when("the Agent marks the class NodeChange a Value Object through its node tool"):
-            # Agent -> ooad-class.set_stereotypes -> PersistentNode.headed -> PersistentNode.write_in("whiteboard", change)
+            # Agent -> ooad-class.set_stereotypes -> PersistentNode.rendered -> PersistentNode.write_in("whiteboard", change)
             #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("whiteboard")
             self.project.call_from_chat("ooad-class.set_stereotypes", file=CLASS_MODEL, read_path="node-change", stereotypes=["Value Object"])
         with then("harness/graph/.context/change-log-persistence-model.whiteboard shows the stereotype Value Object on the card of the class NodeChange"):
@@ -305,6 +305,42 @@ with story("Write Node Edit To Whiteboard"):
             drawn = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
             expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(drawn), drawn["order"])))
         with and_("the whiteboard format has passed the stereotype in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("A class's member edit is drawn again on its whiteboard file from the class the graph holds | takes off | operation | append(change: NodeChange): NodeChange | without append | harness/graph/.context/change-log-persistence-model.whiteboard"):
+        with given("the whiteboard format is active for the Clean Engineering practice's model"):
+            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MEMBERS_MODEL_TEXT))
+            self.project = BoardProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the class ChangeLog with its operation append(change: NodeChange): NodeChange, which harness/graph/.context/change-log-persistence-model.whiteboard draws"):
+            pass
+        with when("the Agent takes off the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.remove_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("whiteboard", change)
+            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="append")
+        with then("the card of the class ChangeLog in harness/graph/.context/change-log-persistence-model.whiteboard lists its members without append"):
+            expect(any("append(" in element.get("text", "") for element in self.project.written["elements"].values())).to(equal(False))
+        with and_("the board's elements are those the class model now in its file draws, in its order"):
+            drawn = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
+            expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(drawn), drawn["order"])))
+        with and_("the whiteboard format has passed the edit in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("A class's member edit is drawn again on its whiteboard file from the class the graph holds | renames to add | operation | append(change: NodeChange): NodeChange | holding add(change: NodeChange): NodeChange | harness/graph/.context/change-log-persistence-model.whiteboard"):
+        with given("the whiteboard format is active for the Clean Engineering practice's model"):
+            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MEMBERS_MODEL_TEXT))
+            self.project = BoardProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the class ChangeLog with its operation append(change: NodeChange): NodeChange, which harness/graph/.context/change-log-persistence-model.whiteboard draws"):
+            pass
+        with when("the Agent renames to add the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.rename_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("whiteboard", change)
+            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="append", name="add")
+        with then("the card of the class ChangeLog in harness/graph/.context/change-log-persistence-model.whiteboard lists its members holding add(change: NodeChange): NodeChange"):
+            expect(any("add(change: NodeChange): NodeChange" in element.get("text", "") for element in self.project.written["elements"].values())).to(equal(True))
+        with and_("the board's elements are those the class model now in its file draws, in its order"):
+            drawn = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
+            expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(drawn), drawn["order"])))
+        with and_("the whiteboard format has passed the edit in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 
     with scenario("Each practice takes its removed node off its whiteboard file | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.whiteboard"):

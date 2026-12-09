@@ -27,7 +27,7 @@ from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from node_edit_examples import (  # noqa: E402
-    AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT,
+    AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT,
     DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT,
 )
 
@@ -123,6 +123,11 @@ def cell_of(drawing: str, cell_id: str) -> str:
     """What drawing writes for the cell with cell_id, up to the next cell; empty when it draws none."""
     found = re.search(rf'<(?:mxCell|UserObject)\b[^<]*?\bid="{re.escape(cell_id)}".*?(?=<mxCell\b|<UserObject\b|</root>)', drawing, re.DOTALL)
     return found.group(0) if found else ""
+
+
+def members_drawn(drawing: str) -> str:
+    """The label of the class ChangeLog's cell in drawing, which lists its members."""
+    return re.search(r'value="([^"]*)"', cell_of(drawing, "change-log-persistence-model--changelog")).group(1)
 
 
 def without_cells(drawing: str, *cell_ids: str) -> str:
@@ -235,6 +240,36 @@ with story("Write Node Edit To Drawio"):
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
+    with scenario("A class's member edit is drawn again in its drawio file from the class the graph holds | takes off | operation | append(change: NodeChange): NodeChange | without append | harness/graph/.context/change-log-persistence-model.drawio"):
+        with given("the drawio format is active for the Clean Engineering practice's model"):
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MEMBERS_MODEL_TEXT), "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the class ChangeLog with its operation append(change: NodeChange): NodeChange, which harness/graph/.context/change-log-persistence-model.drawio draws"):
+            pass
+        with when("the Agent takes off the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.remove_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("drawio", change)
+            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="append")
+        with then("the cell of the class ChangeLog in harness/graph/.context/change-log-persistence-model.drawio lists its members as its drawio format renders the class without append, every other cell and its place as it was"):
+            expect(members_drawn(self.project.written)).to(equal(members_drawn(drawn_by(CleanEngineering, CLASS_MEMBERS_MODEL_TEXT.replace('+ append(change: NodeChange): NodeChange\n', '')))))
+            expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).to(equal(cell_of(self.project.drawn, "change-log-persistence-model--nodechange")))
+        with and_("the drawio format has passed the edit in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("A class's member edit is drawn again in its drawio file from the class the graph holds | renames to add | operation | append(change: NodeChange): NodeChange | holding add(change: NodeChange): NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
+        with given("the drawio format is active for the Clean Engineering practice's model"):
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MEMBERS_MODEL_TEXT), "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the class ChangeLog with its operation append(change: NodeChange): NodeChange, which harness/graph/.context/change-log-persistence-model.drawio draws"):
+            pass
+        with when("the Agent renames to add the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.rename_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("drawio", change)
+            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="append", name="add")
+        with then("the cell of the class ChangeLog in harness/graph/.context/change-log-persistence-model.drawio lists its members as its drawio format renders the class holding add(change: NodeChange): NodeChange, every other cell and its place as it was"):
+            expect(members_drawn(self.project.written)).to(equal(members_drawn(drawn_by(CleanEngineering, CLASS_MEMBERS_MODEL_TEXT.replace('+ append(', '+ add(')))))
+            expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).to(equal(cell_of(self.project.drawn, "change-log-persistence-model--nodechange")))
+        with and_("the drawio format has passed the edit in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
     with scenario("Each practice takes its removed node off its drawio file | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
         with given("the drawio format is active for the Clean Engineering practice"):
             self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
@@ -268,7 +303,7 @@ with story("Write Node Edit To Drawio"):
         with given("the drawio format is active for the Clean Engineering practice"):
             self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
         with when("the Agent marks the class NodeChange a Value Object through its node tool"):
-            # Agent -> ooad-class.set_stereotypes -> PersistentNode.headed -> PersistentNode.write_in("drawio", change)
+            # Agent -> ooad-class.set_stereotypes -> PersistentNode.rendered -> PersistentNode.write_in("drawio", change)
             #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("drawio")
             self.project.call_from_chat("ooad-class.set_stereotypes", file=CLASS_MODEL, read_path="node-change", stereotypes=["Value Object"])
         with then("the cell of the class NodeChange shows the stereotype Value Object in its label"):
