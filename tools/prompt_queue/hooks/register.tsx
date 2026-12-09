@@ -29,6 +29,7 @@ import {
   cancelEdit,
 } from './queue/prompt-queue'
 import { QueueView } from './queue/queue-view'
+import { currentRobotBrief } from './queue/brief-client'
 import { PLAN_TOOL, PROMPT_QUEUE_TOOL, SET_STEPS_TOOL, WRAP_UP_TOOL } from './queue/plan-steps'
 
 /** Whether a tool call's answer says the call failed, such as the server refusing a prompt it does not hold. */
@@ -167,7 +168,7 @@ export const register: Register = on => {
     }
 
     try {
-      return QueueView($, e, await currentQueue($))
+      return QueueView($, e, await currentQueue($), await currentRobotBrief($))
     } catch (failure) {
       // A draw that throws shows why, in red, as the chat bar's does, instead of leaving no queue at all.
       const { Text } = $.ui.resolve(e)

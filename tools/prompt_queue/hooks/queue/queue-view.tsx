@@ -52,6 +52,8 @@ import {
 import type { InPlaceEdit, PromptStep, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { progressOf } from './plan-steps'
 import { StepToolView } from './step-tool-view'
+import { RobotBriefView } from './brief-view'
+import type { RobotBriefClient } from './brief-client'
 import {
   ADD_SVG,
   FLUSH_SVG,
@@ -112,7 +114,7 @@ const HUMAN_STEP_MARK = '◆'
  * the box reveals + beside it; the stack image opens the queue as a stack of task cards with the other controls. The
  * controls sit at the bottom, next to the chat bar, and the cards open above them, so no button moves as it opens.
  */
-export function QueueView($: EngineInterface, e: AbovePromptEvent, state: QueueState) {
+export function QueueView($: EngineInterface, e: AbovePromptEvent, state: QueueState, brief: RobotBriefClient) {
   const elements = $.ui.resolve(e)
   const { Box, Text } = elements
   const { queue } = state
@@ -132,6 +134,7 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, state: QueueS
       {state.notice !== '' && <Text color="warning">{state.notice}</Text>}
       {state.isExpanded && state.chatChoices !== null && ChatChoicesView($, e, state)}
       {state.isExpanded && state.fullRunTiers !== null && FullRunFormView($, e, state.fullRunTiers)}
+      {state.isExpanded && RobotBriefView($, e, brief)}
       <Box flexDirection="row" gap={1}>
         {IconButtonView(elements, powerIcon(state), () => toggleQueueOn($))}
         {IconButtonView(elements, stackIcon(state), () => toggleExpanded($))}

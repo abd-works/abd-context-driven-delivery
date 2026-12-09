@@ -5,7 +5,8 @@ import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, Su
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
 import { botFlush, botNew, botRecordRun, botRename, botSetTheme } from './bot-client'
-import { queueInstructions, ROBOT_BRIEF_FILE, type QueueInstructions } from './queue-instructions'
+import { queueInstructions, type QueueInstructions } from './queue-instructions'
+import { robotBriefJoin } from './brief-client'
 import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
 import { QueueCallFailed, SERVERS, chatsList, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
@@ -1546,8 +1547,15 @@ export async function sendTasksToSubAgents($: EngineInterface): Promise<void> {
     if (leadsOwn) await $.prompt.submit({ text: leadsOwn, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Asking the lead to take its own card'))
     return
   }
+  let brief: string
+  try {
+    brief = await robotBriefJoin($)
+  } catch (thrown) {
+    await showFailure($, `Nothing handed out: ${reasonOf(thrown)}`, 'Joining the robot brief the robots read with robot-brief.join')
+    return
+  }
   await update($, sentCards, cards => ({ ...cards, ...Object.fromEntries(decided.cards.map(card => [card.bot, card.id])) }))
-  const handOut = handOutOf(words, decided.cards, await read($, robotAgents), await $.session.id(), `${$.plugin.root}/${ROBOT_BRIEF_FILE}`)
+  const handOut = handOutOf(words, decided.cards, await read($, robotAgents), await $.session.id(), brief)
   $.prompt.submit({ text: leadsOwn ? `${handOut}\n\nThen your own card: ${leadsOwn}` : handOut, asUser: true })
     .catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Playing the queue in sub-agent mode, asking this chat to hand out the robots\' cards'))
 }

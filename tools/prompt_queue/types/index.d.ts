@@ -37,6 +37,13 @@ export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: st
  * in, and its number, which grows with each failure so a newer one shows after an older one was handled. */
 export type QueueFailure = { id: number; failure: string; context: string }
 
+/** One level of the robots' instructions, as BriefLevel in tools/prompt_queue/robot_brief.py answers it: global, project
+ * or session, the whole path of the file it is kept in (empty for a level kept nowhere) and its text. */
+export type BriefLevelJson = { name: string; path: string; text: string }
+
+/** The robots' instructions as robot-brief.show_whole answers them: each level, in the order a robot's brief joins them. */
+export type RobotBriefJson = { levels: BriefLevelJson[] }
+
 /** The text box the band opens in place: what it edits (a card, one of its steps by number from 1, a new task for a
  * card, a robot's topic, or a robot's name), and the text typed into it so far. */
 export type InPlaceEdit = { target: 'card' | 'step' | 'new-step' | 'topic' | 'robot' | 'answer'; item: string; step: number; robot: string; text: string }
@@ -92,6 +99,14 @@ declare module 'claude-code' {
       decisionWait: number
       // The cdd server that answered the queue's last call, asked first next time; empty before any answered.
       answeringServer: string
+      // The robots' instructions robot-brief.show_whole last answered while the person has them open; null while closed.
+      shownBrief: RobotBriefJson | null
+      // The levels of the robots' instructions the person opened.
+      openBriefLevels: string[]
+      // What the person typed in each level's box and has not saved, by the level's name.
+      briefDrafts: Record<string, string>
+      // What failed the last call of the robots' instructions; empty when it worked.
+      briefFailure: string
     }
   }
 }

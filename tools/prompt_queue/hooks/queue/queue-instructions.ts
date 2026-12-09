@@ -3,9 +3,6 @@ import type { EngineInterface } from 'claude-code'
 /** The markdown file beside the mod that holds every word the queue sends, under the mod's folder. */
 export const INSTRUCTIONS_FILE = 'hooks/queue/queue-instructions.md'
 
-/** The robot brief beside it under the mod's folder: the standing rules and report form every robot reads once. */
-export const ROBOT_BRIEF_FILE = 'hooks/queue/robot-brief.md'
-
 /** What marks a section of the instructions file: its heading, the section's name. */
 const SECTION_HEADING = /^## (.+)$/
 
