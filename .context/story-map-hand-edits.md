@@ -277,46 +277,6 @@ Card 6247ba0fd0e4. The chat's task list is copied only onto the card the lead it
 *When* the lead sets its task list Read the epic, Write the stories
 *Then* card [b] still shows Run the unit tier, Report
 
-## Under (E) Share Queue Among Robots (Gears)
-
-### (S) Lead --> Run Impacted Heavy And E2e After Each Robot
-
-Card de864049c829 (decided by the person, 2026-12-08). Robots run only the unit specs of their own changes, so the heavy and e2e specs their changes touch wait. Waiting for every robot before running any of them lets a break sit for hours under later work. So as soon as a robot reports a card done, the lead runs the heavy and e2e specs its report names, those of the areas it changed and no others, and has the robot fix what they find. The whole unit, heavy and e2e run waits until every robot is done, or until the person asks for it from the band.
-
-#### Scenario: Run a finished robot's heavy and e2e specs
-
-*Given* Sparky and Gizmo work their cards, and Sparky reports card [a] done, naming prompt_queue_heavy_spec.py as still to run
-*When* the lead reads Sparky's report
-*Then* the lead runs prompt_queue_heavy_spec.py alone, not the whole heavy tier, while Gizmo keeps working
-
-#### Scenario: Run the full tiers once every robot is done
-
-*Given* Sparky and Gizmo both reported their last cards done
-*When* the lead has run each one's impacted specs
-*Then* the lead runs the whole unit, heavy and e2e tiers once, for all the changes together
-
-### (S) Person --> Ask Lead For Full Run
-
-Card de864049c829. The person may want the whole run before every robot is done, such as before a release. The open band's full-run button opens a short form: the unit, heavy and e2e tiers, each on until pressed off, and Ask. Ask queues a card on the bot lead (`queue.ask_full_run`), naming the tiers asked, so the lead takes it at its next hand-out as its own card; the form closes.
-
-#### Scenario: Ask the lead for a full run of every tier
-
-*Given* the queue is open with Sparky working card [a]
-*When* the person presses the full-run button, then Ask
-*Then* a card for the lead asks for the whole unit, heavy and e2e tiers
-
-#### Scenario: Ask for only some tiers
-
-*Given* the full-run form is open
-*When* the person presses e2e off, then Ask
-*Then* the lead's card asks for the whole unit and heavy tiers, and not e2e
-
-#### Scenario: Ask with every tier off asks nothing
-
-*Given* the full-run form is open
-*When* the person presses unit, heavy and e2e off
-*Then* Ask is not shown, and no card is queued
-
 ## Under (E) Share Queue Among Robots (Sparky)
 
 ### (S) Lead --> Choose Agent For Robot Card
@@ -334,3 +294,29 @@ Card e87f2a8c1059. A robot doing code work needs the strongest model, and a robo
 *Given* Scout holds Compare agent pools with our robots (b), whose steps read sources and write a findings note
 *When* the lead examines card [b]'s plan at the hand-out
 *Then* the lead starts Scout with the Agent tool, subagent_type researcher
+
+## Under (E) Share Queue Among Robots (Gizmo, review)
+
+### (S) Agent --> Review Robot Card Before Done
+
+Card fbb900f1cc2d. When a robot's sub-agent ends a turn with the card it was handed done, the queue mod asks the lead, once for that card, to start a short-lived reviewer sub-agent that reads only that card's commits (`git log --grep <card id>`) and answers a few lines of summary with any problem it found. The lead puts the summary on the card as a `[human review] Review: ...` step with item.add_step, which opens the card again until the person ticks it in the band, so no robot card counts as done before the person has seen its review. A problem the reviewer found becomes a fix card on the same robot, so the robot that wrote the work fixes it. The reviewer is no robot: it ends after its one answer and holds no card.
+
+#### Scenario: Review passes
+
+*Given* Sparky's sub-agent was handed Write the scenarios (a)
+*When* Sparky's sub-agent ends a turn with card [a] done
+*Then* the lead is asked to start a reviewer on only card [a]'s commits
+*And* to put its summary on card [a] as a [human review] step for the person
+
+#### Scenario: Review finds a problem
+
+*Given* the reviewer of card [a] found a scenario with no outcome
+*When* the lead reads its summary
+*Then* card [a] gets the [human review] step with the summary
+*And* a card to fix the scenario is queued on Sparky
+
+#### Scenario: A card is reviewed once
+
+*Given* the lead was asked to review card [a]
+*When* Sparky's sub-agent ends another turn with card [a] still done
+*Then* the lead is not asked again

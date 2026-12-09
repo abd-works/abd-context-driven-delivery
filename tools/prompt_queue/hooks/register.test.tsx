@@ -3450,7 +3450,8 @@ test('a robot whose card was marked done before the check is not checked on', as
   waits[0]?.pass()
   await unawaitedWorkSettled()
 
-  expect(asked).toEqual([])
+  // The card done is asked to be reviewed, which is not a check on the robot.
+  expect(asked.filter(text => !text.includes('Reviewer: card b'))).toEqual([])
 })
 
 test("checking on a stopped robot offers to mark its card waiting on the person or on another chat", async ($, on) => {
@@ -4025,4 +4026,41 @@ test("the lead's task list is still copied onto the lead's own card", async ($, 
   await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
 
   expect(seeded.prompts[3]!.steps!.map(step => step.text)).toEqual(['Read the epic', 'Write the stories'])
+})
+
+// Card fbb900f1cc2d (2026-12-09): each robot card is reviewed before it counts as done.
+const CARD_A_DONE = ROBOT_CARDS.map(card => (card.id === 'a' ? { ...card, is_done: true } : card)) as Prompt[]
+
+test("a robot's sub-agent ending a turn with its card done asks the lead to start a reviewer on only that card's commits", async ($, on) => {
+  const { asked } = await robotStopped($, on, CARD_A_DONE)
+
+  const review = asked.find(text => text.includes('Reviewer: card a')) ?? ''
+  expect([review.includes('git log --grep a'), review.includes('only')]).toEqual([true, true])
+})
+
+test("the review's summary goes on the card as a [human review] step the person ticks", async ($, on) => {
+  const { asked } = await robotStopped($, on, CARD_A_DONE)
+
+  expect(asked.join('\n')).toContain('"[human review] Review: ')
+})
+
+test('a problem the reviewer found is queued as a card on the same robot', async ($, on) => {
+  const { asked } = await robotStopped($, on, CARD_A_DONE)
+
+  expect(asked.find(text => text.includes('Reviewer: card a')) ?? '').toContain('bot.new with the robot Sparky')
+})
+
+test("a robot's card not done asks for no review", async ($, on) => {
+  const { asked } = await robotStopped($, on)
+
+  expect(asked.filter(text => text.includes('Reviewer:'))).toEqual([])
+})
+
+test('a card is reviewed once, however many turns its robot ends after it is done', async ($, on) => {
+  const { asked } = await robotStopped($, on, CARD_A_DONE)
+  await $.turn.start({ text: 'Carry on', turnId: 'r2', agentId: 's1' } as never)
+  await $.turn.complete({ ...FINISHED_TURN, agentId: 's1' } as never)
+  await unawaitedWorkSettled()
+
+  expect(asked.filter(text => text.includes('Reviewer: card a')).length).toEqual(1)
 })

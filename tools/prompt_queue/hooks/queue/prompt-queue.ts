@@ -45,6 +45,8 @@ const sentCards = atom({ plugin: 'prompt-queue', key: 'sentCards' } as const, {}
 const askedToAssign = atom({ plugin: 'prompt-queue', key: 'askedToAssign' } as const, '')
 /** Each robot's sub-agent id, from this chat's Agent call that started it, so its next card is sent to that sub-agent. */
 const robotAgents = atom({ plugin: 'prompt-queue', key: 'robotAgents' } as const, {} as Record<string, string>)
+/** The robot cards this chat was asked to have reviewed, so each is reviewed once. */
+const reviewAsked = atom({ plugin: 'prompt-queue', key: 'reviewAsked' } as const, [] as string[])
 /** The robots the person stopped, their sub-agent's turn interrupted or this chat's TaskStop naming it: no longer meant
  * to work, so neither the restart check nor the stop check reports them, and their cards stay theirs. Starting or
  * messaging the robot again makes it meant to work once more. */
@@ -680,6 +682,25 @@ export async function finishAgentTurn($: EngineInterface, agentId: string, isAbo
   }
   await scheduleRobotCheck($, agentId, ROBOT_FIRST_CHECK_MS)
   await recordRobotRun($, agentId).catch(thrown => showCallFailure($, thrown))
+  await askForReview($, agentId).catch(thrown => showCallFailure($, thrown))
+}
+
+/** A robot's sub-agent ended a turn with the card it was handed done: before the card counts as done, this chat is
+ * asked, once for that card, to have a short-lived reviewer read only that card's commits and to put its summary on
+ * the card as a [human review] step, which opens the card again until the person ticks it. */
+async function askForReview($: EngineInterface, agentId: string): Promise<void> {
+  const robot = Object.entries(await read($, robotAgents)).find(([, agent]) => agent === agentId)?.[0]
+  const card = robot ? (await read($, sentCards))[robot] : undefined
+  if (!robot || !card || (await read($, reviewAsked)).includes(card)) {
+    return
+  }
+  await refreshQueue($)
+  if (!(await heldQueue($)).prompts.find(prompt => prompt.id === card)?.is_done) {
+    return
+  }
+  await update($, reviewAsked, asked => [...asked, card])
+  const text = (await queueInstructions($)).of("Review a robot's card", { robot, card, chat: await $.session.id() })
+  await $.prompt.submit({ text, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, `Asking for a review of ${robot}'s card [${card}]`))
 }
 
 /** The robot whose sub-agent was stopped on purpose, its turn interrupted, is no longer meant to work. */
