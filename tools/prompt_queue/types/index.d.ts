@@ -12,8 +12,9 @@ export type QueuedPrompt = { id: string; text: string; steps?: PromptStep[]; att
 export type StepState = 'pending' | 'in_progress' | 'done'
 
 /** The CDD tool a step's text names, as StepTool in tools/prompt_queue/step_tool.py reads it: its action, its fidelity's
- * slug, its format, the stage that fidelity is in, and its practice's short name and colour. */
-export type StepTool = { action: string; fidelity: string; format: string; stage: string; practice: string; colour: string }
+ * slug, its format, the stage that fidelity is in, its practice's short name and colour, and the whole tool in words,
+ * such as Clean Engineering · specification · clean-engineering-model · generate · markdown. */
+export type StepTool = { action: string; fidelity: string; format: string; stage: string; practice: string; colour: string; words: string }
 
 /** One thing the agent planned for a queued prompt: its text and where it stands; tool: the CDD tool its text names,
  * which the cdd server adds and the queue's file never keeps. */

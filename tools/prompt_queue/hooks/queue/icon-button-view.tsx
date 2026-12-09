@@ -45,12 +45,16 @@ export function TipView(elements: ElementTable, key: string, words: string, deta
   )
 }
 
+/** The edge of its control a tip lines up with: the left for a control at a line's start, the right for one at its end,
+ * so a long tip stays over the band rather than running off its edge. */
+export type TipEdge = 'left' | 'right'
+
 /** A tip as the board draws one: its name in white, then what it does in grey, on a dark raised label just above. */
-export function TipLabelView(elements: ElementTable, words: string, detail = '') {
+export function TipLabelView(elements: ElementTable, words: string, detail = '', edge: TipEdge = 'left') {
   const { Box, Text } = elements
 
   return (
-    <Box position="absolute" bottom={1} left={0} paddingX={1} backgroundColor={LOOK.raised} display="none" hover={{ display: 'flex' }}>
+    <Box position="absolute" bottom={1} left={edge === 'left' ? 0 : undefined} right={edge === 'right' ? 0 : undefined} paddingX={1} backgroundColor={LOOK.raised} display="none" hover={{ display: 'flex' }}>
       <Text color={LOOK.text}>{detail ? `${words} ` : words}</Text>
       {detail ? <Text color={LOOK.muted}>{detail}</Text> : null}
     </Box>

@@ -11,11 +11,20 @@ with describe(StepTool):
 
     with it("reads the action, fidelity and format a step names, with the fidelity's stage and its practice's short name and colour"):
         tool = StepTool.named_in("Scenarios: generate stories-scenarios in markdown (validate runs with it)")
-        expect(tool.data).to(equal({"action": "generate", "fidelity": "stories-scenarios", "format": "markdown", "stage": "specification", "practice": "Stories", "colour": "#6BCB77"}))
+        expect(tool.data).to(equal({"action": "generate", "fidelity": "stories-scenarios", "format": "markdown", "stage": "specification", "practice": "Stories", "colour": "#6BCB77",
+                 "words": "Stories · specification · stories-scenarios · generate · markdown"}))
 
     with it("reads a practice whose slug has several words"):
         tool = StepTool.named_in("Model: generate clean-engineering-model in markdown")
         expect((tool.practice, tool.stage)).to(equal(("CE", "specification")))
+
+    with it("reads the tool in words: its practice's name, stage, fidelity, action and format"):
+        tool = StepTool.named_in("Fix: generate clean-engineering-model in markdown")
+        expect(tool.words).to(equal("Clean Engineering · specification · clean-engineering-model · generate · markdown"))
+
+    with it("writes a practice's short words in capitals"):
+        tool = StepTool.named_in("Map: generate ddd-bounded-context in drawio")
+        expect(tool.words).to(equal("DDD · discovery · ddd-bounded-context · generate · drawio"))
 
     with it("names no tool for a step that names none"):
         expect(StepTool.named_in("Run the unit specs and push")).to(be_none)
@@ -35,7 +44,8 @@ with describe(StepTool):
             ]})
             expect(item.listed_steps).to(equal([
                 {"text": "Scenarios: generate stories-scenarios in markdown", "state": "pending",
-                 "tool": {"action": "generate", "fidelity": "stories-scenarios", "format": "markdown", "stage": "specification", "practice": "Stories", "colour": "#6BCB77"}},
+                 "tool": {"action": "generate", "fidelity": "stories-scenarios", "format": "markdown", "stage": "specification", "practice": "Stories", "colour": "#6BCB77",
+                 "words": "Stories · specification · stories-scenarios · generate · markdown"}},
                 {"text": "Run the unit specs and push", "state": "pending"},
             ]))
 

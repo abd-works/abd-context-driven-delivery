@@ -29,18 +29,27 @@ class _HeldPractices:
 
 _HELD_PRACTICES = _HeldPractices()
 
+# A word of a practice's slug this short is its initials, such as `ddd` or `ux`, read in capitals.
+_INITIALS_LONGEST = 3
+
+
+def _name_in_words(practice_slug: str) -> str:
+    """A practice's name in words from its slug, such as Clean Engineering for `clean-engineering` and DDD for `ddd`."""
+    return " ".join(word.upper() if len(word) <= _INITIALS_LONGEST else word.capitalize() for word in practice_slug.split("-"))
+
 
 class StepTool:
     """*StepTool* is the CDD tool a step's text names: its action, its fidelity's slug and its format, with the stage
     that fidelity is in and its practice's short name and colour, which the queue band draws as the chat bar's marks."""
 
-    def __init__(self, action: str, fidelity: str, format: str, stage: str, practice: str, colour: str) -> None:
+    def __init__(self, action: str, fidelity: str, format: str, stage: str, practice: str, colour: str, practice_name: str) -> None:
         self.action = action
         self.fidelity = fidelity
         self.format = format
         self.stage = stage
         self.practice = practice
         self.colour = colour
+        self.practice_name = practice_name
 
     @classmethod
     def named_in(cls, text: str) -> StepTool | None:
@@ -64,10 +73,16 @@ class StepTool:
         practice = practices.practice_answering(slug)
         if not isinstance(fidelity, FidelityGuidance) or practice is None:
             return None
-        return cls(action, slug, format, fidelity.stage, practice.short_name, practice.colour)
+        return cls(action, slug, format, fidelity.stage, practice.short_name, practice.colour, _name_in_words(practice.slug))
+
+    @property
+    def words(self) -> str:
+        """The tool in words, as the band's tip over its marks reads it: its practice's name, its stage, its fidelity,
+        its action and its format, such as Clean Engineering · specification · clean-engineering-model · generate · markdown."""
+        return " · ".join((self.practice_name, self.stage, self.fidelity, self.action, self.format))
 
     @property
     def data(self) -> dict:
         """What the band reads of it, beside its step's text and state."""
         return {"action": self.action, "fidelity": self.fidelity, "format": self.format, "stage": self.stage,
-                "practice": self.practice, "colour": self.colour}
+                "practice": self.practice, "colour": self.colour, "words": self.words}

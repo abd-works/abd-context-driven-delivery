@@ -1,6 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { StepTool } from '../../types'
+import { TipLabelView } from './icon-button-view'
 
 type ElementTable = ReturnType<EngineInterface['ui']['resolve']>
 
@@ -11,22 +12,23 @@ const STAGE_ICONS: Record<string, string> = { discovery: '⌕', specification: '
 const ACTION_ICONS: Record<string, string> = { generate: '▶', validate: '✓', iterate: '↻', sketch: '✎', render: '↗', document: '▯', partition: '⊞' }
 const FORMAT_GLYPHS: Record<string, string> = { markdown: 'M↓', drawio: '◇', diagram: '◇', code: '</>', python: '</>', typescript: '</>', canvas: '▦' }
 const NO_MARK = '•'
-// The practice chip's words, dark on the practice's colour, as a board ticket's practice chip reads.
-const CHIP_INK = '#111113'
 
-/** A task's CDD tool beside its text: its stage icon, its practice as a chip in the practice's colour, and its action
- * and format marks; nothing for a task naming no tool. */
+/** A task's CDD tool beside its text: its stage icon, its practice's short name in the practice's colour, and its action
+ * and format marks, all on the task's first line, with the tool in words on a tip while the pointer is over them;
+ * nothing for a task naming no tool. The practice is coloured words with no box behind them, since a box stretched to a
+ * wrapped task's height. */
 export function StepToolView(elements: ElementTable, key: string, tool: StepTool | undefined, isDim: boolean) {
   if (!tool) return null
   const { Box, Text } = elements
   return (
-    <Box key={key} flexDirection="row" gap={1} flexShrink={0}>
-      <Text dimColor={isDim}>{STAGE_ICONS[tool.stage] ?? NO_MARK}</Text>
-      <Box backgroundColor={tool.colour} paddingX={1}>
-        <Text color={CHIP_INK}>{tool.practice}</Text>
+    <Box key={key} position="relative" flexShrink={0} alignSelf="flex-start">
+      <Box key={`${key}-marks`} flexDirection="row" gap={1}>
+        <Text dimColor={isDim}>{STAGE_ICONS[tool.stage] ?? NO_MARK}</Text>
+        <Text bold color={tool.colour} dimColor={isDim}>{tool.practice}</Text>
+        <Text dimColor={isDim}>{ACTION_ICONS[tool.action] ?? NO_MARK}</Text>
+        <Text dimColor={isDim}>{FORMAT_GLYPHS[tool.format] ?? NO_MARK}</Text>
       </Box>
-      <Text dimColor={isDim}>{ACTION_ICONS[tool.action] ?? NO_MARK}</Text>
-      <Text dimColor={isDim}>{FORMAT_GLYPHS[tool.format] ?? NO_MARK}</Text>
+      {TipLabelView(elements, tool.words, '', 'right')}
     </Box>
   )
 }
