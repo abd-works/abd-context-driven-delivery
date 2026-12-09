@@ -159,23 +159,38 @@ class DomainClass(DomainNode, OoadClass):
     # adapter: a class's own, its description, and a new member.
     rendered_edits = (*OoadClass.rendered_edits, "edit_description", "new_member")
 
-    @mcp
-    @agent_tool
-    @persisted
-    def edit_description(self, description: str) -> "DomainClass":
-        """Write description as what the building block is, under its card's heading: its card rendered again by the
-        markdown format's adapter, and answer it (``PersistentNode.rendered``). Code writes no description of a
-        building block, so a code file keeps its lines."""
+    def described(self, description: str) -> "DomainClass":
+        """Write description as what the building block is, under its card's heading, for the base class's
+        ``edit_description`` tool: its card rendered again by the markdown format's adapter, and answer it
+        (``PersistentNode.rendered``). Code writes no description of a building block, so a code file keeps its lines."""
         return self.rendered("edit_description", description=description)
+
+    def member_of(self, declaration: str) -> "Property | Operation":
+        """The member declaration writes as a member line of its card, for the base class's ``new_member`` tool: the
+        card notation of a Clean Engineering class, which a DDD card writes its members in (``member_declared``)."""
+        from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
+
+        return member_declared(declaration)
 
     @mcp
     @agent_tool
     @persisted
     def new_member(self, declaration: str) -> "DomainClass":
         """Add the property or operation declaration writes, such as `quantity: int` or `total(): Money`, to the
-        building block: its card rendered again with the member by the markdown format's adapter, where the card's
-        notation writes a member, and answer it (``PersistentNode.rendered``)."""
+        building block: its card rendered again with the member (``member_of``) by the markdown format's adapter, and
+        the graph reads the block again from the card, its member at its path under the block (``PersistentNode.rendered``).
+        Kept off the base class's tool while it puts a property at its name alone, the path a Clean Engineering read
+        gives it, not the one a DDD read gives it under its class."""
         return self.rendered("new_member", declaration=declaration)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: "DomainClass") -> "DomainClass":
+        """Move this building block's card to just before other's, a block of the same aggregate, and answer it
+        (``PersistentNode.moved_before``). Kept while a tool loads other by the class its annotation names, which for the
+        base class's tool is a Clean Engineering class the DDD graph holds none of."""
+        return self.moved_before(other)
 
     @mcp
     @agent_tool
@@ -195,14 +210,6 @@ class DomainClass(DomainNode, OoadClass):
         node = self._graph_node
         parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
         return self.put_after(CardSection(card).lines(), "/".join(each for each in (parent.path if parent is not None else "", Name(name).kebab) if each))
-
-    @mcp
-    @agent_tool
-    @persisted
-    def move_before(self, other: "DomainClass") -> "DomainClass":
-        """Move this building block's card to just before other's, a block of the same aggregate, and answer it
-        (``PersistentNode.moved_before``)."""
-        return self.moved_before(other)
 
     def renamed_on_own_lines(self, lines: "NodeLines", name: str) -> None:
         """Write name as the building block's name on lines, its own lines in one of its files: its card, read and
@@ -246,32 +253,27 @@ class DomainClass(DomainNode, OoadClass):
             referring.span_taken(MovedInGraph(owner.practice.reading.in_graph, owner.source.file), "reference_renamed", arguments)
 
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
-        """Make operation's edit on read, this block as a format's adapter read it from its card or its declaration:
-        renamed, described, or given a new member on its card; code writes no description and takes no member a
-        card declares, so its declaration is left as it was; every other edit as any class makes it. An edit the block
-        cannot take is refused before any line is written (``_refused``)."""
+        """Make operation's edit on read, this block as a format's adapter read it from its card or its declaration: what
+        it is written under its card's heading, or a member typed by a class renamed (``reference_renamed``); code
+        writes no description and takes no member a card declares, so its declaration is left as it was; every other
+        edit, its rename and a new member among them, as any class makes it. An edit the block cannot take is refused
+        before any line is written (``_refused``)."""
         self._refused(operation)
-        if operation == "rename":
-            read.name = arguments["name"]
-        elif operation == "reference_renamed":
-            for member in [*read.properties, *read.operations]:
-                if member.name in arguments["members"]:
-                    _retyped(member, arguments["old"], arguments["name"])
+        if operation == "reference_renamed":
+            read.reference_renamed(arguments["members"], arguments["old"], arguments["name"])
+        elif operation == "edit_description" and isinstance(read, DomainClass):
+            read.intent = arguments["description"].strip()
         elif operation in ("edit_description", "new_member") and not isinstance(read, DomainClass):
             return
-        elif operation == "edit_description":
-            read.intent = arguments["description"].strip()
-        elif operation == "new_member":
-            from cdd_guidance.practices.clean_engineering.model.markdown.class_card import ClassCard
-            from cdd_guidance.practices.ddd.model.markdown.class_cards import CardSection
-
-            _at, _lines, member = ClassCard(CardSection(read).lines()).member_put(arguments["declaration"])
-            if isinstance(member, Property):
-                read.properties = [*read.properties, member]
-            else:
-                read.operations = [*read.operations, member]
         else:
             super().span_edited(read, operation, arguments)
+
+    def reference_renamed(self, members: list[str], old: str, name: str) -> None:
+        """Type each of its members named in members by name where its type named the class old, as its card writes it
+        once that class is renamed (``_retyped``)."""
+        for member in [*self.properties, *self.operations]:
+            if member.name in members:
+                _retyped(member, old, name)
 
     def span_taken(self, moved: "MovedInGraph", operation: str, arguments: dict) -> None:
         """Have the knowledge graph take the edit as a read of the block's files gives it. A block read from its card,
