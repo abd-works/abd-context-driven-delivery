@@ -172,3 +172,15 @@ with description("a story an outline story map lists on the line after another's
         with it("should move only its heading, leaving the blank line above it where it was"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_LISTED_STORIES.replace(
                 "## (S) Customer --> View Book\n## (S) Shop Clerk --> Add Book\n\n", "## (S) Shop Clerk --> Add Book\n## (S) Customer --> View Book\n\n")))
+
+    with context("given a story added after it, the last of its epic"):
+        with before.each:
+            from cdd_guidance.practices.stories.model.story_map import Story
+            added = Story("Compare Books")
+            added.actors = ["Customer"]
+            lines = OutlineNodeLines(self.nodes["Add Book"], self.graph.file_texts)
+            lines.heading_put_after(added, lines.level, True)
+
+        with it("should list the new story's heading on the line after its own, the blank line before the next epic kept below them"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_LISTED_STORIES.replace(
+                "## (S) Shop Clerk --> Add Book\n", "## (S) Shop Clerk --> Add Book\n## (S) Customer --> Compare Books\n")))

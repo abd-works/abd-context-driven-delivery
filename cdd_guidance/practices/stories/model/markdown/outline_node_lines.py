@@ -88,6 +88,11 @@ class OutlineNodeLines(NodeLines):
         end = self._span_with_under[1] if under else self._span[1]
         mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *part.actors[:1], "-->"])
         heading = f"{'#' * min(level, _MARKED_LEVELS)} {mark} {part.name}"
+        start = self._node.source.start_line
+        if under and start > 1 and lines[start - 2].strip() and not _without_blank_end(lines[start:end]):
+            # Its heading alone, listed on the line after the node above it: the new heading joins that list.
+            self._replace(start + 1, start, [heading])
+            return
         put = [heading, ""] if end and not lines[end - 1].strip() else ["", heading]
         self._replace(end + 1, end, put)
 
