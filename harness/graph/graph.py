@@ -1794,6 +1794,9 @@ class Graph(GraphExplorer):
         # Whether an edit made now puts off building its tool's answer, as each edit of a batch but the last does
         # (NodeBatch), since its answer is not sent and a node tool answers its whole model.
         self.answers_put_off = False
+        # Whether the graph is replaying its Change Log as it loads (``replayed_from_log``), inside whichever call loaded
+        # it: a file changed by hand is then told and its change waits for graph.synch, never read again in that call.
+        self.replaying_log = False
         # Who is told a write a format of the graph failed: the server's log, until a session's graph tells its chat.
         self.failures_told: WriteFailuresTold = WriteFailuresLogged()
         # The change log of every edit made on the graph's persistent nodes, made once the first edit asks for it.
@@ -1878,21 +1881,29 @@ class Graph(GraphExplorer):
     def replayed_from_log(self) -> FormatsSynched:
         """Replay each change the Change Log keeps after the position an active format has written, in the order made,
         as a graph loads: the graph holds every change the files hold, which it read as they are, so each change is
-        made on its node and written in each format that has not written it (``synch``), and none twice."""
+        made on its node and written in each format that has not written it (``synch``), and none twice. A file changed
+        by hand since the graph read it is not read again here: the hand edit is told and its change waits for
+        graph.synch, since the replay runs inside whichever call first loads the graph, and reading a story map's drawing
+        again reads every story in a worker, minutes on a large project, that call never answering meanwhile."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall
 
         log = self.changes
         if not any(log.waiting_for(each) for each in self.active_fidelity_formats):
             return FormatsSynched(0, log.last_position)
-        # Each change is replayed in the project the graph was read from, whose open session keeps it.
-        return self.synch(ToolCall({}, self.scope.folder))
+        self.replaying_log = True
+        try:
+            # Each change is replayed in the project the graph was read from, whose open session keeps it.
+            return self.synch(ToolCall({}, self.scope.folder))
+        finally:
+            self.replaying_log = False
 
     def _synched(self, written: FidelityFormat, call: ToolCall) -> int:
         log, format = self.changes, written.format
         behind = log.waiting_for(written)
         failed = log.failed_file_of(format)
-        if failed is not None and self.manifest is not None and self.manifest.file_key.changed_since_read(failed):
+        # A replay as the graph loads reads no file again: the call that loaded it would wait on the read.
+        if failed is not None and not self.replaying_log and self.manifest is not None and self.manifest.file_key.changed_since_read(failed):
             try:
                 self.reads.refresh([str(failed)], apart=False, checks=False)
             except (UnreadableDrawio, UnreadableBoard) as unreadable:

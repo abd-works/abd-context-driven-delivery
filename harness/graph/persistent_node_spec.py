@@ -89,6 +89,8 @@ class _GraphKept:
         self.active_formats = ["markdown", "drawio"]
         self.failures_told = _Told()
         self.reads = _Reads()
+        # Whether the graph replays its log as it loads, as Graph.replayed_from_log marks it.
+        self.replaying_log = False
         # The node the graph holds now, which a write made after an edit's answer finds its change's node by.
         self.held: object | None = None
 
@@ -334,6 +336,22 @@ with shared_context("a persistent node of a practice"):
 
         with it("should keep its own format written up to the change"):
             expect(self.graph.changes.behind(MARKDOWN)).to(equal(0))
+
+    with context("that is replayed from the log, as its graph loads inside a chat's call, into a file changed by hand"):
+        with before.each:
+            self.outcome["written"] = FileChangedOutside
+            self.graph.replaying_log = True
+            self.graph.reads.on_refresh = lambda: self.outcome.__setitem__("written", True)
+            self.replaying = _failure(lambda: _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True))
+
+        with it("should read nothing again, so the call that loaded the graph does not wait on a build"):
+            expect(self.graph.reads.refreshed).to(equal([]))
+
+        with it("should tell the hand edit"):
+            expect([type(each).__name__ for each in self.graph.failures_told.told]).to(equal(["HandEdit"]))
+
+        with it("should keep the change waiting in the log for a synch"):
+            expect(self.graph.changes.behind(MARKDOWN)).to(equal(1))
 
     with context("that is renamed from a chat in a file whose hand edit renamed the node"):
         with before.each:
