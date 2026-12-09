@@ -545,7 +545,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent edits the description of the class ChangeLog through its node tool, naming it by harness/graph/.context/change-log-persistence-model.md"):
             # Agent -> ooad-class.edit_description -> PersistentNode.persist(change) -> PersistentNode.described
-            #   -> HeadingNodeLines at the class's place in the card file -> ChangeLog.passed("markdown")
+            #   -> HeadingNodeLines at the class's place in the card file -> lines_written_in("python") renders its doc comment -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.edit_description", file=CLASS_MODEL, read_path="graph/change-log", description="Every edit the session made, in order.")
         with then("harness/graph/.context/change-log-persistence-model.md holds the new description under the heading of ChangeLog, every other line as it was"):
             expect(self.project.lines_changed()).to(equal([("The session's record of every edit, see [ChangeLog](#changelog).", "Every edit the session made, in order.")]))
@@ -562,7 +562,8 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent edits the description of the class ChangeLog through its node tool, naming it by harness/graph/change_log.py"):
             # Agent -> ooad-class.edit_description -> PersistentNode.persist(change) -> PersistentNode.described
-            #   -> python writes no line -> lines_written_in("markdown") -> HeadingNodeLines at the card -> ChangeLog.passed("markdown")
+            #   -> lines_written_in("python") -> PersistentNode._rendered_in -> PythonClass.span_read -> OoadClass.span_edited (its doc comment)
+            #   -> lines_written_in("markdown") -> PersistentNode._rendered_in -> MarkdownOoadClass.span_render -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.edit_description", file=CLASS_CODE, read_path="graph/change-log", description="Every edit the session made, in order.")
         with then("harness/graph/.context/change-log-persistence-model.md holds the new description under the heading of ChangeLog, every other line as it was"):
             expect(self.project.lines_changed()).to(equal([("The session's record of every edit, see [ChangeLog](#changelog).", "Every edit the session made, in order.")]))

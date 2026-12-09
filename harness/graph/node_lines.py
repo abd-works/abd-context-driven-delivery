@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from harness.graph.file_texts import FileTexts
-from harness.graph.named_lines import in_shapes_renamed
 from harness.graph.rendered_over import RenderedOver
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.markdown import MarkdownText
@@ -49,17 +48,6 @@ class NodeLines:
             return False
         self._first_written_over(heading[:at] + new + heading[at + len(old):])
         return True
-
-    def declaration_renamed(self, shapes: tuple[str, ...], old: str, new: str) -> bool:
-        """Write new in place of old in the first of its lines that writes old in one of shapes, such as a code file's
-        `class ChangeLog` under the decorators above it; whether one did, and so was written."""
-        start, _ = self._span
-        for at, line in enumerate(self.text):
-            renamed = in_shapes_renamed(line, shapes, old, new)
-            if renamed != line:
-                self._replace(start + at, start + at, [renamed])
-                return True
-        return False
 
     def _first_written_over(self, line: str) -> None:
         start, _ = self._span
@@ -122,6 +110,11 @@ class NodeLines:
         rest = lines[:start - 1] + lines[end:]
         place = target - 1 if target < start else target - 1 - len(block)
         self._write(rest[:place] + block + rest[place:], _block_moved(start, end, target))
+
+    @property
+    def place(self) -> Location | None:
+        """Where the lines are in a file other than the one the node was read from; none for the lines it is read from."""
+        return self._place
 
     @property
     def _file(self) -> str:

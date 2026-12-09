@@ -1,0 +1,99 @@
+"""A class's declaration rendered again by its language's adapter for one edit of its class, as a node edit writes it
+over the declaration's own lines: the declaration read into the one class it declares, the edit made on that class, and
+the declaration rendered before and after it; and the lines a declaration spans in its file (card f2d570bfcb78)."""
+
+import tempfile
+from difflib import SequenceMatcher
+from pathlib import Path
+from types import SimpleNamespace
+
+from expects import contain, equal, expect
+from mamba import description, it
+
+from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from harness.graph.file_texts import FileTexts
+
+PYTHON = [
+    "@dataclass",
+    "class ChangeLog(Journal):",
+    '    """The session\'s record of every edit."""',
+    "",
+    "    def append(self, change: NodeChange) -> NodeChange:",
+    "        return change",
+]
+TYPESCRIPT = [
+    "/**",
+    " * The session's record of every edit.",
+    " */",
+    "export class ChangeLog extends Journal {",
+    "  append(change: NodeChange): NodeChange {",
+    "    return change;",
+    "  }",
+    "}",
+]
+
+
+def _edited(language: str, lines: list[str], operation: str, **arguments: str) -> tuple[list[str], list[str]]:
+    """The declaration as its language's adapter renders it before operation's edit of its class and after it."""
+    adapter = CleanEngineering().formats.adapter_class(language)
+    kind = adapter().class_type
+    read = kind("ChangeLog", 1).span_read(lines, adapter)
+    before = read.declared_in.render_class(read, [], read.declared_in)
+    kind("ChangeLog", 1).span_edited(read, operation, arguments)
+    return before, read.declared_in.render_class(read, [], read.declared_in)
+
+
+def _changed(before: list[str], after: list[str]) -> list[str]:
+    """The lines after writes in place of before's, or puts in among them, each without its indent."""
+    opcodes = SequenceMatcher(None, before, after, autojunk=False).get_opcodes()
+    return [line.strip() for tag, _start, _end, start, end in opcodes if tag != "equal" for line in after[start:end]]
+
+
+def _spanned(language: str, lines: list[str], line: int) -> list[str]:
+    """The lines the declaration of the class read at line spans in a file that holds lines under one blank line."""
+    root = Path(tempfile.mkdtemp())
+    (root / "change_log.code").write_text("\n".join(["", *lines]) + "\n", encoding="utf-8")
+    node = SimpleNamespace(source=SimpleNamespace(file="change_log.code", start_line=line + 1, end_line=len(lines) + 1), practice=SimpleNamespace(reading=SimpleNamespace(in_graph=SimpleNamespace(source_root=str(root)))))
+    kind = CleanEngineering().formats.adapter_class(language)().class_type
+    return kind("ChangeLog", 1).standing_on(node).span_lines(FileTexts(), None).text
+
+
+with description("a class's declaration rendered again for one edit of its class"):
+    with description("in Python"):
+        with description("that renames the class"):
+            with it("should write the new name on the declaration's line, its bases kept"):
+                expect(_changed(*_edited("python", PYTHON, "rename", name="ChangeJournal"))).to(equal(["class ChangeJournal(Journal):"]))
+
+        with description("that describes the class anew"):
+            with it("should write the description as the class's doc comment"):
+                expect(_changed(*_edited("python", PYTHON, "edit_description", description="Every edit the session made."))).to(equal(['"""Every edit the session made."""']))
+
+        with description("that adds a property"):
+            with it("should declare the property in the class"):
+                expect(_changed(*_edited("python", PYTHON, "new_member", declaration="position: int"))).to(contain("position: int"))
+
+        with description("that adds an operation"):
+            with it("should declare the operation with a body still to write"):
+                expect(_changed(*_edited("python", PYTHON, "new_member", declaration="undo(change: NodeChange): bool"))).to(equal(["", "def undo(self, change: NodeChange) -> bool:", "raise NotImplementedError"]))
+
+    with description("in TypeScript"):
+        with description("that renames the class"):
+            with it("should write the new name on the declaration's line, its export and base kept"):
+                expect(_changed(*_edited("typescript", TYPESCRIPT, "rename", name="ChangeJournal"))).to(equal(["export class ChangeJournal extends Journal {"]))
+
+        with description("that describes the class anew"):
+            with it("should write the description in the doc comment above the class"):
+                expect(_changed(*_edited("typescript", TYPESCRIPT, "edit_description", description="Every edit the session made."))).to(equal(["* Every edit the session made."]))
+
+        with description("that adds an operation"):
+            with it("should declare the operation with a body still to write"):
+                expect(_changed(*_edited("typescript", TYPESCRIPT, "new_member", declaration="undo(change: NodeChange): bool"))).to(equal(["", "undo(change: NodeChange): boolean {", 'throw new Error("not implemented");', "}"]))
+
+with description("the lines a class's declaration spans in its file"):
+    with description("in TypeScript, with a doc comment above the class"):
+        with it("should begin with the doc comment"):
+            expect(_spanned("typescript", TYPESCRIPT, 4)).to(equal(TYPESCRIPT))
+
+    with description("in Python, under a decorator"):
+        with it("should begin with the decorator"):
+            expect(_spanned("python", PYTHON, 2)).to(equal(PYTHON))

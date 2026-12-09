@@ -18,8 +18,9 @@ from cdd_guidance.practices.source_code import CodeBody, CodeLanguage
 from cdd_guidance.practices.source_code import BracketStructure
 from cdd_guidance.practices.source_code import split_top_level
 
+# A class's head, `export default abstract class Name`, with the export it is written under, if any.
 _CLASS_RE = re.compile(
-    r"(?:export\s+)?(?:abstract\s+)?class\s+(\w+)",
+    r"(?P<exported>export\s+(?:default\s+)?)?(?:abstract\s+)?class\s+(?P<name>\w+)",
 )
 # A member declared with no body, ending its signature with `;`: an interface's method (`draw(scale: number): void;`)
 # or an abstract one (`abstract area(width: number): number;`).
@@ -173,7 +174,8 @@ class CFamilyParse:
     def _read_class(self, match: re.Match, class_order: int) -> OoadClass:
         """The class declared at match, whose body this parse holds, with its head, heritage, and members."""
         head = ClassHead.above(self._text[: match.start()])
-        oclass = self.class_type(name=match.group(1), sequential_order=class_order)
+        oclass = self.class_type(name=match.group("name"), sequential_order=class_order)
+        oclass.exported = " ".join((match.group("exported") or "").split())
         oclass.line = self._line_at(match.start())
         head.documented.describe(oclass)
         oclass.stereotypes = head.stereotypes

@@ -76,7 +76,7 @@ class JavaScriptClass(CodeClass):
         extended, implemented = self._heritage(bases)
         extends = f" extends {extended}" if extended else ""
         noted = [f"// implements {', '.join(implemented)}"] if implemented else []
-        return noted + [f"class {self.name}{extends} {{"]
+        return noted + [f"{self._export()}class {self.name}{extends} {{"]
 
     def constructor_lines(self, constructor: Optional[Operation], body: List[str]) -> List[str]:
         parameters = ", ".join(self.language.identifier(name) for name, _hint in self.constructor_parameters(constructor))

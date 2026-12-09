@@ -525,8 +525,8 @@ class PersistentNode(ModelNode):
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change in this node's own lines in format, a format other than its own file's; whether it could. A
         drawing draws the model again from the graph, a rename keeping the person's place for each cell of the node
-        (``_drawn_renamed``); a code file writes its name in the
-        shapes its kind declares (*NamedLines*). Code keeps no order of a model's headings, so a move has nothing to
+        (``_drawn_renamed``); a code file writes its name in the shapes its kind declares (*NamedLines*), or at its
+        place there as that format's node class renders it. Code keeps no order of a model's headings, so a move has nothing to
         write there, nor does a description, which no code writes, nor a removal of a node no code writes, nor an addition, a
         node no code declares yet. An edit its kind renders (``rendered_edits``) is rendered in every format but a
         drawing, whatever it is. Every other edit is written only once a format's node class says how."""
@@ -551,16 +551,19 @@ class PersistentNode(ModelNode):
         return self._place_renamed(format, change)
 
     def _code_renamed(self, format: str, change: NodeChange) -> bool:
-        """Write the rename in format, a code format: the node's own lines in the code files that write it, in the shapes
-        its kind declares, and every line other code names it on. A node no code writes yet has nothing to write, and
-        passes. A kind that declares no shapes is written at its place in format by that format's own node class, such
-        as a spec's top describe (``_place_renamed``)."""
-        if not self.code_shapes:
-            return self._place_renamed(format, change)
+        """Write the rename in format, a code format: the node's own lines in the code files that write it, and every
+        line other code names it on (``references_renamed``). A kind whose name other nodes' code writes in shapes it
+        declares, such as an aggregate in its classes' module lines, is renamed in those shapes; a kind code declares
+        itself, such as a class or a spec's top describe, is written at its place in format by that format's own node
+        class, which renders it (``_place_renamed``). A node no code writes yet has nothing to write, and passes."""
         old, new = self.code_name_of(change.node_name), self.code_name_of(self.name)
-        NamedLines(self.persisted_on.file_texts).renamed(self.code_files_in(format), self.code_shapes, old, new)
+        written = True
+        if self.code_shapes:
+            NamedLines(self.persisted_on.file_texts).renamed(self.code_files_in(format), self.code_shapes, old, new)
+        elif format in self._graph_node.places:
+            written = self._place_renamed(format, change)
         self.references_renamed(format, old, new)
-        return True
+        return written
 
     def _place_renamed(self, format: str, change: NodeChange) -> bool:
         """Write the rename at the node's place in format, a format it is written in besides its own file's, such as the

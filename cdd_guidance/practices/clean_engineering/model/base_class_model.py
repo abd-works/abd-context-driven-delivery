@@ -118,8 +118,6 @@ def companion_interface_name(class_name: str, known_names: Iterable[str]) -> str
 @agent_toolset
 class OoadClass(OoadNode):
     _semantic_type_name = "OoadClass"
-    # Code declares a class on the line that writes `class ChangeLog`, or a script's `interface ChangeLog`.
-    code_shapes = ("class {name}", "interface {name}")
     # A class card's paragraphs under its heading are its intent, which the graph keeps as its description.
     description_fact = "description"
 
@@ -144,7 +142,8 @@ class OoadClass(OoadNode):
     @persisted
     def edit_description(self, description: str) -> OoadClass:
         """Write description as the paragraphs under this class's heading in its markdown file, every other line as it
-        was, and answer it (``PersistentNode.described``)."""
+        was, and answer it (``PersistentNode.described``); its code is written its doc comment by rendering its
+        declaration through its language's adapter (``rendered_edits``)."""
         return self.described(description)
 
     @mcp
@@ -168,7 +167,9 @@ class OoadClass(OoadNode):
         NodeChange`, to this class's card in its markdown file: the card rendered again with the member by the
         markdown format's adapter over its own lines (``PersistentNode._span_rendered``), every other line as it was,
         and the knowledge graph taking the member as the file now reads (``PersistentNode._taken_in``); answer the
-        class. A class its tools named by a file of another format refuses it (*OwnLinesNotWritten*)."""
+        class. The code that declares the class declares the member too, its declaration rendered again by its
+        language's adapter (``rendered_edits``). A class its tools named by a file of another format refuses it
+        (*OwnLinesNotWritten*)."""
         node = self._graph_node
         member = self._written_by("markdown").member_of(declaration)
         # A property hangs under its class as one of a group, which adds nothing to its path; an operation is the class's own.
@@ -221,14 +222,17 @@ class OoadClass(OoadNode):
         (``PersistentNode.rendered``)."""
         return self.rendered("rename_member", member=member, name=name)
 
-    # The edits a class writes by rendering its card and its declaration through each format's adapter.
-    rendered_edits = ("set_stereotypes", "set_bases", "remove_member", "rename_member")
+    # The edits a class writes by rendering its card and its declaration through each format's adapter: its doc comment
+    # is its description in code, and a member added on its card is declared in its code.
+    rendered_edits = ("set_stereotypes", "set_bases", "remove_member", "rename_member", "edit_description", "new_member")
 
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
         """Make operation's edit on read, this class as a format's adapter read it from its card or its declaration:
-        its stereotypes or bases given, or one of its members taken off or renamed."""
+        its stereotypes, bases or description given, or one of its members added, taken off or renamed."""
         if operation == "set_stereotypes":
             read.stereotypes = list(arguments["stereotypes"])
+        elif operation == "edit_description":
+            read.intent = arguments["description"].strip()
         elif operation == "rename":
             for constructor in [each for each in read.operations if each.name == read.name]:
                 constructor.name = arguments["name"]

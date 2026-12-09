@@ -216,7 +216,8 @@ with story("Write Node Edit To Code"):
             pass
         with when("the Agent renames the class ChangeLog through its node tool"):
             # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> CodeClass.renamed_on_own_lines
-            #   -> NodeLines.declaration_renamed -> PersistentNode.references_renamed -> NamedLines.renamed_on
+            #   -> PersistentNode._span_rendered("python", place, "rename") -> CodeClass.span_read -> OoadClass.span_edited
+            #   -> CodeClass.span_render -> NodeLines.rendered_over -> PersistentNode.references_renamed -> NamedLines.renamed_on
             #   -> PersistentNode.write_in("markdown", change) -> MarkdownOoadClass.renamed_on_own_lines -> ChangeLog.passed
             self.project.call_from_chat("ooad-class.rename", file=CLASS_CODE, read_path="graph/change-log", name="ChangeJournal")
         with then("harness/graph/change_log.py holds the new name on the class's own lines"):

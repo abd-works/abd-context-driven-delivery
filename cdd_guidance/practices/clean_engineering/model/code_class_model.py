@@ -18,6 +18,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 )
 from cdd_guidance.practices.clean_engineering.model.c_family_parse import CFamilyParse
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import DocComment
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.source_code import BodyTranslation, CodeBody, CodeLanguage, TranslatedBody
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.source_code import SourceText
@@ -186,22 +187,39 @@ class CodeClass(OoadClass):
     )
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name in place of the class's name on the line that declares it (``code_shapes``), such as `class
-        ChangeLog` under its decorators, its bases and every other line as they were. A class whose lines declare it
-        in no such shape is not renamed (*OwnLinesNotWritten*)."""
-        if not lines.declaration_renamed(self.code_shapes, self.name, name):
+        """Write name as the class's name on its declaration: the declaration rendered again under name by its
+        language's adapter over its own lines (``PersistentNode._span_rendered``), its decorators, bases, bodies and
+        every other line as they were. A class whose lines declare no class is not renamed (*OwnLinesNotWritten*)."""
+        if not self._span_rendered(self.language.name, lines.place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
 
     def span_lines(self, texts: FileTexts, place: Optional[Location]) -> NodeLines:
         """Its declaration in the code file, at place, else where it is read from: its class's lines with the
-        decorator lines just above them, which write its stereotypes."""
+        decorator lines just above them, which write its stereotypes, and a script's doc comment above those, which
+        writes its description."""
         node = self._graph_node
         at = place or Location(node.source.file, node.source.start_line, node.source.end_line)
         held = texts.of(Path(node.practice.reading.in_graph.source_root) / at.file)
         start = at.line or 1
         while start > 1 and held[start - 2].strip().startswith("@"):
             start -= 1
-        return NodeLines(node, texts, Location(at.file, start, at.end_line))
+        return NodeLines(node, texts, Location(at.file, self._doc_comment_start(held, start), at.end_line))
+
+    def _doc_comment_start(self, held: List[str], start: int) -> int:
+        """The line the doc comment just above line start opens on, `/**` to `*/`, in held, its file's lines; start
+        itself when no doc comment ends just above it, as in Python, whose doc comment is inside the class."""
+        if start < 2 or not held[start - 2].strip().endswith("*/"):
+            return start
+        opening = start - 1
+        while opening > 1 and not held[opening - 1].strip().startswith("/**"):
+            opening -= 1
+        return opening if held[opening - 1].strip().startswith("/**") else start
+
+    def member_of(self, declaration: str) -> "Property | Operation":
+        """The member declaration writes in a class card's notation, such as `position: int`, as a member of this
+        class's language (*member_declared*)."""
+        member = member_declared(declaration)
+        return self.load_property(member) if isinstance(member, Property) else self.load_operation(member)
 
     def span_read(self, lines: List[str], adapter: type) -> Optional["CodeClass"]:
         """The class its declaration, lines, declares, read by a model of adapter, its language's, made for it alone;
@@ -230,6 +248,8 @@ class CodeClass(OoadClass):
         self.prose_comment = False
         # The code that swaps an object's class, and its line; empty when the class swaps none.
         self.prototype_swap: dict[str, str | int] = {}
+        # The export a script declares the class under, `export` or `export default`; empty when it declares none.
+        self.exported = ""
 
     def _source_facts(self) -> CodeClassSourceFacts:
         return CodeClassSourceFacts(self)
@@ -282,7 +302,12 @@ class CodeClass(OoadClass):
         extended, implemented = self._heritage(bases)
         extends = f" extends {self.language.type_name(extended)}" if extended else ""
         implements = f" implements {', '.join(implemented)}" if implemented else ""
-        return [f"{self._class_modifiers(implemented)}class {self.name}{extends}{implements} {{"]
+        return [f"{self._export()}{self._class_modifiers(implemented)}class {self.name}{extends}{implements} {{"]
+
+    def _export(self) -> str:
+        """The export the class's declaration is written under, `export ` or `export default `, as it was read; none
+        for a class read from no script."""
+        return f"{self.exported} " if self.exported else ""
 
     def _heritage(self, bases: List[str]) -> tuple:
         """(the one base a class extends, the bases it implements). A brace language extends one class only."""
