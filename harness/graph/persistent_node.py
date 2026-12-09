@@ -625,10 +625,17 @@ class PersistentNode(ModelNode):
         graph has taken the edit (``_writes_own_lines``)."""
         if format == self.lines_format:
             return self._span_rendered(format, self._own_place, change.operation, self._arguments_of(change))
-        place = next((at for at in self._graph_node.places.values() if Path(at.file).suffix == Format(format).extension and at.file != self.change_file), None)
+        place = self._other_place_in(format)
         if place is None:
             return Format(format).is_code or self._nothing_to_write_in(format)
         return self._span_rendered(format, place, change.operation, self._arguments_of(change))
+
+    def _other_place_in(self, format: str) -> Location | None:
+        """Its place in format, as the graph places it by the format each file is written in (``Node.places``), when
+        that is a file other than the one its tools named it by; none when the graph places it in no other file in
+        format."""
+        place = self._graph_node.places.get(format)
+        return place if place is not None and place.file != self.change_file else None
 
     def _card_written(self, change: NodeChange) -> bool:
         """Write change, a move, a description or a removal, at the node's heading in the markdown file it is written in besides
@@ -636,7 +643,7 @@ class PersistentNode(ModelNode):
         format writes it (*HeadingNodeLines*); whether it was written, or there is nothing to write
         (``_nothing_to_write_in``)."""
         node = self._graph_node
-        place = next((at for at in node.places.values() if Path(at.file).suffix == Format("markdown").extension and at.file != self.change_file), None)
+        place = self._other_place_in("markdown")
         if place is None:
             return self._nothing_to_write_in("markdown")
         lines = HeadingNodeLines(node, self.persisted_on.file_texts, place)
