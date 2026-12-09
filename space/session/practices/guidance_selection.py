@@ -385,11 +385,12 @@ class GuidanceSelection:
             _GUIDANCE_CHANGED.notify_all()
 
     def wait_past(self, version: int) -> None:
-        """Return once the version is past version: at once when it already is, else as soon as a change raises it, else
-        after GUIDANCE_WAIT_SECONDS with it unchanged. The thread holds no interpreter while it waits, so the time
-        counts as waiting (*ThreadWaits*), not as running Python."""
+        """Return once the version is no longer version: at once when it is past it, or below it, as for a chat bar
+        drawn from another session or from session.json before it was written over, else as soon as a change raises
+        it, else after GUIDANCE_WAIT_SECONDS with it unchanged. The thread holds no interpreter while it waits, so the
+        time counts as waiting (*ThreadWaits*), not as running Python."""
         deadline = time.monotonic() + GUIDANCE_WAIT_SECONDS
-        while self._on_disk() <= version and time.monotonic() < deadline:
+        while self._on_disk() == version and time.monotonic() < deadline:
             # Woken at once by a change this server makes; a change another process writes is seen within a check.
             with THREAD_WAITS.waiting(), _GUIDANCE_CHANGED:
                 _GUIDANCE_CHANGED.wait(min(GUIDANCE_CHECK_SECONDS, max(0.0, deadline - time.monotonic())))

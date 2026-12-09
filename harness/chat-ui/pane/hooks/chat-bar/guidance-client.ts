@@ -42,8 +42,11 @@ export async function followGuidance($: EngineInterface, sessionFileOf: () => Pr
     }
     try {
       const drawn = await currentGuidance($)
-      const answer = drawn ? await callTool<GuidanceSelectionData>($, 'session.guidance_selection_after', { session, version: drawn.version }) : await callTool<GuidanceSelectionData>($, 'session.guidance_selection', { session })
-      await accept($, answer)
+      if (!drawn) {
+        await accept($, await callTool<GuidanceSelectionData>($, 'session.guidance_selection', { session }))
+      } else {
+        await acceptAfter($, drawn.version, await callTool<GuidanceSelectionData>($, 'session.guidance_selection_after', { session, version: drawn.version }))
+      }
       failed = 0
     } catch (failure) {
       if (isSessionNotFound(failure)) {
@@ -93,6 +96,16 @@ export async function toggleGuidance($: EngineInterface, session: string, part: 
 // A reload cuts off the press that would clear it, so a fresh start clears it.
 export async function clearPressedGuidance($: EngineInterface): Promise<void> {
   await update($, pressedGuidance, () => '')
+}
+
+// The waiting read's answer to the version asked about. One below it is the session as it stands, after the chat moved
+// to another session or session.json was written over, and is drawn; else it is taken as accept takes an answer.
+async function acceptAfter($: EngineInterface, asked: number, answer: GuidanceSelectionData): Promise<void> {
+  if (answer.version < asked) {
+    await update($, guidance, () => answer)
+    return
+  }
+  await accept($, answer)
 }
 
 // An answer older than the version drawn is one a press has already moved past.

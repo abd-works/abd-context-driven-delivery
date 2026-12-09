@@ -219,7 +219,7 @@ class SessionGuidanceTools:
     @agent_tool
     @noSessionLog
     def guidance_selection_after(self, version: int) -> GuidanceSelection:
-        """Return the session's guidance selection once its version is past version: at once when it already is, else as soon as a change raises it, else after GUIDANCE_WAIT_SECONDS with it unchanged. A page holds one such call open, so a selection made anywhere reaches it in a fraction of a second."""
+        """Return the session's guidance selection once its version is no longer version: at once when it is past it, or below it, as for a chat bar drawn from another session, else as soon as a change raises it, else after GUIDANCE_WAIT_SECONDS with it unchanged. A page holds one such call open, so a selection made anywhere reaches it in a fraction of a second."""
         self.guidance.wait_past(version)
         return self.guidance
 
