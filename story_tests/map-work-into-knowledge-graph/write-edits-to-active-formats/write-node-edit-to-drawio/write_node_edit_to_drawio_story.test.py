@@ -27,7 +27,7 @@ from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from node_edit_examples import (  # noqa: E402
-    AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT,
+    AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT, BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT,
     DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT,
 )
 
@@ -46,11 +46,13 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
+    "cdd_guidance.practices.ddd.model.nodes:BoundedContext",
     "cdd_guidance.practices.ux.model.nodes:Screen",
 )
 STORY_MAP_DRAWING = ".context/story-map.drawio"
 CLASS_MODEL_DRAWING = "harness/graph/.context/change-log-persistence-model.drawio"
 DOMAIN_MODEL_DRAWING = ".context/domain-model.drawio"
+BOUNDED_CONTEXT_MAP_DRAWING = ".context/bounded-context-map.drawio"
 UX_MAP_DRAWING = "ux/ux.drawio"
 # Where a domain model's drawing names the aggregate Order or a card drawn inside it: a cell's id, or an arrow's end.
 ORDER_DRAWN = re.compile(r'(?<![\w-])(?:id|source|target)="(?:aggregate-ordering-custom-order"|ordering-custom-order--)')
@@ -214,6 +216,40 @@ with story("Write Node Edit To Drawio"):
             # Each card names the aggregate it is drawn in by its new name too.
             moved = re.sub(r"(module=Ordering \| custom \S+ )Order;", r"\1Purchase;", moved)
             expect(self.project.written).to(equal(moved))
+        with and_("the drawio format has passed the rename in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its drawio file | DDD | bounded context Ordering | .context/bounded-context-map.drawio"):
+        with given("the drawio format is active for the DDD practice"):
+            self.project = DrawioProject(BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, BOUNDED_CONTEXT_MAP_DRAWING, drawn_by(Ddd, BOUNDED_CONTEXT_MAP_TEXT), "ddd", "bounded_context")
+        with and_(".context/bounded-context-map.drawio holds the bounded context Ordering on its own lines"):
+            pass
+        with when("the Agent renames the bounded context Ordering through its node tool"):
+            # Agent -> bounded-context.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> the drawio adapter's render of the renamed node over its cells -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("bounded-context.rename", file=BOUNDED_CONTEXT_MAP, read_path="ordering", name="Sales")
+        with then(".context/bounded-context-map.drawio holds the new name on the bounded context Ordering's own lines"):
+            expect('value="Sales' in self.project.written).to(equal(True))
+        with and_("every other line of .context/bounded-context-map.drawio is as it was"):
+            # The drawing is what the drawio adapter renders of the renamed map, cell for cell.
+            expect(self.project.written).to(equal(drawn_by(Ddd, BOUNDED_CONTEXT_MAP_TEXT.replace("## Ordering | custom\n", "## Sales | custom\n"))))
+        with and_("the drawio format has passed the rename in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its drawio file | DDD | aggregate Order | .context/bounded-context-map.drawio"):
+        with given("the drawio format is active for the DDD practice"):
+            self.project = DrawioProject(BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, BOUNDED_CONTEXT_MAP_DRAWING, drawn_by(Ddd, BOUNDED_CONTEXT_MAP_TEXT), "ddd", "bounded_context")
+        with and_(".context/bounded-context-map.drawio holds the aggregate Order on its own lines"):
+            pass
+        with when("the Agent renames the aggregate Order through its node tool"):
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> the drawio adapter's render of the renamed node over its cells -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("aggregate.rename", file=BOUNDED_CONTEXT_MAP, read_path="ordering/order", name="Purchase")
+        with then(".context/bounded-context-map.drawio holds the new name on the aggregate Order's own lines"):
+            expect('value="Purchase' in self.project.written).to(equal(True))
+        with and_("every other line of .context/bounded-context-map.drawio is as it was"):
+            # The drawing is what the drawio adapter renders of the renamed map, cell for cell.
+            expect(self.project.written).to(equal(drawn_by(Ddd, BOUNDED_CONTEXT_MAP_TEXT.replace("### Order\n", "### Purchase\n"))))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 

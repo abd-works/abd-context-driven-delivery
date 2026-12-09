@@ -26,7 +26,7 @@ from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from node_edit_examples import (  # noqa: E402
-    CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT,
+    BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT,
     STORY_MAP, STORY_MAP_TEXT,
     UX_MAP, UX_MAP_TEXT,
 )
@@ -45,12 +45,14 @@ TOOLSETS = (
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ux.model.nodes:Screen",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
+    "cdd_guidance.practices.ddd.model.nodes:BoundedContext",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
 )
 UX_MAP_BOARD = "ux/ux.whiteboard"
 CLASS_MODEL_BOARD = "harness/graph/.context/change-log-persistence-model.whiteboard"
 DOMAIN_MODEL_BOARD = ".context/domain-model.whiteboard"
+BOUNDED_CONTEXT_MAP_BOARD = ".context/bounded-context-map.whiteboard"
 STORY_MAP_BOARD = ".context/story-map.whiteboard"
 
 
@@ -204,6 +206,44 @@ with story("Write Node Edit To Whiteboard"):
             read = Stories().formats.adapter_class("whiteboard")().parse(json.dumps(self.project.written))
             expect([story.name for story in read.descendants.stories()]).to(equal(["Remove Book", "Add Book"]))
         with and_("the whiteboard format has passed the move in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | DDD | bounded context Ordering | .context/bounded-context-map.whiteboard"):
+        with given("the whiteboard format is active for the DDD practice"):
+            drawn = Ddd().formats.adapter_class("whiteboard")().render(domain_model_read(BOUNDED_CONTEXT_MAP_TEXT))
+            self.project = BoardProject(BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, BOUNDED_CONTEXT_MAP_BOARD, drawn, "ddd", "bounded_context")
+        with and_(".context/bounded-context-map.whiteboard holds the bounded context Ordering on its own lines"):
+            pass
+        with when("the Agent renames the bounded context Ordering through its node tool"):
+            # Agent -> bounded-context.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            #   -> the whiteboard adapter's render of the renamed node over its elements -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("bounded-context.rename", file=BOUNDED_CONTEXT_MAP, read_path="ordering", name="Sales")
+        with then(".context/bounded-context-map.whiteboard holds the new name on the bounded context Ordering's own lines"):
+            expect(any(element.get("text", "").startswith("Sales") for element in self.project.written["elements"].values())).to(equal(True))
+        with and_("every other line of .context/bounded-context-map.whiteboard is as it was"):
+            # Each element is what the whiteboard adapter renders of the renamed map, at its key and in its order.
+            renamed = board_of(Ddd, domain_model_read(BOUNDED_CONTEXT_MAP_TEXT.replace("## Ordering | custom\n", "## Sales | custom\n")))
+            expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(renamed), renamed["order"])))
+        with and_("the whiteboard format has passed the rename in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | DDD | aggregate Order | .context/bounded-context-map.whiteboard"):
+        with given("the whiteboard format is active for the DDD practice"):
+            drawn = Ddd().formats.adapter_class("whiteboard")().render(domain_model_read(BOUNDED_CONTEXT_MAP_TEXT))
+            self.project = BoardProject(BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, BOUNDED_CONTEXT_MAP_BOARD, drawn, "ddd", "bounded_context")
+        with and_(".context/bounded-context-map.whiteboard holds the aggregate Order on its own lines"):
+            pass
+        with when("the Agent renames the aggregate Order through its node tool"):
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            #   -> the whiteboard adapter's render of the renamed node over its elements -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("aggregate.rename", file=BOUNDED_CONTEXT_MAP, read_path="ordering/order", name="Purchase")
+        with then(".context/bounded-context-map.whiteboard holds the new name on the aggregate Order's own lines"):
+            expect(any(element.get("text", "").startswith("Purchase") for element in self.project.written["elements"].values())).to(equal(True))
+        with and_("every other line of .context/bounded-context-map.whiteboard is as it was"):
+            # Each element is what the whiteboard adapter renders of the renamed map, at its key and in its order.
+            renamed = board_of(Ddd, domain_model_read(BOUNDED_CONTEXT_MAP_TEXT.replace("### Order\n", "### Purchase\n")))
+            expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(renamed), renamed["order"])))
+        with and_("the whiteboard format has passed the rename in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 
     with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | UX | screen Story Map | .context/information-architecture.whiteboard"):
