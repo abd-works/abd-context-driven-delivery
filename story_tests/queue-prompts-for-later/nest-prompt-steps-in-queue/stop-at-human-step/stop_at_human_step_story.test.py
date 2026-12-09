@@ -7,6 +7,7 @@ from tools.prompt_queue.prompt_queue import HumanStepIsThePersons
 from story_test import and_, given, scenario, story, then, when
 
 # Epic: Queue Prompts For Later
+# Map: ../../../../.context/story-map.md#s-agent----stop-at-human-step
 # Sub-epic: Nest Prompt Steps In Queue
 # Scenarios: stop_at_human_step_story.test.md
 # Requested 2026-12-08 (card dad31d39f135): a step tagged [human review] is the person's; when it comes up the agent or
