@@ -82,3 +82,25 @@ Card e4d6d77f7965 (decided yes by the person, 2026-12-08). In sub-agent mode a s
 *Given* the lead holds Fix a typo in the brief (l), not done after its turn
 *When* the queue hands out again
 *Then* the lead is asked to take card [l] again
+
+### (S) Robot --> Keep Step Text Current
+
+Card d4a7347e24d7. A robot's sub-agent ends with a chat restart, a plugin reload or a half-full handoff, and whatever it held only in its own context goes with it. So a robot keeps each step of its card current as it works: when it finds or decides something, it writes it into that step's text with `item.set_steps`, and when it finishes a step it commits that step's files and ticks it with `item-step.done`. A new robot started on the card after a reload reads the card's steps first and goes on from the first step not done, with what the gone robot found and decided already in front of it.
+
+#### Scenario: A robot records what it found on its step
+
+*Given* Sparky works Write the scenarios (a), at step 2 Find where the queue keeps the hand-out
+*When* Sparky finds the hand-out is chosen in Queue.hand_out
+*Then* step 2 of card [a] reads Find where the queue keeps the hand-out: found in Queue.hand_out
+
+#### Scenario: A robot commits each finished step
+
+*Given* Sparky works Write the scenarios (a), at step 2, with its changed files uncommitted
+*When* Sparky finishes step 2
+*Then* Sparky commits step 2's files and ticks step 2 done
+
+#### Scenario: A new robot after a reload starts from the step text
+
+*Given* Sparky's sub-agent ended with a reload, card [a] at step 3 and step 2 reading found in Queue.hand_out
+*When* the lead starts a new robot on card [a]
+*Then* the lead tells the new robot to read card [a]'s steps first and go on from step 3
