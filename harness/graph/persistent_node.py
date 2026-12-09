@@ -236,10 +236,12 @@ class PersistentNode(ModelNode):
     @agent_tool
     @persisted
     def rename(self, name: str) -> PersistentNode:
-        """Rename this node: its own lines in its file name it name, every other line as it was, and the knowledge
-        graph calls it name; answer the node."""
+        """Rename this node: its own lines in its file name it name, and so does each line of code another node names it
+        on in its file's format (``references_renamed``), every other line as it was, and the knowledge graph calls it
+        name; answer the node."""
         node = self._graph_node
         self.renamed_on_own_lines(NodeLines(node, self.persisted_on.file_texts), name)
+        self.references_renamed(self.lines_format, self.name, name)
         NodeNames(node.practice.reading.in_graph).call(node, name)
         if node is not self:
             self.name = name
@@ -264,13 +266,61 @@ class PersistentNode(ModelNode):
             drawing = self._drawing_in(format)
             cells = DRAWN_FORMATS[format](self.persisted_on.file_texts, drawing) if drawing is not None else None
             return cells is not None and cells.renamed(self.cell_id_of(change.node_path, change.node_name), self.cell_id_of(self._graph_node.path, self.name), change.node_name, self.name)
-        files = self.code_files_in(format)
-        return bool(files) and NamedLines(self.persisted_on.file_texts, files).renamed(self.code_shapes, change.node_name, self.name)
+        if Format(format).is_code:
+            return self._code_renamed(format, change)
+        return self._place_renamed(format, change)
+
+    def _code_renamed(self, format: str, change: NodeChange) -> bool:
+        """Write the rename in format, a code format: the node's own lines in the code files that write it, in the shapes
+        its kind declares, and every line other code names it on; whether its kind declares how code writes it. A node
+        no code writes yet has nothing to write, and passes."""
+        if not self.code_shapes:
+            return False
+        NamedLines(self.persisted_on.file_texts).renamed(self.code_files_in(format), self.code_shapes, change.node_name, self.name)
+        self.references_renamed(format, change.node_name, self.name)
+        return True
+
+    def _place_renamed(self, format: str, change: NodeChange) -> bool:
+        """Write the rename at the node's place in format, a format it is written in besides its own file's, such as the
+        card a model document gives a class its code declares, as that format's node class writes its own lines;
+        whether the node has such a place and that class could write it there."""
+        node = self._graph_node
+        place = node.places.get(format)
+        if place is None:
+            return False
+        kind = type(self).kind_written_by(node.practice.formats.adapter_class(format))
+        try:
+            kind.named(change.node_name).standing_on(node).renamed_on_own_lines(NodeLines(node, self.persisted_on.file_texts, place), self.name)
+        except OwnLinesNotWritten:
+            return False
+        return True
+
+    def references_renamed(self, format: str, old: str, new: str) -> None:
+        """Write new in place of old on each line of format's files that other nodes' code names this node on, when
+        format is a code format; the graph's edges to the node say which lines (``code_references_in``)."""
+        if Format(format).is_code:
+            NamedLines(self.persisted_on.file_texts).renamed_on(self.code_references_in(format), old, new)
 
     def code_files_in(self, format: str) -> list[Path]:
         """The files of format that write this node: the one the knowledge graph read it, or its place in format, from."""
         place = self._graph_node.places.get(format)
-        return [Path(self._graph_node.practice.reading.in_graph.source_root) / place.file] if place is not None else []
+        return [self._source_root / place.file] if place is not None else []
+
+    def code_references_in(self, format: str) -> dict[Path, set[int]]:
+        """The lines of format's files where other nodes' code names this node, as each edge to it from another node keeps
+        them (``named_on``): an import of its class, a call to it, a type that names it; by file."""
+        extension = Format(format).extension
+        found: dict[Path, set[int]] = {}
+        for practice in self.persisted_on.practices.opened.values():
+            for edge in practice.reading.in_graph.edge_index.of():
+                parent = edge.parent
+                if edge.child is self._graph_node and edge.named_on and parent.source is not None and Path(parent.source.file).suffix == extension:
+                    found.setdefault(self._source_root / parent.source.file, set()).update(edge.named_on)
+        return found
+
+    @property
+    def _source_root(self) -> Path:
+        return Path(self._graph_node.practice.reading.in_graph.source_root)
 
     def cell_id_of(self, path: str, name: str) -> str:
         """The id a render of a drawing gives the cell of this node at path called name: the path itself, as the story

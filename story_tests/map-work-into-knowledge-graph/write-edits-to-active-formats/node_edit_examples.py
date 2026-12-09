@@ -76,3 +76,41 @@ with story("Add Book"):
         with then("the cart holds the book"):
             pass
 '''
+
+CLASS_CODE = "harness/graph/change_log.py"
+# The code of the change log's classes, which declares ChangeLog on its own line.
+CLASS_CODE_TEXT = '''"""The change log."""
+
+
+class NodeChange:
+    """One edit to the model."""
+
+    def __init__(self, position: int) -> None:
+        self.position = position
+
+
+class ChangeLog:
+    """The session's record of every edit."""
+
+    def append(self, change: NodeChange) -> NodeChange:
+        return self._write(change)
+
+    def _write(self, change: NodeChange) -> NodeChange:
+        return change
+'''
+CLASS_USER = "harness/graph/edited_graph.py"
+# Code of another module that imports ChangeLog and creates one, the references the graph links to the class.
+CLASS_USER_TEXT = '''"""A graph that keeps its edits."""
+
+from harness.graph.change_log import ChangeLog
+
+
+class EditedGraph:
+    """A graph whose edits a change log keeps."""
+
+    def __init__(self) -> None:
+        self.changes = ChangeLog()
+
+    def edited(self, change):
+        return self.changes.append(change)
+'''

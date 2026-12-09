@@ -34,7 +34,7 @@ from cdd_guidance.practices.clean_engineering.reading.receiver_causes import (
     ReceiverCauses,
     UnjoinedCalls,
 )
-from cdd_guidance.practices.source_code import STAR, ClassReference, imported_files
+from cdd_guidance.practices.source_code import STAR, ClassReference, ScriptImports, imported_files
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -495,6 +495,14 @@ class CodeFile:
              if member.type == "Operation" and member.get_fact("owner") == prop.get_fact("owner") and member.source.file == prop.source.file),
             None,
         )
+
+    def import_named_on(self, reached: "Node") -> EdgeFacts:
+        """The fact of the lines this file's import statements name the class reached on, when an import brings it in
+        from another file; none otherwise, as for a class declared beside it."""
+        if reached not in self.imported_classes:
+            return {}
+        lines = ScriptImports(self._index.answers.text_of(self.relative)).lines_importing(reached.name, Path(self.relative))
+        return {NAMED_ON_FACT: [str(line) for line in lines]} if lines else {}
 
     def imports_class_from_a_file_left_unread(self, name: str) -> bool:
         """Whether an import of this file names name from a file the read left out, whose text declares a class of that

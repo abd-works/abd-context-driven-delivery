@@ -11,6 +11,7 @@ from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.graph.edge import NAMED_ON_FACT
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.markdown.markdown import MarkdownText
 
@@ -240,11 +241,14 @@ class CallLinks:
 
     def _depend(self, owner: "Node", caller: "Node", reach: "SpanReach") -> None:
         """Record that owner depends on each other class caller reaches, with how it reaches it, through caller, and on
-        the lines caller names it."""
+        the lines caller names it and the lines of its file's imports that bring it in."""
+        file = self._index.file(caller.source.file)
         for other, how in reach.classes:
             if other is not owner:
-                named = reach.class_named_on(other, caller.source.start_line)
-                self._graph.edges.relate("dependsOn", owner, other, {REACHED_FACT: [how], THROUGH_FACT: [caller.name], **named})
+                named = reach.class_named_on(other, caller.source.start_line).get(NAMED_ON_FACT, [])
+                imported = file.import_named_on(other).get(NAMED_ON_FACT, [])
+                lines = {NAMED_ON_FACT: [*imported, *named]} if imported or named else {}
+                self._graph.edges.relate("dependsOn", owner, other, {REACHED_FACT: [how], THROUGH_FACT: [caller.name], **lines})
 
     def _calls_nothing_by_design(self, caller: "Node") -> bool:
         """Whether caller is a member that has nothing to call: an abstract one, whose subclasses do the work, or one

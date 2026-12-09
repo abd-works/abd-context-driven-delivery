@@ -99,6 +99,8 @@ def companion_interface_name(class_name: str, known_names: Iterable[str]) -> str
 @agent_toolset
 class OoadClass(OoadNode):
     _semantic_type_name = "OoadClass"
+    # Code declares a class on the line that writes `class ChangeLog`, or a script's `interface ChangeLog`.
+    code_shapes = ("class {name}", "interface {name}")
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.
     property_type: type = Property
     operation_type: type = Operation

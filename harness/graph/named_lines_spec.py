@@ -15,23 +15,36 @@ with describe(NamedLines):
     with before.each:
         self.file = Path(tempfile.mkdtemp()) / "add_book_story.test.py"
         self.file.write_text(STORY_TEST, encoding="utf-8")
-        self.lines = NamedLines(FileTexts(), [self.file])
+        self.lines = NamedLines(FileTexts())
 
     with describe("renamed"):
         with it("writes the new name in each line that writes the old one in a shape"):
-            self.lines.renamed(SHAPES, "Add Book", "Add Title")
+            self.lines.renamed([self.file], SHAPES, "Add Book", "Add Title")
             expect(self.file.read_text(encoding="utf-8").splitlines()[:2]).to(equal(["# Story: Add Title", 'with story("Add Title"):']))
 
         with it("leaves a line that writes the old name in no shape as it was"):
-            self.lines.renamed(SHAPES, "Add Book", "Add Title")
+            self.lines.renamed([self.file], SHAPES, "Add Book", "Add Title")
             expect(self.file.read_text(encoding="utf-8").splitlines()[2]).to(equal('    with scenario("Add Book again"):'))
 
         with it("leaves a longer name that starts with the old one as it was"):
-            self.lines.renamed(SHAPES, "Add Book", "Add Title")
+            self.lines.renamed([self.file], SHAPES, "Add Book", "Add Title")
             expect(self.file.read_text(encoding="utf-8").splitlines()[3]).to(equal("# Story: Add Booking"))
 
         with it("answers that it wrote a line"):
-            expect(self.lines.renamed(SHAPES, "Add Book", "Add Title")).to(equal(True))
+            expect(self.lines.renamed([self.file], SHAPES, "Add Book", "Add Title")).to(equal(True))
 
         with it("answers that it wrote nothing when no line names the node"):
-            expect(self.lines.renamed(SHAPES, "Pay", "Settle")).to(equal(False))
+            expect(self.lines.renamed([self.file], SHAPES, "Pay", "Settle")).to(equal(False))
+
+    with describe("renamed_on"):
+        with it("writes the new name where the old one is written whole on each line given"):
+            self.lines.renamed_on({self.file: {3}}, "Add Book", "Add Title")
+            expect(self.file.read_text(encoding="utf-8").splitlines()[2]).to(equal('    with scenario("Add Title again"):'))
+
+        with it("leaves every line not given as it was"):
+            self.lines.renamed_on({self.file: {3}}, "Add Book", "Add Title")
+            expect(self.file.read_text(encoding="utf-8").splitlines()[0]).to(equal("# Story: Add Book"))
+
+        with it("leaves a longer name on a line given as it was"):
+            self.lines.renamed_on({self.file: {4}}, "Add Book", "Add Title")
+            expect(self.file.read_text(encoding="utf-8").splitlines()[3]).to(equal("# Story: Add Booking"))

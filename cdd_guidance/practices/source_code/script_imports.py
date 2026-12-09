@@ -85,6 +85,15 @@ class ScriptImports:
         found = PythonImports(self._text, package) if file.suffix == ".py" else ScriptImportClauses(self._text, package, path_aliases(file, root))
         return list(dict.fromkeys(found.references()))
 
+    def lines_importing(self, name: str, file: Path) -> List[int]:
+        """The lines, counted from 1, on which an import statement of the file at file names the class name it brings
+        in: `from a.b import C` in Python, `import { C } from './x'` or `export { C } from` in a script, each line of a
+        statement over several lines that writes the name."""
+        statements = _PY_FROM_IMPORT if file.suffix == ".py" else _JS_FROM
+        written = re.compile(rf"(?<![\w$.]){re.escape(name)}(?![\w$])")
+        found = (at.start() for statement in statements.finditer(self._text) for at in written.finditer(self._text, statement.start(), statement.end()))
+        return sorted({self._text.count("\n", 0, at) + 1 for at in found})
+
     def targets(self, file: Path, root: Path) -> List[str]:
         """Root-relative paths named by the relative script imports (`./x`, `../y`) of file that run. A type-only
         import is erased by TypeScript, so it is no dependency and is left out."""

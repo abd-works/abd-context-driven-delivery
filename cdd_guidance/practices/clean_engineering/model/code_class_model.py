@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from functools import cached_property
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional
 
 from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments, place_of
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
@@ -26,7 +26,11 @@ from cdd_guidance.practices.clean_engineering.model.source_facts import (
     OperationShape,
 )
 from cdd_guidance.practices.source_code import MeasuredBody
+from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.guidance.practice_formats import Written
+
+if TYPE_CHECKING:
+    from harness.graph.node_lines import NodeLines
 
 
 class CodeProperty(Property):
@@ -176,6 +180,13 @@ class CodeClass(OoadClass):
         "classes_depended_on",
         "unshared_method_groups",
     )
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name in place of the class's name on the line that declares it (``code_shapes``), such as `class
+        ChangeLog` under its decorators, its bases and every other line as they were. A class whose lines declare it
+        in no such shape is not renamed (*OwnLinesNotWritten*)."""
+        if not lines.declaration_renamed(self.code_shapes, self.name, name):
+            raise OwnLinesNotWritten(self, "rename")
 
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:
         super().__init__(name, sequential_order, intent)

@@ -9,11 +9,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from harness.graph.file_texts import FileTexts
+from harness.graph.named_lines import in_shapes_renamed
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.markdown import MarkdownText
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
+    from harness.graph.location import Location
 
 # The fact a markdown file's File node keeps the lines of each of its headings in, read again after each write.
 _SECTIONS_FACT = "sections"
@@ -26,9 +28,11 @@ class NodeLines:
     other node of the practice read from the file by as many lines as it added or took out, so the graph names their
     places as a read of the file would, and keeps the file's heading sections as the file now reads."""
 
-    def __init__(self, node: Node, texts: FileTexts) -> None:
+    def __init__(self, node: Node, texts: FileTexts, place: Location | None = None) -> None:
         self._node = node
         self._texts = texts
+        # Where node is written in another format than its own file's (``node.places``), when these are those lines.
+        self._place = place
 
     @property
     def text(self) -> list[str]:
@@ -45,6 +49,17 @@ class NodeLines:
             return False
         self._first_written_over(heading[:at] + new + heading[at + len(old):])
         return True
+
+    def declaration_renamed(self, shapes: tuple[str, ...], old: str, new: str) -> bool:
+        """Write new in place of old in the first of its lines that writes old in one of shapes, such as a code file's
+        `class ChangeLog` under the decorators above it; whether one did, and so was written."""
+        start, _ = self._span
+        for at, line in enumerate(self.text):
+            renamed = in_shapes_renamed(line, shapes, old, new)
+            if renamed != line:
+                self._replace(start + at, start + at, [renamed])
+                return True
+        return False
 
     def heading_renamed(self, old: str, new: str) -> bool:
         """Write new in place of old where its first line, a markdown heading that writes a node's name before anything
@@ -107,7 +122,7 @@ class NodeLines:
 
     @property
     def _file(self) -> str:
-        return self._node.source.file
+        return self._place.file if self._place is not None else self._node.source.file
 
     @property
     def _path(self) -> Path:
@@ -123,6 +138,8 @@ class NodeLines:
 
     @property
     def _span(self) -> tuple[int, int]:
+        if self._place is not None:
+            return self._place.line or 0, self._place.end_line or 0
         return self._node.written_span(self._stripped)
 
     @property

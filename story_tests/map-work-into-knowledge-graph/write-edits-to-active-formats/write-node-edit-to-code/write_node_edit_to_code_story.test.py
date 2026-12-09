@@ -20,7 +20,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import STORY_MAP, STORY_MAP_TEXT, STORY_TEST, STORY_TEST_TEXT  # noqa: E402
+from node_edit_examples import CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, STORY_TEST, STORY_TEST_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -35,6 +35,7 @@ TOOLSETS = (
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
+    "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
 )
 
 
@@ -95,3 +96,24 @@ with story("Write Node Edit To Code"):
             expect(len((self.project.root / STORY_TEST).read_text(encoding="utf-8").splitlines())).to(equal(len(STORY_TEST_TEXT.splitlines())))
         with and_("the code format has passed the rename in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its code file | Clean Engineering | class ChangeLog | harness/graph/change_log.py"):
+        with given("the code format is active for the Clean Engineering practice"):
+            self.project = CodeProject({CLASS_MODEL: CLASS_MODEL_TEXT, CLASS_CODE: CLASS_CODE_TEXT, CLASS_USER: CLASS_USER_TEXT}, "clean_engineering", {"model": "markdown", "code": "python"})
+        with and_("harness/graph/change_log.py holds the class ChangeLog on its own lines"):
+            pass
+        with when("the Agent renames the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> CodeClass.renamed_on_own_lines
+            #   -> NodeLines.declaration_renamed -> PersistentNode.references_renamed -> NamedLines.renamed_on
+            #   -> PersistentNode.write_in("markdown", change) -> MarkdownOoadClass.renamed_on_own_lines -> ChangeLog.passed
+            self.project.call_from_chat("ooad-class.rename", file=CLASS_CODE, read_path="graph/change-log", name="ChangeJournal")
+        with then("harness/graph/change_log.py holds the new name on the class's own lines"):
+            expect(self.project.lines_changed(CLASS_CODE)).to(equal([("class ChangeLog:", "class ChangeJournal:")]))
+        with and_("every other line of harness/graph/change_log.py is as it was"):
+            expect(len((self.project.root / CLASS_CODE).read_text(encoding="utf-8").splitlines())).to(equal(len(CLASS_CODE_TEXT.splitlines())))
+        with and_("the code format has passed the rename in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+        with and_("every line the graph links to the class in other code names the new name"):
+            expect(self.project.lines_changed(CLASS_USER)).to(equal([("from harness.graph.change_log import ChangeLog", "from harness.graph.change_log import ChangeJournal"), ("        self.changes = ChangeLog()", "        self.changes = ChangeJournal()")]))
+        with and_("the model document's card names the new name"):
+            expect(self.project.lines_changed(CLASS_MODEL)).to(equal([("## ChangeLog", "## ChangeJournal")]))
