@@ -28,15 +28,15 @@ if TYPE_CHECKING:
 class LinesEdit:
     """An edit written on the own lines of the nodes the graph holds of part: write writes it on each node's lines,
     change has the knowledge graph take it on its nodes (*MovedInGraph*), and also, when given, is another file and what
-    writes the edit there, such as a thin slice's bullet naming a story renamed."""
+    writes the edit there, such as another file that names the node by the name an edit changed."""
 
     part: Any
     nodes: list[Node]
     write: Callable[[NodeLines, Node], bool]
     change: Callable[[MovedInGraph], bool]
     also: tuple[Path, Callable[[], bool]] | None = None
-    # Each heading another markdown file writes one of the nodes under, such as a story's heading in its scenarios
-    # file, with that node, written as write writes the node's own lines.
+    # Each heading that another file, in the format of the nodes' own lines, writes one of the nodes under, paired
+    # with that node; write writes the heading as it writes the node's own lines.
     headings: list[tuple[Node, Location]] = field(default_factory=list)
 
 
@@ -130,7 +130,7 @@ class OpenedModel(ABC):
 
     def _save_on_own_lines(self, edit: LinesEdit) -> Any:
         """Write each of the edit's nodes' own lines (its write), and the lines its also writes in another file, such as
-        a thin slice's bullet naming a story renamed, and have the knowledge graph take its change on its nodes rather
+        a line naming the node by a name the edit changed, and have the knowledge graph take its change on its nodes rather
         than read the files again; answer the model edited, which the graph now holds, without reading the files back.
         When a node's lines do not write the edit, or the graph cannot take it, every file is put back as it was and
         the edit refused (``_refused_off_own_lines``)."""
@@ -200,8 +200,8 @@ class OpenedModel(ABC):
 
     def _nodes_on_own_lines(self, part: Any) -> list[Node]:
         """The knowledge graph's nodes at part's path read from a file in the format a node's own lines are written in
-        (``lines_format``), as the practice's formats read each file, such as a story's heading on the story map and in
-        its scenarios file; the drawings and code written beside them write it there themselves. None when an edit is
+        (``lines_format``), as the practice's formats read each file, such as one node's heading in each of two
+        documents that hold it; the drawings and code written beside them write it there themselves. None when an edit is
         refused here or part was read at no path."""
         if self.refusal or not part.read_path:
             return []
