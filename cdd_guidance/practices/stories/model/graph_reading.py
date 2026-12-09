@@ -30,6 +30,7 @@ from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservati
 from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
 from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT
 from cdd_guidance.practices.stories.model.story_node_types import StoryNodeTypes
+from cdd_guidance.practices.stories.model.story_recording import imported_modules_of
 from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
 from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
@@ -576,7 +577,7 @@ class StoryLinks:
             return CALLS_REACH_NONE
         if any(self._is_tested_code(member) for member in matched):
             return CALLS_REACH_TESTED
-        imported = step.get_fact("imported_modules") or {}
+        imported = imported_modules_of(step)
         seeds = {name for name, module in imported.items() if _EXAMPLES_MODULE.search(str(module))}
         resolved = {member.name for member in matched}
         return CALLS_REACH_UNREAD if called - resolved - seeds else CALLS_REACH_TEST

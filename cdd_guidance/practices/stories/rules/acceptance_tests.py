@@ -11,7 +11,7 @@ from harness.markdown.format import Format
 
 from cdd_guidance.practices.stories.model.graph_reading import CALLS_REACH_NONE, CALLS_REACH_TEST
 from cdd_guidance.practices.stories.model.realization_links import REALIZATION_REACH_FACT, REALIZATION_REACHES_NONE
-from cdd_guidance.practices.stories.model.story_recording import example_source_file
+from cdd_guidance.practices.stories.model.story_recording import example_source_file, imported_modules_of
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -55,7 +55,7 @@ class DomainFixtureExampleFiles(PracticeGraphRule):
     def _fixture_path(self, node: Node) -> str:
         """The file the example comes from: the module the story test imports it from, in the story test's language,
         else the story test itself."""
-        return example_source_file(node.source.file or "", node.get_fact("imported_modules") or {}, node.name)
+        return example_source_file(node.source.file or "", imported_modules_of(node), node.name)
 
     def _ending_for(self, name: str) -> str:
         """The examples-file ending of the file's own language; every ending when the file is in none of them."""

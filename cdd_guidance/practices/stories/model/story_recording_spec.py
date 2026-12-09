@@ -13,6 +13,7 @@ if str(_REPO) not in sys.path:
 
 from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.graph import Source  # noqa: E402
+from cdd_guidance.practices.stories.model.story_recording import imported_modules_of  # noqa: E402
 from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, Scenario, Step, StepType, Story, StoryMap  # noqa: E402
 
 
@@ -154,3 +155,22 @@ with description("a story read from a story test that imports its examples"):
                 {"valid_customer": "./examples/customers_examples", "lapsed_customer": "./examples/customers_examples"}
             ))
 
+
+
+class _HeldFacts:
+    """A node of the graph as a step reads its facts: each fact by its name, its own or the nearest ancestor's."""
+
+    def __init__(self, **facts: object) -> None:
+        self._facts = facts
+
+    def get_fact(self, key: str, default: object = None) -> object:
+        return self._facts.get(key, default)
+
+
+with description("the modules a story test step imports"):
+    with it("should be the names its story test imports each module as"):
+        expect(imported_modules_of(_HeldFacts(imported_modules={"seed_cart": "sell_books.examples"}))).to(equal({"seed_cart": "sell_books.examples"}))
+
+    with context("that the nearest node keeping imported modules is a Clean Engineering module above the story test"):
+        with it("should be none, the module's list of import paths read as no names"):
+            expect(imported_modules_of(_HeldFacts(imported_modules=["harness/graph", "space/session"]))).to(equal({}))

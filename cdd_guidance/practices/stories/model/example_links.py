@@ -10,6 +10,7 @@ from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.stories.model.step_lines import code_words
+from cdd_guidance.practices.stories.model.story_recording import imported_modules_of
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE
 
 if TYPE_CHECKING:
@@ -57,7 +58,7 @@ class ExampleLinks:
             return []
         file = step.get_fact("code_file") or step.source.file
         read = code_words(body, PurePosixPath(file).suffix.lower())
-        imported = step.get_fact("imported_modules") or {}
+        imported = imported_modules_of(step)
         declared = self._examples_by_file.get(step.source.file, [])
         return [example for example in declared if example.name in read and (example.name in imported or example.source.file == file)]
 

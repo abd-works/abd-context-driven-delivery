@@ -48,6 +48,14 @@ _MEMBER_READ = re.compile(r"\.(\w+)")
 
 _EVIDENCE_LINE = re.compile(r"\*\s*Evidence:\s*([A-Za-z][A-Za-z ,-]*)")
 
+def imported_modules_of(node: Node) -> dict[str, str]:
+    """The modules node's story test imports, by the name each is imported as, as its file's read keeps them; none when
+    the nearest node keeping ``imported_modules`` keeps it otherwise, such as a Clean Engineering module above a story
+    test in the graph, which keeps the paths of the modules it imports as a list."""
+    imported = node.get_fact("imported_modules")
+    return imported if isinstance(imported, dict) else {}
+
+
 def example_source_file(story_test: str, imported_modules: dict[str, str], name: str) -> str:
     """The file the example called name comes from, named from the project like story_test: the module story_test
     imports it from, with story_test's own extension and, for a relative import, resolved against story_test's folder;
