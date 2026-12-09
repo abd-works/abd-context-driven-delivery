@@ -1,4 +1,4 @@
-import type { EngineInterface, RenderInput } from 'claude-code'
+import type { EngineInterface, RenderChildren, RenderInput } from 'claude-code'
 
 import {
   flushQueue,
@@ -375,6 +375,19 @@ function PressAreaView($: EngineInterface, e: AbovePromptEvent, key: string, are
   )
 }
 
+/** What a box shows with a see-through press over the whole of it, cut off at the box's own edge, so a press there lands
+ * on it and on nothing beside it. */
+function ClippedPressView($: EngineInterface, e: AbovePromptEvent, boxKey: string, key: string, shown: RenderChildren, onPress: () => void) {
+  const { Box } = $.ui.resolve(e)
+
+  return (
+    <Box key={boxKey} position="relative" overflow="hidden" flexShrink={0}>
+      {shown}
+      {PressAreaView($, e, key, CARD_PRESS_AREA, onPress)}
+    </Box>
+  )
+}
+
 /** Whether the text box for a new task is open under this card. */
 function isAddingStepTo(editing: InPlaceEdit | null, prompt: QueuedPrompt): boolean {
   return editing?.target === 'new-step' && editing.item === prompt.id
@@ -458,8 +471,9 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
 }
 
 /** One robot on its own line, read as name - topic - progress: the robot, which opens its queue under its line and
- * closes it again, its name and its topic in full, each of which a press opens a box to edit, how many of its items are done, such as
- * 3/5, which opens and closes its queue as the robot does, and where it stands, done, working or not started, read from its cards (robotStateOf). The topic shows whether the robot's cards are open or closed, so a person can always tell the robots apart. */
+ * closes it again, its name and its topic in full, each of which a press opens a box to edit, how many of its items are
+ * done, such as 3/5, which opens and closes its queue as the robot does, and where it stands, done, working or not
+ * started, read from its cards (robotStateOf). The name's colour shows whether the robot's cards are open or closed. */
 function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueState, task: SubAgentTask, place: number) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
@@ -476,30 +490,26 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   const topic = topicOf(theme)
   const isEditingTopic = state.editing?.target === 'topic' && state.editing.robot === name
   const isEditingName = state.editing?.target === 'robot' && state.editing.robot === name
-  // The see-through Button lies over the robot, so a press there opens the queue, as a press on the count does; the name
-  // and the topic are buttons of their own, and a press on either opens a box to edit it.
-  const rowBlanks = ' '.repeat(ROBOT_COLUMNS)
 
+  // The robot's picture and its name each take their presses through a see-through press cut off at their own edge: a
+  // press laid over the whole line reached past the picture on the desktop, as a native button does, and took the
+  // name's press. The picture and the count open the robot's queue; the name and the topic open a box to edit them.
   return (
     <Box key={`agent-robot-${number}`} flexDirection="row" alignItems="center" gap={1} width="100%">
-      <Box key={`robot-box-${number}`} flexShrink={0}>
-        {picture}
-      </Box>
+      {ClippedPressView($, e, `robot-box-${number}`, `collapse-agent-${number}`, picture, () => toggleAgentQueue($, place))}
       {isEditingName
         ? EditBoxView($, e, state.editing!)
-        : <Button key={`agent-name-${number}`} plain bold color={isOpen ? LOOK.accent : LOOK.muted} label={name} onPress={() => editRobotName($, name)} />}
+        : ClippedPressView($, e, `agent-name-box-${number}`, `agent-name-${number}`,
+            <Text bold color={isOpen ? LOOK.accent : LOOK.muted}>{name}</Text>, () => editRobotName($, name))}
       <Text color={LOOK.muted}>-</Text>
       {isEditingTopic
         ? EditBoxView($, e, state.editing!)
-        : <Box key={`agent-theme-box-${number}`} position="relative" flexGrow={1} flexShrink={1} minWidth={0}>
+        : <Box key={`agent-theme-box-${number}`} position="relative" overflow="hidden" flexGrow={1} flexShrink={1} minWidth={0}>
             <Text wrap="wrap" dimColor>{topic || 'add a topic'}</Text>
             {PressAreaView($, e, `agent-theme-${number}`, CARD_PRESS_AREA, () => editTopic($, name, theme))}
           </Box>}
       <Text color={LOOK.muted}>-</Text>
-      <Button key={`agent-progress-${number}`} plain color={LOOK.muted} label={progress} onPress={() => toggleAgentQueue($, place)} />
-      <Box position="absolute" top={0} left={0}>
-        <Button key={`collapse-agent-${number}`} plain label={rowBlanks} onPress={() => toggleAgentQueue($, place)} />
-      </Box>
+      <Button key={`agent-progress-${number}`} plain dimColor label={progress} onPress={() => toggleAgentQueue($, place)} />
       {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: `Flush ${name}: take its finished cards off, keeping a copy of each in the queue archive; its open cards stay` }, () => flushRobot($, name))}
     </Box>
   )
@@ -532,9 +542,6 @@ const DONE = 'done'
 const WORKING = 'working'
 /** Beside a robot with cards to do that nothing has begun: a name on a card is not a robot that runs. */
 const NOT_STARTED = 'not started'
-
-/** The text columns a robot's picture takes, so the row's press area reaches past it to the name and the count. */
-const ROBOT_COLUMNS = 3
 
 /** About two lines tall, in the desktop's pixels: a robot stands out over its column. */
 const ROBOT_PIXELS = 28

@@ -3471,15 +3471,28 @@ test("a press on a themed robot opens its cards, and a second press closes them"
   expect(opened).toEqual([[0], []])
 })
 
-// The robot's press is labelled only with blanks, and the robot's name is a press of its own, labelled with the name.
-test("a robot's press covers the robot, its name a press of its own", async ($, on) => {
+// Card a5f8677c00b8: the robot's see-through press lay over the left of the whole line, drawn after the name, and the
+// desktop's native button reached past the picture over the name and took its press. Each press now lies in its own
+// box, which cuts it off at that box's edge.
+test("a robot's press lies inside its picture's box, which cuts it off there, so it covers none of the name", async ($, on) => {
   groupedQueue(on)
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const presses = await Promise.all(['collapse-agent-1', 'agent-name-1'].map(key => ui.find({ type: 'Button', key })))
+  const picture = await ui.find({ type: 'Box', key: 'robot-box-1' })
   await ui.unmount()
 
-  expect(presses.map(press => press?.props.label)).toEqual(['   ', 'Sparky'])
+  expect([picture?.props.overflow, JSON.stringify(picture).includes('collapse-agent-1'), picture?.text.includes('Sparky')]).toEqual(['hidden', true, false])
+})
+
+test("a robot's name is bold text with a see-through press of its own, cut off at the name's edge", async ($, on) => {
+  groupedQueue(on)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const name = await ui.find({ type: 'Box', key: 'agent-name-box-1' })
+  const press = await ui.find({ type: 'Button', key: 'agent-name-1' })
+  await ui.unmount()
+
+  expect([name?.props.overflow, name?.text.includes('Sparky'), JSON.stringify(name).includes('"bold":true'), JSON.stringify(name).includes('agent-name-1'), press?.props.label?.trim()]).toEqual(['hidden', true, true, true, ''])
 })
 
 // Card c7608dd590f6: the name now edits, so the robot's picture and its count are the presses that open its queue.
