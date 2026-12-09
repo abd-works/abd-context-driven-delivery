@@ -156,7 +156,7 @@ class MovedInGraph:
         self._nodes.edge_index.move_before(_MOVED_KINDS[1], child, other)
         for parent in parents - {None}:
             self._count_children_of(parent)
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return True
 
     def removed(self, path: str) -> bool:
@@ -175,7 +175,7 @@ class MovedInGraph:
         self._nodes.drop(dropped)
         if parent is not None:
             self._count_children_of(parent)
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return True
 
     def added(self, path: str, parent: str | None, practice: PracticeGuidance) -> bool:
@@ -201,7 +201,7 @@ class MovedInGraph:
             return False
         self._place_among_held(node)
         self._count_children_of(parent_node)
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return True
 
     def scenario_added(self, path: str, story: str, practice: PracticeGuidance) -> bool:
@@ -337,7 +337,7 @@ class MovedInGraph:
                 return False
             self._names.call(node, found.recorded_name)
         self._row_given(node, found)
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return True
 
     def _row_given(self, node: Node, found: StoryNode) -> None:
@@ -366,7 +366,7 @@ class MovedInGraph:
         self._read_sections_of(self._file)
         for parent in parents:
             self._count_children_of(parent)
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
 
     def _whole_file_kept(self, held: Node) -> None:
         """Have the File node held stand for every line its file now holds, its text read again when next asked."""
@@ -379,7 +379,7 @@ class MovedInGraph:
         them; the addition was taken."""
         self._read_sections_of(self._file)
         self._count_children_of(parent)
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return True
 
     def moved_under(self, moved: Node, parent: Node, node_id: str) -> bool:
@@ -401,7 +401,7 @@ class MovedInGraph:
             self._place_among_held(each)
         for counted in {left, parent} - {None}:
             self._count_children_of(counted)
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return True
 
     def delivered(self, story: Node, increment: Node, delivers: bool) -> bool:
@@ -411,7 +411,7 @@ class MovedInGraph:
         self._nodes.edge_index.drop(lambda edge: edge.kind == "stories" and edge.child is story and (delivers or edge.parent is increment))
         if delivers:
             self._nodes.graph.edges.relate("stories", increment, story)
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return True
 
     def increment_removed(self, increment: Node) -> bool:
@@ -420,7 +420,7 @@ class MovedInGraph:
         for practice in self._nodes.graph.practices.opened.values():
             practice.reading.in_graph.edge_index.drop(lambda edge: edge.parent is increment or edge.child is increment)
         self._nodes.drop({id(increment)})
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return True
 
     def increment_added(self, path: str, slice_file: str, practice: PracticeGuidance) -> bool:
@@ -436,13 +436,13 @@ class MovedInGraph:
         with read.batch_schema_sync():
             made.record(StoryRecording(read, practice, None), self._nodes.root)
         self._read_sections_of(slice_file)
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return bool(self._held(path))
 
     def increment_described(self, increment: Node, description: str) -> bool:
         """Give the increment its new description, as its lines in the thin slice were written; the edit is taken."""
         self._describe(increment, description)
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return True
 
     def increment_moved(self, moved: Node, before: Node) -> bool:
@@ -450,7 +450,7 @@ class MovedInGraph:
         in the thin slice; whether the graph held both as increments of the map."""
         if not self._nodes.edge_index.move_before("increments", moved, before):
             return False
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return True
 
     def renamed(self, names: dict[str, str]) -> bool:
@@ -470,6 +470,7 @@ class MovedInGraph:
                 files.add(node.source.file if node.source is not None else "")
         for file in files - {""}:
             self._read_sections_of(file)
+        self._tree_placed_again()
         return True
 
     def _held_for_renames(self, names: dict[str, str]) -> dict[str, list[Node]] | None:
@@ -491,7 +492,7 @@ class MovedInGraph:
             return False
         for path, node in held.items():
             self._describe(node, descriptions[path])
-        self._nodes.root.tree.rebuild()
+        self._tree_placed_again()
         return True
 
     def _describe(self, node: Node, description: str) -> None:
@@ -530,6 +531,12 @@ class MovedInGraph:
         if below:
             self._nodes.edge_index.move_before(_MOVED_KINDS[1], node, min(below, key=lambda each: each.source.start_line))
         self._read_sections_of(self._file)
+
+    def _tree_placed_again(self) -> None:
+        """Have the practice's explorer tree placed again from its edges before it is next read (``rebuild_trees``),
+        not while the edit is answered: the edit's answer reads no tree, and placing every node of a map the size of
+        this repository's took a seventh of a second."""
+        self._nodes.graph.practices.rebuild_trees([self._nodes.root.practice])
 
     def _read_sections_of(self, file: str) -> None:
         """Keep the heading sections of the File node of file as the file now reads, as a read of the file would."""

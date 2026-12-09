@@ -30,6 +30,7 @@ from harness.graph.graph_manifest import GraphManifest
 from harness.graph.load_scope import LoadScope
 from harness.graph.rule_reach import RuleReach
 from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
+from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
 if TYPE_CHECKING:
@@ -53,6 +54,10 @@ SERVER_TURN = threading.Lock()
 # The most files a refresh that runs no rules reads in the cdd server's own process while it answers a chat: reading a
 # few files holds the interpreter for milliseconds, while a worker takes the whole graph and hands it back.
 FILES_REFRESHED_IN_PROCESS = 20
+
+# The fewest nodes a graph holds for the heap to be settled after it is built: a collection walking a graph the size of
+# this repository's (some 11,000 story nodes) held an edit for half a second, and one of a spec's graph for nothing.
+NODES_WORTH_SETTLING = 5000
 
 
 class BuildStep(str, Enum):
@@ -475,11 +480,23 @@ class GraphBuild:
         anyone (defect #113). A refresh of a few files that runs no rules reads in this process even then, as a save
         that writes a story's lines asks, since a worker takes the whole graph and hands it back for a read of
         milliseconds, even when it asked to run apart: a view checking the few files of the nodes it shows, after an
-        edit wrote them, would otherwise wait seconds for a worker to start and hand the whole graph back."""
+        edit wrote them, would otherwise wait seconds for a worker to start and hand the whole graph back. A worker's
+        build, whose answer the graph's nodes are made again from, and a read of the whole working copy settle the heap
+        after it (*SettledHeap*), so the edits after it are never held by a collection walking the graph."""
         if (task.apart or answers_a_chat()) and not self._reads_a_few_files(task, state):
             self._run_apart(task, state)
+            self._heap_settled()
             return
         self._run_in_process(task, state)
+        if task.step is BuildStep.READ:
+            self._heap_settled()
+
+    def _heap_settled(self) -> None:
+        """Settle the heap when the graph holds enough nodes that a collection walking them would hold an edit; a
+        smaller graph, such as a spec's, is not worth the collection a settle makes."""
+        held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
+        if held >= NODES_WORTH_SETTLING:
+            SETTLED_HEAP.settle()
 
     def _reads_a_few_files(self, task: BuildTask, state: SavedGraph | None) -> bool:
         """Whether task refreshes only a few files of what the graph holds now and runs no rules: quick enough to read

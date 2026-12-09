@@ -431,12 +431,15 @@ class GraphReads:
 
         While another call's worker builds, as the warm read after a restart reads the changed code for minutes, the
         edit is made at once in the server's turn rather than waiting for it: the graph changes only as the worker's
-        answer is taken, and the files are read again after that (``_read_edited_beside_build``)."""
+        answer is taken, and the files are read again after that (``_read_edited_beside_build``).
+
+        The explorer trees are not placed for change: a node's parent and children place them as they are read
+        (``Node.parent``), and a change that moves a node queues its practice's tree to be placed again, so an edit
+        answers without placing every node of a practice it never reads the tree of."""
         if self._beside_a_build():
             with SERVER_TURN:
                 return self._changed_beside_build(files, change)
         with self.changing:
-            self._graph.practices.place_trees()
             since = self._graph.build.revision
             if not change():
                 return False
@@ -455,7 +458,6 @@ class GraphReads:
     def _changed_beside_build(self, files: list[Path], change: Callable[[], bool]) -> bool:
         """Make change on the graph while another call's worker builds, keeping files as read, and note them to be read
         again once the worker's answer is held."""
-        self._graph.practices.place_trees()
         if not change():
             return False
         manifest = self._graph.manifest

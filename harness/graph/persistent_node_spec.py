@@ -8,10 +8,12 @@ from pathlib import Path
 from expects import be_empty, contain, equal, expect, raise_error
 from mamba import before, context, description, included_context, it, shared_context
 
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.graph.change_log import ChangeLog, FidelityFormat
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.persistent_node import persisted
 from harness.graph.write_failures import EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
@@ -88,6 +90,20 @@ def _again(failure: Exception | None) -> None:
     """Raise failure again, so an example checks what a call raised."""
     if failure is not None:
         raise failure
+
+
+def _renamed_from_a_view(node, name: str, seen):
+    """Rename node in a call a view made, holding the log's turn until the call answers, as the cdd server's call does,
+    and answer what seen sees when it answers."""
+    turns, answering = node.persisted_on.changes.taking_turns, CALLS_BEING_ANSWERED.answering(ToolCall())
+    turns.acquire()
+    answering.__enter__()
+    try:
+        node.rename(name)
+        return seen()
+    finally:
+        answering.__exit__(None, None, None)
+        turns.release()
 
 
 def _edited_node(base: type, made) -> object:
@@ -170,6 +186,29 @@ with shared_context("a persistent node of a practice"):
 
             with it("should not write the change in the node's files a second time"):
                 expect(self.outcome["drawn"]).to(equal(self.drawn))
+
+    with context("that is renamed from a view, with another format active for it"):
+        with before.each:
+            self.outcome["draws"] = True
+            self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+            self.drawn_at_answer, self.behind_at_answer = _renamed_from_a_view(self.node, "Basket", lambda: (self.outcome["drawn"], self.graph.changes.behind(DRAWIO)))
+
+        with it("should answer before the other format is written"):
+            expect(self.drawn_at_answer).to(equal(0))
+
+        with it("should keep the change waiting for the other format when it answers, so its badge shows it behind"):
+            expect(self.behind_at_answer).to(equal(1))
+
+        with it("should write the change in the other format after it answers"):
+            WRITES_AFTER_ANSWER.of(self.graph.changes).write_waiting()
+            expect(self.graph.changes.behind(DRAWIO)).to(equal(0))
+
+        with context("that is renamed again before the other format is written"):
+            with before.each:
+                self.drawn_at_second_answer = _renamed_from_a_view(self.node, "Trolley", lambda: self.outcome["drawn"])
+
+            with it("should write the first change in the other format before making the second"):
+                expect(self.drawn_at_second_answer).to(equal(1))
 
     with context("that is renamed in a file changed by hand"):
         with before.each:

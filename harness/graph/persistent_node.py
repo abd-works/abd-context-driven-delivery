@@ -27,6 +27,7 @@ from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import EditWaitsInChangeLog, FailedWrite, HandEdit
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import SourceFile, data_field, identity
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
@@ -472,16 +473,28 @@ class PersistentNode(ModelNode):
     def persist(self, change: NodeChange, made: Callable[[], Answer], replaying: bool = False) -> Answer:
         """Keep change in the log, unless it is replayed from there, make it (made) in the node's own format, then
         write it in each other active format; answer what made answers, or the node as the graph holds it when its own
-        format is behind or refused the write. A change the edit refuses for its own reasons is withdrawn from the log."""
+        format is behind or refused the write. A change the edit refuses for its own reasons is withdrawn from the log.
+        A view's edit is answered before its other formats are written (*WritesAfterAnswer*), so the view shows it
+        within the second while their badges wait; the writes still waiting from an earlier edit are made first."""
         log = self.persisted_on.changes
+        writes = WRITES_AFTER_ANSWER.of(log)
         with log.taking_turns, log.making():
+            writes.write_waiting()
             logged = change if replaying else log.append(change)
             answer = self._made_in_own_format(logged, made, replaying)
+            if logged.source is ChangeSource.UI and not replaying:
+                writes.add(lambda: self._written_in_other_formats(logged))
+            else:
+                self._written_in_other_formats(logged)
+            return answer
+
+    def _written_in_other_formats(self, change: NodeChange) -> None:
+        """Write change in each active format but the node's own, then finish it (``written_everywhere``)."""
+        with self.persisted_on.changes.making():
             for format in self.persisted_on.active_formats:
                 if format != self.lines_format:
-                    self.write_in(format, logged)
-            self.written_everywhere(logged)
-            return answer
+                    self.write_in(format, change)
+            self.written_everywhere(change)
 
     def written_everywhere(self, change: NodeChange) -> None:
         """Finish change once every active format has had it written, such as moving the files a kind of node names
