@@ -280,7 +280,8 @@ with story("Write Node Edit To Markdown"):
             #   -> NodeLines.heading_renamed -> NodeNames.call -> ChangeLog.passed("markdown")
             self.project.call_from_chat("spec.rename", file=BDD_REALIZATION, read_path="change-log", name="graph change log")
         with then(".context/change-log-bdd-realization.md holds the new name on the spec change log's own lines"):
-            expect(self.project.lines_changed()).to(equal([("# BDD Realization — change log", "# BDD Realization — graph change log")]))
+            # The spec's first top describe writes the spec's name, so it takes the new name too (BddModel.rename).
+            expect(self.project.lines_changed()).to(equal([("# BDD Realization — change log", "# BDD Realization — graph change log"), ("### the change log a graph keeps its edits in", "### the graph change log a graph keeps its edits in")]))
         with and_("every other line of .context/change-log-bdd-realization.md is as it was"):
             expect(len(self.project.written.splitlines())).to(equal(len(BDD_REALIZATION_TEXT.splitlines())))
         with and_("the markdown format has passed the rename in the Change Log"):
