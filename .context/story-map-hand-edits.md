@@ -344,3 +344,27 @@ Card 618d765ce8a1. When the lead ends a turn asking the person something while t
 *Given* the lead's turn ended asking the person a question on Write the scenarios (a)
 *When* the person switches the queue off, then the minute passes
 *Then* no message is sent
+
+## Under (E) Build Prompt Queue (Gears)
+
+### (S) Person --> See CDD Tool On Each Task
+
+Card 07f62a08d709. A task step that names a CDD tool, written `<what the step does>: <action> <practice>-<fidelity> in <format>` as the robots' official CDD tool list (`tools/prompt_queue/hooks/queue/robot-cdd-tools.md`) sets out, shows that tool beside its text with the chat bar's own marks: its stage as one picture (⌕ discovery, ▤ specification, ⚙ implementation, ⛨ hardening), its practice as one chip in the practice's colour with its short name, and its action's and its format's pictures, so the person sees at a glance which tool each robot step runs. The cdd server reads the tool from the step's text and finds the fidelity's practice and stage in the practice catalogue (`StepTool`), so the band and the agent's tools agree; a step naming no tool, or a fidelity no practice has, shows its text only.
+
+#### Scenario: A task names a CDD tool
+
+*Given* Write the scenarios (a) has step 2 Scenarios: generate stories-scenarios in markdown
+*When* the person opens card [a]'s tasks
+*Then* step 2 shows ▤ for specification, the Stories chip in green, ▶ for generate and M↓ for markdown beside its text
+
+#### Scenario: A task names no CDD tool
+
+*Given* Write the scenarios (a) has step 3 Run the unit specs and push
+*When* the person opens card [a]'s tasks
+*Then* step 3 shows its text only
+
+#### Scenario: A task names a fidelity no practice has
+
+*Given* Write the scenarios (a) has step 4 Notes: generate stories-poems in markdown
+*When* the person opens card [a]'s tasks
+*Then* step 4 shows its text only
