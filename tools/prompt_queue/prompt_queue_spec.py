@@ -624,6 +624,45 @@ with describe(Queue):
             self.queue.item(self.goal).add_step("[human review] Merge to main now?")
             expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 3, "question": "Merge to main now?"}]))
 
+    with context("that the person looks over the robots for one that needs them"):
+        with before.each:
+            self.first, self.second = (prompt.id for prompt in self.queue.prompts)
+            self.queue.item(self.first).assign("Sparky")
+            self.queue.item(self.second).assign("Sparky")
+
+        with it("names no robot while none of its cards waits on the person"):
+            expect(self.queue.robots_asking).to(equal({}))
+
+        with it("says a robot whose card waits at a question needs a decision"):
+            self.queue.item(self.first).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[human review] Look at the story map", "state": "pending"}])
+            expect(self.queue.robots_asking).to(equal({"Sparky": "decision required"}))
+
+        with it("says a robot whose card is marked [decision required] needs a decision"):
+            self.queue.item(self.first).edit("[decision required] Merge to main now?")
+            expect(self.queue.robots_asking).to(equal({"Sparky": "decision required"}))
+
+        with it("says a robot whose card waits only on a review summary's tick needs a review"):
+            self.queue.item(self.first).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[review summary] No problems found", "state": "pending"}])
+            expect(self.queue.robots_asking).to(equal({"Sparky": "please review"}))
+
+        with it("says a decision over a review when one card asks each"):
+            self.queue.item(self.first).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[review summary] No problems found", "state": "pending"}])
+            self.queue.item(self.second).edit("[decision required] Merge to main now?")
+            expect(self.queue.robots_asking).to(equal({"Sparky": "decision required"}))
+
+        with it("leaves out a question its robot has not reached yet"):
+            self.queue.item(self.first).set_steps([{"text": "Write the stories", "state": "in_progress"}, {"text": "[human review] Look at the story map", "state": "pending"}])
+            expect(self.queue.robots_asking).to(equal({}))
+
+        with it("leaves out a done card"):
+            self.queue.item(self.first).edit("[decision required] Merge to main now?")
+            self.queue.item(self.first).done()
+            expect(self.queue.robots_asking).to(equal({}))
+
+        with it("answers what each robot needs with the whole queue, for the band"):
+            self.queue.item(self.first).edit("[decision required] Merge to main now?")
+            expect(data_of(self.queue.show_whole())["robots_asking"]).to(equal({"Sparky": "decision required"}))
+
     with context("that no card is left to work"):
         with before.each:
             self.goal = self.queue.prompts[0].id

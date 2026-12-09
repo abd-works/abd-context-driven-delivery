@@ -123,6 +123,9 @@ export type QueueState = {
   selected: string[]
   /** Every decision waiting on the person, as the cdd server answers them, which the band lists in one place. */
   waitingDecisions: WaitingDecision[]
+  /** What each robot waits on the person for, "decision required" or "please review", by its name as the queue spells
+   * it, as the cdd server decides it: a collapsed robot's line shows it in place of its count. */
+  robotsAsking: Record<string, string>
   /** The tiers the full-run form has on, while it is open; null while it is closed. */
   fullRunTiers: string[] | null
   /** The other chats to send the selected cards to, while the list to pick from is open; null while it is closed. */
@@ -156,6 +159,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     notice: await read($, notice),
     selected: selectedOn((await heldQueue($)).prompts, await read($, selected)),
     waitingDecisions: (await heldQueue($)).waiting_decisions ?? [],
+    robotsAsking: (await heldQueue($)).robots_asking ?? {},
     fullRunTiers: await read($, fullRunTiers),
     chatChoices: await read($, chatChoices),
   }

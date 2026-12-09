@@ -481,7 +481,10 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
 /** One robot on its own line, read as name - topic - progress: the robot, which opens its queue under its line and
  * closes it again, its name and its topic in full, each of which a press opens a box to edit, how many of its items are
  * done, such as 3/5, which opens and closes its queue as the robot does, and where it stands, done, working or not
- * started, read from its cards (robotStateOf). The name's colour shows whether the robot's cards are open or closed. */
+ * started, read from its cards (robotStateOf). While one of its cards waits on the person, the line says what for in
+ * the person's colour in place of the count, "decision required" or "please review", as the cdd server decides it
+ * (robots_asking), and a press there opens its queue as the count does. The name's colour shows whether the robot's
+ * cards are open or closed. */
 function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueState, task: SubAgentTask, place: number) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
@@ -494,7 +497,8 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
     : <Text key={`robot-${number}`} color={LOOK.accent}>🤖</Text>
 
   const progress = `${items.filter(item => item.is_done).length}/${items.length} ${robotStateOf(items, state.startedRobots.includes(name))}`
-  const theme = themeOf(state.themes, name)
+  const asking = byRobotName(state.robotsAsking, name)
+  const theme = byRobotName(state.themes, name)
   const topic = topicOf(theme)
   const isEditingTopic = state.editing?.target === 'topic' && state.editing.robot === name
   const isEditingName = state.editing?.target === 'robot' && state.editing.robot === name
@@ -516,7 +520,10 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
           {PressAreaView($, e, `agent-theme-${number}`, CARD_PRESS_AREA, () => editTopic($, name, theme))}
         </Box>
         <Text color={LOOK.muted}>-</Text>
-        <Button key={`agent-progress-${number}`} plain dimColor label={progress} onPress={() => toggleAgentQueue($, place)} />
+        {asking
+          ? ClippedPressView($, e, `agent-progress-box-${number}`, `agent-progress-${number}`,
+            <Text bold color={LOOK.human}>{asking}</Text>, () => toggleAgentQueue($, place))
+          : <Button key={`agent-progress-${number}`} plain dimColor label={progress} onPress={() => toggleAgentQueue($, place)} />}
         {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: `Flush ${name}: take its finished cards off, keeping a copy of each in the queue archive; its open cards stay` }, () => flushRobot($, name))}
       </Box>
       {(isEditingName || isEditingTopic) && (
@@ -526,11 +533,11 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   )
 }
 
-/** A robot's theme, matched to its name with no regard to case or outer spaces, as the queue matches robots; empty for
- * a robot nobody gave one. */
-function themeOf(themes: Record<string, string>, name: string): string {
+/** What the cdd server answers for a robot by its name, such as its theme or what it waits on the person for, matched to
+ * its name with no regard to case or outer spaces, as the queue matches robots; empty for a robot it names nothing for. */
+function byRobotName(answered: Record<string, string>, name: string): string {
   const named = name.trim().toLowerCase()
-  return Object.entries(themes).find(([robot]) => robot.trim().toLowerCase() === named)?.[1] ?? ''
+  return Object.entries(answered).find(([robot]) => robot.trim().toLowerCase() === named)?.[1] ?? ''
 }
 
 /** A robot's theme as the band shows it, whole, without its outer spaces. */

@@ -57,6 +57,12 @@ HUMAN_STEP_MARK = "[human review]"
 REVIEW_SUMMARY_MARK = "[review summary]"
 # Every mark that makes a step the person's.
 HUMAN_STEP_MARKS = (HUMAN_STEP_MARK, REVIEW_SUMMARY_MARK)
+# What the band shows on a collapsed robot's line, in place of its count, when one of its cards waits on the person: a
+# question to answer outranks a summary to tick, since the robot cannot go on until it is answered.
+ASKS_DECISION = "decision required"
+ASKS_REVIEW = "please review"
+# Each ask, the one that outranks the others first.
+ASKS_IN_RANK = (ASKS_DECISION, ASKS_REVIEW)
 # How many done prompts the queue's answer brings, the latest in the queue's order, each in brief: a long history of
 # done prompts, each with its steps and files, made the answer too long for the chat's tool result limit.
 DONE_PROMPTS_ANSWERED = 10
@@ -363,6 +369,12 @@ class ItemSteps:
         return self.pointer + 1 in self.human_steps
 
     @property
+    def is_at_question(self) -> bool:
+        """Whether the pointer stands on a [human review] step, so the work waits on the person's answer; a question
+        further on, which the work has not reached, asks nothing yet."""
+        return self.pointer < len(self._steps) and self._steps[self.pointer]["text"].startswith(HUMAN_STEP_MARK)
+
+    @property
     def awaits_review_tick(self) -> bool:
         """Whether a [review summary] step is not ticked: the work waits on the person's tick, but asks nothing. A
         reviewer adds the summary only once the robot has called its card done, so a step the robot left unticked before
@@ -584,6 +596,17 @@ class Item:
         if steps or self.steps.is_at_human_step or not self._text.startswith(DECISION_MARK):
             return steps
         return [WaitingDecision(item=self._id, step=0, question=self._text[len(DECISION_MARK):].strip())]
+
+    @property
+    def asks_person(self) -> str:
+        """What it waits on the person for, while it is open: a decision (ASKS_DECISION) when its text starts with
+        [decision required] or its pointer stands on a [human review] question; a review (ASKS_REVIEW) when only a
+        [review summary] is not ticked; empty when it waits on the person for nothing."""
+        if self.is_done:
+            return ""
+        if self._text.startswith(DECISION_MARK) or self.steps.is_at_question:
+            return ASKS_DECISION
+        return ASKS_REVIEW if self.steps.awaits_review_tick else ""
 
     @property
     @data_field
@@ -959,6 +982,13 @@ class Bot:
         return next((item for item in self.items if item.is_waiting), None)
 
     @property
+    def asks_person(self) -> str:
+        """What its robot waits on the person for, read from its open cards: a decision when any card asks one, else a
+        review when any card's summary waits for the person's tick, else empty."""
+        asks = {item.asks_person for item in self.items}
+        return next((ask for ask in ASKS_IN_RANK if ask in asks), "")
+
+    @property
     def is_lead(self) -> bool:
         """Whether it stands for the lead chat itself, which works the cards given to it and starts no robot for them."""
         return self._name.casefold() == LEAD_ROBOT
@@ -1291,6 +1321,15 @@ class Queue:
         """Every decision waiting on the person, in queue order, so the band lists them in one place: each human step not
         ticked on an open item, and each open item asking a decision that has no such step, each with its question."""
         return [decision for prompt in self.prompts for decision in prompt.waiting_decisions]
+
+    @property
+    @data_field
+    def robots_asking(self) -> dict[str, str]:
+        """What each bot waits on the person for, by the bot's name as the queue spells it: "decision required" or
+        "please review", which the band shows on a collapsed robot's line in place of its count, so the person sees
+        which robot needs them; a bot waiting on the person for nothing is left out."""
+        asking = {bot.name: bot.asks_person for bot in self.bots}
+        return {name: ask for name, ask in asking.items() if ask}
 
     def item(self, item: str) -> Item:
         """The item whose id is item, refused with *PromptNotQueued* when the queue holds none."""

@@ -3629,6 +3629,38 @@ test("a closed robot shows how many of its items are done beside it, such as 1/2
   await ui.unmount()
 })
 
+/** A closed robot's line, Sparky holding two cards, with what the cdd server answers that the robot waits on the person
+ * for, by its name as robots_asking spells it. */
+async function closedRobotLine($: TestEngine, on: TestOn, robotsAsking: Record<string, string>): Promise<string> {
+  const seeded = groupedQueue(on, [{ description: 'Write the story map', prompts: ['Write the scenarios', 'Run the unit tier'], name: 'Sparky' }])
+  seeded.stored.expandedAgents = { value: [], version: 1 }
+  seeded.stored.queue = { value: { chat: CHAT, is_on: true, prompts: ([{ ...QUEUED[0], is_done: true, robot: 'Sparky' }, { ...QUEUED[1], robot: 'Sparky' }]).map(answered), robots_asking: robotsAsking }, version: 2 }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const line = (await ui.find({ type: 'Box', key: 'agent-robot-1' }))?.text ?? ''
+  await ui.unmount()
+  return line
+}
+
+test("a closed robot whose card waits on a question says 'decision required' in place of its count", async ($, on) => {
+  const line = await closedRobotLine($, on, { sparky: 'decision required' })
+  expect([line.includes('decision required'), line.includes('1/2')]).toEqual([true, false])
+})
+
+test("a closed robot whose card waits only on a review summary's tick says 'please review' in place of its count", async ($, on) => {
+  const line = await closedRobotLine($, on, { Sparky: 'please review' })
+  expect([line.includes('please review'), line.includes('1/2')]).toEqual([true, false])
+})
+
+test("a press on a closed robot's 'decision required' opens its queue, as its count does", async ($, on) => {
+  const seeded = groupedQueue(on, [{ description: 'Write the story map', prompts: ['Write the scenarios', 'Run the unit tier'], name: 'Sparky' }])
+  seeded.stored.expandedAgents = { value: [], version: 1 }
+  seeded.stored.queue = { value: { chat: CHAT, is_on: true, prompts: ([{ ...QUEUED[0], robot: 'Sparky' }, { ...QUEUED[1], robot: 'Sparky' }]).map(answered), robots_asking: { Sparky: 'decision required' } }, version: 2 }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'agent-progress-1' })
+  await ui.unmount()
+  expect(seeded.stored.expandedAgents?.value).toEqual([0])
+})
+
 
 /** A robot's sub-agent ends its turn while this chat plays in sub-agent mode: what this chat is asked, and the waits the
  * queue set to check on the robot again. */
