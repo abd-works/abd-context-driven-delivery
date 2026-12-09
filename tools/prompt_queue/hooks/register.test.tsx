@@ -57,6 +57,16 @@ function answered(prompt: Prompt) {
   return { ...prompt, is_waiting: !prompt.is_done && !prompt.text.startsWith('[decision required]') && !prompt.waits_on_chat, step_pointer: pointer === -1 ? steps.length : pointer, human_steps }
 }
 
+/** The decisions a card waits on the person for, as Queue.waiting_decisions answers them: each human step not ticked on
+ * an open card, with its question; with none, the card itself when it asks a decision. */
+function waitingDecisionsOf(prompt: Prompt) {
+  if (prompt.is_done) return []
+  const steps = (prompt.steps ?? []).flatMap((step, place) => step.text.startsWith('[human review]') && step.state !== 'done'
+    ? [{ item: prompt.id, step: place + 1, question: step.text.slice('[human review]'.length).trim() }] : [])
+  if (steps.length || !prompt.text.startsWith('[decision required]')) return steps
+  return [{ item: prompt.id, step: 0, question: prompt.text.slice('[decision required]'.length).trim() }]
+}
+
 /** The cdd server's prompt queue tools for one chat, in memory: the same tools as tools/prompt_queue's Queue, Bot, Item
  * and ItemStep, keyed by their MCP names. queue.show answers the whole queue; every other tool answers only that it
  * worked, a create with the ids it made. */
@@ -84,6 +94,7 @@ function promptQueueTools(prompts: Prompt[]) {
     ...(switched.isSubAgentMode === undefined ? {} : { is_sub_agent_mode: switched.isSubAgentMode }),
     themes: { ...themes },
     done_left_out: shown().leftOut,
+    waiting_decisions: prompts.flatMap(waitingDecisionsOf),
   })
   const ok = { ok: true }
   const at = (id: unknown) => prompts.findIndex(prompt => prompt.id === id)
@@ -1134,6 +1145,37 @@ test("✓ beside a human step ticks it done as the person's review", async ($, o
   const seeded = await pressedQueue($, on, REVIEWED.map(prompt => ({ ...prompt, steps: prompt.steps!.map(step => ({ ...step })) })), ['review-step-a-2'])
 
   expect(seeded.prompts[0]!.steps!.map(step => step.state)).toEqual(['done', 'done', 'in_progress'])
+})
+
+const DECIDING = [
+  { id: 'a', text: '[decision required] Merge to main now?' },
+  { id: 'b', text: 'Write the scenarios', steps: [{ text: 'Write the stories', state: 'in_progress' }, { text: '[human review] Look at the story map', state: 'pending' }] },
+] as Prompt[]
+
+test('the open queue shows no list of waiting decisions while none waits', async ($, on) => {
+  seedQueue(on, true)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(Boolean(await ui.find({ type: 'Box', key: 'waiting-decisions' }))).toBe(false)
+  await ui.unmount()
+})
+
+test('the open queue lists every decision waiting, with its card and its question, in one place', async ($, on) => {
+  seedQueue(on, true, '', DECIDING)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const listed = JSON.stringify(await ui.find({ type: 'Box', key: 'waiting-decisions' }))
+  await ui.unmount()
+
+  expect(['2 decisions waiting', '1. Merge to main now?', '2. step 2: Look at the story map'].map(words => listed.includes(words))).toEqual([true, true, true])
+})
+
+test('✓ on a human step in the list of waiting decisions ticks it done and takes it off the list', async ($, on) => {
+  const seeded = await pressedQueue($, on, DECIDING.map(prompt => structuredClone(prompt)), ['decision-review-b-2'])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const listed = JSON.stringify(await ui.find({ type: 'Box', key: 'waiting-decisions' }))
+  await ui.unmount()
+
+  expect([seeded.prompts[1]!.steps![1]!.state, listed.includes('Look at the story map')]).toEqual(['done', false])
 })
 
 test("in sub-agent mode each robot's queue has its own pointer", async ($, on) => {
@@ -3468,6 +3510,12 @@ test("a chat that starts again holding a robot's cards says the robot is gone, n
   expect([warning.includes('[a]'), warning.includes('[c]'), warning.includes('C:/work'), warning.includes('harness/graph/graph_rules.py'), warning.includes('harness/graph/new_rule.py')]).toEqual([true, true, true, true, true])
 })
 
+test("a chat that starts again tells the lead to have a new robot read its card's steps first and go on from the first not done", async ($, on) => {
+  const { asked } = await chatRestarted($, on)
+
+  expect(asked.join('\n')).toContain("read the card's steps first, which hold what the gone robot found and decided, and go on from the first step not done")
+})
+
 test("a chat that starts again tells the lead not to wait on a robot it can no longer reach", async ($, on) => {
   const { asked } = await chatRestarted($, on)
 
@@ -3783,4 +3831,92 @@ test("↑ on a card in a robot's queue moves it above that robot's previous card
   await ui.unmount()
 
   expect(seeded.prompts.map(prompt => prompt.id)).toEqual(['c', 'a', 'b'])
+})
+
+// Card 70998d7cbaab (2026-12-09): after a reload the restart check reported a robot the person had stopped as gone and
+// took its cards back; and a helper sub-agent the lead started, such as the handoff writer, was taken for a robot.
+
+/** This chat starts again holding Sparky and Bolt on their cards, after the person stopped Sparky: its sub-agent's turn
+ * ended interrupted, or the lead's TaskStop named it. The engine lists both sub-agents as killed by the restart. */
+async function chatRestartedAfterStop($: TestEngine, on: TestOn, stop: 'aborted' | 'TaskStop') {
+  const seeded = seedQueue(on, true, '', RESTARTED_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.sentCards = { value: { Sparky: 'a', Bolt: 'b' }, version: 1 }
+  seeded.stored.robotAgents = { value: { Sparky: 'a1111111111', Bolt: 'a2222222222' }, version: 1 }
+  on('command.register', () => ({ value: undefined }) as never)
+  on('session.start', (_, e) => ({ cwd: (e as { cwd: string }).cwd }))
+  on('agent.list', () => ({ value: [{ id: 'a1111111111', status: 'killed', cwd: 'C:/work' }, { id: 'a2222222222', status: 'killed', cwd: 'C:/work' }] }) as never)
+  on('fs.exists', () => ({ value: false }))
+  on('process.run', (() => ({ value: { exitCode: 0, stdout: '', stderr: '' } })) as never)
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  on('turn.start', (_, e) => e)
+  on('turn.complete', () => ({ text: '' }))
+  if (stop === 'aborted') {
+    await $.turn.start({ text: 'Card [a]: Write the scenarios', turnId: 'r1', agentId: 'a1111111111' } as never)
+    await $.turn.complete({ ...FINISHED_TURN, isAborted: true, reason: 'aborted', agentId: 'a1111111111' } as never)
+  } else {
+    on('tool.call', () => ({ result: { content: 'stopped' } }) as never)
+    await $.tool.call({ tool: 'TaskStop', task_id: 'a1111111111' } as never)
+  }
+  await unawaitedWorkSettled()
+  await $.session.start({ cwd: RESTART_FOLDER, surface: 'desktop', isInteractive: true })
+  await unawaitedWorkSettled()
+  return { asked, seeded }
+}
+
+for (const stop of ['aborted', 'TaskStop'] as const) {
+  test(`a robot the person stopped (${stop}) is not reported gone after a restart`, async ($, on) => {
+    const { asked } = await chatRestartedAfterStop($, on, stop)
+
+    expect([asked.some(text => text.includes('Sparky')), asked.some(text => text.includes('Bolt'))]).toEqual([false, true])
+  })
+
+  test(`a robot the person stopped (${stop}) keeps its cards after a restart`, async ($, on) => {
+    const { seeded } = await chatRestartedAfterStop($, on, stop)
+
+    expect(seeded.prompts.map(prompt => prompt.robot ?? '')).toEqual(['Sparky', 'Sparky', ''])
+  })
+}
+
+test('a robot the person stopped is not checked on while its card is not done', async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.isPlaying = { value: true, version: 1 }
+  seeded.stored.sentCards = { value: { Sparky: 'a' }, version: 1 }
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  const waits = heldClock(on)
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  on('turn.start', (_, e) => e)
+  on('turn.complete', () => ({ text: '' }))
+  await $.turn.start({ text: 'Card [a]: Write the scenarios', turnId: 'r1', agentId: 's1' } as never)
+  await $.turn.complete({ ...FINISHED_TURN, isAborted: true, reason: 'aborted', agentId: 's1' } as never)
+  await unawaitedWorkSettled()
+  for (const wait of waits) wait.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked.filter(text => text.includes('Sparky'))).toEqual([])
+})
+
+test('a robot started again after the person stopped it is meant to work once more', async ($, on) => {
+  const { seeded } = await agentStarted($, on, 'Sparky: Write the scenarios', 'Card [a]: Write the scenarios')
+  seeded.stored.stoppedRobots = { value: ['Sparky'], version: 1 }
+  await $.agent.spawn({ description: 'Sparky: Write the scenarios', prompt: 'Card [a]: Write the scenarios' })
+
+  expect(seeded.stored.stoppedRobots?.value).toEqual([])
+})
+
+test('a helper sub-agent whose prompt only mentions a card is no robot: the queue ties no robot to it', async ($, on) => {
+  const { seeded, started } = await agentStarted($, on, 'Write the session handoff', 'Write the handoff. The queue stands at card [a]: Write the scenarios, step 2.')
+
+  expect([seeded.stored.robotAgents?.value ?? {}, started]).toEqual([{}, ['Write the session handoff']])
 })

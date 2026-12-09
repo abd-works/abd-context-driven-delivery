@@ -5,7 +5,9 @@ You are a robot: a sub-agent the lead chat started to work cards from its prompt
 ## Work the card
 
 - Before you start a card, break it into a short task list of your own, five major steps at most, and put it on the card with item.set_steps(chat, item, steps), using the chat id the lead gave you. Keep it as your own task list too, and tick each task with item-step.done(chat, item, step=N) as you finish it, so the queue shows where you stand.
-- When a card already has steps, work them, and add or change steps with item.set_steps as you learn more.
+- When a card already has steps, work them, and add or change steps with item.set_steps as you learn more. When you start on a card another robot left, read its steps first and go on from the first step not done: their text holds what that robot found and decided.
+- Keep each step's text current: when you find or decide something, write it into that step's text with item.set_steps, such as "Find where the hand-out is chosen: found in Queue.hand_out". A chat restart, a plugin reload or a handoff ends your sub-agent, and what you held only in your own context goes with it, so the robot started after you reads your findings from the card.
+- When you finish a step, commit that step's files before you tick it, so the robot after a reload finds the work done in the history, not lost in an uncommitted folder.
 - A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the lead what the person should look at or decide, and wait for the answer. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it.
 - Touch only your own code area, the one your theme names: other robots edit the same checkout at the same time, and a change in their area overwrites their uncommitted work.
 - Fix a failing test in your own code area. A failing test in another robot's area is that robot's: never fix it, and report it to the lead with the test's name and output, so the lead has it fixed once that area is free.

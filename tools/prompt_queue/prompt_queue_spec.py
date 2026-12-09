@@ -546,6 +546,37 @@ with describe(Queue):
             self.queue.item(self.goal).add_step("   ")
             expect([self.queue.prompts[0].is_done, len(self.queue.prompts[0].listed_steps)]).to(equal([True, 2]))
 
+    with context("that the person looks for the decisions waiting on them"):
+        with it("finds none while no card asks a decision or holds a human step"):
+            expect(self.queue.waiting_decisions).to(equal([]))
+
+        with it("lists a card asking a decision with its question, and a human step not done with its question, in queue order"):
+            first, second = (prompt.id for prompt in self.queue.prompts)
+            self.queue.item(first).edit("[decision required] Merge to main now?")
+            self.queue.item(second).set_steps([{"text": "Write the stories", "state": "in_progress"}, {"text": "[human review] Look at the story map", "state": "pending"}])
+            expect(self.queue.waiting_decisions).to(equal([
+                {"item": first, "step": 0, "question": "Merge to main now?"},
+                {"item": second, "step": 2, "question": "Look at the story map"},
+            ]))
+
+        with it("lists only the human step of a card asking a decision because it reached that step"):
+            goal = self.queue.prompts[0].id
+            self.queue.item(goal).set_steps([{"text": "Write the stories", "state": "in_progress"}, {"text": "[human review] Look at the story map", "state": "pending"}])
+            self.queue.item(goal).step(1).done()
+            expect(self.queue.waiting_decisions).to(equal([{"item": goal, "step": 2, "question": "Look at the story map"}]))
+
+        with it("leaves out a human step the person ticked and a done card"):
+            first, second = (prompt.id for prompt in self.queue.prompts)
+            self.queue.item(first).set_steps([{"text": "[human review] Look at the story map", "state": "pending"}])
+            self.queue.item(first).step(1).review_done()
+            self.queue.item(second).edit("[decision required] Merge to main now?")
+            self.queue.item(second).done()
+            expect(self.queue.waiting_decisions).to(equal([]))
+
+        with it("answers the decisions waiting with the whole queue, for the band"):
+            self.queue.item(self.queue.prompts[0].id).edit("[decision required] Merge to main now?")
+            expect(data_of(self.queue.show_whole())["waiting_decisions"]).to(equal([{"item": self.queue.prompts[0].id, "step": 0, "question": "Merge to main now?"}]))
+
     with it("refuses to file a message under a goal the queue does not hold"):
         expect(lambda: self.queue.item("gone").add_interruption("cut the text")).to(raise_error(PromptNotQueued))
 
@@ -1340,6 +1371,15 @@ with describe("the robot brief every robot reads"):
 
         with it("tells the robot to tick each task with item-step.done"):
             expect(self.brief).to(contain("item-step.done"))
+
+        with it("tells the robot to write what it found and decided into its step's text, so a robot after a reload picks up from it"):
+            expect(self.brief).to(contain("write it into that step's text with item.set_steps"))
+
+        with it("tells the robot to commit each finished step's files before ticking it"):
+            expect(self.brief).to(contain("commit that step's files"))
+
+        with it("tells a robot started on a card another robot left to read its steps first and go on from the first not done"):
+            expect(self.brief).to(contain("read its steps first and go on from the first step not done"))
 
         with it("leaves a [human review] step to the person"):
             expect(self.brief).to(contain('"[human review]" is the person\'s'))

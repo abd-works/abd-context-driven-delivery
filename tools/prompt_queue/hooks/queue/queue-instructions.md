@@ -166,7 +166,7 @@ Your context window is {percent}% full, past half, so do not take the next card.
 
 This chat started again, and a restart ends every sub-agent the chat started: these robots can no longer be reached, so do not wait on them or say they are still working.
 {reports}
-Tell the person which robots are gone. For each card, read the uncommitted changes in its folder against the card and its steps, then either finish the card yourself or start a new robot on it from the step it stands at, with item.assign and an Agent call, and tell that robot about the changes already made.
+Tell the person which robots are gone. For each card, read the uncommitted changes in its folder against the card and its steps, then either finish the card yourself or start a new robot on it from the step it stands at, with item.assign and an Agent call, and tell that robot about the changes already made, and to read the card's steps first, which hold what the gone robot found and decided, and go on from the first step not done.
 
 ## Gone robot
 
