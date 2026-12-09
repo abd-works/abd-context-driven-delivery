@@ -299,7 +299,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 	// the steps data field: ItemSteps.shown, each step with the CDD tool it names
 + step_pointer: int
 + human_steps: list[int]
-	// the number, from 1, of each step whose text starts with [human review]
+	// the number, from 1, of each step whose text starts with [human review] or [review summary]
 + attachments: list[str]
 + is_done: bool
 + robot: str
@@ -307,7 +307,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + is_waiting: bool
 	// neither done, nor asking a decision ([decision required]), nor waiting on another chat
 + waiting_decisions: list[WaitingDecision]
-	// while open: each human step not ticked, with its question; with none, itself when it asks a decision, as step 0
+	// while open: each [human review] step not ticked, with its question; with none, and not waiting at a human step, itself when it asks a decision, as step 0; a [review summary] step is never one
 + run_outcome: str
 	// how a robot's run on it ended: done, waiting on the person, waiting on another chat, or stopped, card not done
 + brief: list[str]
@@ -413,9 +413,9 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 	// listed, each step naming a CDD tool carrying its StepTool's data as tool; what Item's steps data field answers, while the queue's file keeps listed
 + pointer: int
 + human_steps: list[int]
-	// the number, from 1, of each step whose text starts with [human review]
+	// the number, from 1, of each step whose text starts with [human review] or [review summary]
 + decision_steps_not_done: list[tuple[int, str]]
-	// each human step not ticked: its number and its question, the text after the mark
+	// each [human review] step not ticked: its number and its question, the text after the mark; a [review summary] step asks nothing and is left out
 + is_at_human_step: bool
 + are_all_done: bool
 	// there are steps and every one is done
