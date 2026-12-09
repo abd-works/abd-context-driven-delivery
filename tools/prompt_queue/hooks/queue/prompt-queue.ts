@@ -4,7 +4,7 @@ import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAt
 import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
-import { botFlush, botNew, botSetTheme } from './bot-client'
+import { botFlush, botNew, botRecordRun, botSetTheme } from './bot-client'
 import { queueInstructions, ROBOT_BRIEF_FILE, type QueueInstructions } from './queue-instructions'
 import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
@@ -625,6 +625,22 @@ export async function startAgentTurn($: EngineInterface, agentId: string): Promi
 export async function finishAgentTurn($: EngineInterface, agentId: string): Promise<void> {
   await update($, workingAgents, working => working.filter(id => id !== agentId))
   await scheduleRobotCheck($, agentId, ROBOT_FIRST_CHECK_MS)
+  await recordRobotRun($, agentId).catch(thrown => showCallFailure($, thrown))
+}
+
+/** The run a robot's sub-agent just ended a turn of, kept on the cdd server: its robot, the card it was handed, the
+ * tokens the engine counts for it and the seconds since it started. A sub-agent that is no robot's keeps no run. */
+async function recordRobotRun($: EngineInterface, agentId: string): Promise<void> {
+  const robot = Object.entries(await read($, robotAgents)).find(([, agent]) => agent === agentId)?.[0]
+  const card = robot ? (await read($, sentCards))[robot] : undefined
+  if (!robot || !card) {
+    return
+  }
+  const agent = (await $.agent.list()).find(listed => listed.id === agentId)
+  if (!agent) {
+    return
+  }
+  await botRecordRun($, robot, card, agent.tokenCount, Math.round((Date.now() - agent.startTime) / 1000))
 }
 
 async function scheduleRobotCheck($: EngineInterface, agentId: string, ms: number): Promise<void> {

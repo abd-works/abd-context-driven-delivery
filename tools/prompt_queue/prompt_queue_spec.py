@@ -1331,3 +1331,49 @@ with describe("the robot brief every robot reads"):
             fields = ["Card:", "Robot:", "Commits:", "Files:", "Specs run:", "Heavy and e2e still to run:", "Open questions:"]
             places = [self.brief.index(field) for field in fields]
             expect(places).to(equal(sorted(places)))
+
+
+with describe("a robot's runs"):
+
+    with before.each:
+        import tempfile
+
+        self.folder = Path(tempfile.mkdtemp())
+        self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
+        self.ids = self.queue.new_bot("Sparky", "Scenarios", [{"text": "Write the scenarios"}, {"text": "Validate them"}])["ids"]
+
+    with context("that its sub-agent ends a turn with its card done"):
+
+        with before.each:
+            self.queue.item(self.ids[0]).done()
+            self.queue.bot("Sparky").record_run(self.ids[0], 42000, 300)
+
+        with it("keeps the run beside the queue: the robot, its card, its tokens, its seconds and done"):
+            run = json.loads((self.folder / "robot-runs.jsonl").read_text(encoding="utf-8").splitlines()[0])
+            expect({key: run[key] for key in ("robot", "card", "tokens", "seconds", "outcome")}).to(equal({"robot": "Sparky", "card": self.ids[0], "tokens": 42000, "seconds": 300, "outcome": "done"}))
+
+    with context("that its sub-agent ends a turn with its card not done"):
+
+        with it("keeps the run as stopped with the card not done"):
+            self.queue.bot("Sparky").record_run(self.ids[1], 8000, 60)
+            run = json.loads((self.folder / "robot-runs.jsonl").read_text(encoding="utf-8").splitlines()[0])
+            expect(run["outcome"]).to(equal("stopped, card not done"))
+
+    with context("that its card waits on the person"):
+
+        with it("keeps the run as waiting on the person"):
+            self.queue.item(self.ids[1]).wait_on_person()
+            self.queue.bot("Sparky").record_run(self.ids[1], 8000, 60)
+            run = json.loads((self.folder / "robot-runs.jsonl").read_text(encoding="utf-8").splitlines()[0])
+            expect(run["outcome"]).to(equal("waiting on the person"))
+
+    with context("that the lead asks for every robot's runs"):
+
+        with it("adds up each robot's runs, tokens and seconds, and counts how each run ended"):
+            self.queue.item(self.ids[0]).done()
+            self.queue.bot("Sparky").record_run(self.ids[0], 42000, 300)
+            self.queue.bot("Sparky").record_run(self.ids[1], 8000, 60)
+            expect(self.queue.robot_runs()).to(equal({"robots": [{"robot": "Sparky", "runs": 2, "tokens": 50000, "seconds": 360, "outcomes": {"done": 1, "stopped, card not done": 1}}]}))
+
+        with it("answers no robots while none has run"):
+            expect(self.queue.robot_runs()).to(equal({"robots": []}))

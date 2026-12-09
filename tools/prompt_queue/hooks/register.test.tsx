@@ -3259,6 +3259,21 @@ async function robotStopped($: TestEngine, on: TestOn, prompts: Prompt[] = ROBOT
   return { asked, waits, seeded }
 }
 
+test("a robot's sub-agent ending a turn keeps its run on the cdd server: the robot, its card, its tokens and its seconds", async ($, on) => {
+  on('agent.list', () => ({ value: [{ id: 's1', tokenCount: 42_000, startTime: Date.now() - 300_000 }] }) as never)
+  const { seeded } = await robotStopped($, on)
+
+  const run = seeded.calls.find(call => call.tool === 'bot.record_run')?.args
+  expect([run?.bot, run?.card, run?.tokens, Math.round(Number(run?.seconds) / 10) * 10]).toEqual(['Sparky', 'a', 42_000, 300])
+})
+
+test("a sub-agent that is no robot's keeps no run", async ($, on) => {
+  on('agent.list', () => ({ value: [{ id: 'helper', tokenCount: 9_000, startTime: Date.now() }] }) as never)
+  const { seeded } = await robotStopped($, on, ROBOT_CARDS, 'helper')
+
+  expect(seeded.calls.filter(call => call.tool === 'bot.record_run')).toEqual([])
+})
+
 test('a robot whose sub-agent stops with its card not done is checked on a minute later', async ($, on) => {
   const { asked, waits } = await robotStopped($, on)
 

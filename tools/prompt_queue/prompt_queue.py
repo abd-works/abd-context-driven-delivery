@@ -28,6 +28,8 @@ from space.session.session import Session
 
 # The file in a chat's own folder that holds its queue.
 QUEUE_FILE = "prompt-queue.json"
+# Beside the queue in the chat's folder: one line for each turn a robot's sub-agent ended, its tokens, time and outcome.
+ROBOT_RUNS_FILE = "robot-runs.jsonl"
 # How many hex characters of a random id name a queued prompt: short enough to read in the queue, enough not to repeat.
 _PROMPT_ID_LENGTH = 12
 # The folder beside a chat's queue file that holds the images and documents queued with its prompts.
@@ -491,6 +493,18 @@ class Item:
         return self._robot
 
     @property
+    def run_outcome(self) -> str:
+        """How a robot's run on it ended, read from where it stands: done; waiting on the person, for a decision or
+        their step; waiting on another chat; or stopped with the card not done."""
+        if self.is_done:
+            return "done"
+        if self._text.startswith(DECISION_MARK) or self.steps.is_at_human_step:
+            return "waiting on the person"
+        if self._waits_on_chat:
+            return "waiting on another chat"
+        return "stopped, card not done"
+
+    @property
     @data_field
     def waits_on_chat(self) -> str:
         """The id of the other chat whose work it waits on, such as fixes that must reach stable first; empty for none.
@@ -890,6 +904,12 @@ class Bot:
         """For the lead only, never a person's button: take every item of this bot off the queue, done or not, keeping a copy of each in the chat's queue archive and deleting the files attached to them; every other item stays. The bot keeps its theme, so it stays ready for new items; bot.remove takes the bot off. To take off only its finished items, call bot.flush. Answers only that it worked."""
         return self._queue.take_off_items(self._holds)
 
+    @mcp
+    @agent_tool
+    def record_run(self, card: str, tokens: int, seconds: int) -> dict:
+        """Keep one run of this bot's sub-agent, which the queue mod sends each time that sub-agent ends a turn: card, the id of the card it was handed, the tokens it has used and the seconds it has run. Its outcome is read from the card as it stands: done, waiting on the person, waiting on another chat, or stopped with the card not done. Answers only that it worked."""
+        return self._queue.keep_robot_run(self._name, self._queue.item(card), tokens, seconds)
+
     def _holds(self, item: Item) -> bool:
         return item.robot.casefold() == self._name.casefold()
 
@@ -966,6 +986,14 @@ class RobotNotNamed(ValueError):
         super().__init__(f"{robot!r} names no bot, so the theme {theme!r} was not kept: name the bot")
         self.robot = robot
         self.theme = theme
+
+
+class RobotRunsUnreadable(JsonFileUnreadable):
+    """A chat's record of robot runs holds a line that is not a run. Nothing is written over it, so a person can repair
+    it or move it away."""
+
+    def message(self, path: Path, cause: Exception) -> str:
+        return f"the robot runs file {path} holds a line that is not a run ({cause}); repair it or move it away"
 
 
 class QueueFileUnreadable(JsonFileUnreadable):
@@ -1123,6 +1151,36 @@ class Queue:
     def item(self, item: str) -> Item:
         """The item whose id is item, refused with *PromptNotQueued* when the queue holds none."""
         return self._found(self.prompts, item)
+
+    def keep_robot_run(self, robot: str, card: Item, tokens: int, seconds: int) -> dict:
+        """One line beside the queue for a run of robot on card, with its outcome; answers only that it worked."""
+        run = {"robot": robot, "card": card.id, "tokens": tokens, "seconds": seconds, "outcome": card.run_outcome, "at": datetime.now(timezone.utc).isoformat()}
+        self._folder.mkdir(parents=True, exist_ok=True)
+        with (self._folder / ROBOT_RUNS_FILE).open("a", encoding="utf-8") as runs:
+            runs.write(json.dumps(run) + "\n")
+        return _ok()
+
+    @mcp
+    @agent_tool
+    def robot_runs(self) -> dict:
+        """Answer each robot's runs on this chat's queue added up, so the pool's cost and failures can be seen: for each robot, in the order it first ran, how many runs, their tokens and seconds, and how many ended each way (done, waiting on the person, waiting on another chat, stopped with the card not done). No robot has run: an empty list."""
+        totals: dict[str, dict] = {}
+        for run in self._kept_robot_runs():
+            total = totals.setdefault(run["robot"], {"robot": run["robot"], "runs": 0, "tokens": 0, "seconds": 0, "outcomes": {}})
+            total["runs"] += 1
+            total["tokens"] += run["tokens"]
+            total["seconds"] += run["seconds"]
+            total["outcomes"][run["outcome"]] = total["outcomes"].get(run["outcome"], 0) + 1
+        return {"robots": list(totals.values())}
+
+    def _kept_robot_runs(self) -> list[dict]:
+        kept = self._folder / ROBOT_RUNS_FILE
+        if not kept.is_file():
+            return []
+        try:
+            return [json.loads(line) for line in kept.read_text(encoding="utf-8").splitlines() if line.strip()]
+        except json.JSONDecodeError as unreadable:
+            raise RobotRunsUnreadable(kept, unreadable) from unreadable
 
     def bot(self, bot: str) -> Bot:
         """The bot named bot, as the queue first spelled it, matched with no regard to case or outer spaces."""

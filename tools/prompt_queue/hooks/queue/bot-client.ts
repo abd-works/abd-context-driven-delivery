@@ -25,3 +25,8 @@ export async function botFlush($: EngineInterface, bot: string): Promise<Answere
 export async function botRemove($: EngineInterface, bot: string): Promise<Answered> {
   return changeTool($, 'bot.remove', { bot })
 }
+
+/** Keep one run of the bot's sub-agent on card: the tokens it has used and the seconds it has run. */
+export async function botRecordRun($: EngineInterface, bot: string, card: string, tokens: number, seconds: number): Promise<Answered> {
+  return changeTool($, 'bot.record_run', { bot, card, tokens, seconds })
+}
