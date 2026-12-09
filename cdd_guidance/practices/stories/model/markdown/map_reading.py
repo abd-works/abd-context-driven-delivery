@@ -232,6 +232,8 @@ class OutlineLines:
         self.heading = heading
         self.lines: List[str] = []
         self.description = ""
+        # Whether its epic's estimate line was read among its lines, under its own heading, where the person wrote it.
+        self.estimate_under = False
         # The story map's own lines after its last epic or story, such as a rule and a scope section: the document's,
         # not the description of the node read last, so they stay when that node is removed or moved.
         self.after: List[str] = []
@@ -251,11 +253,6 @@ class OutlineLines:
         self.description = "\n".join(line for line in self.lines if not _OUTLINE_ESTIMATE_PATTERN.match(line)).strip()
         node.description_text = self.description
 
-    @property
-    def holds_estimate(self) -> bool:
-        """Whether its lines hold its epic's estimate line, written where the person put it."""
-        return any(_OUTLINE_ESTIMATE_PATTERN.match(line) for line in self.lines)
-
     def written(self, node: "StoryNode", heading: Optional[str]) -> List[str]:
         """The heading, as read while it says what heading says, the links it was written with aside; then the lines
         under it (``_under``). No heading for the story map, which has none."""
@@ -267,16 +264,12 @@ class OutlineLines:
         return [self._linked(heading), *under]
 
     def _under(self, node: "StoryNode") -> List[str]:
-        """The lines under its heading: as read while node's description is unchanged; else the estimate line and the
-        blank lines down to it as read, node's description as a paragraph after a blank line, and the blank lines its
-        lines ended with."""
+        """The lines under its heading: as read while node's description is unchanged; else its epic's estimate when it
+        was read here, then node's description (``described``), ending as its lines ended (``ending_as_read``)."""
         if node.description_text == self.description:
             return self.lines
-        estimates = [at for at, line in enumerate(self.lines) if _OUTLINE_ESTIMATE_PATTERN.match(line)]
-        kept = [line for line in self.lines[: estimates[-1] + 1] if not line.strip() or _OUTLINE_ESTIMATE_PATTERN.match(line)] if estimates else []
-        paragraph = ["", *node.description_text.strip().splitlines()] if node.description_text.strip() else []
-        ending = [""] * (len(self.lines) - len(without_blank_end(self.lines)))
-        return [*kept, *paragraph, *ending]
+        estimate = ["", f"* {node.estimate}"] if self.estimate_under and node.estimate else []
+        return ending_as_read([*estimate, *described(node.description_text)], self.lines)
 
     def _linked(self, heading: str) -> str:
         """heading with the link the heading read carried around its name, when it carried one and heading says the
@@ -350,6 +343,13 @@ def described(description: str) -> List[str]:
     return ["", *description.splitlines(), ""] if description.strip() else []
 
 
+def ending_as_read(lines: List[str], read: List[str]) -> List[str]:
+    """lines, written under a heading in place of read, ending with the blank lines read ended with, so the heading
+    after them keeps its spacing; one blank line when read ended with none and lines say something."""
+    ending = [""] * (len(read) - len(without_blank_end(read)))
+    return [*without_blank_end(lines), *(ending or ([""] if without_blank_end(lines) else []))]
+
+
 class OutlineMapReading(MapReading):
     """A story map written as an outline: `(E)` epics and `(S)` stories, nested by their `#` marks, each story's
     evidence labels below it, and an epic's estimate as a `*` line. The lines under a heading are the description of
@@ -393,10 +393,17 @@ class OutlineMapReading(MapReading):
         under = self.described
         if (self._accept_epic() or self._accept_story()) and self.described is not under:
             self.described.outline = OutlineLines(self.line)
-        elif self.described is under and (not self._accept_estimate() or self.described is self._estimate_holder):
-            # An epic's estimate under its own heading stays among its lines, where the person wrote it.
-            self.described.outline.lines.append(self.line)
-            self._accept_evidence()
+        elif self.described is under:
+            self._read_under(self._accept_estimate())
+
+    def _read_under(self, estimated: bool) -> None:
+        """Keep this line among the lines of the node read last: an epic's estimate only under its own heading, where
+        the person wrote it, the epic's estimate then read there."""
+        if estimated and self.described is not self._estimate_holder:
+            return
+        self.described.outline.estimate_under |= estimated
+        self.described.outline.lines.append(self.line)
+        self._accept_evidence()
 
     def _open_epic(self, name: str) -> None:
         super()._open_epic(name)

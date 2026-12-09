@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional
 
 from harness.graph.file_lines import long_path
-from harness.graph.heading_node_lines import without_blank_end
 from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
@@ -30,7 +29,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryTyp
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, StepType, Scenario
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
-from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, OutlineMapReading, ReplacedOutline, described, has_map_structure, is_outline, read_at, read_map
+from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, OutlineMapReading, ReplacedOutline, described, ending_as_read, has_map_structure, is_outline, read_at, read_map
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines, outline_level
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup
 from cdd_guidance.practices.stories.model.markdown.scenario_file import SCENARIO_HEADING, ScenarioFileReading, ScenarioFiles, heading_of
@@ -275,9 +274,7 @@ class OutlinedNode:
         under = read.span_under
         if read.description_text.strip() == "\n".join(under).strip():
             return under
-        paragraph = described(read.description_text)[:-1]
-        ending = [""] * (len(under) - len(without_blank_end(under)))
-        return [*paragraph, *(ending or ([""] if paragraph else []))]
+        return ending_as_read(described(read.description_text), under)
 
     def span_edited(self, read: "StoryNode", operation: str, arguments: Dict[str, str]) -> None:
         """Make operation's edit on read: its name, its description, or the actor a story points from, none when the
@@ -477,7 +474,7 @@ class MarkdownEpic(OutlinedNode, Epic):
         description, its estimate (after its stories for a sub-epic) unless its lines as read hold it where the person
         wrote it, its stories, then its sub-epics one level deeper."""
         lines = _outlined(self, f"{'#' * min(level, _DEEPEST_HEADING)} (E) {strip_backticks(self.name)}")
-        held = self.outline is not None and self.outline.holds_estimate
+        held = self.outline is not None and self.outline.estimate_under
         estimate = [f"* {self.estimate}"] if self.estimate and not held else []
         stories = [line for story in self.stories for line in story.outline_lines(level + 1, links)]
         lines.extend([*estimate, *stories] if level == 1 else [*stories, *estimate])
