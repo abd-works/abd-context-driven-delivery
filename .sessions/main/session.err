@@ -20853,3 +20853,52 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 312, in _toggled
     raise UnknownSelectionName(part, name, [each for each, _ in offered])
 space.session.practices.guidance_selection.UnknownSelectionName: the guidance selection offers no format 'canvas': it offers diagram, markdown
+2026-12-09T21:24:52Z ux.render_story_canvas FixturesNotBuilt: The canvas fixtures bundle (C:\dev\abd-context-driven-delivery\harness\.context\ux\design-canvas\version-2\project\fixtures\canvas-fixtures.js) could not be built, so the story canvas is not rendered:
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\interact-with-generated-content-using-guidance-panel\\filter-all-uis-by-practice-and-pattern\\show-only-chosen-practices-and-patterns-in-every-open-ui\\show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\project_story_canvas.py", line 441, in _build_fixtures
+    self.fixtures.build(story_paths, out_file)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\patterns\cdd_architecture\practices\stories\model\claude_design\fixtures.py", line 96, in build
+    data = self.data(story_paths)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\patterns\cdd_architecture\practices\stories\model\claude_design\fixtures.py", line 110, in data
+    for story in self._stories_of(path):
+                 ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\patterns\cdd_architecture\practices\stories\model\claude_design\fixtures.py", line 122, in _stories_of
+    story_map = MarkdownStoryMap().parse(path.read_text(encoding="utf-8"), relative)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\interact-with-generated-content-using-guidance-panel\\filter-all-uis-by-practice-and-pattern\\show-only-chosen-practices-and-patterns-in-every-open-ui\\show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\ux.py", line 260, in render_story_canvas
+    return canvas.render().summary()
+           ^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\project_story_canvas.py", line 286, in render
+    version = self._version_with_fixtures(story_paths)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\project_story_canvas.py", line 330, in _version_with_fixtures
+    self._build_fixtures(story_paths, project / FIXTURES_FILE)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\project_story_canvas.py", line 446, in _build_fixtures
+    raise FixturesNotBuilt(
+cdd_guidance.practices.ux.model.claude_design.project_story_canvas.FixturesNotBuilt: The canvas fixtures bundle (C:\dev\abd-context-driven-delivery\harness\.context\ux\design-canvas\version-2\project\fixtures\canvas-fixtures.js) could not be built, so the story canvas is not rendered:
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\interact-with-generated-content-using-guidance-panel\\filter-all-uis-by-practice-and-pattern\\show-only-chosen-practices-and-patterns-in-every-open-ui\\show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md'
