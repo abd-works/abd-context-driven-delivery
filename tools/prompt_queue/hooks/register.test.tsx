@@ -3042,6 +3042,23 @@ test("in sub-agent mode the note gives each code area one robot, keeps ordered w
     .map(words => note.includes(words))).toEqual([true, true, true, true, true, true, true, true])
 })
 
+// Asked 2026-12-09: robots' steps named no CDD tool, so each robot chose its own way of doing practice work.
+test("in sub-agent mode the note tells the lead to give each robot step its CDD tool from the robots' official list, unless the plan names one", async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.askedAbout = { value: 'a', version: 1 }
+  const carried: string[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(...(e.context ?? []))
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
+
+  const note = carried.join()
+  expect(['its practice, stage, fidelity, action and format', 'robot-cdd-tools.md', 'already names a CDD tool', 'pattern overlays']
+    .map(words => note.includes(words))).toEqual([true, true, true, true])
+})
+
 // Asked 2026-12-08: restart, reload and retest steps sat on every small card; they come once, as the bot's final card.
 const RESTART_ONCE_PER_BOT = "A cdd server restart, a plugin reload, a redeploy or a retest is never a step of a robot's small cards"
 

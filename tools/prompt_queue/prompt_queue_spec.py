@@ -1381,6 +1381,9 @@ with describe("the robot brief every robot reads"):
         with it("tells a robot started on a card another robot left to read its steps first and go on from the first not done"):
             expect(self.brief).to(contain("read its steps first and go on from the first step not done"))
 
+        with it("tells the robot to name each step's CDD tool from the robots' official CDD tool list, unless the card names one"):
+            expect(self.brief).to(contain("robot-cdd-tools.md"))
+
         with it("leaves a [human review] step to the person"):
             expect(self.brief).to(contain('"[human review]" is the person\'s'))
 
@@ -1394,6 +1397,27 @@ with describe("the robot brief every robot reads"):
             fields = ["Card:", "Robot:", "Commits:", "Files:", "Specs run:", "Heavy and e2e still to run:", "Open questions:"]
             places = [self.brief.index(field) for field in fields]
             expect(places).to(equal(sorted(places)))
+
+with describe("the robots' official CDD tool list"):
+
+    with context("that the lead and every robot choose each step's CDD tool from"):
+
+        with before.all:
+            self.tools = (Path(__file__).parent / "hooks" / "queue" / "robot-cdd-tools.md").read_text(encoding="utf-8")
+
+        with it("names a fidelity tool of each practice for each stage it has"):
+            fidelities = ["stories-story-map", "stories-scenarios", "stories-acceptance-tests", "stories-hardening", "ddd-bounded-context", "ddd-model", "ddd-tactics", "ux-ia", "ux-mockup", "ux-front-end-code", "clean-engineering-modules", "clean-engineering-model", "clean-engineering-code", "bdd-behavior", "bdd-realization", "bdd-development", "bdd-hardening"]
+            expect([fidelity for fidelity in fidelities if f"`{fidelity}`" not in self.tools]).to(equal([]))
+
+        with it("names the actions a step runs on a fidelity"):
+            expect([action for action in ["generate.generate", "validate.validate", "render.render", "sketch.sketch", "satisfy.satisfy"] if action not in self.tools]).to(equal([]))
+
+        with it("gives the format each stage writes: drawio for discovery a person looks at, markdown for specification, code for implementation"):
+            expect([words in self.tools for words in ["Discovery: `drawio` for a diagram a person will look at", "Specification: `markdown`", "Implementation: code"]]).to(equal([True, True, True]))
+
+        with it("names the pattern overlays the lead chooses from the architecture"):
+            expect([overlay in self.tools for overlay in ["`cdd_architecture`", "`cdd_claude_mod`", "`lern_domain_driven`"]]).to(equal([True, True, True]))
+
 
 
 with describe("a robot's runs"):

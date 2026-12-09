@@ -128,3 +128,60 @@ Card 6758af70d351. Decisions waiting on the person are spread across the queue: 
 *Given* the band lists card 2 step 2 Look at the story map among the decisions waiting
 *When* the person presses ✓ on that line
 *Then* step 2 of card [b] is done and the list no longer shows it
+
+## Under (E) Share Queue Among Robots (Gizmo)
+
+### (S) Agent --> Keep Stopped Robot Off Restart Report
+
+Card 70998d7cbaab. After a restart, a plugin reload or an /mcp reconnect the queue reports only the robots still meant to work. A robot the person stopped, its sub-agent's turn interrupted or the lead's TaskStop naming it, is not reported gone and keeps its cards, so the lead does not take back or restart work the person meant to hold. Only a sub-agent started for a card's robot, its prompt starting "Card [id]: " or its description starting with the robot's name, is that robot's: a helper the lead starts, such as the handoff writer, is never taken for a robot, so neither the restart check nor the stop check reports a helper as a robot whose card is not done.
+
+#### Scenario: A working robot ended by a restart is reported
+
+*Given* Sparky's sub-agent was working Write the scenarios (a)
+*When* this chat starts again and the engine lists Sparky's sub-agent as killed
+*Then* the lead is told Sparky is gone, with card [a] and its folder's uncommitted changes
+*And* card [a] goes back to no robot
+
+#### Scenario: A robot the person stopped is not reported after a restart
+
+*Given* the person stopped Sparky's sub-agent while it worked Write the scenarios (a)
+*When* this chat starts again and the engine lists Sparky's sub-agent as killed
+*Then* the lead is told nothing about Sparky
+*And* card [a] stays Sparky's
+
+#### Scenario: A helper sub-agent is no robot
+
+*Given* Sparky holds Write the scenarios (a)
+*When* the lead starts a sub-agent "Write the session handoff" whose prompt mentions card [a]
+*Then* the queue keeps no sub-agent for Sparky
+*And* the helper's ending is never reported as Sparky's
+
+### (S) Lead --> Put CDD Tool On Robot Steps
+
+Card ae933c4525da. Before a robot works a card, the lead reads the card's plan and gives each step the CDD tool that does it: its practice, stage, fidelity, action and format, such as "Scenarios: generate stories-scenarios in markdown (validate runs with it)", unless the card or its plan already names a CDD tool, which the step keeps. The format follows the stage: a drawio diagram for discovery work a person will look at, markdown for other discovery work and for specification, code for implementation. The lead also names the pattern overlays that fit the system's architecture, such as cdd_claude_mod for the queue's band, so the robot loads them. The lead and the robots choose only from the robots' official CDD tool list, `tools/prompt_queue/hooks/queue/robot-cdd-tools.md`, which the person can read and check.
+
+#### Scenario: A plan with no CDD tool gets one on each step
+
+*Given* sub-agent mode is on and Sparky holds Add a robot rename (a), its steps Write the story, Write the scenarios, Write the code
+*When* the lead examines card [a]'s plan
+*Then* step 1 reads Write the story: generate stories-story-map in markdown
+*And* step 2 reads Write the scenarios: generate stories-scenarios in markdown
+*And* step 3 reads Write the code: generate clean-engineering-code in code
+
+#### Scenario: A plan that names a CDD tool keeps it
+
+*Given* Sparky holds Draw the modules (b), its step 1 Render clean-engineering-modules to whiteboard
+*When* the lead examines card [b]'s plan
+*Then* step 1 still reads Render clean-engineering-modules to whiteboard
+
+#### Scenario: Discovery work a person will look at is a drawio diagram
+
+*Given* Sparky holds Map the bounded contexts for the person (c), a discovery card
+*When* the lead examines card [c]'s plan
+*Then* its step names ddd-bounded-context in drawio
+
+#### Scenario: The overlays that fit the architecture go on the card
+
+*Given* Sparky holds Add a band button (d), which changes the prompt queue's band
+*When* the lead examines card [d]'s plan
+*Then* card [d]'s steps name the cdd_claude_mod overlay

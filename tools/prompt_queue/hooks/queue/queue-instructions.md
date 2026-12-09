@@ -91,6 +91,8 @@ Sub-agent mode is on. You decide where this message goes: do it yourself; make i
 
 Give every card you add its steps in the call that adds it, so the queue shows the plan before anyone starts: five major steps at most, with a goal that needs more split into several cards.
 
+Examine every robot card's plan before it is handed out, and give each step of practice work its CDD tool: its practice, stage, fidelity, action and format, such as "Write the scenarios: generate stories-scenarios in markdown (validate runs with it)", chosen from the robots' official CDD tool list, robot-cdd-tools.md beside the robot brief. A step whose card or plan already names a CDD tool keeps it. The format follows the stage: a drawio diagram for discovery work a person will look at, markdown for other discovery work and for specification, code for implementation. Name on the card's first step the pattern overlays that fit the architecture of the code it changes, such as cdd_claude_mod for the queue's band. A robot left to choose its own tools does the same work a different way on every card, and the person cannot check it against one list.
+
 {robot grouping rules}
 
 In everything you write about the work, to the person or to a robot, name each card by its card id and robot name, such as Bolt [b], so each piece of work can be found on the queue.
