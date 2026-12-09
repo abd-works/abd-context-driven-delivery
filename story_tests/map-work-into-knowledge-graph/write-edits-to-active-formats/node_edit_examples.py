@@ -57,3 +57,22 @@ it should give the change the next position
 UX_MAP = "ux/ux.json"
 # The ordering UX map, whose first screen, Catalog, the examples rename Story Map, writing its `"name"` line.
 UX_MAP_TEXT = (Path(__file__).resolve().parents[3] / "cdd_guidance/practices/ux/model/_examples/trip/ordering-ux-map.json").read_text(encoding="utf-8")
+
+STORY_TEST = "story_tests/sell-books/fill-cart/add-book/add_book_story.test.py"
+# The story test of Add Book, at its story's path, which names its story in its block and the comment above it.
+STORY_TEST_TEXT = '''from __future__ import annotations
+
+from story_test import and_, given, scenario, story, then, when
+
+# Epic: Sell Books
+# Sub-epic: Fill Cart
+
+# Story: Add Book
+# Actor: Shopper
+with story("Add Book"):
+    with scenario("Add one book"):
+        with when("the Shopper adds a book"):
+            pass
+        with then("the cart holds the book"):
+            pass
+'''

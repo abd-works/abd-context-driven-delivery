@@ -21,6 +21,7 @@ from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
 from harness.graph.persistent_node import PersistentNode, persisted
 from harness.graph.change_log import FormatState, NodeChange
+from harness.markdown.format import Format
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, identity, language_adapter
@@ -281,8 +282,14 @@ class StoryNode(PersistentNode, ABC):
 
     @property
     def fidelities_writing(self) -> list[FidelityGuidance]:
-        """The fidelity that declares its story map's file, whose chosen formats write it."""
-        return [self.story_map.opened.fidelity]
+        """The fidelities of the Stories practice, whose chosen formats write it: the story map's, and those of the
+        scenarios and story tests that name it."""
+        return self.story_map.opened.fidelities
+
+    def code_files_in(self, format: str) -> list[Path]:
+        """The files of format the knowledge graph read the nodes under it from: the story tests its scenarios were
+        read from, which write its name in the shapes it declares (``code_shapes``)."""
+        return self.story_map.opened.files_under(self, frozenset({Format(format).extension}))
 
     @property
     def written_file(self) -> Path:
@@ -1253,6 +1260,8 @@ class Headings(list):
 @language_adapter(language="typescript")
 @agent_toolset
 class Story(CodeHeld):
+    # A story test writes a story's name in the block that holds its scenarios and the comment above it.
+    code_shapes = ('story("{name}")', "# Story: {name}")
     _semantic_type_name = "Story"
     # Its notes and front matter save with the graph, so a view drawn from the graph shows them as its file writes them.
     graph_facts = (*StoryNode.graph_facts, "notes", "front_matter", "term_targets")
@@ -1479,6 +1488,8 @@ class Story(CodeHeld):
 @language_adapter(language="typescript")
 @agent_toolset
 class Epic(CodeHeld):
+    # A story test names the epic and the sub-epic its story sits in, in its comments.
+    code_shapes = ("# Epic: {name}", "# Sub-epic: {name}")
     """An epic. A nested epic is an epic whose parent is an epic."""
 
     _semantic_type_name = "Epic"

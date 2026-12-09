@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from expects import equal, expect
+
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.installation.data_class import data_of
+from harness.installation.repository_toolsets import RepositoryToolsets
+
+RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
+
+import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from harness.markdown.format import Format  # noqa: E402
+from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
+from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+from story_test import and_, given, scenario, story, then, when  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from node_edit_examples import STORY_MAP, STORY_MAP_TEXT, STORY_TEST, STORY_TEST_TEXT  # noqa: E402
+
+# Epic: Map Work Into Knowledge Graph
+# Sub-epic: Write Edits To Active Formats
+# Map: ../../../../.context/story-map.md
+# Scenarios: write_node_edit_to_code_story.test.md#story-write-node-edit-to-code
+
+SESSION = "write-code"
+SESSION_FILE = f".sessions/{SESSION}/session.json"
+TOOLSETS = (
+    "space.session.sessions:Sessions",
+    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.graph.graph:Graph",
+    "cdd_guidance.practices.stories.model.story_map:StoryMap",
+    "cdd_guidance.practices.stories.model.story_map:Story",
+)
+
+
+class CodeProject:
+    """A throwaway project holding one practice's file and the code file that writes the same node, whose node tools
+    run on a cdd server's toolsets as an agent's chat calls them, with the code's format chosen for the fidelity that
+    writes the code, beside the file's own format for its fidelity."""
+
+    def __init__(self, files: dict[str, str], practice: str, chosen: dict[str, str]) -> None:
+        self.root = ThrowawayProject().root
+        (self.root / ".git").mkdir()
+        session = self.root / ".sessions" / SESSION
+        session.mkdir(parents=True)
+        (session / "session.json").write_text(json.dumps({"name": SESSION}), encoding="utf-8")
+        self.files = files
+        for path, written in files.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(written, encoding="utf-8")
+        self.server = ProjectToolsets(project=self.root)
+        self.server.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
+        self.server.invoke("sessions.switch", {"name": SESSION, "create": True})
+        for fidelity, format in chosen.items():
+            self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": format, "is_chosen": True})
+
+    def call_from_chat(self, tool: str, **arguments: str) -> dict:
+        """tool called as an agent in a chat calls it, as the cdd server answers a chat's call."""
+        answered = self.server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True)))
+        return json.loads(json.dumps(answered, default=data_of))
+
+    def lines_changed(self, file: str) -> list[tuple[str, str]]:
+        """Each line of file that differs from what it was written with, as it was and as it is."""
+        now = (self.root / file).read_text(encoding="utf-8").splitlines()
+        return [(before, after) for before, after in zip(self.files[file].splitlines(), now) if before != after]
+
+    def passed(self, format: str) -> int:
+        return ToolCall({}, self.root).session.graph.changes.position_of(format)
+
+    @property
+    def last_change(self) -> int:
+        return ToolCall({}, self.root).session.graph.changes.last_position
+
+
+# Story: Write Node Edit To Code
+# Actor: Agent
+with story("Write Node Edit To Code"):
+    with scenario("Each practice writes its node's edit on the node's own lines in its code file | Stories | story Add Book | story_tests/sell-books/fill-cart/add-book/add_book_story.test.py"):
+        with given("the code format is active for the Stories practice"):
+            self.project = CodeProject({STORY_MAP: STORY_MAP_TEXT, STORY_TEST: STORY_TEST_TEXT}, "stories", {"story_map": "markdown", "acceptance_tests": "python"})
+        with and_("story_tests/sell-books/fill-cart/add-book/add_book_story.test.py holds the story Add Book on its own lines"):
+            pass
+        with when("the Agent renames the story Add Book through its node tool"):
+            # Agent -> story.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
+            #   -> StoryNode.code_files_in -> NamedLines.renamed(Story.code_shapes, old, new) -> ChangeLog.passed("python")
+            self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
+        with then("story_tests/sell-books/fill-cart/add-book/add_book_story.test.py holds the new name on the story's own lines"):
+            expect(self.project.lines_changed(STORY_TEST)).to(equal([("# Story: Add Book", "# Story: Add Title"), ('with story("Add Book"):', 'with story("Add Title"):')]))
+        with and_("every other line of story_tests/sell-books/fill-cart/add-book/add_book_story.test.py is as it was"):
+            expect(len((self.project.root / STORY_TEST).read_text(encoding="utf-8").splitlines())).to(equal(len(STORY_TEST_TEXT.splitlines())))
+        with and_("the code format has passed the rename in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))

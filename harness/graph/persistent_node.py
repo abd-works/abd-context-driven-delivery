@@ -21,6 +21,7 @@ from harness.graph.change_log import ChangeSource, NodeChange
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.model_node import ModelNode
 from harness.graph.drawn_cells import DrawnCells
+from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import EditWaitsInChangeLog, FailedWrite, HandEdit
@@ -249,15 +250,27 @@ class PersistentNode(ModelNode):
         says how, and a node no format's class writes refuses the rename (*OwnLinesNotWritten*)."""
         raise OwnLinesNotWritten(self, "rename")
 
+    # The shapes a code file writes this kind of node's name in, such as a class's `class {name}`; none for a node no
+    # code declares.
+    code_shapes: tuple[str, ...] = ()
+
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change in this node's own lines in format, a format other than its own file's; whether it could. A
-        drawing draws the node as a cell, which a rename renames (*DrawnCells*); every other edit, and every other
-        format, is written only once a format's node class says how."""
-        drawing = self._drawing_in(format)
-        if drawing is None or change.operation != "rename":
+        drawing draws the node as a cell, which a rename renames (*DrawnCells*); a code file writes its name in the
+        shapes its kind declares (*NamedLines*). Every other edit is written only once a format's node class says how."""
+        if change.operation != "rename":
             return False
-        cells = DRAWN_FORMATS[format](self.persisted_on.file_texts, drawing)
-        return cells.renamed(self.cell_id_of(change.node_path, change.node_name), self.cell_id_of(self._graph_node.path, self.name), change.node_name, self.name)
+        if format in DRAWN_FORMATS:
+            drawing = self._drawing_in(format)
+            cells = DRAWN_FORMATS[format](self.persisted_on.file_texts, drawing) if drawing is not None else None
+            return cells is not None and cells.renamed(self.cell_id_of(change.node_path, change.node_name), self.cell_id_of(self._graph_node.path, self.name), change.node_name, self.name)
+        files = self.code_files_in(format)
+        return bool(files) and NamedLines(self.persisted_on.file_texts, files).renamed(self.code_shapes, change.node_name, self.name)
+
+    def code_files_in(self, format: str) -> list[Path]:
+        """The files of format that write this node: the one the knowledge graph read it, or its place in format, from."""
+        place = self._graph_node.places.get(format)
+        return [Path(self._graph_node.practice.reading.in_graph.source_root) / place.file] if place is not None else []
 
     def cell_id_of(self, path: str, name: str) -> str:
         """The id a render of a drawing gives the cell of this node at path called name: the path itself, as the story

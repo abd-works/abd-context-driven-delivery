@@ -515,6 +515,30 @@ class OpenedStoryMap:
             return self.save()
         return self._save_on_own_lines(LinesEdit(removed, nodes, lambda lines, node: lines.taken_out_with_under() is None, lambda in_graph: in_graph.removed(removed.read_path), also))
 
+    @property
+    def fidelities(self) -> list[FidelityGuidance]:
+        """The fidelities of the session's Stories practice, whose files write the parts of the map: the map, its
+        scenarios, its story tests."""
+        return list(self._stories.fidelities)
+
+    def files_under(self, part: StoryNode, suffixes: frozenset[str]) -> list[Path]:
+        """The files with one of suffixes the knowledge graph read the nodes under part from, such as the story tests
+        its scenarios were read from, each found through the edges that place them under part's node: the node at the
+        path its name now gives it under its parent, which a rename has just changed."""
+        path = self._path_under(part.parent.read_path if part.parent is not None else "", part)
+        found: set[str] = set()
+        pending, seen = list(self._stories.reading.in_graph.nodes_at_path(path)), set()
+        while pending:
+            each = pending.pop()
+            if id(each) in seen:
+                continue
+            seen.add(id(each))
+            if each.source is not None and Path(each.source.file).suffix in suffixes:
+                found.add(each.source.file)
+            pending.extend(self._stories.reading.in_graph.graph.edges.direct_children(each))
+        root = Path(self._stories.reading.in_graph.source_root)
+        return sorted(root / file for file in found)
+
     def _nodes_read_here(self, part: StoryNode) -> list[Node]:
         """The knowledge graph's node at part's path read from this file, a markdown file; none otherwise."""
         if self.refusal or not part.read_path or self.own_format != Format("markdown"):
