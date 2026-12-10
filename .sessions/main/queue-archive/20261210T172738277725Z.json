@@ -1,0 +1,1690 @@
+{
+  "chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+  "taken_off": "2026-12-10T17:27:38.277725+00:00",
+  "prompts": [
+    {
+      "id": "6bc5dadbf0fb",
+      "text": "Fix the removal replay's break of story_map_edits_spec",
+      "steps": [
+        {
+          "text": "Reproduce: since 600a7ffc8 six story_map_edits_spec snapshot examples (increment removed; increment description edited then one below removed; scenario removed) fail with 'NoneType' object has no attribute 'file' in Graph.file_language. Found: the removed node (an increment, a scenario) has no source, and _with_places_kept asks Node.places, which read source.file",
+          "state": "done"
+        },
+        {
+          "text": "Fix in harness/graph so a removal with no card file is left alone: generate clean-engineering-code in python. Done 1a562323e: Node.places answers no own place for a node with no source, file_language answers None for it, _with_places_kept keeps only a card place naming a file; node_source_spec example 'a node read from no file should be written at no place'",
+          "state": "done"
+        },
+        {
+          "text": "Run story_map_edits_spec (267 pass), persistent_node_spec (188 pass), node_source_spec (8 pass) and the write-node-edit story tests: markdown 131, json 3, switch-format 7 pass; drawio and whiteboard failures are DDD bounded-context-map rows (Dash, card b14c61cd51d9) plus a run broken by Byte's mid-edit code_spec_model.py syntax error; code: 4 Stories rows fail on Bolt's uncommitted story_map.py (StoryNode.rendered_on missing 'arguments'). Committed --only, pushed",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] For Dash's DDD code rows: NodeLines._moved moves only the edited node's own practice's nodes; make it move the nodes of every practice the graph holds that were read from the file. Done 0991191d1: NodeLines._practices_reading (each opened practice on the same source root); node_lines_spec example (DDD repository written over a line fewer, the Clean Engineering class below moves up). The code story test's DDD/CE row that failed on this passes now",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] 1a562323e lets a node read from no source write at no place, and 0991191d1 shifts the nodes of every practice read from a file when one node's lines move; no alias, fallback or word matching. Problems: (1-2) only the edited practice's file node is refreshed and skipped from the shift (node_lines.py:185-200); other practices' file nodes keep a stale end_line or get shifted like a class; (3) source roots compared as text paths (node_lines.py:196), so a case or slash difference on Windows leaves a practice unmoved; (4) the spec covers only DDD moving CE, not the reverse or nodes above the edit; (5) source-is-None guards repeated at graph.py:639, 688, 1246, 1262 rather than one helper; (6) no spec that a removal with a real card place still keeps the card file.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "b14c61cd51d9",
+      "text": "Draw a node edit in drawio and on the whiteboard through each practice's drawing adapter, the person's layout kept",
+      "steps": [
+        {
+          "text": "Read cdd_architecture.md (render-through-practice-formats, render-draws-from-the-graph, join-nodes-by-identity) and the reverted attempt (drawn-rename-attempt.patch, drawn_keys.py). Found: the attempt rendered the model twice to pair ids, getting the 'was' render by renaming the graph node back for a moment (NodeNames.call), and kept the hand-written cell-id code for removals. Baseline before this card: drawio 6 and whiteboard 6 rows failed, all DDD bounded-context-map rename rows",
+          "state": "done"
+        },
+        {
+          "text": "Draw a rename again from the graph, keeping the person's layout, for every practice: done in 5c24ed02e. DrawnIds (harness/graph/drawn_ids.py, spec beside it) reads, pairs, rekeys and takes off a drawing's cell ids and a board's element keys. DrawnAgain.renamed renders the model the graph now holds once, onto no drawing, pairs the ids the drawing holds with the ids the render gives, rekeys the drawing, then writes the render onto it (KeptDocument). There is no render before the answer, so a rename stays within its one-second budget. PersistentNode._drawn_in answers the file a drawing is drawn from (a model document before code), and _practice reaches a Stories node's practice through its fidelities: generate clean-engineering-code in python",
+          "state": "done"
+        },
+        {
+          "text": "Draw removals the same way: done in 5c24ed02e. A removal keeps the ids a render gave before the graph took it (DrawnBefore in written_at); RemovalWritten takes off what a render after it no longer gives (DrawnAgain.taken_out). Deleted: DrawnCells and its spec, DrawnTakenOut.of/said/from_said, Clean Engineering's cell_id_of/board_names/board_keys_renamed, and PersistentNode's cell_id_of/inner_cell_ids_of/redrawn_cell_ids_of/joined_cell_ids_renamed. Still to delete once their owners' files are free: DrawnBoard and DrawnTakenOut (Stories: story_map.py, opened_story_map.py; opened_model.py), PersistentNode board_names/board_keys_renamed/board_lines_renamed/node_drawn/_chains_below (Stories' overrides call them), DDD nodes.py cell_id_of/inner_cell_ids_of/board_names/board_lines_renamed (Dash), UX nodes.py board_keys_renamed/joined_cell_ids_renamed (UX's drawio cli_record keeps cell_id_of/redrawn_cell_ids_of as its own id spelling)",
+          "state": "done"
+        },
+        {
+          "text": "Update the story rows to what the adapter draws: done in 5c24ed02e. The domain model's cards name the renamed aggregate in their module; the UX site map's nav note names the renamed screen; the 'cannot write drawio/whiteboard yet' rows are now 'A drawing (board) that does not draw the node yet draws it under its new name'. Dash's 6 bounded-context-map rows per format still fail as before: DddFormats.drawn_in -> GraphDomainMap.drawn finds no model for bounded-context-map.md, because domain_documents.of reads only domain-model.md (reads_model_document); that is Dash's DDD reading",
+          "state": "done"
+        },
+        {
+          "text": "Run the tests and commit: drawn_ids_spec, whiteboard_spec, persistent_node_spec, node_source_spec and story_map_edits_spec all pass (557). Story tests drawio 42/48 and whiteboard 40/46 pass, the failures being only Dash's bounded-context-map rows. markdown 151/152 and code 96/98 fail only on BDD rows in Byte's uncommitted bdd/model/nodes.py. Committed 5c24ed02e and pushed",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] From review of 4972ef96ab98: take the other format's place by format, not by file suffix and first match: done in 730a06a9a (PersistentNode._other_place_in by Node.places' format key, used by _rendered_in and _card_written; persistent_node_spec 196 pass). A drawn format does not render a span: a drawing is drawn from the whole model the graph holds and keeps the person's layout by id, so it has no span of lines to render over; raised to the lead as an open question",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "4972ef96ab98",
+      "text": "Write node edits by rendering one node through the practice's format adapters",
+      "steps": [
+        {
+          "text": "Read cdd_architecture.md first: render-through-practice-formats, edits-live-on-the-base-node, format-returns-what-went-in, join-nodes-by-identity",
+          "state": "done"
+        },
+        {
+          "text": "Render the one node through the practice's own adapter for each active format and write it over the node's own lines: done in 40486d361 (PersistentNode.rendered/_span_rendered: span_lines, span_read, span_render; NodeLines.rendered_over); old per-language heading code deleted",
+          "state": "done"
+        },
+        {
+          "text": "Remove and rename a Clean Engineering class member by rendering the class again: markdown (40486d361), Python/TypeScript (01f46baaf: CodeClass span_lines/span_read/span_render, each change over its own lines), drawio and whiteboard drawn again with the person's layout kept (f590caa29)",
+          "state": "done"
+        },
+        {
+          "text": "Replay a removal whose card is in another markdown file through graph.synch: done in 600a7ffc8. The change keeps the card's file (RemovalWritten cards); the synch reads it again and takes the node out by its path (Graph._card_taken_out)",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] For Byte's BDD specs: PersistentNode.code_holds_own_lines (False by default), _writes_own_lines true for such a kind in code, lines_written_in checks rendered_edits before the code short-cuts: done in fdf0d66eb, 3 persistent_node_spec examples; no change for CE",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] The five commits write a class's stereotypes, bases and member removals/renames by rendering that one class through its format's adapter (markdown, DDD cards, Python/TypeScript), with the old heading code deleted and no alias. Problems: (1) base_class_model.py:249 span_taken names \"markdown\"; (2) _member_taken (254-267) edits the graph by hand for code-declared classes instead of reading the span again; (3) a member is found by its name (56-58, 94-102), word matching against graph-identity; (4) _rendered_in (persistent_node.py:603) finds the other format's file by suffix, first match, and drawn formats redraw rather than render a span (folded into b14c61cd51d9); (5) code_holds_own_lines, _NO_CODE_LINE and rendered_edits are three lists for one decision; (6) RemovalWritten.written_at holds three shapes under one key; (7) Graph._card_taken_out writes the removal from the graph; (8) many new classes have no unit spec; (9) markdown _CLASS_HEADING takes any heading as a class card.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "2fe170430f5e",
+      "text": "Move the Stories save path into the shared OpenedModel class",
+      "steps": [
+        {
+          "text": "Read cdd_architecture.md first: edits-live-on-the-base-node, file-text-kept-once, model-wraps-the-graph, no-legacy-api-after-refactor; plus change-log-persistence-model.md, corrections.log, commits d96d2874b and 2a3e7830a",
+          "state": "done"
+        },
+        {
+          "text": "Move OpenedStoryMap's general save path into an OpenedModel base in harness/graph: generate clean-engineering-code in python. Done: harness/graph/opened_model.py holds LinesEdit, _save_on_own_lines, _paths_written, _written_on_lines, _taken_in_graph (moved_in_graph class attribute), _refuse_changed_by_hand, _nodes_read_here, _graph_nodes, _file_in_graph, _named_in_graph, fidelity, own_format, draws_in, _drawn_over, _drawing_in; abstract _shown_as_held and _refused_off_own_lines",
+          "state": "done"
+        },
+        {
+          "text": "Keep in OpenedStoryMap only the story map answer, the thin slice and the followed links; moved code deleted from Stories with no alias (_stories is now the base's _practice, _story_map the base's _model)",
+          "state": "done"
+        },
+        {
+          "text": "Run story_map_edits_spec, story_map_replay_spec, links_followed, simultaneous_node_edits and the six write-node-edit story tests: same results as before the move (21 Clean Engineering stereotype/base failures in drawio, markdown, whiteboard tests, same as baseline, Sparky's area)",
+          "state": "done"
+        },
+        {
+          "text": "Commit --only and push: 576f98418, 301 lines added, 245 removed",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Follow the CDD architecture (cdd_architecture.md) in the OpenedModel move. Follows: file-text-kept-once, model-wraps-the-graph, render-through-practice-formats, writes-go-through-render-or-node-lines, no-legacy-api-after-refactor. Still breaks edits-live-on-the-base-node: the save path is shared now but still on an opened-file class apart from the node (PersistentNode)",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] Move is mostly clean: no alias, wrapper or fallback left; Stories-only state stays in OpenedStoryMap; no behaviour change seen. Problems: (1) OpenedModel has no spec of its own, tested only through Stories; (2) opened_model.py:184-188 hard-codes markdown in _nodes_read_here, near-duplicating OpenedStoryMap._nodes_in_markdown (162-168); (3) _file_rewritten (opened_story_map.py:498-506) is general code left in Stories; (4) opened_model.py docstrings 31, 38-40, 131 name Stories; (5) _save_on_own_lines returns Any, so OpenedStoryMap loses its StoryMap return type.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "ce17fae9081f",
+      "text": "Give OpenedModel a spec of its own",
+      "steps": [
+        {
+          "text": "Write harness/graph/opened_model_spec.py with a small fake subclass covering save, rollback, refusal and refuse_changed_by_hand: generate clean-engineering-code in python. Done: OpenedNotes over a real FileTexts in a temp folder, fake session graph; 14 examples",
+          "state": "done"
+        },
+        {
+          "text": "Show the base needs nothing from Stories: an example parses opened_model.py's imports and finds none from cdd_guidance, space or tools",
+          "state": "done"
+        },
+        {
+          "text": "Run the spec and commit --only: 14 examples pass in 0.19 s; 49813ef49 pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "edd9e3ec193b",
+      "text": "Keep one markdown check for nodes read in a file",
+      "steps": [
+        {
+          "text": "Replace the hard-coded Format('markdown') in OpenedModel._nodes_read_here with the file's own format, as the practice's formats say: done as _holds_own_lines (file's format per practice.formats.reading == class attribute lines_format) and _nodes_on_own_lines; _nodes_read_here = those read from this file",
+          "state": "done"
+        },
+        {
+          "text": "Delete OpenedStoryMap._nodes_in_markdown in favour of the base, no alias: deleted with MARKDOWN_SUFFIX; save_renamed headings use _holds_own_lines; save_described uses _nodes_read_here",
+          "state": "done"
+        },
+        {
+          "text": "Run story_map_edits_spec and the write-node-edit story tests, commit --only: all pass (also opened_model_spec, replay, links_followed, simultaneous); a4a0e39ef pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "3c550404bc13",
+      "text": "Move _file_rewritten into OpenedModel",
+      "steps": [
+        {
+          "text": "Move OpenedStoryMap._file_rewritten into OpenedModel and delete it from Stories: done",
+          "state": "done"
+        },
+        {
+          "text": "Run story_map_edits_spec and links_followed_spec, commit --only: pass (and opened_model_spec); fb49f7204 pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "e31804036e5e",
+      "text": "Word OpenedModel's docstrings for every practice",
+      "steps": [
+        {
+          "text": "Reword opened_model.py docstrings and comments (LinesEdit, its headings comment, _save_on_own_lines, _nodes_on_own_lines) so they name no Stories concept: done, grep finds no story/scenario/thin slice/epic",
+          "state": "done"
+        },
+        {
+          "text": "Commit --only: 31a1500a2 pushed (opened_model_spec passes)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "e75f19e590f9",
+      "text": "Keep the StoryMap return type of OpenedStoryMap's save",
+      "steps": [
+        {
+          "text": "Make OpenedModel generic in its model type so OpenedStoryMap's save answers StoryMap again, not Any: done, OpenedModel(ABC, Generic[Model]); OpenedStoryMap(OpenedModel[\"StoryMap\"])",
+          "state": "done"
+        },
+        {
+          "text": "Run story_map_edits_spec, commit --only: passes (and opened_model_spec); b044c40b9 pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "a837428e44a2",
+      "text": "Clean Engineering modules: node edits in markdown, a rename changing the module card only",
+      "steps": [
+        {
+          "text": "Read the module card's node: a module's name comes from its card heading, its card is its markdown place (written_in), its purpose a node fact",
+          "state": "done"
+        },
+        {
+          "text": "Node tools on Module (@agent_toolset, @mcp): rename writes only the card heading's last path part, never moves the folder; edit_description and set_dependencies render the card's own lines (set_stereotypes left out: a module card holds no stereotypes)",
+          "state": "done"
+        },
+        {
+          "text": "Fidelities-disagree warning: code reading raises it when the card names the module otherwise than its folder; a rename raises or clears it",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs: markdown_module_card_edits_spec, fixture cards in the CE reading and rules specs name their folders; committed 77208a7a8",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "7a20d7f40e7c",
+      "text": "Clean Engineering model: node edits in markdown, drawio and whiteboard",
+      "steps": [
+        {
+          "text": "Read the model fidelity's node tools (OoadClass in base_class_model.py). Found:\n- Already rendered through the adapter: set_stereotypes, set_bases, remove_member and rename_member (40486d361, 01f46baaf), and drawio/whiteboard (5c24ed02e).\n- Still hand-written line code: rename (NodeLines.heading_renamed) and new_member (ClassCard.member_put picking the line).\n- move_before, remove, edit_description and new_class_after use the base node's shared heading edits (edits-live-on-the-base-node); new_class_after already renders its card (card_beside)",
+          "state": "done"
+        },
+        {
+          "text": "Markdown: done in 5baab4d42. A class rename (MarkdownOoadClass.renamed_on_own_lines) and a new member (OoadClass.new_member -> _member_rendered) render the card through the markdown adapter over its own lines (_span_rendered). OoadClass.span_edited renames the class, with a constructor named after it, or adds the member the card format reads from the declaration (member_of -> class_card.member_declared). The graph takes the new member as before (_taken_in). A card read as a span keeps whether it writes a constructor line. New spec: markdown_class_card_edits_spec (4 pass)",
+          "state": "done"
+        },
+        {
+          "text": "Drawio and whiteboard: a rename is drawn again from the graph (5c24ed02e), and a new member is drawn again (_drawn_again). The class model's drawio and whiteboard unit specs, drawn_ids_spec and whiteboard_spec all pass (216)",
+          "state": "done"
+        },
+        {
+          "text": "Delete the hand line code this replaces: deleted NodeLines.heading_renamed, OoadClass.member_put and MarkdownOoadClass.member_put (5baab4d42). ClassCard.member_put stays only because Dash's ddd/model/building_blocks.py:240 calls it to read a declaration; it goes once that line calls class_card.member_declared (told the lead)",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit specs beside the code touched: base_class_model_spec, every markdown/*_spec, class_model_trip_spec, module_card_trip_spec, node_lines_spec and persistent_node_spec, 406 pass. Committed with --only and pushed: 5baab4d42",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "f2d570bfcb78",
+      "text": "Clean Engineering code: node edits in Python and TypeScript",
+      "steps": [
+        {
+          "text": "Read the code fidelity's node tools: set_stereotypes, set_bases, remove_member and rename_member already render in code (01f46baaf). Rename went through hand line code (NodeLines.declaration_renamed), and description and new member wrote nothing in code. Class removal in code is card a024c20c511e.",
+          "state": "done"
+        },
+        {
+          "text": "Python: rename, description (docstring) and new member are rendered through the Python adapter (_span_rendered, rendered_edits). Unit spec: code_class_edits_spec (53c6b2e15)",
+          "state": "done"
+        },
+        {
+          "text": "TypeScript: the same through the TypeScript adapter. The span now includes the doc comment above the class, and a script class keeps its export, which every render used to drop (53c6b2e15)",
+          "state": "done"
+        },
+        {
+          "text": "Deleted the hand line code: NodeLines.declaration_renamed and OoadClass.code_shapes. A code rename of a node no code declares passes (53c6b2e15)",
+          "state": "done"
+        },
+        {
+          "text": "Ran the unit specs beside the touched code (944 pass), committed --only and pushed 53c6b2e15",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "8f8fc9af9a16",
+      "text": "Stories story map: refactor node edits to the architecture in markdown, drawio and whiteboard",
+      "steps": [
+        {
+          "text": "Read cdd_architecture.md and the story map fidelity's node tools and Sparky's one-node render. Found: StoryNode is already a PersistentNode, but its edits go through StoryNode.rename/edit_description/move_before/remove, Story.rename/change_actor, Epic.new_epic/new_story into OpenedStoryMap.save_* with OutlineNodeLines/ScenarioNodeLines. The shared one-node render is PersistentNode.rendered -> _span_rendered (span_lines, span_read, span_render, span_edited). Plan: give MarkdownEpic/MarkdownStory the span_* members for rename, edit_description and change_actor; move, remove and new_* stay on the shared HeadingNodeLines, which already moves the whole span",
+          "state": "done"
+        },
+        {
+          "text": "Markdown: rename, description and actor of an epic or story rendered through the markdown adapter on the shared base. Done d8e1d94bd: StoryNode.rendered_on stands the format's kind (Story/Epic.kind_written_by) on the graph's node and calls PersistentNode._span_rendered; markdown OutlinedNode span_lines (OutlineNodeLines), span_read (OutlineMapReading.read_one), span_render (outline_lines), span_edited; OpenedStoryMap._rendered_or writes the story map that way, scenarios files as before. The adapter now keeps an epic's estimate line where it was written (round trip of .context/story-map.md span by span: 882 nodes, 0 differ). 6 new outline_node_lines_spec examples",
+          "state": "done"
+        },
+        {
+          "text": "Drawio and whiteboard: no change. A story map drawing already writes through the shared base: a rename renames the one cell (PersistentNode.lines_written_in -> DrawnCells), every other edit draws the map again through the practice's formats (DrawnAgain), as the base does for every practice, since _span_rendered renders no drawing. A one-node render of a drawing waits on the lead's decision on Sparky's drawing-rename step (4972ef96ab98) and Dash's (ea55b5142143)",
+          "state": "done"
+        },
+        {
+          "text": "Delete Stories' own line code the one-node render replaces: OutlineNodeLines.described, actor_changed and _STORY_HEADING_PARTS deleted in d8e1d94bd, no alias; NodeLines.renamed stays for scenarios-file headings (card d4cd057657e4)",
+          "state": "done"
+        },
+        {
+          "text": "Run story_map_edits_spec and the write-node-edit story tests, commit --only: at d8e1d94bd story_map_edits 267 pass, outline_node_lines 23, markdown story map/round trip/replaced outline/links/thin slice/workspace, drawio story map 63, simultaneous 10, links_followed, replay; write-node-edit markdown 131, code 40, json 3, switch-format 7 pass. Failing, not Stories: drawio 6 and whiteboard 6 DDD bounded-context-map rows (Dash's uncommitted rows). Broken since 600a7ffc8 (Sparky's removal replay, graph.py): 6 story_map_edits snapshot examples (increment removed, scenario removed: 'NoneType' has no attribute 'file' in Graph.file_language)",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] d8e1d94bd moves an outline epic's or story's rename, description and actor onto the shared render (StoryNode.rendered_on -> PersistentNode._span_rendered with OutlinedNode span_*), deletes OutlineNodeLines.described/actor_changed with no alias, and keeps the estimate line in place. Problems: (1) OutlineLines._under (map_reading.py:268-280) is the deleted description line code moved into the reader; keep the estimate as a field of the read epic instead; (2) _rendered_or's isinstance switch keeps the old lines write for scenarios-file nodes (folded into d4cd057657e4); (3) no specs for read_one, holds_estimate, the save_* paths through _rendered_or or the otherwise branch; (4) local `format` shadows the builtin in rendered_on, and read_one leaves a half-built reader.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "d4cd057657e4",
+      "text": "Stories scenarios: refactor node edits to the architecture in markdown and Python",
+      "steps": [
+        {
+          "text": "Read cdd_architecture.md and the scenarios fidelity's schema and node tools. Found: scenario rename/description, step said, example written and the story/sub-epic heading rename in a scenarios file were each written by hand-made line code (ScenarioNodeLines.described/step_said, ExampleNodeLines.row_written, NodeLines.renamed, OutlineNodeLines(_heading_lines).described); LinesEdit's heading write never saw its place",
+          "state": "done"
+        },
+        {
+          "text": "Markdown: span_lines/span_read/span_render/span_edited on MarkdownScenario (rename, edit_description, step_said), MarkdownExample (example_written over ExampleTableLines), OutlinedNode in a scenarios file (Story:/Sub-epic: heading rename and description) and MarkdownIncrement (rename); the adapter now reads a scenario's description and writes a changed step keeping its indent and line break; Scenario/Example/Increment.kind_written_by. Unit tests: scenario_spans_spec (9 examples). Done faa239555",
+          "state": "done"
+        },
+        {
+          "text": "Python: the scenario edits the save paths write go to markdown scenarios files only; the story test (Python) adapter's node edits are card 14d98843f309, done there",
+          "state": "done"
+        },
+        {
+          "text": "Delete the old line code the render replaces: ScenarioNodeLines.described and step_said, ExampleNodeLines.row_written, OpenedStoryMap._rendered_or and _heading_lines, the NodeLines(node, texts, place) heading write in OpenedModel. Done faa239555",
+          "state": "done"
+        },
+        {
+          "text": "Ran: scenario_spans 9, outline_node_lines 23, markdown round trips/story map/thin slice/replaced outline specs, story_map_replay 4, links_followed 6, simultaneous_node_edits 10, write-node-edit markdown 152, code 85, json 3, switch-format 7 all pass; 1410 scenario spans round-trip. story_map_edits 261/267: the 6 failures are drawings (persistent_node._drawn_before / _with_places_kept, Sparky's uncommitted drawing work); it passed 267/267 before those files changed. Committed --only faa239555, pushed",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] From review of 8f8fc9af9a16: give scenarios-file nodes span_lines/span_read/span_render so OpenedStoryMap._rendered_or, its isinstance(OutlineNodeLines) switch and its otherwise argument are deleted, and save_described no longer builds OutlineNodeLines(...).described",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] faa239555 moves scenario, example, increment and scenarios-file heading edits onto the markdown adapter's span read, render and edit (rendered_on with a place), deleting _rendered_or, _heading_lines, described, step_said and row_written with no alias or fallback. Problems: (1) save_continued still writes through the hand-written continuation_put_after; (2) OutlinedNode.span_lines finds the span's end by scanning for '#', repeating the deleted _heading_lines; (3) span_read/span_render for a scenarios-file heading repeat the scenario's description rules; (4) MarkdownExample.span_read makes a throwaway Scenario(\"\") so line() works; (5) a second table-cell parser beside read_cells, and line_said_again has no spec; (6) no examples for a sub-epic heading, an example rename, kind_written_by, place-based rendered_on or OwnLinesNotWritten; (7) save_example_written passes a lambda returning True as LinesEdit's write.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "14d98843f309",
+      "text": "Stories acceptance tests: refactor node edits to the architecture in Python",
+      "steps": [
+        {
+          "text": "Read the acceptance tests fidelity's node edits. Found: story test edits went through Story/Scenario/Step/Example.code_edit_written into StoryTestBlock.step_said/scenario_named/examples_written (hand line writes) and OpenedStoryMap.actor_written (rewrote the whole file's text); additions (put_after/put_inside) and moves/removals stay on node lines as in markdown",
+          "state": "done"
+        },
+        {
+          "text": "Python: PythonStory (actor comment line), PythonScenario (rename, examples comment lines) and PythonStep (keyword and words) span_* in python/nodes.py, read from the with line by ast, rendered by the writing with every other line as read; StoryNode.rendered_in_code; Step.kind_written_by. Unit spec python/python_spans_spec.py (9). Done ddc24bfe4",
+          "state": "done"
+        },
+        {
+          "text": "Deleted StoryTestBlock.step_said, scenario_named, examples_written, OpenedStoryMap.actor_written, _actor_written_in and _LINE_ENDINGS, no alias. Done ddc24bfe4",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs pass: python_spans 9, story_test_blocks 6, code_story_map 30, code_story_behaviours 81, code_scenarios 4, code_story_round_trip 20, story_code_render 13, python_story_map 7, shared_story_file 9, scenario_spans 9, outline_node_lines 23, story_map_edits 267. Committed --only ddc24bfe4, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "ea55b5142143",
+      "text": "DDD bounded context: node edits in markdown, drawio and whiteboard",
+      "steps": [
+        {
+          "text": "Read cdd_architecture.md (overlay cdd_architecture) and the bounded context fidelity's schema and node tools: edits are context rename, new_aggregate (already renders AggregateSection), aggregate rename/move/remove/edit_description. Found: context rename refused; aggregate description via HeadingNodeLines.described ate the root line and Integrations heading in bounded-context-map.md",
+          "state": "done"
+        },
+        {
+          "text": "Markdown: context and aggregate edits rendered through the markdown adapter, with unit tests. Done fc9b8131d: SectionNode (nodes.py) span_lines/span_read/span_render/span_edited/span_taken via MarkdownBoundedContextMap.section_read/section_rendered; rename via renamed_on_own_lines rendered over its lines, edit_description via PersistentNode.rendered; section_spec + 5 story rows",
+          "state": "done"
+        },
+        {
+          "text": "Drawio and whiteboard: drawn again from the graph through each drawing adapter on Sparky's DrawnAgain (5c24ed02e, 730a06a9a). Found: GraphDomainMap.drawn had no model for bounded-context-map.md once an edit wrote it (DomainDocuments.of read only domain-model.md). Done d44d52e28: DomainDocuments.of reads any document that describes_the_domain; unit example in drawn_from_graph_spec. Story rows committed b77daf0ee (drawio and whiteboard rename of context Ordering and aggregate Order), not run: the person ran no story suites on cards",
+          "state": "done"
+        },
+        {
+          "text": "Refactor the fidelity's own line code to the one-node render and delete the old code: deleted Aggregate.cell_id_of, inner_cell_ids_of, board_names, board_lines_renamed and _drawn_place (d44d52e28); nothing calls them since drawings are drawn from the graph",
+          "state": "done"
+        },
+        {
+          "text": "Ran the unit specs beside the code touched: ddd/model/nodes_spec, ddd/reading/drawn_from_graph_spec, graph_reading_spec, ddd/model/format_round_trip_spec (104 pass); commit --only, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "5c31936a8c8f",
+      "text": "DDD model: node edits in markdown and Python",
+      "steps": [
+        {
+          "text": "Read cdd_architecture.md and the model fidelity's schema and node tools. Found: a DDD class's rename and new_member refused in domain-model.md, its description left the graph's lines stale, its move_before loaded other as a plain OoadClass and failed, the card render dropped its intent; set_stereotypes named by code failed (read_again on a code file) and left a code block of its old kind",
+          "state": "done"
+        },
+        {
+          "text": "Markdown: building block card edits rendered through the domain model's adapter (DomainClass.renamed_on_own_lines via _span_rendered, edit_description and new_member rendered edits, own move_before, CardSection writes intent). 8cd987101: 7 markdown story rows, graph == fresh read",
+          "state": "done"
+        },
+        {
+          "text": "Python: stereotypes written as decorators through the Python adapter's render; graph takes it on the block and the CE class it is (isA link) and retypes the block (DddReading.block_retyped); _owner_kept fixed for saved-graph contexts. 602a7435f + 8cd987101: 3 code story rows, green with Sparky's 0991191d1",
+          "state": "done"
+        },
+        {
+          "text": "Refactor the fidelity's own line code to the one-node render and delete the old code: no hand line code left in the model fidelity's markdown or Python; the cell-id rename code (Aggregate.cell_id_of, inner_cell_ids_of, board_names, board_lines_renamed) goes with Sparky's drawing seam under card ea55b5142143",
+          "state": "done"
+        },
+        {
+          "text": "Ran DDD unit specs (435 ok), format_trip_spec, markdown (152 ok), code (70 ok), drawio and whiteboard story tests (only the 6 held BC-map rows red); commit --only, pushed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] 602a7435f and 8cd987101 put DDD stereotype, rename, description, new-member and move edits through the adapters' render over the node's own lines, the graph taking a read of the file; no word matching and no \"new, else old\" fallback. Problems: (1) DomainClass redefines edit_description, new_member and move_before that OoadClass already has (building_blocks.py:150-173); (2) span_edited builds a ClassCard and sets intent by hand per operation (182-203); (3) DddReading.block_retyped rewrites node ids with str.replace and relinks edges by hand (graph_reading.py:273-289); (4) a description or new member on a code block returns success while writing nothing; (5) _DECLARED_FACTS is a second list beside OoadClass.rendered_edits; (6) no unit spec for block_retyped or CardSection.lines, and no failure rows for code blocks.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "1fbf70c52d81",
+      "text": "DDD tactics: node edits in Python",
+      "steps": [
+        {
+          "text": "Probed each domain-class edit named by order.py on a factory only code declares and on OrderLine (card + code). Found: rename left the CE class's name in the graph; a card+code rename named by code failed (DomainClass.named shadowed PersistentNode.named); member edits on a code-only block raised MemberNotOnClass and left the CE member; edit_description/new_member on a block no file can hold answered success and wrote nothing",
+          "state": "done"
+        },
+        {
+          "text": "Python: rename renders the card or declaration over its lines and calls the declared CE class by the new name; span_taken hands code-declared edits (OoadClass.rendered_edits) to the CE class by its isA link; description with no card and new member on a code-declared block refused before writing (OwnLinesNotWritten); DomainClass.named -> from_stereotypes. 7c5598747: 5 story rows in write_node_edit_to_code",
+          "state": "done"
+        },
+        {
+          "text": "Refactor the fidelity's own line code to the one-node render: no hand line code left in DDD's Python edits; _DECLARED_FACTS removed (derived from OoadClass.rendered_edits). Left for others: a member rename/removal in Python leaves `self.x = x` in __init__ (CE Python adapter, Sparky); removal from code is not written (RemovalWritten, Sparky); references to a renamed class (card d9d1eb36ecbc)",
+          "state": "done"
+        },
+        {
+          "text": "Ran DDD unit specs (399 pass), markdown story test (152 pass), code story test (98 pass); commit --only, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "c3af45fcb29d",
+      "text": "BDD behavior: node edits in Python",
+      "steps": [
+        {
+          "text": "Read cdd_architecture.md (overlay cdd_architecture) and the behavior fidelity's schema and node tools: read. Spec (BddModel) has rename; Description/Context have rename (base), move_before, remove, new_context, new_observation; Observation has none. In a _spec.py today: rename of a describe/context raises, move/remove/new_* write no python line; spec rename is hand line logic (CodeBddModel.renamed_on_own_lines, _phrase_renamed, _TOP_DESCRIBE)",
+          "state": "done"
+        },
+        {
+          "text": "Python: describe, context and it edits rendered through the Python adapter, with unit tests: generate bdd-development in python. Done 1d436f0db: CodeBddModel.block_read/block_rendered read and render one block (a renamed block keeps its opening keyword); BehaviorNode code_holds_own_lines + span_lines/span_read/span_render, rename in rendered_edits; HoldsBlocks (spec/describe/context) renders the holder for move, remove, new_context, new_observation and the graph takes it (moved.removed/made/added, lines_read_again after a move); Observation is a toolset (rename, move_before, remove); SpecAsRead replaces RealizationAsRead. Realization markdown keeps its heading path until a70f70f22e21",
+          "state": "done"
+        },
+        {
+          "text": "Refactor the fidelity's own line code to the one-node render and delete the old code. Done 1d436f0db: spec rename in code renders the spec through the adapter with its top describe renamed; _TOP_DESCRIBE line regex deleted. Left for a70f70f22e21: after spec.rename, the graph of a realization joined with its code spec does not equal a fresh read (paths change-journal/... vs change-log-spec/...), as before",
+          "state": "done"
+        },
+        {
+          "text": "Run the fidelity's unit specs and the write-node-edit story tests, commit --only: 15 BDD unit specs pass (code_spec_render 28, 5 new); write-node-edit code 64 of 67 with the 6 new BDD rows passing (the 3 failing are Dash's uncommitted DDD stereotype rows); markdown 131 pass. Committed only my hunks (the story tests hold other robots' uncommitted rows), pushed 1d436f0db",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] 1d436f0db renders each describe, context and it edit through the Python adapter over the block's own lines, found by path; the new tools sit on @agent_toolset classes, and _TOP_DESCRIBE and RealizationAsRead are deleted. Problems: (1) the move/remove/add methods in nodes.py branch on is_code and keep the old markdown path (folded into a70f70f22e21); (2) blank-line leads and line numbers are patched by hand (_blank_leads_in_place, _blank_lead, lines_read_again, _lines_given, block_read's _HELD_ALONE shift); (3) _phrase_renamed finds the top describe by its words; (4) the branch and _holder lookup repeat across methods; (5) no unit specs for HoldsBlocks, the lead and line helpers, block_read on a nested block, or OwnLinesNotWritten paths, and no one-second timing example.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "a70f70f22e21",
+      "text": "BDD realization: node edits in markdown and Python",
+      "steps": [
+        {
+          "text": "Read cdd_architecture.md and the realization fidelity's schema and node tools. Found: a realization document is read in the heading notation (RealizationSpec over SketchBddModel), while format_adapters names BddModel (indented lines) for markdown; its block edits went through HeadingNodeLines (put_under, put_in, moved_before, removed) and spec.rename through heading_renamed; a block's end_line stopped at its last `it` line, before the closing fence",
+          "state": "done"
+        },
+        {
+          "text": "Markdown: describe, context and it edits rendered through the realization's heading notation, with unit tests: generate clean-engineering-code in python. Done 8a638df35: RealizationBlocks reads and renders one block (heading at any level, an `it` from its fence line, the spec from its title); a block's span runs to its last line before the next heading; BddModel holds span_lines/span_read/span_render for every format (markdown via RealizationBlocks, code via CodeBddModel.spec_read); spec rename rendered under its title; 5 realization_spec examples",
+          "state": "done"
+        },
+        {
+          "text": "Python: the same edit written in the code spec a realization draws. Done 1522282d9: a block keeps the edit its holder made (held_edit), and BehaviorNode.lines_written_in has the holder render it at its place in each other format (HoldsBlocks.written_in); an added block is taken from the edited file; lines_read_again places the whole spec of each file written again; 5 story rows (file equals the adapter's render, graph places every node of both files as a read of both does)",
+          "state": "done"
+        },
+        {
+          "text": "Delete what the render replaces (the lead's step: markdown describe/context/it edits through the markdown adapter, is_code branch and old markdown path gone from nodes.py). Done 8a638df35: moved_block_before, removed_block, context_added, observation_added have no markdown branch (moved_before, removed, put_under, put_in gone for BDD); BddModel's heading_renamed rename gone",
+          "state": "done"
+        },
+        {
+          "text": "Run the fidelity's unit specs and story tests, commit --only, report: all 15 BDD unit specs, render_spec, format_trip_spec, practice_files_spec pass; write-node-edit code 85 and markdown 152 pass. Left for the queued fix card (top describe by path): spec.rename on a joined realization renames the code's top describe by words but not the realization's describe, so the two trees part on a fresh read",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] 8a638df35 and 1522282d9 render realization block edits through the heading notation and write them into the joined code spec through the Python adapter; the markdown branches are deleted with no alias, and the span seam sits once on BddModel. Problems: (1) HoldsBlocks.written_in (nodes.py:250-262) repeats PersistentNode._rendered_in's place lookup; (2) _held_edit is a stored tuple on the block that is never cleared (folded into 670dc4b42aff); (3) realization.py places nodes by matching line text (_line_writing, _BLOCK_END, _last_held_after); (4) block read and render shift heading marks and line offsets by hand (_heading_moved, _SECTION, the -2); (5) _depths keyed by id(block) and never cleared; (6) _blocks_under repeats the tree walk; (7) thin specs: no cases for _last_held_after, an it outside a fence, held_edit, written_in, or markdown-to-code moves and removals.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "5f2bfca6a610",
+      "text": "BDD development: node edits in Python",
+      "steps": [
+        {
+          "text": "Read cdd_architecture.md and the development fidelity's schema and node tools. Found: development writes the same Python specs as behavior, with test bodies, before/after hooks, helpers and comments; the node tools and the one-block render from c3af45fcb29d already serve it, so this card checks what a developed spec holds survives each edit",
+          "state": "done"
+        },
+        {
+          "text": "Python: spec edits rendered through the Python adapter on a developed spec (bodies, before.each, a helper, a comment above a block), with unit tests. Done 16d5dd06f: every edit keeps hooks and bodies and the graph equals a fresh read; the one defect found, a comment above a context left behind on a move or removal, fixed in the adapter's read (CodeBddModel._comment_above_first, translation notes kept as setup); 4 code_spec_render_spec examples",
+          "state": "done"
+        },
+        {
+          "text": "Refactor the fidelity's own line code to the one-node render and delete the old code: none left; no HeadingNodeLines, put_under, put_in, heading_renamed, moved_before or removed call remains in cdd_guidance/practices/bdd (deleted in 8a638df35)",
+          "state": "done"
+        },
+        {
+          "text": "Run the fidelity's unit specs, commit --only: 15 BDD unit specs, render_spec, rendered_code_spec, format_trip_spec, bdd_invokes_spec pass; write-node-edit code 85 and markdown 152 pass; committed and pushed 16d5dd06f",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] 16d5dd06f reads a comment right above a developed spec's first child as that child's lead, so a move or removal takes it along; the change is in the Python adapter's read, with no alias, fallback or hand line code. Problems: (1) _comment_above_first (code_spec_model.py:251-264) decides a translation note by comparing line text; mark the kept body when it is read instead; (2) only the first child is shown taking its comment, so check later children; (3) no examples for a comment above an it, another language's comment, or the translation-note branch; (4) the enclosing docstring still describes the old setup rule.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "d5082b21121a",
+      "text": "UX information architecture: node edits in JSON, drawio and whiteboard",
+      "steps": [
+        {
+          "text": "Read cdd_architecture.md and the information architecture fidelity's schema and node tools. Found: UX had only screen.rename, written in ux.json by hand line code; nodes are placed at their \"name\" line only; drawio and whiteboard draw edits again through DrawnAgain from the graph; markdown (ux-context.md) holds no screens; UX reading had no parts_as_read",
+          "state": "done"
+        },
+        {
+          "text": "JSON (328d3f6cb, 7de41d729): RecordSpan finds a node's record; JsonUxMap.record_read/record_rendered render one record; screen.edit_description, screen/region/control.edit_field and remove through PersistentNode.rendered; json_node_edits_spec. A file lacking a line the render writes (trip example's controls lack bound_property) refuses a removal: RenderedOver deletion ask is on Sparky's 598d3cd7d4cb",
+          "state": "done"
+        },
+        {
+          "text": "Drawio and whiteboard (5ec4d799d): a field edit drawn as a rename is, each element paired with its new id (a board keys a region by its area); rename, removal, addition drawn again through DrawnAgain; markdown writes nothing; whiteboard_node_edits_spec, drawio_node_edits_heavy_spec (heavy, not run)",
+          "state": "done"
+        },
+        {
+          "text": "Move and add (ee88cf7f1, b977fdf04): screen/region/control.move_before render the holder's record in the new order; screen.new_region, region.new_control render the holder with a new record and the graph takes it through MovedInGraph.added from UxPartsAsRead (the UX reading's parts_as_read); UxReading.placed_again places nodes and reference lines again after a move, removal or addition. JsonScreen's NamedLines rename deleted. Open: no new_screen tool, since the map (UxMap) is not a toolset",
+          "state": "done"
+        },
+        {
+          "text": "Ran the UX unit specs beside the change, committed each step with --only and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "6e2a16cf9641",
+      "text": "UX mockup: node edits in HTML",
+      "steps": [
+        {
+          "text": "Read the mockup fidelity (outputs html, drawio, whiteboard, claude_design) and HtmlUxMap: the page is one render of the whole map, its screens' markup on one line, its explorer tree and transitions drawn from every screen, the map's JSON document carried in a comment at the end; nodes are placed at their name lines in that document",
+          "state": "done"
+        },
+        {
+          "text": "HTML (a4513fc96): HtmlUxMap.record_read/record_rendered read and render the page; JsonRecordNode takes the whole page as its span for a format whose records_in_lines is false and makes the edit on the part at its path; rename, field, description, remove, move and add all work on a page (9-35 ms) and leave the graph equal to a fresh read; html_node_edits_spec (14)",
+          "state": "done"
+        },
+        {
+          "text": "Refactor: no HTML line code of its own was left to delete; the HtmlUxMap note that node edits render nothing here is replaced by the page render",
+          "state": "done"
+        },
+        {
+          "text": "Ran the UX unit specs beside the change (html_node_edits, json_node_edits, whiteboard_node_edits, html/json ux map, graph_reading, ux_formats, ux_map, ux_spec), committed with --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "99bd652d6294",
+      "text": "UX front end code: node edits in TypeScript",
+      "steps": [
+        {
+          "text": "Read the front end code fidelity (typescript **/*View.tsx, javascript **/*View.jsx) and its formats: the UX reading reads no view into the graph; a screen is made of the view a pattern overlay names (LERN's code_files_of); its rename was written there by Screen.code_shapes through NamedLines line text",
+          "state": "done"
+        },
+        {
+          "text": "TypeScript (713088f54): FrontEndView.component_renamed renames the view's component where code or a tag names it; Screen.lines_written_in writes a rename in a code format by rendering each view through the format's adapter before and after (_view_renamed), only the changed lines written; front_end_view_spec, view_node_edits_spec",
+          "state": "done"
+        },
+        {
+          "text": "Refactor: Screen.code_shapes and its NamedLines rename deleted. Other edits (field, description, move, remove, add) write nothing in a view, since no view writes them",
+          "state": "done"
+        },
+        {
+          "text": "Ran the UX unit specs beside the change (view_node_edits, front_end_view, view_reshape, json/html node edits, graph_reading, ux_spec, ux_formats), committed with --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "04792907f7d5",
+      "text": "Keep an epic's estimate as a field of the read epic, not description line code in the reader",
+      "steps": [
+        {
+          "text": "The estimate stays the epic's field (set on read); whether it was read under the epic's own heading is OutlineLines.estimate_under, set in OutlineMapReading._read_under; a changed description renders [estimate from the field, *described(desc)] through the new shared ending_as_read, used by the scenarios-file heading too (OutlinedNode._under_heading). Done 70da94b66",
+          "state": "done"
+        },
+        {
+          "text": "Deleted OutlineLines._under's index arithmetic (estimates/kept/paragraph/ending) and holds_estimate, no alias. Done 70da94b66",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs pass: outline_node_lines 23, scenario_spans 9, markdown_story_map 42, markdown_story_map_round_trip 9, replaced_outline 4 (story tests left to the lead, per the person). Committed --only 70da94b66, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "240f097e27cb",
+      "text": "Spec the story map's one-node render",
+      "steps": [
+        {
+          "text": "Add map_reading_spec examples for read_one (including a first line that heads nothing) and the estimate position of a sub-epic written after its stories",
+          "state": "done"
+        },
+        {
+          "text": "Add opened_story_map_spec examples for save_renamed, save_described and save_actor_changed through the render, including a refused actor change",
+          "state": "done"
+        },
+        {
+          "text": "Run them, commit --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "c9eaba4ce412",
+      "text": "Tidy StoryNode.rendered_on and read_one",
+      "steps": [
+        {
+          "text": "Rename the local `format` in StoryNode.rendered_on to format_name. Done in faa239555 (d4cd057657e4)",
+          "state": "done"
+        },
+        {
+          "text": "Build read_one's reader inside the method so no half-built reader is left",
+          "state": "done"
+        },
+        {
+          "text": "Run outline_node_lines_spec, commit --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "5b6b7fafad6a",
+      "text": "Find a class member by its path, not its name",
+      "steps": [
+        {
+          "text": "remove_member and rename_member take the member's path; OoadClass._member_at finds it among the class's members by the graph's path. The change keeps the member's name from before the edit (NodeChange.named_before via PersistentNode.names_before_edit), so formats written after the graph took the edit, and the class code declares a DDD block as, find it (6c1e3c092)",
+          "state": "done"
+        },
+        {
+          "text": "Deleted the name and kebab-name matching (_names), with no fallback. Story test calls now pass member paths: change-log/append, last-position, graph/change-log/append, ordering/order/order-line/price (6c1e3c092)",
+          "state": "done"
+        },
+        {
+          "text": "Ran the unit specs only (888, including change_log_spec, markdown_class_card_edits_spec, CE model specs, DDD nodes_spec), committed --only and pushed 6c1e3c092. The write-node-edit story tests are left for the lead's run",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "71437f4927ee",
+      "text": "Read a code-declared class's span again instead of editing the graph by hand",
+      "steps": [
+        {
+          "text": "Read a code-declared class's members again from its code: the code is written as the edit is made (PersistentNode.code_read_again), then MovedInGraph.parts_read_again with CleanEngineering's new CodeFileAsRead; members keep their card places and go before the card's own members",
+          "state": "done"
+        },
+        {
+          "text": "Delete _member_taken and MovedInGraph.node_removed (now private _removed), no alias. NodeNames.call stays: persistent_node's rename, BDD and DDD still call it",
+          "state": "done"
+        },
+        {
+          "text": "code_file_as_read_spec (red without the order), graph, CE, DDD and BDD unit specs pass (3060); a code-named class driven through the server, python and typescript, with and without a card: only the pre-existing card end-line and NodeChange card-place differences; committed 15982c8b7",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "4d2334061071",
+      "text": "Let a class kind say whether its span is read as a card, instead of naming markdown",
+      "steps": [
+        {
+          "text": "Replace lines_format == 'markdown' in OoadClass new_member, span_taken, _member_added and DomainClass._named_by_its_card with span_is_card: MarkdownOoadClass says so; a DDD block when its format writes cards on own lines (BoundedContextMap.writes_cards_on_own_lines, markdown map true)",
+          "state": "done"
+        },
+        {
+          "text": "MarkdownOoadClass.span_read reads no class when the heading names another class or a plain section (heading name checked, _CARD_HEADING kept for the whole-document read since plain '## ChangeLog' cards exist)",
+          "state": "done"
+        },
+        {
+          "text": "markdown_class_card_edits_spec (red without the check); graph, CE, DDD and round trip unit specs pass (3001); CE and DDD card edits driven through the server match a fresh read; committed b91b6162c",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "e19e5643a53d",
+      "text": "One decision for which edits a kind writes in which format",
+      "steps": [
+        {
+          "text": "One decision PersistentNode.writes_edit_in(format, edit) -> EditWrite, read by lines_written_in and _writes_own_lines; _NO_CODE_LINE, _NOT_DRAWN, rendered_edits, code_holds_own_lines, code_read_again deleted in every practice, no alias; DDD sections write as themselves again (aggregate.* broke since a837428e44a2) (e566985de)",
+          "state": "done"
+        },
+        {
+          "text": "new_member works on a class named by its code file, written there as made, graph reads code again, card line placed once rendered (fd0ea6c1e); DDD block named by code still refuses. Left: card-named new_member with code active keeps the member read from the card (source card, not code), and a property added in code that makes a constructor leaves the card's constructor apart from it",
+          "state": "done"
+        },
+        {
+          "text": "Lead (b): a card member edit reaches the code when its format is active (7fff3a030); with the code format NOT active the graph takes it from the card alone and FidelitiesDisagree('code') is raised on the class, cleared when card and code agree again (90792cd9f)",
+          "state": "done"
+        },
+        {
+          "text": "The DDD ValueObject NodeChange no longer keeps the CE card place: a building block keeps its own places and takes none of its class's (BuildingBlock.facts, _renew_kept_blocks) (c012f7bf0)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs of the changed areas, commit --only, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "598d3cd7d4cb",
+      "text": "Give RemovalWritten a typed record of where a removal was written, and let it write card removals",
+      "steps": [
+        {
+          "text": "NodeChange.written_at is RemovalPlaces (drawings, code, cards); card_of and kept_for deleted (202e139ec)",
+          "state": "done"
+        },
+        {
+          "text": "Graph._card_taken_out moved to PersistentNode.removed_from_card; the graph only asks the kind (202e139ec)",
+          "state": "done"
+        },
+        {
+          "text": "Ran change_log, persistent_node and removal_places unit specs plus drawio and BDD removal drives; the markdown story test is left to the lead (fc782c703c0f) (202e139ec)",
+          "state": "done"
+        },
+        {
+          "text": "A replayed removal asks the node's kind (PersistentNode.removal_replayed_in); a BDD block's kind renders it through the holder it finds by path (BehaviorNode._written_by_holder) (202e139ec)",
+          "state": "done"
+        },
+        {
+          "text": "RenderedOver: a deletion whose stretch holds rendered lines the file never wrote takes out the file lines that write the rest, and does nothing when the file wrote none of them (41dcd04d6). Pixel should check the UX trip example's removals",
+          "state": "done"
+        },
+        {
+          "text": "A place in another format ends on the line above lines taken out at its foot (NodeLines._place_moved shares _end_above_taken_out with _move_source); the card place after a member removal now matches a read (222cf0d5a)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "327e67130777",
+      "text": "Let the Python adapter lay out a spec block's blank lines and line numbers",
+      "steps": [
+        {
+          "text": "Make the Python BDD adapter's render keep the blank-line spacing between blocks and its parse give line numbers: generate bdd-development in python. Done eb001be74: the read keeps the blank lines above each block by its place (read_gaps on spec, describe, context) and the render lays each block out with its place's (_laid_out); a holder read in another language keeps lines as read; parse_code numbers blocks from the file line its text starts at (numbered_from)",
+          "state": "done"
+        },
+        {
+          "text": "Delete _blank_leads_in_place, _blank_lead, lines_read_again's and _lines_given's line arithmetic and block_read's _HELD_ALONE shift. Done eb001be74: all deleted, with _blocks_under; lines_read_again reads the whole file so the adapter's numbers are the file's",
+          "state": "done"
+        },
+        {
+          "text": "Run the BDD unit specs and the write-node-edit code story test, commit --only: 15 BDD unit specs (code_spec_render 36, 4 new), render_spec, rendered_code_spec, format_trip_spec, bdd_invokes_spec pass; write-node-edit code 85, markdown 152 pass; pushed eb001be74",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "22e5a3375ed8",
+      "text": "Find a spec's top describe by its path, not its words",
+      "steps": [
+        {
+          "text": "Replace _phrase_renamed's word match with the describe found by path. Done bac217252: spec.rename (BddModel.rename) renames the spec, then its first top describe, the spec's first Description on the graph, through Description.rename, so each format writes it at its path; CodeBddModel.renamed_in_read deleted, code writes no spec name; _phrase_renamed only spells the describe's new name",
+          "state": "done"
+        },
+        {
+          "text": "Run code_spec_render_spec and bdd_model_spec (pass), commit --only, push: bac217252",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] spec.rename on a realization joined to code renames the realization's own describe too, both found by path: done by the same change; a probe of the joined realization and code spec shows both files' nodes equal a fresh read",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "5c46be770fbf",
+      "text": "Unit specs for the BDD one-node render",
+      "steps": [
+        {
+          "text": "Add specs beside nodes.py and code_spec_model.py for HoldsBlocks, block_read on a nested block, _written_before_renamed, and OwnLinesNotWritten on a move across holders or a missing block. Done 62ae9a6c1: nodes_spec.py (7: a block taken out, moved, a new context and it added; a block not held, and a move before another holder's block, refused with the blocks kept); code_spec_render_spec: an it read on one line renamed (the nested block read was already there)",
+          "state": "done"
+        },
+        {
+          "text": "Add a one-second timing example for a single describe edit. Done 88fd415b6: describe_edit_heavy_spec.py, a context of a realization drawing its code spec renamed on a graph already read, within a second; heavy, since it builds a real graph; compiled and import-checked, run by the lead at the end",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit specs, commit --only: nodes_spec 7 and code_spec_render_spec 37 pass; pushed. Also 7adcfd9bd: the markdown story row of the spec rename expects the top describe renamed, as Sparky's run found",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "46caf902a059",
+      "text": "Make a new DDD class through its node tool, with its stereotypes",
+      "steps": [
+        {
+          "text": "Give the DDD class's new_class_after its stereotypes: DomainClass.new_class_after(name, stereotypes, description) renders the new card through CardSection just after the block's card; the graph takes it via put_after / DomainModelAsRead. 7c235d645",
+          "state": "done"
+        },
+        {
+          "text": "Refuse stereotypes naming no building block before writing (NoBuildingBlockNamed); unit examples in ddd/model/nodes_spec.py ('a new building block's card'); story rows: value object Discount after root Order, entity Shipment after OrderRepository. Found (harness, for Sparky): a card added after the LAST card of an aggregate leaves the bounded context ending one line short of a fresh read (HeadingNodeLines.put_after inserts after the trailing blank; MovedInGraph._holders_end_on raises holders only to the node's end)",
+          "state": "done"
+        },
+        {
+          "text": "Ran ddd/model/nodes_spec.py (20 pass); story rows: Shipment row passed in a markdown story run before the person's unit-only rule; the Discount row moved after root Order is not rerun; commit --only, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "d9d1eb36ecbc",
+      "text": "Rename a DDD class's references in other cards by the graph's links",
+      "steps": [
+        {
+          "text": "On a card rename, find the cards that reference the class through the graph's hasType and returnType links (never by matching its words) and render each referencing card again through the markdown adapter: DomainClass._references_renamed_on_cards, a reference_renamed edit in span_edited and span_taken (28407d509). Found: a call line such as `-> OrderLine.price` has no graph link to the class, so it keeps the old name (question to the lead)",
+          "state": "done"
+        },
+        {
+          "text": "Unit example in nodes_spec: renaming OrderLine renames `lines: OrderLine` in Order's card. Story row: the OrderLine rename row now expects `lines: Line`, plus a new reference row (.md outline added, uncommitted, as the person's). Not run: the lead runs story suites at the end",
+          "state": "done"
+        },
+        {
+          "text": "Ran the unit specs beside the code touched (ddd/model/nodes_spec, ddd/model/markdown/section_spec, 28 pass) and a probe through domain-class.rename: the card and the graph both hold Line, the same as a read of the file again; commit --only, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "670dc4b42aff",
+      "text": "Replay a BDD block move, removal or addition from the change log in a later session",
+      "steps": [
+        {
+          "text": "Record the holder's path and the block names in the NodeChange's arguments. Found: none needed; the change names the block by its path (node_path), the other block of a move by its path (other) and an added block by its name, so the holder is the parent of node_path (the node itself for an addition) and each block is matched by its path's last part",
+          "state": "done"
+        },
+        {
+          "text": "Rebuild the holder's edit from the NodeChange on a replay. Done fe03558ba: BehaviorNode.lines_written_in finds the holder on the graph by the change's path (_holding) and has it render the edit from the change's arguments (_holder_arguments); HoldsBlocks matches blocks by path (_at_path). A probe of a joined realization and code spec: move, removal and both additions write python, and both files equal a fresh read. A replayed removal never reaches a node: graph.synch writes it through Graph._removal_written (graph.py, not my area), asked of the lead",
+          "state": "done"
+        },
+        {
+          "text": "Add unit examples, run them, commit --only: nodes_spec 10 pass (3 new, a change read back from the log); pushed fe03558ba",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Carry the holder's edit on the NodeChange and delete _held_edit: done in fe03558ba; _held_edit and held_edit are deleted",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "a9be00231996",
+      "text": "Make the realization fidelity's markdown adapter the heading notation",
+      "steps": [
+        {
+          "text": "Point format_adapters' markdown for the realization fidelity at the heading notation. Found: only the realization fidelity declares markdown, so BddModel, the markdown adapter, now reads and writes it (parse through RealizationBlocks.spec_read, render through RealizationBlocks.block_rendered). Done 1ccc40e01: the indented reader moved to the sketch notation that uses it; the indented render deleted",
+          "state": "done"
+        },
+        {
+          "text": "Check format_trip_spec for the realization example round-trips: 36 pass",
+          "state": "done"
+        },
+        {
+          "text": "Run the BDD unit specs and render specs, commit --only: bdd_model_spec 8 (2 new), realization_spec 12, bdd_formats_spec 4, bdd_spec 17, sketch_names_spec 3, format_trip_spec 36 pass; pushed 1ccc40e01",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "0c2b5bc43600",
+      "text": "Keep a DDD class's node tools on the base class, and let the adapter make each edit",
+      "steps": [
+        {
+          "text": "Delete DomainClass's edit_description, new_member and move_before tools so OoadClass's tools serve a DDD class. Done: edit_description in d1e3ad307 (described and member_of hooks), move_before in a569af0cc (with 7634cbdf4, stands_in_for), new_member in dda4518ba once Sparky's 23ae64977 made OoadClass.new_member a rendered edit; DomainClass's own rendered_edits deleted",
+          "state": "done"
+        },
+        {
+          "text": "span_edited only dispatches: rename and new_member go to OoadClass; a description and a reference rename each to one method (reference_renamed). Done d1e3ad307",
+          "state": "done"
+        },
+        {
+          "text": "Ran ddd nodes_spec, building_blocks_spec, format_round_trip_spec, section_spec (64 pass) in a scratch worktree at HEAD (the shared checkout's practices import is broken by uncommitted UX work), and probed every DDD card edit through the base tools: each graph equals a fresh read; commit --only, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "f8340c25c438",
+      "text": "Retype a DDD block by reading its code span again, not by rewriting its id",
+      "steps": [
+        {
+          "text": "Replace DddReading.block_retyped's str.replace of node ids and hand edge relinking with one graph retype operation. Done 2a2b805e1: _AggregateBlocks.retyped makes the block the kind as add makes one, by the id the kind gives it (id_of, which add now spells ids with too) and the edge its aggregate holds that kind by (held_by); block_retyped only calls it",
+          "state": "done"
+        },
+        {
+          "text": "Raise OwnLinesNotWritten for a description or new member on a code block instead of returning success with nothing written. Done in 7c5598747 (card 1fbf70c52d81): DomainClass._refused refuses a description of a block no card holds and a new member of a block code declares, before any line is written; story rows 'A building block code declares refuses an edit its files cannot hold' in write_node_edit_to_code",
+          "state": "done"
+        },
+        {
+          "text": "Specs: graph_reading_spec retypes a root to an entity (3 new); building_blocks_spec (new) checks the refused description and new member; CardSection.lines with an intent is in nodes_spec already. graph_reading_spec, drawn_from_graph_spec and building_blocks_spec pass (61); a probe of the code row set_stereotypes Domain Service keeps the graph equal to a fresh read; commit --only, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "59f4fe2aff9b",
+      "text": "Place a realization's nodes from the heading adapter's parse, not by matching line text",
+      "steps": [
+        {
+          "text": "Read the heading notation line by line in SketchBddModel (_HeadingReader), placing each node at the line that writes it, its depth on the block (heading_depth); the indented _SketchReader deleted",
+          "state": "done"
+        },
+        {
+          "text": "RealizationSpec and RealizationBlocks.block_read take nodes and lines from that read: _line_writing, _BLOCK_END, _last_held_after, _place_nodes, _heading_moved, _SECTION, the -2 offset, _blocks_under and _depths deleted",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and commit: realization_spec 13 (1 new: same names placed by their own lines), nodes_spec 10, sketch_names_spec 3, graph_reading_spec 11, bdd_model_spec 8, bdd_spec 17, bdd_formats_spec 4, format_trip_spec 36 pass; pushed 0294b9e73",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "3c61524e6e47",
+      "text": "One place lookup for a BDD block's other formats, and specs for the realization edits",
+      "steps": [
+        {
+          "text": "HoldsBlocks.written_in finds its place as _rendered_in does (_own_place for its own format, _other_place_in for another), no extension lookup; a format not holding the named block fails for itself. Done 0a350bfdb",
+          "state": "done"
+        },
+        {
+          "text": "Specs: an it outside a fence, a context ended by its closed fence, written_in and lines_read_again with no place, _placed for its own and another file (1126a36a2). The markdown-to-code move and removal rows were already in the code story test",
+          "state": "done"
+        },
+        {
+          "text": "Ran the BDD unit specs, render_spec and rendered_code_spec: all pass. code_spec_render_spec, spec_trip_spec and graph_bdd_model_spec, broken by a9be's markdown change, now read realization documents (0a350bfdb)",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] A block only the realization draws is taken out or moved in a joined realization: span_taken works in the block's own file (_moved_over), and a move across files keeps the graph's code order (_move_taken). The 'cannot write code yet' scenario passes in a probe (markdown written, python failure told, graph equals a fresh read). Done 0a350bfdb",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "9f16f8442d7a",
+      "text": "Own every block's comment by the read, not by the comment's words",
+      "steps": [
+        {
+          "text": "A body kept for translation is told by the adapter's own read (KeptLines.body through _kept_for_translation), tested in _comment_above_first on the comment run above the first child; the translation-note text comparison is deleted. Done 767aa6b48",
+          "state": "done"
+        },
+        {
+          "text": "Checked: every line between two children is already the lower child's lead, so a comment above the second and later blocks moves with its block; the _read_block docstring now says so",
+          "state": "done"
+        },
+        {
+          "text": "Examples in code_spec_render_spec: a comment above the first it, above the second context, above a TypeScript describe, and a TypeScript setup kept for translation staying setup. All BDD unit specs and rendered_code_spec pass; pushed 767aa6b48",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "ac2b7961c324",
+      "text": "One step tool that changes a step's words",
+      "steps": [
+        {
+          "text": "A step's name is its text: Step.rename (overriding the base rename) writes the step's line through save_step_said, Step.edit_text deleted; callers moved: Story editor step (story-map-nodes.ts rename, views), simultaneous_node_edits_spec, story_map_edits_spec, keep-node-edit heavy and UI specs, the two story-test tool lists, harness/.context/editor-apps sketch. Done in 19a0331bf",
+          "state": "done"
+        },
+        {
+          "text": "opened_story_map_spec example: a step whose words change writes only its line, keyword kept (scenario_spans_spec already holds the step_said render). Done in 19a0331bf",
+          "state": "done"
+        },
+        {
+          "text": "Ran opened_story_map_spec, simultaneous_node_edits_spec, story_map_edits_spec (267), outline_node_lines, scenario_spans, map_reading, markdown_story_map specs and tsc on the Story UI app: all pass. simultaneous_node_edits_spec showed a trailing blank line from 70da94b66's ending_as_read, fixed in a7e5253d2",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "fcabdf2be4af",
+      "text": "Render a scenario's continuation step through the scenario, not hand line code",
+      "steps": [
+        {
+          "text": "MarkdownScenario.span_edited 'continued' chains the new And/But after the step above it in the read scenario; SectionSteps gives a line break to a new step line another follows and to the line a new step follows; save_continued renders through scenario.rendered_on. Failing examples first in scenario_spans_spec (3). Done in 2ef28cb7a",
+          "state": "done"
+        },
+        {
+          "text": "Deleted ScenarioNodeLines.continuation_put_after and _step_line, no alias; taken_out, step_put_after_its_steps and scenario_put_after stay (still called by removal and additions). Done in 2ef28cb7a",
+          "state": "done"
+        },
+        {
+          "text": "Ran markdown/*_spec (not heavy), opened_story_map_spec, simultaneous_node_edits_spec, story_map_edits_spec: 423 pass. Also fixed Step.code_edit_written keyed on 'edit_text' after the step.rename card, with an opened_story_map_spec example seen red first",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "265b38d7da4b",
+      "text": "Find a heading's span and description once, in shared node lines",
+      "steps": [
+        {
+          "text": "heading_lines(node, texts, place) in outline_node_lines.py: OutlineNodeLines on a story map, harness/graph HeadingNodeLines (span to the next heading) in a scenarios file; OutlinedNode.span_lines' own scan and texts lookup deleted. Done in a42587fca",
+          "state": "done"
+        },
+        {
+          "text": "described_under(description, under) in map_reading.py, used by OutlinedNode.span_render (Story/Sub-epic heading) and MarkdownScenario._lines_described; _under_heading and the scenario's own paragraph rules deleted. Done in a42587fca",
+          "state": "done"
+        },
+        {
+          "text": "Ran markdown/*_spec (not heavy), opened_story_map_spec, simultaneous_node_edits_spec, story_map_edits_spec: all pass but 'refuse to move a story before an epic' (StoryNodeNotFound), which fails at a569af0cc before this card too, after 147870058 (harness/agent_tools) - reported to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "1d31a5479815",
+      "text": "Read an example and its table cells without a throwaway scenario",
+      "steps": [
+        {
+          "text": "MarkdownExample.row_line writes the row from its read alone; line() = row_line while a scope holds it; span_render uses row_line and the Scenario('') stand-in is deleted. Done in a18a9cc3f",
+          "state": "done"
+        },
+        {
+          "text": "One parser table_cells (None for a non-table line) used by ExampleRowLine.written, MarkdownExample.span_read and scenario_parts' row reading; _table_cells deleted. markup_spec (new, red first: table_cells missing) covers table cells, line_said_again and row_line. Done in a18a9cc3f",
+          "state": "done"
+        },
+        {
+          "text": "save_example_written renders through rendered_on on its nodes' own lines (LinesEdit write), no lambda answering True and no also-file. Ran markdown/*_spec, opened_story_map_spec, simultaneous_node_edits_spec (164 pass) and story_map_edits_spec alone (267 pass)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "3c2a265975b0",
+      "text": "Spec the scenarios-file renders",
+      "steps": [
+        {
+          "text": "scenario_spans_spec: sub-epic heading renamed in its scenarios file (node type SubEpic, at its place), an example renamed by its naming column, OwnLinesNotWritten for an edit markdown does not write (file left as it was), Example and Increment kind_written_by. The place-based rename through save_renamed's headings is held by opened_story_map_spec (21a4268e7). Done in 460ed4411",
+          "state": "done"
+        },
+        {
+          "text": "Ran scenario_spans_spec: 18 pass; committed --only and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "c069a59a191c",
+      "text": "Read only a block's own lines for its edit, numbered from where it starts",
+      "steps": [
+        {
+          "text": "Step 1: lines_read_again reads the holder's own span as the write left its place, numbered from its first line (numbered_from on span_read, spec_read and block_read in the realization, sketch and code adapters), places the holder at the lines read; the whole-file read and the spec's re-placing are deleted (978c2b111, after Sparky's f108ebc40)",
+          "state": "done"
+        },
+        {
+          "text": "Unit examples: realization_spec and code_spec_render_spec read a block at its file's lines; graph_reading_spec checks each block's lines after an addition and a move; BDD unit specs pass",
+          "state": "done"
+        },
+        {
+          "text": "Left open, Sparky's NodeLines: a joined spec (read from code) keeps its markdown written place ending one line past the file after a context is moved or removed in the realization (26 against 25, 19 against 18)",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "a67bcf507188",
+      "text": "One gap lookup, one read_gaps, one _blocks_under",
+      "steps": [
+        {
+          "text": "One gap lookup, CodeBddModel._gap_read(holder, index), used by the spec's describes and by a block's children. Done 42cc5b51d",
+          "state": "done"
+        },
+        {
+          "text": "read_gaps declared once on HoldsBlocks (spec, describe and context all inherit it), with an empty default; BddModel's and DescribeBlock's own assignments deleted. Done 42cc5b51d",
+          "state": "done"
+        },
+        {
+          "text": "_blocks_under: realization.py's copy was already deleted on 59f4fe2aff9b, and none is left. BDD unit specs all pass; pushed 42cc5b51d",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "76f755eac095",
+      "text": "Spec the block layout in TypeScript and the edge cases",
+      "steps": [
+        {
+          "text": "code_spec_render_spec: TypeScript numbered_from, TypeScript blocks moved among their blank lines, realization blocks moved and rendered to python (the default layout), a block added past read_gaps. Done 5f90086fe",
+          "state": "done"
+        },
+        {
+          "text": "Perf example: one context of a 300-context spec read, renamed and rendered standing alone, as a node edit renders it, in under a second (the adapter side; the whole node edit's timing is describe_edit_heavy_spec, for the lead's end run). 53 examples pass; pushed 5f90086fe",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "b9713144314c",
+      "text": "One render path for a building block's edits, chosen by its format",
+      "steps": [
+        {
+          "text": "Send the card rename in renamed_on_own_lines through _span_rendered like the code branch, choosing by the format that writes the lines (_format_of from the block's places), not by whether the lines have text. Done c5cb0c8da; the hand card read and render is deleted",
+          "state": "done"
+        },
+        {
+          "text": "Name span_taken's condition (_named_by_its_card), keep the member edits and the declared-class hand-off each in one tuple (_members_edits, _declared_edits), and find code-ness from places as _has_card does (_read_from_code). Done c5cb0c8da",
+          "state": "done"
+        },
+        {
+          "text": "Specs: building_blocks_spec (f8340c25c438) checks each refusal; the card-versus-code rename is covered by the markdown OrderLine and code OrderFactory story rows, and the refused description on a block with no card by the code row 'refuses an edit its files cannot hold'. Ran building_blocks_spec, nodes_spec, format_round_trip_spec, code_round_trip_spec (88 pass) and probes of every DDD card and code edit through the node tools; commit --only, pushed",
+          "state": "done"
+        },
+        {
+          "text": "Read a member from its declaration with class_card.member_declared instead of ClassCard(...).member_put: done in d1e3ad307 (DomainClass.member_of); nothing in DDD calls member_put now, told the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "9459de8d33b5",
+      "text": "Rename a spec and its top describe as one change, by the graph, not by words",
+      "steps": [
+        {
+          "text": "Decided 'always': the first top describe is the spec's subject and takes the new name whole (renamed_in_read renames read.descriptions[0]); _phrase_renamed deleted. re stays imported, since _PATCH_DECORATOR uses it. Done c3881631d",
+          "state": "done"
+        },
+        {
+          "text": "BddModel.rename is one @persisted change: super().rename writes every format's render with both renamed, then NodeNames names the describe on the graph; a format's refusal comes before the graph changes. The code adapter's empty renamed_on_own_lines is deleted: code renders the rename like every format, writing its describe's line. Done c3881631d",
+          "state": "done"
+        },
+        {
+          "text": "HoldsBlocks.first_held(kind) finds the first block by edge kind (descriptions), replacing _first_top_describe's type-string walk. harness is not BDD's area, so the helper sits on BDD's holder base. Done c3881631d",
+          "state": "done"
+        },
+        {
+          "text": "bdd_model_spec: realization title and describe renamed, title alone with no describe, code describe line alone, code with no describe writes nothing (13 pass). Mixed case does not apply once no words are matched",
+          "state": "done"
+        },
+        {
+          "text": "The write_node_edit_to_markdown and write_node_edit_to_code BDD spec rename rows expect the describe called by the new name, as one change. Checked with a probe of both rows' setups: lines as expected, python passed, Change Log last 1, graph equals a fresh read",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "cd4b097f280b",
+      "text": "Draw the story map's renames and removals through DrawnAgain, deleting DrawnBoard and DrawnTakenOut",
+      "steps": [
+        {
+          "text": "story_map.py, opened_story_map.py and opened_model.py moved onto DrawnAgain: a removal on the map's drawing goes through PersistentNode's RemovalWritten (DrawnBefore kept on the change); the thin slice's drawing keeps a DrawnBefore from before the story leaves the map (slices_drawn_before) and takes off the lane cards a render no longer gives (slice_taken_out); a rename draws the slice through DrawnAgain.renamed (slice_renamed). Done e8917d089",
+          "state": "done"
+        },
+        {
+          "text": "Deleted StoryNode node_drawn, board_names, board_keys_renamed, _board_keys_held, _stories_drawn_under, _drawn_names, _DRAWN_KINDS. Nothing calls PersistentNode.node_drawn, board_names, board_keys_renamed, board_lines_renamed or _chains_below now (only their own bodies and any UX override): told the lead for Sparky's 600be26ce4d8. story_map_edits_spec (270, a story in an increment removed with whiteboard and thin slice drawn added), opened_story_map, simultaneous_node_edits, story_map_replay, drawn_ids specs pass (319); committed --only and pushed",
+          "state": "done"
+        },
+        {
+          "text": "harness/graph/drawn_board.py and drawn_taken_out.py deleted with DrawnAgain.drawn's and OpenedModel._drawn_over's taken_out; the write_node_edit_to_drawio and _whiteboard story test comments name RemovalWritten / DrawnAgain.taken_out / DrawnAgain.renamed. Done e8917d089",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "98884fc9f9c6",
+      "text": "Draw UX renames through DrawnAgain, deleting board_keys_renamed and joined_cell_ids_renamed",
+      "steps": [
+        {
+          "text": "UX drawing renames go through DrawnAgain only (49906b7f5): Screen.board_keys_renamed, joined_cell_ids_renamed, _transitions_joining and UxNode.board_names deleted; cell_id_of and redrawn_cell_ids_of kept as the draw.io render's id spelling; whiteboard spec shows a renamed screen's transition drawn once",
+          "state": "done"
+        },
+        {
+          "text": "Ran the UX unit specs (whiteboard node edits and ux map, json/html/view node edits, graph_reading, ux_spec, ux_formats, ux_map), committed with --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "a63d0204b4fd",
+      "text": "Read single-quoted and chained and_/but_ steps in a Python story test as graph nodes",
+      "steps": [
+        {
+          "text": "Found: a chained and_/but_ in double quotes was already a step node of its own (under the step it chains onto, at its block's line); single-quoted step, scenario and story calls were not read, so a single-quoted When and every step chained onto it dropped out of the graph. PythonSyntax._CALL, scenario_pattern, story_mark and story_name_pattern now take either quote, the closing one matching the opening. Done c0581656f",
+          "state": "done"
+        },
+        {
+          "text": "python_spans_spec: steps of a story test with single-quoted calls and a chained But read each at its line; a single-quoted step and the chained But each rendered saying something new (3 red before the fix). Python, code story and story file specs 124 pass; committed --only and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "ef9e4e570c25",
+      "text": "Let the Python story test read say which lines are a node's comment, actor and examples",
+      "steps": [
+        {
+          "text": "The read marks a story's actor comment line and a scenario's examples comment lines by the language's comment mark (SpanAsRead.marked); the render writes them in place at their indent; startswith walks, _EXAMPLE_MARKS and _example_lines_held deleted",
+          "state": "done"
+        },
+        {
+          "text": "span_lines_read, span_indent and span_writing class attributes replaced by one SpanAsRead made per read node",
+          "state": "done"
+        },
+        {
+          "text": "python spans, story test blocks, code story and story map unit specs run (207 pass); committed --only 55e4f8773 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "06a3ebf1f77a",
+      "text": "Write a new step, scenario, move and removal in a Python story test through the adapter",
+      "steps": [
+        {
+          "text": "new_step, new_continuation, new_scenario and remove written through the Python adapter: the holder's block (a scenario's, or a story's with its comment lines, StoryBlockWithComments) rendered with the part put in after the part its read finds (SpanAsRead.parts/part_put), or a block rendered taken out (StoryNode.put_in_code, taken_out_of_code); the graph places the new part where the block read again has it (parts_placed). StoryTestBlock's step_put_after, step_put_inside, scenario_put_after, sibling_put_after, child_put_inside deleted. Move stays on NodeLines.move_before, which carries the places of the nodes inside the moved block (a rendered move would write a deletion and an insertion and drop them). Done bbb1f9832",
+          "state": "done"
+        },
+        {
+          "text": "The '_stands_on' __dict__ checks replaced by one StoryNode._stands_on_graph, read from PersistentNode._graph_node (a subclass made per stood node would register in PersistentNode.kinds and break replay, and a class swap breaks no-prototype-swapping); docstrings rewrapped, story_test_blocks.py blank lines fixed. Done 8a428c704",
+          "state": "done"
+        },
+        {
+          "text": "python_spans_spec: step put in, step chained after a chain, refused put after no step, scenario put in a story, step and scenario taken out (20 pass with story_test_blocks_spec); story_map_edits, opened_story_map, simultaneous_node_edits, scenario_spans and python specs 339 pass; committed --only and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "0bf12c332307",
+      "text": "Keep a holder's closing blank line when a node is added after its last child",
+      "steps": [
+        {
+          "text": "A card added after an aggregate's last card (DDD Discount after OrderLine, before '## Catalog') left the bounded context one line short. MovedInGraph._holders_end_on now raises each holder past the new node by as many lines as it ended past what it held before, so the context ends on its closing blank line, as a fresh read ends it (44cb61a0c)",
+          "state": "done"
+        },
+        {
+          "text": "Unit examples: moved_in_graph_spec (a block after the aggregate's last card matches a fresh read) and heading_node_lines_spec (a render that changes a line, and one that adds a member before the blank line ending the heading's lines). Graph, CE, DDD and BDD unit specs: 1598 pass. Every CE and DDD add, remove and rename tool driven on throwaway projects matches a fresh read",
+          "state": "done"
+        },
+        {
+          "text": "From Byte: after NodeLines.rendered_over writes, the rendered node spans the lines its render added after its last (f108ebc40). Fixed in 44cb61a0c: the node's own last line moves by the lines the changes wrote, never to the render's last line, because a heading's lines end on a blank line after the node, which pushed a DDD block and its aggregate one line too far on a member rename",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "f57899be68c9",
+      "text": "Take a new DDD class's path from the reading, with one stereotype lookup",
+      "steps": [
+        {
+          "text": "Have put_after give the new node at the path the reading assigns, dropping the parent-path + Name.kebab join in new_class_after. Done by Sparky's 23ae64977 (put_after takes only the lines; MovedInGraph.added_at takes the node from DomainModelAsRead.part_at_line), which also wrote new_class_after's call; probed: Shipment after OrderRepository at ordering/order/shipment, Discount after root Order at ordering/order/discount, each graph equal to a fresh read",
+          "state": "done"
+        },
+        {
+          "text": "Let from_stereotypes raise NoBuildingBlockNamed itself so the stereotype lookup is written once (building_block=True for a tool's card); move the card read and render to the DDD document adapter (BoundedContextMap.card_read/card_rendered), so building_blocks imports nothing from the markdown package and the cycle is gone. Done 7ddbad7ed",
+          "state": "done"
+        },
+        {
+          "text": "nodes_spec examples: the refusal with ['Foo'], a plain class for a document's card, a card read and written by the adapter; the card placed under its aggregate checked by the probe above (a DDD card always has an aggregate above it); DDD unit specs pass (64); commit --only, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "afbe5aff2210",
+      "text": "Make the BDD one-node specs fail when nothing is written",
+      "steps": [
+        {
+          "text": "describe_edit_heavy_spec: the first rename is named the warm-up and checked to have written both files; the timed rename is checked in the realization and in the code spec, each as its own it; the timing is a separate it. Done a6c18223e",
+          "state": "done"
+        },
+        {
+          "text": "nodes_spec: a refused take_out leaves the blocks unchanged (new it); the move refusal is expected to raise before the state check, with no try/except. Done a6c18223e",
+          "state": "done"
+        },
+        {
+          "text": "nodes_spec 15 pass; the heavy spec parses and is left for the lead's end run. Pushed a6c18223e",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "29ad8283119d",
+      "text": "Link a DDD card's calls to what they name, so a rename reaches them by the graph",
+      "steps": [
+        {
+          "text": "Have the DDD read link each operation's call line (-> OrderLine.price) to the block it is made on, by invokes links resolved as a member's type is (a heading link, or a class its own document describes). Done ef6ea7253 (_read_operations). The link reaches the class, which is what a rename needs; the operation or property after the dot is not linked",
+          "state": "done"
+        },
+        {
+          "text": "Let a class rename re-render each card whose calls invoke it through the markdown adapter: _references_renamed_on_cards follows hasType, returnType and invokes (_REFERENCES), and _retyped renames an operation's calls. Done ef6ea7253",
+          "state": "done"
+        },
+        {
+          "text": "Unit examples: graph_reading_spec (total invokes OrderLine) and nodes_spec (the call renamed with its class); ran nodes_spec, graph_reading_spec, drawn_from_graph_spec, format_round_trip_spec (113 pass) and a probe through domain-class.rename: Order's card reads `-> Line.price` and the graph equals a fresh read; commit --only, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "09de76f6dbd1",
+      "text": "Let a practice give a new member's path, so OoadClass.new_member finds a DDD property under its class",
+      "steps": [
+        {
+          "text": "OoadClass.new_member is now a rendered edit. A class read from its card is read again from it, so a DDD block takes its new property at its own path (ordering/order/order-line/discount). A class code declares takes the member from its card's line (CardLines.member_line) (23ae64977)",
+          "state": "done"
+        },
+        {
+          "text": "Unit examples in heading_node_lines_spec (the line each put answers) and card_lines_spec (member_line). Drove the tools on throwaway projects: CE new_class_after, new_member (property and operation), remove_member and rename_member, and DDD new_aggregate, new_class_after, new_member and rename_member each leave the graph equal to a fresh read. new_member on a class code declares, named by its card, fails as it did on main before this change",
+          "state": "done"
+        },
+        {
+          "text": "The general fix: put_after and put_under take only lines and answer the first line put. _taken_in uses MovedInGraph.added_at(line, parent), and the practice's PartsAsRead.part_at_line (CE ClassModelAsRead, DDD DomainModelAsRead) replaces their part_at; read_again goes by the node's first line. The path joins in CE and DDD new_class_after and new_aggregate, put_in and _member_rendered are deleted. Committed with the DDD side as 23ae64977. MovedInGraph.added(path) stays only for Stories and BDD",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "a095127480a1",
+      "text": "Load a tool's argument typed by a base of the subject's class with the subject's own loader",
+      "steps": [
+        {
+          "text": "In harness/agent_tools _OperationOnSubject._named_objects, load an argument whose annotation is a base of the subject's class by the subject's own loader. Done 147870058 (taken by Dash at the lead's word)",
+          "state": "done"
+        },
+        {
+          "text": "Unit example in agent_tools_spec: a Tote's stack_on, declared by Crate, loads the other as a Tote; it failed first for the right reason. agent_tools_spec, parameter_schema_spec, tool_call_spec pass (153); commit --only, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "e285a80e49b9",
+      "text": "Warn when a rename leaves two fidelities disagreeing, instead of moving the next fidelity's folders",
+      "steps": [
+        {
+          "text": "One shared warning, kept by the node: harness/graph/fidelities_disagree.py. FidelitiesDisagree(node).raised(fidelity, kept_in) records that the fidelity keeps the node in that file or folder (from the source root), under its old name, in the node's saved facts (fidelities_disagree) (4d2a1cc16)",
+          "state": "done"
+        },
+        {
+          "text": "Raised by the practice from the path link that joins the node to the next fidelity's folder (e.g. a scenarios file's folder, a module card's folder), never by matching words. cleared(fidelity) takes it off when generating that fidelity brings it in line; a warning whose file or folder is gone from the source root clears itself when read",
+          "state": "done"
+        },
+        {
+          "text": "Shown as ExplorerEntry.warnings on the node's home entry, beside its rules and metrics, never a violation. Drawing it in the graph app (GraphView.tsx) waits on the generated explorer entry types, which an install regenerates: left for the lead",
+          "state": "done"
+        },
+        {
+          "text": "Unit spec harness/graph/fidelities_disagree_spec.py (raise, message, explorer entry, no violation, saved fact, cleared, folder gone); 9 examples, plus the graph, explorer tree and node data specs, pass. Committed 4d2a1cc16; the lead is told so Bolt and the modules card use it",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "8f8c106f32ab",
+      "text": "Warn when a renamed epic, sub-epic or story keeps its old scenario and test folder names",
+      "steps": [
+        {
+          "text": "After an epic, sub-epic or story rename (StoryNode.written_everywhere), OpenedStoryMap.folders_disagree raises FidelitiesDisagree on its graph node: scenarios when the old path's story_tests folder holds a scenarios file, acceptance_tests when it holds a story test in code. No folder moves. Done c333f9c91",
+          "state": "done"
+        },
+        {
+          "text": "Removed the move: OpenedStoryMap.folders_moved, FilesWritten.moved / moved_to / moved_files / _was / _moves, _story_file_renamed; write_node_edit_to_code story test's Then now says the story test keeps its folder",
+          "state": "done"
+        },
+        {
+          "text": "story_map_edits_spec: sub-epic renamed keeps its scenarios file, warns 'scenarios', warning goes when the folder moves; story renamed warns scenarios and acceptance_tests. story_map_edits, opened_story_map, simultaneous, replay 296 pass; story_map, links_followed, moved_story_files 106 pass",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "e839d69beb2c",
+      "text": "Find a new story node by the line its read starts at, through MovedInGraph.added_at",
+      "steps": [
+        {
+          "text": "The one Stories call (opened_story_map._save_added_to_map) moved from added(path, parent) to added_at(line, parent node): heading_put_after answers the line its heading went on, the parent node is the one the node above is under (or the node above, its parent), and added.read_path comes from the node taken. StoryPartsAsRead.part_at_line added; StoryMovedInGraph._parent_node (added's only use) deleted. Done e3a5419ef",
+          "state": "done"
+        },
+        {
+          "text": "moved_in_graph_spec (new, red first: no part_at_line) 3 pass; markdown specs, opened_story_map, simultaneous_node_edits, story_map_replay (177) and story_map_edits (267) pass. No Stories caller of MovedInGraph.added(path) is left: told the lead so Sparky can delete it",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "cb319bde3c84",
+      "text": "Find a new BDD block by the line its read starts at, through MovedInGraph.added_at",
+      "steps": [
+        {
+          "text": "Read Sparky's 23ae64977: MovedInGraph.added_at(line, parent) and PartsAsRead.part_at_line",
+          "state": "done"
+        },
+        {
+          "text": "HoldsBlocks.span_taken for new_context and new_observation hands the line of the last block the holder's read holds to added_at (_added_taken); the added edit carries no path, block_added answers the block at the holder's last lines",
+          "state": "done"
+        },
+        {
+          "text": "SpecAsRead.part_at_line replaces part_at and _path_of",
+          "state": "done"
+        },
+        {
+          "text": "Unit examples in graph_reading_spec: a context and an it added through the graph at their lines, a context moved, part_at_line; BDD unit specs pass; committed 978c2b111 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    },
+    {
+      "id": "45395791970b",
+      "text": "Delete MovedInGraph.added(path) once every practice finds a new node with added_at",
+      "steps": [
+        {
+          "text": "Grep every caller of MovedInGraph.added(path) and PartsAsRead.part_at: none left (Stories, BDD, UX, DDD, CE all use added_at)",
+          "state": "done"
+        },
+        {
+          "text": "Delete added, _parent_node, the protocol's part_at and the Stories and UX implementations, no alias; docstrings name added_at",
+          "state": "done"
+        },
+        {
+          "text": "Graph and every practice's model unit specs (4205 examples) pass but the known project_patterns_spec lock; committed 63d0fa3ab",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "eb3a88f6c712",
+      "text": "Find a new UX region or control by the line its read starts at, through MovedInGraph.added_at, and add a screen through a ux-map toolset",
+      "steps": [
+        {
+          "text": "UX additions through MovedInGraph.added_at(line, holder) with UxPartsAsRead.part_at_line and line_of; no UX call of MovedInGraph.added(path) left (6d4531048)",
+          "state": "done"
+        },
+        {
+          "text": "UxMap an @agent_toolset, as StoryMap is, with ux-map.new_screen(name, layout) through part_put_in; kind_written_by is the format's adapter class; json_node_edits_spec example through the tool (5ed2798f6)",
+          "state": "done"
+        },
+        {
+          "text": "UX unit specs beside the change run (json_node_edits, whiteboard_node_edits, graph_reading, ux_map, ux_formats, json/html ux map, render_onto_existing, whiteboard_ux_map, ux_spec): all pass",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "7868df868326",
+      "text": "Render a UX node in the mockup page over its own lines, with each screen's markup on lines of its own",
+      "steps": [
+        {
+          "text": "Shell: each screen's article on a line of its own (_screens_html); PageShell finds each part of the page (screens, explorer tree, transitions, title) between the shell's own lines; save() renders the same values",
+          "state": "done"
+        },
+        {
+          "text": "Node edit on a page (a493a34ef): the node's record in the carried document rendered alone through the JSON record path (document_line, records_reading; PageRecordsRead keeps '>' escaped), then each drawn part written over only where its lines changed (_parts_drawn_again); a rename draws the parts once after its references; whole-page record_read/record_rendered and records_in_lines deleted",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs: html_node_edits_spec (20): every edit leaves the page as a whole render writes it, a control's label writes 2 lines only; html_ux_map_spec: each screen's markup on its own line",
+          "state": "done"
+        },
+        {
+          "text": "Ran the UX unit specs beside the change and render_spec, claude_design_ux_map_spec, ux_fidelity_file_lists_spec; committed with --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pixel"
+    },
+    {
+      "id": "7c3f60c59336",
+      "text": "Render a block move in a Python story test through the adapter, keeping the places of the nodes inside it",
+      "steps": [
+        {
+          "text": "A scenario or step move in a Python story test renders the holder block through the adapter with its parts moved (SpanAsRead.parts_moved, the parts_moved edit of PythonScenario/PythonStory); StoryTestBlock.rendered_over writes a render that moves one stretch as that move (NodeLines._move_block), so the nodes inside keep their places. _blocks_moved deleted; holder found by its place or a story's story-call heading (OpenedStoryMap.code_places_of). Done 1f30d0c24",
+          "state": "done"
+        },
+        {
+          "text": "python_spans_spec: scenario before scenario, Then before When and its And, each equal to a fresh read (red first); refused move; story_test_blocks_spec given place. 374 Stories unit examples pass. Probe through scenario.move_before / step.move_before with a scenarios file: text right; the scenario's WRITTEN_IN python place ends 2 short after a step move, from NodeLines._place_moved lacking the holds-the-lines-at-its-end rule (Sparky's 2f756b83417c step 5)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "6b2745adb6c4",
+      "text": "Write node edits in a TypeScript story test through its adapter",
+      "steps": [
+        {
+          "text": "Brace (TypeScript and JavaScript) story tests got the span renders the Python one has: BraceStep (step_said, remove of a statement or a chained call), BraceScenario (rename, step_put incl. chaining an And/But onto a statement, parts_moved, remove), BraceStory (change_actor on the doc comment, scenario_put, parts_moved); BraceSpanAsRead, BraceBlock / BraceBlockWithComments; SpanAsRead and StoryTestLines shared in story_test_spans.py. Done 195e33aec",
+          "state": "done"
+        },
+        {
+          "text": "typescript_spans_spec 16 pass; TS, JS, Python, code story, story test, graph reading, story_map_edits, opened, simultaneous, replay specs 725 pass; Stories rules specs 93 pass; committed --only and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "a829b6d55046",
+      "text": "Fix the story edits Bolt's probes found: a scenario move's blank lines, a rename in a story test headed by a scenarios file, a new TypeScript scenario's blank line",
+      "steps": [
+        {
+          "text": "A scenario moved in a scenarios file keeps the blank lines between scenarios: ScenarioNodeLines.move_before; scenario_node_lines_spec 4 (red with NodeLines.move_before). Done 4aaeb2c58",
+          "state": "done"
+        },
+        {
+          "text": "rendered_in_code and put_in_code take each place OpenedStoryMap.code_places_of gives (a story's heading included, one node per place), so a story test beside its scenarios file gets the story's actor and new scenarios; a story rename is rendered through the adapter (PythonStory/BraceStory, SpanAsRead.named_rendered) and Story.code_shapes is deleted. Done 1025f9749",
+          "state": "done"
+        },
+        {
+          "text": "A new TypeScript/JavaScript scenario after scenarios parted by blank lines gets a blank line above (BraceSpanAsRead.part_put). Done 1025f9749",
+          "state": "done"
+        },
+        {
+          "text": "write_node_edit_to_code: TypeScript outline with 4 rows (story rename, actor, scenario rename, scenario added), checked against a probe through the tools; not run. Done dc4096fe5",
+          "state": "done"
+        },
+        {
+          "text": "Stories unit specs: all 1787 pass (node_line_edits_spec, an untracked stray, left out); then 628 brace/python/story_test/code/edits specs; committed --only and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    }
+  ]
+}

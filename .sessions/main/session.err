@@ -21404,3 +21404,92 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 487, in _step
     raise StepNotPlanned(self._prompt, number, len(self._steps))
 tools.prompt_queue.prompt_queue.StepNotPlanned: item 'e19e5643a53d' has 5 steps, so it has no step 0
+2026-12-10T17:42:25Z app.open AppNotRegistered: 'no app is registered as content_viewer; the apps are Graph, Files, Kanban, Story UI'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    def answer(self, call: ToolCall) -> Any:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 895, in on_subject
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 661, in load
+    return APPS.named(app)
+           ^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 626, in named
+    raise AppNotRegistered(label)
+harness.apps.app.AppNotRegistered: 'no app is registered as content_viewer; the apps are Graph, Files, Kanban, Story UI'
+2026-12-10T17:55:37Z epic.new_epic StoryMapEditRefused: save on StoryMap refused: .context/story-map.md cannot write this edit on its own lines yet
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 944, in _made_in_own_format
+    hints = typing.get_type_hints(inspect.unwrap(getattr(type(self), change.operation)))
+                 ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 833, in <lambda>
+    """Keep change in the log, unless it is replayed from there, make it (made) in the node's own format, then
+                                                          ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 78, in _noted
+    """What made answers, noting in taken that the graph took the edit, whether or not its own file then wrote it."""
+             ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 71, in <lambda>
+    said = {name: _said(value) for name, value in handed.items()}
+                                                                  
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1851, in new_epic
+    @data_field
+               ^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 520, in save_added
+    return {format: DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).before(self._practice.formats, self._session.graph, self._slice_path, root) for format, drawing in drawings.items() if drawing is not None}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 539, in _save_added_to_map
+    last shown, by putting in only its heading, through the lines of the node written just
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\opened_model.py", line 142, in _save_on_own_lines
+    paths = self._paths_written(edit)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\opened_model.py", line 187, in _refuse_changed_by_hand
+harness.graph.file_texts.FileChangedOutside: C:\dev\abd-context-driven-delivery\.context\story-map.md changed by hand since it was read; the hand edit is kept and the file was not written
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    def answer(self, call: ToolCall) -> Any:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 898, in on_subject
+    call = arguments.get(SERVED_CALL)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 71, in logged
+    said = {name: _said(value) for name, value in handed.items()}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 833, in persist
+    """Keep change in the log, unless it is replayed from there, make it (made) in the node's own format, then
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 948, in _made_in_own_format
+    log, format = self.persisted_on.changes, self.lines_format
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 944, in _made_in_own_format
+    hints = typing.get_type_hints(inspect.unwrap(getattr(type(self), change.operation)))
+                 ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 927, in <lambda>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1851, in new_epic
+    @data_field
+               ^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 520, in save_added
+    return {format: DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).before(self._practice.formats, self._session.graph, self._slice_path, root) for format, drawing in drawings.items() if drawing is not None}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 539, in _save_added_to_map
+    last shown, by putting in only its heading, through the lines of the node written just
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\opened_model.py", line 153, in _save_on_own_lines
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 114, in _refused_off_own_lines
+    def folders_disagree(self, part: StoryNode, path: str) -> None:
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: .context/story-map.md cannot write this edit on its own lines yet
