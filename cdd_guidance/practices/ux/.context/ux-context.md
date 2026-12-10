@@ -9,29 +9,28 @@ Primary sketch: `story-runner-sketch.md` (themes; ce → bdd → ux).
 - `StoryDemoFrame` LEFT + `ExplorerFrame` RIGHT (epic → story → scenario → steps).
 - Two modes of the same shell: **Play** and **Interactive** (separate screens in the sketch).
 - UX Story Demo submodule: `StoryDemoPage` / `StoryDemoFrame` / `ExplorerFrame` / `StoryDemoControl`.
-  Plain `Screen` / `Control` stay product UX: a `Control` may carry `bound_field`, but only a `StoryDemoControl` has `story_steps`.
+  Plain `Screen` / `Control` stay product UX: a `Control` may carry `bound_field`, but only a `StoryDemoControl` runs the steps of its interactions' When→Then pairs (`story_steps`, written from those pairs).
 - `PlayDualRunner` lives under UX `story-demo/play-dual-runner/`.
 
 **Play**
 - `PlayDualRunner.collect(create{Story}Story, mode)` then `start` / `playNext`.
 - Same step `fn`s as node tests; story declares GWT only — runner owns `steps[]`.
 - **Only explorer Play next invokes Play** — product `StoryDemoControl`s are not triggered.
-- After each `playNext`: `step.fn()` → `StoryDemoFrame.bind(expose())` via `bound_field` → emphasize via `story_steps` (kind+label) → if Then, `ThenFeedback`.
+- After each `playNext`: `step.fn()` → `StoryDemoFrame.bind(expose())` via `bound_field` → emphasize via the steps of its interactions' pairs (`data-story-steps`) → if Then, `ThenFeedback`.
 - Stories mode wiring as is: `create{Story}Story(mode)`; `helper.given*({ mode })` only inside step fn bodies.
 
 **Paint vs Then**
 - `StoryDemoFrame.bind(snapshot)` — controls update from `bound_field`, once for each snapshot; they do not own domain.
 - `ThenFeedback` → Explorer mark/message + `StoryDemoFrame.tintFailed` — peer to paint.
-- Emphasize: explorer owns step list; `StoryDemoFrame` matches `story_steps` to current step kind+label.
+- Emphasize: explorer owns step list; `StoryDemoFrame` matches the steps of the control's pairs to the current step by path.
 
 **StoryDemoControl fields**
 - `bound_field` — what to display from expose.
-- `story_steps` — which GWT steps this control participates in (emphasize in Play; which When `fn` to run in Interactive).
-- `interactions[]` — trigger (click/hover/drag/…) + effect — not click-only; product controls do not call `playNext`.
+- `interactions[]` — each carries out one When→Then pair: its When is the trigger (click/hover/drag/…), its Thens the effect; the pairs' steps are what this control emphasizes in Play and which When `fn` it runs in Interactive. Product controls do not call `playNext`.
 
 **Interactive**
 - Same `StoryDemoFrame`; Given already applied.
-- `StoryDemoControl.Interaction` → `whenStep` from `story_steps` → `whenStep.fn()` → bind.
+- `StoryDemoControl.Interaction` → its pair's `whenStep` → `whenStep.fn()` → bind.
 - Control does **not** call `helper.given*` — that stays inside the When fn. No ThenFeedback. No `playNext`.
 
 **Product**
@@ -47,4 +46,4 @@ Primary sketch: `story-runner-sketch.md` (themes; ce → bdd → ux).
 ## Same folder
 
 - `story-runner-sketch.md` — **primary** Story Demo sketch (integrated)
-- `ux-model-sketch.md` — plain Control + StoryDemoControl.story_steps
+- `ux-model-sketch.md` — plain Control + StoryDemoControl (an earlier sketch: steps are now reached through interactions' pairs)

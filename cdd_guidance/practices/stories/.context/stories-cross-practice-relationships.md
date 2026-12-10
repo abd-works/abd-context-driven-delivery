@@ -13,8 +13,8 @@ Stories records its links to Clean Engineering once both practices are read onto
 | demonstrates, demonstratedThrough | OoadClass | Example | Recorded on Clean Engineering with demonstrates |
 | demonstrates | Example | domain model or class model class | A step links a domain term and links the example by its path straight after it (`[Book](domain-model.md#book) [Grand Atlas](#shop/browse/list-books/grand-atlas)`), or the example's markdown table links the class from its group heading or a column header (the example's `heading_links` fact); the class's `demonstratedThrough` edge to a row its table links keeps those headings (`headings`) |
 | retrievedUsing | Example | Property | That same file reads `.property`; recorded on both practices |
-| shownOn | Story, Scenario, Step | Screen | The screen's `story_keys`, `scenario_keys` (`Story › Scenario`), or `step_keys` (`Story › Scenario › Step`) hold the node's key |
+| shownOn | Story, Scenario | Screen, Control | The screen's or control's `story_keys` or `scenario_keys` (`Story › Scenario`) link the node's path |
 | shows | Screen | Story | Recorded on UX with shownOn |
-| runBy | Step | StoryDemoControl | The Story Demo control's `story_steps` labels hold the step's text; recorded on UX with storySteps |
+| pairedOn | Step | Interaction | The interaction's `pair` links the When and the Thens that answer it by path; recorded on UX with whenStep and thenSteps |
 
 A story model loaded on the graph (`StoryMap.record`, described in `practices/stories/model/.context/story-model.md`) carries the steps and examples these links start from.

@@ -82,15 +82,12 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 + shows: list[Story]
 	// the stories on the screen's graph it shows; each records shownOn this screen
 + shows_scenarios: list[Scenario]
-+ shows_steps: list[Step]
 + story_keys: list[str]
 	// the stories it shows as the formats write them, each a link carrying its target: [Story](file#heading) or [Story](#identity)
 + story_links: list[StoryLink]
 	// the stories it shows, in order: each link holds its Story once the screen's graph has it, else only its name
 + scenario_keys: list[str]
 	// as [Story › Scenario](file#heading) or [Story › Scenario](#identity)
-+ step_keys: list[str]
-	// as [Story › Scenario › Step] to the step's own (#identity), or its scenario's (file#heading) or (#identity) with its place, /step-2
 + domain_terms: list[str]
 + domain_concepts: list[str]
 + image: str
@@ -99,19 +96,21 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 	// the screen's Claude Design artboard; it wins over image wherever both exist
 + regions: list[Region]
 	// composition — a region has no screen outside this screen
++ interactions: list[Interaction]
+	// the When→Then pairs carried out on the screen that no control sets off; a scenario's steps reach the screen only through interactions' pairs
 ----
 + apply_layout(layout_id: str): None
 	// sets layout. The caller appends the regions. This does not create regions
 + append_region(region: Region): None
 + show_story(story: Story | str): None
 + show_scenario(scenario: Scenario | str): None
-+ show_step(step: Step | str): None
-	// the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it
+	// each the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it. A step is never shown alone (StepServedAlone)
++ append_interaction(interaction: Interaction): None
 + attach_domain_term(term: str): None
 
 ## StoryLink
 
-A story, scenario, or step a screen shows: the Stories node once it is on the screen's graph, so a renamed story keeps its screens; until then the link the formats store, which always carries its target: a file and heading, or an identity.
+A story or scenario a screen shows, or a step of an interaction's pair: the Stories node once it is on the screen's graph, so a renamed story keeps its screens; until then the link the formats store, which always carries its target: a file and heading, or an identity.
 
 + kind: str
 	// Story, Scenario, or Step
@@ -172,11 +171,11 @@ A control that runs story steps in the Story Demo's Play and Interactive modes.
 	// its story fields are set once it is made, or taken from another (`take_story_fields(source)`)
 ------
 + story_steps: list[StoryStep]
-	// Play emphasizes that step. Interactive runs the When
+	// read only: the steps of the pairs its interactions carry out, the When then its Thens; Play emphasizes them, Interactive runs the When
 + set_input: str
 	// the scenario input this control's value fills
 + item_story_steps: list[StoryStep]
-	// the When each item of a bound list runs
+	// read only: the pair of its interaction whose trigger is "each item", which each item of a bound list runs
 + item_value: str
 + item_label: str
 
@@ -209,13 +208,19 @@ A story step a control runs: its kind (given, when, then) and the step text Stor
 	// the scenario's When→Then pair it carries out: the When is what sets it off, the Thens are what it shows; none while it carries out none
 + step_pair: dict
 	// the pair as every format writes it, {when, thens}, each a link to the step's path; empty while it carries out none. Set, it reads the pair back
++ state: dict | None
+	// where the screen is while the pair runs; none keeps the state it was in
++ example_states: dict
+	// each outline row's own state, by the row's node id
++ run_steps: list[StoryStep]
+	// the pair as the Story Demo runs it: the When, then each Then
 ----
 + pair_with(when: Step | str, thens: list[Step | str]): None
 	// each step the Stories node or a link to its path; half a pair is refused (HalfStepPair)
 
 ## StepPair
 
-One When of a scenario with the Then steps that answer it, an And or But continuing a Then among them (`story_link.py`). An interaction links to a pair, never to a When or a Then alone. Each step is a *StoryLink* to its path.
+One When of a scenario with the Then steps that answer it, an And or But continuing a Then among them (`story_link.py`). An interaction links to a pair, never to a When or a Then alone. Each step is a *StoryLink* to its path. Every read checks a pair with *PairFit*: a When that is no When, a Then that answers another When, a Then of its When left out, or a link that reaches no step stops the read (*NoStepPair*).
 
 + StepPair(when: StoryLink, thens: list[StoryLink])
 ------
