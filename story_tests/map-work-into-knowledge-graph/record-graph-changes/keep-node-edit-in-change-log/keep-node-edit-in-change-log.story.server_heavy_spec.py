@@ -334,9 +334,10 @@ def _block_marked() -> _Renamed:
 
 @functools.cache
 def _it_added() -> _Renamed:
-    # The spec is renamed Change Journal first, so the context is named under the spec's path as it is then.
+    # The spec is renamed Change Journal first, which renames its first top describe with it, so the context is named
+    # under both as they are then.
     _spec_renamed()
-    return _project().renamed("context.new_observation", file=BDD_REALIZATION, read_path="change-journal/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-appended", name="should flush the change")
+    return _project().renamed("context.new_observation", file=BDD_REALIZATION, read_path="change-journal/change-journal/that-an-edit-is-appended", name="should flush the change")
 
 
 @functools.cache
