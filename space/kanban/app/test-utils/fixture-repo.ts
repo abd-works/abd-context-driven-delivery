@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, parse } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 // A throwaway git repository with no remote, so nothing a spec presses can reach real work.
-export const fixtureRoot = process.env.BOARD_FIXTURE_ROOT ?? join(tmpdir(), 'cdd-board-surface-fixture')
+// On Windows it is `cbs` at the drive's root: the deepest story file under the temp folder's long name is 291 characters,
+// past the 259 Windows lets the cdd server's Python open, and under `cdd-board-surface-fixture` at the drive's root it is 260.
+export const fixtureRoot = process.env.BOARD_FIXTURE_ROOT ?? (process.platform === 'win32' ? join(parse(tmpdir()).root, 'cbs') : join(tmpdir(), 'cdd-board-surface-fixture'))
 
 // The server can still be reading a file when a spec resets, and Windows will not remove one that is open.
 const REMOVE_RETRIES = 20
