@@ -70,7 +70,8 @@ import {
   stackSvgOf,
   SUB_AGENTS_SVG,
   type Icon,
-  robotSvgOf,
+  type RobotKind,
+  robotOfKindSvgOf,
 } from './icon-button-view'
 
 type AbovePromptEvent = RenderInput<'AbovePrompt'>
@@ -489,8 +490,9 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   const name = agentNameOf(task, place)
   const isOpen = state.expandedAgents.includes(place)
   const items = robotPromptsOf(state.queue.prompts, task, place)
+  const kind = byRobotName(state.kinds, name) as RobotKind
   const picture = 'Svg' in elements
-    ? <elements.Svg key={`robot-${number}`} source={robotSvgOf(place)} alt={`${name}, a robot`} width={ROBOT_PIXELS} height={ROBOT_PIXELS} />
+    ? <elements.Svg key={`robot-${number}`} source={robotOfKindSvgOf(kind, place)} alt={`${name}, a ${kind ? `${kind} ` : ''}robot`} width={ROBOT_PIXELS} height={ROBOT_PIXELS} />
     : <Text key={`robot-${number}`} color={LOOK.accent}>🤖</Text>
 
   const progress = `${items.filter(item => item.is_done).length}/${items.length} ${robotStateOf(items, state.startedRobots.includes(name))}`

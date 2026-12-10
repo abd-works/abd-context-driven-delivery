@@ -32,7 +32,7 @@ export type WaitingDecision = { item: string; step: number; question: string }
 /** is_message_note_due: whether a message the person sends is noted with the queue's goals, as Queue.is_message_note_due answers it. */
 /** handed_off_cards: the ids of the cards the chat's latest handoff took off the queue, whose robots the band stops. */
 /** robots_asking: what each robot waits on the person for, "decision required" or "please review", by its name, as Queue.robots_asking answers it. */
-export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: string } | null; is_on?: boolean; is_message_note_due?: boolean; handed_off_cards?: string[]; is_sub_agent_mode?: boolean; themes?: Record<string, string>; done_left_out?: number; waiting_decisions?: WaitingDecision[]; robots_asking?: Record<string, string> }
+export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: string } | null; is_on?: boolean; is_message_note_due?: boolean; handed_off_cards?: string[]; is_sub_agent_mode?: boolean; themes?: Record<string, string>; kinds?: Record<string, string>; done_left_out?: number; waiting_decisions?: WaitingDecision[]; robots_asking?: Record<string, string> }
 
 /** The queue's latest failure, which CDD's shared failure line shows: what failed with its reason, the context it failed
  * in, and its number, which grows with each failure so a newer one shows after an older one was handled. */

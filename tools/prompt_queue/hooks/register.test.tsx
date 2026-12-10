@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { INSTRUCTIONS_FILE } from './queue/queue-instructions'
 import { QUEUE_INSTRUCTIONS_COPY } from './queue/queue-instructions.test.fixture'
+import { robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
 
 const BAND = {
   plugin: 'prompt-queue',
@@ -3477,6 +3478,53 @@ test("a robot's queue is closed until the robot is pressed, the robot listed wit
 
   expect([queue === undefined, robot?.text.includes('Sparky')]).toEqual([true, true])
   await ui.unmount()
+})
+
+/** The robots' queues with each robot's kind on the queue as given, as bot.new and bot.set_kind keep it. */
+function kindedQueue(on: TestOn, kinds: Record<string, string>) {
+  const seeded = groupedQueue(on)
+  const held = seeded.stored.queue!.value as Record<string, unknown>
+  seeded.stored.queue = { value: { ...held, kinds }, version: 2 }
+  return seeded
+}
+
+/** The robot picture drawn on a robot's line, the robot's place counted from 1, as the band's tree holds it. */
+async function robotPictureOf($: TestEngine, number: number): Promise<string> {
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const picture = JSON.stringify(await ui.find({ type: 'Box', key: `robot-box-${number}` }))
+  await ui.unmount()
+  return picture
+}
+
+// Asked 2026-12-10: a strategic robot is drawn with its own detailed robot, a tactical one with today's.
+test("a robot started strategic is drawn with the strategic robot for its place", async ($, on) => {
+  kindedQueue(on, { Sparky: 'strategic' })
+
+  expect(await robotPictureOf($, 1)).toContain(JSON.stringify(strategicRobotSvgOf(0)).slice(1, -1))
+})
+
+test("a robot started tactical is drawn with today's robot for its place", async ($, on) => {
+  kindedQueue(on, { Sparky: 'strategic', bolt: 'tactical' })
+
+  expect(await robotPictureOf($, 2)).toContain(JSON.stringify(robotSvgOf(1)).slice(1, -1))
+})
+
+test("a robot nobody gave a kind is drawn with today's robot for its place", async ($, on) => {
+  kindedQueue(on, {})
+
+  expect(await robotPictureOf($, 1)).toContain(JSON.stringify(robotSvgOf(0)).slice(1, -1))
+})
+
+test("a strategic robot's picture says it is a strategic robot", async ($, on) => {
+  kindedQueue(on, { Sparky: 'strategic' })
+
+  expect(await robotPictureOf($, 1)).toContain('Sparky, a strategic robot')
+})
+
+test("twelve strategic robots each have a look of their own", () => {
+  const looks = Array.from({ length: 12 }, (_, place) => strategicRobotSvgOf(place))
+
+  expect(new Set(looks).size).toBe(12)
 })
 
 const SPARKY_THEME = 'Writes the story map and its scenarios'

@@ -116,6 +116,9 @@ export type QueueState = {
   tasks: SubAgentTask[]
   /** Each robot's theme, one sentence, by its name as the queue spells it: shown beside a robot whose cards are closed. */
   themes: Record<string, string>
+  /** Each robot's kind, strategic or tactical, by its name as the queue spells it: a strategic robot is drawn with its
+   * own detailed robot, any other with today's. */
+  kinds: Record<string, string>
   /** The robots whose sub-agent an Agent call launched: any other robot on the queue shows it has not started. */
   startedRobots: string[]
   notice: string
@@ -155,6 +158,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     expandedAgents: await read($, expandedAgents),
     tasks: robotsOf((await heldQueue($)).prompts, await read($, tasks)),
     themes: (await heldQueue($)).themes ?? {},
+    kinds: (await heldQueue($)).kinds ?? {},
     startedRobots: Object.keys(await read($, robotAgents)),
     notice: await read($, notice),
     selected: selectedOn((await heldQueue($)).prompts, await read($, selected)),
