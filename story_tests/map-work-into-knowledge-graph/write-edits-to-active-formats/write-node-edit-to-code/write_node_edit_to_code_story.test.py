@@ -38,6 +38,7 @@ TOOLSETS = (
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
+    "cdd_guidance.practices.stories.model.story_map:Scenario",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
     "cdd_guidance.practices.ddd.model.building_blocks:DomainClass",
@@ -311,6 +312,7 @@ with story("Write Node Edit To Code"):
             written = (self.project.root / TS_STORY_TEST).read_text(encoding="utf-8").splitlines()
             expect(written[len(TS_STORY_TEST_TEXT.splitlines()) - 1:-1]).to(equal(["", "  scenario('Add no book', ({ given, when, then }) => {", "  });"]))
         with and_("every other line of the story test is as it was"):
+            written = (self.project.root / TS_STORY_TEST).read_text(encoding="utf-8").splitlines()
             expect([*written[:len(TS_STORY_TEST_TEXT.splitlines()) - 1], written[-1]]).to(equal(TS_STORY_TEST_TEXT.splitlines()))
         with and_("the typescript format has passed the edit in the Change Log"):
             expect(self.project.passed("typescript")).to(equal(self.project.last_change))
