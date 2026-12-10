@@ -7,10 +7,11 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from types import SimpleNamespace
 
-from expects import contain, equal, expect
+from expects import contain, equal, expect, raise_error
 from mamba import description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass, UnreadableSource
 from harness.graph.file_texts import FileTexts
 from harness.markdown.format import Format
 
@@ -77,6 +78,19 @@ with description("a class's declaration rendered again for one edit of its class
             with it("should declare the operation with a body still to write"):
                 expect(_changed(*_edited("python", PYTHON, "new_member", declaration="undo(change: NodeChange): bool"))).to(equal(["", "def undo(self, change: NodeChange) -> bool:", "raise NotImplementedError"]))
 
+        with description("that renames a member"):
+            with it("should write the member's new name on its declaration"):
+                expect(_changed(*_edited("python", PYTHON, "rename_member", member="change-log/append", name="add", named_before={"member": "append"}))).to(equal(["def add(self, change: NodeChange) -> NodeChange:"]))
+
+        with description("that takes a member off"):
+            with it("should declare the class without the member"):
+                _before, after = _edited("python", PYTHON, "remove_member", member="change-log/append", named_before={"member": "append"})
+                expect([line for line in after if "append" in line]).to(equal([]))
+
+        with description("that names a member the declaration does not write"):
+            with it("should refuse it"):
+                expect(lambda: _edited("python", PYTHON, "remove_member", member="change-log/undo", named_before={"member": "undo"})).to(raise_error(MemberNotOnClass))
+
     with description("in TypeScript"):
         with description("that renames the class"):
             with it("should write the new name on the declaration's line, its export and base kept"):
@@ -98,6 +112,26 @@ with description("the lines a class's declaration spans in its file"):
     with description("in Python, under a decorator"):
         with it("should begin with the decorator"):
             expect(_spanned("python", PYTHON, 2)).to(equal(PYTHON))
+
+
+def _read_alone(language: str, lines: list[str]) -> object:
+    """The class lines declare, read by its language's adapter on their own."""
+    adapter = CleanEngineering().formats.adapter_class(language)
+    return adapter().class_type("ChangeLog", 1).span_read(lines, adapter)
+
+
+with description("a class's declaration read on its own"):
+    with description("that declares the class"):
+        with it("should be read as the class it declares"):
+            expect(_read_alone("python", PYTHON).name).to(equal("ChangeLog"))
+
+    with description("that declares no class"):
+        with it("should be read as no class"):
+            expect(_read_alone("python", ["position = 1"])).to(equal(None))
+
+    with description("that does not parse"):
+        with it("should be refused, naming where it does not parse"):
+            expect(lambda: _read_alone("python", ["class ChangeLog(:", "    pass"])).to(raise_error(UnreadableSource, contain("line 1")))
 
 
 def _named_by(file: str) -> object:

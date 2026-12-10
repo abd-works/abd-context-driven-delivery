@@ -236,35 +236,6 @@ class ClassCard:
                 ops.append(operation)
         return ops
 
-    ## writing
-
-    def member_put(self, declaration: str) -> Tuple[int, List[str], "Property | Operation"]:
-        """Where a new member's line goes on this card, its lines starting with its heading, the lines put in there,
-        and the member they write: declaration, such as `position: int` or `- _write(change: NodeChange): None`, as a
-        member line, `+ ` before it unless it marks its access, an operation when its name is followed by its
-        parameters, else a property. A property goes after the card's last property, before ``----``; an operation
-        after its last member, before the dependencies and invariants the card ends with. A card with no ``------`` or
-        no ``----`` gets the divider the member needs. A declaration that writes no member is refused (*NoMemberWritten*)."""
-        line = declaration.strip() if declaration.strip()[:1] in ("+", "-", "#", "~") else f"+ {declaration.strip()}"
-        is_operation = bool(_OPERATION_LINE.match(line))
-        member = member_declared(declaration)
-        lines = self._lines
-        own = next(index for index in range(len(lines), 0, -1) if lines[index - 1].strip())
-        properties = next((index for index, each in enumerate(lines) if each.strip() == PROPERTIES), None)
-        operations = next((index for index, each in enumerate(lines) if properties is not None and index > properties and _DIVIDER.fullmatch(each.strip()) and each.strip() != PROPERTIES), None)
-        ending = next((index for index, each in enumerate(lines) if properties is not None and index > properties and (Relationship.read_line(each) or each.strip().lower().startswith(INVARIANTS_LIST.lower()))), own)
-        if properties is None:
-            return own, ["", PROPERTIES, *([OPERATIONS] if is_operation else []), line], member
-        if operations is None:
-            return self._after_text(ending), [*([OPERATIONS] if is_operation else []), line], member
-        return self._after_text(ending if is_operation else operations), [line], member
-
-    def _after_text(self, before: int) -> int:
-        """The index just after the last line with text above the line at before."""
-        while before > 1 and not self._lines[before - 1].strip():
-            before -= 1
-        return before
-
     def lines_of(self, oclass: OoadClass, properties: Optional[List[Property]] = None) -> List[str]:
         """oclass's members as the card writes them: properties, every one of oclass's when none are given."""
         constructors = [operation for operation in oclass.operations if _builds(oclass, operation)]

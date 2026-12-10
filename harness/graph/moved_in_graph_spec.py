@@ -50,3 +50,27 @@ with description("a building block put after the last card of its aggregate, bef
 
     with it("should name every node of the file at the lines a read of the file names it at, the bounded context ending on its closing line"):
         expect(_lines_named(self.graph)).to(equal(_lines_named(_read(self.root))))
+
+
+_CARDS_FILE = "shop/.context/shop-model.md"
+# Two class cards: Ledger holds its property by a grouped edge and its operation's parameters by hasParameter edges,
+# parts no direct edge places, and the operation returns Entry, the next card.
+_CARDS = "# Shop Model\n\n## Ledger\n\nKeeps entries.\n\n------\n+ total: int\n----\n+ post(entry: Entry, at: int): Entry\n\n## Entry\n\nOne line.\n\n------\n+ amount: int\n"
+
+
+with description("a class card taken off the graph with its parts"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "shop" / ".context").mkdir(parents=True)
+        (self.root / _CARDS_FILE).write_text(_CARDS, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["clean_engineering"], [_CARDS_FILE])
+        self.in_graph = self.graph.practices.named("clean_engineering").reading.in_graph
+        MovedInGraph(self.in_graph, _CARDS_FILE).removed("ledger")
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should take off every part written within its lines, those no direct edge places among them"):
+        held = sorted((node.type, node.name) for node in self.in_graph.nodes() if node.source is not None and node.source.file == _CARDS_FILE and node.type != "File")
+        expect(held).to(equal([("OoadClass", "Entry"), ("Property", "amount")]))

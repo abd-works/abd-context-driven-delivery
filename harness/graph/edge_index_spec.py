@@ -63,3 +63,20 @@ with description("a practice's edges with a node moved before another"):
 
         with it("should say it moved nothing"):
             expect(self.moved).to(be_false)
+
+
+with description("a practice's edges leaving one node"):
+    with before.all:
+        self.index = EdgeIndex(lambda: None, lambda node: None)
+        self.ledger, self.post, self.total, self.entry = _Node("Ledger"), _Node("post"), _Node("total"), _Node("Entry")
+        self.index.record(EdgeType("owns", 2, "direct"), self.ledger, self.post)
+        self.index.record(EdgeType("properties", 3, "grouped"), self.ledger, self.total)
+        self.index.record(EdgeType("owns", 2, "direct"), self.entry, _Node("amount"))
+        self.leaving = self.index.leaving(self.ledger)
+
+    with it("should hold every kind's edges leaving it, each kind's in the order recorded"):
+        expect([(edge.kind, edge.child.name) for edge in self.leaving]).to(equal([("owns", "post"), ("properties", "total")]))
+
+    with context("that leaves no edge"):
+        with it("should hold none"):
+            expect(self.index.leaving(self.post)).to(equal([]))
