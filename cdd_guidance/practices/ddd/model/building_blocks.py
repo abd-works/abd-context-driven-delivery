@@ -183,15 +183,6 @@ class DomainClass(DomainNode, OoadClass):
     @mcp
     @agent_tool
     @persisted
-    def move_before(self, other: "DomainClass") -> "DomainClass":
-        """Move this building block's card to just before other's, a block of the same aggregate, and answer it
-        (``PersistentNode.moved_before``). Kept while a tool loads other by the class its annotation names, which for the
-        base class's tool is a Clean Engineering class the DDD graph holds none of."""
-        return self.moved_before(other)
-
-    @mcp
-    @agent_tool
-    @persisted
     def new_class_after(self, name: str, stereotypes: list[str], description: str = "") -> "Node":
         """Add a building block called name, the kind its stereotypes name, such as `Value Object` or `Entity`, with
         description as what it is, just after this block's card under the same aggregate: its card rendered as the DDD
