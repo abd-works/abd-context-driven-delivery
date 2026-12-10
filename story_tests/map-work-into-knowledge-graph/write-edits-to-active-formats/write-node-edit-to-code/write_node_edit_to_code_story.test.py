@@ -145,6 +145,54 @@ class CodeProject:
         return ToolCall({}, self.root).session.graph.changes.last_position
 
 
+TS_STORY_TEST = "story_tests/sell-books/fill-cart/add-book/add_book_story.test.ts"
+# The TypeScript story test of Add Book, its two scenarios parted by a blank line.
+TS_STORY_TEST_TEXT = '''import { scenario, story } from "../../../story-test";
+
+/**
+ * Story: Add Book
+ * Actor: Shopper
+ */
+story("Add Book", () => {
+  scenario("Add one book", ({ when, then }) => {
+    when("the Shopper adds a book", () => {
+      // TODO: implement step
+    });
+    then("the cart holds the book", () => {
+      // TODO: implement step
+    });
+  });
+
+  scenario("Add two books", ({ when, then }) => {
+    when("the Shopper adds two books", () => {
+      // TODO: implement step
+    });
+    then("the cart holds both", () => {
+      // TODO: implement step
+    });
+  });
+});
+'''
+TS_SCENARIOS = "story_tests/sell-books/fill-cart/add-book/add_book_story.test.md"
+# The scenarios file beside the TypeScript story test, which names its story and its scenarios.
+TS_SCENARIOS_TEXT = """# Sub-epic: Fill Cart
+
+## Story: Add Book
+
+#### Scenario: Add one book
+
+*When* the Shopper adds a book
+*Then* the cart holds the book
+
+#### Scenario: Add two books
+
+*When* the Shopper adds two books
+*Then* the cart holds both
+"""
+TS_FILES = {STORY_MAP: STORY_MAP_TEXT, TS_SCENARIOS: TS_SCENARIOS_TEXT, TS_STORY_TEST: TS_STORY_TEST_TEXT}
+TS_CHOSEN = {"story_map": "markdown", "scenarios": "markdown", "acceptance_tests": "typescript"}
+TS_GIVEN_HELD = "story_tests/sell-books/fill-cart/add-book/add_book_story.test.ts holds the story Add Book and its scenarios Add one book and Add two books, a blank line between them, beside the scenarios file that names them"
+
 # A factory the aggregate's code declares and the domain model draws no card of, as the tactics fidelity adds one.
 ORDER_FACTORY = '''
 
@@ -192,8 +240,8 @@ with story("Write Node Edit To Code"):
         with and_("story_tests/sell-books/fill-cart/add-book/add_book_story.test.py holds the story Add Book on its own lines"):
             pass
         with when("the Agent renames the story Add Book through its node tool"):
-            # Agent -> story.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
-            #   -> StoryNode.code_files_in -> NamedLines.renamed(Story.code_shapes, old, new) -> ChangeLog.passed("python")
+            # Agent -> story.rename -> PersistentNode.persist(change) -> Story.code_edit_written("python", change)
+            #   -> StoryNode.rendered_in_code -> PythonStory.span_edited -> StoryTestBlock.rendered_over -> ChangeLog.passed("python")
             self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
         with then("story_tests/sell-books/fill-cart/add-book/add_book_story.test.py holds the new name on the story's own lines, kept in the folder of its old path"):
             expect(self.project.lines_changed(STORY_TEST)).to(equal([("# Story: Add Book", "# Story: Add Title"), ('with story("Add Book"):', 'with story("Add Title"):')]))
@@ -201,6 +249,71 @@ with story("Write Node Edit To Code"):
             expect(len((self.project.root / STORY_TEST).read_text(encoding="utf-8").splitlines())).to(equal(len(STORY_TEST_TEXT.splitlines())))
         with and_("the code format has passed the rename in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A story test in TypeScript writes its node's edit by rendering the block that holds it through the TypeScript adapter | renames to Add Title | story Add Book | Story: Add Title on its doc comment and story('Add Title', () => { in place of its call"):
+        with given("the typescript format is active for the story tests of the Stories practice"):
+            self.project = CodeProject(TS_FILES, "stories", TS_CHOSEN)
+        with and_(TS_GIVEN_HELD):
+            pass
+        with when("the Agent renames to Add Title the story Add Book through its node tool"):
+            # Agent -> story.rename -> PersistentNode.persist(change) -> Story.code_edit_written("typescript", change) -> StoryNode.rendered_in_code
+            #   -> OpenedStoryMap.code_places_of -> BraceStory.span_edited -> StoryTestBlock.rendered_over -> ChangeLog.passed("typescript")
+            self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
+        with then("the story test holds Story: Add Title on its doc comment and story('Add Title', () => { in place of its call"):
+            expect(self.project.lines_changed(TS_STORY_TEST)).to(equal([(" * Story: Add Book", " * Story: Add Title"), ('story("Add Book", () => {', "story('Add Title', () => {")]))
+        with and_("every other line of the story test is as it was"):
+            expect(len((self.project.root / TS_STORY_TEST).read_text(encoding="utf-8").splitlines())).to(equal(len(TS_STORY_TEST_TEXT.splitlines())))
+        with and_("the typescript format has passed the edit in the Change Log"):
+            expect(self.project.passed("typescript")).to(equal(self.project.last_change))
+
+    with scenario("A story test in TypeScript writes its node's edit by rendering the block that holds it through the TypeScript adapter | changes to the actor Buyer | story Add Book | Actor: Buyer on its doc comment"):
+        with given("the typescript format is active for the story tests of the Stories practice"):
+            self.project = CodeProject(TS_FILES, "stories", TS_CHOSEN)
+        with and_(TS_GIVEN_HELD):
+            pass
+        with when("the Agent changes to the actor Buyer the story Add Book through its node tool"):
+            # Agent -> story.change_actor -> PersistentNode.persist(change) -> Story.code_edit_written("typescript", change) -> StoryNode.rendered_in_code
+            #   -> OpenedStoryMap.code_places_of -> BraceStory.span_edited -> StoryTestBlock.rendered_over -> ChangeLog.passed("typescript")
+            self.project.call_from_chat("story.change_actor", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", actor="Buyer")
+        with then("the story test holds Actor: Buyer on its doc comment"):
+            expect(self.project.lines_changed(TS_STORY_TEST)).to(equal([(" * Actor: Shopper", " * Actor: Buyer")]))
+        with and_("every other line of the story test is as it was"):
+            expect(len((self.project.root / TS_STORY_TEST).read_text(encoding="utf-8").splitlines())).to(equal(len(TS_STORY_TEST_TEXT.splitlines())))
+        with and_("the typescript format has passed the edit in the Change Log"):
+            expect(self.project.passed("typescript")).to(equal(self.project.last_change))
+
+    with scenario("A story test in TypeScript writes its node's edit by rendering the block that holds it through the TypeScript adapter | renames to Add a book | scenario Add one book | scenario('Add a book', ({ when, then }) => { in place of its call, its callback kept"):
+        with given("the typescript format is active for the story tests of the Stories practice"):
+            self.project = CodeProject(TS_FILES, "stories", TS_CHOSEN)
+        with and_(TS_GIVEN_HELD):
+            pass
+        with when("the Agent renames to Add a book the scenario Add one book through its node tool"):
+            # Agent -> scenario.rename -> PersistentNode.persist(change) -> Scenario.code_edit_written("typescript", change) -> StoryNode.rendered_in_code
+            #   -> OpenedStoryMap.code_places_of -> BraceScenario.span_edited -> StoryTestBlock.rendered_over -> ChangeLog.passed("typescript")
+            self.project.call_from_chat("scenario.rename", file=TS_SCENARIOS, read_path="sell-books/fill-cart/add-book/add-one-book", name="Add a book")
+        with then("the story test holds scenario('Add a book', ({ when, then }) => { in place of its call, its callback kept"):
+            expect(self.project.lines_changed(TS_STORY_TEST)).to(equal([('  scenario("Add one book", ({ when, then }) => {', "  scenario('Add a book', ({ when, then }) => {")]))
+        with and_("every other line of the story test is as it was"):
+            expect(len((self.project.root / TS_STORY_TEST).read_text(encoding="utf-8").splitlines())).to(equal(len(TS_STORY_TEST_TEXT.splitlines())))
+        with and_("the typescript format has passed the edit in the Change Log"):
+            expect(self.project.passed("typescript")).to(equal(self.project.last_change))
+
+    with scenario("A story test in TypeScript writes its node's edit by rendering the block that holds it through the TypeScript adapter | adds the scenario Add no book to | story Add Book | scenario('Add no book', ({ given, when, then }) => { and its closing after its last scenario, a blank line above"):
+        with given("the typescript format is active for the story tests of the Stories practice"):
+            self.project = CodeProject(TS_FILES, "stories", TS_CHOSEN)
+        with and_(TS_GIVEN_HELD):
+            pass
+        with when("the Agent adds the scenario Add no book to the story Add Book through its node tool"):
+            # Agent -> story.new_scenario -> PersistentNode.persist(change) -> Story.code_edit_written("typescript", change) -> StoryNode.put_in_code
+            #   -> OpenedStoryMap.code_places_of -> BraceStory.span_edited -> StoryTestBlock.rendered_over -> ChangeLog.passed("typescript")
+            self.project.call_from_chat("story.new_scenario", file=TS_SCENARIOS, read_path="sell-books/fill-cart/add-book", name="Add no book")
+        with then("the story test holds scenario('Add no book', ({ given, when, then }) => { and its closing after its last scenario, a blank line above"):
+            written = (self.project.root / TS_STORY_TEST).read_text(encoding="utf-8").splitlines()
+            expect(written[len(TS_STORY_TEST_TEXT.splitlines()) - 1:-1]).to(equal(["", "  scenario('Add no book', ({ given, when, then }) => {", "  });"]))
+        with and_("every other line of the story test is as it was"):
+            expect([*written[:len(TS_STORY_TEST_TEXT.splitlines()) - 1], written[-1]]).to(equal(TS_STORY_TEST_TEXT.splitlines()))
+        with and_("the typescript format has passed the edit in the Change Log"):
+            expect(self.project.passed("typescript")).to(equal(self.project.last_change))
 
     with scenario("Each practice writes its node's edit on the node's own lines in its code file | Clean Engineering | class ChangeLog | harness/graph/change_log.py"):
         with given("the code format is active for the Clean Engineering practice"):

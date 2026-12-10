@@ -51,6 +51,35 @@ node.persist(change)
 | UX | screen *Story Map* | `cdd_guidance/practices/stories/app/story-map/story-map.tsx` |
 | BDD | spec *change log* | `harness/graph/change_log_spec.py` |
 
+#### Scenario Outline: A story test in TypeScript writes its node's edit by rendering the block that holds it through the TypeScript adapter
+
+*Given* the typescript format is active for the story tests of the Stories practice  
+  *And* `story_tests/sell-books/fill-cart/add-book/add_book_story.test.ts` holds the story *Add Book* and its scenarios *Add one book* and *Add two books*, a blank line between them, beside the scenarios file that names them
+
+```realization
+node.persist(change)
+  -> StoryNode.code_edit_written("typescript", change)
+    -> StoryNode.rendered_in_code(path, "typescript", operation, arguments)
+      -> OpenedStoryMap.code_places_of(path, "typescript")
+      -> PersistentNode._span_rendered("typescript", place, operation, arguments)
+        -> BraceStory.span_edited(read, operation, arguments)
+        -> StoryTestBlock.rendered_over(before, after)
+```
+
+*When* the **Agent** {edit} the {node} through its node tool  
+*Then* the story test holds {result}  
+  *And* every other line of the story test is as it was  
+  *And* the typescript format has passed the edit in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
+
+#### Examples
+
+| edit | node | result |
+|------|------|--------|
+| renames to *Add Title* | story *Add Book* | `Story: Add Title` on its doc comment and `story('Add Title', () => {` in place of its call |
+| changes to the actor *Buyer* | story *Add Book* | `Actor: Buyer` on its doc comment |
+| renames to *Add a book* | scenario *Add one book* | `scenario('Add a book', ({ when, then }) => {` in place of its call, its callback kept |
+| adds the scenario *Add no book* to | story *Add Book* | `scenario('Add no book', ({ given, when, then }) => {` and its closing after its last scenario, a blank line above |
+
 #### Scenario Outline: A class's member edit is written into its code by rendering the class through the code format's adapter
 
 *Given* the markdown format is active for the Clean Engineering practice's model, and {language} for its code  
