@@ -1,0 +1,171 @@
+"""A node of a UX map edited in its JSON document: the screen, region or control's one record read and rendered by the
+JSON adapter before and after the edit, only the lines the edit changed written, and the knowledge graph holding what a
+fresh read of the file holds."""
+
+import inspect
+import json
+from pathlib import Path
+
+from expects import be_none, be_true, equal, expect, raise_error
+from mamba import before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap, RecordSpan
+from cdd_guidance.practices.ux.model.nodes import Control, Screen
+from cdd_guidance.practices.ux.model.ux_node import FieldNotEditable
+from cdd_guidance.practices.ux.ux import Ux
+from harness.graph.change_log import NodeChange
+from harness.graph.persistent_node import OwnLinesNotWritten
+from harness.graph.rule_fixture import RuleFixture
+
+_MAP_FILE = "ux/ux.json"
+# The ordering map as the JSON adapter writes it, every field of every record on a line of its own.
+_MAP = JsonUxMap().parse((Path(__file__).resolve().parents[1] / "_examples" / "trip" / "ordering-ux-map.json").read_text(encoding="utf-8")).save()
+_LINES = _MAP.splitlines()
+
+
+class _EditedMap:
+    """The ordering map in a project of its own, read into the knowledge graph by the UX practice."""
+
+    def __init__(self) -> None:
+        self.fixture = RuleFixture(Ux, {_MAP_FILE: _MAP})
+        self.nodes = self.fixture.practice.reading.in_graph
+
+    def node(self, node_type: str, name: str):
+        return next(node for node in self.nodes.nodes() if node.type == node_type and node.name == name)
+
+    @property
+    def lines(self) -> list[str]:
+        return (self.fixture.root / _MAP_FILE).read_text(encoding="utf-8").splitlines()
+
+    def lines_changed(self) -> list[tuple[str, str]]:
+        """Each line that differs from the map as written, as it was and as it is, for an edit that keeps the count."""
+        return [(was, now) for was, now in zip(_LINES, self.lines) if was != now]
+
+    def lines_taken_out(self) -> list[str]:
+        """The lines of the map as written that the file no longer holds, for an edit that only takes lines out."""
+        now = self.lines
+        return [line for at, line in enumerate(_LINES) if at >= len(now) or now[at] != line][: len(_LINES) - len(now)]
+
+    def as_fresh_read(self) -> bool:
+        """Whether the graph holds each node where a fresh read of the file as it is holds it."""
+        fresh = RuleFixture(Ux, {_MAP_FILE: "\n".join(self.lines) + "\n"}).practice.reading.in_graph
+        held = lambda nodes: sorted((node.type, node.path, node.source.start_line, node.source.end_line) for node in nodes.nodes())
+        return held(self.nodes) == held(fresh)
+
+
+def _renamed(node, name: str) -> None:
+    """node renamed as its tool renames it, unlogged."""
+    inspect.unwrap(Screen.rename)(node, name)
+
+
+with description("a record of a UX map's JSON document"):
+    with it("should span the object its name line is in, from the line that opens it to the line that closes it"):
+        name_line = _LINES.index('      "name": "Cart",') + 1
+        expect(RecordSpan(_LINES).around(name_line)).to(equal((name_line - 2, _LINES.index('      "regions": []', name_line) + 2)))
+
+    with it("should be read alone and rendered back as the document writes it"):
+        start, end = RecordSpan(_LINES).around(_LINES.index('              "name": "Browse",') + 1)
+        record = _LINES[start - 1:end]
+        read = JsonUxMap().record_read(record)
+        expect(read.records_read.record_rendered(read)).to(equal(record))
+
+    with it("should be none for lines that write no record"):
+        expect(JsonUxMap().record_read(['      "name": "Cart",'])).to(be_none)
+
+
+with description("a node of a UX map edited in its JSON document"):
+    with context("a screen renamed"):
+        with before.all:
+            self.map = _EditedMap()
+            _renamed(self.map.node("Screen", "Cart"), "Basket")
+
+        with it("should write the new name on the screen's own record and the new path on each record that refers to it"):
+            expect(self.map.lines_changed()).to(equal([
+                ('                    "path": "cart"', '                    "path": "basket"'),
+                ('      "name": "Cart",', '      "name": "Basket",'),
+                ('        "path": "cart"', '        "path": "basket"'),
+                ('        "path": "cart"', '        "path": "basket"'),
+                ('          "path": "cart"', '          "path": "basket"'),
+            ]))
+
+        with it("should keep every other line"):
+            expect(len(self.map.lines)).to(equal(len(_LINES)))
+
+        with it("should leave the graph as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
+    with context("a control's field edited"):
+        with before.all:
+            self.map = _EditedMap()
+            self.map.node("Control", "Browse").field_edited("label", "See all")
+
+        with it("should write only the field's line in the control's record"):
+            expect(self.map.lines_changed()).to(equal([('              "label": "Browse <all>",', '              "label": "See all",')]))
+
+        with it("should give the graph's control the field"):
+            expect(self.map.node("Control", "Browse").label).to(equal("See all"))
+
+        with it("should leave the graph as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
+    with context("a field its kind does not edit"):
+        with before.all:
+            self.map = _EditedMap()
+
+        with it("should be refused before any line is written"):
+            expect(lambda: self.map.node("Control", "Browse").field_edited("regions", "x")).to(raise_error(FieldNotEditable))
+
+        with it("should leave the file as it was"):
+            expect(self.map.lines).to(equal(_LINES))
+
+    with context("a screen's description edited"):
+        with before.all:
+            self.map = _EditedMap()
+            self.map.node("Screen", "Catalog").rendered("edit_description", description="Every product")
+
+        with it("should write only the description's line in the screen's record"):
+            expect(self.map.lines_changed()).to(equal([('      "description": "Browse products",', '      "description": "Every product",')]))
+
+        with it("should leave the graph as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
+    with context("a region removed"):
+        with before.all:
+            self.map = _EditedMap()
+            self.map.node("Region", "product list").removed()
+
+        with it("should take the region's record out of its screen's"):
+            expect(self.map.lines).to(equal(JsonUxMap().parse(_without_region()).save().splitlines()))
+
+        with it("should take the region and its controls off the graph"):
+            expect([node.name for node in self.map.nodes.nodes() if node.type in ("Region", "Control", "StoryDemoControl")]).to(equal([]))
+
+        with it("should leave the graph as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
+    with context("a screen another record refers to removed"):
+        with before.all:
+            self.map = _EditedMap()
+
+        with it("should be refused, since the record would refer to no screen"):
+            expect(lambda: self.map.node("Screen", "Cart").removed()).to(raise_error(OwnLinesNotWritten))
+
+        with it("should leave the file as it was"):
+            expect(self.map.lines).to(equal(_LINES))
+
+    with context("written in a format that holds no screens"):
+        with before.all:
+            self.map = _EditedMap()
+            self.control = self.map.node("Control", "Browse")
+
+        with it("should have nothing to write there"):
+            change = NodeChange(f"{Control.__module__}.Control", self.control.path, _MAP_FILE, "edit_field", {"field": "label", "text": "x"})
+            expect(self.control.lines_written_in("markdown", change)).to(be_true)
+
+
+def _without_region() -> str:
+    """The ordering map with its first screen's region taken out."""
+    document = json.loads(_MAP)
+    document["screens"][0]["regions"] = []
+    return json.dumps(document)
