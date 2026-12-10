@@ -32,13 +32,9 @@ def _written_within(part: Node, node: Node) -> bool:
 
 class PartsAsRead(Protocol):
     """*PartsAsRead* is one file of a practice as it reads now, by itself, once an edit put a new node's lines in it:
-    the part its read writes at a path on the knowledge graph, and that part recorded under a node of the graph as a
+    the part its read writes whose own lines begin at a line, and that part recorded under a node of the graph as a
     read of the file records it. A practice's reading makes it (``PracticeReading.parts_as_read``), so *MovedInGraph*
     takes an addition without reading every file linked with the file again."""
-
-    def part_at(self, path: str, parent: str | None = None) -> Any | None:
-        """The part the file writes at path on the knowledge graph, under the node at path parent when the path alone
-        does not say which, as a class's property is at its own name; none when it writes none there."""
 
     def part_at_line(self, line: int) -> Any | None:
         """The part the file writes whose own lines begin at line, such as a class's card at its heading or a member at
@@ -121,7 +117,7 @@ class MovedInGraph:
         """Make the addition of the node whose own lines were put in at line, under parent, as its lines were put in
         (*NodeLines*), which moved every line the graph names in the file after them down: the part the file as it now
         reads begins at line (*PartsAsRead* ``part_at_line``, from the practice's reading), recorded under parent as a
-        read records it, then placed as ``added`` places a node; the graph's new node, none when the practice reads no
+        read records it, then placed among the nodes the file holds and among its siblings (``_placed``); the graph's new node, none when the practice reads no
         additions or the file begins no new part at line."""
         parts = self._nodes.root.practice.reading.parts_as_read(self._file)
         made = parts.part_at_line(line) if parts is not None else None
@@ -135,31 +131,6 @@ class MovedInGraph:
             self._placed(node, parent)
         return node
 
-    def added(self, path: str, parent: str | None) -> bool:
-        """Make the addition of the node at path under the node at path parent (``_parent_node``), the practice's root
-        when none, as its lines were put in (*NodeLines*), which moved every line the graph names in the file after them
-        down: the part the file as it now reads writes at path, recorded under its parent as a read records it
-        (*PartsAsRead*, from the practice's reading), put among the nodes the file holds where its heading is, its
-        parent's count of children counted again and the file's heading sections read again. Whether the practice reads
-        additions, the graph held the parent, held no node at path read from this file, and the file writes the node,
-        and so took the addition."""
-        parts = self._nodes.root.practice.reading.parts_as_read(self._file)
-        if parts is None or self._read_here(path) is not None:
-            return False
-        made = parts.part_at(path, parent)
-        parent_node = self._parent_node(parts, made, parent) if made is not None else None
-        if parent_node is None:
-            return False
-        # The practice's read records the part's edges itself, as a read of the working copy does, so no model object
-        # of the graph is synched with the schema's edges while it does.
-        with schema_sync_paused():
-            parts.recorded(made, parent_node)
-        node = self._read_here(path)
-        if node is None:
-            return False
-        self._placed(node, parent_node)
-        return True
-
     def _placed(self, node: Node, parent: Node) -> None:
         """Place node, just recorded under parent: among the nodes the file holds where its lines are, among its
         siblings, with each node holding it ending on its lines, its parent's count of children counted again and the
@@ -169,14 +140,6 @@ class MovedInGraph:
         self._holders_end_on(node, parent)
         self._count_children_of(parent)
         self._tree_placed_again()
-
-    def _parent_node(self, parts: PartsAsRead, made: Any, parent: str | None) -> Node | None:
-        """The node made goes under: the node at path parent read from this file, else written in it besides the file
-        it is read from, such as a context a code spec declares that its realization draws too; the practice's root when
-        none."""
-        if parent is None:
-            return self._nodes.root
-        return self._read_here(parent) or next((node for node in self._held(parent) if any(place.file == self._file for place in node.places.values())), None)
 
     def _drop(self, dropped: set[int]) -> None:
         """Drop the nodes whose ids are in dropped from the graph, with every edge of any practice to or from one."""

@@ -95,8 +95,9 @@ class PracticeReading:
 
     def parts_as_read(self, file: str) -> PartsAsRead | None:
         """file, a file of the practice's from its root, as it reads now, once an edit put a new node's lines in it: the
-        part it writes at a path, and that part recorded under a node of the graph as a read of the file records it
-        (*PartsAsRead*), so the graph takes the addition without reading the file again (*MovedInGraph* ``added``);
+        part whose own lines begin at a line, and that part recorded under a node of the graph as a read of the file
+        records it (*PartsAsRead*), so the graph takes the addition without reading the file again (*MovedInGraph*
+        ``added_at``);
         none for a practice whose nodes no edit adds yet."""
         return None
 

@@ -443,10 +443,6 @@ class UxPartsAsRead:
         self._file = file
         self._map = file.parsed()
 
-    def part_at(self, path: str, parent: str | None = None) -> UxNode | None:
-        """The part the map writes at path, its path on the graph starting with the map's own."""
-        return next((node for node in self._map.subtree()[1:] if self._graph_path(node) == path), None)
-
     def part_at_line(self, line: int) -> UxNode | None:
         """The part whose own line, the one that names it, is line."""
         return next((node for node, at in self._placed_parts() if at == line), None)

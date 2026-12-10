@@ -138,9 +138,6 @@ class StoryPartsAsRead:
         """The file read as it is now, by itself, once."""
         return self._as_read.story_map()
 
-    def part_at(self, path: str, parent: str | None = None) -> StoryNode | None:
-        return self._as_read.part_at(self.read, path)
-
     def part_at_line(self, line: int) -> StoryNode | None:
         """The epic, sub-epic or story whose heading the file as it now reads writes at line; none when none is there."""
         return next((part for part in self.read.written_parts if part.source is not None and part.source.start_line == line), None)
