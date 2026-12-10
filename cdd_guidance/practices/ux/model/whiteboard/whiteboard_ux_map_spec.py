@@ -1,5 +1,6 @@
 """Claude Whiteboard UX channel - a mockup drawn as a board shows each screen and each control with the stories,
-scenarios and steps it serves, and a board read back keeps them."""
+scenarios it serves, and a board read back keeps them. A step is no line of its own: it reaches a screen only in an
+interaction's When→Then pair, and a board that still lists one is refused."""
 
 import sys
 from pathlib import Path
@@ -14,6 +15,7 @@ if str(_REPO) not in sys.path:
 from harness.whiteboard.whiteboard import Box, UnreadableBoard, Whiteboard  # noqa: E402
 
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen, Transition  # noqa: E402
+from cdd_guidance.practices.ux.model.story_link import StepServedAlone  # noqa: E402
 from cdd_guidance.practices.ux.model.ux_map import UxMap  # noqa: E402
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made  # noqa: E402
 from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap  # noqa: E402
@@ -27,21 +29,20 @@ _SECOND_BOOK = "[Add Book To Cart › Add a second book](#shop/add-book-to-cart/
 
 
 def mockup() -> UxMap:
-    """Book Details, which serves a linked story, a named story, a scenario and a step, and whose Add To Cart region
-    holds Quantity, which serves a step, Add to cart, which serves a story and two scenarios, and Back to list, which
+    """Book Details, which serves a linked story, a named story and a scenario, and whose Add To Cart region
+    holds Quantity, which serves a story, Add to cart, which serves a story and two scenarios, and Back to list, which
     serves nothing; and Checkout, reached by the top nav Check out."""
     ux_map = UxMap.create("Bookshop")
     details = made(Screen, "Book Details", 0, layout="split-screen")
     details.show_story(_STORY_LINK)
     details.show_story(_VIEW_BOOK)
     details.show_scenario(_SCENARIO_LINK)
-    details.show_step(_STEP_LINK)
     details.attach_domain_term("Book")
     details.attach_domain_term("Cart Line")
     details.append_region(made(Region, "Book Summary", 0, area="panel"))
     add = made(Region, "Add To Cart", 1, area="body")
     quantity = made(Control, "Quantity", 0, control_type="number")
-    quantity.show_step(_STEP_LINK)
+    quantity.show_story(_VIEW_BOOK)
     add_to_cart = made(Control, "Add to cart", 1, control_type="button")
     add_to_cart.show_story(_STORY_LINK)
     add_to_cart.show_scenario(_SCENARIO_LINK)
@@ -58,8 +59,8 @@ def mockup() -> UxMap:
     return ux_map
 
 
-def served_by(node) -> tuple[list[str], list[str], list[str]]:
-    return (node.story_keys, node.scenario_keys, node.step_keys)
+def served_by(node) -> tuple[list[str], list[str]]:
+    return (node.story_keys, node.scenario_keys)
 
 
 def text_of(board: Whiteboard, role: str, starting: str) -> str:
@@ -83,11 +84,16 @@ with description("a mockup drawn as a Claude Whiteboard board"):
     with it("should show under a screen the stories it serves, a linked one as a markdown link"):
         expect(text_of(self.board, "serves", "**Serves**")).to(contain(f"Stories: {_STORY_LINK} · {_VIEW_BOOK}"))
 
-    with it("should show under a screen the scenarios and the steps it serves"):
-        expect(text_of(self.board, "serves", "**Serves**")).to(contain(f"Scenarios: {_SCENARIO_LINK}\nSteps: {_STEP_LINK}"))
+    with it("should show under a screen the scenarios it serves, and no step on its own"):
+        served = text_of(self.board, "serves", "**Serves**")
+        expect((f"Scenarios: {_SCENARIO_LINK}" in served, "Steps:" in served)).to(equal((True, False)))
 
-    with it("should show a control with its type and the step it serves"):
-        expect(text_of(self.board, "control", "**Quantity**")).to(equal(f"**Quantity**\n*number*\nSteps: {_STEP_LINK}"))
+    with it("should show a control with its type and the story it serves"):
+        expect(text_of(self.board, "control", "**Quantity**")).to(equal(f"**Quantity**\n*number*\nStories: {_VIEW_BOOK}"))
+
+    with it("should refuse a board that still lists a step a control serves on its own"):
+        lone = self.text.replace(f"Stories: {_VIEW_BOOK}", f"Steps: {_STEP_LINK}", 1)
+        expect(lambda: WhiteboardUxMap.create().parse(lone)).to(raise_error(StepServedAlone))
 
     with it("should show a control that serves nothing with its name and type alone"):
         expect(text_of(self.board, "control", "**Back to list**")).to(equal("**Back to list**\n*button*"))
@@ -119,24 +125,24 @@ with description("a mockup drawn as a Claude Whiteboard board"):
             )
 
         with it("should read back what the screen serves, each linked one with its target"):
-            expect(served_by(self.details)).to(equal(([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK], [_STEP_LINK])))
+            expect(served_by(self.details)).to(equal(([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK])))
 
         with it("should read back the domain terms the screen names"):
             expect(self.details.domain_terms).to(equal(["Book", "Cart Line"]))
 
-        with it("should read back the step a control serves"):
-            expect(served_by(self.controls["Quantity"])).to(equal(([], [], [_STEP_LINK])))
+        with it("should read back the story a control serves"):
+            expect(served_by(self.controls["Quantity"])).to(equal(([_VIEW_BOOK], [])))
 
         with it("should read back the story and the scenarios another control serves"):
             expect(served_by(self.controls["Add to cart"])).to(
-                equal(([_STORY_LINK], [_SCENARIO_LINK, _SECOND_BOOK], []))
+                equal(([_STORY_LINK], [_SCENARIO_LINK, _SECOND_BOOK]))
             )
 
-        with it("should give a control that serves nothing no story, scenario or step"):
-            expect(served_by(self.controls["Back to list"])).to(equal(([], [], [])))
+        with it("should give a control that serves nothing no story or scenario"):
+            expect(served_by(self.controls["Back to list"])).to(equal(([], [])))
 
         with it("should give a screen that serves nothing no story"):
-            expect(served_by(self.parsed.find_screen("Checkout"))).to(equal(([], [], [])))
+            expect(served_by(self.parsed.find_screen("Checkout"))).to(equal(([], [])))
 
         with it("should read back each transition with the screens it joins and its kind of navigation"):
             expect([(t.trigger, t.from_screen.name, t.to_screen.name, t.nav_type) for t in self.parsed.transitions]).to(

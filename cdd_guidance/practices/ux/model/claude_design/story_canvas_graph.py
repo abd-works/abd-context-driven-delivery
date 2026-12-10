@@ -16,6 +16,7 @@ from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryPar
 from cdd_guidance.practices.stories.model.story_map import Story, StoryMap, StoryNode
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.claude_design.class_cards import ClassCards
+from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, THEN_STEPS
 from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
 
 if TYPE_CHECKING:
@@ -89,13 +90,28 @@ class StoryCanvasGraph:
         return [node for node in (self.node_of(part) for part in parts) if node is not None]
 
     def shown_on(self, part: StoryNode, screens: List[Screen]) -> List[Screen]:
-        """The screens among screens, the canvas's UX map, that part's node is shown on, through its ``shownOn`` edges:
-        a screen it names, or the screen that holds a control it names, matched to the UX map's screen by the node id of
-        the graph node the screen was read or copied from, never by its name."""
+        """The screens among screens, the canvas's UX map, that part's node is shown on: a story or scenario through its
+        ``shownOn`` edges, to a screen it names or the screen that holds a control it names; a step through its
+        ``pairedOn`` edges, to the screen of each interaction whose When→Then pair holds it. Each is matched to the UX
+        map's screen by the node id of the graph node the screen was read or copied from, never by its name."""
         node = self.node_of(part)
         if node is None:
             return []
-        named = [self.graph.edges.nearest_of_type(edge.child, _SCREEN) for edge in self.graph.edges.from_parent(SHOWN_ON, node)]
+        held = [edge.child for kind in (SHOWN_ON, PAIRED_ON) for edge in self.graph.edges.from_parent(kind, node)]
+        return self._screens_of(held, screens)
+
+    def pair_ends_on(self, part: StoryNode, screens: List[Screen]) -> List[Screen]:
+        """The screens among screens with an interaction whose When→Then pair ends on part's step, its last Then: the
+        step a group of the explorer ends on, so each group is one pair and its screen's state is the pair's."""
+        node = self.node_of(part)
+        if node is None:
+            return []
+        ending = [edge.child for edge in self.graph.edges.from_parent(PAIRED_ON, node)
+                  if (thens := self.graph.edges.from_parent(THEN_STEPS, edge.child)) and thens[-1].child is node]
+        return self._screens_of(ending, screens)
+
+    def _screens_of(self, held: list, screens: List[Screen]) -> List[Screen]:
+        named = [self.graph.edges.nearest_of_type(node, _SCREEN) for node in held]
         ids = list(dict.fromkeys(screen.node_id for screen in named if screen is not None))
         return [screen for node_id in ids for screen in screens if screen.node_id == node_id]
 

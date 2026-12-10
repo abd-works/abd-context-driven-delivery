@@ -53,4 +53,4 @@ with description("a validate call that lists two practices' fidelities"):
     with context("that names UX's map and DDD's bounded-context map"):
         with it("should report the UX schema error that validating UX alone reports"):
             report = _validated(self.project, "ux-ia ddd-bounded-context", [_UX_FILE, _BOUNDED_CONTEXT_FILE])
-            expect(report).to(contain("has no storySteps relationship to Step"))
+            expect(report).to(contain("has no boundField relationship to Property"))

@@ -2,8 +2,8 @@
 
 The document is a straight port of the model. Each JSON node writes its own record (`as_record`) and reads one back
 (`from_record`): the node's ``type`` as the model names it and its ``name``, then its fields under the
-model's own names, such as ``story_keys``, ``scenario_keys``, ``step_keys`` and ``step_states`` for what a screen or a
-control shows. The map's context is one record (``context``). A link to a screen (a transition's ``from_screen`` and
+model's own names, such as ``story_keys`` and ``scenario_keys`` for what a screen or a control shows, and its
+``interactions``, each carrying out one When→Then ``pair``. The map's context is one record (``context``). A link to a screen (a transition's ``from_screen`` and
 ``to_screen``, a tab's ``chrome_of``, an interaction's ``destination``, a navigation component's ``destinations``) names
 the screen by its path alone, ``{"path": "cart"}``, the kebab case of its name; a screen renamed is at another path, so a
 link to its old path, or one that names no path, reaches no screen and is refused. Every screen is on the map before any link to a screen is read,
@@ -37,10 +37,10 @@ from cdd_guidance.practices.ux.model.nodes import (
     Screen,
     ServesStories,
     StoryDemoControl,
-    StoryStep,
     Transition,
     screen_reference,
 )
+from cdd_guidance.practices.ux.model.story_link import StepServedAlone
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from harness.graph.graph import Node
 from harness.guidance.practice_formats import Written
@@ -335,25 +335,50 @@ def _named(record: dict[str, Any], node: Node) -> dict[str, Any]:
 
 
 class JsonServesStories(ServesStories):
-    """What a screen or a control serves as the JSON document writes it, under the model's names: the stories,
-    scenarios, and steps (``story_keys``, ``scenario_keys``, ``step_keys``), each a name or a markdown link, and each
-    state it keeps at a step (``step_states``), ``{"step": key, "state": {...}}``, the settings that place the screen
-    for the step group ending on that step, so the state stays with the step it belongs to however the scenario's other
-    steps change; ``"examples"`` gives an outline row's own state, by the row's node id."""
+    """What a screen or a control serves as the JSON document writes it, under the model's names: the stories and
+    scenarios (``story_keys``, ``scenario_keys``), each a markdown link, and each When→Then pair carried out on it
+    (``interactions``, each with its ``pair``, and the ``state`` and row ``examples`` the screen keeps while it runs).
+    A record that still links a step on its own (``step_keys``, ``step_states``, ``story_steps``,
+    ``item_story_steps``) is refused (*StepServedAlone*), naming the field, so it is written again as pairs."""
 
     def read_served(self, record: dict[str, Any]) -> None:
+        for field in _LONE_STEP_FIELDS:
+            if record.get(field):
+                raise StepServedAlone("step", f"{field} of {record.get('name', '')}")
         for story in record.get("story_keys", []):
             self.show_story(story)
         for scenario in record.get("scenario_keys", []):
             self.show_scenario(scenario)
-        states = {kept["step"]: kept for kept in record.get("step_states", [])}
-        for step in record.get("step_keys", []):
-            kept = states.get(step, {})
-            self.show_step(step, kept.get("state"), kept.get("examples"))
 
     def served_record(self) -> dict[str, Any]:
-        return {"story_keys": self.story_keys, "scenario_keys": self.scenario_keys, "step_keys": self.step_keys,
-                "step_states": self.step_states}
+        return {"story_keys": self.story_keys, "scenario_keys": self.scenario_keys}
+
+    def read_interactions(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
+        """Each interaction the record writes: its destination the screen it names, its When→Then pair the steps it
+        links (``pair``), and the state the screen keeps while the pair runs."""
+        for index, written in enumerate(record.get("interactions", [])):
+            interaction = Interaction(written.get("name", f"Interaction {index}"), index)
+            interaction.trigger, interaction.effect = written.get("trigger", ""), written.get("effect", "")
+            interaction.destination = ux_map.screen_referenced(written.get("destination"))
+            interaction.step_pair = written.get("pair") or {}
+            interaction.state = dict(written["state"]) if written.get("state") is not None else None
+            interaction.example_states = {row: dict(kept) for row, kept in (written.get("examples") or {}).items()}
+            self.append_interaction(interaction)
+
+    def interactions_record(self) -> list[dict[str, Any]]:
+        return [
+            _named({"trigger": interaction.trigger, "effect": interaction.effect,
+                    "destination": screen_reference(interaction.destination),
+                    **({"pair": interaction.step_pair} if interaction.pair is not None else {}),
+                    **({"state": dict(interaction.state)} if interaction.state is not None else {}),
+                    **({"examples": {row: dict(kept) for row, kept in interaction.example_states.items()}}
+                       if interaction.example_states else {})}, interaction)
+            for interaction in self.interactions
+        ]
+
+
+# The fields an older map linked a step on its own with, which a map no longer writes.
+_LONE_STEP_FIELDS = ("step_keys", "step_states", "story_steps", "item_story_steps")
 
 
 class JsonControl(JsonRecordNode, Control, JsonServesStories):
@@ -377,12 +402,7 @@ class JsonControl(JsonRecordNode, Control, JsonServesStories):
         """The states the record lists, and each interaction it writes, its destination the screen it names and its
         When→Then pair the steps it links (``pair``)."""
         self.states = list(record.get("states", []))
-        for index, written in enumerate(record.get("interactions", [])):
-            interaction = Interaction(written.get("name", f"Interaction {index}"), index)
-            interaction.trigger, interaction.effect = written.get("trigger", ""), written.get("effect", "")
-            interaction.destination = ux_map.screen_referenced(written.get("destination"))
-            interaction.step_pair = written.get("pair") or {}
-            self.append_interaction(interaction)
+        self.read_interactions(record, ux_map)
 
     def as_record(self) -> dict[str, Any]:
         return _named({
@@ -392,33 +412,24 @@ class JsonControl(JsonRecordNode, Control, JsonServesStories):
             "bound_property": self.bound_property,
             "states": list(self.states),
             **self.served_record(),
-            "interactions": [
-                _named({"trigger": interaction.trigger, "effect": interaction.effect,
-                        "destination": screen_reference(interaction.destination),
-                        **({"pair": interaction.step_pair} if interaction.pair is not None else {})}, interaction)
-                for interaction in self.interactions
-            ],
+            "interactions": self.interactions_record(),
         }, self)
 
 
 class JsonStoryDemoControl(StoryDemoControl, JsonControl):
-    """A Story Demo control as the JSON document writes it: a control's record, with the steps it runs, the input it
-    fills, and how it shows its items."""
+    """A Story Demo control as the JSON document writes it: a control's record, with the input it fills and how it
+    shows its items; the steps it runs are its interactions' pairs."""
 
     def read_story_fields(self, record: dict[str, Any]) -> None:
-        """The steps the record says this control runs, the input it fills, and how it shows its items."""
-        self.story_steps = StoryStep.from_values(record.get("story_steps"))
+        """The input the record says this control fills, and how it shows its items."""
         self.set_input = record.get("set_input", "") or ""
-        self.item_story_steps = StoryStep.from_values(record.get("item_story_steps"))
         self.item_value = record.get("item_value", "") or ""
         self.item_label = record.get("item_label", "") or ""
 
     def as_record(self) -> dict[str, Any]:
         return {
             **super().as_record(),
-            "story_steps": [step.as_dict() for step in self.story_steps],
             "set_input": self.set_input,
-            "item_story_steps": [step.as_dict() for step in self.item_story_steps],
             "item_value": self.item_value,
             "item_label": self.item_label,
         }
@@ -464,6 +475,7 @@ class JsonScreen(JsonRecordNode, Screen, JsonServesStories):
         self.state = dict(record.get("state") or {})
         for index, region in enumerate(record.get("regions", [])):
             self.append_region(ux_map.region_type.from_record(region, index, ux_map))
+        self.read_interactions(record, ux_map)
 
     def as_record(self) -> dict[str, Any]:
         return _named({
@@ -480,6 +492,7 @@ class JsonScreen(JsonRecordNode, Screen, JsonServesStories):
             "view": self.view,
             "state": dict(self.state),
             "regions": [region.as_record() for region in self.regions],
+            **({"interactions": self.interactions_record()} if len(self.interactions) else {}),
         }, self)
 
 

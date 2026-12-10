@@ -26,7 +26,7 @@ from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 from .served import NavType, Served
-from .story_link import StepPair, StoryLink, StoryLinkWithoutTarget
+from .story_link import SERVED_KINDS, StepPair, StepServedAlone, StoryLink, StoryLinkWithoutTarget
 from .ux_node import UxNode
 
 # The edges a record of the map refers to a screen by without holding it, as the UX reading relates them: a
@@ -74,12 +74,16 @@ class StoryStep:
 
 
 class Interaction(UxNode):
-    """What a control does when it is triggered: the trigger, its effect, the screen it goes to, and the scenario's
-    When→Then pair it carries out (*pair*): the When is what sets it off, the Thens that answer that When are what it
-    shows. Each is set on the interaction once it is made."""
+    """One When→Then pair of a scenario carried out on a screen: the When, with its And and But, is what sets it off
+    (its trigger), and the Thens that answer that When, with theirs, are what it shows (its effect). It belongs to the
+    control that sets it off, or to its screen when no control does. It keeps the screen it goes to, and where the screen
+    is while its pair runs (*state*, with each outline row's own in *example_states*). A scenario's steps reach the UX
+    only through the pairs its interactions carry out: a step is never linked to a screen or a control on its own."""
 
     _semantic_type_name = "Interaction"
-    graph_facts = ("trigger", "effect", "step_pair")
+    graph_facts = ("trigger", "effect", "step_pair", "state", "example_states")
+    # The trigger of an interaction a bound list's items each set off, the When an item runs with its words filled in.
+    EACH_ITEM = "each item"
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -88,6 +92,19 @@ class Interaction(UxNode):
         self.destination: Optional["Screen"] = None
         # The When and the Thens that answer it, linked together; none while it carries out no pair.
         self.pair: Optional[StepPair] = None
+        # Where the screen is while the pair runs, the settings that place it, such as its page or an open sheet; none
+        # while it keeps none, so the screen shows the state it was in before.
+        self.state: Optional[dict] = None
+        # Each outline row's own state, where it differs from the pair's, by the row's node id.
+        self.example_states: dict = {}
+
+    @property
+    def run_steps(self) -> List["StoryStep"]:
+        """The pair as the Story Demo runs it: its When, then each Then, each with its kind, words and link."""
+        if self.pair is None:
+            return []
+        return [StoryStep("when", self.pair.when.step_words, self.pair.when.written),
+                *(StoryStep("then", then.step_words, then.written) for then in self.pair.thens)]
 
     def pair_with(self, when: Node | str, thens: Iterable[Node | str]) -> None:
         """Carry out the When step and the Then steps that answer it, each the Stories node or the link a format writes
@@ -121,10 +138,11 @@ class Interaction(UxNode):
 class ServesStories(UxNode):
     """A node of the map that serves stories: a screen, or a control on it.
 
-    It serves stories, scenarios, and steps through one StoryLink each: the Stories node once it is on the node's
-    graph, else what the formats store, the key and the link target the association was written with. ``shows``,
-    ``shows_scenarios``, and ``shows_steps`` are the nodes the graph records as its edges of those names, and each of
-    those nodes records ``shownOn`` this node.
+    It serves stories and scenarios through one StoryLink each: the Stories node once it is on the node's graph, else
+    what the formats store, the key and the link target the association was written with. ``shows`` and
+    ``shows_scenarios`` are the nodes the graph records as its edges of those names, and each of those nodes records
+    ``shownOn`` this node. It serves no step on its own: a scenario's steps reach a screen through the When→Then pairs
+    its interactions carry out (*Interaction*).
     """
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
@@ -144,20 +162,6 @@ class ServesStories(UxNode):
         """A scenario this node serves: the Scenario, or the link a format writes to it, ``[Story › Scenario](#epic/story/scenario)``."""
         self.show("Scenario", scenario)
 
-    def show_step(self, step: Node | str, state: Optional[Mapping[str, Any]] = None,
-                  example_states: Optional[Mapping[str, Mapping[str, Any]]] = None) -> None:
-        """A step this node serves: the Step, or the link a format writes to it, ``[Story › Scenario › Step]`` to
-        the step's path, its scenario's with its place there, ``(#epic/story/scenario/step-2)``, with the state the node is in for
-        the step group that ends on it, when it keeps one, and the state of each example row of an outline that keeps
-        its own, by the row's node id."""
-        self.show("Step", step, state, example_states)
-
-    @property
-    def step_states(self) -> List[dict]:
-        """Each step this node keeps a state at, as the formats write it: ``{"step": key, "state": {...}}``, with
-        ``"examples"`` when a row keeps its own."""
-        return [link.state_record() for link in self.links_of("Step") if link.keeps_state]
-
     @property
     def shows(self) -> List[Node]:
         """The stories on this node's graph that it serves."""
@@ -166,10 +170,6 @@ class ServesStories(UxNode):
     @property
     def shows_scenarios(self) -> List[Node]:
         return self._shown_nodes("Scenario")
-
-    @property
-    def shows_steps(self) -> List[Node]:
-        return self._shown_nodes("Step")
 
     @property
     def story_keys(self) -> List[str]:
@@ -181,12 +181,8 @@ class ServesStories(UxNode):
     def scenario_keys(self) -> List[str]:
         return self._keys("Scenario")
 
-    @property
-    def step_keys(self) -> List[str]:
-        return self._keys("Step")
-
     def show_what(self, other: "ServesStories") -> None:
-        """Serve the stories, scenarios, and steps other serves: each Stories node other finds on its own graph, else
+        """Serve the stories and scenarios other serves: each Stories node other finds on its own graph, else
         the key and the link target other holds for it. A link no format can write, such as one to a step that carries
         no identity and whose scenario no file's heading holds, is left out and named in ``unwritten_links``, so it
         never stops the copy."""
@@ -197,15 +193,16 @@ class ServesStories(UxNode):
             except StoryLinkWithoutTarget as unwritten:
                 self.unwritten_links.append(f"Left out the {link.kind.lower()} link {link.key!r} of {other.name}: {unwritten}")
                 continue
-            self.show(link.kind, shown, link.state, link.example_states)
+            self.show(link.kind, shown)
 
-    def show(self, kind: str, shown: Node | str, state: Optional[Mapping[str, Any]] = None,
-             example_states: Optional[Mapping[str, Mapping[str, Any]]] = None) -> None:
+    def show(self, kind: str, shown: Node | str) -> None:
+        """Serve shown, a story or a scenario (kind): the Stories node, or the link a format writes to it. A step is
+        refused: it reaches the UX only in the When→Then pair an interaction carries out."""
+        if kind not in SERVED_KINDS:
+            raise StepServedAlone(kind, shown)
         link = StoryLink.from_shown(kind, shown)
         if not link.key or any(held.key == link.key and held.path == link.path for held in self.links_of(kind)):
             return
-        link.state = dict(state) if state is not None else None
-        link.example_states = {row: dict(kept) for row, kept in (example_states or {}).items()}
         self._story_links.append(link)
         self._sync_schema_edges()
 
@@ -244,7 +241,7 @@ class Control(ServesStories):
     heading whose term is the property's name), and the stories, scenarios, and steps it serves. Each is set on the control once it is made."""
 
     _semantic_type_name = "Control"
-    graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys", "step_keys", "step_states")
+    graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys")
     editable_fields = ("control_type", "label", "bound_field", "bound_property")
 
     @classmethod
@@ -304,35 +301,38 @@ class Control(ServesStories):
 
 
 class StoryDemoControl(Control):
-    """A control that runs story steps in the Story Demo's Play and Interactive modes.
+    """A control that runs the When→Then pairs of its interactions in the Story Demo's Play and Interactive modes.
 
     Interactive extras (domain-agnostic, not catalog or cart specific):
     - set_input: the scenario input this control's value fills (a list pick or the control itself)
-    - item_story_steps: the When each item of a bound list runs (its labels fill {name} / {product})
     - item_value / item_label: which item field is the picked value, and the template each item shows
+    An interaction whose trigger is ``each item`` (*Interaction.EACH_ITEM*) is the pair each item of a bound list runs.
     """
 
     _semantic_type_name = "StoryDemoControl"
-    graph_facts = (*Control.graph_facts, "story_step_links", "set_input", "item_value", "item_label")
+    graph_facts = (*Control.graph_facts, "set_input", "item_value", "item_label")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
-        self.story_steps: List[StoryStep] = []
         self.set_input = ""
-        self.item_story_steps: List[StoryStep] = []
         self.item_value = ""
         self.item_label = ""
 
     @property
-    def story_step_links(self) -> List[str]:
-        """Each story step this control runs, as its file writes it (``StoryStep.step``), for the graph to follow."""
-        return [step.step for step in self.story_steps if step.step]
+    def story_steps(self) -> List[StoryStep]:
+        """The steps the control runs: the When and Thens of each pair its own interactions carry out."""
+        return [step for interaction in self.interactions if interaction.trigger != Interaction.EACH_ITEM
+                for step in interaction.run_steps]
+
+    @property
+    def item_story_steps(self) -> List[StoryStep]:
+        """The steps each item of a bound list runs: the pair of its ``each item`` interaction."""
+        return [step for interaction in self.interactions if interaction.trigger == Interaction.EACH_ITEM
+                for step in interaction.run_steps]
 
     def take_story_fields(self, source: "StoryDemoControl") -> None:
-        """Run the steps source runs, fill the input it fills, and show its items the way it does."""
-        self.story_steps = list(source.story_steps)
+        """Fill the input source fills, and show its items the way it does."""
         self.set_input = source.set_input
-        self.item_story_steps = list(source.item_story_steps)
         self.item_value = source.item_value
         self.item_label = source.item_label
 
@@ -395,7 +395,7 @@ class Screen(ServesStories):
     """One screen of the map, with the stories, scenarios, and steps it serves."""
 
     _semantic_type_name = "Screen"
-    graph_facts = ("slug", "layout", "description", "story_keys", "scenario_keys", "step_keys", "step_states", "state",
+    graph_facts = ("slug", "layout", "description", "story_keys", "scenario_keys", "state",
                    "domain_terms", "image", "prototype", "view")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
@@ -414,10 +414,12 @@ class Screen(ServesStories):
         # The production view the screen mounts on the story canvas, by the name the map's production views export it
         # under; empty for a screen drawn from the prototype screen.
         self.view = ""
-        # Where the screen opens for its story when a scenario's step keeps no state of its own: the settings that place
-        # it, such as its page. A step's own state sits on the step's link (``step_states``).
+        # Where the screen opens for its story before any interaction's pair runs: the settings that place it, such as
+        # its page. The state while a pair runs sits on its interaction.
         self.state: dict = {}
         self.regions = ModelChildren(self, "regions")
+        # The When→Then pairs carried out on the screen that no control of it sets off.
+        self.interactions = ModelChildren(self, "interactions")
 
     # The component a screen's view declares is called by the screen's name in Pascal case, then View.
     view_component = "{name}View"
@@ -551,6 +553,11 @@ class Screen(ServesStories):
         not seed placeholder regions.
         """
         self.layout = (layout_id or "").strip()
+
+    def append_interaction(self, interaction: Interaction) -> None:
+        """Carry out interaction on the screen itself, set off by no control of it."""
+        self.interactions.append(interaction)
+        self._renumber(self.interactions)
 
     def attach_domain_term(self, term: str) -> None:
         if term and term not in self.domain_terms:

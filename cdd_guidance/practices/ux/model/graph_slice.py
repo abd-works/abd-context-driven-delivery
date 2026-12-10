@@ -2,14 +2,14 @@
 the UX practice alone, with the map's nodes and the edges that leave them.
 
 A screen, region, control and interaction is a node with its facts; the edges that hold them (``screens``, ``regions``,
-``controls``, ``interactions``) and the ones that point out of the map are edges, as the graph keeps them. ``shows``,
-``showsScenarios`` and ``showsSteps``, and an interaction's ``whenStep`` and ``thenSteps``, its When→Then pair, point at
-the Stories nodes by node id, never by their text, and the state a screen
-shows for the step group that ends on a step sits on that ``showsSteps`` edge (``ShownPlaces.STATE_FACT``). A node keeps no
-place: the file it is read from is its place, and each node sits on the line of the file that names its id.
+``controls``, ``interactions``) and the ones that point out of the map are edges, as the graph keeps them. ``shows``
+and ``showsScenarios``, and an interaction's ``whenStep`` and ``thenSteps``, its When→Then pair, point at the Stories
+nodes by node id, never by their text; where the screen is while the pair runs is the interaction's own ``state`` fact.
+A node keeps no place: the file it is read from is its place, and each node sits on the line of the file that names its
+id.
 
 Reading a slice restores those nodes and edges onto the graph, after the practices its edges point into, and records
-each edge back the way the UX reading links it (``shownOn``, ``runBy``, ``domainTerms``, ``pairedOn``), so the graph
+each edge back the way the UX reading links it (``shownOn``, ``domainTerms``, ``pairedOn``), so the graph
 holds what it holds when the map is read from any other format. Each edge to a step is written with where its step is (its
 path, its scenario's and its place there), so an edge whose step was reworded since is matched again and re-linked
 on the next read; an edge nothing matches is kept under its old id, stale, and one to a step of a deleted story is
@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
 from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, SliceLinkRead, SliceLinks, step_address
-from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, THEN_STEPS, WHEN_STEP
+from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -34,11 +34,11 @@ UX = "ux"
 # What tells a UX map's JSON file that it is the graph's slice, not the nested map the json format reads.
 PRACTICES = "practices"
 # The facts a node keeps of the stories, scenarios and steps it shows by their text, which the slice keeps as edges.
-_NAMED_BY_TEXT = ("story_keys", "scenario_keys", "step_keys", "step_states", "step_pair")
+_NAMED_BY_TEXT = ("story_keys", "scenario_keys", "step_pair")
 # The place a saved node keeps, which a slice leaves out: its file is the slice itself.
 _PLACE = ("file", "line", "end_line")
 # The edge each edge out of the map is recorded back with on the node it points at.
-_BACK = {"shows": "shownOn", "showsScenarios": "shownOn", "showsSteps": "shownOn", "storySteps": "runBy", "domainTerms": "domainTerms",
+_BACK = {"shows": "shownOn", "showsScenarios": "shownOn", "domainTerms": "domainTerms",
          WHEN_STEP: PAIRED_ON, THEN_STEPS: PAIRED_ON}
 # The facts a map keeps of what the story canvas draws its screens with (``UxMap.theme``).
 _CANVAS_FACTS = ("theme", "prototype_screen", "production_views")
@@ -169,7 +169,33 @@ class UxGraphSlice:
                 if held is not None:
                     self.graph.edges.link("owns", self.part.root, held)
         read.links.keep_on(self.part.root)
+        self._check_pairs(file, saved)
 
+    def _check_pairs(self, file: str, saved: SavedPractice) -> None:
+        """Refuse an interaction of the slice in file whose pair a story change broke: a step of it that its link
+        reaches no more, or steps re-linked by their places that are no When→Then pair any more, such as a When written
+        between the When and its Then (*NoStepPair*). A pair is never dropped or kept broken quietly."""
+        tree = StoryTree.of_graph(self.graph)
+        if tree is None:
+            return
+        fit = PairFit(tree)
+        kept: dict[str, dict[str, list[str]]] = {}
+        for edge in saved.edges:
+            if edge.type.kind in STEP_EDGES:
+                kept.setdefault(edge.parent, {}).setdefault(edge.type.kind, []).append(edge.child)
+        for interaction_id, written in kept.items():
+            interaction = self.graph.node(interaction_id)
+            if interaction is None:
+                continue
+            whens = [edge.child for edge in self.graph.edges.from_parent(WHEN_STEP, interaction)]
+            thens = [edge.child for edge in self.graph.edges.from_parent(THEN_STEPS, interaction)]
+            where = f"{file}, interaction {interaction.name}"
+            record = {"when": written.get(WHEN_STEP, []), "thens": written.get(THEN_STEPS, [])}
+            if len(whens) != 1 or len(thens) != len(record["thens"]):
+                raise NoStepPair(where, record, "a step of its pair is no longer at the place its link names")
+            why = fit.why_not(whens[0], thens)
+            if why:
+                raise NoStepPair(where, record, why)
 
 def _written_order(node: Node) -> tuple:
     return (node.source.start_line if node.source is not None else 0, node.node_id)
@@ -240,6 +266,7 @@ class FollowedMap:
             for control_order, control_node in enumerate(self._children("controls", region_node)):
                 region.append_control(self._control(control_node, control_order, ux_map))
             screen.append_region(region)
+        self._interactions(screen, node)
 
     def _control(self, node: Node, order: int, ux_map: "JsonUxMap") -> Control:
         control_type = ux_map.story_demo_control_type if node.type == StoryDemoControl._semantic_type_name else ux_map.control_type
@@ -248,13 +275,20 @@ class FollowedMap:
         control.bound_field, control.bound_property = node.get_fact("bound_field") or "", node.get_fact("bound_property") or ""
         control.states = list(node.get_fact("states") or [])
         self._show(control, node)
+        self._interactions(control, node)
+        return control
+
+    def _interactions(self, holder: Screen | Control, node: Node) -> None:
+        """Carry out on holder each interaction node holds: its trigger, effect, destination, pair and states."""
         for interaction_order, interaction_node in enumerate(self._children("interactions", node)):
             interaction = self._made(Interaction, interaction_node, interaction_order)
             interaction.trigger, interaction.effect = interaction_node.get_fact("trigger") or "", interaction_node.get_fact("effect") or ""
             interaction.destination = self._screen_at("destination", interaction_node)
+            state = interaction_node.get_fact("state")
+            interaction.state = dict(state) if state is not None else None
+            interaction.example_states = dict(interaction_node.get_fact("example_states") or {})
             self._pair(interaction, interaction_node)
-            control.append_interaction(interaction)
-        return control
+            holder.append_interaction(interaction)
 
     def _pair(self, interaction: Interaction, node: Node) -> None:
         """Carry out the When and the Thens node's edges lead to, the Thens in the order their scenario writes them;
@@ -273,15 +307,11 @@ class FollowedMap:
         return ordered if len(ordered) == len(steps) else steps
 
     def _show(self, served: ServesStories, node: Node) -> None:
-        """Serve the Stories nodes node's edges show, each step with the state, and each outline row's, its edge keeps."""
+        """Serve the stories and scenarios node's edges show."""
         for edge in self.graph.edges.from_parent("shows", node):
             served.show_story(edge.child)
         for edge in self.graph.edges.from_parent("showsScenarios", node):
             served.show_scenario(edge.child)
-        for edge in self.graph.edges.from_parent("showsSteps", node):
-            state = json.loads(edge.facts["state"][0]) if "state" in edge.facts else None
-            examples = json.loads(edge.facts["example_states"][0]) if "example_states" in edge.facts else {}
-            served.show_step(edge.child, state, examples)
 
     def _made[Made: Node](self, node_type: type[Made], node: Node, order: int) -> Made:
         made = node_type(node.name, order)

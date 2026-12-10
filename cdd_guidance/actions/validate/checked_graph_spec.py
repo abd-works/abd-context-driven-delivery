@@ -64,7 +64,7 @@ with description("a validate call's checked graph"):
 
         with it("should report each finding"):
             expect([violation.message.split(" relationship")[0] for violation in self.violations]).to(equal([
-                "StoryDemoControl 'Products' has no boundField", "StoryDemoControl 'Products' has no storySteps"]))
+                "StoryDemoControl 'Products' has no boundField", "StoryDemoControl 'Products' has no belongsTo"]))
 
     with context("that was named the node list graph.return_nodes answers with"):
         with before.each:

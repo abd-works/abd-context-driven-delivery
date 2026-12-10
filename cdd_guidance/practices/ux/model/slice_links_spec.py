@@ -37,6 +37,7 @@ _SCENARIOS = (
 _UX_FILE = "ux/ux.json"
 _MAP_ID = "ux:UxMap:ux.json:Shelf"
 _SCREEN_ID = "ux:Screen:ux.json:book-shelf"
+_INTERACTION_ID = "ux:Interaction:ux.json:book-shelf.open the list"
 _SESSION = {
     "name": "main",
     "practices": {
@@ -57,26 +58,28 @@ def _read_again(session):
     return session.graph
 
 
-def _slice(story_id: str, step_ids: list[str]) -> dict:
-    """The map's slice as an older read wrote it: its story and steps named from Stories' own folders, no step keeping
-    the identity fact."""
+def _slice(story_id: str, when_ids: list[str], then_ids: list[str]) -> dict:
+    """The map's slice as an older read wrote it: its story and the steps its screen's interaction pairs named from
+    Stories' own folders, no step keeping the identity fact."""
     edges = [{"parent": _MAP_ID, "child": _SCREEN_ID, "kind": "screens", "order": 0, "display": "relationship"},
-             {"parent": _SCREEN_ID, "child": story_id, "kind": "shows", "order": 0, "display": "relationship"}]
-    edges += [{"parent": _SCREEN_ID, "child": step, "kind": "showsSteps", "order": 1, "display": "relationship",
-               "facts": {"state": [json.dumps({"page": "list", "at": place})]}} for place, step in enumerate(step_ids)]
+             {"parent": _SCREEN_ID, "child": story_id, "kind": "shows", "order": 0, "display": "relationship"},
+             {"parent": _SCREEN_ID, "child": _INTERACTION_ID, "kind": "interactions", "order": 1, "display": "relationship"}]
+    edges += [{"parent": _INTERACTION_ID, "child": step, "kind": kind, "order": 1, "display": "relationship"}
+              for kind, steps in (("whenStep", when_ids), ("thenSteps", then_ids)) for step in steps]
     nodes = [{"node_id": _MAP_ID, "name": "Shelf", "type": "UxMap", "practice": "ux", "stage": "", "facts": {}},
              {"node_id": _SCREEN_ID, "name": "book-shelf", "type": "Screen", "practice": "ux", "stage": "",
-              "facts": {"slug": "book-shelf", "state": {"page": "shelf"}}}]
+              "facts": {"slug": "book-shelf", "state": {"page": "shelf"}}},
+             {"node_id": _INTERACTION_ID, "name": "open the list", "type": "Interaction", "practice": "ux", "stage": "",
+              "facts": {"state": {"page": "list"}}}]
     return {"version": 8, "overlays": [], "practices": {"ux": {"source_root": "", "root_facts": {}, "nodes": nodes, "edges": edges}}}
 
 
-def _shows_steps(written: dict) -> list[str]:
-    return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps"]
+def _paired_steps(written: dict) -> list[str]:
+    return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] in ("whenStep", "thenSteps")]
 
 
-def _children(graph, kind: str) -> list[str]:
-    screen = graph.node(_SCREEN_ID)
-    return [edge.child.node_id for edge in graph.edges.from_parent(kind, screen)]
+def _children(graph, kind: str, parent: str = _SCREEN_ID) -> list[str]:
+    return [edge.child.node_id for edge in graph.edges.from_parent(kind, graph.node(parent))]
 
 
 with description("a UX map kept as the graph's slice, in a project whose scenarios are read from another folder than the Stories root") as self:
@@ -101,7 +104,7 @@ with description("a UX map kept as the graph's slice, in a project whose scenari
         self.gone = self.old_when.replace(_STORY_FILE, _GONE_FILE)
         # The When's id with another checksum: the words of a step the file no longer holds, which no re-rooting matches.
         self.reworded = self.old_when.rsplit(":", 1)[0] + ":1"
-        _write(self.project, _UX_FILE, json.dumps(_slice(self.old_story, [self.old_when, self.old_then, self.gone, self.reworded]), indent=2))
+        _write(self.project, _UX_FILE, json.dumps(_slice(self.old_story, [self.old_when, self.gone, self.reworded], [self.old_then]), indent=2))
         self.graph = _read_again(session)
         self.links = UxGraphSlice(self.graph).links_of(_UX_FILE)
         self.read_text = (self.project / _UX_FILE).read_text(encoding="utf-8")
@@ -115,8 +118,9 @@ with description("a UX map kept as the graph's slice, in a project whose scenari
     with it("should drop no link to a step whose file is there"):
         expect(self.links.dropped).to(equal([self.gone]))
 
-    with it("should re-link each step to the node with its own id, its file named from the project's root"):
-        expect(sorted(_children(self.graph, "showsSteps"))).to(equal(sorted([self.when, self.then])))
+    with it("should re-link each step the interaction pairs to the node with its own id, its file named from the project's root"):
+        expect((_children(self.graph, "whenStep", _INTERACTION_ID), _children(self.graph, "thenSteps", _INTERACTION_ID))).to(
+            equal(([self.when], [self.then])))
 
     with it("should re-link the story the map shows, its file named from the Stories root"):
         expect(_children(self.graph, "shows")).to(equal([self.story]))
@@ -131,7 +135,7 @@ with description("a UX map kept as the graph's slice, in a project whose scenari
         expect(self.links.stale).to(equal([self.reworded]))
 
     with it("should write back every link it read but the one whose story file is gone"):
-        expect(_shows_steps(self.again)).to(equal(sorted([self.when, self.then, self.reworded])))
+        expect(_paired_steps(self.again)).to(equal(sorted([self.when, self.then, self.reworded])))
 
     with it("should say, before the map is written, how many links the write drops and the file of each"):
-        expect(self.lost).to(equal([f"Writing {_UX_FILE} keeps 5 of the 6 links it holds: 1 dropped, its story's file deleted: {_GONE_FILE}."]))
+        expect(self.lost).to(equal([f"Writing {_UX_FILE} keeps 6 of the 7 links it holds: 1 dropped, its story's file deleted: {_GONE_FILE}."]))

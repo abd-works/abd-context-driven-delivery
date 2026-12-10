@@ -1,5 +1,5 @@
 """A link from another practice's file to a story map's node, kept naming the node when a Stories tool renames or moves
-it: a UX map's ux.json links a story, its scenario and two of its steps by path, and each edit rewrites the links to
+it: a UX map's ux.json links a story, its scenario and the When→Then pair of two of its steps by path, and each edit rewrites the links to
 the paths it changed in the same change."""
 
 import json
@@ -53,7 +53,8 @@ SCENARIOS = """# Sub-epic: Browse Books
 
 class LinkedProject:
     """A throwaway project with a story map, the scenarios file of its Browse Book List story, and a UX map whose screen
-    links that story, its scenario, its When and its Then, and the Find Book story, each by path."""
+    links that story, its scenario and the Find Book story, and whose interaction pairs the scenario's When and Then,
+    each by path."""
 
     def __init__(self) -> None:
         self.root = ThrowawayProject().root
@@ -67,7 +68,9 @@ class LinkedProject:
             "type": "Screen", "name": "Book list", "slug": "book-list", "regions": [],
             "story_keys": [f"[Browse Book List](#{STORY})", f"[Find Book](#{OTHER_STORY})"],
             "scenario_keys": [f"[Browse Book List › List every book](#{SCENARIO})"],
-            "step_keys": [f"[Browse Book List › List every book › step 2](#{SCENARIO}/step-2)", f"[Browse Book List › List every book › step 3](#{SCENARIO}/step-3)"],
+            "interactions": [{"type": "Interaction", "name": "open the list", "pair": {
+                "when": f"[Browse Book List › List every book › step 2](#{SCENARIO}/step-2)",
+                "thens": [f"[Browse Book List › List every book › step 3](#{SCENARIO}/step-3)"]}}],
         }]}, indent=2, ensure_ascii=False))
         self.server = ProjectToolsets(project=self.root)
         self.server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
@@ -114,11 +117,12 @@ with description("a link from a UX map to a story map's node") as self:
         with before.all:
             self.project = LinkedProject()
             self.project.call("story-map.show", file=SCENARIOS_FILE)
-            self.project.call("step.move_before", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/step-3", other={"file": SCENARIOS_FILE, "read_path": f"{SCENARIO}/step-2"})
+            # The When moved above the Given keeps its Then, so the pair still holds once the links follow the steps.
+            self.project.call("step.move_before", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/step-2", other={"file": SCENARIOS_FILE, "read_path": f"{SCENARIO}/step-1"})
             self.shown = self.project.call("story-map.show", file=SCENARIOS_FILE)
 
         with it("should name each step at the place it moved to"):
-            expect(self.project.links[3:]).to(equal([f"{SCENARIO}/step-3", f"{SCENARIO}/step-2"]))
+            expect(self.project.links[3:]).to(equal([f"{SCENARIO}/step-1", f"{SCENARIO}/step-3"]))
 
         with it("should name the step it named before the move, at its new place"):
             expect(self.project.step_text(self.project.links[3], self.shown)).to(equal("the **Customer** opens the book list"))

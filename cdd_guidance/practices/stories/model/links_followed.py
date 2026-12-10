@@ -108,7 +108,7 @@ class LinksFollowed:
 
     def _files_linking(self, moved: Dict[str, str]) -> List[Path]:
         """Each file another practice read a node from that links a node at a path in moved, or under one: a practice
-        linking a Stories node records the edge back from it (a step ``runBy`` the control that runs it), so the Stories
+        linking a Stories node records the edge back from it (a step ``pairedOn`` the interaction that carries it out), so the Stories
         edges leaving the node name every such node. And each Stories file writing a step that observes an example at
         such a path, since the step links the example by its path in the same file (``observes``)."""
         files: Dict[Path, None] = {}

@@ -23,7 +23,7 @@ from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project
 )
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen, WrittenMarkup
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
-from cdd_guidance.practices.ux.model.nodes import Screen
+from cdd_guidance.practices.ux.model.nodes import Interaction, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.graph.graph import Graph
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import linked, path_of
@@ -53,7 +53,17 @@ def _catalog_screen() -> Screen:
     screen = Screen("Plan catalog", 1)
     screen.image = "shots/plan-catalog.png"
     screen.prototype = "plan-catalog.dc.html"
-    screen.show_step(linked(_PLAN_EPICS, "Choose Plan \u203a See the plan catalog \u203a the Customer opens My Paradise", 2))
+    screen.show_scenario(linked(_PLAN_EPICS, "Choose Plan \u203a See the plan catalog"))
+    return screen
+
+
+def _carrying_out(screen: Screen, name: str, key: str, when: tuple, thens: list) -> Screen:
+    """screen with an interaction called name that carries out the When→Then pair of the scenario of key, ``Story ›
+    Scenario``: the When when, then each of thens, each a step's words and its place."""
+    interaction = Interaction(name, len(screen.interactions))
+    interaction.pair_with(linked(_PLAN_EPICS, f"{key} \u203a {when[0]}", when[1]),
+                          [linked(_PLAN_EPICS, f"{key} \u203a {words}", place) for words, place in thens])
+    screen.append_interaction(interaction)
     return screen
 
 
@@ -237,7 +247,7 @@ with description("a Claude Design story map") as self:
             ]
             expect(_groups_shown(self.explorer)).to(equal([{"x": group, "i": [], "k": kind} for group, kind in zip(groups, ("when", "when", "then"))]))
 
-    with context("rendered from a scenario with two actions, on a screen that names the first action and the last outcome"):
+    with context("rendered from a scenario with two actions, on a screen whose interactions carry out both When→Then pairs"):
         with before.each:
             story_map = _story_map()
             scenario = story_map.epics[0].epics[0].stories[0].scenarios[0]
@@ -246,15 +256,17 @@ with description("a Claude Design story map") as self:
             scenario.steps.append(Step("the cart holds Atlas", StepType.THEN, 5))
             screen = _catalog_screen()
             screen.image = ""
-            screen.show_step(linked(_PLAN_EPICS, "Choose Plan \u203a See the plan catalog \u203a the cart holds Atlas", 5))
+            plans = "Choose Plan \u203a See the plan catalog"
+            _carrying_out(screen, "open", plans, ("the Customer opens My Paradise", 2), [("the catalog lists the plans", 3)])
+            _carrying_out(screen, "pick", plans, ("the Customer picks Atlas", 4), [("the cart holds Atlas", 5)])
             screen.show_story(linked(_PLAN_EPICS, "Choose Plan"))
             files = GraphCanvas.of(story_map, _ux_map(screen)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
 
-        with it("groups the steps at the step the UX map names, not at each action"):
+        with it("groups the steps one When→Then pair to a group, each ending on the pair's last Then"):
             groups = [
-                "Given the Customer has no account\nWhen the Customer opens My Paradise",
-                "Then the catalog lists the plans\nWhen the Customer picks Atlas\nThen the cart holds Atlas",
+                "Given the Customer has no account\nWhen the Customer opens My Paradise\nThen the catalog lists the plans",
+                "When the Customer picks Atlas\nThen the cart holds Atlas",
             ]
             expect(_groups_shown(self.explorer)).to(equal([{"x": group, "i": [], "k": "when"} for group in groups]))
 
@@ -627,10 +639,13 @@ with description("a Claude Design story map") as self:
             create.scenarios.append(display)
             refused = Scenario("Email already registered", 2)
             refused.steps.append(Step("an account exists", StepType.GIVEN, 1))
+            refused.steps.append(Step("the User signs up with that email", StepType.WHEN, 2))
+            refused.steps.append(Step("the sign-up is refused", StepType.THEN, 3))
             create.scenarios.append(refused)
             shot = Screen("an account exists", 4)
             shot.image = "shots/email-already-registered.png"
-            shot.show_step(linked(_PLAN_EPICS, "Create Credentials › Email already registered › an account exists", 1))
+            _carrying_out(shot, "sign up", "Create Credentials › Email already registered",
+                          ("the User signs up with that email", 2), [("the sign-up is refused", 3)])
             files = GraphCanvas.of(story_map, _ux_map(_catalog_screen(), select_plan, credentials, shot)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
 

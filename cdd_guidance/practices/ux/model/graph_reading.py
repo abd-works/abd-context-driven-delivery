@@ -33,9 +33,8 @@ from cdd_guidance.practices.ux.model.nodes import SCREEN_REFERENCE_KINDS, Intera
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
-from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
 from cdd_guidance.practices.ux.model.story_link import (
-    PAIRED_ON, THEN_STEPS, WHEN_STEP, HalfStepPair, NoStepPair, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget,
+    PAIRED_ON, THEN_STEPS, WHEN_STEP, HalfStepPair, NoStepPair, PairFit, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget,
 )
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
@@ -61,10 +60,8 @@ _NAME_MARKS = ('"name": "{}"', 'value="{}"', 'value="&lt;b&gt;{}&lt;/b&gt;"', '"
 # An aggregate groups the classes it holds and is named for its root, so a domain term names the root, not the group.
 _GROUP_TYPES = frozenset({"Aggregate"})
 # The kind of story node a screen or a control serves under each of its edges, and the fact that keeps what it serves
-# as its file writes it.
-_SHOWN = (("Story", "shows", "story_keys"), ("Scenario", "showsScenarios", "scenario_keys"), ("Step", "showsSteps", "step_keys"))
-# The fact a screen or control keeps of each step it keeps a state at, as its file writes them.
-_STEP_STATES_FACT = "step_states"
+# as its file writes it. A step is served only in the When→Then pair an interaction carries out.
+_SHOWN = (("Story", "shows", "story_keys"), ("Scenario", "showsScenarios", "scenario_keys"))
 # The names a UX map file kept as the knowledge graph's slice goes by.
 _SLICE_FILE_NAMES = ("ux.json", "ux-map.json")
 # The node types that serve stories: a screen, and each kind of control on it.
@@ -311,9 +308,10 @@ class _UxMapFiles:
     @property
     def not_a_map_failures(self) -> tuple[type[Exception], ...]:
         """What reading a UX file that is not a map after all fails with: what each format says its own reading fails
-        with for text that is not its format, a link to a screen the map lacks, a link to a story, scenario or step
-        that names neither its heading nor its identity, and an interaction's pair that names a When or Thens alone."""
-        return (*(failure for format in self._formats for failure in format.not_a_map_failures), ScreenNotOnMap, StoryLinkWithoutTarget, StepPlaceOutOfRange, HalfStepPair)
+        with for text that is not its format, a link to a screen the map lacks, and a link to a story or scenario that
+        names neither its heading nor its identity. A step linked alone, half a When→Then pair, or a step past its
+        scenario's end is no such failure: it stops the read, so the map is fixed rather than left out."""
+        return (*(failure for format in self._formats for failure in format.not_a_map_failures), ScreenNotOnMap, StoryLinkWithoutTarget)
 
     def slices(self) -> list[tuple[str, str]]:
         """Each UX map file under the root kept as the knowledge graph's slice, named from the root, with its text."""
@@ -563,7 +561,6 @@ class _ServedStoryLinks(_LinksAcrossPractices):
                 self._link_served(node)
 
     def _link_served(self, node: Node) -> None:
-        states = {kept["step"]: kept for kept in node.get_fact(_STEP_STATES_FACT) or []}
         without_path: list[str] = []
         for kind, edge, fact in _SHOWN:
             for written in node.get_fact(fact) or []:
@@ -574,9 +571,8 @@ class _ServedStoryLinks(_LinksAcrossPractices):
                     continue
                 shown = self._followed(node, link, written)
                 if shown is not None:
-                    facts = self._state_facts(shown, states[written]) if kind == "Step" and written in states else None
-                    self._graph.edges.relate(edge, node, shown, facts)
-                    self._graph.edges.relate("shownOn", shown, node, facts)
+                    self._graph.edges.relate(edge, node, shown)
+                    self._graph.edges.relate("shownOn", shown, node)
         self._keep_without_path(node, without_path)
 
     def _keep_without_path(self, node: Node, without_path: list[str]) -> None:
@@ -608,14 +604,6 @@ class _ServedStoryLinks(_LinksAcrossPractices):
         entry = {"file": file, "line": line, "link": written}
         if entry not in held:
             root.set_fact(UNREACHED_LINKS_FACT, [*held, entry])
-
-    def _state_facts(self, step: Node, kept: dict) -> dict:
-        """The facts a step's edges keep of the state kept for it: its own, and each example row's, kept by the row's node
-        id, for a row among the examples of the step's scenario; a row is never found by its name."""
-        scenario = self._story_tree.scenario_of(step)
-        rows = {edge.child.node_id for edge in self._graph.edges.from_parent("examples", scenario)} if scenario is not None else set()
-        examples = {row: state for row, state in (kept.get("examples") or {}).items() if row in rows}
-        return step_state_facts(kept.get("state"), examples)
 
 
 class _LinksToModelHeadings(_LinksAcrossPractices):
@@ -656,20 +644,14 @@ class _DomainTermLinks(_LinksToModelHeadings):
 
 
 class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
-    """The edges from UX's Story Demo controls to the other practices: a control runs each story step its file writes
-    (``StoryStep.step``, a link to the step's path, followed as a step a screen shows is), each of which records ``runBy`` the
-    control back, never a step found by its words; and it shows the property its bound property links: the property,
-    named by the link's term, of the class read from the heading the link names. The bound field is only the expose()
-    path the Story Demo reads and links nothing. They are read from the facts every control saves with the graph, as a
-    screen's links are."""
+    """The edges from UX's Story Demo controls to the domain model: a control shows the property its bound property
+    links: the property, named by the link's term, of the class read from the heading the link names. The bound field is
+    only the expose() path the Story Demo reads and links nothing. The steps a control runs are its interactions' pairs,
+    linked as every interaction's are. They are read from the facts every control saves with the graph, as a screen's
+    links are."""
 
     def link(self) -> None:
         for control in self._reading.in_graph.nodes("StoryDemoControl"):
-            for written in control.get_fact("story_step_links") or []:
-                step = self._followed(control, StoryLink.from_shown("Step", written), written)
-                if step is not None:
-                    self._graph.edges.relate("storySteps", control, step)
-                    self._graph.edges.relate(RUN_BY, step, control)
             for bound in self._properties_linked(control):
                 self._graph.edges.relate("boundField", control, bound)
 
@@ -715,45 +697,10 @@ class _InteractionPairLinks(_ServedStoryLinks):
         if unreached:
             raise NoStepPair(_written_at(interaction), pair.as_record(), f"{', '.join(unreached)} reaches no step")
         when, thens = steps[0], steps[1:]
-        why = self._why_no_pair(when, thens)
+        why = PairFit(self._story_tree).why_not(when, thens)
         if why:
             raise NoStepPair(_written_at(interaction), pair.as_record(), why)
         for kind, step in ((WHEN_STEP, when), *((THEN_STEPS, then) for then in thens)):
             self._graph.edges.relate(kind, interaction, step)
             self._graph.edges.relate(PAIRED_ON, step, interaction)
-
-    def _why_no_pair(self, when: Node, thens: list[Node]) -> str:
-        """Why when and thens are no When→Then pair; empty when they are one."""
-        if self._story_tree.step_phase(when) != "when":
-            return f"{StoryTree.key_of(when)} is no When"
-        answers = self._answers_to(when)
-        if not answers:
-            return f"{StoryTree.key_of(when)} has no Then that answers it, and a When with no Then is no interaction"
-        stray = [StoryTree.key_of(then) for then in thens if not any(then is answer for answer in answers)]
-        if stray:
-            verb = "is no Then that answers" if len(stray) == 1 else "are no Thens that answer"
-            return f"{', '.join(stray)} {verb} {StoryTree.key_of(when)}"
-        left_out = [StoryTree.key_of(answer) for answer in answers if not any(answer is then for then in thens)]
-        if left_out:
-            return f"it leaves out {', '.join(left_out)}, which answers {StoryTree.key_of(when)}: a pair names every Then of its When"
-        return ""
-
-    def _answers_to(self, when: Node) -> list[Node]:
-        """The Then steps that answer when: those its scenario writes after it, an And or But continuing a Then among
-        them, up to the scenario's next When."""
-        tree = self._story_tree
-        scenario = tree.scenario_of(when)
-        if scenario is None:
-            return []
-        written = tree.written_steps(scenario)
-        own = tree.steps(scenario)
-        start = next(index for index, step in enumerate(written) if step is when) + 1
-        answers: list[Node] = []
-        for step in written[start:]:
-            phase = tree.step_phase(step)
-            if phase == "when" and any(step is held for held in own):
-                break
-            if phase == "then":
-                answers.append(step)
-        return answers
 

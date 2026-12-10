@@ -15,7 +15,6 @@ from cdd_guidance.practices.ux.model.nodes import (
     Region,
     Screen,
     StoryDemoControl,
-    StoryStep,
     Transition,
 )
 from cdd_guidance.practices.ux.model.ux_map import UxMap
@@ -27,6 +26,17 @@ BROWSE_PATH = "place-new-order/browse-product-catalog"
 BROWSE_STORY = f"[Browse Product Catalog](#{BROWSE_PATH})"
 BROWSE_SCENARIO = f"[Browse Product Catalog › Products are listed](#{BROWSE_PATH}/products-are-listed)"
 BROWSE_STEP = f"[Browse Product Catalog › Products are listed › the Customer opens the catalog](#{BROWSE_PATH}/products-are-listed/step-1)"
+# The When→Then pair the Catalog screen carries out itself, set off by no control of it, and where it keeps the screen.
+BROWSE_PAIR = {
+    "when": BROWSE_STEP,
+    "thens": [f"[Browse Product Catalog › Products are listed › the products are listed](#{BROWSE_PATH}/products-are-listed/step-4)"],
+}
+BROWSE_STATE = {"page": "catalog"}
+# The When→Then pair each item of the Products list sets off.
+SELECT_PRODUCT_PAIR = {
+    "when": f"[Browse Product Catalog › Products are listed › the Customer selects a Product](#{BROWSE_PATH}/products-are-listed/step-5)",
+    "thens": [f"[Browse Product Catalog › Products are listed › the Product is chosen](#{BROWSE_PATH}/products-are-listed/step-6)"],
+}
 # The When→Then pair the Browse control's interaction carries out: the When that opens the cart, and the Then that answers
 # it with the And under it.
 OPEN_CART_PAIR = {
@@ -84,7 +94,8 @@ class OrderingMap:
         catalog = made(Screen, "Catalog", 0, slug="catalog", layout="stack", description="Browse products")
         catalog.show_story(BROWSE_STORY)
         catalog.show_scenario(BROWSE_SCENARIO)
-        catalog.show_step(BROWSE_STEP)
+        catalog.append_interaction(made(Interaction, "open catalog", 0, trigger="opens", effect="lists the products",
+                                        step_pair=BROWSE_PAIR, state=BROWSE_STATE))
         catalog.attach_domain_term("Product")
         catalog.domain_concepts = ["Catalog"]
         catalog.image = "screens/catalog.png"
@@ -103,7 +114,10 @@ class OrderingMap:
         browse.append_interaction(made(Interaction, "open cart", 0, trigger="click", effect="shows the cart", destination=cart,
                                        step_pair=OPEN_CART_PAIR))
         region.append_control(browse)
-        region.append_control(made(StoryDemoControl, "Products", 1, control_type="bound-list", label="Products", bound_field="catalog.products", story_steps=StoryStep.from_values([{"kind": "given", "label": "the catalog lists Products"}]), set_input="product", item_story_steps=StoryStep.from_values([{"kind": "when", "label": "the Customer selects a Product"}]), item_value="name", item_label="{name}"))
+        products = made(StoryDemoControl, "Products", 1, control_type="bound-list", label="Products", bound_field="catalog.products", set_input="product", item_value="name", item_label="{name}")
+        products.append_interaction(made(Interaction, "select product", 0, trigger=Interaction.EACH_ITEM, effect="chooses it",
+                                         step_pair=SELECT_PRODUCT_PAIR))
+        region.append_control(products)
         return region
 
 
@@ -129,8 +143,9 @@ def _screen_outline(screen: Screen) -> dict[str, Any]:
     return {
         "fields": (screen.name, screen.slug, screen.layout, screen.description, _name(screen.chrome_of),
                    screen.image, screen.prototype),
-        "lists": (screen.inactive_tabs, screen.story_keys, screen.scenario_keys, screen.step_keys,
+        "lists": (screen.inactive_tabs, screen.story_keys, screen.scenario_keys,
                   screen.domain_terms, screen.domain_concepts),
+        "interactions": [_interaction_outline(i) for i in screen.interactions],
         "regions": [
             (region.name, region.area, [_control_outline(control) for control in region.controls])
             for region in screen.regions
@@ -139,13 +154,17 @@ def _screen_outline(screen: Screen) -> dict[str, Any]:
 
 
 def _control_outline(control: Control) -> tuple:
-    interactions = [(i.name, i.trigger, i.effect, _name(i.destination), i.step_pair) for i in control.interactions]
+    interactions = [_interaction_outline(i) for i in control.interactions]
     fields = (control.semantic_type(), control.name, control.control_type, control.label, control.bound_field,
               list(control.states), interactions)
     if not isinstance(control, StoryDemoControl):
         return fields
-    return fields + (control.story_steps, control.set_input, control.item_story_steps, control.item_value,
-                     control.item_label)
+    return fields + (control.set_input, control.item_value, control.item_label)
+
+
+def _interaction_outline(interaction: Interaction) -> tuple:
+    return (interaction.name, interaction.trigger, interaction.effect, _name(interaction.destination),
+            interaction.step_pair, interaction.state, interaction.example_states)
 
 
 def _name(screen: Screen | None) -> str:

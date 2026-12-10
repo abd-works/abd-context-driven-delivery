@@ -206,6 +206,10 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         from the graph's Stories nodes, so every screen, class card and example it shows comes from the graph's edges."""
         return self.story_graph.drawn_on(self)
 
+    def pair_ends_on(self, step: StoryNode) -> List[Screen]:
+        """The screens of the canvas's UX map with an interaction whose When→Then pair ends on step."""
+        return self.story_graph.pair_ends_on(step, self.screen_map.screens)
+
     def shown_on(self, node: StoryNode) -> List[Screen]:
         """The screens of the canvas's UX map a step, scenario or story is shown on: its ``shownOn`` edges on the
         knowledge graph the canvas is drawn from."""
@@ -449,9 +453,10 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return groups, prototype
 
     def _shown_at(self, step: Step, unnamed: List[Screen], ends: List[Step]) -> List[Screen]:
-        """The screens a group ending on step shows, blank ones left out: each screen that names step, then, when step
-        ends an action, each screen of unnamed, which names none of the scenario's steps."""
-        named = self.shown_on(step)
+        """The screens a group ending on step shows, blank ones left out: each screen with an interaction whose When→Then
+        pair ends on step, then, when step ends an action, each screen of unnamed, which carries out none of the
+        scenario's pairs."""
+        named = self.pair_ends_on(step)
         derived = [screen for screen in unnamed if screen not in named] if any(step is end for end in ends) else []
         return [screen for screen in [*named, *derived] if not self._blank(screen)]
 
@@ -480,8 +485,8 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return self.story_graph.class_cards.links_of(node) if node is not None else []
 
     def _screens_naming_no_steps(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> List[Screen]:
-        """The screens that show the scenario or its story and name none of the scenario's steps, so CDD derives the
-        scenario's groups for them; a screen that names steps of other scenarios still has this one's derived."""
+        """The screens that show the scenario or its story and carry out none of the scenario's pairs, so CDD derives the
+        scenario's groups for them; a screen that carries out pairs of other scenarios still has this one's derived."""
         named = [screen for step, _ in _phased_steps(scenario) for screen in self.shown_on(step)]
         found: List[Screen] = []
         for screen in [*self.shown_on(scenario), *self.shown_on(story)]:

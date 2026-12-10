@@ -45,14 +45,12 @@ screen:
   domain_concepts?: [string]
   story_keys?: [string]
   scenario_keys?: [string]
-  step_keys?: [string]
-  step_states?: [string]
   chromeOf?: screen
   shows?: [story]
   showsScenarios?: [scenario]
-  showsSteps?: [step]
   domainTerms?: [class]
   regions?: [region]
+  interactions?: [interaction]
   where:
     - about 4 stories
     - a tab or alternate state is its own screen
@@ -60,10 +58,12 @@ screen:
     - name uses a domain term
     - at ia, regions are named areas
     - shows are the user stories this screen shows; each one records shownOn this screen
-    - showsScenarios and showsSteps are the scenarios and steps this screen shows; each one records shownOn this screen
+    - showsScenarios are the scenarios this screen shows; each one records shownOn this screen
+    - a scenario's steps reach the screen only through the When→Then pairs its interactions carry out, never one step alone
+    - interactions are the pairs carried out on the screen that no control sets off
     - domainTerms are the classes named on the screen
-    - story_keys, scenario_keys and step_keys are shows, showsScenarios and showsSteps as every format writes them, each a name or a markdown link
-    - step_states holds the state the screen keeps at a step, by the step's key; state is where the screen opens for its story
+    - story_keys and scenario_keys are shows and showsScenarios as every format writes them, each a markdown link
+    - state is where the screen opens for its story; each interaction keeps where the screen is while its pair runs
   rules:
     - tab-states-are-separate-screens
     - screen-story-budget
@@ -104,17 +104,15 @@ control:
   states?: [string]
   story_keys?: [string]
   scenario_keys?: [string]
-  step_keys?: [string]
-  step_states?: [string]
   shows?: [story]
   showsScenarios?: [scenario]
-  showsSteps?: [step]
   interactions?: [interaction]
   where:
     - control_type is the widget kind on the screen
     - bound_field is the expose() path the Story Demo reads the value the control shows from; it links nothing
     - bound_property is a link to the heading of the class whose property the control shows, the link's term the property's name
-    - shows, showsScenarios and showsSteps are the stories, scenarios and steps this control serves; each one records shownOn this control
+    - shows and showsScenarios are the stories and scenarios this control serves; each one records shownOn this control
+    - interactions are the When→Then pairs this control sets off
   rules:
     - controls-match-interaction-decisions
     - brand-is-opt-in
@@ -124,15 +122,13 @@ storyDemoControl:
   fidelity: mockup
   is: control
   boundField: property
-  storySteps: [step]
   set_input?: string
-  item_story_steps?: [step]
   item_value?: string
   item_label?: string
   where:
-    - storySteps labels match the story step text
+    - the steps it runs are the When and Thens of the pairs its interactions carry out; an interaction whose trigger is "each item" runs for each item of a bound list
     - boundField is the property its bound_property links: the property of that name on the class read from the heading the link names
-    - a When in storySteps is the step Interactive runs
+    - the When of its interaction's pair is the step Interactive runs
   rules:
     - story-demo-control-for-gwt
     - key-interactions-wired
@@ -144,17 +140,21 @@ interaction:
   identity: string
   name: string
   sequential_order: number
-  belongsTo: control
+  belongsTo: control | screen
   trigger?: string
   effect?: string
   destination?: screen
   step_pair?: string
+  state?: string
+  example_states?: string
   whenStep?: when
   thenSteps?: [then]
   where:
     - step_pair is the scenario's When→Then pair the interaction carries out, as every format writes it, {when, thens}, each a markdown link to the step's path
     - whenStep is the When that sets the interaction off, its trigger; thenSteps are the Thens that answer that When, an And or But continuing a Then among them, its effect; each records pairedOn this interaction
-    - a When alone or a Then alone is never linked to an interaction
+    - a When alone or a Then alone is never linked to an interaction; a pair whose steps are no When→Then pair stops the read
+    - it belongs to the control that sets it off, or to its screen when no control does
+    - state is where the screen is while its pair runs; example_states is each outline row's own, by the row's node id
   rules:
     - key-interactions-wired
     - controls-match-interaction-decisions

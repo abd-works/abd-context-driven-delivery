@@ -484,7 +484,7 @@ class ProjectStoryCanvas:
         if not ux_map.prototype_screen and not any(screen.view for screen in ux_map.screens):
             return ("it names no prototype_screen to draw a story's screen with, and no screen names a view of its "
                     "production_views to mount. Name them on the map as templates/claude_design/mockup.json does.")
-        return "no screen keeps a state its stories' steps place it at. Give each screen its state or step_states."
+        return "no screen keeps a state its stories' steps place it at. Give each screen its state, or an interaction's pair its state."
 
     def _check_on_ux_map(self, screens: Mapping[str, StoryScreen], ux_map: UxMap) -> None:
         slugs = {screen.slug for screen in ux_map.screens}

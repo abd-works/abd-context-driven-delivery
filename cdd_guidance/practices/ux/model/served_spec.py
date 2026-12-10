@@ -1,10 +1,11 @@
 """What a screen serves, in the one notation every text format lists it in, and the kind of navigation a transition is."""
 
-from expects import be_false, be_true, equal, expect
+from expects import be_false, be_true, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.ux.model.nodes import Screen, Transition
 from cdd_guidance.practices.ux.model.served import NavType
+from cdd_guidance.practices.ux.model.story_link import StepServedAlone
 
 _BROWSE = "[Browse Books](#shop/browse-books)"
 _CHECK_OUT = "[Check Out](#shop/check-out)"
@@ -17,14 +18,18 @@ with description("what a screen serves"):
 
     with context("read from a card's lines"):
         with before.each:
-            self.screen.served.read_lines([f"Stories: {_BROWSE} · {_CHECK_OUT}", f"Steps: {_PAID}", "Domain terms: Cart"])
+            self.screen.served.read_lines([f"Stories: {_BROWSE} · {_CHECK_OUT}", f"Scenarios: {_PAY}", "Domain terms: Cart"])
 
         with it("should serve each thing listed under each kind's heading"):
-            expect((self.screen.story_keys, self.screen.step_keys)).to(equal(([_BROWSE, _CHECK_OUT], [_PAID])))
+            expect((self.screen.story_keys, self.screen.scenario_keys)).to(equal(([_BROWSE, _CHECK_OUT], [_PAY])))
 
         with it("should write the same lines back, a line for each kind it serves any of"):
             expect(self.screen.served.as_lines(lambda link: link.written)).to(
-                equal([f"Stories: {_BROWSE} · {_CHECK_OUT}", f"Steps: {_PAID}"]))
+                equal([f"Stories: {_BROWSE} · {_CHECK_OUT}", f"Scenarios: {_PAY}"]))
+
+    with context("read from a card that lists a step on its own"):
+        with it("should refuse it, since a step reaches a screen only in an interaction's When→Then pair"):
+            expect(lambda: self.screen.served.read_lines([f"Steps: {_PAID}"])).to(raise_error(StepServedAlone))
 
     with context("served by a callout line's heading in any case"):
         with it("should name the kind the heading lists"):

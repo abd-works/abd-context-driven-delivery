@@ -11,11 +11,13 @@ if TYPE_CHECKING:
 
 
 class Served:
-    """The stories, scenarios, and steps one screen or control serves, as a format lists them: a line for each kind
+    """The stories and scenarios one screen or control serves, as a format lists them: a line for each kind
     that has any, `Stories: Browse Books · Check Out`, under its heading, the things joined by ` · `."""
 
     # The heading each kind is listed under, in the order the lines list them, and the kind it names.
-    KINDS = (("Stories", "Story"), ("Scenarios", "Scenario"), ("Steps", "Step"))
+    KINDS = (("Stories", "Story"), ("Scenarios", "Scenario"))
+    # The heading an older map listed steps under, which it no longer serves alone: a line under it is refused.
+    LONE_STEPS = ("Steps", "Step")
     BESIDE = " · "
 
     def __init__(self, node: "ServesStories") -> None:
@@ -29,13 +31,9 @@ class Served:
     def scenarios(self) -> List["StoryLink"]:
         return self._node.links_of("Scenario")
 
-    @property
-    def steps(self) -> List["StoryLink"]:
-        return self._node.links_of("Step")
-
     def kind_headed(self, heading: str) -> str:
         """The kind a heading lists, whatever its case: `Story` for `stories`; none for any other heading."""
-        return next((kind for written, kind in self.KINDS if written.lower() == heading.strip().lower()), "")
+        return next((kind for written, kind in (*self.KINDS, self.LONE_STEPS) if written.lower() == heading.strip().lower()), "")
 
     def serve(self, kind: str, shown: str) -> None:
         """Serve each thing of kind one line lists in shown, the things joined by ` · `."""
@@ -50,7 +48,7 @@ class Served:
 
     def read_lines(self, lines: List[str]) -> None:
         """Serve what lines list under each kind's heading; a line under no such heading is no part of it."""
-        for heading, kind in self.KINDS:
+        for heading, kind in (*self.KINDS, self.LONE_STEPS):
             start = f"{heading.lower()}:"
             line = next((line.strip() for line in lines if line.strip().lower().startswith(start)), "")
             self.serve(kind, line[len(start):])

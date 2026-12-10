@@ -41,7 +41,7 @@
           "location": "ux/ux.json",
           "line": 92,
           "end_line": 92,
-          "message": "StoryDemoControl 'Products' has no storySteps relationship to Step, which the ux practice schema requires.",
+          "message": "StoryDemoControl 'Products' has no belongsTo relationship to Region, which the ux practice schema requires.",
           "severity": "error",
           "source": []
         }

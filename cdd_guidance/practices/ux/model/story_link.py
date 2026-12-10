@@ -31,6 +31,22 @@ class StoryLinkWithoutTarget(ValueError):
         self.written = written
 
 
+SERVED_KINDS = ("Story", "Scenario")
+"""What a screen or a control serves on its own: a story or a scenario. A step reaches the UX only in a When→Then pair."""
+
+
+class StepServedAlone(ValueError):
+    """A step given to a screen or a control to serve on its own: a scenario's steps reach the UX only through the
+    When→Then pair an interaction carries out, so a lone step is refused, naming it."""
+
+    def __init__(self, kind: str, shown: Any) -> None:
+        super().__init__(
+            f"A screen or a control serves stories and scenarios, not a {str(kind).lower()} alone ({shown!r}): link the "
+            f"When and the Thens that answer it as one interaction's pair, {{\"when\": ..., \"thens\": [...]}}"
+        )
+        self.kind = kind
+
+
 class StepPlaceOutOfRange(ValueError):
     """A link to a step at a place the scenario its path names holds no step at: it reaches no step, and is refused,
     naming it and, once the graph reads it, the file and line that write it, so the link is fixed there."""
@@ -60,28 +76,6 @@ class StoryLink:
         self.node = node
         # The path the association was written with; none for a link made from a node.
         self.target = ""
-        # Where the screen is while it shows this step: the settings that place it, such as the page or an open sheet,
-        # for the step group that ends on the step; an empty state keeps the screen as it opens. None for a link that
-        # keeps no state, whose step group shows the state of the group before it.
-        self.state: Optional[dict] = None
-        # The state of each example row of an outline that differs from the step's own, by the row's name, such as the
-        # row whose refusal opens an error page.
-        self.example_states: dict = {}
-
-    @property
-    def keeps_state(self) -> bool:
-        """Whether the link keeps a state for the step, or for any example row of it."""
-        return self.state is not None or bool(self.example_states)
-
-    def state_record(self) -> dict:
-        """The link as the formats write a step with a state: ``{"step": key, "state": {...}, "examples": {...}}``,
-        each part only when it keeps one."""
-        record: dict = {"step": self.written}
-        if self.state is not None:
-            record["state"] = dict(self.state)
-        if self.example_states:
-            record["examples"] = {row: dict(state) for row, state in self.example_states.items()}
-        return record
 
     @classmethod
     def from_shown(cls, kind: str, shown: Union[Node, str]) -> "StoryLink":
@@ -105,6 +99,11 @@ class StoryLink:
     def path(self) -> str:
         """The path of the node the link names: the one it was read with, else the path of the node it holds."""
         return self.target or (self.node.path if self.node is not None else "")
+
+    @property
+    def step_words(self) -> str:
+        """A step's own words, the last part of its key, ``the Customer opens the book list``."""
+        return self.key.split(" › ")[-1]
 
     @property
     def written(self) -> str:
@@ -194,3 +193,48 @@ class StepPair:
     def as_record(self) -> dict[str, Any]:
         """The pair as the formats write it: the When's link and each Then's, each a markdown link to the step's path."""
         return {"when": self.when.written, "thens": [then.written for then in self.thens]}
+
+
+class PairFit:
+    """Whether a When and Thens read from an interaction's links are a When→Then pair of their scenario: the When is a
+    When, a Then answers it, every Then given answers it, and no Then that answers it is left out. Every read of a UX
+    map checks its pairs with it, the plain formats and the graph's slice alike, so a pair a story change broke stops
+    the read wherever it is read."""
+
+    def __init__(self, tree: StoryTree) -> None:
+        self._tree = tree
+
+    def why_not(self, when: Node, thens: list[Node]) -> str:
+        """Why when and thens are no When→Then pair; empty when they are one."""
+        if self._tree.step_phase(when) != "when":
+            return f"{StoryTree.key_of(when)} is no When"
+        answers = self.answers_to(when)
+        if not answers:
+            return f"{StoryTree.key_of(when)} has no Then that answers it, and a When with no Then is no interaction"
+        stray = [StoryTree.key_of(then) for then in thens if not any(then is answer for answer in answers)]
+        if stray:
+            verb = "is no Then that answers" if len(stray) == 1 else "are no Thens that answer"
+            return f"{', '.join(stray)} {verb} {StoryTree.key_of(when)}"
+        left_out = [StoryTree.key_of(answer) for answer in answers if not any(answer is then for then in thens)]
+        if left_out:
+            return f"it leaves out {', '.join(left_out)}, which answers {StoryTree.key_of(when)}: a pair names every Then of its When"
+        return ""
+
+    def answers_to(self, when: Node) -> list[Node]:
+        """The Then steps that answer when: those its scenario writes after it, an And or But continuing a Then among
+        them, up to the scenario's next When."""
+        tree = self._tree
+        scenario = tree.scenario_of(when)
+        if scenario is None:
+            return []
+        written = tree.written_steps(scenario)
+        own = tree.steps(scenario)
+        start = next(index for index, step in enumerate(written) if step is when) + 1
+        answers: list[Node] = []
+        for step in written[start:]:
+            phase = tree.step_phase(step)
+            if phase == "when" and any(step is held for held in own):
+                break
+            if phase == "then":
+                answers.append(step)
+        return answers

@@ -4,7 +4,7 @@ Render copies the UxMap into a DrawioUxMap, whose screens and regions spell thei
 command line's state, and invokes `drawio_ux.mjs write`.
 Parse prefers the Site Map page for screens/transitions; each screen's layout, regions, controls, stories, and
 domain terms come from the Detailed IA page when present. The diagram shows screens, their regions, the labels of the
-controls a region holds, transitions, and, in the callout under each screen, the stories, scenarios, and steps the
+controls a region holds, transitions, and, in the callout under each screen, the stories and scenarios the
 screen and each of its controls serve, each a link to where it is written when it has one, with the screen's domain
 terms, and, on the Site Map beside the screens, a note for each content type (its hierarchy and key actions) and each
 nav component (its kind and the screens it reaches), read back by the heading of each line; beside what it shows it
@@ -297,7 +297,6 @@ class DrawioScreen(Screen, DrawnServed):
             "regions": [region.cli_record() for region in self.regions],
             "stories": self.drawn("Story"),
             "scenarios": self.drawn("Scenario"),
-            "steps": self.drawn("Step"),
             "terms": list(self.domain_terms or self.domain_concepts),
             "served": self._served_by_controls(),
         }
@@ -358,7 +357,7 @@ class Callout(DrawnNote):
     def annotate(self, screen: "DrawioScreen") -> None:
         """Give screen each story, scenario, and step the callout lists for it, attach each domain term it lists, and
         give each control of screen what its own lines list."""
-        for heading, kind in Served.KINDS:
+        for heading, kind in (*Served.KINDS, Served.LONE_STEPS):
             screen.served.serve(kind, self.listed(f"{heading.lower()}:"))
         for term in self.listed_each(_TERMS):
             screen.attach_domain_term(term)

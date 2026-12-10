@@ -544,18 +544,21 @@ def _step_link(key: str, place: int) -> str:
 
 # An outline row's own state is kept by the row's node id, never by its name.
 _UNSOLD_ROW = "stories:Example:story_tests/place-order/order-plan/order_plan_story.test.md:a plan no longer sold"
-# The screen opens on the plans; the first order is placed on the plans page, its outcome keeps no state of its own, and
-# the second order's outcome opens the order with its cart. The scenario that names no step keeps no positions.
+# The screen opens on the plans; the first order's pair runs on the plans page with Ace's sheet open, and the second's
+# opens the order with its cart; the outline's pair opens the order, and its unsold row stays on the plans with an error.
+# The scenario no interaction carries out keeps no positions.
 PLACED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
     {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "state": {"page": "plans"},
-     "step_keys": [_step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2), _step_link(_TWO_PLANS + 'the order holds the "Ace" plan', 3),
-                   _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', 5),
-                   _step_link(_A_PLAN + "the **Customer** orders {example}", 2),
-                   _step_link(_A_PLAN + "the cart shows {outcome}", 3)],
-     "step_states": [{"step": _step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2), "state": {"page": "plans", "sheet": "ace"}},
-                     {"step": _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', 5), "state": {"page": "order", "cartOpen": True}},
-                     {"step": _step_link(_A_PLAN + "the cart shows {outcome}", 3), "state": {"page": "order"},
-                      "examples": {_UNSOLD_ROW: {"page": "plans", "error": "unsold"}}}]},
+     "interactions": [
+         {"name": "order Ace", "pair": {"when": _step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2),
+                                        "thens": [_step_link(_TWO_PLANS + 'the order holds the "Ace" plan', 3)]},
+          "state": {"page": "plans", "sheet": "ace"}},
+         {"name": "order Atlas", "pair": {"when": _step_link(_TWO_PLANS + 'the **Customer** orders the "Atlas" plan', 4),
+                                          "thens": [_step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', 5)]},
+          "state": {"page": "order", "cartOpen": True}},
+         {"name": "order a plan", "pair": {"when": _step_link(_A_PLAN + "the **Customer** orders {example}", 2),
+                                           "thens": [_step_link(_A_PLAN + "the cart shows {outcome}", 3)]},
+          "state": {"page": "order"}, "examples": {_UNSOLD_ROW: {"page": "plans", "error": "unsold"}}}]},
     {"name": "browse-plans", "slug": "browse-plans", "story_keys": []}]}
 
 
@@ -576,14 +579,14 @@ with description("a project's story screens, placed from the UX map on the knowl
     with it("should open the screen at its own state for its story"):
         expect(self.screens["order-plan"].story_position).to(equal({"page": "plans"}))
 
-    with it("should place each step group at the state its step's edge keeps, a group with none at the group before it"):
+    with it("should place each step group, one When→Then pair, at the state its interaction keeps"):
         expect(self.screens["order-plan"].positions["place-order/order-plan/customer-orders-two-plans"]).to(equal([
-            {"page": "plans", "sheet": "ace"}, {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
+            {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
 
-    with it("should place an outline at the state its step keeps under its path, and a row that keeps its own under the outline's path and the row's place"):
+    with it("should place an outline at the state its interaction keeps under its path, and a row that keeps its own under the outline's path and the row's place"):
         positions = self.screens["order-plan"].positions
         expect((positions["place-order/order-plan/customer-orders-a-plan"], positions["place-order/order-plan/customer-orders-a-plan/1"])).to(equal((
-            [{"page": "plans"}, {"page": "order"}], [{"page": "plans"}, {"page": "plans", "error": "unsold"}])))
+            [{"page": "order"}], [{"page": "plans", "error": "unsold"}])))
 
     with it("should give a row that keeps no state of its own no positions of its own"):
         expect(self.screens["order-plan"].positions).not_to(have_key("place-order/order-plan/customer-orders-a-plan/0"))
@@ -622,10 +625,11 @@ with description("a project's story canvas whose ux.json is the UX map's slice o
     with it("should carry the graph in the canvas's own folder, holding the UX map and the story map"):
         expect(sorted(self.carried["practices"])).to(equal(["stories", "ux"]))
 
-    with it("should carry each step group's state on the edge from its screen to the step's node"):
-        states = [edge for edge in self.carried["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps" and "state" in edge.get("facts", {})]
+    with it("should carry each interaction's state on its node, and its pair as edges to the steps' nodes"):
+        states = [node for node in self.carried["practices"]["ux"]["nodes"] if node["type"] == "Interaction" and "state" in node.get("facts", {})]
+        whens = [edge for edge in self.carried["practices"]["ux"]["edges"] if edge["kind"] == "whenStep"]
         step_ids = {node["node_id"] for node in self.carried["practices"]["stories"]["nodes"]}
-        expect((len(states), all(edge["child"] in step_ids for edge in states))).to(equal((3, True)))
+        expect((len(states), len(whens), all(edge["child"] in step_ids for edge in whens))).to(equal((3, 3, True)))
 
     with it("should write ux.json back as the slice, naming the screen's prototype"):
         screen = next(node for node in self.written["practices"]["ux"]["nodes"] if node["name"] == "order-plan")
@@ -636,7 +640,7 @@ _ORDERS_ACE = 'the **Customer** orders the "Ace" plan'
 _PICKS_ACE = 'the **Customer** picks the "Ace" plan'
 
 
-with description("a project's story canvas whose ux.json links steps reworded, or of a story deleted, since it was written") as self:
+with description("a project's story canvas whose ux.json pairs steps reworded since it was written") as self:
     with before.all:
         from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 
@@ -648,11 +652,7 @@ with description("a project's story canvas whose ux.json links steps reworded, o
         nested = graph_of(self.root)
         sliced = UxGraphSlice(nested).of_file("ux.json")
         edges = sliced["practices"]["ux"]["edges"]
-        self.old = next(edge["child"] for edge in edges if edge["kind"] == "showsSteps" and ":When:" in edge["child"] and "orders two plans" in edge["child"])
-        old_edge = next(edge for edge in edges if edge["child"] == self.old)
-        self.gone = self.old.replace("place-order/order-plan/order_plan_story.test.md", "place-order/gone/gone_story.test.md")
-        # A link to a step of a story deleted since.
-        edges.append(dict(old_edge, child=self.gone, facts={key: fact for key, fact in old_edge.get("facts", {}).items() if key != "step_path"}))
+        self.old = next(edge["child"] for edge in edges if edge["kind"] == "whenStep" and ":When:" in edge["child"] and "orders two plans" in edge["child"])
         write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
         write(self.root, scenarios, PLACED_SCENARIOS.replace(_ORDERS_ACE, _PICKS_ACE, 1))
         graph = graph_of(self.root)
@@ -665,28 +665,19 @@ with description("a project's story canvas whose ux.json links steps reworded, o
         shutil.rmtree(self.root, ignore_errors=True)
 
     with it("should write ux.json back with the reworded step's link under its new id, matched by its path"):
-        children = [edge["child"] for edge in self.written["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps"]
-        expect((self.new in children, self.old in children, self.gone in children)).to(equal((True, False, False)))
+        children = [edge["child"] for edge in self.written["practices"]["ux"]["edges"] if edge["kind"] == "whenStep"]
+        expect((self.new in children, self.old in children)).to(equal((True, False)))
 
     with it("should carry in its result the warning that it re-linked the step, from its old id to its new one"):
         expect(" ".join(self.rendered.warnings)).to(contain(f"from {self.old}", f"to {self.new}"))
 
-    with it("should carry in its result the warning that it dropped the link to the deleted story"):
-        expect(" ".join(self.rendered.warnings)).to(contain(f"Dropped the link from ux:Screen:ux.json:order-plan to {self.gone}"))
-
     with it("should say each warning in its summary"):
         expect(self.rendered.summary()).to(contain(*(f"  - {warning}" for warning in self.rendered.warnings)))
 
-    with it("should say first in its summary that writing ux.json keeps fewer links than it held, naming the deleted story's file"):
-        gone_file = self.gone.split(":", 3)[2]
-        leading = self.rendered.summary().splitlines()[:2]
-        expect(leading).to(equal(["Writing the UX map back kept fewer links than it held:",
-                                  f"  - Writing ux.json keeps 12 of the 13 links it holds: 1 dropped, its story's file deleted: {gone_file}."]))
 
-
-# A scenario only a story test in Python writes: its step has a path, the story's
-# path, the scenario's kebab name and the step's place, so the link to it is written by that path.
-_CODE_ONLY_STORY_TEST = '''from story_test import given, scenario, story, when
+# A scenario only a story test in Python writes: its steps have paths, the story's path, the scenario's kebab name and
+# each step's place, so the links of the pair an interaction carries out are written by those paths.
+_CODE_ONLY_STORY_TEST = '''from story_test import given, scenario, story, then, when
 
 with story("Order Plan"):
     with scenario("Customer orders by voice"):
@@ -694,10 +685,12 @@ with story("Order Plan"):
             cart = Cart()
         with when("the Customer says Ace"):
             cart.order("Ace")
+        with then("the cart holds Ace"):
+            assert cart.plans == ["Ace"]
 '''
 
 
-with description("a project's story canvas whose ux.json links a step only a story test in code writes") as self:
+with description("a project's story canvas whose ux.json pairs steps only a story test in code writes") as self:
     with before.all:
         from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 
@@ -705,21 +698,19 @@ with description("a project's story canvas whose ux.json links a step only a sto
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
         write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.py", _CODE_ONLY_STORY_TEST)
-        write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
-        nested = graph_of(self.root)
-        spoken = next(node for node in nested.practices.named("stories").reading.in_graph.nodes() if node.name == "when the Customer says Ace")
-        sliced = UxGraphSlice(nested).of_file("ux.json")
-        edges = sliced["practices"]["ux"]["edges"]
-        shown = next(edge for edge in edges if edge["kind"] == "showsSteps")
-        edges.append({"parent": shown["parent"], "child": spoken.node_id, "kind": "showsSteps", "order": shown["order"], "display": shown["display"]})
-        write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
+        voice = "Order Plan › Customer orders by voice › "
+        spoken = {"name": "say Ace", "pair": {"when": f"[{voice}the Customer says Ace](#place-order/order-plan/customer-orders-by-voice/step-2)",
+                                              "thens": [f"[{voice}the cart holds Ace](#place-order/order-plan/customer-orders-by-voice/step-3)"]}}
+        screen = {**PLACED_UX_MAP["screens"][0], "interactions": [*PLACED_UX_MAP["screens"][0]["interactions"], spoken]}
+        write(self.root, "ux/ux.json", json.dumps({**PLACED_UX_MAP, "screens": [screen, *PLACED_UX_MAP["screens"][1:]]}, indent=2))
+        write(self.root, "ux/ux.json", UxGraphSlice(graph_of(self.root)).text_of("ux.json"))
         canvas = project_canvas(self.root, graph_of(self.root), RecordedFixtures())
         self.rendered = canvas.render({"order-plan": canvas.story_screens(order_screen())["order-plan"]})
 
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
 
-    with it("should keep the link to the step in ux.json, written by the step's path"):
+    with it("should keep the link to the When in ux.json, written by the step's path"):
         expect((self.root / "ux" / "ux.json").read_text(encoding="utf-8")).to(contain("place-order/order-plan/customer-orders-by-voice/step-2"))
 
     with it("should render the canvas leaving no link out"):

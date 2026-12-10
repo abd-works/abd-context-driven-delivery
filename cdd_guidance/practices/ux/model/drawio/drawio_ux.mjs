@@ -578,7 +578,6 @@ function generateXml(state) {
     const lines = [
       screen.stories?.length   ? `<b>Stories:</b> ${screen.stories.join(' · ')}` : '',
       screen.scenarios?.length ? `<b>Scenarios:</b> ${screen.scenarios.join(' · ')}` : '',
-      screen.steps?.length     ? `<b>Steps:</b> ${screen.steps.join(' · ')}` : '',
       screen.terms?.length     ? `<b>Domain terms:</b> ${screen.terms.join(' · ')}` : '',
       ...(screen.served || []).map(line => `<b>${esc(line.by)} serves ${line.kind}:</b> ${line.items.join(' · ')}`),
     ].filter(Boolean)

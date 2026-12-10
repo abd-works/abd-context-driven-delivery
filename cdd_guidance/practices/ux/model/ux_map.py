@@ -179,6 +179,8 @@ class UxMap(UxNode, FormatAdapter):
         copy.chrome_of = screens.get(id(screen.chrome_of)) if screen.chrome_of is not None else None
         for region in screen.regions:
             copy.append_region(self._region_copy(region, screens))
+        for interaction in screen.interactions:
+            copy.append_interaction(self._interaction_copy(interaction, screens))
 
     def _region_copy(self, region: Region, screens: ScreenCopies) -> Region:
         copy = self.region_type(region.name, region.sequential_order)
@@ -205,6 +207,8 @@ class UxMap(UxNode, FormatAdapter):
         copy.trigger, copy.effect = interaction.trigger, interaction.effect
         copy.destination = screens.get(id(interaction.destination)) if interaction.destination is not None else None
         copy.pair = interaction.pair
+        copy.state = dict(interaction.state) if interaction.state is not None else None
+        copy.example_states = {row: dict(kept) for row, kept in interaction.example_states.items()}
         return copy
 
     def _take_components(self, source: "UxMap", screens: ScreenCopies) -> None:
@@ -248,6 +252,7 @@ class UxMap(UxNode, FormatAdapter):
         parts: list = []
         for screen in self.screens:
             parts.append(screen)
+            parts.extend(screen.interactions)
             for region in screen.regions:
                 parts.append(region)
                 for control in region.controls:
@@ -299,8 +304,22 @@ class UxMap(UxNode, FormatAdapter):
             self.keep_what_only(held)
             return
         with self.batch_schema_sync():
+            screens: ScreenCopies = {id(theirs): mine for mine, theirs in self._screens_also_in(held)}
             for mine, theirs in self._screens_also_in(held):
                 self._take_screen_facts_lacked(mine, theirs)
+                self._take_interactions_lacked(mine, theirs, screens)
+
+    def _take_interactions_lacked(self, mine: Screen, theirs: Screen, screens: ScreenCopies) -> None:
+        """The interactions theirs carries out, on the screen and on each control at the same path, where mine's format
+        writes none, so a format that draws no When→Then pair, such as a drawing, never loses the pairs ux.json holds."""
+        if not len(mine.interactions):
+            for interaction in theirs.interactions:
+                mine.append_interaction(self._interaction_copy(interaction, screens))
+        controls = SamePaths((control for region in theirs.regions for control in region.controls), path_in_screen)
+        for control in (control for region in mine.regions for control in region.controls):
+            if (found := controls.of(control)) is not None and not len(control.interactions):
+                for interaction in found.interactions:
+                    control.append_interaction(self._interaction_copy(interaction, screens))
 
     def _take_fields_lacked(self, held: "UxMap") -> None:
         """Each fact of the map's own held holds that this map lacks: its name, scope, position settings, theme,

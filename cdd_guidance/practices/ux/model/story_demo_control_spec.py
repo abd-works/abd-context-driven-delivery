@@ -11,26 +11,43 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen, StoryDemoControl, StoryStep
+from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Region, Screen, StoryDemoControl
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.html.nodes import HtmlControl, HtmlStoryDemoControl
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made
 
+_CREATE = "[Create Character › Create a Character › the Player creates a Character](#play/create-character/create-a-character/step-1)"
+_CREATED = "[Create Character › Create a Character › the Character is on the sheet](#play/create-character/create-a-character/step-2)"
+_PAYS = "[Pay › Pay by card › the Customer pays](#check-out/pay/pay-by-card/step-2)"
+_PAID = "[Pay › Pay by card › the order is paid](#check-out/pay/pay-by-card/step-3)"
+_SELECTS = "[Browse › Pick › the Customer selects a Product from the Product Catalog](#shop/browse/pick/step-2)"
+_CHOSEN = "[Browse › Pick › the Product is chosen](#shop/browse/pick/step-3)"
+
+
+def demo(kind, name, when, then, trigger="", **fields):
+    """A Story Demo control of kind that carries out the pair of when and then, set off by trigger."""
+    control = made(kind, name, 0, **fields)
+    interaction = made(Interaction, name, 0, trigger=trigger)
+    interaction.pair_with(when, [then])
+    control.append_interaction(interaction)
+    return control
+
 
 with description("StoryDemoControl"):
-    with it("should extend Control with story_steps"):
-        control = made(StoryDemoControl, "Create Character", 0, control_type="button", label="Create Character", bound_field="character", story_steps=StoryStep.from_values([{"kind": "when", "label": "the Player creates a Character"}]))
+    with it("should extend Control with the steps of the pair its interaction carries out"):
+        control = demo(StoryDemoControl, "Create Character", _CREATE, _CREATED, control_type="button", label="Create Character", bound_field="character")
         expect(control).to(be_a(Control))
         expect(control.bound_field).to(equal("character"))
-        expect(control.story_steps[0]).to(equal(StoryStep("when", "the Player creates a Character")))
+        expect([(step.kind, step.label) for step in control.story_steps]).to(
+            equal([("when", "the Player creates a Character"), ("then", "the Character is on the sheet")]))
 
-    with it("should round-trip story_steps through JSON"):
+    with it("should round-trip its pair through JSON"):
         ux_map = UxMap.create()
         ux_map.name = "demo"
         screen = made(Screen, "character sheet", 0, slug="character-sheet")
         region = made(Region, "verbs", 0, area="body")
         region.append_control(
-            made(StoryDemoControl, "Create Character", 0, control_type="button", label="Create Character", bound_field="character", story_steps=StoryStep.from_values([{"kind": "when", "label": "the Player creates a Character"}]))
+            demo(StoryDemoControl, "Create Character", _CREATE, _CREATED, control_type="button", label="Create Character", bound_field="character")
         )
         screen.append_region(region)
         ux_map.append_screen(screen)
@@ -42,15 +59,14 @@ with description("StoryDemoControl"):
         expect(control.bound_field).to(equal("character"))
 
     with it("should emit data-bound-field and data-story-steps in HTML"):
-        control = made(HtmlStoryDemoControl, "Create Character", 0, control_type="button", label="Create Character", bound_field="character", story_steps=StoryStep.from_values([{"kind": "when", "label": "the Player creates a Character"}]))
+        control = demo(HtmlStoryDemoControl, "Create Character", _CREATE, _CREATED, control_type="button", label="Create Character", bound_field="character")
         html = control.html()
         expect('data-bound-field="character"' in html).to(equal(True))
         expect("data-story-steps=" in html).to(equal(True))
         expect("the Player creates a Character" in html).to(equal(True))
 
     with it("should write in data-story-steps a step its link names by its scenario's path and its place there"):
-        control = made(HtmlStoryDemoControl, "Pay", 0, control_type="button", label="Pay", bound_field="", story_steps=StoryStep.from_values([
-            {"kind": "when", "label": "the Customer pays", "step": "[Pay › Pay by card › the Customer pays](#check-out/pay/pay-by-card/step-2)"}]))
+        control = demo(HtmlStoryDemoControl, "Pay", _PAYS, _PAID, control_type="button", label="Pay", bound_field="")
         expect(control.html()).to(contain('&quot;step&quot;:&quot;check-out/pay/pay-by-card/step-2&quot;'))
 
     with it("should omit data-story-steps for vanilla Control"):
@@ -59,7 +75,7 @@ with description("StoryDemoControl"):
         expect("data-story-steps" in html).to(equal(False))
 
     with it("should emit generic bound-list Interactive attrs"):
-        control = made(HtmlStoryDemoControl, "Products", 0, control_type="bound-list", label="Products", bound_field="catalog.products", story_steps=StoryStep.from_values([]), set_input="product", item_story_steps=StoryStep.from_values([{"kind": "when", "label": "the Customer selects a Product from the Product Catalog"}]), item_value="name", item_label="{name} . {unitPrice}")
+        control = demo(HtmlStoryDemoControl, "Products", _SELECTS, _CHOSEN, trigger=Interaction.EACH_ITEM, control_type="bound-list", label="Products", bound_field="catalog.products", set_input="product", item_value="name", item_label="{name} . {unitPrice}")
         html = control.html()
         expect("data-bound-list" in html).to(equal(True))
         expect('data-bound-field="catalog.products"' in html).to(equal(True))
@@ -68,18 +84,18 @@ with description("StoryDemoControl"):
         expect('data-item-value="name"' in html).to(equal(True))
 
     with it("should emit data-input-field for number controls"):
-        control = made(HtmlStoryDemoControl, "Quantity", 0, control_type="number", label="quantity", bound_field="", story_steps=StoryStep.from_values([]), set_input="quantity")
+        control = made(HtmlStoryDemoControl, "Quantity", 0, control_type="number", label="quantity", bound_field="", set_input="quantity")
         html = control.html()
         expect('data-input-field="quantity"' in html).to(equal(True))
         expect('type="number"' in html).to(equal(True))
 
-    with it("should round-trip set_input and item_story_steps through JSON"):
+    with it("should round-trip set_input and the pair each item runs through JSON"):
         ux_map = UxMap.create()
         ux_map.name = "demo"
         screen = made(Screen, "catalog", 0, slug="catalog")
         region = made(Region, "list", 0, area="body")
         region.append_control(
-            made(StoryDemoControl, "Products", 0, control_type="bound-list", label="Products", bound_field="items", story_steps=StoryStep.from_values([]), set_input="product", item_story_steps=StoryStep.from_values([{"kind": "when", "label": "selects a Product"}]), item_value="name", item_label="{name}")
+            demo(StoryDemoControl, "Products", _SELECTS, _CHOSEN, trigger=Interaction.EACH_ITEM, control_type="bound-list", label="Products", bound_field="items", set_input="product", item_value="name", item_label="{name}")
         )
         screen.append_region(region)
         ux_map.append_screen(screen)
@@ -87,6 +103,6 @@ with description("StoryDemoControl"):
         control = parsed.screens[0].regions[0].controls[0]
         expect(control).to(be_a(StoryDemoControl))
         expect(control.set_input).to(equal("product"))
-        expect(control.item_story_steps[0].label).to(equal("selects a Product"))
+        expect((control.item_story_steps[0].label, control.story_steps)).to(equal(("the Customer selects a Product from the Product Catalog", [])))
         expect(control.item_value).to(equal("name"))
         expect(control.item_label).to(equal("{name}"))

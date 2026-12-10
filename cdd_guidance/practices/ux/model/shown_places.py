@@ -1,11 +1,11 @@
 """ShownPlaces. Where on the UX map each story, scenario, step and example is shown, and what each screen shows, read
-through the edges the graph already records between Stories and UX: a screen or a control ``shows``,
-``showsScenarios`` and ``showsSteps`` what it serves and each of those records ``shownOn`` it back; a Story Demo control
-runs the steps its ``storySteps`` name and each of those records ``runBy`` it back.
+through the edges the graph already records between Stories and UX: a screen or a control ``shows`` and
+``showsScenarios`` what it serves and each of those records ``shownOn`` it back; an interaction carries out one
+When→Then pair, its ``whenStep`` and ``thenSteps``, and each of those steps records ``pairedOn`` it back.
 
-A step shows on its own screen or control when the map names one for it, else on its scenario's, else on its story's,
-as the schema says a scenario with no screen of its own shows its story's screen; an example shows where its scenario
-does. A control is placed on the screen whose region holds it, with the interactions it starts."""
+A step shows on the screen of each interaction whose pair holds it (the interaction's control's screen, or the screen
+the interaction belongs to), else where its scenario shows, else where its story shows; an example shows where its
+scenario does. A control is placed on the screen whose region holds it, with the interactions it starts."""
 
 from __future__ import annotations
 
@@ -19,24 +19,14 @@ if TYPE_CHECKING:
 
 SHOWN_ON = "shownOn"
 """The edge a story, scenario or step records to each screen or control it is shown on."""
-RUN_BY = "runBy"
-"""The edge a step records to each Story Demo control that runs it, the back-edge of the control's ``storySteps``."""
-_SHOWN_EDGES = ("shows", "showsScenarios", "showsSteps", "storySteps")
+PAIRED_ON = "pairedOn"
+"""The edge a step records to each interaction whose When→Then pair holds it."""
+_SHOWN_EDGES = ("shows", "showsScenarios")
+_PAIR_EDGES = ("whenStep", "thenSteps")
 STATE_FACT = "state"
-"""The fact a step's ``showsSteps`` and ``shownOn`` edges keep of where the screen is for the step group that ends on
-that step: its settings as one JSON object, since an edge's facts are words."""
-
-
+"""The fact a screen keeps of where it opens, and an interaction of where its screen is while its pair runs."""
 EXAMPLE_STATES_FACT = "example_states"
-"""The fact those edges keep of each outline row's own state, by the row's node id."""
-
-
-def step_state_facts(state: Optional[dict], examples: Optional[dict] = None) -> dict:
-    """The facts a step's edges to a screen or control keep of its state and of each example row's, by node id."""
-    facts = {STATE_FACT: [json.dumps(state, sort_keys=True, ensure_ascii=False)]} if state is not None else {}
-    if examples:
-        facts[EXAMPLE_STATES_FACT] = [json.dumps(examples, sort_keys=True, ensure_ascii=False)]
-    return facts
+"""The fact an interaction keeps of each outline row's own state, by the row's node id."""
 _CONTROL_TYPES = ("Control", "StoryDemoControl")
 
 
@@ -84,24 +74,28 @@ class ShownPlaces:
         return []
 
     def state_at(self, step: "Node", screen: "Node", example: Optional["Node"] = None) -> Optional[dict]:
-        """Where screen is for the step group that ends on step: the state the ``showsSteps`` edge from screen, or from
-        a control on it, to step keeps for example, an outline's row, when it keeps one for that row, else for the step;
-        none when it keeps neither. It is found by the step's node, so a scenario whose other steps change or move keeps
-        each state at the step it was given for."""
-        for server in [screen, *self._controls_on(screen)]:
-            for edge in self._edges.from_parent("showsSteps", server):
-                if edge.child is not step:
-                    continue
-                rows = json.loads(edge.facts[EXAMPLE_STATES_FACT][0]) if EXAMPLE_STATES_FACT in edge.facts else {}
-                if example is not None and example.node_id in rows:
-                    return rows[example.node_id]
-                if STATE_FACT in edge.facts:
-                    return json.loads(edge.facts[STATE_FACT][0])
+        """Where screen is while the pair holding step runs: the state the interaction on screen, or on a control of it,
+        whose pair holds step keeps for example, an outline's row, when it keeps one for that row, else its own; none
+        when it keeps neither. It is found by the step's node, so a scenario whose other steps change or move keeps
+        each state with the pair it was given for."""
+        for interaction in self.interactions_on(screen):
+            if not any(edge.child is step for kind in _PAIR_EDGES for edge in self._edges.from_parent(kind, interaction)):
+                continue
+            rows = _fact_dict(interaction, EXAMPLE_STATES_FACT)
+            if example is not None and example.node_id in rows:
+                return dict(rows[example.node_id])
+            state = interaction.get_fact(STATE_FACT)
+            if state is not None:
+                return dict(state)
         return None
+
+    def interactions_on(self, screen: "Node") -> List["Node"]:
+        """The interactions carried out on screen: its own, then each control's on it."""
+        return [interaction for holder in [screen, *self._controls_on(screen)] for interaction in self._interactions_of(holder)]
 
     @staticmethod
     def state_of_screen(screen: "Node") -> dict:
-        """Where screen opens for its story when a step keeps no state of its own."""
+        """Where screen opens for its story, before any interaction's pair runs."""
         return dict(screen.get_fact(STATE_FACT) or {})
 
     def shown_on(self, screen: "Node") -> List["Node"]:
@@ -111,6 +105,10 @@ class ShownPlaces:
         for server in [screen, *self._controls_on(screen)]:
             for kind in _SHOWN_EDGES:
                 for edge in self._edges.from_parent(kind, server):
+                    self._take(found, edge.child)
+        for interaction in self.interactions_on(screen):
+            for kind in _PAIR_EDGES:
+                for edge in self._edges.from_parent(kind, interaction):
                     self._take(found, edge.child)
         return found
 
@@ -147,15 +145,28 @@ class ShownPlaces:
 
     def _own_places(self, node: "Node") -> List[ShownPlace]:
         places: List[ShownPlace] = []
-        for kind in (SHOWN_ON, RUN_BY):
-            for edge in self._edges.from_parent(kind, node):
-                place = self._place_of(edge.child, node)
-                if place is not None:
-                    places.append(place)
+        for edge in self._edges.from_parent(SHOWN_ON, node):
+            place = self._place_of(edge.child, node)
+            if place is not None:
+                places.append(place)
+        for edge in self._edges.from_parent(PAIRED_ON, node):
+            place = self._place_of_interaction(edge.child, node)
+            if place is not None:
+                places.append(place)
         return places
 
+    def _place_of_interaction(self, interaction: "Node", through: "Node") -> Optional[ShownPlace]:
+        """The place an interaction carries out its pair: on its control's screen, or on the screen it belongs to."""
+        holder = self._edges.direct_parent(interaction)
+        if holder is None:
+            return None
+        if holder.type == "Screen":
+            return ShownPlace(holder, None, [interaction], through)
+        screen = self._screen_of(holder)
+        return ShownPlace(screen, holder, [interaction], through) if screen is not None else None
+
     def _place_of(self, shown_on: "Node", through: "Node") -> Optional[ShownPlace]:
-        """The place a ``shownOn`` or ``runBy`` edge leads to: a screen itself, or a control on its screen."""
+        """The place a ``shownOn`` edge leads to: a screen itself, or a control on its screen."""
         if shown_on.type == "Screen":
             return ShownPlace(shown_on, None, [], through)
         if shown_on.type not in _CONTROL_TYPES:
@@ -166,9 +177,10 @@ class ShownPlaces:
     def _screen_of(self, control: "Node") -> Optional["Node"]:
         return self._edges.nearest_of_type(control, "Screen")
 
-    def _interactions_of(self, control: "Node") -> List["Node"]:
-        held = self._graph.practices.part_of(control.practice).nodes("Interaction") if control.practice is not None else []
-        return [interaction for interaction in held if self._edges.direct_parent(interaction) is control]
+    def _interactions_of(self, holder: "Node") -> List["Node"]:
+        """The interactions holder, a screen or a control, carries out."""
+        held = self._graph.practices.part_of(holder.practice).nodes("Interaction") if holder.practice is not None else []
+        return [interaction for interaction in held if self._edges.direct_parent(interaction) is holder]
 
     def _controls_on(self, screen: "Node") -> List["Node"]:
         if screen.practice is None:
@@ -181,3 +193,11 @@ def _said(node: "Node", name: str) -> str:
     """What node says for name: the model object's attribute, else the fact a node read back from a save keeps."""
     value = getattr(node, name, None)
     return str(value or node.get_fact(name) or "")
+
+
+def _fact_dict(node: "Node", name: str) -> dict:
+    """A fact node keeps as a dict, read back as one whether it was kept as the dict or as its JSON words."""
+    kept = node.get_fact(name)
+    if isinstance(kept, str):
+        return json.loads(kept) if kept else {}
+    return dict(kept or {})

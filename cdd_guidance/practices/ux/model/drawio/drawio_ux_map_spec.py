@@ -4,7 +4,7 @@ draw. No example here starts the command line: drawio_ux_map_heavy_spec.py draws
 import sys
 from pathlib import Path
 
-from expects import equal, expect
+from expects import equal, expect, raise_error
 from mamba import before, context, description, it
 
 _REPO = Path(__file__).resolve().parents[5]
@@ -12,7 +12,8 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from cdd_guidance.practices.ux.model.drawio.nodes import DrawioRegion, DrawioUxMap
-from cdd_guidance.practices.ux.model.nodes import ContentType, Control, NavComponent, Region, Screen, StoryDemoControl, StoryStep
+from cdd_guidance.practices.ux.model.nodes import ContentType, Control, NavComponent, Region, Screen, StoryDemoControl
+from cdd_guidance.practices.ux.model.story_link import StepServedAlone
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made
 
@@ -99,8 +100,8 @@ _DRAWN_WITHOUT_TYPES = drawing(
     edge_style="html=1;dashed=1;",
 )
 
-# Book Details as the command line draws a mockup whose screen and controls serve stories, scenarios and steps: the
-# callout lists what the screen serves, one line for each kind, then what each control serves.
+# Book Details as the command line draws a mockup whose screen and controls serve stories and scenarios: the callout
+# lists what the screen serves, one line for each kind, then what each control serves.
 _DRAWN_WITH_SERVED = drawing(
     cell("2", "Book Details", "strokeWidth=2;", x=50, y=200)
     + cell("5", "&lt;b&gt;Add To Cart&lt;/b&gt;", _FRAMED + "uxArea=body;", parent="2")
@@ -108,9 +109,8 @@ _DRAWN_WITH_SERVED = drawing(
     + cell("7", "Quantity", _ROW + "uxControls=number;", parent="2")
     + cell("9", f"&lt;b&gt;Stories:&lt;/b&gt; {anchor(_STORY_LINK)} · {anchor(_VIEW_BOOK)}"
            f"&lt;br&gt;&lt;b&gt;Scenarios:&lt;/b&gt; {anchor(_SCENARIO_LINK)}"
-           f"&lt;br&gt;&lt;b&gt;Steps:&lt;/b&gt; {anchor(_STEP_LINK)}"
            "&lt;br&gt;&lt;b&gt;Domain terms:&lt;/b&gt; Book"
-           f"&lt;br&gt;&lt;b&gt;Add To Cart › Quantity serves steps:&lt;/b&gt; {anchor(_STEP_LINK)}"
+           f"&lt;br&gt;&lt;b&gt;Add To Cart › Quantity serves stories:&lt;/b&gt; {anchor(_VIEW_BOOK)}"
            f"&lt;br&gt;&lt;b&gt;Add To Cart › Add to cart serves stories:&lt;/b&gt; {anchor(_STORY_LINK)}"
            f"&lt;br&gt;&lt;b&gt;Add To Cart › Add to cart serves scenarios:&lt;/b&gt; {anchor(_SCENARIO_LINK)} · {anchor(_SECOND_BOOK)}",
            "text;html=1;strokeColor=none;fillColor=none;", x=50, y=420),
@@ -191,7 +191,7 @@ with description("a UX map drawn as a draw.io information architecture"):
                 equal([("Street", "text"), ("Country", "dropdown"), ("Pay", "button")])
             )
 
-    with context("of a mockup whose screen and controls serve stories, scenarios and steps, that is read back"):
+    with context("of a mockup whose screen and controls serve stories and scenarios, that is read back"):
         with before.each:
             self.parsed = DrawioUxMap.create().parse(_DRAWN_WITH_SERVED)
             self.details = self.parsed.find_screen("Book Details")
@@ -202,14 +202,16 @@ with description("a UX map drawn as a draw.io information architecture"):
         with it("should read back the scenarios the screen serves"):
             expect(self.details.scenario_keys).to(equal([_SCENARIO_LINK]))
 
-        with it("should read back the steps the screen serves"):
-            expect(self.details.step_keys).to(equal([_STEP_LINK]))
-
         with it("should read back the domain terms beside them"):
             expect(self.details.domain_terms).to(equal(["Book"]))
 
-        with it("should read back the step a control serves"):
-            expect(control_named(self.parsed, "Book Details", "Quantity").step_keys).to(equal([_STEP_LINK]))
+        with it("should read back the story another control serves"):
+            expect(control_named(self.parsed, "Book Details", "Quantity").story_keys).to(equal([_VIEW_BOOK]))
+
+        with it("should refuse a drawing that still lists a step a screen serves on its own"):
+            lone = _DRAWN_WITH_SERVED.replace("&lt;br&gt;&lt;b&gt;Domain terms:&lt;/b&gt; Book",
+                                              f"&lt;br&gt;&lt;b&gt;Steps:&lt;/b&gt; {anchor(_STEP_LINK)}&lt;br&gt;&lt;b&gt;Domain terms:&lt;/b&gt; Book", 1)
+            expect(lambda: DrawioUxMap.create().parse(lone)).to(raise_error(StepServedAlone))
 
         with it("should read back the story a control serves"):
             expect(control_named(self.parsed, "Book Details", "Add to cart").story_keys).to(equal([_STORY_LINK]))
@@ -304,7 +306,7 @@ with description("a region of a UX map drawn as draw.io"):
         with before.each:
             region = made(Region, "Payment", 0, area="body")
             region.append_control(made(Control, "Street", 0, control_type="text"))
-            region.append_control(made(StoryDemoControl, "Pay Button", 1, control_type="button", label="Pay", story_steps=[StoryStep("When", "the Customer pays")]))
+            region.append_control(made(StoryDemoControl, "Pay Button", 1, control_type="button", label="Pay"))
             self.record = DrawioUxMap.create().copy_of(map_holding(region)).screens[0].regions[0].cli_record()
 
         with it("should draw the Story Demo control as a row of the form, with its type"):
@@ -322,7 +324,7 @@ with description("a region of a UX map drawn as draw.io"):
 
 
 with description("a screen of a UX map drawn as draw.io"):
-    with context("that serves a linked story and a scenario, and holds a control that serves a step"):
+    with context("that serves a linked story and a scenario, and holds a control that serves a story"):
         with before.each:
             ux_map = UxMap.create()
             screen = Screen("Book Details", 0)
@@ -331,7 +333,7 @@ with description("a screen of a UX map drawn as draw.io"):
             screen.show_scenario(_SCENARIO_LINK)
             region = made(Region, "Add To Cart", 0, area="body")
             quantity = made(Control, "Quantity", 0, control_type="number")
-            quantity.show_step(_STEP_LINK)
+            quantity.show_story(_VIEW_BOOK)
             region.append_control(quantity)
             region.append_control(made(Control, "Add to cart", 1, control_type="button"))
             screen.append_region(region)
@@ -346,8 +348,8 @@ with description("a screen of a UX map drawn as draw.io"):
 
         with it("should draw what each control serves under the control's region and name, and nothing for a control that serves nothing"):
             expect(self.record["served"]).to(equal([{
-                "by": "Add To Cart › Quantity", "kind": "steps",
-                "items": [f'<a href="#shop/add-book-to-cart/add-one-book/step-1">Add Book To Cart › Add one book › the Customer adds 2 copies</a>'],
+                "by": "Add To Cart › Quantity", "kind": "stories",
+                "items": ['<a href="#shop/view-book">View Book</a>'],
             }]))
 
 
