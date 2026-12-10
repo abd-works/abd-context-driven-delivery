@@ -38328,3 +38328,14 @@
 2026-12-09T15:36:35Z MERGED {"permission": "allow"}
 2026-12-09T15:36:35Z EVENT '' tool='' path='' conversation_id='' payload_keys=[]
 2026-12-09T15:36:35Z NO_EVENT merged={}
+2026-12-10T19:28:59Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-10T19:28:59Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-10T19:28:59Z MERGED {"permission": "allow"}
+2026-12-10T19:28:59Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-10T19:28:59Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-10T19:28:59Z MERGED {"permission": "allow"}
+2026-12-10T19:28:59Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-10T19:28:59Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-10T19:28:59Z MERGED {"permission": "allow"}
+2026-12-10T19:28:59Z EVENT '' tool='' path='' conversation_id='' payload_keys=[]
+2026-12-10T19:28:59Z NO_EVENT merged={}

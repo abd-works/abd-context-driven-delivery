@@ -21812,3 +21812,1289 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\story_canvas_graph.py", line 150, in _stories_linked_at
     raise ScopeLinkReachesNothing(
 cdd_guidance.practices.ux.model.claude_design.story_canvas_graph.ScopeLinkReachesNothing: The UX map's scope links #increments/decoupled-and-synchronized-uis, which names no epic and no increment of the story map; link the increment or each epic the canvas draws by its path: [Epic](#epic-path) or [Increment](#increments/increment-name).
+2026-12-10T18:32:50Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 83, in carry_out
+    built = self._graph.build.carry_out(order, from_held=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 553, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 561, in _build
+    self._finish(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 571, in _finish
+    task.checked.write(self.graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 632, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 685, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 699, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 487, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 525, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 409, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 83, in carry_out
+    built = self._graph.build.carry_out(order, from_held=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 553, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 561, in _build
+    self._finish(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 571, in _finish
+    task.checked.write(self.graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+
+2026-12-10T18:55:42Z session.check_changed_artifact OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 636, in _carry_out_joined
+    check.write(self._graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+2026-12-10T18:55:42Z validate.validate RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 636, in _carry_out_joined
+    check.write(self._graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1217, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1221, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1239, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 566, in _walk
+    self._walk_expression(statement.value)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 606, in _walk_expression
+    self._walk_member_call(expression)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 630, in _walk_member_call
+    self._add_evaluated(call)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 546, in _add_evaluated
+    value = self._evaluated(node)
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in _evaluated
+    value = self._ran(lambda: eval(code, environment, environment), node)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+2026-12-10T19:00:18Z session.check_changed_artifact OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 636, in _carry_out_joined
+    check.write(self._graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+2026-12-10T19:00:18Z session.check_changed_artifact OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 636, in _carry_out_joined
+    check.write(self._graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+2026-12-10T19:00:18Z session.check_changed_artifact OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 636, in _carry_out_joined
+    check.write(self._graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+2026-12-10T19:00:18Z session.check_changed_artifact OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 636, in _carry_out_joined
+    check.write(self._graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+2026-12-10T19:00:18Z session.check_changed_artifact OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 636, in _carry_out_joined
+    check.write(self._graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+2026-12-10T19:00:18Z session.check_changed_artifact OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 636, in _carry_out_joined
+    check.write(self._graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+2026-12-10T19:05:22Z session.check_changed_artifact OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 636, in _carry_out_joined
+    check.write(self._graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+2026-12-10T19:15:53Z session.check_changed_artifact FileNotFoundError: [WinError 3] The system cannot find the path specified: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\.context\\checked-graphs\\stories-scenarios-20261210T190809'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 93, in check_now
+    fidelity.actions.validate(paths=[self._path], edited_only=True, call=self._call)
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\action_catalogue.py", line 152, in __call__
+    return self.action._run_on(self.fidelity, call, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\action_catalogue.py", line 125, in _run_on
+    return self._catalogue._registered_runner.run(self, fidelity, arguments, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance_actions\guidance_actions.py", line 946, in run
+    return getattr(made, action.name)(guidance=None, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 85, in validate
+    return self._saved(report)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 104, in _saved
+    self._graph.save(self._report_of.for_saving())
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 98, in save
+    self._reports.save(text)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\report_files.py", line 48, in save
+    self._drop_older_checked_graphs(report)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\report_files.py", line 65, in _drop_older_checked_graphs
+    shutil.rmtree(folder, onexc=self._writable_then_retried)
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 781, in rmtree
+    return _rmtree_unsafe(path, onexc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 623, in _rmtree_unsafe
+    for dirpath, dirnames, filenames in results:
+                                        ^^^^^^^
+  File "<frozen os>", line 369, in walk
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 621, in onerror
+    onexc(os.scandir, err.filename, err)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\report_files.py", line 71, in _writable_then_retried
+    raise error
+  File "<frozen os>", line 366, in walk
+FileNotFoundError: [WinError 3] The system cannot find the path specified: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\.context\\checked-graphs\\stories-scenarios-20261210T190809'

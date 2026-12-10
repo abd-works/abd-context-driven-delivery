@@ -1,0 +1,86 @@
+{
+  "chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+  "taken_off": "2026-12-10T18:29:12.088970+00:00",
+  "prompts": [
+    {
+      "id": "a024c20c511e",
+      "text": "Render a Python member rename or removal into __init__'s assignment, and a code class removal away",
+      "steps": [
+        {
+          "text": "A property renamed or taken off in code renames or drops its constructor parameter and its assignment (CodeClass.member_renamed/member_taken_off, CodeBody.with_field_assigned via CodeLanguage.assignment), Python and TypeScript; code_class_edits_spec examples red before (0dd81ae96)",
+          "state": "done"
+        },
+        {
+          "text": "Code takes a removed class's declaration out through the node's kind (PersistentNode.removed_from_code: file read again, node found by path, taken off the graph, its span_lines taken out with parting blank lines, NodeLines.taken_out_apart); RemovalWritten writes drawings only. Server probe: ooad-class.remove by card and by code, py and ts, equals a fresh read (fa7d7ee8a)",
+          "state": "done"
+        },
+        {
+          "text": "Unit examples added and run (code_class_edits_spec, class_removal_places_spec); unit specs 2374-2993 passing per commit. Code story rows not written: write_node_edit_to_code_story.test.py has another chat's uncommitted changes and story tests are not run on cards; left to the lead",
+          "state": "done"
+        },
+        {
+          "text": "Dash's OrderLine rename: code_references_in also follows isA to the class a building block is, and a property's hasType edge records its line (named_on), so the code's type and call references are renamed; CE and DDD graphs equal a fresh read named by code and by the domain model; block_code_references_spec red before. Constructor parameter types still not renamed (no edge holds their line) (f7cb2b416)",
+          "state": "done"
+        },
+        {
+          "text": "After members are read again from code, a card-only member is joined to the code's member in its place (_other_members_joined), the card's \"+ ChangeLog(...)\" to the rendered constructor; server probe of all member edits with a card, py and ts, equals a fresh read; card_member_edits_spec red before (c0246eb60)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "7d52fe62717c",
+      "text": "Pair a drawing's old and new ids by the node's path, not by position",
+      "steps": [
+        {
+          "text": "Harness: a render reports each cell it draws with the path(s) of the node(s) it draws (DrawnPaths gathering, as UnjoinedNodes gathers), keyed (paths, role); DrawnIds.paired pairs before/after renders by key with the renamed path's prefix replaced, SequenceMatcher deleted; raise when a before id is neither paired nor gone, or a cell is drawn with no path; rekey drawio through the drawio reader on cell elements only",
+          "state": "done"
+        },
+        {
+          "text": "Rename keeps what each drawing drew before the graph takes it (DrawnBefore with keyed ids, as removals do) and pairs that with the render after",
+          "state": "done"
+        },
+        {
+          "text": "Clean Engineering drawio and whiteboard, and DDD's drawio and whiteboard (which use CE's writer), report each cell's node path; drawn classes carry their node path from GraphClassModel",
+          "state": "done"
+        },
+        {
+          "text": "UX drawio and whiteboard report each cell's path; Stories drawio and whiteboard (Bolt's area, asked the lead) report theirs",
+          "state": "done"
+        },
+        {
+          "text": "drawn_ids_spec examples: a rename that changes the cell count, a reordered render, an attribute equal to a key; run graph and adapter unit specs, commit --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "6f29b64680da",
+      "text": "Keep the board fixture folder short enough for Windows paths",
+      "steps": [
+        {
+          "text": "Shorten the default in fixture-repo.ts: C:\\cbs on Windows (done, 2b1476642). C:\\cdd-board-surface-fixture is still 260, one past 259, so the name had to go",
+          "state": "done"
+        },
+        {
+          "text": "Ran fold-map-nodes and build-expand-rearrange story UI specs without BOARD_FIXTURE_ROOT: fold passes; build-expand: all but 'Reorder sub-epics, then epics' pass (that one fails on the file's epic order, a graph edit, not the path)",
+          "state": "done"
+        },
+        {
+          "text": "Side effect found: show-tickets-on-board header step expects 'cdd-board-surface-fixture' but the board shows the folder's name (cbs); the step needs to read the name from the fixture (Bolt's story file), lead to assign",
+          "state": "done"
+        },
+        {
+          "text": "Commit --only done",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Scout"
+    }
+  ]
+}
