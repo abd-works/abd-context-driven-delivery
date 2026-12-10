@@ -697,7 +697,7 @@ class BoundedContext(SectionNode, Module):
 
         added = Aggregate(name, 1)
         added.description = description.strip()
-        return self.put_under(AggregateSection(added).lines(), f"{self.graph_path}/{Name(name).kebab}")
+        return self.put_under(AggregateSection(added).lines())
 
     @property
     def label(self) -> str:

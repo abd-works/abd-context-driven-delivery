@@ -462,20 +462,20 @@ class PersistentNode(ModelNode):
             MovedInGraph(node.practice.reading.in_graph, node.source.file).fact_given(node, self.description_fact, " ".join(description.split()))
         return self
 
-    def put_under(self, lines: list[str], path: str) -> Node:
+    def put_under(self, lines: list[str]) -> Node:
         """Put lines, the own lines of a new node as its format renders them, after this node's heading, the lines under
         it and every node headed under it (*HeadingNodeLines* ``put_after_with_under``), and have the knowledge graph
-        take the node at path under this one as the file now reads (``_taken_in``); answer the graph's new node. A
+        take the node the file now begins there under this one (``_taken_in``); answer the graph's new node. A
         practice's node class declares the tool, such as a bounded context's new aggregate, and renders its lines."""
         node = self._graph_node
         heading = self._own_heading_lines("add")
-        return self._taken_in(lambda: heading.put_after_with_under(lines), path, node.path)
+        return self._taken_in(lambda: heading.put_after_with_under(lines), node)
 
-    def put_after(self, lines: list[str], path: str) -> Node:
+    def put_after(self, lines: list[str]) -> Node:
         """Put lines, the own lines of a new node as its format renders them, after this node's lines and every node
-        headed under it, beside it (*HeadingNodeLines* ``put_after``), and have the knowledge graph take the node at
-        path under this node's parent as the file now reads (``_taken_in``); answer the graph's new node. A parent that
-        is the practice's root is the root; a parent read from another file, such as a folder, is refused
+        headed under it, beside it (*HeadingNodeLines* ``put_after``), and have the knowledge graph take the node the
+        file now begins there under this node's parent (``_taken_in``); answer the graph's new node. A parent that is
+        the practice's root is the root; a parent read from another file, such as a folder, is refused
         (*OwnLinesNotWritten*), before any line is written."""
         node = self._graph_node
         heading = self._own_heading_lines("add")
@@ -483,28 +483,16 @@ class PersistentNode(ModelNode):
         parent = in_graph.edge_index.direct_parent(node)
         if parent is not in_graph.root and (parent is None or parent.source is None or parent.source.file != self.change_file):
             raise OwnLinesNotWritten(self, "add")
-        return self._taken_in(lambda: heading.put_after(lines), path, None if parent is in_graph.root else parent.path)
+        return self._taken_in(lambda: heading.put_after(lines), parent)
 
-    def put_in(self, at: int, lines: list[str], path: str) -> Node:
-        """Put lines, the own lines of a new node that this node holds within its own lines, such as a member on a
-        class's card, at at, counted from this node's heading (*HeadingNodeLines* ``put_in``), and have the knowledge
-        graph take the node at path under this one as the file now reads (``_taken_in``); answer the graph's new node. A
-        practice's node class declares the tool, such as a class's new property, and its format's node class says
-        where the lines go."""
-        node = self._graph_node
-        heading = self._own_heading_lines("add")
-        return self._taken_in(lambda: heading.put_in(at, lines), path, node.path)
-
-    def _taken_in(self, put: Callable[[], None], path: str, parent: str | None) -> Node:
-        """Put the new node's lines in (put), and have the knowledge graph take the node at path under the node at path
-        parent, the root when none (*MovedInGraph* ``added``); the graph's new node. A file whose read gives no node at
-        path refuses it (*OwnLinesNotWritten*)."""
-        node = self._graph_node
-        in_graph = node.practice.reading.in_graph
-        put()
-        if not MovedInGraph(in_graph, self.change_file).added(path, parent):
+    def _taken_in(self, put: Callable[[], int], parent: Node) -> Node:
+        """Put the new node's lines in (put, which answers the line the node begins on), and have the knowledge graph
+        take the part the file now begins there under parent (*MovedInGraph* ``added_at``); the graph's new node. A file
+        whose read begins no part there refuses it (*OwnLinesNotWritten*)."""
+        taken = MovedInGraph(self._graph_node.practice.reading.in_graph, self.change_file).added_at(put(), parent)
+        if taken is None:
             raise OwnLinesNotWritten(self, "add")
-        return next(each for each in in_graph.nodes_at_path(path) if each.source is not None and each.source.file == self.change_file)
+        return taken
 
     # The fact a read of its file keeps the paragraphs under its heading in; none when the read keeps none.
     description_fact = ""

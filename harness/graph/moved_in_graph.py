@@ -40,6 +40,10 @@ class PartsAsRead(Protocol):
         """The part the file writes at path on the knowledge graph, under the node at path parent when the path alone
         does not say which, as a class's property is at its own name; none when it writes none there."""
 
+    def part_at_line(self, line: int) -> Any | None:
+        """The part the file writes whose own lines begin at line, such as a class's card at its heading or a member at
+        the line that declares it; none when no part begins there."""
+
     def recorded(self, part: Any, parent: Node) -> None:
         """Record part, a part of the file as it now reads, under parent, a node of the graph, as a read records it."""
 
@@ -104,12 +108,32 @@ class MovedInGraph:
             self._count_children_of(parent)
         self._tree_placed_again()
 
-    def read_again(self, path: str, parent: str | None) -> bool:
-        """Make an edit of the node at path's own lines that changes what kind of node a read makes of them, such as a
-        class card marked a value object where it was an entity: the node and every node under it dropped as a removal
-        drops them (``removed``), and taken again under the node at path parent as an addition takes them, from the file
-        as it now reads (``added``); whether the graph took both."""
-        return self.removed(path) and self.added(path, parent)
+    def read_again(self, node: Node, parent: Node) -> bool:
+        """Make an edit of node's own lines, read from this file, that changes what kind of node a read makes of them,
+        such as a class card marked a value object where it was an entity: node and every node under it dropped as a
+        removal drops them (``node_removed``), and the part the file now begins at node's first line taken under parent
+        as an addition takes it (``added_at``); whether the graph took it."""
+        line = node.source.start_line
+        self.node_removed(node)
+        return self.added_at(line, parent) is not None
+
+    def added_at(self, line: int, parent: Node) -> Node | None:
+        """Make the addition of the node whose own lines were put in at line, under parent, as its lines were put in
+        (*NodeLines*), which moved every line the graph names in the file after them down: the part the file as it now
+        reads begins at line (*PartsAsRead* ``part_at_line``, from the practice's reading), recorded under parent as a
+        read records it, then placed as ``added`` places a node; the graph's new node, none when the practice reads no
+        additions or the file begins no new part at line."""
+        parts = self._nodes.root.practice.reading.parts_as_read(self._file)
+        made = parts.part_at_line(line) if parts is not None else None
+        if made is None:
+            return None
+        held = {id(node) for node in self._nodes.nodes() if node.source is not None and node.source.file == self._file}
+        with schema_sync_paused():
+            parts.recorded(made, parent)
+        node = next((node for node in self._nodes.nodes() if id(node) not in held and node.source is not None and node.source.file == self._file and node.source.start_line == line), None)
+        if node is not None:
+            self._placed(node, parent)
+        return node
 
     def added(self, path: str, parent: str | None) -> bool:
         """Make the addition of the node at path under the node at path parent (``_parent_node``), the practice's root
@@ -133,12 +157,18 @@ class MovedInGraph:
         node = self._read_here(path)
         if node is None:
             return False
-        self._place_among_held(node)
-        self._place_among_siblings(node, parent_node)
-        self._holders_end_on(node, parent_node)
-        self._count_children_of(parent_node)
-        self._tree_placed_again()
+        self._placed(node, parent_node)
         return True
+
+    def _placed(self, node: Node, parent: Node) -> None:
+        """Place node, just recorded under parent: among the nodes the file holds where its lines are, among its
+        siblings, with each node holding it ending on its lines, its parent's count of children counted again and the
+        file's heading sections read again."""
+        self._place_among_held(node)
+        self._place_among_siblings(node, parent)
+        self._holders_end_on(node, parent)
+        self._count_children_of(parent)
+        self._tree_placed_again()
 
     def _parent_node(self, parts: PartsAsRead, made: Any, parent: str | None) -> Node | None:
         """The node made goes under: the node at path parent read from this file, else written in it besides the file

@@ -101,10 +101,13 @@ with description("the lines a node headed in a markdown file is written on"):
 
     with context("of a class with a new card put after it"):
         with before.each:
-            HeadingNodeLines(self.nodes["ChangeLog"], self.graph.file_texts).put_after(["## ChangeJournal", "", "Where each change waits.", ""])
+            self.begun = HeadingNodeLines(self.nodes["ChangeLog"], self.graph.file_texts).put_after(["## ChangeJournal", "", "Where each change waits.", ""])
 
         with it("should put the card after its lines and the blank line ending them, a blank line before the next heading"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_MODEL.replace("## FileTexts", "## ChangeJournal\n\nWhere each change waits.\n\n## FileTexts")))
+
+        with it("should answer the line the new card's heading is on"):
+            expect(self.path.read_text(encoding="utf-8").splitlines()[self.begun - 1]).to(equal("## ChangeJournal"))
 
         with it("should name every node it held before at the lines a read of the file names it at"):
             read = [named for named in _lines_named(_read(self.root)) if named[1] != "ChangeJournal"]
@@ -112,17 +115,23 @@ with description("the lines a node headed in a markdown file is written on"):
 
     with context("of the class that ends the file, with a new card put after it"):
         with before.each:
-            HeadingNodeLines(self.nodes["FileTexts"], self.graph.file_texts).put_after(["## ChangeJournal"])
+            self.begun = HeadingNodeLines(self.nodes["FileTexts"], self.graph.file_texts).put_after(["## ChangeJournal"])
 
         with it("should end the file with the card, after a blank line"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_MODEL + "\n## ChangeJournal\n"))
 
+        with it("should answer the line the new card's heading is on"):
+            expect(self.path.read_text(encoding="utf-8").splitlines()[self.begun - 1]).to(equal("## ChangeJournal"))
+
     with context("of the class that ends the file, with a node's lines put in under it"):
         with before.each:
-            HeadingNodeLines(self.nodes["FileTexts"], self.graph.file_texts).put_after_with_under(["### Cache", ""])
+            self.begun = HeadingNodeLines(self.nodes["FileTexts"], self.graph.file_texts).put_after_with_under(["### Cache", ""])
 
         with it("should end the file with the lines, after a blank line"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_MODEL + "\n### Cache\n"))
+
+        with it("should answer the line the new node's heading is on"):
+            expect(self.path.read_text(encoding="utf-8").splitlines()[self.begun - 1]).to(equal("### Cache"))
 
         with it("should have the class end on the lines put in under it"):
             expect(self.nodes["FileTexts"].source.end_line).to(equal(len((_MODEL + "\n### Cache\n").splitlines())))

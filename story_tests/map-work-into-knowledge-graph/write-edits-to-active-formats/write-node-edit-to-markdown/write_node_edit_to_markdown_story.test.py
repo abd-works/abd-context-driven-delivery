@@ -644,7 +644,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent adds the class ChangeJournal just after it through the class ChangeLog's node tool"):
             # Agent -> ooad-class.new_class_after -> PersistentNode.persist(change) -> PersistentNode.put_after -> HeadingNodeLines.put_after
-            #   -> MovedInGraph.added -> PracticeReading.parts_as_read -> ChangeLog.passed("markdown")
+            #   -> MovedInGraph.added_at -> PracticeReading.parts_as_read.part_at_line -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.new_class_after", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal", description="Where each change waits.")
         with then("harness/graph/.context/change-log-persistence-model.md holds the card of ChangeJournal, its description under it, between the cards of ChangeLog and NodeChange, every other line as it was"):
             expect(self.project.written).to(equal(CLASS_MODEL_TEXT.replace("## NodeChange", "## ChangeJournal\n\nWhere each change waits.\n\n## NodeChange")))
@@ -661,7 +661,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent adds the class FailedWrite just after it, the last card of the file through the class NodeChange's node tool"):
             # Agent -> ooad-class.new_class_after -> PersistentNode.persist(change) -> PersistentNode.put_after -> HeadingNodeLines.put_after
-            #   -> MovedInGraph.added -> PracticeReading.parts_as_read -> ChangeLog.passed("markdown")
+            #   -> MovedInGraph.added_at -> PracticeReading.parts_as_read.part_at_line -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.new_class_after", file=CLASS_MODEL, read_path="node-change", name="FailedWrite")
         with then("harness/graph/.context/change-log-persistence-model.md holds the card of FailedWrite at the end of the file, every other line as it was"):
             expect(self.project.written).to(equal(CLASS_MODEL_TEXT + "\n## FailedWrite\n"))
@@ -678,7 +678,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent adds the aggregate Payment after its aggregates through the bounded context Ordering's node tool"):
             # Agent -> bounded-context.new_aggregate -> PersistentNode.persist(change) -> PersistentNode.put_under -> HeadingNodeLines.put_after_with_under
-            #   -> MovedInGraph.added -> PracticeReading.parts_as_read -> ChangeLog.passed("markdown")
+            #   -> MovedInGraph.added_at -> PracticeReading.parts_as_read.part_at_line -> ChangeLog.passed("markdown")
             self.project.call_from_chat("bounded-context.new_aggregate", file=DOMAIN_MODEL, read_path="ordering", name="Payment", description="Taking the money for an order.")
         with then(".context/domain-model.md holds the heading of Payment, its description under it, after Order and before Catalog, every other line as it was"):
             expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("## Catalog | custom", "### Payment\n\nTaking the money for an order.\n\n## Catalog | custom")))
@@ -695,7 +695,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent adds the aggregate Shelf after its aggregates, at the end of the file through the bounded context Catalog's node tool"):
             # Agent -> bounded-context.new_aggregate -> PersistentNode.persist(change) -> PersistentNode.put_under -> HeadingNodeLines.put_after_with_under
-            #   -> MovedInGraph.added -> PracticeReading.parts_as_read -> ChangeLog.passed("markdown")
+            #   -> MovedInGraph.added_at -> PracticeReading.parts_as_read.part_at_line -> ChangeLog.passed("markdown")
             self.project.call_from_chat("bounded-context.new_aggregate", file=DOMAIN_MODEL, read_path="catalog", name="Shelf")
         with then(".context/domain-model.md holds the heading of Shelf at the end of the file, Catalog holding it, every other line as it was"):
             expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT + "\n### Shelf\n"))
@@ -712,7 +712,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent adds the value object Discount just after it, its stereotypes Value Object through the root Order's node tool"):
             # Agent -> domain-class.new_class_after -> CardSection.lines -> PersistentNode.put_after -> HeadingNodeLines.put_after
-            #   -> MovedInGraph.added -> DddReading.parts_as_read -> ChangeLog.passed("markdown")
+            #   -> MovedInGraph.added_at -> DddReading.parts_as_read.part_at_line -> ChangeLog.passed("markdown")
             self.project.call_from_chat("domain-class.new_class_after", file=DOMAIN_MODEL, read_path="ordering/order/order", name="Discount", stereotypes=["Value Object"], description="A price cut on one line.")
         with then('.context/domain-model.md holds the card of Discount, its description under it, between the cards of Order and OrderRepository, every other line as it was'):
             expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("#### OrderRepository <<Repository>>", "#### Discount <<Value Object>>\n\nA price cut on one line.\n\n------\n\n#### OrderRepository <<Repository>>")))
@@ -729,7 +729,7 @@ with story("Write Node Edit To Markdown"):
             pass
         with when("the Agent adds the entity Shipment just after it, its stereotypes Entity through the repository OrderRepository's node tool"):
             # Agent -> domain-class.new_class_after -> CardSection.lines -> PersistentNode.put_after -> HeadingNodeLines.put_after
-            #   -> MovedInGraph.added -> DddReading.parts_as_read -> ChangeLog.passed("markdown")
+            #   -> MovedInGraph.added_at -> DddReading.parts_as_read.part_at_line -> ChangeLog.passed("markdown")
             self.project.call_from_chat("domain-class.new_class_after", file=DOMAIN_MODEL, read_path="ordering/order/order-repository", name="Shipment", stereotypes=["Entity"])
         with then('.context/domain-model.md holds the card of Shipment between the cards of OrderRepository and OrderLine, every other line as it was'):
             expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace(CARD_ORDER_LINE, "#### Shipment <<Entity>>\n\n------\n\n" + CARD_ORDER_LINE)))
@@ -796,8 +796,8 @@ with story("Write Node Edit To Markdown"):
         with and_("harness/graph/.context/change-log-persistence-model.md holds the card of the class ChangeLog"):
             pass
         with when("the Agent adds the property first_position: int to the class ChangeLog through its node tool"):
-            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> MarkdownOoadClass.member_put -> ClassCard.member_put
-            #   -> PersistentNode.put_in -> HeadingNodeLines.put_in -> MovedInGraph.added -> ClassModelAsRead -> ChangeLog.passed("markdown")
+            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
+            #   -> OoadClass.span_edited -> NodeLines.rendered_over -> OoadClass.read_again_from_span -> MovedInGraph.read_again -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.new_member", file=CLASS_MODEL, read_path="change-log", declaration="first_position: int")
         with then("the card of the class ChangeLog holds + first_position: int just after + last_position: int, before ----, every other line as it was"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace("+ last_position: int\n", "+ last_position: int\n+ first_position: int\n")))
@@ -813,8 +813,8 @@ with story("Write Node Edit To Markdown"):
         with and_("harness/graph/.context/change-log-persistence-model.md holds the card of the class ChangeLog"):
             pass
         with when("the Agent adds the operation after(position: int): list[NodeChange] to the class ChangeLog through its node tool"):
-            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> MarkdownOoadClass.member_put -> ClassCard.member_put
-            #   -> PersistentNode.put_in -> HeadingNodeLines.put_in -> MovedInGraph.added -> ClassModelAsRead -> ChangeLog.passed("markdown")
+            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
+            #   -> OoadClass.span_edited -> NodeLines.rendered_over -> OoadClass.read_again_from_span -> MovedInGraph.read_again -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.new_member", file=CLASS_MODEL, read_path="change-log", declaration="after(position: int): list[NodeChange]")
         with then("the card of the class ChangeLog holds + after(position: int): list[NodeChange] just after + append(change: NodeChange): NodeChange, every other line as it was"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace("+ append(change: NodeChange): NodeChange\n", "+ append(change: NodeChange): NodeChange\n+ after(position: int): list[NodeChange]\n")))
@@ -830,8 +830,8 @@ with story("Write Node Edit To Markdown"):
         with and_("harness/graph/.context/change-log-persistence-model.md holds the card of the class NodeChange"):
             pass
         with when("the Agent adds the property position: int to the class NodeChange through its node tool"):
-            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> MarkdownOoadClass.member_put -> ClassCard.member_put
-            #   -> PersistentNode.put_in -> HeadingNodeLines.put_in -> MovedInGraph.added -> ClassModelAsRead -> ChangeLog.passed("markdown")
+            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
+            #   -> OoadClass.span_edited -> NodeLines.rendered_over -> OoadClass.read_again_from_span -> MovedInGraph.read_again -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.new_member", file=CLASS_MODEL, read_path="node-change", declaration="position: int")
         with then("the card of the class NodeChange holds ------ and + position: int under its description, at the end of the file, every other line as it was"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT + "\n------\n+ position: int\n"))
@@ -847,8 +847,8 @@ with story("Write Node Edit To Markdown"):
         with and_("harness/graph/.context/change-log-persistence-model.md holds the card of the class NodeChange"):
             pass
         with when("the Agent adds the operation replay_on(graph: Graph): None to the class NodeChange through its node tool"):
-            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> MarkdownOoadClass.member_put -> ClassCard.member_put
-            #   -> PersistentNode.put_in -> HeadingNodeLines.put_in -> MovedInGraph.added -> ClassModelAsRead -> ChangeLog.passed("markdown")
+            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
+            #   -> OoadClass.span_edited -> NodeLines.rendered_over -> OoadClass.read_again_from_span -> MovedInGraph.read_again -> ChangeLog.passed("markdown")
             self.project.call_from_chat("ooad-class.new_member", file=CLASS_MODEL, read_path="node-change", declaration="replay_on(graph: Graph): None")
         with then("the card of the class NodeChange holds ------, ---- and + replay_on(graph: Graph): None under its description, at the end of the file, every other line as it was"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT + "\n------\n----\n+ replay_on(graph: Graph): None\n"))

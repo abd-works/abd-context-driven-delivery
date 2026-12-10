@@ -13,7 +13,6 @@ import os
 from pathlib import Path
 
 from harness.agent_tools.progress import report_progress
-from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.graph import Node
 from harness.guidance.guidance import PracticeGuidance
@@ -445,15 +444,16 @@ class ClassModelAsRead:
         self._nodes = ClassNodes(reading)
         self._described = DescribedClasses(reading, self._nodes)
 
-    def part_at(self, path: str, parent: str | None = None) -> OoadClass | Operation | Property | None:
-        """The member, named by the path's end, of the class at path parent, whose name's kebab case ends that path;
-        else the class whose card the document writes at path: its name's kebab case ends the path, as a read places
-        it."""
-        last = path.rsplit("/", 1)[-1]
-        owner = next((oclass for oclass in self._classes if parent is not None and Name(oclass.name).kebab == parent.rsplit("/", 1)[-1]), None)
-        members = [*owner.public_properties, *owner.operations] if owner is not None else []
-        member = next((each for each in members if Name(each.name).kebab == last), None)
-        return member or next((oclass for oclass in self._classes if Name(oclass.name).kebab == last), None)
+    def part_at_line(self, line: int) -> OoadClass | Operation | Property | None:
+        """The class whose card the document begins at line, its heading; else the member a card declares on line, as
+        a read places each (*CardLines*)."""
+        for oclass in self._classes:
+            if oclass.line == line:
+                return oclass
+            member = next((each for each in [*oclass.public_properties, *oclass.operations] if each.line == line), None)
+            if member is not None:
+                return member
+        return None
 
     def recorded(self, part: OoadClass | Operation | Property, parent: Node) -> None:
         """Record part under parent: a class under its folder or the practice's root, as a read records a class no code

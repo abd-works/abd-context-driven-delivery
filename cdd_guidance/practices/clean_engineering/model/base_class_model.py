@@ -8,9 +8,9 @@ from typing import Any, Iterable, List, Optional
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
-from harness.annotations.name import Name
 from harness.graph.model_node import ModelChildren
 from harness.graph.moved_in_graph import MovedInGraph
+from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from harness.graph.node_names import NodeNames
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph
@@ -149,11 +149,8 @@ class OoadClass(OoadNode):
         """Add a class called name, with description as its intent, just after this class's card in its markdown file,
         under the same parent, its card at the level of this one's as the markdown format writes a card
         (``MarkdownOoadClass.card_beside``), and answer it (``PersistentNode.put_after``)."""
-        node = self._graph_node
-        markdown = type(self).kind_written_by(node.practice.formats.adapter_class("markdown"))
-        card = markdown(name, 1, intent=description.strip()).card_beside(self._own_heading_lines("add").text[0])
-        parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
-        return self.put_after(card, "/".join(each for each in (parent.path if parent is not None else "", Name(name).kebab) if each))
+        markdown = type(self).kind_written_by(self._graph_node.practice.formats.adapter_class("markdown"))
+        return self.put_after(markdown(name, 1, intent=description.strip()).card_beside(self._own_heading_lines("add").text[0]))
 
     @mcp
     @agent_tool
@@ -161,28 +158,20 @@ class OoadClass(OoadNode):
     def new_member(self, declaration: str) -> OoadClass:
         """Add a property or an operation declaration writes, such as `position: int` or `append(change: NodeChange):
         NodeChange`, to this class's card in its markdown file: the card rendered again with the member by the
-        markdown format's adapter over its own lines (``PersistentNode._span_rendered``), every other line as it was,
-        and the knowledge graph taking the member as the file now reads (``PersistentNode._taken_in``); answer the
-        class. The code that declares the class declares the member too, its declaration rendered again by its
-        language's adapter (``rendered_edits``). A class its tools named by a file of another format refuses it
-        (*OwnLinesNotWritten*)."""
-        node = self._graph_node
-        member = self._written_by("markdown").member_of(declaration)
-        # A property hangs under its class as one of a group, which adds nothing to its path; an operation is the class's own.
-        kebab = Name(member.name).kebab
-        self._taken_in(lambda: self._member_rendered(declaration), kebab if isinstance(member, Property) else f"{node.path}/{kebab}", node.path)
-        return self
+        markdown format's adapter over its own lines, every other line as it was, and the knowledge graph taking the
+        member as the card now reads (``PersistentNode.rendered``, ``span_taken``); answer the class. The code that
+        declares the class declares the member too, its declaration rendered again by its language's adapter
+        (``rendered_edits``). A class its tools named by a file of another format, or a declaration that writes no
+        member, is refused before any line is written (*OwnLinesNotWritten*, *NoMemberWritten*)."""
+        if self.lines_format != "markdown":
+            raise OwnLinesNotWritten(self, "add")
+        self._written_by("markdown").member_of(declaration)
+        return self.rendered("new_member", declaration=declaration)
 
     def member_of(self, declaration: str) -> "Property | Operation":
         """The member declaration writes, as this class's format writes a member; a format's class says how, and a
         class no format's class writes refuses the addition (*OwnLinesNotWritten*)."""
         raise OwnLinesNotWritten(self, "add")
-
-    def _member_rendered(self, declaration: str) -> None:
-        """This class's card in its markdown file rendered again with the member declaration writes; refused when the
-        file its tools named it by is no markdown, or holds no card of it to render (*OwnLinesNotWritten*)."""
-        if self.lines_format != "markdown" or not self._span_rendered("markdown", self._own_place, "new_member", {"declaration": declaration}):
-            raise OwnLinesNotWritten(self, "add")
 
     @mcp
     @agent_tool
@@ -278,17 +267,33 @@ class OoadClass(OoadNode):
                 each.name = arguments["name"]
 
     def span_taken(self, moved: Any, operation: str, arguments: dict) -> None:
-        """Have the knowledge graph take operation's edit: a member taken off or renamed on a class read from the card
-        just rendered is read again with the class from the card (``MovedInGraph.read_again``), as a read of the file
-        holds it; on a class code declares, the member node is taken off or renamed in the graph itself, as the code
-        format then writes it (``_member_taken``). Any other edit gives its node the fact a read of the span gives it."""
+        """Have the knowledge graph take operation's edit: a member added, taken off or renamed on a class read from the
+        card just rendered is read again with the class from the card (``MovedInGraph.read_again``), as a read of the
+        file holds it; on a class code declares, the member node is taken off or renamed in the graph itself, as the code
+        format then writes it (``_member_taken``), and a member added on its card is taken from the card
+        (``_member_added``). Any other edit gives its node the fact a read of the span gives it."""
         node = self._graph_node
-        if operation not in ("remove_member", "rename_member"):
+        if operation not in ("remove_member", "rename_member", "new_member"):
             super().span_taken(moved, operation, arguments)
         elif node.source.file == self.change_file and self.lines_format == "markdown":
             self.read_again_from_span(moved)
+        elif operation == "new_member":
+            self._member_added(arguments["declaration"])
         else:
             self._member_taken(operation, arguments)
+
+    def _member_added(self, declaration: str) -> None:
+        """Have the graph take the member declaration writes, just put on this class's card, under the class code
+        declares: the part the card now begins at the member's line (*CardLines* ``member_line``, *MovedInGraph*
+        ``added_at``). The class code declares a block of another practice as, named by that practice's card, takes no
+        member that card declares, since its code takes none either."""
+        if self.lines_format != "markdown":
+            return
+        node = self._graph_node
+        name = self._written_by("markdown").member_of(declaration).name
+        line = CardLines("\n".join(self.persisted_on.file_texts.of(self._source_root / self.change_file))).member_line(self.name, name)
+        if line is None or MovedInGraph(node.practice.reading.in_graph, self.change_file).added_at(line, node) is None:
+            raise OwnLinesNotWritten(self, "add")
 
     def _member_taken(self, operation: str, arguments: dict) -> None:
         """Take the member the edit named off the graph's class, with its parameters, or call it by its new name
@@ -306,11 +311,12 @@ class OoadClass(OoadNode):
             NodeNames(in_graph).call(member, arguments["name"])
 
     def read_again_from_span(self, moved: Any) -> None:
-        """Have the knowledge graph read this class again from the span just rendered, under its parent, as a read of
-        the file now holds it (``MovedInGraph.read_again``); refused when the file reads no class at its path."""
+        """Have the knowledge graph read this class again from the span just rendered, under its parent, the practice's
+        root when none, as a read of the file now holds it (``MovedInGraph.read_again``); refused when the file begins no
+        class where the class began."""
         node = self._graph_node
-        parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
-        if not moved.read_again(node.path, parent.path if parent is not None and parent is not node.practice.reading.in_graph.root else None):
+        in_graph = node.practice.reading.in_graph
+        if not moved.read_again(node, in_graph.edge_index.direct_parent(node) or in_graph.root):
             raise OwnLinesNotWritten(self, "read_again")
 
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.

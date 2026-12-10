@@ -1295,18 +1295,17 @@ class DomainModelAsRead:
         # The aggregate each class part_at found draws it, by the class.
         self._holders: dict[int, Aggregate] = {}
 
-    def part_at(self, path: str, parent: str | None = None) -> Aggregate | OoadClass | None:
-        """The aggregate the document heads at path; else the class whose card the aggregate at path parent draws, its
-        name's kebab case ending path, as a read places a building block under its aggregate."""
-        aggregates = self._document.map.every_aggregate
-        found = next((each for each in aggregates if "/".join(heading_path(each)) == path), None)
-        holder = next((each for each in aggregates if parent is not None and "/".join(heading_path(each)) == parent), None)
-        if found is not None or holder is None:
-            return found
-        card = next((each for each in holder.classes if Name(each.name).kebab == path.rsplit("/", 1)[-1]), None)
-        if card is not None:
-            self._holders[id(card)] = holder
-        return card
+    def part_at_line(self, line: int) -> Aggregate | OoadClass | None:
+        """The aggregate whose heading the document writes on line; else the class whose card an aggregate draws
+        beginning on line, as a read places a building block under its aggregate (*CardLines*)."""
+        for aggregate in self._document.map.every_aggregate:
+            if self._document.aggregate_lines(aggregate.name)[0] == line:
+                return aggregate
+            card = next((each for each in aggregate.classes if each.line == line), None)
+            if card is not None:
+                self._holders[id(card)] = aggregate
+                return card
+        return None
 
     def recorded(self, part: Aggregate | OoadClass, parent: Node) -> None:
         """Record part under parent: an aggregate under its bounded context, a class as the building block it is under

@@ -12,7 +12,6 @@ import re
 from typing import TYPE_CHECKING
 
 from harness.agent_tools import agent_tool, agent_toolset
-from harness.annotations.name import Name
 from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_names import NodeNames
@@ -194,9 +193,7 @@ class DomainClass(DomainNode, OoadClass):
         (*NoBuildingBlockNamed*), since every DDD class carries one."""
         card = DomainClass.from_stereotypes(name, stereotypes, building_block=True)
         card.intent = description.strip()
-        node = self._graph_node
-        parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
-        return self.put_after(self._document_adapter().card_rendered(card), "/".join(each for each in (parent.path if parent is not None else "", Name(name).kebab) if each))
+        return self.put_after(self._document_adapter().card_rendered(card))
 
     def renamed_on_own_lines(self, lines: "NodeLines", name: str) -> None:
         """Write name as the building block's name on lines, its own lines in one of its files: the block rendered

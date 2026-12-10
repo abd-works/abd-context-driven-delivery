@@ -67,6 +67,13 @@ class CardLines:
         named = [(number, level) for number, level, text in self._headings if self._first_word(text) == name]
         return self._lines_under(max(named, key=lambda found: (found[1], -found[0]))) if named else None
 
+    def member_line(self, class_name: str, name: str) -> int | None:
+        """The line that declares the member called name on the card of the class called class_name; none when no card
+        of that class declares it."""
+        card = self.card_of(class_name)
+        line = self._member_line(name, card) if card is not None else None
+        return None if card is None or line == card[0] else line
+
     def section_of(self, name: str) -> tuple[int, int] | None:
         """The first and last line of the section whose heading reads name, such as an aggregate's: the shallowest such
         heading, as the cards inside it may share its name; none when no heading reads it."""

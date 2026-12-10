@@ -61,37 +61,34 @@ class HeadingNodeLines(NodeLines):
         ending = [""] * (len(under) - len(without_blank_end(under)))
         self.write_over([heading, *paragraph, *(["", *rest] if rest else ending)])
 
-    def put_after_with_under(self, lines: list[str]) -> None:
+    def put_after_with_under(self, lines: list[str]) -> int:
         """Put in lines, the own lines of a node just added under this one, after its heading, the lines under it and
         every node headed under it, parted from them by a blank line; the blank lines that ended them stay after the new
-        lines, so this node and each node holding it ends on the new lines and the file ends as it did."""
+        lines, so this node and each node holding it ends on the new lines and the file ends as it did. Answer the line
+        the new node begins on."""
         start, end = self._span_with_under
         own_end = start + len(without_blank_end(self._stripped[start:end]))
+        put = ["", *without_blank_end(lines)]
+        holders = self._holders_ending_on(own_end) if own_end == end else []
         # With a blank line after its lines, the nodes holding it end past the new lines already.
-        self._put_in_at(own_end + 1, ["", *without_blank_end(lines)], holders_end=own_end if own_end == end else None)
-
-    def put_in(self, at: int, lines: list[str]) -> None:
-        """Put in lines, such as a member's line on a class's card, at at, counted from its heading, the lines from
-        there on moved down; put in just after the line a node ends on, it and each node holding it end on the new
-        lines."""
-        at += self._start
-        self._put_in_at(at, lines, holders_end=at - 1)
-
-    def _put_in_at(self, at: int, lines: list[str], holders_end: int | None) -> None:
-        """Put in lines at line at of the file. The nodes ending on line holders_end, this node and each node holding
-        it, end on the new lines only once told, since a line put in after a node's last moves no end."""
-        holders = [] if holders_end is None else [each for each in self._in_graph.nodes() if each.source is not None and each.source.file == self._file and each.source.start_line <= self._start and each.source.end_line == holders_end]
-        self._replace(at, at - 1, lines)
+        self._replace(own_end + 1, own_end, put)
         for each in holders:
-            each.source.end_line = holders_end + len(lines)
+            each.source.end_line = own_end + len(put)
+        return _first_written(own_end + 1, put)
 
-    def put_after(self, lines: list[str]) -> None:
+    def _holders_ending_on(self, line: int) -> list[Node]:
+        """This node and each node holding it that ends on line, which a line put in just after it moves no end of."""
+        return [each for each in self._in_graph.nodes() if each.source is not None and each.source.file == self._file and each.source.start_line <= self._start and each.source.end_line == line]
+
+    def put_after(self, lines: list[str]) -> int:
         """Put in lines, the own lines of a node just added beside this one, after its heading, the lines under it, every
         node headed under it and the blank lines that end them, then a blank line before the next heading; after a
-        blank line when they end the file."""
+        blank line when they end the file. Answer the line the new node begins on."""
         end = self._span_with_under[1]
         own = without_blank_end(lines)
-        self._replace(end + 1, end, ["", *own] if self._stripped[end - 1].strip() else [*own, ""])
+        put = ["", *own] if self._stripped[end - 1].strip() else [*own, ""]
+        self._replace(end + 1, end, put)
+        return _first_written(end + 1, put)
 
     def taken_out_with_under(self) -> None:
         """Take out its heading, the lines under it and every epic or story under it (``_span_with_under``); the last
@@ -208,3 +205,8 @@ def start_taken_out(lines: list[str], start: int, end: int) -> int:
     while end == len(lines) and start > 1 and not lines[start - 2].strip():
         start -= 1
     return start
+
+
+def _first_written(at: int, put: list[str]) -> int:
+    """The first line with text among put, the lines put in at line at."""
+    return at + next((index for index, line in enumerate(put) if line.strip()), 0)
