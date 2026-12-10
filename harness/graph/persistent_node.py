@@ -19,6 +19,7 @@ from harness.agent_tools.agent_tools import tool_subject
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
+from harness.graph.edit_write import EditWrite
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.model_node import ModelNode
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
@@ -94,12 +95,14 @@ def _written_in(node: Node, file: str) -> bool:
 
 # The formats that draw a node: a draw.io file's cells, a board's elements, each drawn again from the graph's model.
 DRAWN_FORMATS = ("drawio", "whiteboard")
-# The edits a drawing draws nothing of: it keeps no order of a model's nodes, each where a person or a render put it,
-# and writes no description.
-_NOT_DRAWN = ("move_before", "edit_description")
-# The edits a code file writes no line of: code keeps no order of a model's nodes and writes no description, and a
-# removal of a node code declares is code's own to write, which it cannot yet.
-_NO_CODE_LINE = ("move_before", "edit_description", "remove")
+# The edits neither a drawing nor code writes anything of: neither keeps an order of a model's nodes, each where a
+# person or a render put it, nor a description.
+_NEITHER_DRAWN_NOR_CODED = ("move_before", "edit_description")
+# The edits only a heading's lines write: a markdown file besides the node's own writes them on its card's heading,
+# while code writes no line of a move or a description, and takes out a node it declares as a format of its own.
+_HEADING_EDITS = ("move_before", "edit_description", "remove")
+# The ways the file its tools named a node by writes an edit as the edit is made, when it is code.
+_WRITTEN_AS_MADE = (EditWrite.OWN_LINES, EditWrite.RENDERED)
 
 
 class PersistentNodeNotFound(LookupError):
@@ -374,26 +377,40 @@ class PersistentNode(ModelNode):
         return {}
 
     def _writes_own_lines(self, edit: str) -> bool:
-        """Whether the file its tools named it by writes edit on its own lines as the edit is made: a code file writes
-        no line of a move, a description, a removal or a fact on a heading, and is written as any other format is after
-        the graph takes the edit, unless its kind's code holds its own lines (``code_holds_own_lines``) or the graph
-        reads the edit again from the code (``code_read_again``)."""
-        if self.code_holds_own_lines or edit in self.code_read_again:
-            return True
-        return not (Format(self.lines_format).is_code and (edit in _NO_CODE_LINE or edit in self.rendered_edits))
+        """Whether the file its tools named it by writes edit on its own lines as the edit is made: every file but
+        code does; a code file does when its kind writes the edit on its own lines there (``writes_edit_in``), as a
+        spec's code holds its describe tree, and otherwise is written as any other format is, once the graph has taken
+        the edit."""
+        return not Format(self.lines_format).is_code or self.writes_edit_in(self.lines_format, edit) in _WRITTEN_AS_MADE
 
-    # Whether a code file holds this kind's own lines, as a spec holds its describe tree, so each edit is written there
-    # as the edit is made, as markdown is; a class's code is written after the graph takes the edit.
-    code_holds_own_lines: bool = False
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of this kind of node (*EditWrite*), the one decision every write of an edit reads. The
+        file its tools named it by takes the edit on its own lines as it is made, but for code, which writes nothing of
+        a move or a description and takes a removal out as a format of its own; a removal is taken out of code and
+        drawings; code and drawings write nothing of a move or a description, nor code of an addition, which a drawing
+        draws again; a markdown file besides its own writes a move, a description or a removal on its card's heading
+        lines; a rename is written where each format writes the name. A kind that renders an edit, or whose code holds
+        its own lines, says so in its own ``writes_edit_in`` (``_renders_in``)."""
+        drawn, code = format in DRAWN_FORMATS, Format(format).is_code
+        if format == self.lines_format and not (code and edit in _HEADING_EDITS):
+            return EditWrite.OWN_LINES
+        if edit == "remove" and (code or drawn):
+            return EditWrite.REMOVAL
+        if (code or drawn) and edit in _NEITHER_DRAWN_NOR_CODED:
+            return EditWrite.NOTHING
+        if edit.startswith("new_") and (code or drawn):
+            return EditWrite.DRAWN_AGAIN if drawn else EditWrite.NOTHING
+        if format == "markdown" and edit in _HEADING_EDITS:
+            return EditWrite.CARD
+        return EditWrite.RENAMED if edit == "rename" else EditWrite.NOT_YET
 
-    # The edits a code file writes on this kind's own lines as the edit is made, so the graph takes each by reading the
-    # code again, as a class's code holds its members; none for a kind whose code the graph takes no edit from.
-    code_read_again: tuple[str, ...] = ()
-
-    # The edits this kind of node writes by rendering itself through its format's adapter over its own span in each
-    # format (``rendered``), such as a class's stereotypes or a member taken off its card; none for a kind that writes
-    # none so.
-    rendered_edits: tuple[str, ...] = ()
+    def _renders_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit, one this kind renders through each format's adapter over its own span
+        (``rendered``): a drawing draws it again, drawing nothing of a move or a description; code renders it once the
+        graph has taken it from the file its tools named the node by; any other format renders it."""
+        if format in DRAWN_FORMATS:
+            return EditWrite.NOTHING if edit in _NEITHER_DRAWN_NOR_CODED else EditWrite.DRAWN_AGAIN
+        return EditWrite.RENDERED_ONCE_TAKEN if Format(format).is_code else EditWrite.RENDERED
 
     def rendered(self, operation: str, **arguments: Any) -> PersistentNode:
         """Make operation's edit, with arguments, by rendering this node through the adapter of its own file's format
@@ -438,7 +455,7 @@ class PersistentNode(ModelNode):
 
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict[str, Any]) -> None:
         """Make operation's edit, with arguments, on read, this node as a format's adapter read it from its span; a
-        practice's node class says what each edit it renders changes (``rendered_edits``)."""
+        practice's node class says what each edit it renders changes (``writes_edit_in``)."""
         raise OwnLinesNotWritten(self, operation)
 
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
@@ -526,27 +543,28 @@ class PersistentNode(ModelNode):
     code_shapes: tuple[str, ...] = ()
 
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
-        """Write change in this node's own lines in format, a format other than its own file's; whether it could. A
-        drawing draws the model again from the graph, a rename keeping the person's place for each cell of the node
+        """Write change in this node's own lines in format, a format other than its own file's, or its own code file
+        once the graph has taken the edit, as its kind writes it there (``writes_edit_in``); whether it could. A drawing
+        draws the model again from the graph, a rename keeping the person's place for each cell of the node
         (``_drawn_renamed``); a code file writes its name in the shapes its kind declares (*NamedLines*), or at its
-        place there as that format's node class renders it. Code keeps no order of a model's headings, so a move has nothing to
-        write there, nor does a description, which no code writes, nor a removal of a node no code writes, nor an addition, a
-        node no code declares yet. An edit its kind renders (``rendered_edits``) is rendered in every format but a
-        drawing, whatever it is. Every other edit is written only once a format's node class says how."""
-        if format not in DRAWN_FORMATS and change.operation in self.rendered_edits:
+        place there as that format's node class renders it. An edit no format's node class says how to write is not
+        written."""
+        way = self.writes_edit_in(format, change.operation)
+        if way in (EditWrite.RENDERED, EditWrite.RENDERED_ONCE_TAKEN):
             return self._rendered_in(format, change)
-        if change.operation == "remove" and (Format(format).is_code or format in DRAWN_FORMATS):
+        if way is EditWrite.REMOVAL:
             return self._removal_written_in(format, change)
-        if Format(format).is_code and (change.operation in _NO_CODE_LINE or change.operation.startswith("new_")):
-            return True
-        if format in DRAWN_FORMATS and change.operation in _NOT_DRAWN:
-            return True
-        if format in DRAWN_FORMATS and (change.operation.startswith("new_") or change.operation in self.rendered_edits):
+        if way is EditWrite.DRAWN_AGAIN:
             return self._drawn_again(format)
-        if format == "markdown" and change.operation in ("move_before", "edit_description", "remove"):
+        if way is EditWrite.CARD:
             return self._card_written(change)
-        if change.operation != "rename":
-            return False
+        if way is EditWrite.RENAMED:
+            return self._renamed_in(format, change)
+        return way is EditWrite.NOTHING
+
+    def _renamed_in(self, format: str, change: NodeChange) -> bool:
+        """Write the rename in format: drawn again keeping each cell's place, in code at its shapes or place, else at its
+        place in format."""
         if format in DRAWN_FORMATS:
             return self._drawn_renamed(format)
         if Format(format).is_code:

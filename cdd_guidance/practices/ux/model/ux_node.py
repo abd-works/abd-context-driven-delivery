@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, List, Optional
 
+from harness.graph.edit_write import EditWrite
 from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode
 from harness.graph.graph import Graph
 
@@ -36,11 +37,14 @@ class UxNode(PersistentNode):
     # The fields of this kind its edit_field tool writes, each a single value its record keeps; none for a kind with no
     # such tool.
     editable_fields: tuple[str, ...] = ()
-    # A field is written by rendering the node's record through its format's adapter (``PersistentNode.rendered``).
-    rendered_edits: tuple[str, ...] = ("edit_field",)
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of a UX node: a field is written by rendering the node's record through each format's
+        adapter (``PersistentNode.rendered``); any other edit as every node's."""
+        return self._renders_in(format, edit) if edit == "edit_field" else super().writes_edit_in(format, edit)
 
     def field_edited(self, field: str, text: str) -> UxNode:
         """Write text as field, one of the fields its kind edits (``editable_fields``), by rendering its record through

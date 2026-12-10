@@ -13,6 +13,7 @@ from typing import Any, Iterable, List, Mapping, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.name import Name
+from harness.graph.edit_write import EditWrite
 from harness.graph.location import Location
 from harness.graph.model_node import ModelChildren
 from harness.graph.node_lines import NodeLines
@@ -404,7 +405,11 @@ class Screen(ServesStories):
     # The component a screen's view declares is called by the screen's name in Pascal case, then View.
     view_component = "{name}View"
     editable_fields = ("slug", "layout", "image", "prototype", "view")
-    rendered_edits = ("edit_description", *UxNode.rendered_edits)
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of a screen: its description too is written by rendering its record through each
+        format's adapter; any other edit as every UX node's."""
+        return self._renders_in(format, edit) if edit == "edit_description" else super().writes_edit_in(format, edit)
 
     @mcp
     @agent_tool

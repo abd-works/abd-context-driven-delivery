@@ -7,6 +7,8 @@ from typing import Any, Iterable, List, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.name import Name
+from harness.graph.edit_write import EditWrite
+from harness.markdown.format import Format
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.model_node import ModelChildren
@@ -35,6 +37,10 @@ _EXAMPLE_EXTENSION_PREFIXES = ("Fake", "Isolated", "Production")
 _PEER_COMPOSING_STEREOTYPES = frozenset({"entity", "aggregate root"})
 # The kinds of node a class holds its members as.
 _MEMBER_KINDS = ("Property", "Operation")
+# The edits of a class's members its code is read again for.
+_MEMBER_EDITS = ("remove_member", "rename_member")
+# The edits a class writes by rendering its card and its declaration through each format's adapter.
+_CLASS_EDITS_RENDERED = ("set_stereotypes", "set_bases", "remove_member", "rename_member", "edit_description", "new_member")
 
 
 # The class a parser puts a file's module functions in, which no rule judges as a class of its own.
@@ -142,7 +148,7 @@ class OoadClass(OoadNode):
     def edit_description(self, description: str) -> OoadClass:
         """Write description as the paragraphs under this class's heading in its markdown file, every other line as it
         was, and answer it (``PersistentNode.described``); its code is written its doc comment by rendering its
-        declaration through its language's adapter (``rendered_edits``)."""
+        declaration through its language's adapter (``writes_edit_in``)."""
         return self.described(description)
 
     @mcp
@@ -164,7 +170,7 @@ class OoadClass(OoadNode):
         markdown format's adapter over its own lines, every other line as it was, and the knowledge graph taking the
         member as the card now reads (``PersistentNode.rendered``, ``span_taken``); answer the class. The code that
         declares the class declares the member too, its declaration rendered again by its language's adapter
-        (``rendered_edits``). A class its tools named by a file of another format, or a declaration that writes no
+        (``writes_edit_in``). A class its tools named by a file of another format, or a declaration that writes no
         member, is refused before any line is written (*OwnLinesNotWritten*, *NoMemberWritten*)."""
         if not self.span_is_card:
             raise OwnLinesNotWritten(self, "add")
@@ -226,12 +232,16 @@ class OoadClass(OoadNode):
             raise MemberNotOnClass(self, path)
         return found
 
-    # The edits a class writes by rendering its card and its declaration through each format's adapter: its doc comment
-    # is its description in code, and a member added on its card is declared in its code.
-    rendered_edits = ("set_stereotypes", "set_bases", "remove_member", "rename_member", "edit_description", "new_member")
-    # A member taken off or renamed is written in the code that declares the class as the edit is made, and the graph
-    # reads the class's members again from it.
-    code_read_again = ("remove_member", "rename_member")
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of a class: each edit its card and its declaration write is rendered through each
+        format's adapter, its doc comment being its description in code and a member added on its card declared in its
+        code; a member taken off or renamed is rendered in the code that declares the class as the edit is made, the
+        graph reading the class's members again from it (``_members_read_again``)."""
+        if edit in _MEMBER_EDITS and Format(format).is_code:
+            return EditWrite.RENDERED
+        if edit in _CLASS_EDITS_RENDERED:
+            return self._renders_in(format, edit)
+        return super().writes_edit_in(format, edit)
     # Whether its own span in the file its tools named it by is its card, a heading and the lines under it, which the
     # graph reads it again from once an edit rendered it, and which a member is added on; a card's class says so.
     span_is_card: bool = False
@@ -663,8 +673,11 @@ class Module(OoadNode):
     _semantic_type_name = "Module"
     # The fact of its node each edit its card renders gives a read of the card.
     _CARD_FACTS = {"edit_description": ("card_purpose", "description"), "set_dependencies": ("card_dependencies", "dependencies")}
-    # Its card's edits are rendered in each format it is written in: code, which declares no module, has none to write.
-    rendered_edits = tuple(_CARD_FACTS)
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of a module: its card's edits are rendered in each format it is written in, code,
+        which declares no module, having none to write."""
+        return self._renders_in(format, edit) if edit in self._CARD_FACTS else super().writes_edit_in(format, edit)
 
     @mcp
     @agent_tool

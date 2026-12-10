@@ -15,7 +15,8 @@ from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_names import NodeNames
 from harness.graph.change_log import NodeChange
-from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
+from harness.graph.edit_write import EditWrite
+from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
@@ -51,13 +52,18 @@ def private_probe_in_text(text: str, start_line: int) -> dict:
 class BehaviorNode(CodeReadWith):
     """A describe-tree node read from spec code (*CodeReadWith*). Knows its own source lines and loads the facts BDD
     rules read. Its code holds its own lines, as a markdown file holds its headings, so each edit is written there as
-    the edit is made (``code_holds_own_lines``): rendered through its format's adapter over its own span, the one block a
+    the edit is made (``writes_edit_in``): rendered through its format's adapter over its own span, the one block a
     render of the whole spec would write (``PersistentNode.rendered``), and taken by the graph from there."""
 
     graph_facts = ("expect_count", "has_implementation", "private_probe")
-    code_holds_own_lines = True
-    # The edits a block writes by rendering itself through its format's adapter over its own span.
-    rendered_edits: tuple[str, ...] = ("rename",)
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of a block: its own spec's code holds its lines, so takes every edit on them as it
+        is made; every other format renders a rename through its adapter over the block's span there; any other edit
+        as every node's."""
+        if format == self.lines_format:
+            return EditWrite.OWN_LINES
+        return self._renders_in(format, edit) if edit == "rename" else super().writes_edit_in(format, edit)
 
     def __init__(self, name: str, sequential_order: int = 1, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)

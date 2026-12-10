@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from harness.agent_tools import agent_tool, agent_toolset
-from harness.graph.persistent_node import persisted
+from harness.graph.edit_write import EditWrite
+from harness.graph.persistent_node import PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.model_node import ModelChildren
 from harness.graph.node_lines import NodeLines
@@ -200,6 +201,18 @@ class SectionNode(DomainNode):
     it, which an edit writes by rendering that one section through the document's adapter before and after the edit
     and writing only the lines it changed (``PersistentNode._span_rendered``), so a person's own words stay."""
 
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """This class, in every format: a DDD document and drawing write each context and aggregate as its section,
+        never as the module card a Clean Engineering model writes."""
+        return cls
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of a section: what it keeps true, its description, is written by rendering its section
+        through each format's adapter; any other edit as every node's (``PersistentNode.writes_edit_in``), not as the
+        card of a Clean Engineering module."""
+        return self._renders_in(format, edit) if edit == "edit_description" else PersistentNode.writes_edit_in(self, format, edit)
+
     def span_lines(self, texts: Any, place: Any) -> NodeLines:
         """Its section in its file, at place, else where it is read from: the lines its source spans, every node
         under it included."""
@@ -259,8 +272,6 @@ class Aggregate(SectionNode, Module):
     _semantic_type_name = "Aggregate"
     # What the aggregate keeps true, the paragraphs under its heading, which the graph saves and a description edit writes.
     graph_facts = (*Module.graph_facts, "description")
-    # What it keeps true is written by rendering its section through the document's adapter (*SectionNode*).
-    rendered_edits = ("edit_description",)
 
     @mcp
     @agent_tool

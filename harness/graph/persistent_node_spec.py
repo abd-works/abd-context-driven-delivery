@@ -9,6 +9,7 @@ from expects import be_empty, contain, equal, expect, raise_error
 from mamba import before, context, description, included_context, it, shared_context
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.graph.edit_write import EditWrite
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.persistent_node import persisted
@@ -406,9 +407,14 @@ def _rendering_kind(holds_own_lines: bool) -> object:
     """A node of a kind that renders its removal through its format's adapter, written in a spec's Python file, whose
     code holds its own lines when holds_own_lines; each format it is rendered in kept to be read."""
     rendered: list[str] = []
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        if holds_own_lines and format == self.lines_format:
+            return EditWrite.OWN_LINES
+        return self._renders_in(format, edit) if edit == "remove" else OoadNode.writes_edit_in(self, format, edit)
+
     kind = type("RenderedDescribe", (OoadNode,), {
-        "rendered_edits": ("remove",),
-        "code_holds_own_lines": holds_own_lines,
+        "writes_edit_in": writes_edit_in,
         "lines_format": property(lambda self: "python"),
         "_rendered_in": lambda self, format, change: rendered.append(format) or True,
     })

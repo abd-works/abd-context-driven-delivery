@@ -7,6 +7,7 @@ import re
 from harness.graph.model_node import ModelChildren
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.mcp.mcp_annotations import mcp
+from harness.graph.edit_write import EditWrite
 from harness.graph.file_texts import FileTexts
 from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
@@ -49,8 +50,11 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         "imported_classes",
     )
     _belongs = {("Description", "Spec")}
-    # A spec's code holds its describe tree, so an edit of a block it holds is written there as it is made.
-    code_holds_own_lines = True
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of a spec: its own code holds its describe tree, so takes an edit of a block it holds
+        on its lines as it is made; any other format as every node's."""
+        return EditWrite.OWN_LINES if format == self.lines_format else super().writes_edit_in(format, edit)
 
     def __init__(self, graph: Graph | None = None) -> None:
         super().__init__("spec", 0, graph)

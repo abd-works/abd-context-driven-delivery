@@ -250,7 +250,7 @@ class DomainClass(DomainNode, OoadClass):
         named by it, is read again from the card under its aggregate: its stereotypes make it the kind of block it is,
         which a fact given to the node it was cannot change (``read_again_from_span``). Any other block is given each
         fact the edit sets, or its member taken off or renamed, as any class takes it; a block read from code holds no
-        member of its own, since its members are the class's. An edit code declares (``OoadClass.rendered_edits``) is
+        member of its own, since its members are the class's. An edit code declares (``OoadClass.writes_edit_in``) is
         taken by the class Clean Engineering read from the code too, found by the `isA` link the read made between
         them, as that class takes it; and a block read from code becomes the kind the class's stereotypes now name
         (``DddReading.block_retyped``)."""
