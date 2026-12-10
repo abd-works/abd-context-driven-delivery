@@ -74,13 +74,16 @@ def as_read(written: Optional[WrittenBlock], language: Optional[CodeLanguage], k
     return written if written is not None and written.is_in(language, key) else None
 
 
+def actor_lines(story: Story, prefix: str) -> List[str]:
+    """The line of the story's comment that names the actor it points from; none when it names no actor."""
+    actor = (story.actors[0] if story.actors else "").strip()
+    return [f"{prefix}Actor: {actor}"] if actor else []
+
+
 def story_description(story: Story, prefix: str) -> List[str]:
     """The story's actor and, when it is not a user story, its kind, as the lines of its comment; the outline
     notations name a kind the same way, only when it is not user."""
-    lines: List[str] = []
-    actor = (story.actors[0] if story.actors else "").strip()
-    if actor:
-        lines.append(f"{prefix}Actor: {actor}")
+    lines = actor_lines(story, prefix)
     if story.story_type is not StoryType.USER:
         lines.append(f"{prefix}Kind: {StoryType(story.story_type).value}")
     return lines
