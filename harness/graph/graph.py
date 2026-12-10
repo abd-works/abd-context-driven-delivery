@@ -682,6 +682,14 @@ class Node:
         held[format_name] = [location.file, location.line or 0, location.end_line or 0]
         self.set_fact(WRITTEN_IN_FACT, held)
 
+    def not_written_in(self, file: str) -> None:
+        """Take off this node's place in file, a file besides its own, once file no longer writes it, as a card whose
+        line for a member was taken out or renamed; nothing when file never wrote it."""
+        held = dict(self.data.get(WRITTEN_IN_FACT) or {})
+        kept = {name: place for name, place in held.items() if place[0] != file}
+        if kept != held:
+            self.set_fact(WRITTEN_IN_FACT, kept)
+
     @property
     def places(self) -> dict[str, Location]:
         """Where this node is written, by format: its own file's format first, then each other format it is written in

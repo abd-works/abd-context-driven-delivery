@@ -1,0 +1,58 @@
+"""A member taken off or renamed on the card of a class code declares, while the code's format is not active: the
+graph takes it from the card alone, and the class warns that its code differs from its card until the code is
+generated again (*FidelitiesDisagree* ``code``), clearing the warning once the two declare the member alike (card
+e19e5643a53d)."""
+
+from expects import equal, expect
+from mamba import before, description, it
+
+from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
+from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
+from harness.graph.fidelities_disagree import FIDELITIES_DISAGREE_FACT, FidelitiesDisagree
+
+_MODEL = "shop/.context/shop-model.md"
+_CODE = "shop/ledger.py"
+_FILES = {
+    "shop/.context/module-context.md": "# shop\n",
+    _MODEL: "# shop\n\n## Ledger\n\n------\n+ balance: int\n----\n+ record(entry: str): str\n+ close(): None\n",
+    _CODE: "class Ledger:\n    def record(self, entry: str) -> str:\n        return entry\n",
+}
+
+
+def _ledger_by_its_card() -> tuple[object, object]:
+    """The class Ledger code declares, its tools naming it by its card, and the graph's node of it."""
+    fixture = practice_from_files(_FILES)
+    node = next(node for node in fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "Ledger")
+    return OoadClass.from_graph_node(node, fixture.practice, _MODEL), node
+
+
+def _record(node: object) -> object:
+    """The member record of the class at node."""
+    edges = node.practice.reading.in_graph.edge_index.leaving(node)
+    return next(edge.child for edge in edges if edge.child.name == "record")
+
+
+with description("a member of a class code declares, edited on the class's card alone"):
+    with description("that took off a member the code declares"):
+        with before.all:
+            self.card, self.node = _ledger_by_its_card()
+            self.card._card_member_edited({"named_before": {"member": "record"}})
+            self.card._card_compared_with_code("remove_member", {"named_before": {"member": "record"}})
+
+        with it("should keep the member on the class, read from its code"):
+            expect(_record(self.node).source.file).to(equal(_CODE))
+
+        with it("should give the member no line on the card"):
+            expect([place.file for place in _record(self.node).places.values()]).to(equal([_CODE]))
+
+        with it("should warn that the code keeps the class otherwise than its card"):
+            expect(self.node.data.get(FIDELITIES_DISAGREE_FACT)).to(equal({"code": _CODE}))
+
+    with description("that names a member the card and the code both declare"):
+        with before.all:
+            self.card, self.node = _ledger_by_its_card()
+            FidelitiesDisagree(self.node).raised("code", _CODE)
+            self.card._card_compared_with_code("rename_member", {"named_before": {"member": "entry"}, "name": "record"})
+
+        with it("should clear the warning, once the two declare it alike"):
+            expect(self.node.data.get(FIDELITIES_DISAGREE_FACT)).to(equal(None))

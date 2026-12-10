@@ -300,7 +300,9 @@ class OoadClass(OoadNode):
         file holds it; on a class code declares, named by its code, the members are read again from its code, just
         rendered (``_members_read_again``), and named by its card, a member added on the card is taken from the card
         (``_member_added``), while a member taken off or renamed is taken from the code once its format renders it there
-        (``rendered_at``). Any other edit gives its node the fact a read of the span gives it."""
+        (``rendered_at``), or, with the code's format not active, from the card alone (``_card_member_edited``), the
+        class warning that its code then differs (``_card_compared_with_code``). Any other edit gives its node the fact a
+        read of the span gives it."""
         node = self._graph_node
         if operation not in ("remove_member", "rename_member", "new_member"):
             super().span_taken(moved, operation, arguments)
@@ -309,7 +311,52 @@ class OoadClass(OoadNode):
         elif not self.span_is_card:
             self._members_read_again(moved, arguments)
         elif operation == "new_member":
-            self._member_added(arguments["declaration"])
+            self._member_added(self.member_of(arguments["declaration"]).name)
+        elif not self._code_active:
+            self._card_member_edited(arguments)
+        if self.span_is_card and node.source.file != self.change_file and operation in _MEMBER_EDITS and not self._code_active:
+            self._card_compared_with_code(operation, arguments)
+
+    @property
+    def _code_active(self) -> bool:
+        """Whether the format of the code that declares this class is active, so it writes each edit of the class's
+        card; true for a class no code declares, which has no code to fall behind."""
+        format = Format.from_extension(Path(self._graph_node.source.file).suffix)
+        return not format.is_code or format.name in self.formats_active
+
+    def _card_member_edited(self, arguments: dict) -> None:
+        """Have the graph take a member taken off or renamed on the card of a class code declares, the code's format
+        not active, as a read of both files holds them: a member the code declares keeps no line on the card, and one
+        the card alone declared is taken off the graph; a member renamed to a name the code declares is given its line
+        on the card (``_member_carded``), and to any other name is a member the card alone declares, at its line there
+        (``_member_added``)."""
+        node, named = self._graph_node, arguments["named_before"]["member"]
+        coded = {each.name: each for each in self._code_members()}
+        if named in coded:
+            coded[named].not_written_in(self.change_file)
+        else:
+            carded = [edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.type in _MEMBER_KINDS and edge.child.name == named and edge.child.source.file == self.change_file]
+            for member in carded:
+                MovedInGraph(node.practice.reading.in_graph, self.change_file).removed(member.path)
+        renamed = arguments.get("name")
+        if renamed in coded:
+            self._member_carded(self.change_file, renamed)
+        elif renamed:
+            self._member_added(renamed)
+
+    def _card_compared_with_code(self, operation: str, arguments: dict) -> None:
+        """Warn that the code that declares this class differs from its card in the member the edit named, the card
+        declaring it and the code not, or the other way, until the code is generated again (*FidelitiesDisagree*
+        ``code``); clear the warning once the two declare it alike."""
+        names = {self.member_of(arguments["declaration"]).name} if operation == "new_member" else {arguments["named_before"]["member"], arguments.get("name", "")} - {""}
+        node = self._graph_node
+        members = [edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.type in _MEMBER_KINDS]
+        carded = {each.name for each in members if any(place.file == self.change_file for place in each.places.values())}
+        coded = {each.name for each in self._code_members()}
+        if any((name in carded) != (name in coded) for name in names):
+            FidelitiesDisagree(node).raised("code", node.source.file)
+        else:
+            FidelitiesDisagree(node).cleared("code")
 
     def rendered_at(self, place: Location, operation: str, arguments: dict) -> None:
         """Have the graph take a member edit rendered at place once the graph took it: from the code that declares this
@@ -319,27 +366,25 @@ class OoadClass(OoadNode):
         if place.file == node.source.file and operation in ("remove_member", "rename_member"):
             self._members_read_again(MovedInGraph(node.practice.reading.in_graph, node.source.file), arguments)
         elif place.file != node.source.file and operation == "new_member":
-            self._member_carded(place.file, arguments["declaration"])
+            self._member_carded(place.file, self.member_of(arguments["declaration"]).name)
 
-    def _member_carded(self, card_file: str, declaration: str) -> None:
-        """Give the member declaration writes, which this class's code took and the graph read from it, its line on the
+    def _member_carded(self, card_file: str, name: str) -> None:
+        """Give the member called name, which this class's code declares and the graph read from it, its line on the
         class's card in card_file, as a read of the card places it (*CardLines* ``member_line``), when the card's file
         is a markdown model document that writes it."""
-        name = self.member_of(declaration).name
         line = CardLines("".join(self.persisted_on.file_texts.of(self._source_root / card_file))).member_line(self.name, name)
         member = next((each for each in self._code_members() if each.name == name), None)
         if line is not None and member is not None:
             member.written_at(Location(card_file, line))
 
-    def _member_added(self, declaration: str) -> None:
-        """Have the graph take the member declaration writes, just put on this class's card, under the class code
+    def _member_added(self, name: str) -> None:
+        """Have the graph take the member called name, just written on this class's card, under the class code
         declares: the part the card now begins at the member's line (*CardLines* ``member_line``, *MovedInGraph*
         ``added_at``). The class code declares a block of another practice as, named by that practice's card, takes no
         member that card declares, since its code takes none either."""
         if not self.span_is_card:
             return
         node = self._graph_node
-        name = self.member_of(declaration).name
         line = CardLines("".join(self.persisted_on.file_texts.of(self._source_root / self.change_file))).member_line(self.name, name)
         if line is None or MovedInGraph(node.practice.reading.in_graph, self.change_file).added_at(line, node) is None:
             raise OwnLinesNotWritten(self, "add")
