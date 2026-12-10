@@ -153,6 +153,8 @@ test.describe('Protect Work When Closing Session', () => {
       writeInto(join(worktree, 'app', 'checkout', 'order.py'), 'def order():\n    return "changed in the worktree"\n')
       writeInto(join(worktree, 'notes.txt'), 'A note nobody committed.\n')
       await openBoard(page)
+      // The chat of the scenario before is still counted for three idle check-ins; while it is, Close goes to it and opens no dialog.
+      await waitForNoChat(page)
     })
     await step(page, 'When the Person closes checkout-flow, choosing to delete its worktree', async () => {
       await card(page, 'checkout-flow').getByRole('button', { name: 'Close' }).first().click()
