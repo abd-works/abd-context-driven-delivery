@@ -12,10 +12,10 @@ drawio = DrawioUxMap.create().render(ux_map)
 # practices/ux/model
 
 - **Purpose:** Keep the information architecture as one UX map — screens, regions, controls, and the transitions between screens — so a diagram, a JSON file, and an HTML mockup stay the same hierarchy every later fidelity reads.
-- **Seam (terms):** UxMap, Screen, Region, Control, StoryDemoControl, StoryStep, Interaction, UxComponent, Transition, ContentType, NavComponent, UxContext, ReferencePaths, and one UxMap subclass per format
+- **Seam (terms):** UxMap, Screen, Region, Control, StoryDemoControl, StoryStep, Interaction, StepPair, UxComponent, Transition, ContentType, NavComponent, UxContext, ReferencePaths, and one UxMap subclass per format
 - **Dependencies (one-way):** harness/graph (*ModelNode*, *ModelChildren*, *Graph*), harness/annotations (*Name*); the Claude Design story canvas also uses practices/stories/model (*DiagramStoryMap*, *StoryMap*) and harness/design_canvas (*DesignCanvas*)
 
-These dependencies are owned by the modules named; this model only uses them. A screen names the stories, scenarios, and steps it shows as text keyed the way Stories keys them; the graph turns each name into a `shownOn` edge from the Stories node to the screen (`harness/graph/schema_edges.py`). A link from one screen to another — a transition, a tab's chrome, an interaction's destination, a nav destination — holds the *Screen* itself, so renaming a screen keeps it.
+These dependencies are owned by the modules named; this model only uses them. A screen names the stories, scenarios, and steps it shows as text keyed the way Stories keys them; the graph turns each name into a `shownOn` edge from the Stories node to the screen (`harness/graph/schema_edges.py`). An interaction names the scenario's When→Then pair it carries out, its When and the Thens that answer it together, as links to the steps' paths; the UX reading turns the pair into `whenStep` and `thenSteps` edges from the interaction and a `pairedOn` edge from each step back to it. A link from one screen to another — a transition, a tab's chrome, an interaction's destination, a nav destination — holds the *Screen* itself, so renaming a screen keeps it.
 
 ## UxNode : ModelNode
 
@@ -196,7 +196,7 @@ A story step a control runs: its kind (given, when, then) and the step text Stor
 ## Interaction : UxNode
 
 + Interaction(name: str, sequential_order: int, graph: Graph | None = None)
-	// its trigger (its name while it names none), effect and destination are set once it is made
+	// its trigger (its name while it names none), effect, destination and pair are set once it is made
 ------
 + trigger: str
 	// the name when none is given
@@ -205,6 +205,35 @@ A story step a control runs: its kind (given, when, then) and the step text Stor
 	// association to a screen on the same map
 + destination_name: str
 	// that screen's name; blank while it goes to none
++ pair: StepPair | None
+	// the scenario's When→Then pair it carries out: the When is what sets it off, the Thens are what it shows; none while it carries out none
++ step_pair: dict
+	// the pair as every format writes it, {when, thens}, each a link to the step's path; empty while it carries out none. Set, it reads the pair back
+----
++ pair_with(when: Step | str, thens: list[Step | str]): None
+	// each step the Stories node or a link to its path; half a pair is refused (HalfStepPair)
+
+## StepPair
+
+One When of a scenario with the Then steps that answer it, an And or But continuing a Then among them (`story_link.py`). An interaction links to a pair, never to a When or a Then alone. Each step is a *StoryLink* to its path.
+
++ StepPair(when: StoryLink, thens: list[StoryLink])
+------
++ when: StoryLink
++ thens: tuple[StoryLink]
++ links: list[StoryLink]
+	// the When's, then each Then's
+----
++ of(when: Step | str, thens: list[Step | str]): StepPair
+	// class operation; refuses a pair with no When or no Thens (HalfStepPair)
++ from_record(record: {when, thens}): StepPair
+	// class operation: the pair a format writes
++ as_record(): dict
+	// {when: link, thens: [link, ...]}
+
+## HalfStepPair : ValueError
+
+A pair that names a When and no Then, or Thens and no When: refused, naming it, so a When or a Then is never linked to an interaction alone.
 
 ## UxComponent : UxNode
 
@@ -312,7 +341,7 @@ The `json` format: the whole map as one JSON document; every other format can ro
 + render(canonical: UxMap): str
 	-> copy_of(canonical).save
 + document(): dict
-	// this map: each screen, transition, content type, and navigation component writes its own record; a link to a screen is written as that screen's name
+	// this map: each screen, transition, content type, and navigation component writes its own record; a link to a screen is written as that screen's name; an interaction writes its When→Then pair under `pair`, {when, thens}, only when it carries one out
 
 Its nodes are JsonScreen, JsonRegion, JsonControl, JsonStoryDemoControl, JsonTransition, JsonContentType, and
 JsonNavComponent, each writing its own record (`as_record()`) and reading one back (`from_record`). The HTML format's
