@@ -22,6 +22,7 @@ from harness.mcp.mcp_annotations import long_call, mcp
 from harness.graph.edge import GATHERED, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.node_batch import BatchAnswered, NodeBatch
 from harness.graph.explorer import ExplorerEntry, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
+from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
@@ -786,7 +787,7 @@ class NodeTree:
         if not first_home:
             return ExplorerEntry(node, [], label=label)
         seen.add(node.node_id)
-        return ExplorerEntry(node, self._written_at_home(seen, stack | {node.node_id}), label=label, rules=self._shown_rules(), metrics=node.practice.reading.metrics_of(node))
+        return ExplorerEntry(node, self._written_at_home(seen, stack | {node.node_id}), label=label, rules=self._shown_rules(), metrics=node.practice.reading.metrics_of(node), warnings=FidelitiesDisagree(node).warnings)
 
     def _placed_under(self, parent: Node | None) -> bool:
         """Join parent's children, taking parent as the node's own unless it has a better one; whether the node's own
