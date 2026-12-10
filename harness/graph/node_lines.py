@@ -196,29 +196,37 @@ class NodeLines:
     def _moved(self, line_after: Callable[[int], int]) -> None:
         """Every node the graph read from this file, in every practice it holds, since a code file one practice reads
         as classes another reads as building blocks: its source and each other place it is written in this file moved
-        as line_after moves a line; and the file's heading sections read again."""
+        as line_after moves a line; and each practice's node of the file itself read again (``_file_read_again``)."""
         for practice_nodes in self._practices_reading():
+            held = practice_nodes.file_node(self._file)
             for node in practice_nodes.nodes():
-                self._move_source(node, line_after)
+                if node is not held:
+                    self._move_source(node, line_after)
                 written = node.data.get(WRITTEN_IN_FACT)
                 if written:
                     node.data[WRITTEN_IN_FACT] = {name: self._place_moved(place, line_after) for name, place in written.items()}
-        held = self._in_graph.file_node(self._file)
-        if held is not None and held.has_fact(_SECTIONS_FACT):
-            text = "".join(self._file_lines)
-            held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText(text).sections()]
-            held.source.end_line = max(1, len(self._file_lines))
+            self._file_read_again(held)
+
+    def _file_read_again(self, held: Node | None) -> None:
+        """A practice's node of the file, held, given the file's lines as they are now: its last line, and its heading
+        sections when it keeps them."""
+        if held is None or held.source is None:
+            return
+        if held.has_fact(_SECTIONS_FACT):
+            held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText("".join(self._file_lines)).sections()]
+        held.source.end_line = max(1, len(self._file_lines))
 
     def _practices_reading(self) -> list[PracticeNodes]:
         """The nodes of this node's practice, then of each other practice its graph holds on the same source root, so
-        a path from that root names this file in each of them."""
+        a path from that root names this file in each of them: the same folder, however each root spells it."""
         graph = self._node.practice.reading.graph
         others = [] if graph is None else [practice.reading.in_graph for practice in graph.practices.opened.values() if practice is not self._node.practice]
-        return [self._in_graph, *(nodes for nodes in others if nodes is not None and Path(nodes.source_root) == Path(self._in_graph.source_root))]
+        root = Path(self._in_graph.source_root).resolve()
+        return [self._in_graph, *(nodes for nodes in others if nodes is not None and Path(nodes.source_root).resolve() == root)]
 
     def _move_source(self, node: Node, line_after: Callable[[int], int]) -> None:
         source = node.source
-        if source is None or source.file != self._file or not source.start_line or node is self._in_graph.file_node(self._file):
+        if source is None or source.file != self._file or not source.start_line:
             return
         if _ends_in_taken_out(source.start_line, source.end_line, line_after):
             source.start_line, source.end_line = line_after(source.start_line), _end_above_taken_out(source.start_line, source.end_line, line_after)

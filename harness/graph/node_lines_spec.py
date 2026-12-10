@@ -9,6 +9,7 @@ from pathlib import Path
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
+from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.graph import Graph
 from harness.graph.node_lines import NodeLines
 from harness.graph.saved_graph import WRITTEN_IN_FACT
@@ -129,16 +130,38 @@ with description("the lines a node is written on in a code file another practice
         self.graph = Graph()
         self.graph.load_files(str(self.root), ["clean_engineering", "ddd"], [_ORDER_CODE, "ordering/.context/bounded-context.md"])
         self.order_line_was = _start_of(self.graph, "clean_engineering", "OrderLine")
+        self.order_was = _start_of(self.graph, "clean_engineering", "Order")
 
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
 
     with context("written over by one practice with a line fewer"):
         with before.all:
+            # The other practice's node of the whole file, as a practice that keeps one for a file it reads holds it.
+            self.graph.practices.named("clean_engineering").reading.in_graph.add_file(FILE_NODE_TYPE, _ORDER_CODE)
             repository = next(node for node in self.graph.practices.named("ddd").reading.in_graph.nodes("Repository") if node.name == "OrderRepository")
             lines = NodeLines(repository, self.graph.file_texts)
             text = lines.text
             lines.write_over(text[:1] + text[2:])
 
         with it("should move the other practice's nodes below it up by the line taken out"):
+            expect(_start_of(self.graph, "clean_engineering", "OrderLine")).to(equal(self.order_line_was - 1))
+
+        with it("should leave the other practice's nodes above it where they were"):
+            expect(_start_of(self.graph, "clean_engineering", "Order")).to(equal(self.order_was))
+
+        with it("should end the other practice's node of the file on the file's last line"):
+            held = self.graph.practices.named("clean_engineering").reading.in_graph.file_node(_ORDER_CODE)
+            expect(held.source.end_line).to(equal(len((self.root / _ORDER_CODE).read_text(encoding="utf-8").splitlines())))
+
+    with context("that the other practice names its root in another spelling"):
+        with before.all:
+            clean_engineering = self.graph.practices.named("clean_engineering").reading.in_graph
+            clean_engineering.source_root_path = self.root / "ordering" / ".."
+            self.order_line_was = _start_of(self.graph, "clean_engineering", "OrderLine")
+            repository = next(node for node in self.graph.practices.named("ddd").reading.in_graph.nodes("Repository") if node.name == "OrderRepository")
+            lines = NodeLines(repository, self.graph.file_texts)
+            lines.write_over(lines.text[:1] + lines.text[2:])
+
+        with it("should still move the other practice's nodes below the lines written"):
             expect(_start_of(self.graph, "clean_engineering", "OrderLine")).to(equal(self.order_line_was - 1))
