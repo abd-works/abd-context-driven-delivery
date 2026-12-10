@@ -23,14 +23,17 @@ _MAP_FILE = "ux/ux.json"
 # The ordering map as the JSON adapter writes it, every field of every record on a line of its own.
 _MAP = JsonUxMap().parse((Path(__file__).resolve().parents[1] / "_examples" / "trip" / "ordering-ux-map.json").read_text(encoding="utf-8")).save()
 _LINES = _MAP.splitlines()
+# The ordering map as a person wrote it, whose controls write no bound property, a line the adapter's render writes.
+_WRITTEN_BY_HAND = (Path(__file__).resolve().parents[1] / "_examples" / "trip" / "ordering-ux-map.json").read_text(encoding="utf-8")
 
 
 class _EditedMap:
     """The ordering map in a project of its own, read into the knowledge graph by the UX practice."""
 
-    def __init__(self) -> None:
-        self.fixture = RuleFixture(Ux, {_MAP_FILE: _MAP})
+    def __init__(self, text: str = _MAP) -> None:
+        self.fixture = RuleFixture(Ux, {_MAP_FILE: text})
         self.nodes = self.fixture.practice.reading.in_graph
+        self.written = text.splitlines()
 
     def node(self, node_type: str, name: str):
         return next(node for node in self.nodes.nodes() if node.type == node_type and node.name == name)
@@ -156,6 +159,18 @@ with description("a node of a UX map edited in its JSON document"):
         with it("should leave the graph as a fresh read of the file holds it"):
             expect(self.map.as_fresh_read()).to(be_true)
 
+    with context("on the map as a person wrote it, whose controls write no bound property"):
+        with context("a control removed through its tool"):
+            with before.all:
+                self.map = _EditedMap(_WRITTEN_BY_HAND)
+                self.map.node("Control", "Browse").remove()
+
+            with it("should take the control's lines out of its region's record, every other line as the person wrote it"):
+                expect(self.map.lines).to(equal(_lines_without(self.map.written, '              "name": "Browse",')))
+
+            with it("should leave the graph as a fresh read of the file holds it"):
+                expect(self.map.as_fresh_read()).to(be_true)
+
     with context("a screen no record refers to removed"):
         with before.all:
             self.map = _EditedMap()
@@ -269,6 +284,19 @@ with description("a node of a UX map edited in its JSON document"):
         with it("should have nothing to write there"):
             change = NodeChange(f"{Control.__module__}.Control", self.control.path, _MAP_FILE, "edit_field", {"field": "label", "text": "x"})
             expect(self.control.lines_written_in("markdown", change)).to(be_true)
+
+
+def _lines_without(lines: list[str], named: str) -> list[str]:
+    """lines without the object whose name line is named, from the line that opens it to the line that closes it, and
+    the comma that separated it from the object before it when it was the last of its list."""
+    at = lines.index(named)
+    opened = max(number for number in range(at) if lines[number].strip() == "{")
+    indent = lines[opened][: len(lines[opened]) - len(lines[opened].lstrip())]
+    closed = next(number for number in range(at, len(lines)) if lines[number] in (f"{indent}}}", f"{indent}}},"))
+    kept = lines[:opened] + lines[closed + 1:]
+    if not lines[closed].endswith(",") and kept[opened - 1].endswith(","):
+        kept[opened - 1] = kept[opened - 1][:-1]
+    return kept
 
 
 def _without_region() -> str:
