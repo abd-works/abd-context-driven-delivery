@@ -27,3 +27,4 @@ What every robot of every project follows. Each line points at where CDD writes 
 - Edit only your own code area; a change or failing test in another robot's area goes to the lead.
 - Commit only your own lines: a patch of your hunks through `git apply --cached`, checked with `git diff --cached`. Never `git add -A`, `reset --hard`, `stash`, `checkout -- .` or `clean` (`worktree-ownership.md`).
 - Run only your change's unit specs; heavy and e2e specs, restarts, plugin reloads and repins are the lead's (`test-timing.md`).
+- Never run `git worktree prune` or another repository-wide worktree command: it reaches other chats' worktrees. Leave a scratch worktree you cannot remove to the lead, who clears it with /clear-worktrees.
