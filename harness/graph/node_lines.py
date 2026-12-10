@@ -220,11 +220,8 @@ class NodeLines:
         source = node.source
         if source is None or source.file != self._file or not source.start_line or node is self._in_graph.file_node(self._file):
             return
-        span = getattr(line_after, "span", None)
-        if span is not None and source.end_line and not span[0] <= source.start_line <= span[1] and span[0] <= source.end_line <= span[1]:
-            # A node holding the lines moved or taken out at its end, such as the context a last aggregate moved up was
-            # under, still ends as far above the line that followed them as it did.
-            source.start_line, source.end_line = line_after(source.start_line), max(line_after(source.start_line), line_after(span[1] + 1) - 1 - (span[1] - source.end_line))
+        if _ends_in_taken_out(source.start_line, source.end_line, line_after):
+            source.start_line, source.end_line = line_after(source.start_line), _end_above_taken_out(source.start_line, source.end_line, line_after)
             return
         source.start_line, source.end_line = line_after(source.start_line), line_after(source.end_line) if source.end_line else source.end_line
         # No node ends past the file, as one that held lines taken out of its end did.
@@ -233,7 +230,24 @@ class NodeLines:
     def _place_moved(self, place: list, line_after: Callable[[int], int]) -> list:
         if not place or place[0] != self._file or len(place) < 3 or not place[1]:
             return place
+        if _ends_in_taken_out(place[1], place[2], line_after):
+            return [place[0], line_after(place[1]), _end_above_taken_out(place[1], place[2], line_after), *place[3:]]
         return [place[0], line_after(place[1]), line_after(place[2]) if place[2] else place[2], *place[3:]]
+
+
+def _ends_in_taken_out(start: int, end: int, line_after: Callable[[int], int]) -> bool:
+    """Whether a node written on lines start to end holds lines line_after took out at its end: it ends among them and
+    begins above them, such as the card a member at its foot was taken out of, or the context a last aggregate moved up
+    was under."""
+    span = getattr(line_after, "span", None)
+    return span is not None and bool(end) and not span[0] <= start <= span[1] and span[0] <= end <= span[1]
+
+
+def _end_above_taken_out(start: int, end: int, line_after: Callable[[int], int]) -> int:
+    """The last line of a node written on lines start to end once line_after took lines out at its end: as far above
+    the line that followed them as it was, never above its first line."""
+    span = line_after.span
+    return max(line_after(start), line_after(span[1] + 1) - 1 - (span[1] - end))
 
 
 def _replaced(start: int, end: int, added: int) -> Callable[[int], int]:

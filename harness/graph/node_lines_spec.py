@@ -11,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.node_lines import NodeLines
+from harness.graph.saved_graph import WRITTEN_IN_FACT
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
@@ -79,6 +80,16 @@ with description("the lines a node of the graph is written on"):
 
         with it("should move every node below it up"):
             expect(self.nodes["Close Board"].source.start_line).to(equal(10))
+
+    with context("taken out at the foot of a place another node is written at in the file"):
+        with before.each:
+            # A place another format writes a node at, such as the card a model document gives a class, ending on the
+            # story taken out.
+            self.nodes["Move Work On Board"].data[WRITTEN_IN_FACT] = {"markdown": [_MAP_FILE, 3, 9]}
+            self.lines["Draw Columns"].take_out()
+
+        with it("should end that place on the line above the lines taken out"):
+            expect(self.nodes["Move Work On Board"].data[WRITTEN_IN_FACT]["markdown"]).to(equal([_MAP_FILE, 3, 8]))
 
     with context("moved before a node above it"):
         with before.each:
