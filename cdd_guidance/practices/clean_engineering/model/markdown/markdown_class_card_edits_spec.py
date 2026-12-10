@@ -21,10 +21,14 @@ CARD = [
 ]
 
 
-def _edited(operation: str, **arguments: object) -> tuple[list[str], list[str]]:
+# A card that holds only its description, as a class not yet given a member.
+BARE_CARD = ["## NodeChange <<Value Object>>", "", "One edit to the model."]
+
+
+def _edited(operation: str, card_lines: list[str] = CARD, **arguments: object) -> tuple[list[str], list[str]]:
     """The card as the markdown adapter renders it before operation's edit of its class and after it."""
-    card = MarkdownOoadClass("ChangeLog", 1)
-    read = card.span_read(CARD, MarkdownCleanEngineeringModel)
+    card = MarkdownOoadClass(card_lines[0].split()[1], 1)
+    read = card.span_read(card_lines, MarkdownCleanEngineeringModel)
     before = card.span_render(read)
     card.span_edited(read, operation, arguments)
     return before, card.span_render(read)
@@ -48,6 +52,16 @@ with description("a class card rendered again for one edit of its class"):
         with it("should write the operation among the card's operations"):
             _before, after = _edited("new_member", declaration="undo(): None")
             expect(after[after.index("----"):]).to(contain("+ undo(): None"))
+
+    with description("that adds the first property to a card that writes no member"):
+        with it("should write the properties' rule and the property, and no rule for operations the card has none of"):
+            _before, after = _edited("new_member", BARE_CARD, declaration="position: int")
+            expect([line for line in after if line.strip()][2:]).to(equal(["------", "+ position: int"]))
+
+    with description("that adds the first operation to a card that writes no member"):
+        with it("should write both rules and the operation"):
+            _before, after = _edited("new_member", BARE_CARD, declaration="replay_on(graph: Graph): None")
+            expect([line for line in after if line.strip()][2:]).to(equal(["------", "----", "+ replay_on(graph: Graph): None"]))
 
     with description("that takes off a member, named by the name it had before the edit"):
         with it("should write the card without the member"):

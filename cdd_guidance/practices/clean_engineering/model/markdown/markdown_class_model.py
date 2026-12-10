@@ -47,7 +47,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
-from cdd_guidance.practices.clean_engineering.model.markdown.class_card import REPOSITORY_IN_ROOT, ClassCard, member_declared
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import OPERATIONS, REPOSITORY_IN_ROOT, ClassCard, member_declared
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
 from cdd_guidance.practices.source_code import split_top_level
 from harness.guidance.practice_formats import Written
@@ -142,6 +142,9 @@ class MarkdownOoadClass(OoadClass):
         self._card_model = ""
         # Whether its card writes a constructor line: a card read without one, as a DDD model's, writes none.
         self._writes_constructor = True
+        # Whether its card writes the operations' rule with no operation under it: a card read writes it only when it
+        # wrote it, so a card given its first property writes no rule for operations it has none of.
+        self._divides_no_operations = True
         # Whether its card is a `**Name** «Repository»` block inside its root's card rather than under its own heading.
         self._in_root = False
         # The level of the heading its card was read under, which a card rendered again keeps.
@@ -152,7 +155,7 @@ class MarkdownOoadClass(OoadClass):
         if self.intent:
             lines.extend([self.intent, ""])
         if self.properties or self.operations or self.dependencies:
-            lines.extend(ClassCard([], writes_constructor=self._writes_constructor).lines_of(self))
+            lines.extend(ClassCard([], writes_constructor=self._writes_constructor, divides_no_operations=self._divides_no_operations).lines_of(self))
         lines.append("")
         return "\n".join(lines)
 
@@ -251,7 +254,9 @@ class MarkdownOoadClass(OoadClass):
     def read_body(self, body: str) -> None:
         """Read this class's card body in the class-card notation: its intent, its constructor, its properties and
         operations, and the dependencies it names."""
-        ClassCard(body.splitlines()).read_into(self)
+        lines = body.splitlines()
+        ClassCard(lines).read_into(self)
+        self._divides_no_operations = any(line.strip() == OPERATIONS for line in lines)
 
 
 class MarkdownModule(Module):

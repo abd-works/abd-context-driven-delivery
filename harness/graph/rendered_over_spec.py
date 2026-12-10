@@ -69,6 +69,17 @@ with description("a node's lines written again from its adapter's render"):
         with it("should put the line in before that line of the file"):
             expect(self.patched).to(equal(HELD[:4] + ["+ first_position: int"] + HELD[4:]))
 
+    # A card the file ends on its description, which the render follows with blank lines the file never wrote.
+    with context("that an edit puts lines in after blank lines the file never wrote, at the end of the node"):
+        with before.all:
+            held = ["## NodeChange", "", "One edit to the model."]
+            rendered = [*held, "", ""]
+            changes = RenderedOver(rendered, held).changes([*held, "", "------", "+ position: int", "----", ""])
+            self.patched = None if changes is None else [line for start, end, written in changes for line in [*held[:start], *written, *held[end:]]]
+
+        with it("should put the lines in after the node's last line the file writes, with the blank line the render puts between"):
+            expect(self.patched).to(equal(["## NodeChange", "", "One edit to the model.", "", "------", "+ position: int", "----"]))
+
     with context("that an edit changes a line the file writes nowhere"):
         with before.all:
             self.patched = _written([line.replace("------", "======") for line in BEFORE])

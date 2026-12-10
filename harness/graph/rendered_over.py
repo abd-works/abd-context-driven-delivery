@@ -64,10 +64,26 @@ class RenderedOver:
             if not written and all(index in self._unwritten for index in range(start, end)):
                 continue
             span = self._held_span(start, end)
+            if span is None and start == end:
+                span, written = self._put_in_after_unwritten(start, written)
             if span is None:
                 return None
             found.append((span[0], span[1], written))
         return found
+
+    def _put_in_after_unwritten(self, start: int, written: list[str]) -> tuple[tuple[int, int] | None, list[str]]:
+        """Where lines rendered just before rendered line start go when blank lines the file never wrote come between
+        them and the last line above that the file writes, such as the blank lines a render ends a card with: just after
+        that line, with those blank lines written first, as the render parts them; nowhere when a line among them is not
+        blank, or the file writes no line above."""
+        above = start
+        while above - 1 in self._unwritten:
+            above -= 1
+        between = self._before[above:start]
+        if above - 1 not in self._at or any(line.strip() for line in between):
+            return None, written
+        at = self._at[above - 1] + 1
+        return (at, at), [*between, *written]
 
     def _held_span(self, start: int, end: int) -> tuple[int, int] | None:
         """The file's lines that write rendered lines start to end, leaving out the rendered lines the file never wrote,
