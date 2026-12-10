@@ -3,10 +3,19 @@ under it, which an edit rendering the node writes over, and no other line of the
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import TYPE_CHECKING, Optional
+
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines, without_blank_end
 
 from cdd_guidance.practices.stories.model.story_map import Epic, StoryNode
 from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_STORY_PATTERN
+from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
+
+if TYPE_CHECKING:
+    from harness.graph.file_texts import FileTexts
+    from harness.graph.graph import Node
+    from harness.graph.location import Location
 
 
 class OutlineNodeLines(HeadingNodeLines):
@@ -39,6 +48,15 @@ class OutlineNodeLines(HeadingNodeLines):
             return
         put = [heading, ""] if end and not lines[end - 1].strip() else ["", heading]
         self._replace(end + 1, end, put)
+
+
+def heading_lines(node: Node, texts: FileTexts, place: Optional[Location]) -> HeadingNodeLines:
+    """The lines node, an epic or story, is headed on at place, else where it is read from: on a story map as the
+    outline heads it (*OutlineNodeLines*), in a scenarios file as a markdown heading heads it, up to the next heading
+    (*HeadingNodeLines*)."""
+    file = (place or node.source).file
+    headed = OutlineNodeLines if is_story_map_file(Path(node.practice.reading.in_graph.source_root) / file) else HeadingNodeLines
+    return headed(node, texts, place)
 
 
 def outline_level(line: str) -> int:

@@ -349,6 +349,14 @@ def described(description: str) -> List[str]:
     return ["", *description.splitlines(), ""] if description.strip() else []
 
 
+def described_under(description: str, under: List[str]) -> List[str]:
+    """The lines under a heading that held under, now saying description: under as read while it says it, else the
+    description between blank lines (``described``), ending as under ended (``ending_as_read``)."""
+    if description.strip() == "\n".join(under).strip():
+        return under
+    return ending_as_read(described(description), under)
+
+
 def ending_as_read(lines: List[str], read: List[str]) -> List[str]:
     """lines, written under a heading in place of read, ending with the blank lines read ended with, so the heading
     after them, or the end of the file, keeps its spacing."""
