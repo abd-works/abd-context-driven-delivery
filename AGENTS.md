@@ -28,6 +28,11 @@ Agentic tools that bring agile product, delivery, and engineering practices to A
 - Every module folder has its own `.context/` (`module-context.md`, `domain-context.md`, `cdr/` decisions) and some have an `AGENTS.md`. Read them before changing that module.
 - `catalog/workflow.md` — how practices, actions, and fidelities compose.
 
+## Failures and robots
+
+- **Never ignore a failure.** A failure from the chat bar's Fix or debug button, the cdd server's log (`~/.cdd/server.log`), a tool call or a spec run is weighed against the work in hand: is it real, is someone already fixing it or is it already on the queue or backlog, and what does it block. Each real one goes on the prompt queue at the priority that gives, ahead of the current card when it blocks the person or another chat, with its text word for word and what reproduces it. A failure nobody looks at stays broken for every later call, and the person sees it again and again.
+- **Change how robots behave in the robot instruction files**, not here and not in `cdd_guidance/rules/`: `.cdd/global-robot-brief.md` for every robot, `.cdd/robot-brief.md` for this repository's robots, and `.sessions/<session>/robot-brief.md` for one session's run (`robot-brief.show_whole` lists them). A robot reads only its brief, so a rule kept elsewhere never reaches it.
+
 ## Generated, never edited
 
 `.claude/`, `.cursor/`, `.github/` installs, `.mcp.json`, and the `cdd` entry in `~/.claude.json` are written by the installer from annotated operations (`@agent_toolset`, `@agent_tool`, `@agent_instructions`, `@skill`, `@command`, `@rules`, `@mcp`, `@hook`, `@noDeploy`). Change the source in `cdd_guidance/` or `harness/`, then reinstall:
