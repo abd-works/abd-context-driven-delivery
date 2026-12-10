@@ -21493,3 +21493,287 @@ Traceback (most recent call last):
     def folders_disagree(self, part: StoryNode, path: str) -> None:
         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: .context/story-map.md cannot write this edit on its own lines yet
+2026-12-10T18:09:09Z ux.render_story_canvas ScopeLinkReachesNothing: The UX map's scope links #increments/decoupled-and-synchronized-uis, which names no epic and no increment of the story map; link the increment or each epic the canvas draws by its path: [Epic](#epic-path) or [Increment](#increments/increment-name).
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    def answer(self, call: ToolCall) -> Any:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\ux.py", line 260, in render_story_canvas
+    return canvas.render().summary()
+           ^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\project_story_canvas.py", line 281, in render
+    story_map = story_graph.drawn_on(StoryMap())
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\story_canvas_graph.py", line 68, in drawn_on
+    epics = [epic for epic in self._top_epics() if self._draws(epic)]
+                                                   ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\story_canvas_graph.py", line 159, in _draws
+    kept = self._scoped_stories
+           ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\functools.py", line 998, in __get__
+    val = self.func(instance)
+          ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\story_canvas_graph.py", line 140, in _scoped_stories
+    return {story for path in self.scope_links for story in self._stories_linked_at(path)}
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\story_canvas_graph.py", line 150, in _stories_linked_at
+    raise ScopeLinkReachesNothing(
+cdd_guidance.practices.ux.model.claude_design.story_canvas_graph.ScopeLinkReachesNothing: The UX map's scope links #increments/decoupled-and-synchronized-uis, which names no epic and no increment of the story map; link the increment or each epic the canvas draws by its path: [Epic](#epic-path) or [Increment](#increments/increment-name).
+2026-12-10T18:15:50Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 83, in carry_out
+    built = self._graph.build.carry_out(order, from_held=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 553, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 561, in _build
+    self._finish(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 571, in _finish
+    task.checked.write(self.graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    def answer(self, call: ToolCall) -> Any:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 898, in on_subject
+    call = arguments.get(SERVED_CALL)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 149, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 83, in check
+    return self.check_now()
+           ^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 632, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 685, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 699, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 487, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 525, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 409, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 83, in carry_out
+    built = self._graph.build.carry_out(order, from_held=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 553, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 561, in _build
+    self._finish(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 571, in _finish
+    task.checked.write(self.graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 121, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+
+2026-12-10T18:15:50Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 553, in carry_out
+    self._build(order.task, None if from_held else order.state)
+                                                   ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 285, in state
+    return SavedGraph.from_file(Path(self._document["state_file"]))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\saved_graph.py", line 434, in from_file
+    return cls.from_text(path.read_text(encoding="utf-8"), str(path))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\jeffa\\AppData\\Local\\Temp\\cdd-graph-answers-xnck3m91\\answer-45.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 632, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 685, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 699, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 487, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 525, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 409, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 553, in carry_out
+    self._build(order.task, None if from_held else order.state)
+                                                   ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 285, in state
+    return SavedGraph.from_file(Path(self._document["state_file"]))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\saved_graph.py", line 434, in from_file
+    return cls.from_text(path.read_text(encoding="utf-8"), str(path))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\jeffa\\AppData\\Local\\Temp\\cdd-graph-answers-xnck3m91\\answer-45.json'
+
+2026-12-10T18:15:56Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 553, in carry_out
+    self._build(order.task, None if from_held else order.state)
+                                                   ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 285, in state
+    return SavedGraph.from_file(Path(self._document["state_file"]))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\saved_graph.py", line 434, in from_file
+    return cls.from_text(path.read_text(encoding="utf-8"), str(path))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\jeffa\\AppData\\Local\\Temp\\cdd-graph-answers-xnck3m91\\answer-45.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    def answer(self, call: ToolCall) -> Any:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 898, in on_subject
+    call = arguments.get(SERVED_CALL)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 149, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 83, in check
+    return self.check_now()
+           ^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 608, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 632, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 685, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 699, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 487, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 525, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 409, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 553, in carry_out
+    self._build(order.task, None if from_held else order.state)
+                                                   ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 285, in state
+    return SavedGraph.from_file(Path(self._document["state_file"]))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\saved_graph.py", line 434, in from_file
+    return cls.from_text(path.read_text(encoding="utf-8"), str(path))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\jeffa\\AppData\\Local\\Temp\\cdd-graph-answers-xnck3m91\\answer-45.json'
+
