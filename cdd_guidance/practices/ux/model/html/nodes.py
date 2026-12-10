@@ -4,17 +4,25 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from pathlib import Path
+from typing import Any, Callable
 
 from cdd_guidance.practices.ux.model.explorer_tree import ExplorerTree
-from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonStoryDemoControl, JsonUxMap
+from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonStoryDemoControl, JsonUxMap, RecordsRead
 from cdd_guidance.practices.ux.model.nodes import Region, Screen, StoryStep
 from cdd_guidance.practices.ux.model.reference_paths import ReferencePaths
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 
 _SHELL_PATH = Path(__file__).resolve().parents[2] / "templates" / "html" / "mockup_shell.html"
 _MODEL_MARKER = "<!-- ux-map-json:"
+# A marker of the shell, which a page writes a part at, such as `@@SCREENS@@`.
+_MARKER = re.compile(r"@@[A-Z_]+@@")
+# How the page writes ">" in the document it carries, so no value can close the comment it is carried in.
+_ESCAPED_CLOSE = "\\u003e"
 _COMMENT_END = "-->"
+# The indent the shell writes the first screen's markup at; each other screen's line is written at it too.
+_SCREENS_INDENT = " " * 8
 
 JsonDocument = dict[str, object]
 """A JSON object the page carries in a script: the explorer tree, or one transition."""
@@ -178,20 +186,21 @@ class HtmlUxMap(JsonUxMap):
 
     map_file_suffixes = (".html",)
     not_a_map_failures = (*JsonUxMap.not_a_map_failures, UxMapNotEmbedded)
-    # The page is one render of the whole map: its screens' markup, its explorer tree and its transitions are drawn from
-    # every screen at once, so a node edit renders the page (``record_read``, ``record_rendered``), and only the lines
-    # the edit changed are written over it.
-    records_in_lines = False
 
-    def record_read(self, lines: list[str]) -> UxMap:
-        """The map the page lines write carries, read whole, rendered back by itself (``record_rendered``)."""
-        read = self.parse("\n".join(lines))
-        read.records_read = read
-        return read
+    def document_line(self, lines: list[str]) -> int:
+        """The line the document the page carries in its ux-map-json comment opens on, where the map's own record
+        starts; 0 when the page carries none."""
+        return next((number + 1 for number, line in enumerate(lines) if _MODEL_MARKER in line), -1) + 1
 
-    def record_rendered(self, read: UxMap) -> list[str]:
-        """read, the map of a page, written as the page this format renders of it."""
-        return read.save().splitlines()
+    def records_reading(self) -> "PageRecordsRead":
+        """The map a record of the page's document is read alone into, which writes it again as the page carries it."""
+        return PageRecordsRead.create()
+
+    def parts_drawn(self, lines: list[str]) -> list[tuple[int, int, list[str]]]:
+        """Each part of the page lines write that its screens are drawn in, such as their markup, the explorer tree and
+        the transitions, as the first and last line it is on and its lines drawn again from the map the page now
+        carries (*PageShell*)."""
+        return PageShell().parts_drawn(lines, type(self).from_document(self.carried_document("\n".join(lines)))._shell_values())
 
     def reads_file(self, file: Path, text: str) -> bool:
         """A page this format rendered, which carries its map in a ux-map-json comment; any other page holds no map."""
@@ -212,27 +221,30 @@ class HtmlUxMap(JsonUxMap):
         return json.loads(text[start + len(_MODEL_MARKER):end].strip())
 
     def save(self) -> str:
-        shell = _SHELL_PATH.read_text(encoding="utf-8")
-        for marker, value in self._shell_values().items():
-            shell = shell.replace(marker, value)
-        return shell
+        return PageShell().rendered(self._shell_values())
 
-    def _shell_values(self) -> dict[str, str]:
-        screens = "".join(self._screen_html(screen, index) for index, screen in enumerate(self.screens))
+    def _shell_values(self) -> dict[str, Callable[[], str]]:
+        """What the shell writes at each of its markers, each made only when a part that holds the marker is drawn."""
         return {
-            "@@TITLE@@": _text(self.scope or self.name),
-            "@@SCREENS@@": screens or "<p>No screens yet.</p>",
-            "@@EXPLORER_TREE@@": self._script_json(ExplorerTree(list(self.screens)).as_json()),
-            "@@ENSURE_HINT@@": self._ensure_hint(),
-            "@@STORY_IMPORTS@@": self._module_imports(self.story_references, "data-ux-story-ref"),
-            "@@OBJECT_IMPORTS@@": self._module_imports(self.object_references, "data-ux-object-ref"),
-            "@@TRANSITIONS_JS@@": ",\n".join(
+            "@@TITLE@@": lambda: _text(self.scope or self.name),
+            "@@SCREENS@@": self._screens_html,
+            "@@EXPLORER_TREE@@": lambda: self._script_json(ExplorerTree(list(self.screens)).as_json()),
+            "@@ENSURE_HINT@@": self._ensure_hint,
+            "@@STORY_IMPORTS@@": lambda: self._module_imports(self.story_references, "data-ux-story-ref"),
+            "@@OBJECT_IMPORTS@@": lambda: self._module_imports(self.object_references, "data-ux-object-ref"),
+            "@@TRANSITIONS_JS@@": lambda: ",\n".join(
                 "    " + self._script_json({"from": t.from_name, "to": t.to_name, "trigger": t.trigger})
                 for t in self.transitions
             ),
             # ">" is written as its JSON escape, so no value can close the comment the map is carried in.
-            "@@MODEL_JSON@@": super().save().replace(">", "\\u003e"),
+            "@@MODEL_JSON@@": lambda: JsonUxMap.save(self).replace(">", _ESCAPED_CLOSE),
         }
+
+    def _screens_html(self) -> str:
+        """Each screen's markup on a line of its own, at the indent the shell writes the first at, so a node edit
+        writes only the lines of the screens it changes."""
+        screens = f"\n{_SCREENS_INDENT}".join(self._screen_html(screen, index) for index, screen in enumerate(self.screens))
+        return screens or "<p>No screens yet.</p>"
 
     def _script_json(self, document: JsonDocument) -> str:
         """JSON for a script element; "<" is escaped so no value can close the script."""
@@ -272,6 +284,59 @@ class HtmlUxMap(JsonUxMap):
             f'<section class="region" data-area="{_text(region.area)}" data-region="{_text(region.name)}">'
             f"<h3>{_text(region.name)}</h3>{controls or placeholder}</section>"
         )
+
+
+class PageRecordsRead(RecordsRead):
+    """A record of the document a page carries, read alone, written again as the page carries it: each ">" as its
+    JSON escape, so no value can close the comment the document is carried in."""
+
+    def record_rendered(self, read: Any) -> list[str]:
+        return [line.replace(">", _ESCAPED_CLOSE) for line in super().record_rendered(read)]
+
+
+class PageShell:
+    """*PageShell* is the mockup shell a page is made from: its template, whose markers each part of the page is
+    written at, such as ``@@SCREENS@@``. A page is the template with each marker's value written in; a node edit draws
+    again only the parts its screens are drawn in, each found between the lines of the template around it."""
+
+    # The markers whose parts a node edit can change: what the page shows of its screens.
+    DRAWN = frozenset({"@@TITLE@@", "@@SCREENS@@", "@@EXPLORER_TREE@@", "@@TRANSITIONS_JS@@"})
+
+    def __init__(self) -> None:
+        self._template = _SHELL_PATH.read_text(encoding="utf-8")
+        self._lines = self._template.splitlines()
+
+    def rendered(self, values: dict[str, Callable[[], str]]) -> str:
+        """The page, every marker of the template written as values make it."""
+        page = self._template
+        for marker, value in values.items():
+            page = page.replace(marker, value())
+        return page
+
+    def parts_drawn(self, page: list[str], values: dict[str, Callable[[], str]]) -> list[tuple[int, int, list[str]]]:
+        """Each part of page that holds a marker of DRAWN, as the first and last line it is on in page and its lines
+        as values now make them. A part is a run of the template's lines that hold markers; page writes every other
+        line of the template as it is, so a part runs from the line after the one before it to the line before the
+        one after it."""
+        drawn, at, index = [], 0, 0
+        while index < len(self._lines):
+            if not _MARKER.search(self._lines[index]):
+                at, index = at + 1, index + 1
+                continue
+            run = index
+            while index < len(self._lines) and _MARKER.search(self._lines[index]):
+                index += 1
+            after = self._lines[index] if index < len(self._lines) else None
+            first = at
+            while at < len(page) and page[at] != after:
+                at += 1
+            markers = {marker for line in self._lines[run:index] for marker in _MARKER.findall(line)}
+            if markers & self.DRAWN:
+                text = "\n".join(self._lines[run:index])
+                for marker in markers:
+                    text = text.replace(marker, values[marker]())
+                drawn.append((first + 1, at, text.split("\n")))
+        return drawn
 
 
 def _text(text: str) -> str:

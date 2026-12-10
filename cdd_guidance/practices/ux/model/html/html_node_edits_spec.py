@@ -1,6 +1,7 @@
-"""A node of a UX map edited in a mockup's HTML page: the page, one render of the whole map, read by the HTML adapter
-and rendered again with the edit made on the part at the node's path, only the lines the edit changed written, and the
-knowledge graph holding what a fresh read of the page holds."""
+"""A node of a UX map edited in a mockup's HTML page: the node's record in the document the page carries rendered alone
+through the adapter before and after the edit, then each part of the page drawn from the map, such as a screen's
+markup, the explorer tree and the transitions, drawn again where the edit changed it; only the lines the edit changed
+written, and the knowledge graph holding what a fresh read of the page holds."""
 
 import inspect
 from pathlib import Path
@@ -45,6 +46,15 @@ class _EditedPage:
     def read_back(self):
         return HtmlUxMap().parse(self.text)
 
+    def as_whole_render(self) -> bool:
+        """Whether the page is as a render of the whole map it now carries writes it: each part drawn from its screens,
+        such as their markup, the explorer tree and the transitions, drawn again where the edit changed it."""
+        return self.text == HtmlUxMap().copy_of(self.read_back).save()
+
+    def lines_changed(self) -> int:
+        """How many lines of the page the edit wrote over, the page as long as it was."""
+        return sum(was != line for was, line in zip(_LINES, self.lines))
+
     def as_fresh_read(self) -> bool:
         """Whether the graph holds each node, and each reference to a screen, where a fresh read of the page holds it."""
         fresh = RuleFixture(Ux, {_PAGE_FILE: self.text}).practice.reading.in_graph
@@ -71,6 +81,9 @@ with description("a node of a UX map edited in a mockup's HTML page"):
         with it("should keep every other line, the page written over only where the rename changed it"):
             expect(len(self.page.lines)).to(equal(len(_LINES)))
 
+        with it("should write the page as a render of the whole map writes it"):
+            expect(self.page.as_whole_render()).to(be_true)
+
         with it("should leave the graph as a fresh read of the page holds it"):
             expect(self.page.as_fresh_read()).to(be_true)
 
@@ -81,6 +94,12 @@ with description("a node of a UX map edited in a mockup's HTML page"):
 
         with it("should show the control with its new label"):
             expect(self.page.text).to(contain(">See all<"))
+
+        with it("should write only the control's line in the page's map and its screen's markup, the explorer tree and the transitions left as they were"):
+            expect(self.page.lines_changed()).to(equal(2))
+
+        with it("should write the page as a render of the whole map writes it"):
+            expect(self.page.as_whole_render()).to(be_true)
 
         with it("should leave the graph as a fresh read of the page holds it"):
             expect(self.page.as_fresh_read()).to(be_true)
@@ -93,6 +112,9 @@ with description("a node of a UX map edited in a mockup's HTML page"):
         with it("should take the control out of the page's map"):
             expect([control.name for control in self.page.read_back.screens[0].regions[0].controls]).to(equal(["Products"]))
 
+        with it("should write the page as a render of the whole map writes it"):
+            expect(self.page.as_whole_render()).to(be_true)
+
         with it("should leave the graph as a fresh read of the page holds it"):
             expect(self.page.as_fresh_read()).to(be_true)
 
@@ -104,6 +126,9 @@ with description("a node of a UX map edited in a mockup's HTML page"):
         with it("should show the screen first"):
             expect([screen.name for screen in self.page.read_back.screens]).to(equal(["Cart - Saved", "Catalog", "Cart"]))
 
+        with it("should write the page as a render of the whole map writes it"):
+            expect(self.page.as_whole_render()).to(be_true)
+
         with it("should leave the graph as a fresh read of the page holds it"):
             expect(self.page.as_fresh_read()).to(be_true)
 
@@ -114,6 +139,9 @@ with description("a node of a UX map edited in a mockup's HTML page"):
 
         with it("should show the screen last"):
             expect([screen.name for screen in self.page.read_back.screens]).to(equal(["Catalog", "Cart", "Cart - Saved", "Checkout"]))
+
+        with it("should write the page as a render of the whole map writes it"):
+            expect(self.page.as_whole_render()).to(be_true)
 
         with it("should leave the graph as a fresh read of the page holds it"):
             expect(self.page.as_fresh_read()).to(be_true)

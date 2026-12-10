@@ -105,21 +105,42 @@ class JsonRecordNode:
     transition, a content type, a navigation component, or the map itself, its whole document. An edit renders the
     record through the JSON adapter before and after the edit (``PersistentNode._span_rendered``), so only the lines the
     edit changed are written: a rename, a description, a field, a screen it refers to renamed, or a record it holds
-    taken out, put before another or put in. A format that writes the map as one page, as a mockup's HTML does, renders
-    the page instead, the edit made on the part at this node's path."""
+    taken out, put before another or put in. A format that carries the document in a page, as a mockup's HTML does,
+    then draws again each part of the page the edit changed, such as a screen's markup (``parts_drawn``)."""
 
     def span_lines(self, texts: Any, place: Location | None) -> NodeLines | None:
         """Its record in its file, at place, else where it is read from: the object its line is in (*RecordSpan*),
-        none when that line is in no object; the whole file for a format that writes the map as one page
-        (``records_in_lines`` false), as a mockup's HTML does."""
+        none when that line is in no object. The map itself, read from the whole of a page, is the document the page
+        carries, from the line it opens on (``document_line``)."""
         node = self._graph_node
         file = place.file if place is not None else node.source.file
         line = place.line if place is not None else node.source.start_line
         lines = [each.rstrip("\r\n") for each in texts.of(Path(node.practice.reading.in_graph.source_root) / file)]
-        if not getattr(self._adapter_of(file), "records_in_lines", True):
-            return NodeLines(node, texts, Location(file, 1, max(1, len(lines))))
-        span = RecordSpan(lines).around(line or 1)
+        span = RecordSpan(lines).around(max(line or 1, self._adapter_of(file)().document_line(lines)))
         return None if span is None else NodeLines(node, texts, Location(file, *span))
+
+    def _span_rendered(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any]) -> bool:
+        """Write operation's edit in its record (``_record_written``), then each part of the file the record's new lines
+        change, as a page draws it (``_parts_drawn_again``)."""
+        return self._record_written(format, place, operation, arguments) and self._parts_drawn_again(format, place)
+
+    def _record_written(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any]) -> bool:
+        """Write operation's edit in its record alone, rendered through the adapter (``PersistentNode._span_rendered``)."""
+        return super()._span_rendered(format, place, operation, arguments)
+
+    def _parts_drawn_again(self, format: str, place: Location | None) -> bool:
+        """Write over each part of the file format writes the map in, at place or where it is read from, that the map's
+        document no longer draws as it is, only the lines that changed (``parts_drawn``): none in a JSON document, which
+        is only its records."""
+        node = self._graph_node
+        file = place.file if place is not None else node.source.file
+        texts = self.persisted_on.file_texts
+        holder = self._map_holding(node)
+        lines = [each.rstrip("\r\n") for each in texts.of(Path(node.practice.reading.in_graph.source_root) / file)]
+        for first, last, drawn in reversed(node.practice.formats.adapter_class(format)().parts_drawn(lines)):
+            if lines[first - 1:last] != drawn and not NodeLines(holder, texts, Location(file, first, last)).rendered_over(lines[first - 1:last], drawn):
+                return False
+        return True
 
     def _adapter_of(self, file: str) -> type:
         """The class of the adapter of the format file is written in."""
@@ -152,12 +173,8 @@ class JsonRecordNode:
         edits[operation]()
 
     def _record_in(self, read: Any) -> Any:
-        """This node as read holds it: read itself, the record of this node read alone, or, read the whole map of a
-        page, the part of it at this node's path."""
-        node = self._graph_node
-        if read.type == node.type:
-            return read
-        return next((part for part in read.subtree()[1:] if f"{read.local_name}/{part.path}" == node.path), None)
+        """This node's record as read holds it, read alone: read itself; none when read is a record of another kind."""
+        return read if read.type == self._graph_node.type else None
 
     def _held_taken_out(self, read: Any, path: str) -> None:
         """Take the record at path out of read, the record holding it, found among the lists read holds by the last
@@ -203,16 +220,16 @@ class JsonRecordNode:
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
         """Write name in its record, and its new path in each record the graph links to it by a reference, such as a
         transition's from or an interaction's destination (``_records_referring``), each rendered through the adapter;
-        a record the adapter cannot read, or whose changed line it cannot find, is not renamed (*OwnLinesNotWritten*)."""
+        a record the adapter cannot read, or whose changed line it cannot find, is not renamed (*OwnLinesNotWritten*).
+        The parts of a page drawn from them are drawn again once every record names the new path."""
         old, new = self._graph_node.local_name, Name(name).kebab
-        if not self._span_rendered(self.lines_format, self._own_place, "rename", {"name": name}):
+        if not self._record_written(self.lines_format, self._own_place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
-        if not getattr(self._adapter_of(self.change_file), "records_in_lines", True):
-            # A page writes each reference from the screen it refers to, so its render just wrote every one of them.
-            return
         for record in self._records_referring():
-            if not record._span_rendered(self.lines_format, None, "reference_renamed", {"old": old, "new": new}):
+            if not record._record_written(self.lines_format, None, "reference_renamed", {"old": old, "new": new}):
                 raise OwnLinesNotWritten(self, "rename")
+        if not self._parts_drawn_again(self.lines_format, self._own_place):
+            raise OwnLinesNotWritten(self, "rename")
 
     def _records_referring(self) -> list[JsonRecordNode]:
         """Each record of its file the graph links to it by a reference (``SCREEN_REFERENCE_KINDS``), once: a
@@ -612,7 +629,6 @@ class JsonUxMap(JsonRecordNode, UxMap):
 
     # Whether this format writes each record of the map on lines of its own, which an edit renders one record of
     # (*JsonRecordNode*); a page that carries the document in a comment writes them otherwise.
-    records_in_lines = True
 
     def record_read(self, lines: list[str]) -> Optional[JsonRecordNode]:
         """The one record lines write, read alone as a whole read reads it, by the type it says it is (``record_kind``),
@@ -625,12 +641,26 @@ class JsonUxMap(JsonRecordNode, UxMap):
             return None
         if not isinstance(record, dict) or not lines:
             return None
-        records = RecordsRead.create()
+        records = self.records_reading()
         read = records.node_of(record)
         if read is not None:
             read.records_read = records
             records.written_as(lines[0][: len(lines[0]) - len(lines[0].lstrip())], text.endswith(","))
         return read
+
+    def document_line(self, lines: list[str]) -> int:
+        """The line the document lines write opens on, where the map's own record starts: the first."""
+        return 1
+
+    def records_reading(self) -> RecordsRead:
+        """The map a record of the document is read into alone, which writes it again as the document writes it."""
+        return RecordsRead.create()
+
+    def parts_drawn(self, lines: list[str]) -> list[tuple[int, int, list[str]]]:
+        """Each part of the file lines write that is drawn from the document's records rather than being one, as the
+        first and last line it is on and its lines drawn from the document lines now write: none, since a JSON document
+        is only its records."""
+        return []
 
     def record_kind(self, node_type: str) -> type[JsonRecordNode]:
         """The class this format writes a record of node_type as: the map's own node types (``screen_type``)."""

@@ -57,6 +57,10 @@ with description("a UX map written as an HTML mockup"):
     with it("should show each screen as an article"):
         expect(self.rendered).to(contain('<article class="screen" data-slug="catalog"'))
 
+    with it("should write each screen's markup on a line of its own, so an edit of one screen writes only its line"):
+        articles = [line for line in self.rendered.splitlines() if '<article class="screen"' in line]
+        expect(len(articles)).to(equal(len(self.source.screens)))
+
     with it("should import the story JavaScript"):
         expect(self.rendered).to(contain('src="stories/place_order.js" data-ux-story-ref'))
 
