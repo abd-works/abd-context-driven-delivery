@@ -11,9 +11,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
-from typing import Any
 
 from harness.graph.file_lines import long_path
+from harness.graph.removal_places import RemovalPlaces
 from harness.installation.data_class import data_field
 
 # The file in the graph's folder that keeps its change log; it belongs to the session, never to the project's history.
@@ -67,9 +67,9 @@ class NodeChange:
     operation and the arguments it was made with, each a string as a tool is called with it, and who made it. Its
     position is its place in the log, given when the log appends it. It keeps the node's name as it was before the
     edit, which a format that writes the name inside more, such as a class card's label in a drawing, finds it by. A
-    removal keeps where each format other than the node's own drew or declared it (written_at), read while the node was
-    still on the graph, so a format that writes the removal later, such as through ``graph.synch``, finds what to take
-    out without the node (*RemovalWritten*). An edit whose argument names another node by its path, such as a class's
+    removal keeps where each format other than the node's own drew, declared or carded it (written_at, *RemovalPlaces*),
+    read while the node was still on the graph, so a format that writes the removal later, such as through
+    ``graph.synch``, finds what to take out without the node (*RemovalWritten*). An edit whose argument names another node by its path, such as a class's
     member, keeps that node's name as it was before the edit (named_before, by the argument), so a format written after
     the graph took the edit, when the path leads nowhere, finds it on the node's own lines."""
 
@@ -82,20 +82,20 @@ class NodeChange:
     position: int = 0
     node_name: str = ""
     practice: str = ""
-    written_at: dict[str, Any] = field(default_factory=dict)
+    written_at: RemovalPlaces = field(default_factory=RemovalPlaces)
     named_before: dict[str, str] = field(default_factory=dict)
 
     @property
     def line(self) -> str:
         """The change as one line of the log."""
         said = {"position": self.position, "node_type": self.node_type, "node_path": self.node_path, "file": self.file, "operation": self.operation, "arguments": self.arguments, "source": self.source.value, "node_name": self.node_name, "practice": self.practice}
-        kept = {name: value for name, value in (("written_at", self.written_at), ("named_before", self.named_before)) if value}
+        kept = {name: value for name, value in (("written_at", self.written_at.said()), ("named_before", self.named_before)) if value}
         return json.dumps({**said, **kept}, ensure_ascii=False)
 
     @classmethod
     def from_line(cls, said: dict) -> "NodeChange":
         """The change one line of the log says."""
-        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]), str(said.get("node_name", "")), str(said.get("practice", "")) or _practice_kept_in(said["node_type"]), dict(said.get("written_at", {})), {str(name): str(value) for name, value in said.get("named_before", {}).items()})
+        return cls(said["node_type"], said["node_path"], said["file"], said["operation"], {str(name): str(value) for name, value in said.get("arguments", {}).items()}, ChangeSource(said.get("source", ChangeSource.CHAT.value)), int(said["position"]), str(said.get("node_name", "")), str(said.get("practice", "")) or _practice_kept_in(said["node_type"]), RemovalPlaces.from_said(said.get("written_at", {})), {str(name): str(value) for name, value in said.get("named_before", {}).items()})
 
 
     def at(self, position: int) -> "NodeChange":

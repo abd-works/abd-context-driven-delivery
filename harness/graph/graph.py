@@ -26,7 +26,6 @@ from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, FidelityFormat, NodeChange
-from harness.graph.removal_written import RemovalWritten
 from harness.graph.file_texts import FileTexts
 from harness.graph.write_failures import FailedWrite, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.graph_build import GraphBuild
@@ -1945,34 +1944,13 @@ class Graph(GraphExplorer):
         return len(behind) - len(log.waiting_for(written))
 
     def _removal_written(self, change: NodeChange, format: str, call: ToolCall) -> bool:
-        """Write change in format when it removed a node the graph no longer holds, from where the change keeps that
-        format drew or declared it (*RemovalWritten*), or in the file the change keeps as writing its own lines in
-        format (``_card_taken_out``); whether it was written."""
-        if change.operation != "remove":
-            return False
-        practice = self.practices.named(change.practice)
-        root = Path(practice.reading.in_graph.source_root)
-        removal = RemovalWritten(self.file_texts, root, change, practice.formats, self)
-        card = removal.card_of(format)
-        if card:
-            return self._card_taken_out(change, card, call)
-        return removal.written_in(format)
-
-    def _card_taken_out(self, change: NodeChange, card: str, call: ToolCall) -> bool:
-        """Take the node change removed out of card, a file that wrote its own lines besides the file its tools named,
-        found there by its path once the graph reads card again, its lines and the graph's node of it taken out as its
-        own format removes a node (``PersistentNode.removed``); whether card still held it."""
+        """Write change in format when it removed a node the graph no longer holds, as the node's kind writes a removal
+        it replays (``PersistentNode.removal_replayed_in``); whether it was written."""
         # The persistent node is a model node, whose module imports this one.
         from harness.graph.persistent_node import PersistentNode
 
-        root = Path(self.practices.named(change.practice).reading.in_graph.source_root)
-        self.reads.refresh([str(root / card)], apart=False, checks=False)
-        try:
-            node = PersistentNode.kinds[change.node_type].load(card, change.node_path, call=call)
-        except LookupError:
-            return False
-        node.removed()
-        return True
+        kind = PersistentNode.kinds.get(change.node_type)
+        return change.operation == "remove" and kind is not None and kind.removal_replayed_in(self, change, format, call)
 
     def node_changed_by(self, change: NodeChange, call: ToolCall) -> PersistentNode:
         """The node change was made on, as the graph holds it now, found for call: at the path the change names, else at

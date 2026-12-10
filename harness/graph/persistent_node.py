@@ -23,6 +23,7 @@ from harness.graph.edit_write import EditWrite
 from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.model_node import ModelNode
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
+from harness.graph.removal_places import RemovalPlaces
 from harness.graph.removal_written import RemovalWritten
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
@@ -368,7 +369,7 @@ class PersistentNode(ModelNode):
         # Each other file that writes the node's own lines, such as the card a model document gives a class code
         # declares, by its format.
         cards = {format: root / at.file for format, at in self._graph_node.places.items() if at.file and format not in DRAWN_FORMATS and not Format(format).is_code and at.file != self.change_file}
-        return replace(change, written_at=RemovalWritten.kept_for(drawings, code, root, cards))
+        return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code=code, cards=cards))
 
     def names_before_edit(self, operation: str, arguments: dict[str, str]) -> dict[str, str]:
         """The name of each node operation's arguments name by its path, by the argument, as the graph holds it before
@@ -602,6 +603,33 @@ class PersistentNode(ModelNode):
             kind.named(change.node_name).standing_on(node).renamed_on_own_lines(NodeLines(node, self.persisted_on.file_texts, place), self.name)
         except OwnLinesNotWritten:
             return False
+        return True
+
+    @classmethod
+    def removal_replayed_in(cls, graph: Any, change: NodeChange, format: str, call: ToolCall) -> bool:
+        """Write change, the removal of a node of this kind the graph no longer holds, in format, as graph holds the
+        project when it replays its log: in the file that wrote the node's own lines in format besides the file its
+        tools named (``removed_from_card``), else from where the change keeps that format drew or declared the node
+        (*RemovalWritten*); whether it was written. A kind whose node another node writes, such as a block of a spec
+        its holder renders, says how instead."""
+        card = change.written_at.cards.get(format)
+        if card:
+            return cls.removed_from_card(graph, change, card, call)
+        practice = graph.practices.named(change.practice)
+        return RemovalWritten(graph.file_texts, Path(practice.reading.in_graph.source_root), change, practice.formats, graph).written_in(format)
+
+    @classmethod
+    def removed_from_card(cls, graph: Any, change: NodeChange, card: str, call: ToolCall) -> bool:
+        """Take the node change removed out of card, a file that wrote its own lines besides the file its tools named,
+        found there by its path once graph reads card again, its lines and the graph's node of it taken out as its own
+        format removes a node (``removed``); whether card still held it."""
+        root = Path(graph.practices.named(change.practice).reading.in_graph.source_root)
+        graph.reads.refresh([str(root / card)], apart=False, checks=False)
+        try:
+            node = cls.load(card, change.node_path, call=call)
+        except LookupError:
+            return False
+        node.removed()
         return True
 
     def _removal_written_in(self, format: str, change: NodeChange) -> bool:

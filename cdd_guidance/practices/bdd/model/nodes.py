@@ -121,15 +121,27 @@ class BehaviorNode(CodeReadWith):
         the block holding the block it names, found on the graph by the change's path, rendered through format's adapter
         over its place there (*HoldsBlocks* ``written_in``), so a change read back from the log is written as the edit
         was; any other edit as every node writes it (``PersistentNode.lines_written_in``)."""
-        edit = _HOLDER_EDITS.get(change.operation)
-        if edit is None:
+        if change.operation not in _HOLDER_EDITS:
             return super().lines_written_in(format, change)
+        return self._written_by_holder(self._graph_node.practice, format, change)
+
+    @classmethod
+    def removal_replayed_in(cls, graph: Any, change: NodeChange, format: str, call: Any) -> bool:
+        """Write change, the removal of a block the graph no longer holds, in format, as graph replays its log: by the
+        block that held it, found on the graph by the change's path, as a removal written right after the edit is
+        (``_written_by_holder``)."""
+        return cls._written_by_holder(graph.practices.named(change.practice), format, change)
+
+    @classmethod
+    def _written_by_holder(cls, practice: Any, format: str, change: NodeChange) -> bool:
+        """Write change, a move, a removal or an addition, in format by the block holding the block it names, found on
+        practice's graph by the change's path and rendered through format's adapter over its place there (*HoldsBlocks*
+        ``written_in``); whether it was written, never when no block holds that path."""
         holder_path = change.node_path if change.operation in _ADDED_KINDS else change.node_path.rsplit("/", 1)[0]
-        practice = self._graph_node.practice
         holder = next((each for each in practice.reading.in_graph.nodes_at_path(holder_path) if each.source is not None), None)
         if holder is None:
             return False
-        return _holding(holder, practice, change.file).written_in(format, edit, _holder_arguments(change))
+        return _holding(holder, practice, change.file).written_in(format, _HOLDER_EDITS[change.operation], _holder_arguments(change))
 
     @property
     def _holder_node(self) -> Node | None:
