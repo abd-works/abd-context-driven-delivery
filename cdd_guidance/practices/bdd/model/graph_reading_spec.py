@@ -363,3 +363,79 @@ with description("a spec saved with a byte that is not UTF-8, read into the grap
     with it("should still read its describe tree, the byte read as a replacement character"):
         names = [node.name for node in self.graph.practices.named("bdd").reading.in_graph.nodes("Observation")]
         expect(names).to(equal(["should list a dish"]))
+
+
+_SHELF = """\
+from mamba import context, description, it
+
+with description("a shelf"):
+    with it("should start empty"):
+        pass
+
+    with context("with a book"):
+        with it("should hold one book"):
+            pass
+"""
+
+
+def _lines_of(nodes, holder) -> list:
+    """Each block straight under holder, by name, with the first and last line of the file it is read from."""
+    return sorted((child.name, child.source.start_line, child.source.end_line) for child in nodes.edge_index.direct_children(holder))
+
+
+with description("a describe of a spec on the knowledge graph, edited through its own lines"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp())
+        (self.folder / "shelf_spec.py").write_text(_SHELF, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.folder), ["bdd"], ["shelf_spec.py"])
+        self.reading = self.graph.practices.named("bdd").reading
+        self.shelf = next(node for node in self.reading.in_graph.nodes("Description") if node.name == "a shelf")
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("that is given a new context"):
+        with it("should answer the new context, taken from the line the render put it on"):
+            added = self.shelf.context_added("with two books")
+            expect((added.name, added.path, added.source.start_line, added.source.end_line)).to(equal(("with two books", "shelf-spec/a-shelf/with-two-books", 11, 12)))
+
+        with it("should keep every block it held at its lines, and end at the new context's last line"):
+            self.shelf.context_added("with two books")
+            expect((_lines_of(self.reading.in_graph, self.shelf), self.shelf.source.end_line)).to(
+                equal(([("should start empty", 4, 5), ("with a book", 7, 9), ("with two books", 11, 12)], 12))
+            )
+
+    with context("that is given a new it"):
+        with it("should hold the it at the line the render put it on"):
+            self.shelf.observation_added("should name its section")
+            expect(_lines_of(self.reading.in_graph, self.shelf)).to(
+                equal([("should name its section", 11, 12), ("should start empty", 4, 5), ("with a book", 7, 9)])
+            )
+
+    with context("that has a context moved before another"):
+        with it("should give each block the lines its describe's own lines now read it at"):
+            books = self.shelf.context_added("with two books")
+            book = next(node for node in self.reading.in_graph.nodes("Context") if node.name == "with a book")
+            books.move_before(book)
+            expect(_lines_of(self.reading.in_graph, self.shelf)).to(
+                equal([("should start empty", 4, 5), ("with a book", 10, 12), ("with two books", 7, 8)])
+            )
+
+
+with description("a spec file as it reads once an edit put a block's lines in it"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp())
+        (self.folder / "shelf_spec.py").write_text(_SHELF, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.folder), ["bdd"], ["shelf_spec.py"])
+        self.parts = self.graph.practices.named("bdd").reading.parts_as_read("shelf_spec.py")
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should begin the block whose own lines begin at a line"):
+        expect(self.parts.part_at_line(7).name).to(equal("with a book"))
+
+    with it("should begin no block at a line inside one"):
+        expect(self.parts.part_at_line(5)).to(equal(None))

@@ -268,9 +268,9 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
 
 class SpecAsRead:
     """*SpecAsRead* are the *PartsAsRead* of a spec, written in code or drawn by a BDD realization document: the
-    describe, context or `it` it now writes at a path, read from the file as it is on disk now by the model of its
-    format (``BddGraphReading.spec_as_read``), its path the kebab case of the names from its spec down, and that block
-    recorded under its parent as a read of the file records it (*BddGraphReading* ``behavior_added``)."""
+    describe, context or `it` whose own lines it now begins at a line, read from the file as it is on disk now by the
+    model of its format (``BddGraphReading.spec_as_read``), and that block recorded under its parent as a read of the
+    file records it (*BddGraphReading* ``behavior_added``)."""
 
     def __init__(self, reading: BddGraphReading, relative: str) -> None:
         # The file is read from disk, so a batch of edits holding its writes writes them first.
@@ -282,19 +282,12 @@ class SpecAsRead:
         self._lines = text.splitlines()
         self._spec = reading.spec_as_read(file, text)
 
-    def part_at(self, path: str, parent: str | None = None) -> "ModelNode | None":
-        return next((node for node in self._spec.behavior_nodes() if self._path_of(node) == path), None)
+    def part_at_line(self, line: int) -> "ModelNode | None":
+        """The describe, context or `it` whose own lines begin at line; none when no block begins there."""
+        return next((node for node in self._spec.behavior_nodes() if node.line == line), None)
 
     def recorded(self, part: "ModelNode", parent: Node) -> None:
         self._reading.behavior_added(part, parent, self._lines, self._relative)
-
-    def _path_of(self, node: "ModelNode") -> str:
-        """The path a read places node at: the kebab case of each name from its spec down to its own."""
-        names = []
-        while node is not None:
-            names.insert(0, Name(node.name).kebab)
-            node = node.parent
-        return "/".join(names)
 
 
 class SpecsRead:

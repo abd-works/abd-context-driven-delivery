@@ -115,23 +115,24 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         """The whole spec in its file, at place, else the lines it is read from."""
         return NodeLines(self._graph_node, texts, place)
 
-    def span_read(self, lines: list[str], adapter: type) -> "BddModel":
-        """The spec lines write, read by adapter, its format's (``spec_read``)."""
-        return adapter().spec_read(lines)
+    def span_read(self, lines: list[str], adapter: type, numbered_from: int = 1) -> "BddModel":
+        """The spec lines write, read by adapter, its format's (``spec_read``), lines' first numbered numbered_from."""
+        return adapter().spec_read(lines, numbered_from)
 
     def span_render(self, read: "BddModel") -> list[str]:
         """read rendered by what read it, as a render of its whole file writes it (``block_rendered``)."""
         return read.read_in.block_rendered(read)
 
-    def spec_read(self, lines: list[str]) -> "BddModel":
+    def spec_read(self, lines: list[str], numbered_from: int = 1) -> "BddModel":
         """The spec lines write in markdown: a BDD realization document, read in its heading notation from its title
-        (*RealizationBlocks*)."""
-        return _realization_blocks().spec_read(lines)
+        (*RealizationBlocks*), lines' first numbered numbered_from."""
+        return _realization_blocks().spec_read(lines, numbered_from)
 
-    def block_read(self, lines: list[str]) -> Description | Context | Observation | None:
+    def block_read(self, lines: list[str], numbered_from: int = 1) -> Description | Context | Observation | None:
         """The block lines write in markdown, read standing alone in a realization's heading notation
-        (*RealizationBlocks*): a describe or context from its heading, an `it` from its line in a fence."""
-        return _realization_blocks().block_read(lines)
+        (*RealizationBlocks*): a describe or context from its heading, an `it` from its line in a fence, lines' first
+        numbered numbered_from."""
+        return _realization_blocks().block_read(lines, numbered_from)
 
     def held_blocks(self) -> list:
         """Its outermost describes, in the order its file writes them."""

@@ -114,6 +114,16 @@ with description("a block of a BDD realization document read standing alone"):
             block.add_child("it", "should flush the change")
             expect(block.read_in.block_rendered(block)[len(lines):]).to(equal(["", "```", "it should flush the change", "```"]))
 
+    with context("that is a context read at the line of its file its heading is on"):
+        with it("should place the block and what it holds at their lines of the file"):
+            block = RealizationBlocks().block_read(DOCUMENT.splitlines()[10:16], 11)
+            expect((block.line, block.end_line, block.observations[0].line)).to(equal((11, 16, 15)))
+
+    with context("that is an it read at the line of its file it is on"):
+        with it("should place it at that line"):
+            observation = RealizationBlocks().block_read(["it should give the change the next position"], 15)
+            expect((observation.line, observation.end_line)).to(equal((15, 15)))
+
     with context("that is an it in a fence"):
         with it("should read and render it as its own line"):
             observation = RealizationBlocks().block_read(["it should give the change the next position"])

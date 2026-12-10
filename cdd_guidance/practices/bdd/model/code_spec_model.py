@@ -110,9 +110,10 @@ class CodeBddModel(BddModel):
         self.check_readable(text)
         return self.parse_code(text)
 
-    def spec_read(self, lines: List[str]) -> "CodeBddModel":
-        """The spec lines write, read by a model of this language made for it alone, which renders it again."""
-        read = type(self)().parse_code("\n".join(lines))
+    def spec_read(self, lines: List[str], numbered_from: int = 1) -> "CodeBddModel":
+        """The spec lines write, read by a model of this language made for it alone, which renders it again, lines'
+        first numbered numbered_from."""
+        read = type(self)().parse_code("\n".join(lines), numbered_from)
         read.read_in = read
         return read
 
@@ -137,15 +138,16 @@ class CodeBddModel(BddModel):
         lines.extend(self.top_level_gap() + self._foreign(canonical.written and canonical.written.closing_body, ""))
         return "\n".join(lines).strip("\n") + "\n"
 
-    def block_read(self, lines: List[str]) -> Optional[BehaviorBlock]:
+    def block_read(self, lines: List[str], numbered_from: int = 1) -> Optional[BehaviorBlock]:
         """The describe, context or `it` lines open with, read by this language standing alone at whatever depth its
-        file nests it, each line it holds numbered from the first of lines; none when they open no block. A nested
+        file nests it, each line it holds numbered at its file's line, lines' first numbered numbered_from; none when
+        they open no block. A nested
         block is read inside a describe of its own, which no render writes. The block keeps this model, which renders
         it again (``block_rendered``)."""
         nested = bool(lines) and lines[0][:1].isspace()
         held = [self.block_open("description", _HELD_ALONE), *lines, *self.block_close()] if nested else list(lines)
-        # The describe a nested block is read inside is written on the line before lines' first, numbered 0.
-        self.parse_code("\n".join(held), numbered_from=0 if nested else 1)
+        # The describe a nested block is read inside is written on the line before lines' first.
+        self.parse_code("\n".join(held), numbered_from=numbered_from - 1 if nested else numbered_from)
         top = self.descriptions[0] if self.descriptions else None
         block = next(iter(top.children_in_order()), None) if nested and top is not None else top
         if block is None:

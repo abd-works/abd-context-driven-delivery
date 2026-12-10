@@ -143,9 +143,10 @@ class BehaviorNode(CodeReadWith):
         """Its block in its format's file, at place, else the lines it is read from."""
         return NodeLines(self._graph_node, texts, place)
 
-    def span_read(self, lines: list[str], adapter: Any) -> BehaviorNode | None:
-        """The block lines write, read standing alone by a model of adapter, its format's (``block_read``)."""
-        return adapter().block_read(lines)
+    def span_read(self, lines: list[str], adapter: Any, numbered_from: int = 1) -> BehaviorNode | None:
+        """The block lines write, read standing alone by a model of adapter, its format's (``block_read``), lines' first
+        numbered numbered_from."""
+        return adapter().block_read(lines, numbered_from)
 
     def span_render(self, read: BehaviorNode) -> list[str]:
         """read rendered by the model that read it, as a render of its whole spec writes it (``block_rendered``)."""
@@ -207,10 +208,11 @@ class HoldsBlocks:
 
     def block_added(self, operation: str, name: str) -> Node:
         """Render this holder with a new context (operation ``new_context``) or `it` (``new_observation``) called name
-        after every block it holds, and answer the graph's new node, read from its lines."""
-        path = f"{self.graph_path}/{Name(name).kebab}"
-        self.rendered(operation, name=name, path=path)
-        return next(each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(path) if each.source is not None and each.source.file == self.change_file)
+        after every block it holds, and answer the graph's new node, read from its lines: the block the graph holds under
+        this holder at the last lines of the file the edit was written in."""
+        self.rendered(operation, name=name)
+        edges = self._graph_node.practice.reading.in_graph.edge_index
+        return max((each for each in edges.direct_children(self._graph_node) if each.source is not None and each.source.file == self.change_file), key=lambda each: each.source.start_line)
 
     def span_edited(self, read: Any, operation: str, arguments: dict[str, Any]) -> None:
         """Make operation's edit on read, this holder as its format's adapter read it: a block taken out, moved before
@@ -234,22 +236,33 @@ class HoldsBlocks:
 
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
         """Have the knowledge graph take operation's edit as a read of the lines just written gives it: the block taken
-        out dropped, the block moved held before the other, the block added read from the file, and this holder and
-        every block under it at the lines the adapter now reads it at (``lines_read_again``). Each is taken in the file
-        the block is read from, which for a block only a realization draws, in a holder read from code, is the
-        realization; a block added is read from the file the edit was written in."""
-        in_graph = self._graph_node.practice.reading.in_graph
+        out dropped, the block moved held before the other, and this holder and every block under it at the lines the
+        adapter now reads it at (``lines_read_again``), the block added then taken from the line that read writes it at
+        (``_added_taken``). Each is taken in the file the block is read from, which for a block only a realization
+        draws, in a holder read from code, is the realization; a block added is read from the file the edit was written
+        in."""
         taken = {
             "take_out": lambda: self._moved_over(arguments["path"], moved).removed(arguments["path"]),
             "move": lambda: self._move_taken(arguments["path"], arguments["before_path"], moved),
-            **dict.fromkeys(_ADDED_KINDS, lambda: MovedInGraph(in_graph, self.change_file).added(arguments["path"], self.graph_path)),
         }
+        if operation in _ADDED_KINDS:
+            self._added_taken(self.lines_read_again(), operation)
+            return
         if operation not in taken:
             super().span_taken(moved, operation, arguments)
             return
         if not taken[operation]():
             raise OwnLinesNotWritten(self, operation)
         self.lines_read_again()
+
+    def _added_taken(self, read: Any, operation: str) -> None:
+        """Have the knowledge graph take the block operation added after every block this holder holds, read is this
+        holder as its lines now read: the part the file the edit was written in begins at the line that writes the
+        last block read (*MovedInGraph* ``added_at``), under this holder."""
+        blocks = read.children_blocks() if isinstance(read, BehaviorNode) else read.held_blocks() if read is not None else []
+        in_graph = self._graph_node.practice.reading.in_graph
+        if not blocks or MovedInGraph(in_graph, self.change_file).added_at(max(block.line for block in blocks), self._graph_node) is None:
+            raise OwnLinesNotWritten(self, operation)
 
     def _move_taken(self, path: str, before_path: str, moved: MovedInGraph) -> bool:
         """Have the knowledge graph take the move of the block at path to before the block at before_path; whether it
@@ -293,30 +306,23 @@ class HoldsBlocks:
         self.lines_read_again(place)
         return True
 
-    def lines_read_again(self, place: Location | None = None) -> None:
-        """Give the spec this holder is in, and every block of it, the lines the adapter of a file's format reads them at
-        there now, once an edit wrote lines there, as a move does, which may write a block past the last line the graph
-        held for it and the spec past its end: each block of the graph found by its path under its parent. The file is
-        place's, by default the file its tools named it by."""
+    def lines_read_again(self, place: Location | None = None) -> Any:
+        """Give every block this holder holds the lines the adapter of a file's format reads them at there now, once an
+        edit wrote this holder's own lines there: its span alone read, numbered from its first line, each block of the
+        graph found by its path under its parent; answer the holder as read, none when its lines write none or it has
+        no place in the file. The file is place's, by default the file its tools named it by."""
         node = self._graph_node
-        practice = node.practice
-        edges = practice.reading.in_graph.edge_index
-        spec = node
-        while spec.type != "Spec" and edges.direct_parent(spec) is not None:
-            spec = edges.direct_parent(spec)
         file = place.file if place is not None else self.change_file
-        at = next((each for each in spec.places.values() if each.file == file), None)
+        # Its place as the write left it, which gave it the span its render wrote.
+        at = next((each for each in node.places.values() if each.file == file), None)
         if at is None:
-            return
-        adapter = practice.formats.adapter_class(Format.from_extension(Path(file).suffix).name)
-        kind = spec if isinstance(spec, HoldsBlocks) else adapter.from_graph_node(spec, practice, file)
-        texts = self.persisted_on.file_texts
-        written = len(texts.of(Path(practice.reading.in_graph.source_root) / file))
-        read = kind.span_read(kind.span_lines(texts, Location(file, 1, written)).text, adapter)
-        if read is None:
-            return
-        _placed(spec, file, at.line, written)
-        _lines_given(edges, spec, read, file)
+            return None
+        adapter = node.practice.formats.adapter_class(Format.from_extension(Path(file).suffix).name)
+        read = self.span_read(self.span_lines(self.persisted_on.file_texts, at).text, adapter, at.line)
+        if read is not None:
+            _placed(node, file, read.line, read.end_line)
+            _lines_given(node.practice.reading.in_graph.edge_index, node, read, file)
+        return read
 
 
 # The edit the block holding a block makes for each of the block's edits it renders (*HoldsBlocks* ``span_edited``).
@@ -325,13 +331,12 @@ _HOLDER_EDITS = {"move_before": "move", "remove": "take_out", "new_context": "ne
 
 def _holder_arguments(change: NodeChange) -> dict[str, str]:
     """The arguments of the edit the holder makes for change, each block named by its path: the block moved and the
-    one it goes before, the block taken out, or the block added under the holder by its name."""
+    one it goes before, the block taken out, or the name of the block added under the holder."""
     if change.operation == "move_before":
         return {"path": change.node_path, "before_path": change.arguments["other"]}
     if change.operation == "remove":
         return {"path": change.node_path}
-    name = change.arguments["name"]
-    return {"name": name, "path": f"{change.node_path}/{Name(name).kebab}"}
+    return {"name": change.arguments["name"]}
 
 
 def _at_path(block: Any, path: str) -> bool:

@@ -26,25 +26,30 @@ class SketchBddModel(BddModel):
     lens = SketchLens(("bdd:", "behavior driven development:"))
 
     def parse(self, text: str, file: str = "") -> BddModel:
-        """The describe tree of the sketch's BDD section, each node at the line of text that writes it: a subject one
-        heading level under the section's heading. A sketch with no BDD section is a section of its own when it opens
-        no other practice's, its subjects at its shallowest heading."""
+        """The describe tree of the sketch's BDD section, each node at the line of text that writes it (``numbered_read``)."""
+        return self.numbered_read(text, 1)
+
+    def numbered_read(self, text: str, numbered_from: int) -> BddModel:
+        """The describe tree of the sketch's BDD section, each node at the line of its file that writes it, text's first
+        line numbered numbered_from: a subject one heading level under the section's heading. A sketch with no BDD
+        section is a section of its own when it opens no other practice's, its subjects at its shallowest heading."""
         lines = text.splitlines()
         self.descriptions = []
         opening = next(((number, depth) for number, depth, title in _headings(lines) if self.lens.opens(title)), None)
         if opening is not None:
             number, depth = opening
             end = next((other - 1 for other, other_depth, _ in _headings(lines) if other > number and other_depth <= depth), len(lines))
-            return self.tree_read(lines, depth + 1, number + 1, end)
+            return self.tree_read(lines, depth + 1, number + 1, end, numbered_from)
         if not SketchOutline(text).body_for(self.lens).strip():
             return self
         depths = [depth for _, depth, _ in _headings(lines)]
-        return self.tree_read(lines, min(depths) if depths else _SUBJECT_DEPTH, 1, len(lines))
+        return self.tree_read(lines, min(depths) if depths else _SUBJECT_DEPTH, 1, len(lines), numbered_from)
 
-    def tree_read(self, lines: list[str], subject_depth: int, first: int, last: int) -> BddModel:
+    def tree_read(self, lines: list[str], subject_depth: int, first: int, last: int, numbered_from: int = 1) -> BddModel:
         """The describe tree lines first to last write, a subject at each heading of subject_depth and a state one
-        level deeper for each level under it, each node at the line that writes it (*_HeadingReader*)."""
-        _HeadingReader(self, subject_depth).read(lines, first, last)
+        level deeper for each level under it, each node at the line of its file that writes it, lines' first numbered
+        numbered_from (*_HeadingReader*)."""
+        _HeadingReader(self, subject_depth).read(lines, first, last, numbered_from)
         return self
 
     def render(self, canonical: BddModel, written: Written = Written()) -> str:
@@ -123,9 +128,10 @@ class _HeadingReader:
         self._fence: list[tuple[int, str]] | None = None
         self._pending_surface: list[str] = []
 
-    def read(self, lines: list[str], first: int, last: int) -> None:
+    def read(self, lines: list[str], first: int, last: int, numbered_from: int) -> None:
+        """Read lines first to last, each counted from 1, at the line of its file numbered_from places it at."""
         for number in range(first, last + 1):
-            self._read_line(number, lines[number - 1])
+            self._read_line(number + numbered_from - 1, lines[number - 1])
 
     def _read_line(self, number: int, raw: str) -> None:
         stripped = raw.strip()

@@ -31,10 +31,11 @@ class RealizationSpec:
     realization is the spec's source until development writes the spec in code, so BDD's node tools write their edits
     to its lines."""
 
-    def __init__(self, text: str) -> None:
+    def __init__(self, text: str, numbered_from: int = 1) -> None:
         self._lines = text.splitlines()
-        self.spec = SketchBddModel().parse(text)
-        self.spec.name, self.title_line = self._title()
+        self.spec = SketchBddModel().numbered_read(text, numbered_from)
+        self.spec.name, title_line = self._title()
+        self.title_line = title_line + numbered_from - 1
 
     def _title(self) -> tuple[str, int]:
         """The spec's name as the document's title writes it, and the title's line; the first line and no name when
@@ -52,25 +53,25 @@ class RealizationBlocks:
     spec from its title, a describe or context from its heading, an `it` as the line of its fence that writes it. A
     node edit writes a realization through it, over the node's own lines (``PersistentNode.rendered``)."""
 
-    def spec_read(self, lines: list[str]) -> BddModel:
+    def spec_read(self, lines: list[str], numbered_from: int = 1) -> BddModel:
         """The spec the realization lines write, from its title."""
-        spec = RealizationSpec("\n".join(lines)).spec
+        spec = RealizationSpec("\n".join(lines), numbered_from).spec
         spec.read_in = self
         return spec
 
-    def block_read(self, lines: list[str]) -> BehaviorNode | None:
-        """The block lines write, from its first line: an `it` line, or a heading and what it holds; none for lines
-        that open no block."""
+    def block_read(self, lines: list[str], numbered_from: int = 1) -> BehaviorNode | None:
+        """The block lines write, from its first line: an `it` line, or a heading and what it holds, each at the line
+        of its file, lines' first numbered numbered_from; none for lines that open no block."""
         first = lines[0].strip() if lines else ""
         if first.startswith("it "):
             observation = Observation(first[3:].strip())
-            observation.line = observation.end_line = 1
+            observation.line = observation.end_line = numbered_from
             observation.read_in = self
             return observation
         heading = _HEADING.match(first)
         if heading is None:
             return None
-        held = SketchBddModel().tree_read(lines, len(heading.group(1)), 1, len(lines))
+        held = SketchBddModel().tree_read(lines, len(heading.group(1)), 1, len(lines), numbered_from)
         block = held.descriptions[0] if held.descriptions else None
         if block is None:
             return None

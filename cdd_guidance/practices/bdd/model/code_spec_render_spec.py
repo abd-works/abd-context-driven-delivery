@@ -342,6 +342,10 @@ with description("a spec rendered to code"):
                 equal(("Context", "with an item added", 1, 6))
             )
 
+        with it("should read the block at its lines of the file, its first numbered as the line it is on"):
+            block = PythonBddModel().block_read(self.block_lines, 15)
+            expect((block.line, block.end_line, block.children_in_order()[0].line)).to(equal((15, 20, 19)))
+
         with it("should render the block as a render of its whole spec writes it"):
             expect(self.block.read_in.block_rendered(self.block)).to(equal(self.block_lines))
 
