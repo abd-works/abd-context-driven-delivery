@@ -11,6 +11,7 @@ from harness.annotations.name import Name
 from harness.graph.file_lines import long_path
 from harness.graph.location import Location
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
+from harness.graph.held_still import HeldStill
 from harness.graph.node_lines import NodeLines
 from harness.graph.opened_model import LinesEdit, OpenedModel
 from harness.graph.persistent_node import DRAWN_FORMATS
@@ -79,6 +80,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # The last change of the session graph's change log when the map was last shown: an edit on it made after
         # another edit is made on the map shown again.
         self.shown_at = 0
+        # The map last shown from the graph, which stands for the graph as held while no edit is made since.
+        self._shown: StoryMap | None = None
         # The thin slice's text as the map was last shown, so a save merges its own change to the increments into the
         # thin slice as it is then, keeping one another call saved in between.
         self._shown_slice: str | None = None
@@ -868,6 +871,16 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             return self._shown_as_held()
         return self._model
 
+    def keep_held_still(self) -> None:
+        """Keep the map last shown as the model a render of its file draws while the graph is held still (*HeldStill*
+        ``keep``), when the graph took no edit since it was shown, so the drawings' renders before an edit draw it rather
+        than make the map from the graph again; nothing otherwise, as for a map not yet shown."""
+        # The Stories formats import the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.stories_formats import drawn_key
+
+        if self._shown is not None and self._model is self._shown and self.shown_at == self.graph.changes.last_position:
+            HeldStill.keep(drawn_key([self._path]), self._shown)
+
     def _shown_as_held(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file now, without making the graph current first: what an
         edit just made on the graph reads back as, since the graph took the edit in place."""
@@ -878,6 +891,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             shown = GraphStoryMap(self._practice.reading.story_tree, [self._path], self._session.checkout.root).story_map()
             shown.opened = self
             self._model = shown
+            self._shown = shown
             self.shown_at = self.graph.changes.last_position
             self._read_from = self._path
             self._shown_slice = self._slice_now()

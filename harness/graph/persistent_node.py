@@ -382,8 +382,9 @@ class PersistentNode(ModelNode):
             return change
         root = self._source_root
         # Each drawing's render before the edit makes the practice's model from the graph, which takes no edit until
-        # they are done, so the model is made once for all of them (*HeldStill*).
+        # they are done, so the model is made once for all of them, or not at all when the node stands on it (*HeldStill*).
         with HeldStill.held():
+            self.keep_models_held_still()
             drawings = {format: before for format in DRAWN_FORMATS if (before := self._drawn_before(format, root)) is not None}
             others = {name: drawn for name, drawn in self.other_drawings_before().items() if drawn}
         if change.operation != "remove":
@@ -400,6 +401,12 @@ class PersistentNode(ModelNode):
         it changes the ids of cells a person placed: a rename, whose cells are paired with the ones a render after it
         draws for the same nodes, and a removal, whose cells are taken off."""
         return operation in ("remove", "rename")
+
+    def keep_models_held_still(self) -> None:
+        """Keep, while the graph is held still before an edit it has yet to take, each model of it this node already
+        stands on, made from the graph as it is held, under the key the practice's formats make it by (*HeldStill*
+        ``keep``), so the renders of each drawing before the edit draw that model rather than make it again; nothing for
+        a kind of node that stands on none."""
 
     def other_drawings_before(self) -> dict[str, dict[str, DrawnBefore]]:
         """What each other drawing its practice keeps beside the node's file draws before a rename or a removal the graph

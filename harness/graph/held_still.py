@@ -5,7 +5,8 @@ edit makes of each drawing before the graph takes the edit (*DrawnBefore*): each
 model from the graph again, and on a large story map that is the larger part of the edit's time. That work holds the
 graph still (``held``), and a practice's formats make a model through ``made``, which keeps it, by a key the practice
 gives, until the work is done; with nothing held still, ``made`` makes the model each time, since the graph may have
-changed since the last one."""
+changed since the last one. Work that already holds a model made from the graph as it is held, such as the story map an
+edit loaded, keeps it (``keep``), so the renders make none."""
 
 from __future__ import annotations
 
@@ -42,3 +43,12 @@ class HeldStill:
         if key not in kept:
             kept[key] = make()
         return kept[key]
+
+    @staticmethod
+    def keep(key: Hashable, model: Any) -> None:
+        """Keep model, already made from the graph as it is held still now, for key, so ``made`` answers it rather than
+        making it again; nothing when the graph is not held still, since it may change before the model is asked for,
+        or when a model is already kept for key."""
+        kept = _KEPT.get()
+        if kept is not None:
+            kept.setdefault(key, model)

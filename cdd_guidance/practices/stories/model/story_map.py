@@ -521,6 +521,11 @@ class StoryNode(PersistentNode, ABC):
             return self.written_in_code(format, change)
         return super().lines_written_in(format, change)
 
+    def keep_models_held_still(self) -> None:
+        """Keep the story map this node stands on, when the graph took no edit since it was shown, as the map each
+        drawing's render before the edit draws (``OpenedStoryMap.keep_held_still``)."""
+        self.story_map.opened.keep_held_still()
+
     def other_drawings_before(self) -> Dict[str, Dict[str, DrawnBefore]]:
         """What the thin slice's drawing beside its story map draws before a rename or removal of this node, by format
         (``OpenedStoryMap.slices_drawn_before``), kept on the change so the lane cards of its stories are renamed or taken

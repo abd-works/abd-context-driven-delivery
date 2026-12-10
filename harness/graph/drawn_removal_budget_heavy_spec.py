@@ -36,13 +36,14 @@ _REMOVED = "epic-7/area-7-3/story-7-3-2"
 
 
 def _story_map() -> str:
-    """A story map of _EPICS epics, each of _SUB_EPICS sub-epics of _STORIES stories."""
+    """A story map of _EPICS epics, each of _SUB_EPICS sub-epics of _STORIES stories, written as this repository's is:
+    its title on a heading of its own, each epic a heading one level under the sub-epics it holds."""
     lines = []
     for epic in range(_EPICS):
-        lines.append(f"## (E) Epic {epic}")
+        lines.append(f"# (E) Epic {epic}")
         for area in range(_SUB_EPICS):
-            lines.append(f"### (E) Area {epic} {area}")
-            lines.extend(f"#### (S) Shopper --> Story {epic} {area} {story}" for story in range(_STORIES))
+            lines.append(f"## (E) Area {epic} {area}")
+            lines.extend(f"### (S) Shopper --> Story {epic} {area} {story}" for story in range(_STORIES))
     return "# Story Map\n\n" + "\n".join(lines) + "\n"
 
 

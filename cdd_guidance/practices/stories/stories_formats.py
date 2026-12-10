@@ -22,6 +22,12 @@ from cdd_guidance.practices.stories.model.story_map import StoryMap
 _THIN_SLICE_ORDER = "thin_slice"
 
 
+def drawn_key(files: list[Path]) -> tuple[str, ...]:
+    """The key the story map the graph holds of files is made by while the graph is held still (*HeldStill*), each file
+    by its whole path, so the map an edit loaded and the map each drawing's render draws are found as one."""
+    return ("story map", *(str(Path(file).resolve()) for file in files))
+
+
 class ThinSlicedMap:
     """A story map read with the increments of the thin slice beside it, to be drawn as that thin slice: one lane for
     each increment, holding the stories it delivers under their sub-epics. A render of ``thin-slice.md`` to a drawing
@@ -83,7 +89,7 @@ class StoriesFormats(PracticeFormats):
         if tree is None:
             return None
         # Made once for every drawing an edit renders while the graph is held still (*HeldStill*); each render copies it.
-        drawn = HeldStill.made(("story map", *map(str, files)), lambda: GraphStoryMap(tree, files, self._practice.session.checkout.root).story_map())
+        drawn = HeldStill.made(drawn_key(files), lambda: GraphStoryMap(tree, files, self._practice.session.checkout.root).story_map())
         return drawn if drawn.epics else None
 
     def drawn_for(self, format: Format, graph: Any, files: list[Path]) -> StoryMap | ThinSlicedMap | None:
@@ -96,7 +102,7 @@ class StoriesFormats(PracticeFormats):
         project = self._practice.session.checkout.root
         if self._draws_thin_slice(format, files):
             story_map = StoryMapFiles(files[0].parent).nearest()
-            drawn = GraphStoryMap(tree, [story_map], project).story_map() if story_map is not None else None
+            drawn = HeldStill.made(drawn_key([story_map]), lambda: GraphStoryMap(tree, [story_map], project).story_map()) if story_map is not None else None
             return ThinSlicedMap(drawn) if drawn is not None and drawn.epics else None
         if self._on_their_map(format, files):
             drawn = GraphStoryMap(tree, [file for file in files if not is_story_map_file(file)], project).on_their_map()
