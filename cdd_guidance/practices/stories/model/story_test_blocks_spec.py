@@ -11,6 +11,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWithComments, StoryTestBlock
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.graph import Graph
+from harness.graph.location import Location
 
 STORY_TEST = "story_tests/sell-books/fill-cart/add-book/add_book_story.test.py"
 STORY_TEST_TEXT = '''from story_test import and_, scenario, story, then, when
@@ -50,6 +51,11 @@ with description("the block a story map's node is written as in a story test") a
     with it("should say where lines of its span are written, counted from its first line"):
         place = self.block("Add two books").location_of(1, 2)
         expect((place.file, place.line, place.end_line)).to(equal((STORY_TEST, 10, 11)))
+
+    with it("should be the block at the place it is given, such as the story call a story is headed under"):
+        writing = Stories().formats.adapter_class("python")().writing
+        block = StoryTestBlock(self.nodes["Add one book"], self.graph.file_texts, "python", writing, Location(STORY_TEST, 9))
+        expect(block.text).to(equal(STORY_TEST_TEXT.splitlines()[8:11]))
 
     with context("of a story, with the comment lines above it"):
         with before.each:

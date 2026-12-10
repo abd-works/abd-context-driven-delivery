@@ -424,6 +424,15 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         when it holds it in no story test of format."""
         return [node for node in self._practice.reading.in_graph.nodes_at_path(path) if node.places.get(format) is not None and node.places[format].line]
 
+    def code_places_of(self, path: str, format: str) -> list[tuple[Node, Location]]:
+        """Each node the knowledge graph holds at path beside each place it holds it written at in a story test of
+        format, a code format: its place in that format (``Node.places``), and a story's call among the headings it is
+        written under there (``StoriesReading.headings_of``)."""
+        held = self._practice.reading.in_graph.nodes_at_path(path)
+        placed = [(node, node.places[format]) for node in held if node.places.get(format) is not None and node.places[format].line]
+        headed = [(node, place) for node in held for place in self._practice.reading.headings_of(node) if Format.from_extension(Path(place.file).suffix).name == format]
+        return [*placed, *headed]
+
     def scenario_blocks_under(self, path: str, format: str) -> list[StoryTestBlock]:
         """The block each scenario the knowledge graph holds directly under the story at path is written as in a story
         test of format, whether or not a scenarios file names the scenario, such as a scenario written only in code."""
@@ -518,7 +527,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         above it (*OutlineNodeLines* ``heading_put_after``): after the sibling before it and every node under that
         sibling, else after parent's own lines for a first story, or after parent and every node under it for a first
         sub-epic; every other line left as it was. The knowledge graph takes the addition on its nodes (*MovedInGraph*
-        ``added``) and answers the map as it then holds it. A new node is delivered by no increment and has no scenarios
+        ``added_at``) and answers the map as it then holds it. A new node is delivered by no increment and has no scenarios
         file, so neither is written. Refused (``_refused_off_own_lines``) when this file is not a markdown outline, or no
         node above it is read from this file, as for the first epic of a map."""
         if self.refusal:

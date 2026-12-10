@@ -41,6 +41,18 @@ QUOTED_TEXT = STORY_TEST_TEXT.replace('with when("the Shopper adds a book"):', "
 )
 
 
+def _read_again(root: Path) -> Graph:
+    """A knowledge graph that reads the story test fresh from root."""
+    graph = Graph()
+    graph.load_files(str(root), ["stories"], [STORY_TEST])
+    return graph
+
+
+def _lines_held(graph: Graph) -> list:
+    """The name of each node graph reads from the story test, beside the lines it places it on."""
+    return sorted((node.name, node.source.start_line, node.source.end_line) for node in graph.practices.named("stories").reading.in_graph.nodes() if node.type != "File")
+
+
 def _changed(was: str, now: str) -> list:
     """Each line now writes otherwise than was, beside the line it was."""
     return [(before, after) for before, after in zip(was.splitlines(), now.splitlines()) if before != after]
@@ -212,3 +224,36 @@ with description("the block a story test writes a node as, rendered through the 
 
             with it("should write only the But's opening line"):
                 expect(_changed(QUOTED_TEXT, self.written())).to(equal([("        with but_('the Shopper has no card'):", '        with but_("the Shopper has no saved card"):')]))
+
+    with context("of a story, rendered with its second scenario moved before its first"):
+        with before.each:
+            node = self.node(5)
+            # The story's span starts at its comment lines, line 3: its scenarios begin 3 and 12 lines in.
+            self.wrote = Story("Add Book").rendered_on(node, node.places["python"], "parts_moved", {"first": 12, "last": 12, "before": 3})
+
+        with it("should write the second scenario's block, every line as it was, above the first's"):
+            lines = STORY_TEST_TEXT.splitlines(keepends=True)
+            expect(self.written()).to(equal("".join([*lines[:5], *lines[14:], *lines[5:14]])))
+
+        with it("should give each node of the story test the lines a fresh read of it gives"):
+            expect(_lines_held(self.graph)).to(equal(_lines_held(_read_again(self.root))))
+
+    with context("of a scenario, rendered with its Then moved before its When and the And chained onto it"):
+        with before.each:
+            node = self.node(6)
+            Scenario("Add one book").rendered_on(node, node.places["python"], "parts_moved", {"first": 7, "last": 7, "before": 3})
+
+        with it("should write the Then's block above the When's"):
+            lines = STORY_TEST_TEXT.splitlines(keepends=True)
+            expect(self.written()).to(equal("".join([*lines[:8], *lines[12:14], *lines[8:12], *lines[14:]])))
+
+        with it("should give each node of the story test the lines a fresh read of it gives"):
+            expect(_lines_held(self.graph)).to(equal(_lines_held(_read_again(self.root))))
+
+    with context("of a scenario, rendered with a step moved before a line that begins no step"):
+        with before.each:
+            node = self.node(6)
+            self.moving = lambda: Scenario("Add one book").rendered_on(node, node.places["python"], "parts_moved", {"first": 7, "last": 7, "before": 4})
+
+        with it("should refuse the move"):
+            expect(self.moving).to(raise_error(OwnLinesNotWritten))

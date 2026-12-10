@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import TYPE_CHECKING, Annotated, Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Annotated, Any, Callable, Dict, List, Optional, Tuple
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
@@ -453,6 +453,36 @@ class StoryNode(PersistentNode, ABC):
         """Where each part of its block, lines, is written in a story test, as adapter reads the block; none for a kind
         whose format reads no block."""
         return []
+
+    def moved_in_code(self, format: str) -> bool:
+        """Write its move before the node it moved before in each story test of format that writes them both: the block
+        of its parent there rendered through the format's adapter with its block, and those of the steps chained onto
+        it, moved before the other's (``parts_moved_in_code``). Whether each story test that writes it also wrote the
+        node it moved before, a move having nothing to write when no story test writes it."""
+        held = self._blocks_held(format)
+        moved, before = (held[0] if held else []), (held[1] if len(held) > 1 else [])
+        written = True
+        for file in dict.fromkeys(block.node.places[format].file for block in moved):
+            lines = sorted({block.line for block in moved if block.node.places[format].file == file})
+            targets = [block.line for block in before if block.node.places[format].file == file]
+            written = bool(targets) and self.parent.parts_moved_in_code(format, file, (lines[0], lines[-1]), min(targets)) and written
+        return written
+
+    def parts_moved_in_code(self, format: str, file: str, moved: Tuple[int, int], before: int) -> bool:
+        """Move the parts of its block in the story test file of format that begin on moved's first line through its
+        last, with the lines up to the next part, before the part that begins on line before, by rendering it through
+        the format's adapter with them moved (``rendered_on``); whether its block holds those parts, and so was
+        written."""
+        held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file and place.line < moved[0]]
+        if not held:
+            return False
+        holder, place = max(held, key=lambda each: each[1].line)
+        adapter = holder.practice.formats.adapter_class(format)
+        top = type(self).kind_written_by(adapter).named(self.name).standing_on(holder).span_lines(self.persisted_on.file_texts, place).location_of(0, 0).line
+        try:
+            return self.rendered_on(holder, place, "parts_moved", {"first": moved[0] - top, "last": moved[1] - top, "before": before - top})
+        except OwnLinesNotWritten:
+            return False
 
     def taken_out_of_code(self, blocks: List["StoryTestBlock"]) -> bool:
         """Take out each of blocks, the blocks it and the steps chained onto it were written as, the last first so the
@@ -1036,7 +1066,7 @@ class Step(CodeHeld):
         """Write the step's edit in each block the story tests of format write it as: what it says (``rename``) or the
         keyword it opens with, the step rendered through the format's adapter (``rendered_in_code``); its block, and
         those of the steps chained onto it, taken out the same way (``taken_out_of_code``) or moved before the step it
-        moved before; a step chained onto it put in after the last one, its scenario rendered (``put_in_code``). A step
+        moved before, its scenario rendered (``moved_in_code``); a step chained onto it put in after the last one, its scenario rendered (``put_in_code``). A step
         no story test writes has nothing to write there."""
         if change.operation in ("rename", "edit_keyword"):
             return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.text})
@@ -1045,7 +1075,7 @@ class Step(CodeHeld):
         if change.operation == "remove":
             return self.taken_out_of_code([block for held in self._blocks_held(format)[:1] for block in held])
         if change.operation == "move_before":
-            return _blocks_moved(self._blocks_held(format))
+            return self.moved_in_code(format)
         return super().code_edit_written(format, change)
 
     def _continuation_written_in_code(self, format: str) -> bool:
@@ -1350,7 +1380,7 @@ class Scenario(CodeHeld):
         """Write the scenario's edit in each block the story tests of format write it as: its name, the scenario
         rendered through the format's adapter (``rendered_in_code``); a step added put in after its last step
         (``put_in_code``); its block taken out the same way (``taken_out_of_code``), or moved before the scenario it
-        moved before. A scenario no story test writes has nothing to write there."""
+        moved before, its story rendered (``moved_in_code``). A scenario no story test writes has nothing to write there."""
         opened = self.story_map.opened
         if change.operation == "rename":
             return self.rendered_in_code(opened.path_now(self), format, "rename", {"name": self.name})
@@ -1359,7 +1389,7 @@ class Scenario(CodeHeld):
         if change.operation == "remove":
             return self.taken_out_of_code([block for held in self._blocks_held(format)[:1] for block in held])
         if change.operation == "move_before":
-            return _blocks_moved(self._blocks_held(format))
+            return self.moved_in_code(format)
         return super().code_edit_written(format, change)
 
     def steps_in(self, step_type: StepType) -> List[Step]:
@@ -2436,21 +2466,6 @@ def scenario_local_name(written: str) -> str:
     """The kebab name of a scenario written as written, with the row placeholder an outline's name may end with left
     out: ``Port the number: ${example}`` is ``port-the-number``."""
     return Name(_ROW_PLACEHOLDER.sub("", written)).kebab
-
-
-def _blocks_moved(held: List[List["StoryTestBlock"]]) -> bool:
-    """Move each block of held's first list, a node's and those of the steps chained onto it, before the first block of
-    its second, the node it moved before, every node of the file between them moved with it (*NodeLines*
-    ``move_before``). Whether the move had a block to go before, or there was nothing to move."""
-    moved = held[0] if held else []
-    before = held[1] if len(held) > 1 else []
-    if not moved:
-        return True
-    if not before:
-        return False
-    for block in moved:
-        block.move_before(before[0])
-    return True
 
 
 def _renumber(nodes: List[StoryNode]) -> None:

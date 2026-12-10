@@ -76,14 +76,16 @@ def _opened(line: str) -> Optional[tuple]:
 class SpanAsRead:
     """The lines a node of a Python story test was read from for an edit, the story test's writing, the line that opens
     the node's block (``opening``), the lines among them the read found the fact an edit writes on (``marked``), such
-    as a story's actor or a scenario's examples, and what an edit puts in or takes out: a part's block put in among
-    the parts of the block (``put``), or the whole span taken out (``taken_out``)."""
+    as a story's actor or a scenario's examples, and what an edit puts in, moves or takes out: a part's block put in
+    among the parts of the block (``put``), a stretch of its parts moved before another part (``moved``), or the whole
+    span taken out (``taken_out``)."""
 
     lines: List[str]
     writing: Any
     opening: int = 0
     marked: List[int] = field(default_factory=list)
     put: Optional[Tuple[int, List[str]]] = None
+    moved: Optional[Tuple[int, int, int]] = None
     taken_out: bool = False
 
     @classmethod
@@ -136,6 +138,19 @@ class SpanAsRead:
         self.put = (end + 1, [f"{inner}{line}" if line else line for line in block])
         return True
 
+    def parts_moved(self, first: int, last: int, before: int) -> bool:
+        """Move the parts from the one that begins at first through the one that begins at last, with the lines up to
+        the part after them, to just before the part that begins at before, every line of them as read; whether each is
+        a part's first line. A move before one of the moved parts moves nothing."""
+        parts = self.parts
+        starts = [start for start, _ in parts]
+        if not {first, last, before} <= set(starts) or last < first:
+            return False
+        if not first <= before <= last:
+            after = starts.index(last) + 1
+            self.moved = (first, starts[after] - 1 if after < len(starts) else parts[after - 1][1], before)
+        return True
+
     def opening_rendered(self, opening: str) -> List[str]:
         """The lines as read, the one that opens its block written as opening at the indent it was read at."""
         return [*self.lines[: self.opening], f"{_indent_of(self.lines[self.opening])}{opening}", *self.lines[self.opening + 1:]]
@@ -148,10 +163,15 @@ class SpanAsRead:
         return [*lines[:start], *(f"{indent}{self.writing.language.comment(line)}" for line in written), *lines[end:]]
 
     def edit_rendered(self, lines: List[str]) -> List[str]:
-        """lines, the lines as read and written again, with what the edit puts in or takes out: nothing for a span taken
-        out, else the part put in at its place."""
+        """lines, the lines as read and written again, with what the edit puts in, moves or takes out: nothing for a span
+        taken out, else the part put in at its place, or the parts moved before the part they go before."""
         if self.taken_out:
             return []
+        if self.moved is not None:
+            start, end, before = self.moved
+            block, rest = lines[start:end + 1], [*lines[:start], *lines[end + 1:]]
+            at = before if before < start else before - len(block)
+            return [*rest[:at], *block, *rest[at:]]
         if self.put is None:
             return lines
         at, block = self.put
@@ -172,15 +192,22 @@ class PythonCodeLines:
     where a part put in went (``parts_placed``)."""
 
     def span_lines(self, texts: "FileTexts", place: "Optional[Location]") -> "StoryTestBlock":
-        """Its block in the story test the knowledge graph places it in."""
+        """Its block in the story test at place, else where the knowledge graph places it."""
         node = self._graph_node
-        return StoryTestBlock(node, texts, "python", node.practice.formats.adapter_class("python")().writing)
+        return StoryTestBlock(node, texts, "python", node.practice.formats.adapter_class("python")().writing, place)
 
     def parts_placed(self, lines: "StoryTestBlock", adapter: type) -> List[Location]:
         """Where each part of its block, lines, is written in the story test, as the adapter reads the block; none when
         the block opens no node of its kind."""
         read = self.span_read(lines.text, adapter)
         return [] if read is None else [lines.location_of(start, end) for start, end in read.span_as_read.parts]
+
+    def _parts_moved(self, read: "PythonCodeLines", arguments: Dict[str, Any]) -> None:
+        """Move read's parts from the one that begins at arguments' first through the one that begins at its last
+        before the one that begins at its before, each counted from its span's first line; refused when one of them
+        begins no part."""
+        if not read.span_as_read.parts_moved(arguments["first"], arguments["last"], arguments["before"]):
+            raise OwnLinesNotWritten(self, "parts_moved")
 
     def _taken_out(self, read: "PythonCodeLines", operation: str) -> bool:
         """Whether operation takes read's block out, marking it so."""
@@ -257,6 +284,8 @@ class PythonScenario(PythonCodeLines, CodeScenario):
         elif operation == "step_put":
             if not read.span_as_read.part_put(read.span_as_read.writing.step_block(arguments["step"], ""), arguments.get("after")):
                 raise OwnLinesNotWritten(self, operation)
+        elif operation == "parts_moved":
+            self._parts_moved(read, arguments)
         elif not self._taken_out(read, operation):
             raise OwnLinesNotWritten(self, operation)
 
@@ -270,9 +299,10 @@ class PythonStory(PythonCodeLines, CodeStory):
     syntax = PythonScenario.syntax
 
     def span_lines(self, texts: "FileTexts", place: "Optional[Location]") -> "StoryTestBlock":
-        """The comment lines, in the story test's language, just above the line its block opens on, and its block."""
+        """The comment lines, in the story test's language, just above the line its block opens on at place, else where
+        the knowledge graph places it, and its block."""
         node = self._graph_node
-        return StoryBlockWithComments(node, texts, "python", node.practice.formats.adapter_class("python")().writing)
+        return StoryBlockWithComments(node, texts, "python", node.practice.formats.adapter_class("python")().writing, place)
 
     def span_read(self, lines: List[str], adapter: type) -> Optional["PythonStory"]:
         """The story its block opens, below the comment lines that describe it, with the actor they name and the line
@@ -300,6 +330,8 @@ class PythonStory(PythonCodeLines, CodeStory):
             read.actors = [arguments["actor"]] if arguments["actor"] else []
         elif operation == "scenario_put":
             read.span_as_read.part_put(read.span_as_read.writing.scenario_block(arguments["scenario"], ""), None)
+        elif operation == "parts_moved":
+            self._parts_moved(read, arguments)
         else:
             raise OwnLinesNotWritten(self, operation)
 
