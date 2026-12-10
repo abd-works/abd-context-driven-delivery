@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import shutil
 import tempfile
 
 from mamba import before, context, describe, it
@@ -149,6 +150,17 @@ with describe("the file of the last answer a worker gave a graph"):
             self.answer.changed_by([self.folder / "story-map.md"], since)
             self.answer.changed()
             expect(self.answer.file_with_edits).to(equal(None))
+
+    # Reported 2026-12-10 from chat 95015c6b: every node edit and canvas render failed with GraphBuildFailed, the
+    # worker's FileNotFoundError writing answer-17.json, because the graph's answers folder in the temp folder had
+    # been removed from outside while the cdd server kept running.
+    with context("whose folder was removed from outside, as a temp folder clean-up removes it"):
+        with it("gives a next file the worker can write"):
+            first = self.answer.next_file()
+            shutil.rmtree(first.parent)
+            second = self.answer.next_file()
+            second.write_text("{}", encoding="utf-8")
+            expect(second.read_text(encoding="utf-8")).to(equal("{}"))
 
 
 # Reported 2026-12-02 from pml-web: a render's graph build failed with "the graph build's worker process exited with

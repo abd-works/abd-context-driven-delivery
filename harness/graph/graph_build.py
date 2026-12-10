@@ -347,6 +347,8 @@ class HeldAnswer:
         if self._folder is None:
             self._folder = Path(tempfile.mkdtemp(prefix="cdd-graph-answers-"))
             weakref.finalize(self, shutil.rmtree, str(self._folder), True)
+        # A temp folder clean-up can remove the folder while the server runs; make it again so the worker can write.
+        self._folder.mkdir(parents=True, exist_ok=True)
         self._count += 1
         return self._folder / f"answer-{self._count}.json"
 
