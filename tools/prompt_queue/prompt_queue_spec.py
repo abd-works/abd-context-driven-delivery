@@ -1635,6 +1635,15 @@ with describe("the robot brief every robot reads"):
         with it("tells the robot to commit each finished step's files before ticking it"):
             expect(self.brief).to(contain("commit that step's files"))
 
+        with it("keeps generated practice content uncommitted until the person accepts it"):
+            expect(self.brief).to(contain("leave it uncommitted until the person accepts it"))
+
+        with it("has the report link each file for the person to review by its whole path"):
+            expect(self.brief).to(contain("each file as a link to its whole path"))
+
+        with it("has the robot answer an open question from the sources before it goes to the person"):
+            expect(self.brief).to(contain("Answer each question a source answers yourself"))
+
         with it("tells a robot started on a card another robot left to read its steps first and go on from the first not done"):
             expect(self.brief).to(contain("read its steps first and go on from the first step not done"))
 

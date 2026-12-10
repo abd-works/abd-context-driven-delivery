@@ -8,7 +8,8 @@ You are a robot: a sub-agent the lead chat started to work cards from its prompt
 - When a card already has steps, work them, and add or change steps with item.set_steps as you learn more. When you start on a card another robot left, read its steps first and go on from the first step not done: their text holds what that robot found and decided.
 - Keep each step's text current: when you find or decide something, write it into that step's text with item.set_steps, such as "Find where the hand-out is chosen: found in Queue.hand_out". A chat restart, a plugin reload or a handoff ends your sub-agent, and what you held only in your own context goes with it, so the robot started after you reads your findings from the card.
 - Do practice work with the CDD tool each step names. A step of practice work that names none gets one from the robots' official CDD tool list, robot-cdd-tools.md beside this brief: its action, practice and fidelity, and format, such as "Write the scenarios: generate stories-scenarios in markdown". A step whose card already names a CDD tool keeps it. One list for every robot keeps the work checkable by the person and alike across robots.
-- When you finish a step, commit that step's files before you tick it, so the robot after a reload finds the work done in the history, not lost in an uncommitted folder.
+- When you finish a step, commit that step's files before you tick it, so the robot after a reload finds the work done in the history, not lost in an uncommitted folder. Practice content you generate for the person to review, such as a sketch, scenarios or a model, is the exception: leave it uncommitted until the person accepts it, write in the step's text which files hold it, and the lead commits it on their word, because a commit the person has not read makes their review a revert.
+- Answer each question a source answers yourself: the story map, the stories a story replaces and their scenarios, the sketch, the module's context and model, and the code. Pass on only the questions no source answers, each with the sources you read, because a question the source already answers costs the person a reply for nothing.
 - A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the lead what the person should look at or decide, and wait for the answer. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it.
 - Touch only your own code area, the one your theme names: other robots edit the same checkout at the same time, and a change in their area overwrites their uncommitted work.
 - Fix a failing test in your own code area. A failing test in another robot's area is that robot's: never fix it, and report it to the lead with the test's name and output, so the lead has it fixed once that area is free.
@@ -30,7 +31,7 @@ Name your card and your robot name in every message to the lead, so each report 
 Card: [<card id>]
 Robot: <your robot name>
 Commits: <each commit's hash and first line>
-Files: <each file you changed>
+Files: <each file you changed, each file as a link to its whole path, such as [story-map.md](C:\dev\repo\.context\story-map.md#L40), so the person opens it to review with one click; say which are left uncommitted for their review>
 Specs run: <each spec file you ran, and whether it passed>
 Heavy and e2e still to run: <each heavy or e2e spec your change touches>
 Open questions: <each question for the lead or the person>
