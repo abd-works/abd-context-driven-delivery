@@ -13,9 +13,10 @@ What every robot of every project follows. Each line points at where CDD writes 
 
 ## Gotchas that cost the most
 
-- A CDD tool that fails, refuses or is missing: stop and report it with its error. Never finish the step by hand or by shell (`mcp-fail-loud.md`).
-- A tool answering `still_running` for more than a few minutes is stuck: report it, do not retry for twenty minutes.
-- Change practice content through its node tools (`story.rename`, `scenario.new_step`, `graph.batch` for many), never by hand: a node tool writes every format and keeps the node's path.
+- A CDD tool that fails, refuses or is missing: report it in the chat with its error first, so the tool gets fixed. When it is a node tool, then make the change by hand from the practice's guidance and templates, in every format the tool writes, and validate it against the fidelity's rules. Never finish the step by shell (`mcp-fail-loud.md`).
+- A tool answering `still_running` for more than a few minutes is stuck: report it in the chat, do not retry for twenty minutes, and go on by hand as above.
+- Write every practice's content through its node tools, whether you generate it or change it: stories and scenarios (`epic.new_story`, `story.rename`, `scenario.new_step`), the domain model (`domain-class.new_member`), the class model (`ooad-class.new_class_after`), the UX map (`screen.rename`), the code a practice reads (its class's node tools, which write the code file too), and `graph.batch` for many. Write it by hand only when the tool fails, as above: a node tool writes every format and keeps the node's path.
+- Validate what you generated against its fidelity's rules (`validate`) before you report the step done, since content nobody checked breaks the rules the practice checks.
 - A node tool's answer can be the whole story map, saved to a file: `grep` it, never read it whole.
 - Never edit what the CDD installer writes (the IDE folders, files marked "Written by the CDD installer"): tell the lead instead.
 - Report what `validate` finds; fix it only when your card asks.

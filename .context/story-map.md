@@ -79,7 +79,7 @@ None of it is built yet: an interactive guideline builder that people do not hav
 
 ### (S) Installer --> Generate Base UI Components For BDD Practice
 
-### (S) Installer --> Generate Base UI Components For Knowledge Graph Nodes
+### (S) Installer --> Generate Base UI Components For Knowledge Graph Nodes 
 
 ## (E) Improve Practice Based On Corrections
 
@@ -1233,23 +1233,23 @@ Observed: `PromptNotify.on_pre_tool_use` on `preToolUse` (`tools/prompt_notify/p
 
 Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, `preToolUse`, `subagentStart` and `afterAgentResponse` to record what Cursor sends the model; `@Hooks(disabled=True)` keeps it from installing today (`tools/prompt_log/prompt_log.py`).
 
-## (E) Track Changes In Git
+## (E) Track Changes In Git 
 
-Requested (2026-12-09, Increment 3 sketch, "track the change in git; paths to context files, chat id and line number; cdd tools used; that way later on an agent can analyze, its easy to revert a change"): every accepted pass, action or correction is one commit whose trailers name its chats, tools, action, changed line ranges and the correction it makes (`Session.commit_pass`, *ChangeRecord*, `space/repo`). Git is the one record of change; corrections are kept there and no longer in `corrections.log`.
+Requested (2026-12-09, Increment 3 sketch, "track the change in git; paths to context files, chat id and line number; cdd tools used; that way later on an agent can analyze, its easy to revert a change"): every accepted pass, action or correction is one commit whose trailers name its chats, tools, action, changed line ranges and the correction it makes (`Session.commit_pass`, *ChangeRecord*, `space/repo`). Git is the one record of change; corrections are kept there and no longer in `corrections.log`. 
 
-### (S) Person --> Record Accepted Pass Changes In Its Commit
+### (S) Person --> Record Accepted Pass Changes In Its Commit 
 
-Requested (2026-12-09): accepting a pass commits the files its tool calls and node edits wrote since the last commit, with `Cdd-Chat`, `Cdd-Tool` and `Cdd-Change` trailers, so the pass can be read back or reverted whole.
+Requested (2026-12-09): accepting a pass commits the files its tool calls and node edits wrote since the last commit, with `Cdd-Chat`, `Cdd-Tool` and `Cdd-Change` trailers, so the pass can be read back or reverted whole. 
 
-### (S) Person --> Record Action Changes In Its Commit
+### (S) Person --> Record Action Changes In Its Commit 
 
-Requested (2026-12-09, "needs to work for generate and other actions that aren't multi turn"): a single-turn action's pass is committed with its `Cdd-Action` trailer when the next action starts.
+Requested (2026-12-09, "needs to work for generate and other actions that aren't multi turn"): a single-turn action's pass is committed with its `Cdd-Action` trailer when the next action starts. 
 
-### (S) Person --> Record Correction In Its Own Commit
+### (S) Person --> Record Correction In Its Own Commit 
 
-Requested (2026-12-09, "for when I say hey don't do that; do this"): the pass as it was is committed, then the correction as the next commit with `Cdd-Correction` and `Cdd-Corrects` trailers, so either reverts on its own.
+Requested (2026-12-09, "for when I say hey don't do that; do this"): the pass as it was is committed, then the correction as the next commit with `Cdd-Correction` and `Cdd-Corrects` trailers, so either reverts on its own. 
 
-Replaces [Offer Correction Log Entry](../story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/capture-session-knowledge/capture_session_knowledge_story.test.md#story-offer-correction-log-entry) (2026-12-09, "why do we need a correction log if we are putting it in git").
+Replaces [Offer Correction Log Entry](../story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/capture-session-knowledge/capture_session_knowledge_story.test.md#story-offer-correction-log-entry) (2026-12-09, "why do we need a correction log if we are putting it in git"). 
 
 # (E) Interact With Generated Content Using Guidance Panel
 
@@ -1407,13 +1407,13 @@ Built: when a comment on the open file is processed, the page shows the file as 
 
 Intended: the page marks what the chat changed in the file, as VS Code and Cursor do (`SessionFile.changes`); the board's panel draws it, the Files app does not yet.
 
-### (S) Person --> Keep A Node Comment When Its Lines Move
+### (S) Person --> Keep A Node Comment When Its Lines Move 
 
-Requested (2026-12-09, Increment 3 sketch, "shouldn't FileComment be part of an AI chat / Comments module and not specific to content viewer"): a comment on a node is kept on the node by its path (*NodeComment*, `space/session/comments`), so it sits on the node's lines wherever they move, and every pane shows it on that node.
+Requested (2026-12-09, Increment 3 sketch, "shouldn't FileComment be part of an AI chat / Comments module and not specific to content viewer"): a comment on a node is kept on the node by its path (*NodeComment*, `space/session/comments`), so it sits on the node's lines wherever they move, and every pane shows it on that node. 
 
-### (S) Person --> Comment On Lines Of A Plain File
+### (S) Person --> Comment On Lines Of A Plain File 
 
-Requested (2026-12-09): a file no practice reads takes a comment on its lines (*LinesComment*).
+Requested (2026-12-09): a file no practice reads takes a comment on its lines (*LinesComment*). 
 
 ## (E) Drive Child Windows From A Parent
 
@@ -1439,13 +1439,13 @@ Sync all in the panel turns sync on for every open pane at once, so each follows
 
 ### (S) Person --> Sync And Filter Across Stories UX And Clean Engineering Practice Views
 
-### (S) Person --> Drive The Design Canvas From Another Pane
+### (S) Person --> Drive The Design Canvas From Another Pane 
 
-Requested (2026-12-09, Increment 3 sketch): with the UX Mockup pane synced, selecting a scenario in the parent moves the canvas to the screen that shows it, playing that scenario (*UxMockupView*, the scenario's `shownOn` edge).
+Requested (2026-12-09, Increment 3 sketch): with the UX Mockup pane synced, selecting a scenario in the parent moves the canvas to the screen that shows it, playing that scenario (*UxMockupView*, the scenario's `shownOn` edge). 
 
-### (S) Person --> Select A Node From A Design Canvas Screen
+### (S) Person --> Select A Node From A Design Canvas Screen 
 
-Requested (2026-12-09, "and intercepts vice versa for traversal"): with the UX Mockup pane the parent, a screen opened on the canvas selects its node for the other panes (`Pane.select`, `Session.select`).
+Requested (2026-12-09, "and intercepts vice versa for traversal"): with the UX Mockup pane the parent, a screen opened on the canvas selects its node for the other panes (`Pane.select`, `Session.select`). 
 
 ## (E) Send Work To Chat
 
@@ -1473,11 +1473,27 @@ Requested (2026-12-07, "common logic for error display and fix / send to chat / 
 
 Replaces Copy Load Failure For Agent; their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
+### (S) Person --> List Every Error From Error Icon
+
+Requested (2026-12-10, "display error like chat ui: red raised, yellow to chat, green fixed, but it should expand to see list of all"): the error icon shows every window's errors the way the chat bar's failure icon does (Show Failure Icon In Status Row), red while an error is raised, yellow once it is sent to the chat, green once it is fixed; pressing it expands a list of every error, each with its colour, its words and its window, where the chat bar's icon opens only the one failure (Open Failure From Its Icon).
+
 ### (S) Person --> Send Error To Chat To Fix
 
 Replaces [Send Failure To Be Fixed](../story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send_error_to_chat_to_fix_story.test.md#story-send-error-to-chat-to-fix), [Debug A Failure From Chat Bar](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-debug-a-failure-from-chat-bar), Report Refused Story Map Edit To Chat; their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
 ### (S) Person --> Fix Error Automatically In Chat
+
+### (S) Person --> Define Common Healing Instructions
+
+Requested (2026-12-10, "Define Common Healing Instructions: when any error happens, do these instructions; saved in the cdd repo .cdd/"): the Person writes the instructions the chat follows to heal any error, and they are kept in the repository's `.cdd/` folder, beside the robot briefs, so every chat on the repository heals errors the same way.
+
+### (S) Person --> Define Error Specific Healing Instructions
+
+Requested (2026-12-10, "Define Error Specific Healing Instructions: same place but an entry by exception / error type"): the Person writes instructions for one kind of error, named by its exception or error type, kept in `.cdd/` beside the common ones; an error of that type is healed with its own instructions as well as the common ones.
+
+### (S) Person --> Heal Errors With Healing Instructions
+
+Requested (2026-12-10, "Heal Error: run the instruction on all errors, any error"): the Person heals one error from its line in the error list, or every error at once, and the chat is sent each error with the common healing instructions and those of its type. Fix Error Automatically In Chat sends the same, unasked, when Send fixes directly is on.
 
 ## (E) Open UIs And Keep CDD Running
 
@@ -1519,9 +1535,9 @@ The Story Explorer is a pane as well as a page of the rendered design canvas: on
 
 #### (S) Person --> Show KG App As Pane
 
-#### (S) Person --> Show Design Canvas As A Pane
+#### (S) Person --> Show Design Canvas As A Pane 
 
-Requested (2026-12-09, Increment 3 sketch, "we should have a ux-mockup panel that basically is a frame to the design canvas that interprets node sync calls into the javascript required to change the ux panel, and intercepts vice versa"): the UX Mockup pane frames the design canvas under the guidance panel (*UxMockupView*); a canvas that can be generated to sync without the frame is better still.
+Requested (2026-12-09, Increment 3 sketch, "we should have a ux-mockup panel that basically is a frame to the design canvas that interprets node sync calls into the javascript required to change the ux panel, and intercepts vice versa"): the UX Mockup pane frames the design canvas under the guidance panel (*UxMockupView*); a canvas that can be generated to sync without the frame is better still. 
 
 #### (S:technical) Guidance Panel --> Refactor Every Window Head Onto The Guidance Panel
 
@@ -1601,13 +1617,13 @@ Built (2026-11-15), not walked: selecting a node opens its file at its lines (`S
 
 Changed (2026-11-16): each open file collapses to its name and expands on its own, with Collapse all and Expand all above several (`OpenFiles`).
 
-### (S) Person --> Keep Open Nodes On The Pane
+### (S) Person --> Keep Open Nodes On The Pane 
 
-Requested (2026-12-09, Increment 3 sketch): the nodes a person opens or folds in a pane are kept on the pane (`Pane.open_nodes`, `Pane.open_node`, `Pane.close_node`), so a reloaded pane and the agent see them as the person left them, and nothing is kept in the page or in localStorage.
+Requested (2026-12-09, Increment 3 sketch): the nodes a person opens or folds in a pane are kept on the pane (`Pane.open_nodes`, `Pane.open_node`, `Pane.close_node`), so a reloaded pane and the agent see them as the person left them, and nothing is kept in the page or in localStorage. 
 
-### (S) Person --> Walk The Increment Tree
+### (S) Person --> Walk The Increment Tree 
 
-Requested (2026-12-09, "Increment is another view that goes down the increment tree"): the increment view shows each increment of the thin slice, its stories, and their scenarios while the Specification stage is selected (*IncrementTreeView*).
+Requested (2026-12-09, "Increment is another view that goes down the increment tree"): the increment view shows each increment of the thin slice, its stories, and their scenarios while the Specification stage is selected (*IncrementTreeView*). 
 
 ## (E) Review Violations In A Violations Window
 
@@ -1679,13 +1695,13 @@ Observed: hovering a violating rule shows its violation messages (`GraphView.tsx
 
 ### (S) Person --> Edit BDD Node In Practice Explorer
 
-### (S) Person --> Add An Allowed Child To A Node
+### (S) Person --> Add An Allowed Child To A Node 
 
-Requested (2026-12-09, Increment 3 sketch, "KG needs to be extended to include adding/editing etc with allowed sub nodes with allowed properties, a generic node editor if you will"; "Add menu belongs on the node hierarchy, eg Add Child To, not the detail view"): Add Child To on a node's entry in the hierarchy offers only the child types the practice's schema allows (*NodeSchema*, `model/schema.yaml`), and adds through the practice's own operation (`ModelNode.add_child`); a type the schema does not allow is refused.
+Requested (2026-12-09, Increment 3 sketch, "KG needs to be extended to include adding/editing etc with allowed sub nodes with allowed properties, a generic node editor if you will"; "Add menu belongs on the node hierarchy, eg Add Child To, not the detail view"): Add Child To on a node's entry in the hierarchy offers only the child types the practice's schema allows (*NodeSchema*, `model/schema.yaml`), and adds through the practice's own operation (`ModelNode.add_child`); a type the schema does not allow is refused. 
 
-### (S) Person --> Edit A Node's Allowed Properties
+### (S) Person --> Edit A Node's Allowed Properties 
 
-Requested (2026-12-09): the node's detail view gives a field for each property its schema allows, and saves it through the practice's own operation (`ModelNode.set_property`, *NodeEditorView*); rename and remove sit on the hierarchy entry beside Add Child To.
+Requested (2026-12-09): the node's detail view gives a field for each property its schema allows, and saves it through the practice's own operation (`ModelNode.set_property`, *NodeEditorView*); rename and remove sit on the hierarchy entry beside Add Child To. 
 
 ## (E) Decouple UIs
 
@@ -1808,15 +1824,15 @@ Observed: `graph.source` returns a node's file, lines and text with every class,
 
 ### (S) Person --> Review Proposed Graph Change
 
-### (S:system) Knowledge Graph --> [Keep Node Edit In Change Log](../story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md#story-keep-node-edit-in-change-log)
+### (S:system) Knowledge Graph --> [Keep Node Edit In Change Log](../story_tests/map-work-into-knowledge-graph/record-graph-changes/keep-node-edit-in-change-log/keep_node_edit_in_change_log_story.test.md#story-keep-node-edit-in-change-log) 
 
-Intended (2026-12-08, `.sessions/main/plan-change-log-persistence.md`); Observed for Stories since `4d85fa9fb`. Replaces Record Applied Graph Change.
+Intended (2026-12-08, `.sessions/main/plan-change-log-persistence.md`); Observed for Stories since `4d85fa9fb`. Replaces Record Applied Graph Change. 
 
-### (S:system) Knowledge Graph --> [Replay Change Log On Load](../story_tests/map-work-into-knowledge-graph/record-graph-changes/replay-change-log-on-load/replay_change_log_on_load_story.test.md#story-replay-change-log-on-load)
+### (S:system) Knowledge Graph --> [Replay Change Log On Load](../story_tests/map-work-into-knowledge-graph/record-graph-changes/replay-change-log-on-load/replay_change_log_on_load_story.test.md#story-replay-change-log-on-load) 
 
-### (S:system) Knowledge Graph --> [Tell Chat About Failed Write Or Hand Edit](../story_tests/map-work-into-knowledge-graph/record-graph-changes/tell-chat-about-failed-write-or-hand-edit/tell_chat_about_failed_write_or_hand_edit_story.test.md#story-tell-chat-about-failed-write-or-hand-edit)
+### (S:system) Knowledge Graph --> [Tell Chat About Failed Write Or Hand Edit](../story_tests/map-work-into-knowledge-graph/record-graph-changes/tell-chat-about-failed-write-or-hand-edit/tell_chat_about_failed_write_or_hand_edit_story.test.md#story-tell-chat-about-failed-write-or-hand-edit) 
 
-### (S:system) Knowledge Graph --> [Trim Change Log Once Every Format Holds It](../story_tests/map-work-into-knowledge-graph/record-graph-changes/trim-change-log-once-every-format-holds-it/trim_change_log_once_every_format_holds_it_story.test.md#story-trim-change-log-once-every-format-holds-it)
+### (S:system) Knowledge Graph --> [Trim Change Log Once Every Format Holds It](../story_tests/map-work-into-knowledge-graph/record-graph-changes/trim-change-log-once-every-format-holds-it/trim_change_log_once_every_format_holds_it_story.test.md#story-trim-change-log-once-every-format-holds-it) 
 
 ### (S:system) Knowledge Graph --> Save Change Into Split Saved Graph
 
@@ -2078,27 +2094,27 @@ Observed: the graph a validation checked is saved beside its report under the sa
 
 Observed: the session board reads the graph saved beside a validation report and counts its rule hits, so a fidelity with graph-rule violations still needs Validate (`space/kanban/report.py` `ReportFile.report`, `validate_fidelity_story.test.py` "Count Validate done only with no graph-rule violations").
 
-## (E) Write Edits To Active Formats
+## (E) Write Edits To Active Formats 
 
-Each node writes its own lines in every format the session has active, from the change log, so markdown, drawio, whiteboard and code follow every edit (2026-12-08, `.sessions/main/plan-change-log-persistence.md`).
+Each node writes its own lines in every format the session has active, from the change log, so markdown, drawio, whiteboard and code follow every edit (2026-12-08, `.sessions/main/plan-change-log-persistence.md`). 
 
-### (S) Practice Node --> [Write Node Edit To Markdown](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-markdown/write_node_edit_to_markdown_story.test.md#story-write-node-edit-to-markdown)
+### (S) Practice Node --> [Write Node Edit To Markdown](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-markdown/write_node_edit_to_markdown_story.test.md#story-write-node-edit-to-markdown) 
 
-### (S) Practice Node --> [Write Node Edit To Json](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-json/write_node_edit_to_json_story.test.md#story-write-node-edit-to-json)
+### (S) Practice Node --> [Write Node Edit To Json](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-json/write_node_edit_to_json_story.test.md#story-write-node-edit-to-json) 
 
-UX keeps its screens in its JSON format only: its markdown, `ux-context.md`, holds the map's scope and notes (2026-12-08).
+UX keeps its screens in its JSON format only: its markdown, `ux-context.md`, holds the map's scope and notes (2026-12-08). 
 
-### (S) Practice Node --> [Write Node Edit To Drawio](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/write_node_edit_to_drawio_story.test.md#story-write-node-edit-to-drawio)
+### (S) Practice Node --> [Write Node Edit To Drawio](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-drawio/write_node_edit_to_drawio_story.test.md#story-write-node-edit-to-drawio) 
 
-### (S) Practice Node --> [Write Node Edit To Whiteboard](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-whiteboard/write_node_edit_to_whiteboard_story.test.md#story-write-node-edit-to-whiteboard)
+### (S) Practice Node --> [Write Node Edit To Whiteboard](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-whiteboard/write_node_edit_to_whiteboard_story.test.md#story-write-node-edit-to-whiteboard) 
 
-### (S) Practice Node --> [Write Node Edit To Code](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-code/write_node_edit_to_code_story.test.md#story-write-node-edit-to-code)
+### (S) Practice Node --> [Write Node Edit To Code](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/write-node-edit-to-code/write_node_edit_to_code_story.test.md#story-write-node-edit-to-code) 
 
-### (S) Person --> [Switch Format On And Synch It](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/switch-format-on-and-synch-it/switch_format_on_and_synch_it_story.test.md#story-switch-format-on-and-synch-it)
+### (S) Person --> [Switch Format On And Synch It](../story_tests/map-work-into-knowledge-graph/write-edits-to-active-formats/switch-format-on-and-synch-it/switch_format_on_and_synch_it_story.test.md#story-switch-format-on-and-synch-it) 
 
-Replaces Warn If Formats Out Of Sync and Warn When Formats Are Out Of Sync: each format's badge shows how far it has written.
+Replaces Warn If Formats Out Of Sync and Warn When Formats Are Out Of Sync: each format's badge shows how far it has written. 
 
-## (E) Keep Every Edit In Change Log
+## (E) Keep Every Edit In Change Log 
 
 # (E) Review Generated Work In File Windows
 
@@ -2364,15 +2380,15 @@ Built (2026-11-16): the file view shows the rules a story test breaks: a When in
 - Built: broken-rule banners and Fix buttons in the Files app, and a Violations filter on the graph.
 - Missing: a view of the rules a story test breaks.
 
-### (S) Person --> Open Any Edge In Place
+### (S) Person --> Open Any Edge In Place 
 
-Requested (2026-12-09, Increment 3 sketch, "it needs to work properly for all edges in and across practices, which I doubt it does now"): each node written on a file's lines carries one callout for each of its edges, of any kind, and each opens the other node's lines in place under the line (*NodeCallout*, `FileGeneratedFromGraph.callouts`). A relationship the graph's filter leaves out carries none.
+Requested (2026-12-09, Increment 3 sketch, "it needs to work properly for all edges in and across practices, which I doubt it does now"): each node written on a file's lines carries one callout for each of its edges, of any kind, and each opens the other node's lines in place under the line (*NodeCallout*, `FileGeneratedFromGraph.callouts`). A relationship the graph's filter leaves out carries none. 
 
-Replaces the content viewer's own navigation (2026-12-09): *FileCallout*, *StepCallout* and *LinesReached*.
+Replaces the content viewer's own navigation (2026-12-09): *FileCallout*, *StepCallout* and *LinesReached*. 
 
-### (S) Person --> Follow A Callout Across Practices
+### (S) Person --> Follow A Callout Across Practices 
 
-Requested (2026-12-09, "the key is the above and integration with panel and other windows"): following a callout selects its node by its path for every pane (`Pane.select`, `Session.select`), and opens its file beside the one the person reads.
+Requested (2026-12-09, "the key is the above and integration with panel and other windows"): following a callout selects its node by its path for every pane (`Pane.select`, `Session.select`), and opens its file beside the one the person reads. 
 
 ## (E) Show Callouts Beside Content
 
@@ -2393,6 +2409,22 @@ Requested (2026-12-09, "the key is the above and integration with panel and othe
 ### (S) Files App --> [Filter Step Callouts By Node Filter](../story_tests/read-files-in-content-viewer/show-callouts-beside-content/show_callouts_beside_content_story.test.md#story-filter-step-callouts-by-node-filter)
 
 Built (2026-11-20): a connector or a node type left out of the graph view's node filter leaves out what a step reaches by it, while a step keeps what it reaches in the files listed with it (*FileViewFilter*). Split from Filter Callouts Like The Graph on 2026-11-24.
+
+## (E) Edit Files In Content Viewer
+
+The Content Viewer shows a file read-only today: `file-source-view.tsx` draws it with the graph's `SourceView`, which sets Monaco's `readOnly` and `domReadOnly`, so typing shows "Cannot edit in read-only editor" (checked 2026-12-10). Requested (2026-12-10): edit a file in the Content Viewer and save it, the whole file or one callout's section. Takes the Files app's side of Save Edited File.
+
+### (S) Person --> Edit File In Content Viewer
+
+Requested (2026-12-10, "a file that doesn't contribute a graph"): a file no practice reads, such as a sketch or a note, turns editable in the Content Viewer and saves through the file manager (`session.write_file`); nothing on the graph changes.
+
+### (S) Person --> Edit Source File Of Knowledge Graph
+
+Requested (2026-12-10, "save - update KG"): a file a practice reads, such as a story map or a scenarios file, turns editable in the Content Viewer, and saving it writes the file and reads its nodes into the knowledge graph again, so every pane shows the change.
+
+### (S) Person --> Edit Callout Section Of Source File
+
+Requested (2026-12-10, "e.g. in story.md expand a scenario --> edit button in the callout, edit that section only and save on enter or save button"): a callout opened in place, such as a scenario under its story, carries an Edit button that makes that section alone editable; Enter or Save writes those lines back to the file the section comes from, and the knowledge graph reads that file again.
 
 # (E) Author Story Maps
 
@@ -3013,9 +3045,9 @@ Observed (2026-11-17): this chat queued its unfinished items with `queue.new_ite
 
 Built (2026-11-17): switching a chat to a session queues the numbered steps of its latest handoff's Approach for Next Agent on that chat's queue, once per handoff, and the switch says so (`OpenSessions._handoff_queued_note`, `Queue.queue_once`); `session_spec.py` checks it.
 
-### (S:system) Cdd Server --> [Keep Queue Across Handoff](../story_tests/queue-prompts-for-later/work-through-prompt-queue/keep-queue-across-handoff/keep_queue_across_handoff_story.test.md#story-keep-queue-across-handoff)
+### (S:system) Cdd Server --> [Keep Queue Across Handoff](../story_tests/queue-prompts-for-later/work-through-prompt-queue/keep-queue-across-handoff/keep_queue_across_handoff_story.test.md#story-keep-queue-across-handoff) 
 
-Built (2026-12-08, card 19bf0f3318de): every handoff saves the chat's queue beside it without being asked, and a session start loads an unfinished saved queue back exactly, its bots, themes, cards, steps and states, once per handoff; a finished or empty queue is not loaded and the handoff's steps are queued as before (`Queue.keep_with_handoff`, `Queue.take_up_handoff`).
+Built (2026-12-08, card 19bf0f3318de): every handoff saves the chat's queue beside it without being asked, and a session start loads an unfinished saved queue back exactly, its bots, themes, cards, steps and states, once per handoff; a finished or empty queue is not loaded and the handoff's steps are queued as before (`Queue.keep_with_handoff`, `Queue.take_up_handoff`). 
 
 ### (S) Prompt Queue --> [Show Prompt Queue To Agent](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-show-prompt-queue-to-agent)
 
@@ -3065,9 +3097,9 @@ Built (2026-11-17), not seen (the person: "i want to add steps sometimes ... 2/5
 
 Built (2026-11-17, commit c2cff7454): a card's open steps have a pointer of their own at the left of the first step not done (`Item.step_pointer`, which the server answers). ▲ works the done step above it again and puts every step after it back to not started (`item-step.back`); ▼ marks its step done and starts the next (`item-step.on`). A step's ↑, ↓ and ✕ each call one tool too (`item-step.move`, `item-step.remove`), so the mod and the agent follow the server's one rule.
 
-### (S) Agent --> [Stop At Human Step](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/stop-at-human-step/stop_at_human_step_story.test.md#story-stop-at-human-step)
+### (S) Agent --> [Stop At Human Step](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/stop-at-human-step/stop_at_human_step_story.test.md#story-stop-at-human-step) 
 
-Built (2026-12-08, card dad31d39f135): a step whose text starts with [human review] is the person's; when a card reaches it the card waits on the person, the agent stops and says what to look at or decide, and only the person's tick from the band (`item-step.review_done`) marks it done (`HUMAN_STEP_MARK`, `HumanStepIsThePersons`).
+Built (2026-12-08, card dad31d39f135): a step whose text starts with [human review] is the person's; when a card reaches it the card waits on the person, the agent stops and says what to look at or decide, and only the person's tick from the band (`item-step.review_done`) marks it done (`HUMAN_STEP_MARK`, `HumanStepIsThePersons`). 
 
 ## (E) [Track Working Prompt From Chat](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md)
 
@@ -3148,15 +3180,15 @@ Built (2026-11-24, commit b123d6925; `register.test.tsx` "pressing a closed robo
 
 Built (2026-11-26, commit 019bbd4a4), not seen: the person selects cards in the queue band, done or not, and sends them to another chat picked from the list of chats (`queue.send_to_chat`); the other chat files each under its robot or on its own main queue, and the sent cards leave this queue, a copy kept in the queue archive. Hardened (2026-11-26, exploratory-testing defects rivet-1, 4, 5): the cards leave this queue before the message is sent and come back if the send fails, a card of several lines reads as one card, and a robot's theme goes with it whatever its spelling.
 
-## (E) [Guide Robots Through Cards](../story_tests/queue-prompts-for-later/guide-robots-through-cards/)
+## (E) [Guide Robots Through Cards](../story_tests/queue-prompts-for-later/guide-robots-through-cards/) 
 
-The rules the hand-out gives each robot on how to work its card, test, report and leave a record a later robot can pick up. Source: the review of running a pool of coding robots against published practice (`.sessions/main/agent-pool-review.md`, sections 5 and 6), queued as Gears's cards on 2026-12-08. Kept apart from Share Queue Among Robots, which holds how the queue is shared among robots, as that sub-epic would have grown past nine stories.
+The rules the hand-out gives each robot on how to work its card, test, report and leave a record a later robot can pick up. Source: the review of running a pool of coding robots against published practice (`.sessions/main/agent-pool-review.md`, sections 5 and 6), queued as Gears's cards on 2026-12-08. Kept apart from Share Queue Among Robots, which holds how the queue is shared among robots, as that sub-epic would have grown past nine stories. 
 
-### (S) Robot --> [Report Failing Test In Another Robot's Area](../story_tests/queue-prompts-for-later/guide-robots-through-cards/report-failing-test-in-another-robots-area/report_failing_test_in_another_robots_area_story.test.md)
+### (S) Robot --> [Report Failing Test In Another Robot's Area](../story_tests/queue-prompts-for-later/guide-robots-through-cards/report-failing-test-in-another-robots-area/report_failing_test_in_another_robots_area_story.test.md) 
 
-Intended (2026-12-08, card f42b7fad8eb5, not built yet): the hand-out tells each robot to fix every failing test it meets in its own code area, one that failed before its change included, and to report a failing test in another robot's code area to the lead with its output instead of fixing it, since that robot may be editing it; the lead has it fixed once no robot owns that area or its robot is done (`queue-instructions.md`, Hand out).
+Intended (2026-12-08, card f42b7fad8eb5, not built yet): the hand-out tells each robot to fix every failing test it meets in its own code area, one that failed before its change included, and to report a failing test in another robot's code area to the lead with its output instead of fixing it, since that robot may be editing it; the lead has it fixed once no robot owns that area or its robot is done (`queue-instructions.md`, Hand out). 
 
-### (S) Robot --> Start Robot From Brief File
+### (S) Robot --> Start Robot From Brief File 
 
 ## (E) Build Queue In One Call
 
