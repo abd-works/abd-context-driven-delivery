@@ -12,7 +12,7 @@ from harness.graph.graph import Source
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.markdown.links import LINK
-from cdd_guidance.practices.stories.model.markdown.markup import TABLE_LINE, strip_markup
+from cdd_guidance.practices.stories.model.markdown.markup import strip_markup, table_cells
 from cdd_guidance.practices.stories.model.markdown.read_lines import HeadingLine, ReadLine
 from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step, Story
 from cdd_guidance.practices.stories.model.story_map_files import story_path_in
@@ -154,10 +154,9 @@ class ExamplesTable:
 
     def row(self, raw: str) -> Optional[dict]:
         """The example a table line gives, by header, with its group; none for a line that is no example row."""
-        table_line = TABLE_LINE.match(raw) if self.open else None
-        if table_line is None:
+        cells = table_cells(raw) if self.open else None
+        if cells is None:
             return None
-        cells = [cell.strip() for cell in table_line.group(1).split("|")]
         if not self.headers:
             self._take_headers(cells)
             return None

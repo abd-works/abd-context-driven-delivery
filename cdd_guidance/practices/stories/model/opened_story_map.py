@@ -559,7 +559,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         if len(nodes) != 1:
             self._refused_off_own_lines()
         written = {"row": example.row}
-        return self._save_on_own_lines(LinesEdit(example, [], lambda lines, node: True, lambda in_graph: in_graph.example_written(example.read_path), (Path(self._practice.reading.in_graph.source_root, nodes[0].source.file).resolve(), lambda: example.rendered_on(nodes[0], None, "example_written", written))))
+        return self._save_on_own_lines(LinesEdit(example, nodes, lambda lines, node: example.rendered_on(node, None, "example_written", written), lambda in_graph: in_graph.example_written(example.read_path)))
 
     def save_step_said(self, step: StoryNode) -> StoryMap:
         """Save what step now says, made on the map last shown, by rendering its scenario through the markdown adapter

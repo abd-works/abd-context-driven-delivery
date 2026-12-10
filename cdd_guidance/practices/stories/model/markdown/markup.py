@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional
 from cdd_guidance.practices.stories.model.example_links import EXAMPLE_LINK
 from cdd_guidance.practices.stories.model.markdown.links import unlink
 from harness.graph.persistent_node import OwnLinesNotWritten
-from cdd_guidance.practices.stories.model.story_map import Example, Scenario, Step
+from cdd_guidance.practices.stories.model.story_map import Example, Step
 
 if TYPE_CHECKING:
     from harness.graph.file_texts import FileTexts
@@ -51,9 +51,10 @@ def plain_words(text: str) -> str:
     return _ITALIC_VALUE.sub(r"\1", _TERM_MARKS.sub("", unlink(text)))
 
 
-def _table_cells(line: str) -> List[str]:
-    """The cells of a table line, each without the spaces around it."""
-    return [cell.strip() for cell in TABLE_LINE.match(line).group(1).split("|")]
+def table_cells(line: str) -> Optional[List[str]]:
+    """The cells of a table line, each without the spaces around it; none for a line that is no table line."""
+    found = TABLE_LINE.match(line)
+    return [cell.strip() for cell in found.group(1).split("|")] if found else None
 
 
 class ExampleRowLine(NamedTuple):
@@ -68,8 +69,7 @@ class ExampleRowLine(NamedTuple):
         """The line with each cell whose value differs from read written as cells says it, every other cell, the
         indent and the line ending as read."""
         words = self.line.rstrip("\r\n")
-        found = TABLE_LINE.match(words)
-        read_cells = [cell.strip() for cell in found.group(1).split("|")] if found else []
+        read_cells = table_cells(words) or []
         kept = [index < len(read_cells) and cells.get(header, "") == read.get(header, "") for index, header in enumerate(self.headers)]
         written = [read_cells[index] if kept[index] else cells.get(header, "").replace("|", "/") for index, header in enumerate(self.headers)]
         indent = words[: len(words) - len(words.lstrip())]
@@ -117,20 +117,18 @@ class MarkdownExample(Example):
     def span_read(self, lines: List[str], adapter: type) -> "Optional[MarkdownExample]":
         """The example its span, lines, writes: its own row, the last, under the header row, the first; none when they
         are not a table."""
-        if len(lines) < 2 or not TABLE_LINE.match(lines[0]) or not TABLE_LINE.match(lines[-1]):
+        headers, cells = (table_cells(lines[0]), table_cells(lines[-1])) if len(lines) >= 2 else (None, None)
+        if headers is None or cells is None:
             return None
-        headers, cells = _table_cells(lines[0]), _table_cells(lines[-1])
         fields = dict(zip(headers, cells))
         name = next((fields[column] for column in Example.naming_columns if fields.get(column)), "example")
         read = type(self)(name, fields, ExampleRowLine(lines[-1], headers))
         read.table_above = lines[:-1]
-        # A row is written only while a scope holds it (``line``): the scenario its table is read under.
-        Scenario("").examples[name] = read
         return read
 
     def span_render(self, read: "MarkdownExample") -> List[str]:
-        """Its table down to its row as read, the row as it says now."""
-        return [*read.table_above, read.line().rstrip("\r\n")]
+        """Its table down to its row as read, the row as it says now (``row_line``)."""
+        return [*read.table_above, read.row_line().rstrip("\r\n")]
 
     def span_edited(self, read: "MarkdownExample", operation: str, arguments: Dict[str, Any]) -> None:
         """Write the row it says now (``row``), a field edited or its rename, in each column its table names."""
@@ -141,8 +139,11 @@ class MarkdownExample(Example):
     def line(self) -> str:
         """Its row as it stands now: the line it was read from while no cell under its headers changed, the line with the
         changed cells written anew otherwise, and nothing once it has left its scope."""
-        if self.parent is None:
-            return ""
+        return self.row_line() if self.parent is not None else ""
+
+    def row_line(self) -> str:
+        """Its row as it says now, from the row it was read from alone: that line while no cell under its headers
+        changed, the line with the changed cells written anew otherwise."""
         row = self.row
         if all(row.get(header, "") == self.read_row.get(header, "") for header in self.read.headers):
             return self.read.line
