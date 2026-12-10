@@ -16,7 +16,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
-from cdd_guidance.practices.ux.model.story_link import StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget
+from cdd_guidance.practices.ux.model.story_link import HalfStepPair, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.ux import Ux
 
@@ -295,3 +295,37 @@ with description("a screen showing stories read from the story map and a story t
             for link in written:
                 copy.show(kind, link)
         expect((copy.shows, copy.shows_scenarios, copy.shows_steps)).to(equal((self.screen.shows, self.screen.shows_scenarios, self.screen.shows_steps)))
+
+
+_PLACE_ORDER = "place-order/fill-cart/add-book-to-cart/add-a-book"
+_WHEN_LINK = f"[Add Book To Cart › Add a book › the Customer adds the book](#{_PLACE_ORDER}/step-2)"
+_THEN_LINK = f"[Add Book To Cart › Add a book › the cart holds the book](#{_PLACE_ORDER}/step-3)"
+_AND_LINK = f"[Add Book To Cart › Add a book › the total is its price](#{_PLACE_ORDER}/step-3/step-1)"
+
+
+with description("a When→Then pair an interaction carries out"):
+    with context("read from a format's record of a When and the Thens that answer it, an And among them"):
+        with before.all:
+            self.pair = StepPair.from_record({"when": _WHEN_LINK, "thens": [_THEN_LINK, _AND_LINK]})
+
+        with it("should follow the When by its path"):
+            expect(self.pair.when.path).to(equal(f"{_PLACE_ORDER}/step-2"))
+
+        with it("should follow each Then by its path, the And under its Then"):
+            expect([then.path for then in self.pair.thens]).to(equal([f"{_PLACE_ORDER}/step-3", f"{_PLACE_ORDER}/step-3/step-1"]))
+
+        with it("should write the record it was read from"):
+            expect(self.pair.as_record()).to(equal({"when": _WHEN_LINK, "thens": [_THEN_LINK, _AND_LINK]}))
+
+    with context("that names a When and no Then"):
+        with it("should be refused, naming the pair"):
+            expect(lambda: StepPair.from_record({"when": _WHEN_LINK, "thens": []})).to(raise_error(HalfStepPair, contain("names no Then")))
+
+    with context("that names Thens and no When"):
+        with it("should be refused, naming the pair"):
+            expect(lambda: StepPair.from_record({"thens": [_THEN_LINK]})).to(raise_error(HalfStepPair, contain("names no When")))
+
+    with context("that names its When by its words alone"):
+        with it("should be refused, naming the link"):
+            expect(lambda: StepPair.from_record({"when": "the Customer adds the book", "thens": [_THEN_LINK]})).to(
+                raise_error(StoryLinkWithoutTarget, contain("the Customer adds the book")))

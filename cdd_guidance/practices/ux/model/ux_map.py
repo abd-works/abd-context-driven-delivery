@@ -204,6 +204,7 @@ class UxMap(UxNode, FormatAdapter):
         copy = Interaction(interaction.name, interaction.sequential_order)
         copy.trigger, copy.effect = interaction.trigger, interaction.effect
         copy.destination = screens.get(id(interaction.destination)) if interaction.destination is not None else None
+        copy.pair = interaction.pair
         return copy
 
     def _take_components(self, source: "UxMap", screens: ScreenCopies) -> None:

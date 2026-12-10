@@ -27,6 +27,13 @@ BROWSE_PATH = "place-new-order/browse-product-catalog"
 BROWSE_STORY = f"[Browse Product Catalog](#{BROWSE_PATH})"
 BROWSE_SCENARIO = f"[Browse Product Catalog › Products are listed](#{BROWSE_PATH}/products-are-listed)"
 BROWSE_STEP = f"[Browse Product Catalog › Products are listed › the Customer opens the catalog](#{BROWSE_PATH}/products-are-listed/step-1)"
+# The When→Then pair the Browse control's interaction carries out: the When that opens the cart, and the Then that answers
+# it with the And under it.
+OPEN_CART_PAIR = {
+    "when": f"[Browse Product Catalog › Products are listed › the Customer opens the cart](#{BROWSE_PATH}/products-are-listed/step-2)",
+    "thens": [f"[Browse Product Catalog › Products are listed › the cart is shown](#{BROWSE_PATH}/products-are-listed/step-3)",
+              f"[Browse Product Catalog › Products are listed › its total is shown](#{BROWSE_PATH}/products-are-listed/step-3/step-1)"],
+}
 
 
 def path_of(epics: str, key: str) -> str:
@@ -93,7 +100,8 @@ class OrderingMap:
         region = made(Region, "product list", 0, area="body")
         browse = made(Control, "Browse", 0, control_type="button", label="Browse <all>", bound_field="")
         browse.states = ["primary"]
-        browse.append_interaction(made(Interaction, "open cart", 0, trigger="click", effect="shows the cart", destination=cart))
+        browse.append_interaction(made(Interaction, "open cart", 0, trigger="click", effect="shows the cart", destination=cart,
+                                       step_pair=OPEN_CART_PAIR))
         region.append_control(browse)
         region.append_control(made(StoryDemoControl, "Products", 1, control_type="bound-list", label="Products", bound_field="catalog.products", story_steps=StoryStep.from_values([{"kind": "given", "label": "the catalog lists Products"}]), set_input="product", item_story_steps=StoryStep.from_values([{"kind": "when", "label": "the Customer selects a Product"}]), item_value="name", item_label="{name}"))
         return region
@@ -131,7 +139,7 @@ def _screen_outline(screen: Screen) -> dict[str, Any]:
 
 
 def _control_outline(control: Control) -> tuple:
-    interactions = [(i.name, i.trigger, i.effect, _name(i.destination)) for i in control.interactions]
+    interactions = [(i.name, i.trigger, i.effect, _name(i.destination), i.step_pair) for i in control.interactions]
     fields = (control.semantic_type(), control.name, control.control_type, control.label, control.bound_field,
               list(control.states), interactions)
     if not isinstance(control, StoryDemoControl):

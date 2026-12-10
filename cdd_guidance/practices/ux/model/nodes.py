@@ -26,7 +26,7 @@ from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 from .served import NavType, Served
-from .story_link import StoryLink, StoryLinkWithoutTarget
+from .story_link import StepPair, StoryLink, StoryLinkWithoutTarget
 from .ux_node import UxNode
 
 # The edges a record of the map refers to a screen by without holding it, as the UX reading relates them: a
@@ -74,17 +74,34 @@ class StoryStep:
 
 
 class Interaction(UxNode):
-    """What a control does when it is triggered: the trigger, its effect, and the screen it goes to. Each is set on
-    the interaction once it is made."""
+    """What a control does when it is triggered: the trigger, its effect, the screen it goes to, and the scenario's
+    When→Then pair it carries out (*pair*): the When is what sets it off, the Thens that answer that When are what it
+    shows. Each is set on the interaction once it is made."""
 
     _semantic_type_name = "Interaction"
-    graph_facts = ("trigger", "effect")
+    graph_facts = ("trigger", "effect", "step_pair")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
         self._trigger = ""
         self.effect = ""
         self.destination: Optional["Screen"] = None
+        # The When and the Thens that answer it, linked together; none while it carries out no pair.
+        self.pair: Optional[StepPair] = None
+
+    def pair_with(self, when: Node | str, thens: Iterable[Node | str]) -> None:
+        """Carry out the When step and the Then steps that answer it, each the Stories node or the link a format writes
+        to it, ``[Story › Scenario › Step](#epic/story/scenario/step-2)``; half a pair is refused (*HalfStepPair*)."""
+        self.pair = StepPair.of(when, thens)
+
+    @property
+    def step_pair(self) -> dict:
+        """The pair as the formats write it, ``{"when": link, "thens": [link, ...]}``; empty while it carries out none."""
+        return self.pair.as_record() if self.pair is not None else {}
+
+    @step_pair.setter
+    def step_pair(self, written: Mapping[str, Any]) -> None:
+        self.pair = StepPair.from_record(written) if written else None
 
     @property
     def trigger(self) -> str:

@@ -374,12 +374,14 @@ class JsonControl(JsonRecordNode, Control, JsonServesStories):
         return control
 
     def read_states_and_interactions(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
-        """The states the record lists, and each interaction it writes, its destination the screen it names."""
+        """The states the record lists, and each interaction it writes, its destination the screen it names and its
+        When→Then pair the steps it links (``pair``)."""
         self.states = list(record.get("states", []))
         for index, written in enumerate(record.get("interactions", [])):
             interaction = Interaction(written.get("name", f"Interaction {index}"), index)
             interaction.trigger, interaction.effect = written.get("trigger", ""), written.get("effect", "")
             interaction.destination = ux_map.screen_referenced(written.get("destination"))
+            interaction.step_pair = written.get("pair") or {}
             self.append_interaction(interaction)
 
     def as_record(self) -> dict[str, Any]:
@@ -392,7 +394,8 @@ class JsonControl(JsonRecordNode, Control, JsonServesStories):
             **self.served_record(),
             "interactions": [
                 _named({"trigger": interaction.trigger, "effect": interaction.effect,
-                             "destination": screen_reference(interaction.destination)}, interaction)
+                        "destination": screen_reference(interaction.destination),
+                        **({"pair": interaction.step_pair} if interaction.pair is not None else {})}, interaction)
                 for interaction in self.interactions
             ],
         }, self)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Optional, Union
+from typing import Any, Iterable, Mapping, Optional, Union
 
 from harness.graph.graph import Node
 
@@ -125,3 +125,59 @@ class StoryLink:
         if scenario is not None:
             raise StepPlaceOutOfRange(self.written, len(story_tree.written_steps(scenario)))
         return found
+
+
+# The edges the graph records of an interaction's pair: to its When, to each of its Thens, and from each of those steps
+# back to the interaction.
+WHEN_STEP = "whenStep"
+THEN_STEPS = "thenSteps"
+PAIRED_ON = "pairedOn"
+
+
+class HalfStepPair(ValueError):
+    """A When→Then pair that names a When and no Then, or Thens and no When: an interaction is linked to a When
+    together with the Thens that answer it, never to one of them alone, so half a pair is refused, naming it."""
+
+    def __init__(self, written: Mapping[str, Any]) -> None:
+        missing = "When" if not written.get("when") else "Then"
+        super().__init__(
+            f"The step pair {dict(written)!r} names no {missing}: link an interaction to one When and the Thens that "
+            f"answer it, {{\"when\": \"[key](#epic/story/scenario/step-2)\", \"thens\": [\"[key](#epic/story/scenario/step-3)\"]}}"
+        )
+        self.written = dict(written)
+
+
+class StepPair:
+    """One When of a scenario with the Then steps that answer it, an And or But continuing a Then among them: what a UX
+    interaction links to. The When is what sets the interaction off, its trigger; the Thens are what it shows, its
+    effect. Each step is a *StoryLink* to its path, so a step is followed to its node and never matched by its words; a
+    pair that lacks its When or its Thens is refused (*HalfStepPair*)."""
+
+    def __init__(self, when: StoryLink, thens: Iterable[StoryLink]) -> None:
+        self.when = when
+        self.thens = tuple(thens)
+
+    @classmethod
+    def of(cls, when: Union[Node, str], thens: Iterable[Union[Node, str]]) -> "StepPair":
+        """The pair of the When step and the Then steps given, each the Stories node or the link a format writes to it."""
+        thens = list(thens)
+        no_when = isinstance(when, str) and not when.strip()
+        if no_when or not thens:
+            raise HalfStepPair({"when": "" if no_when else StoryLink.from_shown("Step", when).written, "thens": thens})
+        return cls(StoryLink.from_shown("Step", when), [StoryLink.from_shown("Step", then) for then in thens])
+
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> "StepPair":
+        """The pair a format writes, ``{"when": link, "thens": [link, ...]}``; half a pair is refused (*HalfStepPair*)."""
+        if not record.get("when") or not record.get("thens"):
+            raise HalfStepPair(record)
+        return cls.of(record["when"], record["thens"])
+
+    @property
+    def links(self) -> list[StoryLink]:
+        """The When's link, then each Then's."""
+        return [self.when, *self.thens]
+
+    def as_record(self) -> dict[str, Any]:
+        """The pair as the formats write it: the When's link and each Then's, each a markdown link to the step's path."""
+        return {"when": self.when.written, "thens": [then.written for then in self.thens]}

@@ -15,7 +15,8 @@ if str(_REPO) not in sys.path:
 
 from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonNavComponent, JsonUxMap
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import BROWSE_SCENARIO, BROWSE_STEP, BROWSE_STORY, OrderingMap, outline
+from cdd_guidance.practices.ux.model.story_link import HalfStepPair
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import BROWSE_SCENARIO, BROWSE_STEP, BROWSE_STORY, OPEN_CART_PAIR, OrderingMap, outline
 
 _LIST = "#browse/list"
 _OPENS_LIST = f"[Browse › List › the Customer opens the list]({_LIST}/step-1)"
@@ -57,6 +58,16 @@ with description("a UX map written as JSON"):
         with it("should name the screen a tab shares the chrome of by its path"):
             saved = next(screen for screen in self.data["screens"] if screen["name"] == "Cart - Saved")
             expect(saved["chrome_of"]).to(equal({"path": "cart"}))
+
+        with it("should write an interaction's When and the Thens that answer it together, each as a link to its step's path"):
+            interaction = self.catalog["regions"][0]["controls"][0]["interactions"][0]
+            expect(interaction["pair"]).to(equal(OPEN_CART_PAIR))
+
+        with it("should write no pair for an interaction that carries out none"):
+            source = OrderingMap().build(UxMap.create())
+            source.find_screen("Catalog").regions[0].controls[0].interactions[0].pair = None
+            interaction = json.loads(JsonUxMap.create().render(source))["screens"][0]["regions"][0]["controls"][0]["interactions"][0]
+            expect(list(interaction)).not_to(contain("pair"))
 
     with context("whose screen is renamed in the file"):
         with before.each:
@@ -113,6 +124,15 @@ with description("a UX map written as JSON"):
         with it("should write the state it keeps at a step under the step's key"):
             expect(self.written["step_states"]).to(equal([
                 {"step": _OPENS_LIST, "state": {"page": "list", "sheetOpen": True}}]))
+
+    with context("whose interaction names a When with no Then"):
+        with before.each:
+            data = json.loads(self.rendered)
+            data["screens"][0]["regions"][0]["controls"][0]["interactions"][0]["pair"]["thens"] = []
+            self.half = json.dumps(data)
+
+        with it("should refuse the half pair, naming it"):
+            expect(lambda: JsonUxMap.create().parse(self.half)).to(raise_error(HalfStepPair, contain("names no Then")))
 
     with context("that names a path no screen of the map is at"):
         with before.each:
