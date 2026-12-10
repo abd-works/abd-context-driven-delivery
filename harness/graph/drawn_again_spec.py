@@ -8,52 +8,12 @@ from pathlib import Path
 from expects import contain, equal, expect
 from mamba import before, context, description, it
 
-from harness.drawio import DrawioFile
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
-from harness.graph.drawn_ids import DrawnPaths
 from harness.graph.file_texts import FileTexts
-from harness.guidance.practice_formats import Rendered
+from harness.graph.spec_support import DrawingFormats, DrawnModel, GraphOfModel
 from harness.markdown.format import Format
-from harness.whiteboard import Box
 
 _DRAWIO = Format("drawio")
-
-
-class _Model:
-    """A model of nodes, each its path and its label, an arrow from the first to each other."""
-
-    def __init__(self, *nodes: tuple[str, str]) -> None:
-        self.nodes = list(nodes)
-
-
-class _Graph:
-    """The graph a drawing is drawn from: the model it holds of the drawing's file, none when it holds none."""
-
-    def __init__(self, model: _Model | None) -> None:
-        self.model = model
-
-
-class _Formats:
-    """A practice's formats: each node a cell whose id is its path's last part, said to draw it (*DrawnPaths*), at the
-    place its turn gives; an arrow from the first node to each other."""
-
-    def __init__(self) -> None:
-        self.renders = 0
-
-    def drawn_for(self, format: Format, graph: _Graph, files: list[Path]) -> _Model | None:
-        return graph.model
-
-    def render(self, request) -> Rendered:
-        self.renders += 1
-        drawing = DrawioFile()
-        page = drawing.add_page("Model", "model")
-        nodes = request.drawn.nodes
-        for turn, (path, label) in enumerate(nodes):
-            cell = f"n--{path.rsplit('/', 1)[-1]}"
-            DrawnPaths.drawn(cell, path)
-            page.add(cell, label, "rounded=1;", Box(40 + 200 * turn, 40, 160, 60))
-        return Rendered(request.format, drawing.save())
-
 
 
 with description("a drawing drawn again from the model the graph holds") as self:
@@ -62,9 +22,9 @@ with description("a drawing drawn again from the model the graph holds") as self
         self.file = self.root / "model.md"
         self.file.write_text("# Model\n", encoding="utf-8")
         self.drawing = self.root / "model.drawio"
-        self.formats = _Formats()
+        self.formats = DrawingFormats()
         self.texts = FileTexts()
-        self.graph = _Graph(_Model(("m/order", "Order"), ("m/line", "Line")))
+        self.graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/line", "Line")))
         self.again = DrawnAgain(self.texts, self.drawing, _DRAWIO)
         self.again.drawn_from_graph(self.formats, self.graph, [self.file])
         # A person's note beside the cells a render draws, which no node draws.
@@ -91,7 +51,7 @@ with description("a drawing drawn again from the model the graph holds") as self
     with context("that renames the node at m/order to m/purchase"):
         with before.each:
             self.kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
-            self.graph.model = _Model(("m/purchase", "Purchase"), ("m/line", "Line"))
+            self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/line", "Line"))
             self.again.renamed(self.formats, self.graph, [self.file], self.kept, "m/purchase")
             self.text = self.drawing.read_text(encoding="utf-8")
 
@@ -108,7 +68,7 @@ with description("a drawing drawn again from the model the graph holds") as self
         with before.each:
             self.kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order").of_its_node()
             renders = self.formats.renders
-            self.graph.model = _Model(("m/line", "Line"))
+            self.graph.model = DrawnModel(("m/line", "Line"))
             self.again.taken_out(self.kept)
             self.renders_after = self.formats.renders - renders
             self.text = self.drawing.read_text(encoding="utf-8")
@@ -124,4 +84,4 @@ with description("a drawing drawn again from the model the graph holds") as self
 
     with context("with no model of the file on the graph"):
         with it("should draw nothing, and say so"):
-            expect(DrawnAgain(self.texts, self.drawing, _DRAWIO).drawn_from_graph(self.formats, _Graph(None), [self.file])).to(equal(False))
+            expect(DrawnAgain(self.texts, self.drawing, _DRAWIO).drawn_from_graph(self.formats, GraphOfModel(None), [self.file])).to(equal(False))

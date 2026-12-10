@@ -1,12 +1,20 @@
 """Spec support for the graph: counting the graphs code makes, so a spec can say an operation reads no graph back
 and builds none of its own; and the state a build leaves each practice in, so a spec can say two graphs hold the same
-nodes, edges, and violations, and name each one that differs."""
+nodes, edges, and violations, and name each one that differs; and a practice's formats that draw a small model in
+draw.io, so a spec can draw a drawing again (*DrawnAgain*) without a practice."""
 
 from __future__ import annotations
 
 import json
+from pathlib import Path
+from typing import Any
 
+from harness.drawio import DrawioFile
+from harness.graph.drawn_ids import DrawnPaths
 from harness.graph.graph import Graph, Node, PracticeNodes
+from harness.guidance.practice_formats import Rendered
+from harness.markdown.format import Format
+from harness.whiteboard import Box
 
 # What a practice's state lists, each sorted, so two states compare entry by entry.
 _LISTED = ("nodes", "edges", "violations")
@@ -78,3 +86,38 @@ def _facts(node: Node) -> str:
 def node_sent(entry: dict) -> dict:
     """The node an answer's entry sends under ``node``, as every view is sent a node."""
     return entry["node"]
+
+
+class DrawnModel:
+    """A model a drawing draws: its nodes, each its path and its label."""
+
+    def __init__(self, *nodes: tuple[str, str]) -> None:
+        self.nodes = list(nodes)
+
+
+class GraphOfModel:
+    """A graph that holds one model of a drawing's file, none when it holds none."""
+
+    def __init__(self, model: DrawnModel | None) -> None:
+        self.model = model
+
+
+class DrawingFormats:
+    """A practice's formats that draw a *DrawnModel* in draw.io: each node a cell whose id is its path's last part,
+    said to draw the node (*DrawnPaths*), at the place its turn gives; counting the renders it makes."""
+
+    def __init__(self) -> None:
+        self.renders = 0
+
+    def drawn_for(self, format: Format, graph: GraphOfModel, files: list[Path]) -> DrawnModel | None:
+        return graph.model
+
+    def render(self, request: Any) -> Rendered:
+        self.renders += 1
+        drawing = DrawioFile()
+        page = drawing.add_page("Model", "model")
+        for turn, (path, label) in enumerate(request.drawn.nodes):
+            cell = f"n--{path.rsplit('/', 1)[-1]}"
+            DrawnPaths.drawn(cell, path)
+            page.add(cell, label, "rounded=1;", Box(40 + 200 * turn, 40, 160, 60))
+        return Rendered(request.format, drawing.save())
