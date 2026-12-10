@@ -1644,6 +1644,9 @@ with describe("the robot brief every robot reads"):
         with it("has the robot answer an open question from the sources before it goes to the person"):
             expect(self.brief).to(contain("Answer each question a source answers yourself"))
 
+        with it("tells a robot that behaviour a story carries over is answered by the code that does it today, never asked"):
+            expect(self.brief).to(contain("What a story carries over is answered by the code"))
+
         with it("tells a robot started on a card another robot left to read its steps first and go on from the first not done"):
             expect(self.brief).to(contain("read its steps first and go on from the first step not done"))
 
