@@ -56,13 +56,15 @@ class BraceSpanAsRead(SpanAsRead):
 
     def part_put(self, block: List[str], after: Optional[int]) -> bool:
         """Put block, a part's lines as the writing writes them with no indentation, one level in from the opening line:
-        just after the part that holds the line after, else after the last part, else just above the closing line;
-        whether it had a place."""
+        just after the part that holds the line after, else after the last part, else just above the closing line,
+        after a blank line when a blank line parts the parts already there, as it parts a story's scenarios; whether
+        it had a place."""
         at = self._end_of_part_holding(after)
         if at is None:
             return False
         inner = indent_of(self.lines[self.opening]) + self.writing.language.indent
-        self.put = (at + 1, [f"{inner}{line}" if line else line for line in block])
+        parted = any(not self.lines[start - 1].strip() for start, _ in self.parts[1:])
+        self.put = (at + 1, [*([""] if parted else []), *(f"{inner}{line}" if line else line for line in block)])
         return True
 
     def parts_moved(self, first: int, last: int, before: int) -> bool:

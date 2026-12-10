@@ -427,11 +427,15 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
     def code_places_of(self, path: str, format: str) -> list[tuple[Node, Location]]:
         """Each node the knowledge graph holds at path beside each place it holds it written at in a story test of
         format, a code format: its place in that format (``Node.places``), and a story's call among the headings it is
-        written under there (``StoriesReading.headings_of``)."""
+        written under there (``StoriesReading.headings_of``); one node for each place, so a story test read as its own
+        file and headed by the scenarios file beside it gives its story's block once."""
         held = self._practice.reading.in_graph.nodes_at_path(path)
         placed = [(node, node.places[format]) for node in held if node.places.get(format) is not None and node.places[format].line]
         headed = [(node, place) for node in held for place in self._practice.reading.headings_of(node) if Format.from_extension(Path(place.file).suffix).name == format]
-        return [*placed, *headed]
+        each: dict[tuple[str, int], tuple[Node, Location]] = {}
+        for node, place in [*placed, *headed]:
+            each.setdefault((place.file, place.line), (node, place))
+        return list(each.values())
 
     def scenario_blocks_under(self, path: str, format: str) -> list[StoryTestBlock]:
         """The block each scenario the knowledge graph holds directly under the story at path is written as in a story

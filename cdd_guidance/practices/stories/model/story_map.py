@@ -419,27 +419,30 @@ class StoryNode(PersistentNode, ABC):
 
     def rendered_in_code(self, path: str, format: str, operation: str, arguments: Dict[str, Any]) -> bool:
         """Write operation's edit, with arguments, on the block of each node the knowledge graph holds at path in a story
-        test of format, a code format, rendered through the format's adapter at the place the graph holds it there
-        (``rendered_on``); whether every block was written, a block that has no lines for the edit, such as a scenario's
-        with no examples comment, being one not written. A node no story test writes has nothing to write."""
+        test of format, a code format, rendered through the format's adapter at each place the graph holds it written at
+        there, a story's call among them when a scenarios file beside the story test names the story
+        (``OpenedStoryMap.code_places_of``, ``rendered_on``); whether every block was written, a block that has no lines
+        for the edit, such as a scenario's with no examples comment, being one not written. A node no story test writes
+        has nothing to write."""
         try:
-            return all([self.rendered_on(node, node.places[format], operation, arguments) for node in self.story_map.opened.nodes_placed_in(path, format)])
+            return all([self.rendered_on(node, place, operation, arguments) for node, place in self.story_map.opened.code_places_of(path, format)])
         except OwnLinesNotWritten:
             return False
 
-    def put_in_code(self, holder: Node, format: str, operation: str, arguments: Dict[str, Any], added: "StoryNode") -> bool:
-        """Write operation's edit, which puts added in among the parts of holder's block in a story test of format, by
-        rendering this node, holder's kind, through the format's adapter (``rendered_on``); and have the knowledge graph
-        hold added written where the block, read again, now has it: the part after the one that begins at arguments'
-        ``after``, counted from the block's first line, else its last part. Whether it was written."""
+    def put_in_code(self, holder: Node, at: Location, operation: str, arguments: Dict[str, Any], added: "StoryNode") -> bool:
+        """Write operation's edit, which puts added in among the parts of holder's block written at at in a story test,
+        by rendering this node, holder's kind, through the story test's adapter (``rendered_on``); and have the knowledge
+        graph hold added written where the block, read again, now has it: the part after the one that begins at
+        arguments' ``after``, counted from the block's first line, else its last part. Whether it was written."""
         try:
-            if not self.rendered_on(holder, holder.places[format], operation, arguments):
+            if not self.rendered_on(holder, at, operation, arguments):
                 return False
         except OwnLinesNotWritten:
             return False
+        format = Format.from_extension(Path(at.file).suffix).name
         adapter = holder.practice.formats.adapter_class(format)
         written = type(self).kind_written_by(adapter).named(self.name).standing_on(holder)
-        lines = written.span_lines(self.persisted_on.file_texts, holder.places[format])
+        lines = written.span_lines(self.persisted_on.file_texts, at)
         parts = written.parts_placed(lines, adapter)
         if not parts:
             return False
@@ -1085,10 +1088,10 @@ class Step(CodeHeld):
         chain = [block for part in (self, *self.ands[:-1]) for block in opened.story_test_blocks(part.read_path, format)]
         scenario = self.parent
         written = True
-        for holder in opened.nodes_placed_in(scenario.read_path, format):
-            held = [block.line for block in chain if block.node.places[format].file == holder.places[format].file]
+        for holder, at in opened.code_places_of(scenario.read_path, format):
+            held = [block.line for block in chain if block.node.places[format].file == at.file]
             if held:
-                written = scenario.put_in_code(holder, format, "step_put", {"step": self.ands[-1], "after": max(held) - holder.places[format].line}, self.ands[-1]) and written
+                written = scenario.put_in_code(holder, at, "step_put", {"step": self.ands[-1], "after": max(held) - at.line}, self.ands[-1]) and written
         return written
 
     @property
@@ -1385,7 +1388,7 @@ class Scenario(CodeHeld):
         if change.operation == "rename":
             return self.rendered_in_code(opened.path_now(self), format, "rename", {"name": self.name})
         if change.operation == "new_step":
-            return all([self.put_in_code(holder, format, "step_put", {"step": self.steps[-1]}, self.steps[-1]) for holder in opened.nodes_placed_in(self.read_path, format)])
+            return all([self.put_in_code(holder, at, "step_put", {"step": self.steps[-1]}, self.steps[-1]) for holder, at in opened.code_places_of(self.read_path, format)])
         if change.operation == "remove":
             return self.taken_out_of_code([block for held in self._blocks_held(format)[:1] for block in held])
         if change.operation == "move_before":
@@ -1530,8 +1533,6 @@ class Headings(list):
 @language_adapter(language="typescript")
 @agent_toolset
 class Story(CodeHeld):
-    # A story test writes a story's name in the block that holds its scenarios and the comment above it.
-    code_shapes = ('story("{name}")', "# Story: {name}")
     _semantic_type_name = "Story"
     # Its notes and front matter save with the graph, so a view drawn from the graph shows them as its file writes them.
     graph_facts = (*StoryNode.graph_facts, "notes", "front_matter", "term_targets")
@@ -1767,8 +1768,8 @@ class Story(CodeHeld):
         return self.story_map.opened.save_actor_changed(self)
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
-        """Write the story's edit in the story tests of format: its actor on the comment line above its block that
-        names it, the story rendered through the format's adapter (``rendered_in_code``); a scenario added put in after
+        """Write the story's edit in the story tests of format: its name on its block's opening line and the comment
+        line above it that names it, its actor on the comment line that names it, the story rendered through the format's adapter (``rendered_in_code``); a scenario added put in after
         the block of its last scenario in a story test that writes one, whether or not a scenarios file names that
         scenario (``put_in_code``). A move writes nothing in code, which keeps no order of
         stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
@@ -1776,6 +1777,8 @@ class Story(CodeHeld):
         has no place for a new one, and fails loudly."""
         if change.operation in ("move_before", "remove"):
             return True
+        if change.operation == "rename":
+            return self.rendered_in_code(self.story_map.opened.path_now(self), format, "rename", {"name": self.name})
         if change.operation == "change_actor":
             return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": " ".join(self.actors[:1])})
         if change.operation == "new_scenario":
@@ -1791,7 +1794,7 @@ class Story(CodeHeld):
         if added is None:
             return False
         if any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format)):
-            return all([self.put_in_code(holder, format, "scenario_put", {"scenario": added}, added) for holder in opened.nodes_placed_in(self.read_path, format)])
+            return all([self.put_in_code(holder, at, "scenario_put", {"scenario": added}, added) for holder, at in opened.code_places_of(self.read_path, format)])
         return not opened.files_under(self, frozenset({Format(format).extension}))
 
 

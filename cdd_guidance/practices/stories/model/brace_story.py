@@ -195,7 +195,8 @@ class BraceScenario(BraceCodeLines, CodeScenario):
 
 class BraceStory(BraceCodeLines, CodeStory):
     """A story read from a brace-language story file: TypeScript and JavaScript read it the same way. In a story test,
-    with the doc comment above its call, an edit of its actor writes the comment's actor line again, a scenario added
+    with the doc comment above its call, a rename writes its call and the comment's story line again, an edit of its
+    actor the comment's actor line, a scenario added
     is put in after its last scenario, and its scenarios move among themselves (*BraceCodeLines*)."""
 
     scenario_class = BraceScenario
@@ -216,15 +217,15 @@ class BraceStory(BraceCodeLines, CodeStory):
         return read
 
     def span_render(self, read: "BraceStory") -> List[str]:
-        """Its doc comment and block as read, the actor line written as the writing writes it, put in just above the
-        comment's last line when it names none, or taken out when the story has no actor; and a scenario put in or the
-        scenarios moved."""
+        """Its doc comment and block as read, its call's name and the comment's story line naming it as the writing
+        writes them, the actor line written as the writing writes it, put in just above the comment's last line when it
+        names none, or taken out when the story has no actor; and a scenario put in or the scenarios moved."""
         span = read.span_as_read
-        return span.edit_rendered(self._actor_rendered(read, span))
+        lines = span.named_rendered(span.call_rendered(_SYNTAX.story_call, span.writing.story_open(read)[-1]), read.name)
+        return span.edit_rendered(self._actor_rendered(read, span, lines))
 
-    def _actor_rendered(self, read: "BraceStory", span: BraceSpanAsRead) -> List[str]:
-        """span's lines, the actor line of its doc comment written for read's actor."""
-        lines = span.lines
+    def _actor_rendered(self, read: "BraceStory", span: BraceSpanAsRead, lines: List[str]) -> List[str]:
+        """lines, span's lines written again, the actor line of its doc comment written for read's actor."""
         if span.marked:
             at = span.marked[0]
             return [*lines[:at], *actor_lines(read, _ACTOR_SAID.match(lines[at]).group("lead")), *lines[at + 1:]]
@@ -234,10 +235,12 @@ class BraceStory(BraceCodeLines, CodeStory):
         return [*lines[:closing], *actor_lines(read, f"{lines[closing][:lines[closing].index('*/')]}* "), *lines[closing:]]
 
     def span_edited(self, read: "BraceStory", operation: str, arguments: Dict[str, Any]) -> None:
-        """Make operation's edit on read: the actor it points from, none for an empty one, which a story with no doc
-        comment has no line for; a scenario put in after its last scenario; or its scenarios moved."""
+        """Make operation's edit on read: its name; the actor it points from, none for an empty one, which a story with
+        no doc comment has no line for; a scenario put in after its last scenario; or its scenarios moved."""
         span = read.span_as_read
-        if operation == "change_actor":
+        if operation == "rename":
+            read.name = arguments["name"]
+        elif operation == "change_actor":
             read.actors = [arguments["actor"]] if arguments["actor"] else []
             if not span.marked and read.actors and not any(line.strip().endswith("*/") for line in span.lines[:span.opening]):
                 raise OwnLinesNotWritten(self, operation)

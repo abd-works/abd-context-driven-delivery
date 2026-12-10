@@ -121,6 +121,14 @@ with description("the block a TypeScript story test writes a node as, rendered t
         with it("should take its doc comment's actor line out"):
             expect(self.written()).to(equal(STORY_TEST_TEXT.replace(" * Actor: Shopper\n", "")))
 
+    with context("of a story, rendered with a new name"):
+        with before.each:
+            node = self.node(7)
+            Story("Add Book").rendered_on(node, node.places["typescript"], "rename", {"name": "Add A Book"})
+
+        with it("should change only its doc comment's story line and its call"):
+            expect(_changed(STORY_TEST_TEXT, self.written())).to(equal([(" * Story: Add Book", " * Story: Add A Book"), ('story("Add Book", () => {', "story('Add A Book', () => {")]))
+
     with context("of a scenario, rendered with a step put in"):
         with before.each:
             node = self.node(19)
@@ -147,8 +155,8 @@ with description("the block a TypeScript story test writes a node as, rendered t
             node = self.node(7)
             Story("Add Book").rendered_on(node, node.places["typescript"], "scenario_put", {"scenario": Scenario("Add no book")})
 
-        with it("should put the scenario's call in after its last scenario, one level in"):
-            put = ["  scenario('Add no book', ({ given, when, then }) => {\n", "  });\n"]
+        with it("should put the scenario's call in after its last scenario, one level in, parted from it by a blank line as the scenarios before it are"):
+            put = ["\n", "  scenario('Add no book', ({ given, when, then }) => {\n", "  });\n"]
             expect(self.written()).to(equal("".join([*LINES[:23], *put, *LINES[23:]])))
 
     with context("of a story, rendered with its second scenario moved before its first"):

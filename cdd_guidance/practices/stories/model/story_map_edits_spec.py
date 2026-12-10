@@ -82,6 +82,8 @@ with story("Open Story UI Side Panel From Chat Bar"):
         with given("a story map"):
             pass
 """
+# The same story's story test calling the scenario its scenarios file names, which heads the story at its call.
+HEADED_STORY_TEST = 'from story_test import scenario, story, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the side panel button"):\n            pass\n'
 # Where a story's first scenario starts its scenarios file: in the story's own folder, named for the story.
 FIRST_SCENARIOS_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md"
 # A story name long enough that its story test path passes 260 characters with the checkout's folder before it.
@@ -1989,7 +1991,7 @@ with description("a story map edited through its tools") as self:
             with before.all:
                 self.project = StoryMapProject.fresh()
                 self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
-                self.project.write(STORY_TEST_FILE, 'from story_test import scenario, story, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the side panel button"):\n            pass\n')
+                self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
                 self.project.call("story.rename", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Open Story UI Beside The Chat")
 
             with it("should leave its story files in the folder of its old path"):
@@ -1998,6 +2000,23 @@ with description("a story map edited through its tools") as self:
             with it("should warn on the story that its scenarios and its acceptance tests are kept in that folder"):
                 folder = Path(FIRST_SCENARIOS_FILE).parent.as_posix()
                 expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([("acceptance_tests", folder), ("scenarios", folder)]))
+
+        # A story test in code beside the story's scenarios file is joined to the story by the scenarios file, which
+        # heads the story at the story test's call, so the story's edits are written at that call.
+        with context("with a scenario added to a story and its actor changed, its story test in Python beside its scenarios file"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
+                self.project.call("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar", FIRST_SCENARIOS_FILE), name="Press closes the editor")
+                self.project.call("story.change_actor", **self.project.named("Open Story UI Side Panel From Chat Bar"), actor="Person")
+                self.written = self.project.text(STORY_TEST_FILE)
+
+            with it("should write the actor on the comment line above the story's call"):
+                expect(self.written.splitlines()[2:5]).to(equal(["# Story: Open Story UI Side Panel From Chat Bar", "# Actor: Person", 'with story("Open Story UI Side Panel From Chat Bar"):']))
+
+            with it("should put the new scenario in after the story's last scenario"):
+                expect(self.written.splitlines()[8:]).to(equal(['    with scenario("Press closes the editor"):', "        pass"]))
 
         with context("with an epic renamed"):
             with before.all:

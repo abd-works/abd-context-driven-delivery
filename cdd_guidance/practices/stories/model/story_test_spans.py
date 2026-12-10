@@ -15,6 +15,9 @@ from cdd_guidance.practices.stories.model.story_test_blocks import depth_of
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
+# The comment line that names a story above its block, in any language's comment mark: "# Story: ", " * Story: ".
+_STORY_SAID = re.compile(r"^(?P<lead>\s*(?:#|//|/?\*+)\s*Story:\s*).*$")
+
 
 @dataclass
 class SpanAsRead:
@@ -104,6 +107,11 @@ class SpanAsRead:
     def opening_rendered(self, opening: str) -> List[str]:
         """The lines as read, the one that opens its block written as opening at the indent it was read at."""
         return [*self.lines[: self.opening], f"{indent_of(self.lines[self.opening])}{opening}", *self.lines[self.opening + 1:]]
+
+    def named_rendered(self, lines: List[str], name: str) -> List[str]:
+        """lines, the lines as read and written again, with each comment line above the opening that names the story
+        (``Story: ...``) naming it name, its comment mark and indent kept."""
+        return [_STORY_SAID.sub(lambda said: f"{said.group('lead')}{name}", line) if at < self.opening else line for at, line in enumerate(lines)]
 
     def marked_rendered(self, lines: List[str], written: List[str], at: int) -> List[str]:
         """lines, the lines as read and written again, with the marked lines replaced by written, each a comment at

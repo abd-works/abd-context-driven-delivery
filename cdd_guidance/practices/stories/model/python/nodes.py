@@ -162,8 +162,8 @@ class PythonScenario(PythonCodeLines, CodeScenario):
 
 class PythonStory(PythonCodeLines, CodeStory):
     """A story of a Python story test, written as a ``with story("...")`` block under the comment lines that describe
-    it, which is its span; an edit of its actor writes its ``# Actor:`` comment line again, and a scenario added is put
-    in after its last scenario."""
+    it, which is its span; a rename writes its block's opening line and its ``# Story:`` comment line again, an edit of
+    its actor its ``# Actor:`` comment line, and a scenario added is put in after its last scenario."""
 
     scenario_class = PythonScenario
     syntax = PythonScenario.syntax
@@ -188,15 +188,19 @@ class PythonStory(PythonCodeLines, CodeStory):
         return read
 
     def span_render(self, read: "PythonStory") -> List[str]:
-        """Its comment lines and block as read, the actor line its read found written as the writing writes it, put in
-        just above the opening line when none was found, or taken out when it has no actor; and a scenario put in."""
+        """Its comment lines and block as read, its opening line and the comment line naming it as the writing writes
+        them, the actor line its read found written as the writing writes it, put in just above the opening line when
+        none was found, or taken out when it has no actor; and a scenario put in or its scenarios moved."""
         span = read.span_as_read
-        return span.edit_rendered(span.marked_rendered(span.lines, actor_lines(read, ""), span.opening))
+        lines = span.named_rendered(span.opening_rendered(span.writing.story_open(read)[-1]), read.name)
+        return span.edit_rendered(span.marked_rendered(lines, actor_lines(read, ""), span.opening))
 
     def span_edited(self, read: "PythonStory", operation: str, arguments: Dict[str, Any]) -> None:
-        """Make operation's edit on read: the actor it points from, none for an empty one; or a scenario put in after
-        its last scenario."""
-        if operation == "change_actor":
+        """Make operation's edit on read: its name; the actor it points from, none for an empty one; a scenario put in
+        after its last scenario; or its scenarios moved."""
+        if operation == "rename":
+            read.name = arguments["name"]
+        elif operation == "change_actor":
             read.actors = [arguments["actor"]] if arguments["actor"] else []
         elif operation == "scenario_put":
             read.span_as_read.part_put(read.span_as_read.writing.scenario_block(arguments["scenario"], ""), None)

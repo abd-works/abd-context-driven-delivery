@@ -99,6 +99,14 @@ with description("the block a story test writes a node as, rendered through the 
         with it("should take its actor comment line out"):
             expect(self.written()).to(equal(STORY_TEST_TEXT.replace("# Actor: Shopper\n", "")))
 
+    with context("of a story, rendered with a new name"):
+        with before.each:
+            node = self.node(5)
+            Story("Add Book").rendered_on(node, node.places["python"], "rename", {"name": "Add A Book"})
+
+        with it("should change only its story comment line and its opening line"):
+            expect(_changed(STORY_TEST_TEXT, self.written())).to(equal([("# Story: Add Book", "# Story: Add A Book"), ('with story("Add Book"):', 'with story("Add A Book"):')]))
+
     with context("of a step, rendered saying something new"):
         with before.each:
             node = self.node(9)
