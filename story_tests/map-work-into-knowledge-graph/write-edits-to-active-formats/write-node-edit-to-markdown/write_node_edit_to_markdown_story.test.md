@@ -348,3 +348,10 @@ node.persist(change)
 *When* the **Agent** renames one of its nodes  
 *Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and the file  
   *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename until the markdown format passes it
+
+#### Scenario: A story renamed on the story map warns on every read while the folder of its old path keeps its story files
+
+*Given* the **Agent** renamed the story *Open Story UI Side Panel From Chat Bar* to *Open Story UI Beside The Chat* on the story map, and its scenarios file and its story test in code still sit in the folder of its old path under `story_tests`
+*When* the knowledge graph is built again from the files, as a full rebuild reads them
+*Then* the story at its new path warns that the scenarios and the acceptance tests fidelities still keep it in the folder of its old path, found from the rename the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps by its paths alone  
+  *And* once generating the scenarios has moved the story's files to the folder of its new path, the next read warns of the old folder no more
