@@ -862,8 +862,10 @@ class _OperationOnSubject:
     def _named_objects(self) -> dict[str, Callable[..., Any]]:
         """The operation's arguments that are themselves objects a tool can load, such as another ``Ticket``, each with
         its class's loader: a tool call names such an object, as it names the tool's own subject, and the tool loads it.
-        An argument whose class is a base of the subject's own, as an operation a base class declares names its own
-        class, is loaded by the subject's loader, so it is the same kind of object as the subject."""
+        An argument of a class the subject's class stands in for (``stands_in_for``), as an operation a base class
+        declares names its own class, is loaded by the subject's loader, so it is found where the subject is; any other
+        argument, one of a base class's included, is loaded by its own class's, so an object of a sibling kind is found
+        and the operation decides what to do with it."""
         try:
             hints = get_type_hints(self._operation)
         except (NameError, TypeError):  # a hint naming a class this module cannot see loads nothing
@@ -872,7 +874,7 @@ class _OperationOnSubject:
         found = {}
         for param in self._own:
             owner = self._object_class_in(hints.get(param.name))
-            if owner is not None and isinstance(subject, type) and subject is not owner and issubclass(subject, owner):
+            if owner is not None and owner in getattr(subject, "stands_in_for", ()):
                 owner = subject
             loader = ToolsetMembers.of(owner).subject_loader.loader if owner is not None else None
             if loader is not None:

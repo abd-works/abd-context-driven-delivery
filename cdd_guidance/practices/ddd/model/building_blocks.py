@@ -106,6 +106,9 @@ class DomainClass(DomainNode, OoadClass):
 
     # Whether its aggregate made it the root, which a card marked <<Aggregate Root>> is already.
     _made_root = False
+    # A tool OoadClass declares, such as move_before, loads the other class it names as a building block, from the DDD
+    # graph, where the block it acts on is.
+    stands_in_for = (OoadClass,)
 
     def __init__(self, name: str = "", sequential_order: int = 0, **kwargs) -> None:
         super().__init__(name, sequential_order, intent=kwargs.get("intent", ""))

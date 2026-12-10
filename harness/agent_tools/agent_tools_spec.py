@@ -1382,12 +1382,25 @@ class Crate:
 
 @agent_toolset
 class Tote(Crate):
-    """A crate of a kind of its own, loaded by its own loader, whose tools its base class declares."""
+    """A crate of a kind of its own, loaded by its own loader, whose tools its base class declares: another crate its
+    tools name is a tote too."""
+
+    stands_in_for = (Crate,)
 
     @classmethod
     @tool_subject
     def load(cls, crate: str, *, project: Path) -> "Tote":
         return cls(f"tote {crate}", Path(project))
+
+
+@agent_toolset
+class Carton(Crate):
+    """A crate of a kind of its own beside other crates: another crate its tools name may be of any kind."""
+
+    @classmethod
+    @tool_subject
+    def load(cls, crate: str, *, project: Path) -> "Carton":
+        return cls(f"carton {crate}", Path(project))
 
 
 @agent_toolset
@@ -1499,10 +1512,16 @@ with description("a domain class whose constructor takes collaborators"):
         with before.each:
             self.project = ThrowawayProject().root
 
-        with it("should load the other by the subject's own class, as the subject is loaded"):
+        with it("should load the other by the subject's own class when that class stands in for the base"):
             stack_on = ToolsetReference.of(Tote).made().tools["stack_on"]
             expect(stack_on.invoke({"crate": "crate-1", "other": "crate-2"}, project=self.project)).to(
                 equal(f"tote crate-1 on tote crate-2 in {self.project.name}")
+            )
+
+        with it("should load the other by its own class when the subject's class stands in for none, so a sibling of another kind is found"):
+            stack_on = ToolsetReference.of(Carton).made().tools["stack_on"]
+            expect(stack_on.invoke({"crate": "crate-1", "other": "crate-2"}, project=self.project)).to(
+                equal(f"carton crate-1 on crate-2 in {self.project.name}")
             )
 
     with context("whose loader names it by two fields"):
