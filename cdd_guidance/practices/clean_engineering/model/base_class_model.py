@@ -8,6 +8,7 @@ from typing import Any, Iterable, List, Optional
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.name import Name
 from harness.graph.edit_write import EditWrite
+from harness.graph.location import Location
 from harness.markdown.format import Format
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
@@ -38,7 +39,7 @@ _PEER_COMPOSING_STEREOTYPES = frozenset({"entity", "aggregate root"})
 # The kinds of node a class holds its members as.
 _MEMBER_KINDS = ("Property", "Operation")
 # The edits of a class's members its code is read again for.
-_MEMBER_EDITS = ("remove_member", "rename_member")
+_MEMBER_EDITS = ("remove_member", "rename_member", "new_member")
 # The edits a class writes by rendering its card and its declaration through each format's adapter.
 _CLASS_EDITS_RENDERED = ("set_stereotypes", "set_bases", "remove_member", "rename_member", "edit_description", "new_member")
 
@@ -170,12 +171,20 @@ class OoadClass(OoadNode):
         markdown format's adapter over its own lines, every other line as it was, and the knowledge graph taking the
         member as the card now reads (``PersistentNode.rendered``, ``span_taken``); answer the class. The code that
         declares the class declares the member too, its declaration rendered again by its language's adapter
-        (``writes_edit_in``). A class its tools named by a file of another format, or a declaration that writes no
-        member, is refused before any line is written (*OwnLinesNotWritten*, *NoMemberWritten*)."""
-        if not self.span_is_card:
+        (``writes_edit_in``); a class its tools named by that code takes the member there, and the graph reads the
+        class's members again from it. A class its tools named by a file that takes no member
+        (``takes_new_member``), or a declaration that writes no member, is refused before any line is written
+        (*OwnLinesNotWritten*, *NoMemberWritten*)."""
+        if not self.takes_new_member:
             raise OwnLinesNotWritten(self, "add")
         self.member_of(declaration)
         return self.rendered("new_member", declaration=declaration)
+
+    @property
+    def takes_new_member(self) -> bool:
+        """Whether the file its tools named it by takes a new member on its own lines: its card, or the code that
+        declares it."""
+        return self.span_is_card or Format(self.lines_format).is_code
 
     def member_of(self, declaration: str) -> "Property | Operation":
         """The member declaration writes, as this class's format writes a member; a format's class says how, and a
@@ -291,23 +300,36 @@ class OoadClass(OoadNode):
         file holds it; on a class code declares, named by its code, the members are read again from its code, just
         rendered (``_members_read_again``), and named by its card, a member added on the card is taken from the card
         (``_member_added``), while a member taken off or renamed is taken from the code once its format renders it there
-        (``source_rendered``). Any other edit gives its node the fact a read of the span gives it."""
+        (``rendered_at``). Any other edit gives its node the fact a read of the span gives it."""
         node = self._graph_node
         if operation not in ("remove_member", "rename_member", "new_member"):
             super().span_taken(moved, operation, arguments)
         elif node.source.file == self.change_file and self.span_is_card:
             self.read_again_from_span(moved)
-        elif operation == "new_member":
-            self._member_added(arguments["declaration"])
         elif not self.span_is_card:
             self._members_read_again(moved, arguments)
+        elif operation == "new_member":
+            self._member_added(arguments["declaration"])
 
-    def source_rendered(self, operation: str, arguments: dict) -> None:
-        """Have the graph read the members again from the code that declares this class, once its format rendered a
-        member taken off or renamed on the class's card there (``_members_read_again``)."""
-        if operation in ("remove_member", "rename_member"):
-            node = self._graph_node
+    def rendered_at(self, place: Location, operation: str, arguments: dict) -> None:
+        """Have the graph take a member edit rendered at place once the graph took it: from the code that declares this
+        class, the members read again from it after a member taken off or renamed on the class's card
+        (``_members_read_again``); from the class's card, the line of a member its code took (``_member_carded``)."""
+        node = self._graph_node
+        if place.file == node.source.file and operation in ("remove_member", "rename_member"):
             self._members_read_again(MovedInGraph(node.practice.reading.in_graph, node.source.file), arguments)
+        elif place.file != node.source.file and operation == "new_member":
+            self._member_carded(place.file, arguments["declaration"])
+
+    def _member_carded(self, card_file: str, declaration: str) -> None:
+        """Give the member declaration writes, which this class's code took and the graph read from it, its line on the
+        class's card in card_file, as a read of the card places it (*CardLines* ``member_line``), when the card's file
+        is a markdown model document that writes it."""
+        name = self.member_of(declaration).name
+        line = CardLines("".join(self.persisted_on.file_texts.of(self._source_root / card_file))).member_line(self.name, name)
+        member = next((each for each in self._code_members() if each.name == name), None)
+        if line is not None and member is not None:
+            member.written_at(Location(card_file, line))
 
     def _member_added(self, declaration: str) -> None:
         """Have the graph take the member declaration writes, just put on this class's card, under the class code
@@ -318,7 +340,7 @@ class OoadClass(OoadNode):
             return
         node = self._graph_node
         name = self.member_of(declaration).name
-        line = CardLines("\n".join(self.persisted_on.file_texts.of(self._source_root / self.change_file))).member_line(self.name, name)
+        line = CardLines("".join(self.persisted_on.file_texts.of(self._source_root / self.change_file))).member_line(self.name, name)
         if line is None or MovedInGraph(node.practice.reading.in_graph, self.change_file).added_at(line, node) is None:
             raise OwnLinesNotWritten(self, "add")
 

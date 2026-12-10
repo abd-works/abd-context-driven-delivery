@@ -12,6 +12,7 @@ from mamba import description, it
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from harness.graph.file_texts import FileTexts
+from harness.markdown.format import Format
 
 PYTHON = [
     "@dataclass",
@@ -97,3 +98,24 @@ with description("the lines a class's declaration spans in its file"):
     with description("in Python, under a decorator"):
         with it("should begin with the decorator"):
             expect(_spanned("python", PYTHON, 2)).to(equal(PYTHON))
+
+
+def _named_by(file: str) -> object:
+    """The class ChangeLog of the format that reads file, its tools naming it by file."""
+    adapter = CleanEngineering().formats.adapter_class(Format.from_extension(Path(file).suffix).name)
+    named = adapter().class_type("ChangeLog", 1)
+    named._loaded_from = file
+    return named
+
+
+with description("a class its tools name by the code that declares it"):
+    with description("in Python"):
+        with it("should take a new member"):
+            expect(_named_by("harness/graph/change_log.py").takes_new_member).to(equal(True))
+
+        with it("should write the new member on the code's own lines as the edit is made"):
+            expect(_named_by("harness/graph/change_log.py")._writes_own_lines("new_member")).to(equal(True))
+
+    with description("in TypeScript"):
+        with it("should write the new member on the code's own lines as the edit is made"):
+            expect(_named_by("harness/graph/change-log.ts")._writes_own_lines("new_member")).to(equal(True))

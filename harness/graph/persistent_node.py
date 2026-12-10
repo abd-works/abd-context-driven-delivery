@@ -656,14 +656,14 @@ class PersistentNode(ModelNode):
             return Format(format).is_code or self._nothing_to_write_in(format)
         if not self._span_rendered(format, place, change.operation, arguments):
             return False
-        if place.file == self._graph_node.source.file:
-            self.source_rendered(change.operation, arguments)
+        self.rendered_at(place, change.operation, arguments)
         return True
 
-    def source_rendered(self, operation: str, arguments: dict[str, Any]) -> None:
-        """Have the knowledge graph take operation's edit from the file the node is read from, just rendered there once
-        the graph took the edit from the file its tools named it by, such as a class's code once its card took a member
-        off; nothing for a kind whose edit the graph took whole from that file."""
+    def rendered_at(self, place: Location, operation: str, arguments: dict[str, Any]) -> None:
+        """Have the knowledge graph take what operation's edit, just rendered at place, a place of the node besides the
+        file its tools named it by, gives there once the graph took the edit from that file, such as a class's code once
+        its card took a member off, or the card line of a member its code took; nothing for a kind whose edit the graph
+        took whole from that file."""
 
     def _other_place_in(self, format: str) -> Location | None:
         """Its place in format, as the graph places it by the format each file is written in (``Node.places``), when

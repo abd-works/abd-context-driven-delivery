@@ -288,6 +288,12 @@ class DomainClass(DomainNode, OoadClass):
         return bool(getattr(adapter, "writes_cards_on_own_lines", False))
 
     @property
+    def takes_new_member(self) -> bool:
+        """Whether the file its tools named the block by takes a new member: its card only, since a block named by the
+        code that declares it is read from that code and cannot be read again from its card."""
+        return self.span_is_card
+
+    @property
     def _named_by_its_card(self) -> bool:
         """Whether its tools named the block by the card it is read from, so the graph reads it again from that card."""
         return self._graph_node.source.file == self.change_file and self.span_is_card
