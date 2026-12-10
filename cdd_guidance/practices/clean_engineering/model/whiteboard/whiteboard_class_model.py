@@ -99,8 +99,7 @@ def _element(role: str, *names: str, parts: Tuple[str, ...] = ()) -> ElementId:
 
 
 def _class_element(card: "DiagramClass") -> ElementId:
-    """The element id of the card of a class, keyed by the class's name, its path on the knowledge graph, so a rename
-    of the class works out its card's key from the graph (``OoadClass.board_keys_renamed``)."""
+    """The element id of the card of a class, keyed by the class's name, its path on the knowledge graph."""
     return _element("class", card.name)
 
 

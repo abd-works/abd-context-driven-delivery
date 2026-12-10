@@ -27,7 +27,6 @@ from harness.graph.removal_places import RemovalPlaces
 from harness.graph.removal_written import RemovalWritten
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
-from harness.whiteboard.whiteboard import ElementId
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_names import NodeNames
@@ -780,52 +779,6 @@ class PersistentNode(ModelNode):
     def graph_path(self) -> str:
         """Its path on the knowledge graph as it is now."""
         return self._graph_node.path
-
-    @property
-    def node_drawn(self) -> Node:
-        """The node of the knowledge graph a drawing draws this node from, whose place among the graph's nodes keys its
-        elements: the node it stands on, unless its kind finds it otherwise."""
-        return self._graph_node
-
-    def board_keys_renamed(self, change: NodeChange) -> tuple[dict[str, str], set[str]]:
-        """The keys a board's elements of this node and of every node under it are hashed from, before change, a rename,
-        and after it (``ElementId.key_of``), each from the names of the nodes above it and its own as its kind keys them
-        (``board_names``); and the node's own keys before it."""
-        node = self.node_drawn
-        above = []
-        parent = self.persisted_on.edges.direct_parent(node)
-        while parent is not None and parent.type != "Practice":
-            above.insert(0, (parent.type, parent.name))
-            parent = self.persisted_on.edges.direct_parent(parent)
-        keys: dict[str, str] = {}
-        own: set[str] = set()
-        for below in self._chains_below(node):
-            before = self.board_names([*above, (node.type, change.node_name), *below])
-            after = self.board_names([*above, (node.type, self.name), *below])
-            if before is not None and after is not None:
-                keys[ElementId.key_of(*before)] = ElementId.key_of(*after)
-                own |= {ElementId.key_of(*before)} if not below else set()
-        return keys, own
-
-    def _chains_below(self, node: Node) -> list[list[tuple[str, str]]]:
-        """The type and name of each node from just under node down to each node under it, node's own chain empty."""
-        chains, pending = [], [(node, [])]
-        while pending:
-            each, chain = pending.pop()
-            chains.append(chain)
-            pending.extend((child, [*chain, (child.type, child.name)]) for child in self.persisted_on.edges.direct_children(each))
-        return chains
-
-    def board_names(self, chain: list[tuple[str, str]]) -> tuple[str, ...] | None:
-        """The names a board keys the node at the end of chain by, the type and name of each node from the root down to
-        it: their names, as a practice's board keys them unless it keys them otherwise; none for a node no board keys."""
-        return tuple(name for _type, name in chain)
-
-    def board_lines_renamed(self, change: NodeChange) -> dict[str, str]:
-        """Each line a board's elements of this node and of the nodes under it write before change, a rename, as it
-        reads after, besides the node's name on its own line, such as a class card's tag naming the module that holds
-        it; none for a node whose name its board writes nowhere else."""
-        return {}
 
     def _drawn_in(self, format: str) -> tuple[Path, Path] | None:
         """The drawing in format the session keeps beside a file this node is written in, with the file a render of
