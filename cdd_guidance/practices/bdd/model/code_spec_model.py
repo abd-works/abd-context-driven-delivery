@@ -135,9 +135,8 @@ class CodeBddModel(BddModel):
         as_read = spec_lines.inside_for(preamble) if spec_lines is not None and own else None
         # Another language's imports stay as a note under this language's, so the trip back finds them.
         lines = as_read if as_read is not None else (own or self.default_imports() + preamble.lines_in(self.language, "", ""))
-        gaps = self._gaps_read(canonical)
         for index, description in enumerate(canonical.descriptions):
-            lines = lines + self._render_block(description, (), first=False, gap=gaps[index] if index < len(gaps) else None)
+            lines = lines + self._render_block(description, (), first=False, gap=self._gap_read(canonical, index))
         if spec_lines is not None:
             return "\n".join(lines + spec_lines.closing)
         lines.extend(self.top_level_gap() + self._foreign(canonical.written and canonical.written.closing_body, ""))
@@ -240,11 +239,14 @@ class CodeBddModel(BddModel):
             read(lead, order)
         return closing
 
-    def _gaps_read(self, holder: Union[BddModel, Description, Context]) -> List[List[str]]:
-        """The blank lines holder was read with above each block it holds, by the block's place among them, when it was
-        read in this language; none otherwise, as a spec read from markdown is."""
+    def _gap_read(self, holder: Union[BddModel, Description, Context], index: int) -> Optional[List[str]]:
+        """The blank lines holder was read with above the block at index among those it holds, when it was read in this
+        language; none for a block past those it was read with, or a holder read in another format, as a spec read from
+        markdown is."""
         written = holder.written
-        return holder.read_gaps if written is not None and written.language is self.language else []
+        if written is None or written.language is not self.language or index >= len(holder.read_gaps):
+            return None
+        return holder.read_gaps[index]
 
     def _numbered_from(self, first: int) -> None:
         """Number every block this spec read at the lines of its file, the text it read starting at line first of the
@@ -278,9 +280,8 @@ class CodeBddModel(BddModel):
         as_read = written.inside_for(body) if written is not None and body.language is self.language else None
         setup = as_read if as_read is not None else body.lines_in(self.language, inner, "")
         lines = list(setup)
-        gaps = self._gaps_read(node)
         for index, child in enumerate(node.children_in_order()):
-            lines.extend(self._render_block(child, path, first=index == 0 and not setup, gap=gaps[index] if index < len(gaps) else None))
+            lines.extend(self._render_block(child, path, first=index == 0 and not setup, gap=self._gap_read(node, index)))
         if lines or as_read is not None:
             return lines
         return [f"{inner}{line}" for line in self.empty_block()]

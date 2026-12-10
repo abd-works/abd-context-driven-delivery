@@ -177,6 +177,11 @@ class HoldsBlocks:
     changed are written, and the knowledge graph takes the edit, each block under it at the lines the adapter now reads
     it at."""
 
+    # The blank lines its file was read with above each block it holds, by the block's place among them, which a render
+    # of its format lays each block it then holds out with (*CodeBddModel*); none until a code file is read. A read
+    # gives each holder a list of its own, so this empty one is never changed.
+    read_gaps: tuple[list[str], ...] | list[list[str]] = ()
+
     def held_blocks(self) -> list:
         """The blocks held straight in it, in the order its file writes them."""
         raise NotImplementedError
@@ -367,9 +372,6 @@ class DescribeBlock(HoldsBlocks, BehaviorNode):
 
     def __init__(self, name: str, sequential_order: int = 1) -> None:
         super().__init__(name=name, sequential_order=sequential_order)
-        # The blank lines its file was read with above each block it holds, by the block's place among them, which a
-        # render of its format lays each block it then holds out with (*CodeBddModel*).
-        self.read_gaps: list[list[str]] = []
         # The heading level a realization or sketch writes it at, which a render of it alone writes it at again; none
         # for a block read from code.
         self.heading_depth = 0
