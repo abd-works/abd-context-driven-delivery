@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
 from cdd_guidance.practices.bdd.model.bdd_model import BddModel
+from cdd_guidance.practices.bdd.model.behavior_hierarchy import BehaviorHierarchyModel
 from cdd_guidance.practices.bdd.model.code_spec_model import JavaScriptBddModel, PythonBddModel, TypeScriptBddModel
 from cdd_guidance.practices.bdd.model.graph_bdd_model import GraphBddModel
 from cdd_guidance.practices.bdd.model.graph_reading import BddGraphReading
@@ -14,7 +16,8 @@ from cdd_guidance.practices.bdd.model.nodes import BehaviorNode
 from cdd_guidance.practices.bdd.model.sketch.sketch_bdd_model import SketchBddModel
 from harness.agent_tools.agent_tools import agent_toolset
 from harness.guidance.guidance import PracticeGuidance
-from harness.guidance.practice_formats import PracticeFormats
+from harness.guidance.practice_formats import PracticeFormats, Rendered, RenderRequest
+from harness.markdown.format import Format
 
 
 class BddFormats(PracticeFormats):
@@ -33,6 +36,31 @@ class BddFormats(PracticeFormats):
     def graph_holds_whole_model(self, files: list[Path]) -> bool:
         """Whether files are one spec file, whose whole describe tree the reading keeps as it read it (``SpecsRead``)."""
         return len(files) == 1 and self._practice.reading.reads_spec(Path(files[0]))
+
+    def render(self, request: RenderRequest) -> Rendered:
+        """What request renders to. Markdown at the behavior fidelity is the indented behavior hierarchy that fidelity
+        starts from and writes, so a render there reads and writes markdown through *BehaviorHierarchyModel*; at every
+        other fidelity markdown is a realization document in headings (*BddModel*)."""
+        if _works_at(request, "behavior") and _MARKDOWN in (request.format, request.source_format):
+            return self._behavior_hierarchy.rendered_by_its_adapters(request)
+        return super().render(request)
+
+    def rendered_by_its_adapters(self, request: RenderRequest) -> Rendered:
+        """What request renders to through these formats' own adapters, choosing none by fidelity."""
+        return super().render(request)
+
+    @cached_property
+    def _behavior_hierarchy(self) -> "BddFormats":
+        """These formats, their markdown the behavior fidelity's indented behavior hierarchy."""
+        return type(self)(self._practice, {**self._named, _MARKDOWN: BehaviorHierarchyModel})
+
+
+_MARKDOWN = Format("markdown")
+
+
+def _works_at(request: RenderRequest, fidelity: str) -> bool:
+    """Whether request renders at the fidelity named fidelity."""
+    return request.fidelity is not None and request.fidelity.name == fidelity
 
 
 @agent_toolset

@@ -12,7 +12,7 @@ markdown = BddModel().render(model)
 # practices/bdd/model
 
 - **Purpose:** Keep observable behaviour as one describe tree — descriptions, contexts, observations — so a sketch and a spec file stay the same hierarchy every later fidelity reads, and so the graph can check BDD rules against facts each node carries.
-- **Seam (terms):** BddModel, SketchBddModel, CodeBddModel, PythonBddModel, TypeScriptBddModel, GraphBddModel, BehaviorNode, Description, Context, Observation, UnreadableSpec
+- **Seam (terms):** BddModel, SketchBddModel, BehaviorHierarchyModel, CodeBddModel, PythonBddModel, TypeScriptBddModel, GraphBddModel, BehaviorNode, Description, Context, Observation, UnreadableSpec
 - **Dependencies (one-way):** harness/graph (*ModelNode*, *ModelChildren*, *Graph*, *Node*, *Edge*), practices/clean_engineering/model (*CodeBody*, *CodeLanguage*, *WrittenBlock*, *CallGraphEntry*), practices/sketch_document (*SketchOutline*), harness/guidance (*SketchLens*)
 
 *ModelNode*, *ModelChildren*, *CodeBody*, *CodeLanguage*, *WrittenBlock*, and *CallGraphEntry* are owned by the modules above; this model only uses them.
@@ -78,7 +78,7 @@ Every description, context, and observation. It knows its own source lines and t
 
 ## BddModel : ModelNode
 
-The spec, and the sketch format: an indented describe tree, with an observation's realization in a fenced block above its `it` line.
+The spec, and the `markdown` format at the realization fidelity: a BDD realization document, its title naming the spec, then its describe tree in headings, each observation's realization in a fenced block above its `it` line.
 
 + BddModel(graph: Graph | None = None)
 ------
@@ -98,11 +98,11 @@ The spec, and the sketch format: an indented describe tree, with an observation'
 + private_probe: dict
 ----
 + parse(text: str): BddModel
-	// reads the indented sketch tree
+	// reads a realization document in its heading notation
 + parse_code(text: str): BddModel
 	// each code format reads its own syntax
 + render(canonical: BddModel, previous: str | None = None): str
-	// the indented sketch tree, with fenced realizations
+	// a realization document: its title, then its describe tree in headings, with fenced realizations
 + load_source_facts(text: str): None
 	// fills the facts the whole spec file owns
 + behavior_nodes(): list[BehaviorNode]
@@ -120,6 +120,16 @@ The `sketch` format.
 + parse(text: str): BddModel
 	// an integrated sketch: only its BDD section
 	-> SketchOutline.body_for
+
+## BehaviorHierarchyModel : BddModel
+
+The `markdown` format at the behavior fidelity: the plain-English behavior hierarchy that fidelity starts from and writes, a subject at the margin, each state indented under the block that holds it and each `it` line under its state, two spaces a level. *BddFormats* renders markdown through it at the behavior fidelity, so each fidelity's markdown reads back what that fidelity writes.
+
+----
++ parse(text: str): BddModel
+	// each node at the line that writes it; blank lines, comments and headings hold none
++ render(canonical: BddModel, written: Written): str
+	// the indented hierarchy; refused for a finished spec, whose test bodies it loses
 
 ## CodeBddModel : BddModel
 
