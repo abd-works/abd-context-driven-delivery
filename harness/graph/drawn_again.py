@@ -4,7 +4,7 @@ An edit that adds a node, or writes a fact a drawing shows on a node's cell, suc
 more of a drawing than one cell's label: the new node needs a cell of its own, placed among the others. A drawing is
 drawn again instead, through the practice's formats, from the model the graph holds of the file the drawing is beside
 (``PracticeFormats.drawn_for``), over the drawing as it is, so every cell a person placed, and every cell only the drawing
-holds, stays where it was (*KeptDocument*), but for the cells of a node removed (*DrawnTakenOut*). A whiteboard keeps its
+holds, stays where it was (*KeptDocument*). A whiteboard keeps its
 title and the address it was published to, as the Render action saves it. The drawing is written through the text the
 graph keeps of it, so a drawing changed by hand is refused (*FileChangedOutside*).
 
@@ -28,7 +28,6 @@ from harness.markdown.format import Format
 from harness.whiteboard import Whiteboard
 
 if TYPE_CHECKING:
-    from harness.graph.drawn_taken_out import DrawnTakenOut
     from harness.graph.file_texts import FileTexts
 
 _WHITEBOARD = "whiteboard"
@@ -70,12 +69,11 @@ class DrawnAgain:
         self._drawing = drawing
         self._format = format
 
-    def drawn(self, formats: Any, drawn: object, taken_out: DrawnTakenOut | None = None) -> None:
+    def drawn(self, formats: Any, drawn: object) -> None:
         """Draw drawn, the model the graph holds, over the drawing through formats, the practice's, keeping what only
-        the drawing held but for the cells of a node removed (taken_out)."""
-        held = "".join(self._texts.of(self._drawing))
-        before = taken_out.from_drawing(self._format, held) if taken_out is not None else held
-        self._kept_onto(before, formats.render(RenderRequest(self._format, previous=before, drawn=drawn)))
+        the drawing held."""
+        held = self._held
+        self._kept_onto(held, formats.render(RenderRequest(self._format, previous=held, drawn=drawn)))
 
     def _kept_onto(self, before: str, rendered: Any) -> None:
         """Write rendered, a render of the model, onto before, the drawing as it is to be drawn over, keeping each cell

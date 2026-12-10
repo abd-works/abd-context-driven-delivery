@@ -19,7 +19,6 @@ from harness.graph.node_lines import NodeLines
 from harness.markdown.format import Format
 
 if TYPE_CHECKING:
-    from harness.graph.drawn_taken_out import DrawnTakenOut
     from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
@@ -223,10 +222,10 @@ class OpenedModel(ABC, Generic[Model]):
         """Whether the session keeps a drawing of the file in format beside it."""
         return long_path(self._drawing_in(format)).is_file()
 
-    def _drawn_over(self, drawing: Path, format: Format, drawn: object, taken_out: DrawnTakenOut | None = None) -> None:
+    def _drawn_over(self, drawing: Path, format: Format, drawn: object) -> None:
         """Draw drawn, the model the graph holds, over drawing in format through the practice's formats, keeping what
-        only the drawing held but for the cells of a node removed (taken_out)."""
-        DrawnAgain(self._session.graph.file_texts, drawing, format).drawn(self._practice.formats, drawn, taken_out)
+        only the drawing held."""
+        DrawnAgain(self._session.graph.file_texts, drawing, format).drawn(self._practice.formats, drawn)
 
     def _drawing_in(self, format: str) -> Path:
         """The drawing in format the session keeps beside the file: where the fidelity declaring the file places it

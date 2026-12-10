@@ -23,13 +23,11 @@ from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, pe
 from harness.graph.change_log import FidelityFormat, FormatState, NodeChange
 from harness.markdown.format import Format
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
-from harness.whiteboard import ElementId, WhiteboardNode
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, identity, language_adapter
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
-from harness.graph.drawn_taken_out import DrawnTakenOut
 from cdd_guidance.practices.stories.model.story_map_files import map_files_beside, story_path_in
 from cdd_guidance.practices.stories.model.term_links import term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
@@ -58,8 +56,6 @@ if TYPE_CHECKING:
 
 # The group of formats that draw a story map, such as drawio and whiteboard.
 DRAWN_GROUP = "diagram"
-# The kind a story map's board names each kind of node it draws by, which its element keys are hashed from.
-_DRAWN_KINDS = {"Epic": "epic", "SubEpic": "epic", "Story": "story"}
 # The fact an epic keeps of the estimate a shaping outline gives it, which a drawing of the map lays out.
 ESTIMATE_FACT = "estimate"
 # A step goes by its text, cut to this many characters, so a long step still reads as one name.
@@ -388,16 +384,9 @@ class StoryNode(PersistentNode, ABC):
         story_map = self.story_map
         followed = story_map.opened.links_followed()
         self._blocks_before = self._code_blocks_of([self])
-        self._board_keys_before = self._board_keys_held()
+        self._slices_before = story_map.opened.slices_drawn_before()
         self.leave()
         return followed.saved_with(lambda: story_map.opened.save_removed(self))
-
-    def _board_keys_held(self) -> frozenset[str]:
-        """The keys a board draws this node and every node under it by, as the map holds it now; none for a node no
-        board draws, such as a scenario, a step or an increment."""
-        if self.semantic_type() not in _DRAWN_KINDS:
-            return frozenset()
-        return frozenset(self.board_keys_renamed(self.change("remove", {}))[0])
 
     def leave(self) -> None:
         """Take this node, and everything under it, off its story map, without saving it."""
@@ -484,10 +473,12 @@ class StoryNode(PersistentNode, ABC):
 
     def drawn_in(self, format: str, change: NodeChange) -> bool:
         """Write change in the drawing of its story map in format, which draws its epics and stories and leaves out
-        their descriptions, and in the drawing of its thin slice when there is one: a rename renames the node's cell
-        in place (*PersistentNode*), and any other edit draws the map again over the drawing, keeping what only the
-        drawing held (``OpenedStoryMap.drawn_again``) but for the cells of a node removed (*DrawnTakenOut*); a file the session keeps no drawing of, such as a scenarios file,
-        draws only its thin slice. Whether it could."""
+        their descriptions, and in the drawing of its thin slice when there is one: a rename gives the node's cells,
+        and the lane cards of its stories, the ids a render now gives them, where a person placed them, and a removal
+        takes off the cells a render no longer gives (*PersistentNode*, ``OpenedStoryMap.slice_renamed`` and
+        ``slice_taken_out``); any other edit draws the map again over the drawing, keeping what only the drawing held
+        (``OpenedStoryMap.drawn_again``). A file the session keeps no drawing of, such as a scenarios file, draws only
+        its thin slice. Whether it could."""
         if change.operation == "edit_description":
             return True
         opened = self.story_map.opened
@@ -495,16 +486,15 @@ class StoryNode(PersistentNode, ABC):
             opened.slice_drawn_again(format)
             return True
         if change.operation == "remove":
-            path = change.node_path
-            opened.drawn_again(format, DrawnTakenOut(frozenset({path}), frozenset({f"{path}/"}), self.__dict__.get("_board_keys_before", frozenset())))
-            return True
+            removed = super().lines_written_in(format, change)
+            opened.slice_taken_out(format, self.__dict__.get("_slices_before", {}).get(format))
+            return removed
         if change.operation != "rename":
             opened.drawn_again(format)
             return True
         renamed = super().lines_written_in(format, change)
         if renamed:
-            opened.slice_renamed(self, change, format)
-            opened.slice_drawn_again(format)
+            opened.slice_renamed(format)
         return renamed
 
     def written_everywhere(self, change: NodeChange) -> None:
@@ -512,56 +502,6 @@ class StoryNode(PersistentNode, ABC):
         once every format wrote the rename where the files were (``OpenedStoryMap.folders_moved``): a rename is a move."""
         if change.operation == "rename" and "name" in change.arguments:
             self.story_map.opened.folders_moved(change.node_path, change.arguments["name"])
-
-    @property
-    def node_drawn(self) -> Node:
-        """The node the knowledge graph holds of this one read from its story map, where its path now places it
-        (``OpenedStoryMap.held_on_map``): a map shown to be edited is made from the graph's nodes, not held in it."""
-        held = self.story_map.opened.held_on_map(self)
-        return held if held is not None else super().node_drawn
-
-    def board_names(self, chain: list[tuple[str, str]]) -> tuple[str, ...] | None:
-        """The names a story map's board keys the node at the end of chain by: each epic and story from under the map
-        down to it, with the kind it names, as ``_BoardStoryNode.path_names`` hashes them; none for a scenario, step or
-        example, which the board does not draw."""
-        names = []
-        for type, name in chain:
-            if type in _DRAWN_KINDS:
-                names.append(f"{_DRAWN_KINDS[type]}:{name}")
-            elif type != StoryMap._semantic_type_name:
-                return None
-        return tuple(names)
-
-    def board_keys_renamed(self, change: NodeChange) -> tuple[Dict[str, str], set]:
-        """The keys of the elements of this node and every node under it, before change, a rename, and after it, with
-        the cards a board keys from a story's key and something else besides: each story's card in each thin-slice lane,
-        keyed by the lane's key and the story's, and the card of each screen it is shown on, keyed by its names and the
-        screen's. A story's own lane cards write its name, so they are its own keys too."""
-        keys, own = super().board_keys_renamed(change)
-        length = WhiteboardNode.KEY_LENGTH
-        lanes = [ElementId.of("lane", f"lane:{increment.name}", length=length).key for increment in self.story_map.increments]
-        for story in self._stories_drawn_under():
-            before, after = self._drawn_names(story, change.node_name), self._drawn_names(story, self.name)
-            for lane in lanes:
-                old = ElementId.key_of(lane, ElementId.key_of(*before)[:length])
-                keys[old] = ElementId.key_of(lane, ElementId.key_of(*after)[:length])
-                own |= {old} if story is self else set()
-            for screen, _file in story.node_links.screens:
-                keys[ElementId.key_of(*before, f"screen:{screen}")] = ElementId.key_of(*after, f"screen:{screen}")
-        return keys, own
-
-    def _stories_drawn_under(self) -> list["Story"]:
-        """This node when it is a story, else every story under it."""
-        return [self] if isinstance(self, Story) else self.descendants.stories() if isinstance(self, Epic) else []
-
-    def _drawn_names(self, story: "Story", name: str) -> list[str]:
-        """The names a board keys story by, with this node, which story is or sits under, called name."""
-        names = []
-        node = story
-        while node is not None and not isinstance(node, StoryMap):
-            names.append(f"{'epic' if isinstance(node, Epic) else 'story'}:{name if node is self else node.name}")
-            node = node.parent
-        return list(reversed(names))
 
     def written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write change in the story tests of format, a code format, which write no description, so a description

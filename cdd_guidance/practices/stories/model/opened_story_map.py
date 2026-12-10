@@ -10,15 +10,15 @@ from typing import TYPE_CHECKING, Callable, NoReturn
 from harness.annotations.name import Name
 from harness.graph.file_lines import long_path
 from harness.graph.location import Location
-from harness.graph.drawn_board import DrawnBoard
+from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.node_lines import NodeLines
 from harness.graph.opened_model import LinesEdit, OpenedModel
+from harness.graph.persistent_node import DRAWN_FORMATS
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
 
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
-from harness.graph.drawn_taken_out import DrawnTakenOut
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import StoryMovedInGraph
@@ -43,8 +43,6 @@ if TYPE_CHECKING:
 _EPIC_OR_STORY_HEADING = re.compile(r"^#{1,6}\s+(?:\((?:E|S)\)|(?:sub-)?epic:|story:)", re.IGNORECASE | re.MULTILINE)
 # The kinds of node (``semantic_type``) such a heading writes.
 _HEADED_KINDS = ("Epic", "Story")
-# The drawn format a board in Claude is saved in.
-WHITEBOARD = "whiteboard"
 
 
 class StoryMapEditRefused(Exception):
@@ -462,32 +460,48 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         parent's path."""
         return self._path_under(part.parent.read_path if part.parent is not None else "", part)
 
-    def drawn_again(self, format: str, taken_out: DrawnTakenOut | None = None) -> None:
+    def drawn_again(self, format: str) -> None:
         """Draw the map last shown again in format, a drawing, over the drawing the session keeps beside the file
-        (``_drawing_in``), through the practice's formats, keeping what only the drawing held but for the cells of a
-        node removed (taken_out), and the thin slice's drawing in format beside it when there is one, as its
-        increments' lanes; each written through the text the graph keeps of it, so a drawing changed by hand is refused
-        (*FileChangedOutside*)."""
-        self._drawn_over(self._drawing_in(format), Format(format), self._model, taken_out)
-        self.slice_drawn_again(format, taken_out)
+        (``_drawing_in``), through the practice's formats, keeping what only the drawing held, and the thin slice's
+        drawing in format beside it when there is one, as its increments' lanes; each written through the text the
+        graph keeps of it, so a drawing changed by hand is refused (*FileChangedOutside*)."""
+        self._drawn_over(self._drawing_in(format), Format(format), self._model)
+        self.slice_drawn_again(format)
 
-    def slice_drawn_again(self, format: str, taken_out: DrawnTakenOut | None = None) -> None:
+    def slice_drawn_again(self, format: str) -> None:
         """Draw the increments of the map last shown again in format, a drawing, over the thin slice's drawing beside
-        the file, when there is one, without the cells of a node removed (taken_out)."""
+        the file, when there is one."""
         # The Stories formats import the story map's module, which imports this one.
         from cdd_guidance.practices.stories.stories_formats import ThinSlicedMap
 
         drawing = self._slice_drawing(format)
         if drawing is not None:
-            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model), taken_out)
+            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model))
 
-    def slice_renamed(self, part: StoryNode, change: NodeChange, format: str) -> None:
-        """Rekey the lane cards of part, renamed by change, and of every story under it on the thin slice's board in
-        format beside the file, when there is one (*DrawnBoard* ``node_renamed``), so the next drawing of the slice
-        finds each card where a person left it rather than keeping the old card beside a new one."""
+    def slice_renamed(self, format: str) -> None:
+        """Draw a rename on the thin slice's drawing in format beside the file, when there is one, from the slice the
+        graph now holds: each lane card given the id the practice's adapter now gives it, paired with the ids the
+        drawing holds, so each stays where a person left it (*DrawnAgain* ``renamed``)."""
         drawing = self._slice_drawing(format)
-        if drawing is not None and format == WHITEBOARD:
-            DrawnBoard(self._session.graph.file_texts, drawing).node_renamed(part, change)
+        if drawing is not None:
+            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).renamed(self._practice.formats, self._session.graph, [self._slice_path])
+
+    def slices_drawn_before(self) -> dict[str, DrawnBefore]:
+        """What the thin slice's drawing in each drawn format beside the file draws before an edit the graph has yet to
+        take, by format (*DrawnBefore*), so a removal takes off the lane cards a render after it no longer gives; none
+        for a format with no such drawing."""
+        root = Path(self._practice.reading.in_graph.source_root)
+        drawings = {format: self._slice_drawing(format) for format in DRAWN_FORMATS}
+        return {format: DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).before(self._practice.formats, self._session.graph, self._slice_path, root) for format, drawing in drawings.items() if drawing is not None}
+
+    def slice_taken_out(self, format: str, before: DrawnBefore | None) -> None:
+        """Take a removal off the thin slice's drawing in format beside the file, when there is one: each lane card it
+        drew before the removal (before) that a render of the slice the graph now holds no longer gives (*DrawnAgain*
+        ``taken_out``); then draw its increments again."""
+        drawing = self._slice_drawing(format)
+        if drawing is not None and before is not None:
+            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).taken_out(self._practice.formats, self._session.graph, [self._slice_path], list(before.ids))
+        self.slice_drawn_again(format)
 
     def _slice_drawing(self, format: str) -> Path | None:
         """The drawing in format of the thin slice beside the file, when there is one."""

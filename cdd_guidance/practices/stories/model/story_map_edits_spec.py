@@ -666,6 +666,32 @@ with description("a story map edited through its tools") as self:
         with it("should keep as many elements on the thin slice's board as it held"):
             expect(len(self.renamed["elements"])).to(equal(len(self.drawn["elements"])))
 
+    # A story removed is taken off each board it is drawn on: its card on the map's board and its lane card on the thin
+    # slice's, found by the ids a render gave them before the removal, every other element kept.
+    with context("whose story in an increment is removed, with the whiteboard chosen and the thin slice drawn"):
+        with before.all:
+            self.project = _sliced_project()
+            self.project.choose("whiteboard", True)
+            for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
+                self.project.write(drawing, '{"elements": {}}')
+            graph = ToolCall({}, self.project.root).session.graph
+            for chosen in (each for each in graph.active_fidelity_formats if each.format == "whiteboard"):
+                graph.changes.passed(chosen, graph.changes.last_position)
+            self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
+            self.drawn = json.loads(self.project.text(".context/thin-slice.whiteboard"))
+            self.project.call_from_chat("story.remove", **self.project.named("Open Kanban Side Panel From Chat Bar"))
+            self.removed = json.loads(self.project.text(".context/thin-slice.whiteboard"))
+            self.map_board = json.loads(self.project.text(".context/story-map.whiteboard"))
+
+        with it("should leave no lane card of the story on the thin slice's board"):
+            expect([element for element in self.removed["elements"].values() if "Open Kanban Side Panel" in element.get("text", "")]).to(equal([]))
+
+        with it("should keep the lane card of a story in another increment"):
+            expect([element for element in self.removed["elements"].values() if "Trace Story Through Artifacts" in element.get("text", "")]).not_to(equal([]))
+
+        with it("should leave no card of the story on the story map's board"):
+            expect([element for element in self.map_board["elements"].values() if "Open Kanban Side Panel" in element.get("text", "")]).to(equal([]))
+
     # The Story UI shows an edit the agent made through the tools: the next read takes the file as it is.
     with context("renamed by the agent through the story map's tools"):
         with before.all:

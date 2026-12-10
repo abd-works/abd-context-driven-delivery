@@ -161,9 +161,9 @@ with story("Write Node Edit To Whiteboard"):
             pass
         with when("the Agent renames the story Add Book through its node tool"):
             # Agent -> story.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
-            #   -> DrawnBoard.node_renamed -> StoryNode.board_keys_renamed (its card, its lane and screen cards, keyed by
-            #   the names Stories.board_names gives, on the graph's node of the map, StoryNode.node_drawn)
-            #   -> Whiteboard.rekeyed -> ChangeLog.passed("whiteboard")
+            #   -> PersistentNode._drawn_renamed -> DrawnAgain.renamed (the ids a render now gives paired with those the
+            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("whiteboard")
+            #   -> OpenedStoryMap.slice_renamed (its lane cards on the thin slice's board, the same way)
             self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
         with then(".context/story-map.whiteboard holds the new name on the story's own lines"):
             renamed = board_of(Stories, story_map_read(self.project.file_text(STORY_MAP)))
@@ -182,8 +182,9 @@ with story("Write Node Edit To Whiteboard"):
         with and_(".context/story-map.whiteboard holds the story Remove Book on its own lines"):
             expect(any(element.get("text", "").endswith("Remove Book") for element in self.project.written["elements"].values())).to(equal(True))
         with when("the Agent removes the story Remove Book through its node tool"):
-            # Agent -> story.remove (StoryNode.board_keys_renamed before it leaves the map) -> PersistentNode.write_in
-            #   -> StoryNode.drawn_in -> OpenedStoryMap.drawn_again(format, DrawnTakenOut) -> ChangeLog.passed("whiteboard")
+            # Agent -> story.remove (DrawnBefore of the board and the thin slice's board, before it leaves the map)
+            #   -> PersistentNode.write_in -> StoryNode.drawn_in -> RemovalWritten.written_in -> DrawnAgain.taken_out
+            #   -> OpenedStoryMap.slice_taken_out -> ChangeLog.passed("whiteboard")
             self.project.call_from_chat("story.remove", file=STORY_MAP, read_path="sell-books/fill-cart/remove-book")
         with then(".context/story-map.whiteboard draws what the map now holds, without the story Remove Book"):
             removed = board_of(Stories, story_map_read(self.project.file_text(STORY_MAP)))
@@ -254,8 +255,8 @@ with story("Write Node Edit To Whiteboard"):
             pass
         with when("the Agent renames the screen Catalog through its node tool"):
             # Agent -> screen.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
-            #   -> DrawnBoard.node_renamed -> Screen.board_keys_renamed (the screen, everything under it, its transitions)
-            #   -> Whiteboard.rekeyed -> ChangeLog.passed("whiteboard")
+            #   -> PersistentNode._drawn_renamed -> DrawnAgain.renamed (the ids a render now gives paired with those the
+            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("whiteboard")
             self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
         with then("ux/ux.whiteboard holds the new name on the screen's own lines"):
             renamed = board_of(Ux, ux_map_read(self.project.file_text(UX_MAP)))
@@ -278,8 +279,8 @@ with story("Write Node Edit To Whiteboard"):
             pass
         with when("the Agent renames the class ChangeLog through its node tool"):
             # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
-            #   -> DrawnBoard.node_renamed -> OoadClass.board_keys_renamed (its card, and the arrows that may join it)
-            #   -> Whiteboard.rekeyed -> ChangeLog.passed("whiteboard")
+            #   -> PersistentNode._drawn_renamed -> DrawnAgain.renamed (the ids a render now gives paired with those the
+            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("whiteboard")
             self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal")
         with then("harness/graph/.context/change-log-persistence-model.whiteboard holds the new name on the class's own lines"):
             renamed = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
@@ -299,8 +300,8 @@ with story("Write Node Edit To Whiteboard"):
             pass
         with when("the Agent renames the aggregate Order through its node tool"):
             # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
-            #   -> DrawnBoard.node_renamed -> Aggregate.board_keys_renamed (its page, keyed by its path's names, and the
-            #   cards of other aggregates' classes it shows) -> Whiteboard.rekeyed -> ChangeLog.passed("whiteboard")
+            #   -> PersistentNode._drawn_renamed -> DrawnAgain.renamed (the ids a render now gives paired with those the
+            #   board holds, DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("whiteboard")
             self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
         with then(".context/domain-model.whiteboard holds the new name on the aggregate's own lines"):
             renamed = board_of(Ddd, domain_model_read(self.project.file_text(DOMAIN_MODEL)))
@@ -388,8 +389,9 @@ with story("Write Node Edit To Whiteboard"):
             drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
             self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
         with when("the Agent removes the class NodeChange through its node tool"):
-            # Agent -> ooad-class.remove -> PersistentNode.removed (DrawnTakenOut.of the class's board keys, before it
-            #   leaves the graph) -> PersistentNode.write_in("whiteboard") -> Whiteboard.taken_out -> ChangeLog.passed("whiteboard")
+            # Agent -> ooad-class.remove -> PersistentNode.removed (DrawnBefore of the board's ids, before it leaves the
+            #   graph) -> PersistentNode.write_in("whiteboard") -> RemovalWritten.written_in -> DrawnAgain.taken_out
+            #   -> ChangeLog.passed("whiteboard")
             self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
         with then("harness/graph/.context/change-log-persistence-model.whiteboard draws what the class model now holds, without the class NodeChange"):
             removed = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
@@ -402,8 +404,8 @@ with story("Write Node Edit To Whiteboard"):
             drawn = Ddd().formats.adapter_class("whiteboard")().render(domain_model_read(DOMAIN_MODEL_TWO_AGGREGATES_TEXT))
             self.project = BoardProject(DOMAIN_MODEL, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, DOMAIN_MODEL_BOARD, drawn, "ddd", "model")
         with when("the Agent removes the aggregate Order through its node tool"):
-            # Agent -> aggregate.remove -> PersistentNode.removed (DrawnTakenOut.of: Aggregate.board_keys_renamed, its
-            #   page and its classes' cards) -> PersistentNode.write_in("whiteboard") -> Whiteboard.taken_out
+            # Agent -> aggregate.remove -> PersistentNode.removed (DrawnBefore of the board's ids, before it leaves the
+            #   graph) -> PersistentNode.write_in("whiteboard") -> RemovalWritten.written_in -> DrawnAgain.taken_out
             self.project.call_from_chat("aggregate.remove", file=DOMAIN_MODEL, read_path="ordering/order")
         with then(".context/domain-model.whiteboard draws what the domain model now holds, without the aggregate Order"):
             removed = board_of(Ddd, domain_model_read(self.project.file_text(DOMAIN_MODEL)))
@@ -447,7 +449,7 @@ with story("Write Node Edit To Whiteboard"):
         with when("the Agent renames the class ChangeLog through its node tool"):
             # Agent -> ooad-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
             #   -> PersistentNode._drawn_in (the board beside the class model, which writes the class's card)
-            #   -> DrawnBoard.node_renamed -> OoadClass.board_keys_renamed -> Whiteboard.rekeyed -> ChangeLog.passed("whiteboard")
+            #   -> DrawnAgain.renamed (DrawnIds.paired, the elements rekeyed) -> ChangeLog.passed("whiteboard")
             self.project.call_from_chat("ooad-class.rename", file=CLASS_CODE, read_path="graph/change-log", name="ChangeJournal")
         with then("harness/graph/.context/change-log-persistence-model.whiteboard holds the new name on the class's own lines"):
             expect([key for key, element in self.project.written["elements"].items() if key.startswith("class.") and "**ChangeJournal**" in element.get("text", "")]).not_to(be_empty)

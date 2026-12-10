@@ -173,7 +173,8 @@ with story("Write Node Edit To Drawio"):
             expect(cell_of(self.project.written, "sell-books/fill-cart/remove-book")).not_to(be_empty)
         with when("the Agent removes the story Remove Book through its node tool"):
             # Agent -> story.remove -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
-            #   -> StoryNode.drawn_in -> OpenedStoryMap.drawn_again(format, DrawnTakenOut) -> ChangeLog.passed("drawio")
+            #   (DrawnBefore kept on the change) -> StoryNode.drawn_in -> RemovalWritten.written_in -> DrawnAgain.taken_out
+            #   -> OpenedStoryMap.slice_taken_out -> ChangeLog.passed("drawio")
             self.project.call_from_chat("story.remove", file=STORY_MAP, read_path="sell-books/fill-cart/remove-book")
         with then(".context/story-map.drawio no longer draws the story Remove Book"):
             expect(cell_of(self.project.written, "sell-books/fill-cart/remove-book")).to(be_empty)
@@ -316,8 +317,9 @@ with story("Write Node Edit To Drawio"):
         with and_("harness/graph/.context/change-log-persistence-model.drawio draws the class NodeChange"):
             expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).not_to(be_empty)
         with when("the Agent removes the class NodeChange through its node tool"):
-            # Agent -> ooad-class.remove -> PersistentNode.removed (DrawnTakenOut.of the class's cells, before it leaves
-            #   the graph) -> PersistentNode.write_in("drawio", change) -> DrawnTakenOut.from_drawing -> ChangeLog.passed("drawio")
+            # Agent -> ooad-class.remove -> PersistentNode.removed (DrawnBefore of the drawing's ids, before it leaves the
+            #   graph) -> PersistentNode.write_in("drawio", change) -> RemovalWritten.written_in -> DrawnAgain.taken_out
+            #   -> ChangeLog.passed("drawio")
             self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
         with then("harness/graph/.context/change-log-persistence-model.drawio no longer draws the class NodeChange, every other line as it was"):
             expect(self.project.written).to(equal(without_cells(self.project.drawn, "change-log-persistence-model--nodechange")))
@@ -364,7 +366,7 @@ with story("Write Node Edit To Drawio"):
             expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).not_to(be_empty)
         with when("the drawio format is switched on and the graph synchs it"):
             # graph.synch -> Graph._synched -> Graph.node_changed_by (no node at node-change) -> Graph._removal_written
-            #   -> RemovalWritten.written_in("drawio") -> DrawnTakenOut.from_said -> ChangeLog.passed("drawio")
+            #   -> RemovalWritten.written_in("drawio") -> DrawnBefore.from_said -> DrawnAgain.taken_out -> ChangeLog.passed("drawio")
             self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "drawio", "is_chosen": True})
             self.project.call_from_chat("graph.synch")
         with then("harness/graph/.context/change-log-persistence-model.drawio no longer draws the class NodeChange, every other line as it was"):
@@ -376,8 +378,8 @@ with story("Write Node Edit To Drawio"):
         with given("the drawio format is active for the DDD practice"):
             self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TWO_AGGREGATES_TEXT), "ddd", "model")
         with when("the Agent removes the aggregate Order through its node tool"):
-            # Agent -> aggregate.remove -> PersistentNode.removed (DrawnTakenOut.of: Aggregate.cell_id_of and the cards
-            #   inside it, Aggregate.inner_cell_ids_of) -> PersistentNode.write_in("drawio") -> DrawnTakenOut.from_drawing
+            # Agent -> aggregate.remove -> PersistentNode.removed (DrawnBefore of the drawing's ids, before it leaves the
+            #   graph) -> PersistentNode.write_in("drawio") -> RemovalWritten.written_in -> DrawnAgain.taken_out
             self.project.call_from_chat("aggregate.remove", file=DOMAIN_MODEL, read_path="ordering/order")
         with then(".context/domain-model.drawio no longer draws the aggregate Order, nor the cards of its classes, nor an arrow that joins one"):
             expect(ORDER_DRAWN.findall(self.project.written)).to(be_empty)
