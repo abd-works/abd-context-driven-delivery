@@ -28,35 +28,28 @@ class RenderedOver:
         """Each change from before to after as the file's lines it is written over, from the last up, so writing each
         in turn leaves the lines of the file a change has not reached in their places: the first line, the line after
         the last, and the lines written there, counted from the node's first line; none when a changed line is written
-        nowhere the render places it in the file, so nothing is written. Lines taken out may include lines the file never
-        wrote (``_taken_out_span``)."""
+        nowhere the render places it in the file, so nothing is written. A stretch the edit takes out or writes over may
+        hold lines the file never wrote (``_held_span``)."""
         found = []
         changed = [opcode for opcode in SequenceMatcher(None, self._before, after, autojunk=False).get_opcodes() if opcode[0] != "equal"]
         for _tag, start, end, after_start, after_end in reversed(changed):
-            if after_start == after_end and all(index in self._unwritten for index in range(start, end)):
+            written = after[after_start:after_end]
+            if not written and all(index in self._unwritten for index in range(start, end)):
                 continue
-            span = self._taken_out_span(start, end) if after_start == after_end else self._held_span(start, end)
+            span = self._held_span(start, end)
             if span is None:
                 return None
-            found.append((span[0], span[1], after[after_start:after_end]))
+            found.append((span[0], span[1], written))
         return found
 
-    def _taken_out_span(self, start: int, end: int) -> tuple[int, int] | None:
-        """The file's lines that write rendered lines start to end, which an edit takes out, leaving out the rendered
-        lines the file never wrote; none when the rest are not written one after another in the file, or a line among
-        them is worded otherwise in a stretch of another length."""
-        found = [self._at.get(index) for index in range(start, end) if index not in self._unwritten]
-        if None in found or found != list(range(found[0], found[0] + len(found))):
-            return None
-        return found[0], found[-1] + 1
-
     def _held_span(self, start: int, end: int) -> tuple[int, int] | None:
-        """The file's lines that write rendered lines start to end, or where lines put in at start go; none when they
-        are not written one after another in the file."""
+        """The file's lines that write rendered lines start to end, leaving out the rendered lines the file never wrote,
+        or where lines put in at start go; none when the file writes none of them, they are not written one after
+        another in the file, or a line among them is worded otherwise in a stretch of another length."""
         if start == end:
             return self._put_in_at(start)
-        found = [self._at.get(index) for index in range(start, end)]
-        if None in found or found != list(range(found[0], found[0] + len(found))):
+        found = [self._at.get(index) for index in range(start, end) if index not in self._unwritten]
+        if not found or None in found or found != list(range(found[0], found[0] + len(found))):
             return None
         return found[0], found[-1] + 1
 
