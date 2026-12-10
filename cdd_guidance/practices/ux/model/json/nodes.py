@@ -247,8 +247,8 @@ class JsonRecordNode:
 
     def part_put_in(self, node_type: str, name: str, **fields: str) -> Any:
         """Put a new node of node_type, called name and with fields, last among its kind in its record, rendered through
-        the adapter with it, and have the knowledge graph take it as a read of the file takes it (*MovedInGraph*
-        ``added``, from *UxPartsAsRead*), every node of the map placed again at the line that names it; answer this
+        the adapter with it, and have the knowledge graph take it as a read of the file takes it, at the line that names
+        it (*MovedInGraph* ``added_at``, from *UxPartsAsRead*), every node of the map placed again at the line that names it; answer this
         node. A name a node of that kind under it already has, or a record the adapter cannot write it in, is refused
         (*OwnLinesNotWritten*)."""
         node = self._graph_node
@@ -258,7 +258,9 @@ class JsonRecordNode:
             raise OwnLinesNotWritten(self, f"new {node_type}")
         if not self._span_rendered(self.lines_format, None, "put_in", {"type": node_type, "name": name, **fields}):
             raise OwnLinesNotWritten(self, f"new {node_type}")
-        if not MovedInGraph(in_graph, node.source.file).added(path, node.path):
+        parts = node.practice.reading.parts_as_read(node.source.file)
+        line = parts.line_of(path) if parts is not None else 0
+        if not line or MovedInGraph(in_graph, node.source.file).added_at(line, node) is None:
             raise OwnLinesNotWritten(self, f"new {node_type}")
         self._placed_again(self._map_holding(node))
         return self

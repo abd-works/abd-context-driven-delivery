@@ -449,8 +449,16 @@ class UxPartsAsRead:
 
     def part_at_line(self, line: int) -> UxNode | None:
         """The part whose own line, the one that names it, is line."""
+        return next((node for node, at in self._placed_parts() if at == line), None)
+
+    def line_of(self, path: str) -> int:
+        """The line that names the part the map writes at path, as a read places it; 0 when the map writes none there."""
+        return next((at for node, at in self._placed_parts() if self._graph_path(node) == path), 0)
+
+    def _placed_parts(self) -> list[tuple[UxNode, int]]:
+        """Each part of the map, in the order a read places them, with the line that names it."""
         file = _UxMapFile(self._file.relative, self._file.text, self._file.format)
-        return next((node for node in self._map.subtree()[1:] if file.place_of(node.name).line == line), None)
+        return [(node, file.place_of(node.name).line) for node in self._map.subtree()[1:]]
 
     def recorded(self, part: UxNode, parent: Node) -> None:
         """Record part, with what it holds, under parent, in the list of parent that holds parts of its kind; each named
