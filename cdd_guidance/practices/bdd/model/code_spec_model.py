@@ -104,8 +104,6 @@ class CodeBddModel(BddModel):
 
     def __init__(self, graph: Optional[Graph] = None) -> None:
         super().__init__(graph)
-        # The number the first line of the text a parse reads has in its file (``parse_code``).
-        self._numbered_from = 1
         self._kept_lines = KeptLines(self.language, (self.marker_line(), self.language.comment(SIGNATURE)))
         self._kept_preamble = KeptLines(self.language, self.default_imports())
 
@@ -248,9 +246,11 @@ class CodeBddModel(BddModel):
         written = holder.written
         return holder.read_gaps if written is not None and written.language is self.language else []
 
-    def _numbered(self, line: int) -> int:
-        """The number line, counted from 1 in the text a parse reads, has in its file."""
-        return line + self._numbered_from - 1
+    def _numbered_from(self, first: int) -> None:
+        """Number every block this spec read at the lines of its file, the text it read starting at line first of the
+        file: the read numbers each block from 1, the text's first line."""
+        for node in self.behavior_nodes():
+            node.line, node.end_line = node.line + first - 1, node.end_line + first - 1
 
     def _kept_for_translation(self, body: CodeBody) -> bool:
         """Whether body, as this language's file was read, is a body of another language kept there for translation, as
@@ -386,7 +386,6 @@ class PythonBddModel(CodeBddModel):
         """The describe tree of a mamba spec, each block numbered at the lines it is written on, text's first line
         numbered numbered_from. The graph scan reads every spec file this way and still records the source facts of one
         that does not parse, so such a file reads as a spec with no describe tree; `parse` refuses it."""
-        self._numbered_from = numbered_from
         try:
             tree = ast.parse(text)
         except SyntaxError:
@@ -394,6 +393,7 @@ class PythonBddModel(CodeBddModel):
         self._lines = text.split("\n")
         descriptions = [statement for statement in tree.body if self._block_kind(statement) == "description"]
         self._read_spec(self._lines, self._child_blocks(descriptions, self))
+        self._numbered_from(numbered_from)
         return self
 
     def reshape(self, rendered: str, existing: str) -> Reshaped:
@@ -439,7 +439,7 @@ class PythonBddModel(CodeBddModel):
 
     def _node(self, statement: ast.With, node: BehaviorBlock, lead: List[str]) -> BehaviorBlock:
         """One `with <block>("name"):` statement read into the Description, Context, or Observation added for it."""
-        node.line, node.end_line = self._numbered(statement.lineno), self._numbered(statement.end_lineno)
+        node.line, node.end_line = statement.lineno, statement.end_lineno
         node.opened_as = statement.items[0].context_expr.func.id
         if statement.body[0].lineno == statement.lineno:
             source = "\n".join(self._lines)
@@ -475,9 +475,9 @@ class TypeScriptBddModel(CodeBddModel):
     def parse_code(self, text: str, numbered_from: int = 1) -> "TypeScriptBddModel":
         """The describe tree of a script spec, each block numbered at the lines it is written on, text's first line
         numbered numbered_from."""
-        self._numbered_from = numbered_from
         self._lines = text.split("\n")
         self._read_spec(self._lines, self._child_blocks(DescribeCalls(text).describes, self))
+        self._numbered_from(numbered_from)
         return self
 
     def default_imports(self) -> List[str]:
@@ -502,7 +502,7 @@ class TypeScriptBddModel(CodeBddModel):
         return lambda lead, order: self._node(call, parent.add_child(call.behavior_kind, call.name, order), lead)
 
     def _node(self, call: "DescribeCall", node: BehaviorBlock, lead: List[str]) -> BehaviorBlock:
-        node.line, node.end_line = self._numbered(call.first_line + 1), self._numbered(call.last_line + 1)
+        node.line, node.end_line = call.first_line + 1, call.last_line + 1
         node.opened_as = call.kind
         if call.is_inline:
             whole = WrittenBlock(self.language, call.name, call.whole_lines)
