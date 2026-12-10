@@ -21,6 +21,7 @@ from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.change_log import FidelityFormat, FormatState, NodeChange
+from harness.graph.drawn_again import DrawnBefore
 from harness.markdown.format import Format
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
@@ -140,6 +141,17 @@ def plain_name(name: str) -> str:
     return name.replace(NON_BREAKING_SPACE, " ").strip()
 
 
+# The name a story map's change keeps what its thin slice's drawing drew before a rename or removal under
+# (``RemovalPlaces.other_drawings``).
+THIN_SLICE_DRAWING = "thin slice"
+
+
+def _slice_before(change: NodeChange, format: str) -> DrawnBefore | None:
+    """What the thin slice's drawing in format drew before change, as the change keeps it; none when it kept nothing."""
+    kept = change.written_at.other_drawing(THIN_SLICE_DRAWING, format)
+    return DrawnBefore.from_said(kept) if kept is not None else None
+
+
 class StoryNodeNotFound(LookupError):
     """A tool call named a node its story map does not hold, or a node of another kind than the tool acts on."""
 
@@ -161,6 +173,9 @@ class StoryNode(PersistentNode, ABC):
     """
 
     _semantic_type_name: str = "StoryNode"
+    # Whether a rename or removal of it changes the thin slice's drawing, whose lane cards draw its stories, so its change
+    # keeps what that drawing drew before (``other_drawings_before``).
+    on_the_thin_slice = True
     # Its description saves with the graph, so the Story UI shows it from the graph rather than from the file.
     graph_facts = ("evidence", "scenario_count", "description_text")
     _belongs = _BELONGS
@@ -344,7 +359,6 @@ class StoryNode(PersistentNode, ABC):
         (``OpenedStoryMap.save_renamed``). Each link from another practice's file to a path the rename changed is
         rewritten to the new path (*LinksFollowed*)."""
         followed = self.story_map.opened.links_followed()
-        self._slices_before = self.story_map.opened.slices_drawn_before(self.read_path)
         self.name = plain_name(name)
         return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
 
@@ -388,7 +402,6 @@ class StoryNode(PersistentNode, ABC):
         story_map = self.story_map
         followed = story_map.opened.links_followed()
         self._blocks_before = self._code_blocks_of([self])
-        self._slices_before = story_map.opened.slices_drawn_before(self.read_path)
         self.leave()
         return followed.saved_with(lambda: story_map.opened.save_removed(self))
 
@@ -508,6 +521,15 @@ class StoryNode(PersistentNode, ABC):
             return self.written_in_code(format, change)
         return super().lines_written_in(format, change)
 
+    def other_drawings_before(self) -> Dict[str, Dict[str, DrawnBefore]]:
+        """What the thin slice's drawing beside its story map draws before a rename or removal of this node, by format
+        (``OpenedStoryMap.slices_drawn_before``), kept on the change so the lane cards of its stories are renamed or taken
+        off by whichever node the graph holds once the edit is answered (``_slice_before``); none for a kind whose
+        drawings take nothing from the thin slice, such as a scenario, a step or an example."""
+        if not self.on_the_thin_slice:
+            return {}
+        return {THIN_SLICE_DRAWING: self.story_map.opened.slices_drawn_before(self.read_path)}
+
     def drawn_in(self, format: str, change: NodeChange) -> bool:
         """Write change in the drawing of its story map in format, which draws its epics and stories and leaves out
         their descriptions, and in the drawing of its thin slice when there is one: a rename gives the node's cells,
@@ -527,14 +549,14 @@ class StoryNode(PersistentNode, ABC):
             return True
         if change.operation == "remove":
             removed = super().lines_written_in(format, change)
-            opened.slice_taken_out(format, self.__dict__.get("_slices_before", {}).get(format))
+            opened.slice_taken_out(format, _slice_before(change, format))
             return removed
         if change.operation != "rename":
             opened.drawn_again(format)
             return True
         renamed = super().lines_written_in(format, change)
         if renamed:
-            opened.slice_renamed(format, self.__dict__.get("_slices_before", {}).get(format), opened.path_now(self))
+            opened.slice_renamed(format, _slice_before(change, format), opened.path_now(self))
         return renamed
 
     def written_everywhere(self, change: NodeChange) -> None:
@@ -599,6 +621,7 @@ class Example(StoryNode):
     """
 
     _semantic_type_name = "Example"
+    on_the_thin_slice = False
     # Its row and whether it is a row of an outline's own table save with the graph, so a view that shows examples, such
     # as the story explorer's example tables, reads them from the graph rather than from the story file.
     graph_facts = (*StoryNode.graph_facts, "row", "outline_row", "named_by_its_place")
@@ -839,6 +862,7 @@ class Increment(StoryNode):
     stay on the map as its spine until this increment replaces them."""
 
     _semantic_type_name = "Increment"
+    on_the_thin_slice = False
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:
@@ -925,6 +949,7 @@ class Increment(StoryNode):
 @agent_toolset
 class Step(CodeHeld):
     _semantic_type_name = "Step"
+    on_the_thin_slice = False
     graph_facts = ("keyword", "text", "written_text", "phase", "concepts", "values", "linked_terms", "actor", "continuation", "callees", "body_text", "realization_calls", "realization_nested_calls", "realization")
 
     @classmethod
@@ -1307,6 +1332,7 @@ class Scenario(CodeHeld):
     """
 
     _semantic_type_name = "Scenario"
+    on_the_thin_slice = False
     step_class = Step
     background_class = Background
     """The step and background classes this format's scenarios are made of; a scenario copied into this format makes

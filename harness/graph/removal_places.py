@@ -4,7 +4,9 @@ A removal takes the node off the knowledge graph, so a format that writes the re
 answered or later through ``graph.synch``, cannot ask the node where it was written. The change keeps it instead
 (``NodeChange.written_at``), read while the node was still on the graph, in three kinds of place, each written its own
 way (*RemovalWritten*): what each drawing drew of it, the code files that declared it, and the file that wrote its own
-lines besides the file its tools named, such as the card a model document gives a class code declares."""
+lines besides the file its tools named, such as the card a model document gives a class code declares. A rename's
+change keeps what each drawing drew too, and a change of either keeps what each other drawing its practice keeps draws of
+it, such as a story map's thin slice, which the practice writes the edit in itself."""
 
 from __future__ import annotations
 
@@ -17,29 +19,40 @@ from typing import Any
 class RemovalPlaces:
     """Where a removed node was written besides its own file, each path from the project's root, by format: what each
     drawing drew before the removal (``DrawnBefore.said``), each code format's files that declared it, and each other
-    format's file that wrote its own lines, its card."""
+    format's file that wrote its own lines, its card; and what each other drawing the node's practice names draws before
+    the edit, by the drawing's name and its format, such as the thin slice beside a story map
+    (``PersistentNode.other_drawings_before``)."""
 
     drawings: dict[str, dict[str, Any]] = field(default_factory=dict)
     code: dict[str, list[str]] = field(default_factory=dict)
     cards: dict[str, str] = field(default_factory=dict)
+    other_drawings: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
 
     @classmethod
-    def of(cls, root: Path, *, drawings: dict[str, Any], code: dict[str, list[Path]], cards: dict[str, Path]) -> RemovalPlaces:
+    def of(cls, root: Path, *, drawings: dict[str, Any], code: dict[str, list[Path]], cards: dict[str, Path], other_drawings: dict[str, dict[str, Any]] | None = None) -> RemovalPlaces:
         """The places of a node about to be removed, from what each drawing drew of it (*DrawnBefore*), each code
         format's files that declare it and each other format's file that writes its own lines, by format, each path
-        made one from root."""
+        made one from root; and what each other drawing its practice names drew (other_drawings, *DrawnBefore* by the
+        drawing's name and its format)."""
         return cls(
             {format: before.said() for format, before in drawings.items()},
             {format: [_relative(file, root) for file in files] for format, files in code.items() if files},
             {format: _relative(file, root) for format, file in cards.items()},
+            {name: {format: before.said() for format, before in drawn.items()} for name, drawn in (other_drawings or {}).items() if drawn},
         )
 
     def __bool__(self) -> bool:
-        return bool(self.drawings or self.code or self.cards)
+        return bool(self.drawings or self.code or self.cards or self.other_drawings)
+
+    def other_drawing(self, name: str, format: str) -> dict[str, Any] | None:
+        """What the other drawing name, in format, drew before the edit (*DrawnBefore* ``said``); none when the change
+        kept nothing of it."""
+        return self.other_drawings.get(name, {}).get(format)
 
     def said(self) -> dict[str, Any]:
         """These places as a change keeps them in the log, each kind of place it holds."""
-        return {name: held for name, held in (("drawings", self.drawings), ("code", self.code), ("cards", self.cards)) if held}
+        kinds = (("drawings", self.drawings), ("code", self.code), ("cards", self.cards), ("other_drawings", self.other_drawings))
+        return {name: held for name, held in kinds if held}
 
     @classmethod
     def from_said(cls, said: dict[str, Any]) -> RemovalPlaces:
@@ -48,6 +61,7 @@ class RemovalPlaces:
             {str(format): dict(drawn) for format, drawn in said.get("drawings", {}).items()},
             {str(format): [str(file) for file in files] for format, files in said.get("code", {}).items()},
             {str(format): str(card) for format, card in said.get("cards", {}).items()},
+            {str(name): {str(format): dict(drawn) for format, drawn in kept.items()} for name, kept in said.get("other_drawings", {}).items()},
         )
 
 

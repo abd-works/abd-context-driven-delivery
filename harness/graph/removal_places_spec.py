@@ -1,6 +1,7 @@
 """Where a removed node was written besides its own file, kept with its removal's change in the log (*RemovalPlaces*,
 ``NodeChange.written_at``), so a format that writes the removal later finds each kind of place it writes from (card
-598d3cd7d4cb)."""
+598d3cd7d4cb), and what each other drawing its practice keeps drew, such as a story map's thin slice (card
+778073e66383)."""
 
 import json
 import tempfile
@@ -23,7 +24,7 @@ class _Drawn:
 with description("the places a removal's change keeps of a node besides its own file"):
     with before.all:
         root = Path(tempfile.mkdtemp())
-        self.places = RemovalPlaces.of(root, drawings={"drawio": _Drawn()}, code={"python": [root / "shop/ledger.py"], "typescript": []}, cards={"markdown": root / "shop/.context/shop-model.md"})
+        self.places = RemovalPlaces.of(root, drawings={"drawio": _Drawn()}, code={"python": [root / "shop/ledger.py"], "typescript": []}, cards={"markdown": root / "shop/.context/shop-model.md"}, other_drawings={"thin slice": {"drawio": _Drawn()}, "nothing drawn": {}})
 
     with it("should keep each code format's files that declared the node, from the project's root"):
         expect(self.places.code).to(equal({"python": ["shop/ledger.py"]}))
@@ -33,6 +34,12 @@ with description("the places a removal's change keeps of a node besides its own 
 
     with it("should keep what each drawing drew of the node"):
         expect(self.places.drawings["drawio"]["ids"]).to(equal(["ledger"]))
+
+    with it("should keep what each other drawing its practice names drew of the node, by its name and format"):
+        expect(self.places.other_drawing("thin slice", "drawio")["ids"]).to(equal(["ledger"]))
+
+    with it("should keep nothing of another drawing that drew nothing"):
+        expect(self.places.other_drawing("nothing drawn", "drawio")).to(equal(None))
 
     with description("kept with its change in the log and read back"):
         with before.all:
@@ -45,3 +52,9 @@ with description("the places a removal's change keeps of a node besides its own 
     with description("of a change that removed nothing"):
         with it("should keep nothing in the log"):
             expect("written_at" in json.loads(NodeChange("OoadClass", "shop/ledger", "shop/ledger.py", "rename").line)).to(equal(False))
+
+    with description("of a rename, keeping only what another drawing drew"):
+        with it("should be kept with its change in the log"):
+            places = RemovalPlaces(other_drawings={"thin slice": {"drawio": _Drawn().said()}})
+            change = NodeChange("Story", "shop/buy", ".context/story-map.md", "rename", written_at=places)
+            expect(NodeChange.from_line(json.loads(change.line)).written_at.other_drawing("thin slice", "drawio")).to(equal(_Drawn().said()))

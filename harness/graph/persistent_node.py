@@ -385,20 +385,28 @@ class PersistentNode(ModelNode):
         # they are done, so the model is made once for all of them (*HeldStill*).
         with HeldStill.held():
             drawings = {format: before for format in DRAWN_FORMATS if (before := self._drawn_before(format, root)) is not None}
+            others = {name: drawn for name, drawn in self.other_drawings_before().items() if drawn}
         if change.operation != "remove":
-            return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code={}, cards={})) if drawings else change
+            return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code={}, cards={}, other_drawings=others)) if drawings or others else change
         drawings = {format: before.of_its_node() for format, before in drawings.items()}
         code = {format: self.code_files_in(format) for format in Format.CODE}
         # Each other file that writes the node's own lines, such as the card a model document gives a class code
         # declares, by its format.
         cards = {format: root / at.file for format, at in self._graph_node.places.items() if at.file and format not in DRAWN_FORMATS and not Format(format).is_code and at.file != self.change_file}
-        return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code=code, cards=cards))
+        return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code=code, cards=cards, other_drawings=others))
 
     def keeps_drawn_before(self, operation: str) -> bool:
         """Whether a change of operation keeps what each drawing drew before the graph takes it (*DrawnBefore*), since
         it changes the ids of cells a person placed: a rename, whose cells are paired with the ones a render after it
         draws for the same nodes, and a removal, whose cells are taken off."""
         return operation in ("remove", "rename")
+
+    def other_drawings_before(self) -> dict[str, dict[str, DrawnBefore]]:
+        """What each other drawing its practice keeps beside the node's file draws before a rename or a removal the graph
+        has yet to take, by the drawing's name and its format (*DrawnBefore*), such as the thin slice beside a story
+        map, which the practice writes the edit in itself, finding it on the change (``RemovalPlaces.other_drawing``);
+        none for a kind whose practice keeps no other drawing."""
+        return {}
 
     def names_before_edit(self, operation: str, arguments: dict[str, str]) -> dict[str, str]:
         """The name of each node operation's arguments name by its path, by the argument, as the graph holds it before
