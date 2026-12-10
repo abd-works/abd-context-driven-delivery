@@ -156,10 +156,6 @@ class DomainClass(DomainNode, OoadClass):
         """The adapter of the DDD document, the format that writes a building block as its card."""
         return self._graph_node.practice.formats.adapter_class("markdown")()
 
-    # The edits a building block writes by rendering its card, and its declaration in code, through each format's
-    # adapter: a class's own, its description, and a new member.
-    rendered_edits = (*OoadClass.rendered_edits, "edit_description", "new_member")
-
     def described(self, description: str) -> "DomainClass":
         """Write description as what the building block is, under its card's heading, for the base class's
         ``edit_description`` tool: its card rendered again by the markdown format's adapter, and answer it
@@ -170,17 +166,6 @@ class DomainClass(DomainNode, OoadClass):
         """The member declaration writes as a member line of its card, for the base class's ``new_member`` tool: the
         card notation of a Clean Engineering class, which a DDD card writes its members in (``member_declared``)."""
         return member_declared(declaration)
-
-    @mcp
-    @agent_tool
-    @persisted
-    def new_member(self, declaration: str) -> "DomainClass":
-        """Add the property or operation declaration writes, such as `quantity: int` or `total(): Money`, to the
-        building block: its card rendered again with the member (``member_of``) by the markdown format's adapter, and
-        the graph reads the block again from the card, its member at its path under the block (``PersistentNode.rendered``).
-        Kept off the base class's tool while it puts a property at its name alone, the path a Clean Engineering read
-        gives it, not the one a DDD read gives it under its class."""
-        return self.rendered("new_member", declaration=declaration)
 
     @mcp
     @agent_tool
@@ -291,8 +276,9 @@ class DomainClass(DomainNode, OoadClass):
 
     # The edits to a member a card holds; a block with no card holds its members on the class code declares it as.
     _members_edits = ("remove_member", "rename_member")
-    # The edits the class code declares a block as takes too, as Clean Engineering's class takes them.
-    _declared_edits = OoadClass.rendered_edits
+    # The edits the class code declares a block as takes too, as Clean Engineering's class takes them: what a card says
+    # of the block alone, its description and a member only a card declares, stays off the class.
+    _declared_edits = ("set_stereotypes", "set_bases", "remove_member", "rename_member")
 
     @property
     def _named_by_its_card(self) -> bool:
