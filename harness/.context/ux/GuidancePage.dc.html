@@ -54,6 +54,7 @@ button{font:inherit;cursor:pointer}
 </sc-if>
 </div>
 <div style="display: flex; align-items: center; gap: 8px; border-top: 1px solid #2A2A2A; padding-top: 6px">
+<span style="{{commentsStyle}}">✎ Comments · {{commentsLabel}}</span>
 <span style="color: #9B9BA8">chat</span>
 <span style="flex-grow: 1; background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 3px; padding: 3px 8px; color: #6B6B78">Ask the {{chatName}} chat…</span>
 <button type="button" title="{{sendTip}}" onClick="{{flipSend}}" style="{{sendStyle}}">{{sendLabel}}</button>
@@ -81,10 +82,13 @@ button{font:inherit;cursor:pointer}
 </div>
 <div style="flex-grow: 1; padding: 8px; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: hidden">
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B6B78">{{pane.app}}</span>
-<sc-for list="{{pane.items}}" as="item" hint-placeholder-count="4">
-<button type="button" onClick="{{item.pick}}" style="{{item.style}}">{{item.label}}</button>
+<sc-for list="{{pane.lines}}" as="line" hint-placeholder-count="4">
+<div style="{{line.style}}"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
 </sc-for>
 <span style="flex-grow: 1"></span>
+<sc-if value="{{pane.hasNote}}" hint-placeholder-val="{{false}}">
+<span style="{{pane.noteStyle}}">{{pane.note}}</span>
+</sc-if>
 <span style="{{pane.changedStyle}}">{{pane.changed}}</span>
 </div>
 </div>
@@ -105,11 +109,11 @@ button{font:inherit;cursor:pointer}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"paneLayout":{"editor":null},"session":{"editor":null},"example":{"editor":null},"act":{"editor":"select","options":["none","turn-file-explorer-on","turn-story-ui-off","turn-story-ui-on-with-stories","turn-story-explorer-on-with-stories","widen-board","widen-board-past-the-limit","move-graph-before-board","move-board-along","stack-viewer-on-explorer","unstack-viewer","add-specification-stage","select-in-parent","rename-in-graph","make-graph-parent","stop-explorer-following","select-toggle-formats-in-graph","start-explorer-following","sync-all"]},"$preview":{"width":1600,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"paneLayout":{"editor":null},"session":{"editor":null},"example":{"editor":null},"act":{"editor":"select","options":["none","turn-file-explorer-on","turn-story-ui-off","turn-story-ui-on-with-stories","turn-story-explorer-on-with-stories","widen-board","widen-board-past-the-limit","move-graph-before-board","move-board-along","stack-viewer-on-explorer","unstack-viewer","add-specification-stage","select-in-parent","rename-in-graph","make-graph-parent","stop-explorer-following","select-toggle-formats-in-graph","start-explorer-following","sync-all","kg-sell-books-closed","kg-sell-books-open-after-reload","editor-sell-books-open","editor-sell-books-folded","explorer-story-view","explorer-increment-view-with-scenarios","explorer-increment-view-no-scenarios","parent-path-given","synced-pane-selects-node","classes-filtered-before","classes-filtered-to-cart","classes-till-open","classes-nothing-on-path","mockup-follows-explorer","mockup-plays-add-one-book","explorer-follows-mockup","explorer-selects-checkout-stories","kg-shows-sell-books","kg-add-child-menu","kg-gift-wrap-added","kg-step-selected","kg-story-under-step-refused","explorer-add-one-book","explorer-add-two-books","kg-story-detail","kg-actor-customer","kg-detail-read-only","content-nothing-open","content-callouts-open","content-callouts-filtered","content-parent-callout","content-cart-add-beside","explorer-shows-add-book","comment-on-story-everywhere","comment-story-moved-down","comment-story-removed","readme-open","readme-lines-commented","story-map-line-120","story-map-line-commented","parent-path-given-realized","synced-pane-selects-node-realized","parent-path-given-deepest","synced-pane-selects-node-deepest","parent-path-given-every","synced-pane-selects-node-every"]},"$preview":{"width":1600,"height":900}}'>
 // The page draws what the scenario's Givens hold: the pane layout, the session and an outline's example row, which the
 // canvas fixtures bind from the example rows the steps link. `act` is the When, one of the page's own actions.
-const KINDS = ['board', 'story-ui', 'kg', 'files', 'content', 'explorer', 'mockup'];
-const PANE_NAMES = { 'board': 'board', 'story ui': 'story-ui', 'knowledge graph app': 'kg', 'file explorer': 'files', 'content viewer': 'content', 'story explorer': 'explorer', 'mockup': 'mockup' };
+const KINDS = ['board', 'story-ui', 'kg', 'files', 'content', 'explorer', 'mockup', 'editor', 'classes'];
+const PANE_NAMES = { 'board': 'board', 'story ui': 'story-ui', 'knowledge graph app': 'kg', 'knowledge graph': 'kg', 'knowledge graph explorer': 'kg', 'file explorer': 'files', 'content viewer': 'content', 'story explorer': 'explorer', 'mockup': 'mockup', 'ux mockup': 'mockup', 'story editor': 'editor', 'class explorer': 'classes' };
 const kindOf = name => PANE_NAMES[String(name || '').replace(/^the /, '').trim().toLowerCase()] || null;
 const kindsIn = text => String(text || '').split(',').map(kindOf).filter(Boolean);
 // a row's words with typographic quotes, as the page writes them
@@ -179,6 +183,152 @@ const ACTS = {
   'start-explorer-following': s => ({ panes: set(s.panes, 'explorer', { synced: true }) }),
   'sync-all': s => ({ panes: s.panes.map(p => Object.assign({}, p, { synced: p.on && !p.parent })) }),
 };
+// A scene draws what one step group of an Increment 3 scenario holds: the panes on, left to right, the parent and the
+// panes following it, and what each pane shows, line by line. A line is [text, depth, mark, chips]: mark is sel (selected),
+// new, gone, open (a node's lines opened in place), menu, ro (read-only), edit, comment, refused or plain.
+const LINE_LOOK = { '': 'color: #E8E8ED; background: transparent;', sel: 'color: #E8E8ED; background: rgba(229,83,26,0.14);', new: 'color: #5BD08A; background: rgba(91,208,138,0.10);', gone: 'color: #6B6B78; text-decoration: line-through;', open: 'color: #9DC1FF; background: #16161A; border-left: 2px solid #4F8EF7;', menu: 'color: #9B9BA8; font-family: JetBrains Mono, monospace; font-size: 10px; letter-spacing: 0.06em;', ro: 'color: #9B9BA8; font-style: italic;', edit: 'color: #E8E8ED; border: 1px solid #3A3A44;', comment: 'color: #E8E8ED; background: rgba(242,193,78,0.10);', refused: 'color: #FF8A8A; background: rgba(255,106,106,0.10);' };
+const L = (text, depth, mark, chips) => ({ text, depth: depth || 0, mark: mark || '', chips: chips || [] });
+const unstar = text => String(text || '').replace(/\*/g, '');
+const STORY_MAP_LINE = (at) => L(at + '  ### (S) Customer --> Add Book To Cart', 0, 'sel', ['scenarios', 'Cart.add', 'Cart screen']);
+const SCENES = {
+  // Keep Open Nodes On The Pane
+  'kg-sell-books-closed': () => ({ panes: [
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('▸ Sell Books', 0, 'sel'), L('▸ Manage Catalogue')] },
+    { kind: 'files', lines: [L('▾ .context'), L('▸ story-map.md', 1)] }] }),
+  'kg-sell-books-open-after-reload': () => ({ panes: [
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('▾ Sell Books', 0, 'sel'), L('▸ Fill Cart', 1), L('▸ Check Out', 1), L('▸ Manage Catalogue')], note: 'reloaded · Sell Books still open, kept on the session' },
+    { kind: 'files', lines: [L('▾ .context'), L('▸ story-map.md', 1)], note: 'as it was' }] }),
+  'editor-sell-books-open': () => ({ panes: [
+    { kind: 'editor', lines: [L('▾ Sell Books', 0, 'sel'), L('Fill Cart', 1), L('Add Book To Cart', 2), L('Check Out', 1)] }] }),
+  'editor-sell-books-folded': () => ({ panes: [
+    { kind: 'editor', lines: [L('▸ Sell Books · folded', 0, 'sel')], note: 'reloaded · still folded · kept on the session, nothing in localStorage' }] }),
+  // Walk The Increment Tree
+  'explorer-story-view': () => ({ stages: ['Specification'], panes: [
+    { kind: 'explorer', lines: [L('STORIES · INCREMENTS', 0, 'menu'), L('▾ Sell Books'), L('▸ Fill Cart', 1)] }] }),
+  'explorer-increment-view-with-scenarios': () => ({ stages: ['Specification'], panes: [
+    { kind: 'explorer', lines: [L('INCREMENTS', 0, 'menu'), L('▾ Increment 3', 0, 'sel'), L('▾ Add Book To Cart', 1), L('Add One Book', 2), L('Add Two Books', 2)] }] }),
+  'explorer-increment-view-no-scenarios': () => ({ stages: [], panes: [
+    { kind: 'explorer', lines: [L('INCREMENTS', 0, 'menu'), L('▾ Increment 3', 0, 'sel'), L('Add Book To Cart', 1)], note: 'Specification off · no scenario' }] }),
+  // Filter Other Practice Node Children To Items Linked To Parent UI Selected Node
+  'parent-path-given': (row) => ({ panes: [
+    { kind: 'board', parent: true, title: 'Parent', app: 'the parent pane', lines: [L(unstar(row.path || 'stories, Add Book To Cart, realized by, Cart'))] },
+    { kind: PANE_NAMES[unstar(row.pane || 'Class Explorer').toLowerCase()] || 'classes', synced: true, lines: [L('▸ Cart'), L('▸ Till'), L('▸ Book')] }] }),
+  'synced-pane-selects-node': (row) => ({ panes: [
+    { kind: 'board', parent: true, title: 'Parent', app: 'the parent pane', lines: [L(unstar(row.path || 'stories, Add Book To Cart, realized by, Cart'), 0, 'sel')] },
+    { kind: PANE_NAMES[unstar(row.pane || 'Class Explorer').toLowerCase()] || 'classes', synced: true, lines: [L('▾ ' + unstar(row.node || 'the class Cart'), 0, 'sel'), L('add', 1), L('remove', 1), L('lines', 1)], note: 'selected and opened with all its children' }] }),
+  'classes-filtered-before': () => ({ panes: [
+    { kind: 'board', parent: true, title: 'Parent', app: 'the parent pane', lines: [L('stories › Add Book To Cart › realized by › Cart')] },
+    { kind: 'classes', synced: true, lines: [L('▸ Cart'), L('▸ Till'), L('▸ Book')], note: 'follows the parent · filters to it' }] }),
+  'classes-filtered-to-cart': () => ({ panes: [
+    { kind: 'board', parent: true, title: 'Parent', app: 'the parent pane', lines: [L('stories › Add Book To Cart › realized by › Cart', 0, 'sel')] },
+    { kind: 'classes', synced: true, lines: [L('▾ Cart', 0, 'sel'), L('add', 1), L('remove', 1), L('lines', 1)], note: 'filtered to the parent · no other class' }] }),
+  'classes-till-open': () => ({ panes: [
+    { kind: 'board', parent: true, title: 'Parent', app: 'the parent pane', lines: [L('Sell Books')] },
+    { kind: 'classes', synced: true, lines: [L('▸ Cart'), L('▾ Till', 0, 'sel'), L('ring up', 1), L('total', 1), L('▸ Book')] }] }),
+  'classes-nothing-on-path': () => ({ panes: [
+    { kind: 'board', parent: true, title: 'Parent', app: 'the parent pane', lines: [L('stories › Sell Books › Add Book To Cart', 0, 'sel')] },
+    { kind: 'classes', synced: true, lines: [L('▸ Cart'), L('▸ Till'), L('▸ Book')], note: 'no class on the path · nothing selected, every node closed' }] }),
+  // Drive The Design Canvas From Another Pane
+  'mockup-follows-explorer': () => ({ panes: [
+    { kind: 'explorer', parent: true, lines: [L('▾ Add Book To Cart'), L('Add One Book', 1), L('Add Two Books', 1)] },
+    { kind: 'mockup', title: 'UX Mockup', synced: true, lines: [L('design canvas · Story map')] }] }),
+  'mockup-plays-add-one-book': () => ({ panes: [
+    { kind: 'explorer', parent: true, lines: [L('▾ Add Book To Cart'), L('Add One Book', 1, 'sel'), L('Add Two Books', 1)] },
+    { kind: 'mockup', title: 'UX Mockup', synced: true, lines: [L('Cart screen', 0, 'sel'), L('▶ playing Add One Book', 1, 'open')] }] }),
+  // Select A Node From A Design Canvas Screen
+  'explorer-follows-mockup': () => ({ panes: [
+    { kind: 'mockup', title: 'UX Mockup', parent: true, lines: [L('design canvas · Story map'), L('Cart screen'), L('Checkout screen')] },
+    { kind: 'explorer', synced: true, lines: [L('▸ Sell Books')] }] }),
+  'explorer-selects-checkout-stories': () => ({ panes: [
+    { kind: 'mockup', title: 'UX Mockup', parent: true, lines: [L('design canvas · Story map'), L('Cart screen'), L('Checkout screen', 0, 'sel')] },
+    { kind: 'explorer', synced: true, lines: [L('▾ Sell Books'), L('[the stories the Checkout screen shows]', 1, 'sel')], note: 'selected: the stories the Checkout screen shows' }] }),
+  // Add An Allowed Child To A Node
+  'kg-shows-sell-books': () => ({ panes: [
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('▾ Sell Books', 0, 'sel'), L('▸ Fill Cart', 1)] }] }),
+  'kg-add-child-menu': () => ({ panes: [
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('▾ Sell Books', 0, 'sel'), L('Add Child To ▸', 1, 'menu'), L('Sub Epic', 2, 'menu'), L('Story', 2, 'menu'), L('▸ Fill Cart', 1)], note: 'only what the schema allows' }] }),
+  'kg-gift-wrap-added': () => ({ panes: [
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('▾ Sell Books'), L('▸ Fill Cart', 1), L('Gift Wrap A Book', 1, 'new')], note: 'added through epic.new_story · in the story map' },
+    { kind: 'explorer', synced: true, lines: [L('▾ Sell Books'), L('Gift Wrap A Book', 1, 'new')] }] }),
+  'kg-step-selected': () => ({ panes: [
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('▾ Add Book To Cart'), L('▾ Add One Book', 1), L('the cart holds one book', 2, 'sel')] }] }),
+  'kg-story-under-step-refused': () => ({ panes: [
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('▾ Add Book To Cart'), L('▾ Add One Book', 1), L('the cart holds one book', 2, 'sel'), L('Refused: the step the cart holds one book takes no story; it allows the types its schema names', 2, 'refused')], note: 'nothing added' }] }),
+  'explorer-add-one-book': () => ({ panes: [
+    { kind: 'explorer', lines: [L('▾ Add Book To Cart', 0, 'sel'), L('Add One Book', 1)] }] }),
+  'explorer-add-two-books': () => ({ panes: [
+    { kind: 'explorer', lines: [L('▾ Add Book To Cart', 0, 'sel'), L('Add Two Books', 1, 'new'), L('Add One Book', 1, 'gone')], note: 'written to add_book_to_cart_story.test.md · every pane told' }] }),
+  // Edit A Node's Allowed Properties
+  'kg-story-detail': () => ({ panes: [
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('▾ Sell Books'), L('Add Book To Cart', 1, 'sel')] },
+    { kind: 'content', title: 'Detail', lines: [L('story · Add Book To Cart', 0, 'menu')] }] }),
+  'kg-actor-customer': () => ({ panes: [
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('▾ Sell Books'), L('Add Book To Cart', 1, 'sel')] },
+    { kind: 'content', title: 'Detail', lines: [L('story · Add Book To Cart', 0, 'menu'), L('actor: Customer', 0, 'edit')], note: 'saved to the graph, the story map and its scenarios file' }] }),
+  'kg-detail-read-only': () => ({ panes: [
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('▾ Sell Books'), L('Add Book To Cart', 1, 'sel')] },
+    { kind: 'content', title: 'Detail', lines: [L('story · Add Book To Cart', 0, 'menu'), L('kind: story · read-only', 0, 'ro'), L('actor: Customer', 0, 'edit')] }] }),
+  // Open Any Edge In Place
+  'content-nothing-open': () => ({ panes: [
+    { kind: 'files', lines: [L('▾ .context'), L('story-map.md', 1)] },
+    { kind: 'content', lines: [L('open a file to read it here')] }] }),
+  'content-callouts-open': () => ({ panes: [
+    { kind: 'files', lines: [L('▾ .context'), L('story-map.md', 1, 'sel')] },
+    { kind: 'content', lines: [STORY_MAP_LINE('120'), L('add_book_to_cart_story.test.md · Scenario: Add One Book', 1, 'open'), L('121  ### (S) Customer --> Remove Book From Cart')], note: 'each callout opens its node in place' }] }),
+  'content-callouts-filtered': () => ({ panes: [
+    { kind: 'content', lines: [L('120  ### (S) Customer --> Add Book To Cart', 0, 'sel', ['scenarios', 'Cart screen'])], note: 'realized by left out by the filter · no Cart.add' }] }),
+  // Follow A Callout Across Practices
+  'content-parent-callout': () => ({ panes: [
+    { kind: 'content', parent: true, lines: [STORY_MAP_LINE('120')] },
+    { kind: 'classes', synced: true, lines: [L('▸ Cart'), L('▸ Till')] }] }),
+  'content-cart-add-beside': () => ({ panes: [
+    { kind: 'content', parent: true, lines: [STORY_MAP_LINE('120')] },
+    { kind: 'files', title: 'cart.py', lines: [L('def add(self, book, copies):', 0, 'sel')], note: 'opened beside the story map at Cart.add' },
+    { kind: 'classes', synced: true, lines: [L('▾ Cart'), L('add', 1, 'sel')] }] }),
+  // Keep A Node Comment When Its Lines Move
+  'explorer-shows-add-book': () => ({ panes: [
+    { kind: 'explorer', lines: [L('▾ Sell Books'), L('Add Book To Cart', 1, 'sel')] },
+    { kind: 'content', lines: [L('120  ### (S) Customer --> Add Book To Cart')] },
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('Add Book To Cart')] }] }),
+  'comment-on-story-everywhere': () => ({ comments: 1, panes: [
+    { kind: 'explorer', lines: [L('▾ Sell Books'), L('Add Book To Cart', 1, 'sel', ['✎ split this by payment'])] },
+    { kind: 'content', lines: [L('120  ### (S) Customer --> Add Book To Cart', 0, 'comment', ['✎ split this by payment'])] },
+    { kind: 'kg', title: 'Knowledge Graph Explorer', lines: [L('Add Book To Cart', 0, 'comment', ['✎ split this by payment'])] }] }),
+  'comment-story-moved-down': () => ({ comments: 1, panes: [
+    { kind: 'content', lines: [L('120  ### (S) Customer --> Gift Wrap A Book', 0, 'new'), L('123  ### (S) Customer --> Add Book To Cart', 0, 'comment', ['✎ split this by payment'])], note: 'the comment sits on the story\u2019s new line' }] }),
+  'comment-story-removed': () => ({ comments: 1, panes: [
+    { kind: 'content', lines: [L('120  ### (S) Customer --> Remove Book From Cart'), L('Comments naming no node', 0, 'menu'), L('“split this by payment” · sell-books/fill-cart/add-book-to-cart', 1, 'refused')], note: 'on no line' }] }),
+  // Comment On Lines Of A Plain File
+  'readme-open': () => ({ panes: [
+    { kind: 'content', lines: [L('README.md', 0, 'menu'), L('4  ## Install'), L('5  pip install -e .'), L('6  python scripts/install.py')] }] }),
+  'readme-lines-commented': () => ({ comments: 1, panes: [
+    { kind: 'content', lines: [L('README.md', 0, 'menu'), L('4  ## Install', 0, 'comment', ['✎ say how to install']), L('5  pip install -e .', 0, 'comment'), L('6  python scripts/install.py', 0, 'comment')], note: 'on lines 4 to 6 · not sent' }] }),
+  'story-map-line-120': () => ({ panes: [
+    { kind: 'content', lines: [L('story-map.md', 0, 'menu'), L('120  ### (S) Customer --> Add Book To Cart', 0, 'sel')] }] }),
+  'story-map-line-commented': () => ({ comments: 1, panes: [
+    { kind: 'content', lines: [L('story-map.md', 0, 'menu'), L('120  ### (S) Customer --> Add Book To Cart', 0, 'comment', ['✎ split this by payment'])], note: 'kept on the story Add Book To Cart · moves with its line' }] }),
+};
+// The rows of the synced pane outline, each drawn by its own scenes
+const SYNCED_ROWS = {
+  realized: { pane: 'Class Explorer', path: 'stories, Add Book To Cart, realized by, Cart', node: 'the class Cart' },
+  deepest: { pane: 'Class Explorer', path: 'stories, Add Book To Cart, realized by, Cart, calls, Till', node: 'the class Till, not Cart' },
+  every: { pane: 'Knowledge Graph app', path: 'stories, Add Book To Cart, realized by, Cart', node: 'the class Cart, with the path to it open' },
+};
+Object.keys(SYNCED_ROWS).forEach(k => {
+  SCENES['parent-path-given-' + k] = () => SCENES['parent-path-given'](SYNCED_ROWS[k]);
+  SCENES['synced-pane-selects-node-' + k] = () => SCENES['synced-pane-selects-node'](SYNCED_ROWS[k]);
+});
+// The page a scene draws: its panes on in its order, the rest off, each pane with the lines the scene gives it
+function scene(s, drawn) {
+  const listed = drawn.panes.map(p => p.kind);
+  const panes = order(s.panes.map(p => {
+    const d = drawn.panes.find(o => o.kind === p.kind);
+    return d ? Object.assign({}, p, { on: true, stackedOn: null, width: 1 / drawn.panes.length, parent: !!d.parent, synced: !!d.synced, title: d.title || p.title, app: d.app || p.app, lines: d.lines, note: d.note || '' })
+      : Object.assign({}, p, { on: false, parent: false });
+  }), listed);
+  const stages = drawn.stages ? Object.assign({}, ...Object.keys(s.stages).map(n => ({ [n]: drawn.stages.includes(n) }))) : s.stages;
+  return Object.assign(s, { panes, stages, comments: { open: drawn.comments || 0, sent: 0 }, selection: '', followerShows: '' });
+}
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -200,7 +350,10 @@ class Component extends DCLogic {
         { kind: 'content', title: 'Content Viewer', app: 'files app · every practice', practices: [], on: false, byHand: false, width: 0.2, stackedOn: null, parent: false, synced: false, changed: 0 },
         { kind: 'mockup', title: 'Mockup', app: 'design canvas · UX', practices: ['UX'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
         { kind: 'explorer', title: 'Story Explorer', app: 'story explorer · Stories', practices: ['Stories'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
+        { kind: 'editor', title: 'Story Editor', app: 'story editor · Stories', practices: ['Stories'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
+        { kind: 'classes', title: 'Class Explorer', app: 'class explorer · Clean Engineering', practices: ['Clean Engineering'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
       ],
+      comments: { open: 0, sent: 0 },
     };
   }
 
@@ -214,8 +367,9 @@ class Component extends DCLogic {
   followStory() {
     const { paneLayout, session, act } = this.props;
     const example = this.props.example || {};
-    if (!this.seed || (!paneLayout && !session && !this.props.example)) return;
+    if (!this.seed || (!paneLayout && !session && !this.props.example && !SCENES[act])) return;
     let s = Object.assign(JSON.parse(JSON.stringify(this.seed)), { notice: '' });
+    if (SCENES[act]) { this.setState(scene(s, SCENES[act](example))); return; }
     if (session) s = Object.assign(s, sessionHeld(s, session));
     if (paneLayout) s.panes = laidOut(s.panes, paneLayout);
     s = Object.assign(s, followingRow(s, example));
@@ -327,8 +481,11 @@ class Component extends DCLogic {
         right: () => this.move(p.kind, 1),
         close: () => this.turn(p.kind),
         // What the scenario's row holds and nothing else: the parent what was selected, a follower what it shows
-        items: [p.parent ? s.selection : follows ? s.followerShows : ''].filter(Boolean).map(text => ({ label: text, pick: () => null,
-          style: line + 'background: ' + (p.parent ? 'rgba(229,83,26,0.12)' : 'transparent') + '; color: #E8E8ED;' })),
+        lines: (p.lines || [p.parent ? s.selection : follows ? s.followerShows : ''].filter(Boolean).map(text => L(text, 0, p.parent ? 'sel' : ''))).map(l => ({ text: l.text,
+          style: line + 'display: flex; gap: 6px; align-items: center; padding-left: ' + (6 + 14 * l.depth) + 'px; ' + (LINE_LOOK[l.mark] || LINE_LOOK['']),
+          chips: l.chips.map(c => ({ text: c, style: 'flex-shrink: 0; font-size: 10px; border-radius: 8px; padding: 0 6px; ' + (c.startsWith('✎') ? 'color: #0B0B0B; background: #F2C14E;' : 'color: #9DC1FF; border: 1px solid #4F8EF7;') })) })),
+        hasNote: !!p.note, note: p.note || '',
+        noteStyle: 'font-family: JetBrains Mono, monospace; font-size: 10px; color: #9DC1FF;',
         changed: p.told ? 'told once: ' + p.told + ' · read again' : 'not told of a change',
         changedStyle: 'font-family: JetBrains Mono, monospace; font-size: 10px; color: ' + (p.told ? '#5BD08A' : '#6B6B78') + ';',
       };
@@ -390,6 +547,8 @@ class Component extends DCLogic {
         tip: (p.parent ? 'Parent' : p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to ' + (p.parent ? 'stop it being the parent' : 'make it the parent'),
         style: chip + (p.parent ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 700;' : p.synced ? 'color: #5BD08A; background: transparent; border: 1px solid #5BD08A;' : 'color: #6B6B78; background: transparent; border: 1px solid #2A2A2A;'),
       })),
+      commentsLabel: s.comments && s.comments.open ? s.comments.open + ' not sent' : 'none',
+      commentsStyle: 'border-radius: 3px; padding: 2px 8px; white-space: nowrap; ' + (s.comments && s.comments.open ? 'color: #0B0B0B; background: #F2C14E; font-weight: 700;' : 'color: #9B9BA8; border: 1px solid #2A2A2A;'),
       hasParent: !!parent,
       syncAll: () => this.syncAll(),
       noPane: visible.length === 0,

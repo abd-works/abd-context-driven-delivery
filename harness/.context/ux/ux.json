@@ -1,6 +1,6 @@
 {
   "name": "guidance page",
-  "scope": "[Decoupled And Synchronized UIs](#increments/decoupled-and-synchronized-uis), [Graph And Model Shaped UI Components](#increments/graph-and-model-shaped-ui-components)",
+  "scope": "[Decoupled And Synchronized UIs](#increments/decoupled-and-synchronized-uis), [Graph And Model Shaped UI Components](#increments/graph-and-model-shaped-ui-components), [Track Changes In Git](#increments/track-changes-in-git)",
   "story_references": [],
   "object_references": [],
   "context": {
@@ -541,73 +541,229 @@
         "[Walk The Increment Tree](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree)",
         "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node)"
       ],
-      "scenario_keys": [],
-      "step_keys": [],
+      "scenario_keys": [
+        "[Keep Open Nodes On The Pane \u203a A pane remembers the nodes open in it](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane/a-pane-remembers-the-nodes-open-in-it)",
+        "[Keep Open Nodes On The Pane \u203a A lane folded in the Story Editor stays folded](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane/a-lane-folded-in-the-story-editor-stays-folded)",
+        "[Walk The Increment Tree \u203a The increments are their own view down the increment tree](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree/the-increments-are-their-own-view-down-the-increment-tree)",
+        "[Walk The Increment Tree \u203a Scenarios leave the increment tree with the Specification stage](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree/scenarios-leave-the-increment-tree-with-the-specification-stage)",
+        "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A synced pane selects and opens the node of its practice on the parent's path](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-synced-pane-selects-and-opens-the-node-of-its-practice-on-the-parents-path)",
+        "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A pane that filters to the parent shows only the followed node](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-pane-that-filters-to-the-parent-shows-only-the-followed-node)",
+        "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A pane with no node of its practice on the path selects nothing and closes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-pane-with-no-node-of-its-practice-on-the-path-selects-nothing-and-closes)"
+      ],
+      "step_keys": [
+        "[Keep Open Nodes On The Pane \u203a A pane remembers the nodes open in it \u203a step 1](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane/a-pane-remembers-the-nodes-open-in-it/step-1)",
+        "[Keep Open Nodes On The Pane \u203a A pane remembers the nodes open in it \u203a step 5](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane/a-pane-remembers-the-nodes-open-in-it/step-3/step-1)",
+        "[Keep Open Nodes On The Pane \u203a A lane folded in the Story Editor stays folded \u203a step 1](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane/a-lane-folded-in-the-story-editor-stays-folded/step-1)",
+        "[Keep Open Nodes On The Pane \u203a A lane folded in the Story Editor stays folded \u203a step 5](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane/a-lane-folded-in-the-story-editor-stays-folded/step-3/step-2)",
+        "[Walk The Increment Tree \u203a The increments are their own view down the increment tree \u203a step 2](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree/the-increments-are-their-own-view-down-the-increment-tree/step-1/step-1)",
+        "[Walk The Increment Tree \u203a The increments are their own view down the increment tree \u203a step 4](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree/the-increments-are-their-own-view-down-the-increment-tree/step-3)",
+        "[Walk The Increment Tree \u203a Scenarios leave the increment tree with the Specification stage \u203a step 1](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree/scenarios-leave-the-increment-tree-with-the-specification-stage/step-1)",
+        "[Walk The Increment Tree \u203a Scenarios leave the increment tree with the Specification stage \u203a step 4](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree/scenarios-leave-the-increment-tree-with-the-specification-stage/step-3/step-1)",
+        "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A synced pane selects and opens the node of its practice on the parent's path \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-synced-pane-selects-and-opens-the-node-of-its-practice-on-the-parents-path/step-1/step-1)",
+        "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A synced pane selects and opens the node of its practice on the parent's path \u203a step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-synced-pane-selects-and-opens-the-node-of-its-practice-on-the-parents-path/step-3)",
+        "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A pane that filters to the parent shows only the followed node \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-pane-that-filters-to-the-parent-shows-only-the-followed-node/step-1/step-1)",
+        "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A pane that filters to the parent shows only the followed node \u203a step 5](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-pane-that-filters-to-the-parent-shows-only-the-followed-node/step-3/step-1)",
+        "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A pane with no node of its practice on the path selects nothing and closes \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-pane-with-no-node-of-its-practice-on-the-path-selects-nothing-and-closes/step-1/step-1)",
+        "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A pane with no node of its practice on the path selects nothing and closes \u203a step 5](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-pane-with-no-node-of-its-practice-on-the-path-selects-nothing-and-closes/step-3/step-1)"
+      ],
+      "step_states": [
+        {
+          "step": "[Keep Open Nodes On The Pane \u203a A pane remembers the nodes open in it \u203a step 1](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane/a-pane-remembers-the-nodes-open-in-it/step-1)",
+          "state": {
+            "act": "kg-sell-books-closed"
+          }
+        },
+        {
+          "step": "[Keep Open Nodes On The Pane \u203a A pane remembers the nodes open in it \u203a step 5](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane/a-pane-remembers-the-nodes-open-in-it/step-3/step-1)",
+          "state": {
+            "act": "kg-sell-books-open-after-reload"
+          }
+        },
+        {
+          "step": "[Keep Open Nodes On The Pane \u203a A lane folded in the Story Editor stays folded \u203a step 1](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane/a-lane-folded-in-the-story-editor-stays-folded/step-1)",
+          "state": {
+            "act": "editor-sell-books-open"
+          }
+        },
+        {
+          "step": "[Keep Open Nodes On The Pane \u203a A lane folded in the Story Editor stays folded \u203a step 5](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane/a-lane-folded-in-the-story-editor-stays-folded/step-3/step-2)",
+          "state": {
+            "act": "editor-sell-books-folded"
+          }
+        },
+        {
+          "step": "[Walk The Increment Tree \u203a The increments are their own view down the increment tree \u203a step 2](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree/the-increments-are-their-own-view-down-the-increment-tree/step-1/step-1)",
+          "state": {
+            "act": "explorer-story-view"
+          }
+        },
+        {
+          "step": "[Walk The Increment Tree \u203a The increments are their own view down the increment tree \u203a step 4](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree/the-increments-are-their-own-view-down-the-increment-tree/step-3)",
+          "state": {
+            "act": "explorer-increment-view-with-scenarios"
+          }
+        },
+        {
+          "step": "[Walk The Increment Tree \u203a Scenarios leave the increment tree with the Specification stage \u203a step 1](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree/scenarios-leave-the-increment-tree-with-the-specification-stage/step-1)",
+          "state": {
+            "act": "explorer-increment-view-with-scenarios"
+          }
+        },
+        {
+          "step": "[Walk The Increment Tree \u203a Scenarios leave the increment tree with the Specification stage \u203a step 4](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree/scenarios-leave-the-increment-tree-with-the-specification-stage/step-3/step-1)",
+          "state": {
+            "act": "explorer-increment-view-no-scenarios"
+          }
+        },
+        {
+          "step": "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A synced pane selects and opens the node of its practice on the parent's path \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-synced-pane-selects-and-opens-the-node-of-its-practice-on-the-parents-path/step-1/step-1)",
+          "state": {
+            "act": "parent-path-given"
+          },
+          "examples": {
+            "stories:Example:story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:A synced pane selects and opens the node of its practice on the parent's path:++the class the story is realized by++": {
+              "act": "parent-path-given-realized"
+            },
+            "stories:Example:story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:A synced pane selects and opens the node of its practice on the parent's path:++the deepest class on the path++": {
+              "act": "parent-path-given-deepest"
+            },
+            "stories:Example:story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:A synced pane selects and opens the node of its practice on the parent's path:++a pane of every practice++": {
+              "act": "parent-path-given-every"
+            }
+          }
+        },
+        {
+          "step": "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A synced pane selects and opens the node of its practice on the parent's path \u203a step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-synced-pane-selects-and-opens-the-node-of-its-practice-on-the-parents-path/step-3)",
+          "state": {
+            "act": "synced-pane-selects-node"
+          },
+          "examples": {
+            "stories:Example:story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:A synced pane selects and opens the node of its practice on the parent's path:++the class the story is realized by++": {
+              "act": "synced-pane-selects-node-realized"
+            },
+            "stories:Example:story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:A synced pane selects and opens the node of its practice on the parent's path:++the deepest class on the path++": {
+              "act": "synced-pane-selects-node-deepest"
+            },
+            "stories:Example:story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:A synced pane selects and opens the node of its practice on the parent's path:++a pane of every practice++": {
+              "act": "synced-pane-selects-node-every"
+            }
+          }
+        },
+        {
+          "step": "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A pane that filters to the parent shows only the followed node \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-pane-that-filters-to-the-parent-shows-only-the-followed-node/step-1/step-1)",
+          "state": {
+            "act": "classes-filtered-before"
+          }
+        },
+        {
+          "step": "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A pane that filters to the parent shows only the followed node \u203a step 5](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-pane-that-filters-to-the-parent-shows-only-the-followed-node/step-3/step-1)",
+          "state": {
+            "act": "classes-filtered-to-cart"
+          }
+        },
+        {
+          "step": "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A pane with no node of its practice on the path selects nothing and closes \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-pane-with-no-node-of-its-practice-on-the-path-selects-nothing-and-closes/step-1/step-1)",
+          "state": {
+            "act": "classes-till-open"
+          }
+        },
+        {
+          "step": "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node \u203a A pane with no node of its practice on the path selects nothing and closes \u203a step 5](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node/a-pane-with-no-node-of-its-practice-on-the-path-selects-nothing-and-closes/step-3/step-1)",
+          "state": {
+            "act": "classes-nothing-on-path"
+          }
+        }
+      ],
+      "domain_terms": [],
+      "domain_concepts": [],
+      "image": "",
+      "prototype": "screens/guidance-page-story-explorer.dc.html",
+      "view": "",
+      "state": {
+        "act": "kg-sell-books-closed"
+      },
       "regions": [
         {
+          "type": "Region",
           "name": "story hierarchy",
           "area": "body",
           "controls": [
             {
+              "type": "Control",
               "name": "Story tree",
               "control_type": "tree",
               "label": "Stories",
+              "bound_field": "",
+              "bound_property": "",
               "states": [],
               "story_keys": [
                 "[Keep Open Nodes On The Pane](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane)"
               ],
               "scenario_keys": [],
               "step_keys": [],
+              "step_states": [],
               "interactions": [
                 {
+                  "type": "Interaction",
                   "name": "story tree",
                   "trigger": "click",
                   "effect": "opens or closes a node, kept on the pane",
-                  "destination": ""
+                  "destination": null
                 }
               ]
             },
             {
+              "type": "Control",
               "name": "Increment tree",
               "control_type": "tree",
               "label": "Increments",
+              "bound_field": "",
+              "bound_property": "",
               "states": [],
               "story_keys": [
                 "[Walk The Increment Tree](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree)"
               ],
               "scenario_keys": [],
               "step_keys": [],
+              "step_states": [],
               "interactions": [
                 {
+                  "type": "Interaction",
                   "name": "increment tree",
                   "trigger": "click",
                   "effect": "walks the thin slice down to its stories and scenarios",
-                  "destination": ""
+                  "destination": null
                 }
               ]
             }
           ]
         },
         {
+          "type": "Region",
           "name": "pane header",
           "area": "header",
           "controls": [
             {
+              "type": "Control",
               "name": "Filter to parent",
               "control_type": "toggle",
               "label": "Filter to parent",
+              "bound_field": "",
+              "bound_property": "",
               "states": [],
               "story_keys": [
                 "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node)"
               ],
               "scenario_keys": [],
               "step_keys": [],
+              "step_states": [],
               "interactions": [
                 {
+                  "type": "Interaction",
                   "name": "filter to parent",
                   "trigger": "click",
                   "effect": "shows only the node the pane follows, opened with all its children",
-                  "destination": ""
+                  "destination": null
                 }
               ]
             }
@@ -628,42 +784,94 @@
         "[Drive The Design Canvas From Another Pane](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane)",
         "[Select A Node From A Design Canvas Screen](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen)"
       ],
-      "scenario_keys": [],
-      "step_keys": [],
+      "scenario_keys": [
+        "[Drive The Design Canvas From Another Pane \u203a The canvas moves to the screen of the scenario the parent selected](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane/the-canvas-moves-to-the-screen-of-the-scenario-the-parent-selected)",
+        "[Select A Node From A Design Canvas Screen \u203a A screen opened on the canvas selects its stories for the other panes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen/a-screen-opened-on-the-canvas-selects-its-stories-for-the-other-panes)"
+      ],
+      "step_keys": [
+        "[Drive The Design Canvas From Another Pane \u203a The canvas moves to the screen of the scenario the parent selected \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane/the-canvas-moves-to-the-screen-of-the-scenario-the-parent-selected/step-1/step-1)",
+        "[Drive The Design Canvas From Another Pane \u203a The canvas moves to the screen of the scenario the parent selected \u203a step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane/the-canvas-moves-to-the-screen-of-the-scenario-the-parent-selected/step-3)",
+        "[Select A Node From A Design Canvas Screen \u203a A screen opened on the canvas selects its stories for the other panes \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen/a-screen-opened-on-the-canvas-selects-its-stories-for-the-other-panes/step-1/step-1)",
+        "[Select A Node From A Design Canvas Screen \u203a A screen opened on the canvas selects its stories for the other panes \u203a step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen/a-screen-opened-on-the-canvas-selects-its-stories-for-the-other-panes/step-3)"
+      ],
+      "step_states": [
+        {
+          "step": "[Drive The Design Canvas From Another Pane \u203a The canvas moves to the screen of the scenario the parent selected \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane/the-canvas-moves-to-the-screen-of-the-scenario-the-parent-selected/step-1/step-1)",
+          "state": {
+            "act": "mockup-follows-explorer"
+          }
+        },
+        {
+          "step": "[Drive The Design Canvas From Another Pane \u203a The canvas moves to the screen of the scenario the parent selected \u203a step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane/the-canvas-moves-to-the-screen-of-the-scenario-the-parent-selected/step-3)",
+          "state": {
+            "act": "mockup-plays-add-one-book"
+          }
+        },
+        {
+          "step": "[Select A Node From A Design Canvas Screen \u203a A screen opened on the canvas selects its stories for the other panes \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen/a-screen-opened-on-the-canvas-selects-its-stories-for-the-other-panes/step-1/step-1)",
+          "state": {
+            "act": "explorer-follows-mockup"
+          }
+        },
+        {
+          "step": "[Select A Node From A Design Canvas Screen \u203a A screen opened on the canvas selects its stories for the other panes \u203a step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen/a-screen-opened-on-the-canvas-selects-its-stories-for-the-other-panes/step-3)",
+          "state": {
+            "act": "explorer-selects-checkout-stories"
+          }
+        }
+      ],
+      "domain_terms": [],
+      "domain_concepts": [],
+      "image": "",
+      "prototype": "screens/guidance-page-ux-mockup.dc.html",
+      "view": "",
+      "state": {
+        "act": "mockup-follows-explorer"
+      },
       "regions": [
         {
+          "type": "Region",
           "name": "pane row",
           "area": "header",
           "controls": [
             {
+              "type": "Control",
               "name": "UX Mockup pane",
               "control_type": "toggle",
               "label": "UX Mockup",
+              "bound_field": "",
+              "bound_property": "",
               "states": [],
               "story_keys": [
                 "[Show Design Canvas As A Pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-design-canvas-as-a-pane)"
               ],
               "scenario_keys": [],
               "step_keys": [],
+              "step_states": [],
               "interactions": [
                 {
+                  "type": "Interaction",
                   "name": "ux mockup pane",
                   "trigger": "click",
                   "effect": "turns the design canvas pane on",
-                  "destination": ""
+                  "destination": null
                 }
               ]
             }
           ]
         },
         {
+          "type": "Region",
           "name": "design canvas",
           "area": "body",
           "controls": [
             {
+              "type": "Control",
               "name": "Canvas screen",
               "control_type": "frame",
               "label": "Screen",
+              "bound_field": "",
+              "bound_property": "",
               "states": [],
               "story_keys": [
                 "[Drive The Design Canvas From Another Pane](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane)",
@@ -671,12 +879,14 @@
               ],
               "scenario_keys": [],
               "step_keys": [],
+              "step_states": [],
               "interactions": [
                 {
+                  "type": "Interaction",
                   "name": "canvas screen",
                   "trigger": "click",
                   "effect": "selects the node the screen shows",
-                  "destination": ""
+                  "destination": null
                 }
               ]
             }
@@ -697,17 +907,123 @@
         "[Edit A Node's Allowed Properties](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties)",
         "[Generate Base UI Components For Knowledge Graph Nodes](#build-guideline/generate-ui-components/generate-base-ui-components-for-knowledge-graph-nodes)"
       ],
-      "scenario_keys": [],
-      "step_keys": [],
+      "scenario_keys": [
+        "[Add An Allowed Child To A Node \u203a Add Child To offers only the child types the schema allows](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/add-child-to-offers-only-the-child-types-the-schema-allows)",
+        "[Add An Allowed Child To A Node \u203a A child added goes through the practice's own operation](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-child-added-goes-through-the-practices-own-operation)",
+        "[Add An Allowed Child To A Node \u203a A type the schema does not allow is refused](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-type-the-schema-does-not-allow-is-refused)",
+        "[Add An Allowed Child To A Node \u203a The Story Explorer adds and removes through the same operations](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/the-story-explorer-adds-and-removes-through-the-same-operations)",
+        "[Edit A Node's Allowed Properties \u203a A property the schema allows is saved through the practice's operation](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties/a-property-the-schema-allows-is-saved-through-the-practices-operation)",
+        "[Edit A Node's Allowed Properties \u203a A property no operation changes shows read-only](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties/a-property-no-operation-changes-shows-read-only)"
+      ],
+      "step_keys": [
+        "[Add An Allowed Child To A Node \u203a Add Child To offers only the child types the schema allows \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/add-child-to-offers-only-the-child-types-the-schema-allows/step-1)",
+        "[Add An Allowed Child To A Node \u203a Add Child To offers only the child types the schema allows \u203a step 4](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/add-child-to-offers-only-the-child-types-the-schema-allows/step-3/step-1)",
+        "[Add An Allowed Child To A Node \u203a A child added goes through the practice's own operation \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-child-added-goes-through-the-practices-own-operation/step-1)",
+        "[Add An Allowed Child To A Node \u203a A child added goes through the practice's own operation \u203a step 4](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-child-added-goes-through-the-practices-own-operation/step-3/step-1)",
+        "[Add An Allowed Child To A Node \u203a A type the schema does not allow is refused \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-type-the-schema-does-not-allow-is-refused/step-1)",
+        "[Add An Allowed Child To A Node \u203a A type the schema does not allow is refused \u203a step 4](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-type-the-schema-does-not-allow-is-refused/step-3/step-1)",
+        "[Add An Allowed Child To A Node \u203a The Story Explorer adds and removes through the same operations \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/the-story-explorer-adds-and-removes-through-the-same-operations/step-1)",
+        "[Add An Allowed Child To A Node \u203a The Story Explorer adds and removes through the same operations \u203a step 3](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/the-story-explorer-adds-and-removes-through-the-same-operations/step-3)",
+        "[Edit A Node's Allowed Properties \u203a A property the schema allows is saved through the practice's operation \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties/a-property-the-schema-allows-is-saved-through-the-practices-operation/step-1)",
+        "[Edit A Node's Allowed Properties \u203a A property the schema allows is saved through the practice's operation \u203a step 3](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties/a-property-the-schema-allows-is-saved-through-the-practices-operation/step-3)",
+        "[Edit A Node's Allowed Properties \u203a A property no operation changes shows read-only \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties/a-property-no-operation-changes-shows-read-only/step-1)",
+        "[Edit A Node's Allowed Properties \u203a A property no operation changes shows read-only \u203a step 4](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties/a-property-no-operation-changes-shows-read-only/step-3/step-1)"
+      ],
+      "step_states": [
+        {
+          "step": "[Add An Allowed Child To A Node \u203a Add Child To offers only the child types the schema allows \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/add-child-to-offers-only-the-child-types-the-schema-allows/step-1)",
+          "state": {
+            "act": "kg-shows-sell-books"
+          }
+        },
+        {
+          "step": "[Add An Allowed Child To A Node \u203a Add Child To offers only the child types the schema allows \u203a step 4](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/add-child-to-offers-only-the-child-types-the-schema-allows/step-3/step-1)",
+          "state": {
+            "act": "kg-add-child-menu"
+          }
+        },
+        {
+          "step": "[Add An Allowed Child To A Node \u203a A child added goes through the practice's own operation \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-child-added-goes-through-the-practices-own-operation/step-1)",
+          "state": {
+            "act": "kg-shows-sell-books"
+          }
+        },
+        {
+          "step": "[Add An Allowed Child To A Node \u203a A child added goes through the practice's own operation \u203a step 4](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-child-added-goes-through-the-practices-own-operation/step-3/step-1)",
+          "state": {
+            "act": "kg-gift-wrap-added"
+          }
+        },
+        {
+          "step": "[Add An Allowed Child To A Node \u203a A type the schema does not allow is refused \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-type-the-schema-does-not-allow-is-refused/step-1)",
+          "state": {
+            "act": "kg-step-selected"
+          }
+        },
+        {
+          "step": "[Add An Allowed Child To A Node \u203a A type the schema does not allow is refused \u203a step 4](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-type-the-schema-does-not-allow-is-refused/step-3/step-1)",
+          "state": {
+            "act": "kg-story-under-step-refused"
+          }
+        },
+        {
+          "step": "[Add An Allowed Child To A Node \u203a The Story Explorer adds and removes through the same operations \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/the-story-explorer-adds-and-removes-through-the-same-operations/step-1)",
+          "state": {
+            "act": "explorer-add-one-book"
+          }
+        },
+        {
+          "step": "[Add An Allowed Child To A Node \u203a The Story Explorer adds and removes through the same operations \u203a step 3](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/the-story-explorer-adds-and-removes-through-the-same-operations/step-3)",
+          "state": {
+            "act": "explorer-add-two-books"
+          }
+        },
+        {
+          "step": "[Edit A Node's Allowed Properties \u203a A property the schema allows is saved through the practice's operation \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties/a-property-the-schema-allows-is-saved-through-the-practices-operation/step-1)",
+          "state": {
+            "act": "kg-story-detail"
+          }
+        },
+        {
+          "step": "[Edit A Node's Allowed Properties \u203a A property the schema allows is saved through the practice's operation \u203a step 3](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties/a-property-the-schema-allows-is-saved-through-the-practices-operation/step-3)",
+          "state": {
+            "act": "kg-actor-customer"
+          }
+        },
+        {
+          "step": "[Edit A Node's Allowed Properties \u203a A property no operation changes shows read-only \u203a step 1](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties/a-property-no-operation-changes-shows-read-only/step-1)",
+          "state": {
+            "act": "kg-story-detail"
+          }
+        },
+        {
+          "step": "[Edit A Node's Allowed Properties \u203a A property no operation changes shows read-only \u203a step 4](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties/a-property-no-operation-changes-shows-read-only/step-3/step-1)",
+          "state": {
+            "act": "kg-detail-read-only"
+          }
+        }
+      ],
+      "domain_terms": [],
+      "domain_concepts": [],
+      "image": "",
+      "prototype": "screens/knowledge-graph-node-editor.dc.html",
+      "view": "",
+      "state": {
+        "act": "kg-shows-sell-books"
+      },
       "regions": [
         {
+          "type": "Region",
           "name": "node",
           "area": "body",
           "controls": [
             {
+              "type": "Control",
               "name": "Node fields",
               "control_type": "form",
               "label": "Properties",
+              "bound_field": "",
+              "bound_property": "",
               "states": [],
               "story_keys": [
                 "[Edit A Node's Allowed Properties](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties)",
@@ -715,31 +1031,38 @@
               ],
               "scenario_keys": [],
               "step_keys": [],
+              "step_states": [],
               "interactions": [
                 {
+                  "type": "Interaction",
                   "name": "node fields",
                   "trigger": "click",
                   "effect": "saves a property through the practice's own operation",
-                  "destination": ""
+                  "destination": null
                 }
               ]
             },
             {
+              "type": "Control",
               "name": "Add child",
               "control_type": "menu",
               "label": "Add child",
+              "bound_field": "",
+              "bound_property": "",
               "states": [],
               "story_keys": [
                 "[Add An Allowed Child To A Node](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node)"
               ],
               "scenario_keys": [],
               "step_keys": [],
+              "step_states": [],
               "interactions": [
                 {
+                  "type": "Interaction",
                   "name": "add child",
                   "trigger": "click",
                   "effect": "adds a child of an allowed type through the practice's operation",
-                  "destination": ""
+                  "destination": null
                 }
               ]
             }
@@ -761,17 +1084,153 @@
         "[Keep A Node Comment When Its Lines Move](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move)",
         "[Comment On Lines Of A Plain File](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file)"
       ],
-      "scenario_keys": [],
-      "step_keys": [],
+      "scenario_keys": [
+        "[Open Any Edge In Place \u203a Every edge of the node on a line opens in place](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place/every-edge-of-the-node-on-a-line-opens-in-place)",
+        "[Open Any Edge In Place \u203a A relationship the graph's filter leaves out opens nothing](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place/a-relationship-the-graphs-filter-leaves-out-opens-nothing)",
+        "[Follow A Callout Across Practices \u203a Following a callout selects its node for every pane](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/follow-a-callout-across-practices/following-a-callout-selects-its-node-for-every-pane)",
+        "[Keep A Node Comment When Its Lines Move \u203a A comment on a story is kept on the story in every pane](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-story-is-kept-on-the-story-in-every-pane)",
+        "[Keep A Node Comment When Its Lines Move \u203a A node comment stays on its node when lines above it are added](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-node-comment-stays-on-its-node-when-lines-above-it-are-added)",
+        "[Keep A Node Comment When Its Lines Move \u203a A comment on a node the graph no longer holds is refused](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-node-the-graph-no-longer-holds-is-refused)",
+        "[Comment On Lines Of A Plain File \u203a A file no practice reads takes a comment on its lines](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file/a-file-no-practice-reads-takes-a-comment-on-its-lines)",
+        "[Comment On Lines Of A Plain File \u203a A comment on the lines of a file a practice reads is kept on the node there](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file/a-comment-on-the-lines-of-a-file-a-practice-reads-is-kept-on-the-node-there)"
+      ],
+      "step_keys": [
+        "[Open Any Edge In Place \u203a Every edge of the node on a line opens in place \u203a step 2](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place/every-edge-of-the-node-on-a-line-opens-in-place/step-1/step-1)",
+        "[Open Any Edge In Place \u203a Every edge of the node on a line opens in place \u203a step 5](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place/every-edge-of-the-node-on-a-line-opens-in-place/step-3/step-1)",
+        "[Open Any Edge In Place \u203a A relationship the graph's filter leaves out opens nothing \u203a step 1](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place/a-relationship-the-graphs-filter-leaves-out-opens-nothing/step-1)",
+        "[Open Any Edge In Place \u203a A relationship the graph's filter leaves out opens nothing \u203a step 4](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place/a-relationship-the-graphs-filter-leaves-out-opens-nothing/step-3/step-1)",
+        "[Follow A Callout Across Practices \u203a Following a callout selects its node for every pane \u203a step 3](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/follow-a-callout-across-practices/following-a-callout-selects-its-node-for-every-pane/step-1/step-2)",
+        "[Follow A Callout Across Practices \u203a Following a callout selects its node for every pane \u203a step 6](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/follow-a-callout-across-practices/following-a-callout-selects-its-node-for-every-pane/step-3/step-1)",
+        "[Keep A Node Comment When Its Lines Move \u203a A comment on a story is kept on the story in every pane \u203a step 1](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-story-is-kept-on-the-story-in-every-pane/step-1)",
+        "[Keep A Node Comment When Its Lines Move \u203a A comment on a story is kept on the story in every pane \u203a step 5](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-story-is-kept-on-the-story-in-every-pane/step-3/step-2)",
+        "[Keep A Node Comment When Its Lines Move \u203a A node comment stays on its node when lines above it are added \u203a step 2](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-node-comment-stays-on-its-node-when-lines-above-it-are-added/step-1/step-1)",
+        "[Keep A Node Comment When Its Lines Move \u203a A node comment stays on its node when lines above it are added \u203a step 4](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-node-comment-stays-on-its-node-when-lines-above-it-are-added/step-3)",
+        "[Keep A Node Comment When Its Lines Move \u203a A comment on a node the graph no longer holds is refused \u203a step 2](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-node-the-graph-no-longer-holds-is-refused/step-1/step-1)",
+        "[Keep A Node Comment When Its Lines Move \u203a A comment on a node the graph no longer holds is refused \u203a step 5](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-node-the-graph-no-longer-holds-is-refused/step-3/step-1)",
+        "[Comment On Lines Of A Plain File \u203a A file no practice reads takes a comment on its lines \u203a step 1](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file/a-file-no-practice-reads-takes-a-comment-on-its-lines/step-1)",
+        "[Comment On Lines Of A Plain File \u203a A file no practice reads takes a comment on its lines \u203a step 3](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file/a-file-no-practice-reads-takes-a-comment-on-its-lines/step-3)",
+        "[Comment On Lines Of A Plain File \u203a A comment on the lines of a file a practice reads is kept on the node there \u203a step 1](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file/a-comment-on-the-lines-of-a-file-a-practice-reads-is-kept-on-the-node-there/step-1)",
+        "[Comment On Lines Of A Plain File \u203a A comment on the lines of a file a practice reads is kept on the node there \u203a step 4](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file/a-comment-on-the-lines-of-a-file-a-practice-reads-is-kept-on-the-node-there/step-3/step-1)"
+      ],
+      "step_states": [
+        {
+          "step": "[Open Any Edge In Place \u203a Every edge of the node on a line opens in place \u203a step 2](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place/every-edge-of-the-node-on-a-line-opens-in-place/step-1/step-1)",
+          "state": {
+            "act": "content-nothing-open"
+          }
+        },
+        {
+          "step": "[Open Any Edge In Place \u203a Every edge of the node on a line opens in place \u203a step 5](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place/every-edge-of-the-node-on-a-line-opens-in-place/step-3/step-1)",
+          "state": {
+            "act": "content-callouts-open"
+          }
+        },
+        {
+          "step": "[Open Any Edge In Place \u203a A relationship the graph's filter leaves out opens nothing \u203a step 1](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place/a-relationship-the-graphs-filter-leaves-out-opens-nothing/step-1)",
+          "state": {
+            "act": "content-callouts-open"
+          }
+        },
+        {
+          "step": "[Open Any Edge In Place \u203a A relationship the graph's filter leaves out opens nothing \u203a step 4](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place/a-relationship-the-graphs-filter-leaves-out-opens-nothing/step-3/step-1)",
+          "state": {
+            "act": "content-callouts-filtered"
+          }
+        },
+        {
+          "step": "[Follow A Callout Across Practices \u203a Following a callout selects its node for every pane \u203a step 3](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/follow-a-callout-across-practices/following-a-callout-selects-its-node-for-every-pane/step-1/step-2)",
+          "state": {
+            "act": "content-parent-callout"
+          }
+        },
+        {
+          "step": "[Follow A Callout Across Practices \u203a Following a callout selects its node for every pane \u203a step 6](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/follow-a-callout-across-practices/following-a-callout-selects-its-node-for-every-pane/step-3/step-1)",
+          "state": {
+            "act": "content-cart-add-beside"
+          }
+        },
+        {
+          "step": "[Keep A Node Comment When Its Lines Move \u203a A comment on a story is kept on the story in every pane \u203a step 1](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-story-is-kept-on-the-story-in-every-pane/step-1)",
+          "state": {
+            "act": "explorer-shows-add-book"
+          }
+        },
+        {
+          "step": "[Keep A Node Comment When Its Lines Move \u203a A comment on a story is kept on the story in every pane \u203a step 5](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-story-is-kept-on-the-story-in-every-pane/step-3/step-2)",
+          "state": {
+            "act": "comment-on-story-everywhere"
+          }
+        },
+        {
+          "step": "[Keep A Node Comment When Its Lines Move \u203a A node comment stays on its node when lines above it are added \u203a step 2](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-node-comment-stays-on-its-node-when-lines-above-it-are-added/step-1/step-1)",
+          "state": {
+            "act": "comment-on-story-everywhere"
+          }
+        },
+        {
+          "step": "[Keep A Node Comment When Its Lines Move \u203a A node comment stays on its node when lines above it are added \u203a step 4](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-node-comment-stays-on-its-node-when-lines-above-it-are-added/step-3)",
+          "state": {
+            "act": "comment-story-moved-down"
+          }
+        },
+        {
+          "step": "[Keep A Node Comment When Its Lines Move \u203a A comment on a node the graph no longer holds is refused \u203a step 2](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-node-the-graph-no-longer-holds-is-refused/step-1/step-1)",
+          "state": {
+            "act": "comment-on-story-everywhere"
+          }
+        },
+        {
+          "step": "[Keep A Node Comment When Its Lines Move \u203a A comment on a node the graph no longer holds is refused \u203a step 5](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-node-the-graph-no-longer-holds-is-refused/step-3/step-1)",
+          "state": {
+            "act": "comment-story-removed"
+          }
+        },
+        {
+          "step": "[Comment On Lines Of A Plain File \u203a A file no practice reads takes a comment on its lines \u203a step 1](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file/a-file-no-practice-reads-takes-a-comment-on-its-lines/step-1)",
+          "state": {
+            "act": "readme-open"
+          }
+        },
+        {
+          "step": "[Comment On Lines Of A Plain File \u203a A file no practice reads takes a comment on its lines \u203a step 3](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file/a-file-no-practice-reads-takes-a-comment-on-its-lines/step-3)",
+          "state": {
+            "act": "readme-lines-commented"
+          }
+        },
+        {
+          "step": "[Comment On Lines Of A Plain File \u203a A comment on the lines of a file a practice reads is kept on the node there \u203a step 1](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file/a-comment-on-the-lines-of-a-file-a-practice-reads-is-kept-on-the-node-there/step-1)",
+          "state": {
+            "act": "story-map-line-120"
+          }
+        },
+        {
+          "step": "[Comment On Lines Of A Plain File \u203a A comment on the lines of a file a practice reads is kept on the node there \u203a step 4](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file/a-comment-on-the-lines-of-a-file-a-practice-reads-is-kept-on-the-node-there/step-3/step-1)",
+          "state": {
+            "act": "story-map-line-commented"
+          }
+        }
+      ],
+      "domain_terms": [],
+      "domain_concepts": [],
+      "image": "",
+      "prototype": "screens/content-viewer-edges.dc.html",
+      "view": "",
+      "state": {
+        "act": "content-nothing-open"
+      },
       "regions": [
         {
+          "type": "Region",
           "name": "file",
           "area": "body",
           "controls": [
             {
+              "type": "Control",
               "name": "Node callout",
               "control_type": "callout",
               "label": "edge",
+              "bound_field": "",
+              "bound_property": "",
               "states": [],
               "story_keys": [
                 "[Open Any Edge In Place](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place)",
@@ -779,19 +1238,24 @@
               ],
               "scenario_keys": [],
               "step_keys": [],
+              "step_states": [],
               "interactions": [
                 {
+                  "type": "Interaction",
                   "name": "node callout",
                   "trigger": "click",
                   "effect": "opens the node the edge reaches in place, or selects it",
-                  "destination": ""
+                  "destination": null
                 }
               ]
             },
             {
+              "type": "Control",
               "name": "Comment",
               "control_type": "comment",
               "label": "Comment",
+              "bound_field": "",
+              "bound_property": "",
               "states": [],
               "story_keys": [
                 "[Keep A Node Comment When Its Lines Move](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move)",
@@ -799,12 +1263,14 @@
               ],
               "scenario_keys": [],
               "step_keys": [],
+              "step_states": [],
               "interactions": [
                 {
+                  "type": "Interaction",
                   "name": "comment",
                   "trigger": "click",
                   "effect": "keeps a comment on the node, or on lines of a plain file",
-                  "destination": ""
+                  "destination": null
                 }
               ]
             }

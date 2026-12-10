@@ -1,0 +1,248 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-10-28T18:00:00Z"
+ },
+ "title": "ux-mockup.version-2",
+ "launch": {
+  "view": "canvas",
+  "page": "story-map"
+ },
+ "pages": [
+  {
+   "id": "story-map",
+   "name": "Story map"
+  },
+  {
+   "id": "screens",
+   "name": "Story explorer"
+  },
+  {
+   "id": "screen-guidance-page-layout",
+   "name": "Guidance page layout"
+  },
+  {
+   "id": "screen-guidance-page-arrange",
+   "name": "Guidance page arrange"
+  },
+  {
+   "id": "screen-guidance-page-panes",
+   "name": "Guidance page panes"
+  },
+  {
+   "id": "screen-guidance-page-following",
+   "name": "Guidance page following"
+  },
+  {
+   "id": "screen-guidance-page-story-explorer",
+   "name": "Guidance page story explorer"
+  },
+  {
+   "id": "screen-guidance-page-ux-mockup",
+   "name": "Guidance page ux mockup"
+  },
+  {
+   "id": "screen-knowledge-graph-node-editor",
+   "name": "Knowledge graph node editor"
+  },
+  {
+   "id": "screen-content-viewer-edges",
+   "name": "Content viewer edges"
+  },
+  {
+   "id": "screen-GuidancePage",
+   "name": "Guidancepage"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 17788,
+   "h": 490,
+   "page": "story-map",
+   "title": "Story map",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "screens/explorer.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1880,
+   "h": 948,
+   "page": "screens",
+   "title": "Story explorer",
+   "is_interactive": true,
+   "expand": "fill"
+  },
+  "screens/guidance-page-layout.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-guidance-page-layout",
+   "title": "Guidance page layout",
+   "is_interactive": true
+  },
+  "context/guidance-page-layout.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-guidance-page-layout",
+   "title": "Stories"
+  },
+  "screens/guidance-page-arrange.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-guidance-page-arrange",
+   "title": "Guidance page arrange",
+   "is_interactive": true
+  },
+  "context/guidance-page-arrange.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-guidance-page-arrange",
+   "title": "Stories"
+  },
+  "screens/guidance-page-panes.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-guidance-page-panes",
+   "title": "Guidance page panes",
+   "is_interactive": true
+  },
+  "context/guidance-page-panes.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-guidance-page-panes",
+   "title": "Stories"
+  },
+  "screens/guidance-page-following.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-guidance-page-following",
+   "title": "Guidance page following",
+   "is_interactive": true
+  },
+  "context/guidance-page-following.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-guidance-page-following",
+   "title": "Stories"
+  },
+  "screens/guidance-page-story-explorer.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-guidance-page-story-explorer",
+   "title": "Guidance page story explorer",
+   "is_interactive": true
+  },
+  "context/guidance-page-story-explorer.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-guidance-page-story-explorer",
+   "title": "Stories"
+  },
+  "screens/guidance-page-ux-mockup.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-guidance-page-ux-mockup",
+   "title": "Guidance page ux mockup",
+   "is_interactive": true
+  },
+  "context/guidance-page-ux-mockup.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-guidance-page-ux-mockup",
+   "title": "Stories"
+  },
+  "screens/knowledge-graph-node-editor.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-knowledge-graph-node-editor",
+   "title": "Knowledge graph node editor",
+   "is_interactive": true
+  },
+  "context/knowledge-graph-node-editor.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-knowledge-graph-node-editor",
+   "title": "Stories"
+  },
+  "screens/content-viewer-edges.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-content-viewer-edges",
+   "title": "Content viewer edges",
+   "is_interactive": true
+  },
+  "context/content-viewer-edges.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-content-viewer-edges",
+   "title": "Stories"
+  },
+  "screens/GuidancePage.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-GuidancePage",
+   "title": "Guidancepage",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "screens/explorer.dc.html",
+  "screens/guidance-page-layout.dc.html",
+  "context/guidance-page-layout.dc.html",
+  "screens/guidance-page-arrange.dc.html",
+  "context/guidance-page-arrange.dc.html",
+  "screens/guidance-page-panes.dc.html",
+  "context/guidance-page-panes.dc.html",
+  "screens/guidance-page-following.dc.html",
+  "context/guidance-page-following.dc.html",
+  "screens/guidance-page-story-explorer.dc.html",
+  "context/guidance-page-story-explorer.dc.html",
+  "screens/guidance-page-ux-mockup.dc.html",
+  "context/guidance-page-ux-mockup.dc.html",
+  "screens/knowledge-graph-node-editor.dc.html",
+  "context/knowledge-graph-node-editor.dc.html",
+  "screens/content-viewer-edges.dc.html",
+  "context/content-viewer-edges.dc.html",
+  "screens/GuidancePage.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}
