@@ -171,6 +171,17 @@ with description("a node of a UX map edited in its JSON document"):
             with it("should leave the graph as a fresh read of the file holds it"):
                 expect(self.map.as_fresh_read()).to(be_true)
 
+        with context("a region removed through its tool, the only region of its screen"):
+            with before.all:
+                self.map = _EditedMap(_WRITTEN_BY_HAND)
+                self.map.node("Region", "product list").remove()
+
+            with it("should leave its screen's regions empty, every other line as the person wrote it"):
+                expect(self.map.lines).to(equal(_regions_emptied(self.map.written, '          "name": "product list",')))
+
+            with it("should leave the graph as a fresh read of the file holds it"):
+                expect(self.map.as_fresh_read()).to(be_true)
+
     with context("a screen no record refers to removed"):
         with before.all:
             self.map = _EditedMap()
@@ -297,6 +308,15 @@ def _lines_without(lines: list[str], named: str) -> list[str]:
     if not lines[closed].endswith(",") and kept[opened - 1].endswith(","):
         kept[opened - 1] = kept[opened - 1][:-1]
     return kept
+
+
+def _regions_emptied(lines: list[str], named: str) -> list[str]:
+    """lines with the list that holds only the object whose name line is named written empty on its opening line."""
+    at = lines.index(named)
+    opened = max(number for number in range(at) if lines[number].endswith('"regions": ['))
+    indent = lines[opened][: len(lines[opened]) - len(lines[opened].lstrip())]
+    closed = next(number for number in range(at, len(lines)) if lines[number] in (f"{indent}]", f"{indent}],"))
+    return lines[:opened] + [lines[opened] + lines[closed].strip()] + lines[closed + 1:]
 
 
 def _without_region() -> str:
