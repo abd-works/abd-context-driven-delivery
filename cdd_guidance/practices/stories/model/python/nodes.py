@@ -87,7 +87,8 @@ class SpanAsRead:
 
     @classmethod
     def from_lines(cls, lines: List[str], writing: Any, opening: int = 0, said: Optional["re.Pattern"] = None, said_in: Optional[range] = None) -> "SpanAsRead":
-        """lines as read, opened at opening, each comment line among said_in whose words say what said matches marked."""
+        """lines as read, opened at opening, each comment line among said_in whose words say what said matches
+        marked."""
         read = cls(lines, writing, opening)
         if said is not None:
             read.marked = [at for at in (said_in or range(len(lines))) if said.match(read.comment_words(lines[at]) or "")]
@@ -292,8 +293,8 @@ class PythonStory(PythonCodeLines, CodeStory):
         return span.edit_rendered(span.marked_rendered(span.lines, actor_lines(read, ""), span.opening))
 
     def span_edited(self, read: "PythonStory", operation: str, arguments: Dict[str, Any]) -> None:
-        """Make operation's edit on read: the actor it points from, none for an empty one; or a scenario put in after its
-        last scenario."""
+        """Make operation's edit on read: the actor it points from, none for an empty one; or a scenario put in after
+        its last scenario."""
         if operation == "change_actor":
             read.actors = [arguments["actor"]] if arguments["actor"] else []
         elif operation == "scenario_put":

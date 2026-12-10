@@ -276,27 +276,27 @@ class StoryNode(PersistentNode, ABC):
 
     @property
     def persisted_on(self) -> Graph:
-        """The knowledge graph whose change log keeps its edits: the graph of the graph's node it stands on, else of the
-        session its story map was opened in."""
-        if "_stands_on" in self.__dict__:
-            return super().persisted_on
-        return self.story_map.opened.graph
+        """The knowledge graph whose change log keeps its edits: the graph of the session its story map was opened in;
+        for a node standing on the graph's node, that node's graph (``_stands_on_graph``)."""
+        return super().persisted_on if self._stands_on_graph else self.story_map.opened.graph
 
     @property
     def change_file(self) -> str:
         """The file its story map was opened from; for a node standing on the graph's node, the file that node is read
         from."""
-        if "_stands_on" in self.__dict__:
-            return super().change_file
-        return self.file
+        return super().change_file if self._stands_on_graph else self.file
 
     @property
     def lines_format(self) -> str:
         """The format of the file its story map was opened from, whose node lines its edits write; for a node standing on
         the graph's node, the format of the file that node is read from."""
-        if "_stands_on" in self.__dict__:
-            return super().lines_format
-        return self.story_map.opened.own_format.name
+        return super().lines_format if self._stands_on_graph else self.story_map.opened.own_format.name
+
+    @property
+    def _stands_on_graph(self) -> bool:
+        """Whether it was made to stand on a node of the knowledge graph (``standing_on``), as a format's kind of node
+        rendered over that node's lines is, rather than held in a story map opened in a session."""
+        return self._graph_node is not self
 
     @property
     def fidelities_writing(self) -> list[FidelityGuidance]:
@@ -1094,8 +1094,9 @@ class Step(CodeHeld):
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the step's edit in each block the story tests of format write it as: what it says (``rename``) or the
         keyword it opens with, the step rendered through the format's adapter (``rendered_in_code``); its block, and
-        those of the steps chained onto it, moved before the step it moved before, or taken out; a step chained onto it
-        put in after the last one. A step no story test writes has nothing to write there."""
+        those of the steps chained onto it, taken out the same way (``taken_out_of_code``) or moved before the step it
+        moved before; a step chained onto it put in after the last one, its scenario rendered (``put_in_code``). A step
+        no story test writes has nothing to write there."""
         opened = self.story_map.opened
         if change.operation in ("rename", "edit_keyword"):
             return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.text})
@@ -1406,9 +1407,10 @@ class Scenario(CodeHeld):
         return True
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
-        """Write the scenario's edit in each block the story tests of format write it as: its name, the scenario rendered
-        through the format's adapter (``rendered_in_code``); its block moved before the scenario it moved before, or taken out; a step added put in at the end of its
-        block. A scenario no story test writes has nothing to write there."""
+        """Write the scenario's edit in each block the story tests of format write it as: its name, the scenario
+        rendered through the format's adapter (``rendered_in_code``); a step added put in after its last step
+        (``put_in_code``); its block taken out the same way (``taken_out_of_code``), or moved before the scenario it
+        moved before. A scenario no story test writes has nothing to write there."""
         opened = self.story_map.opened
         if change.operation == "rename":
             return self.rendered_in_code(opened.path_now(self), format, "rename", {"name": self.name})
@@ -1796,8 +1798,9 @@ class Story(CodeHeld):
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the story's edit in the story tests of format: its actor on the comment line above its block that
-        names it, the story rendered through the format's adapter (``rendered_in_code``); a scenario added put in after the block of the last scenario of the story a story test writes,
-        whether or not a scenarios file names that scenario. A move writes nothing in code, which keeps no order of
+        names it, the story rendered through the format's adapter (``rendered_in_code``); a scenario added put in after
+        the block of its last scenario in a story test that writes one, whether or not a scenarios file names that
+        scenario (``put_in_code``). A move writes nothing in code, which keeps no order of
         stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
         left. A story no story test writes has nothing to write there; a story test that writes none of its scenarios
         has no place for a new one, and fails loudly."""
