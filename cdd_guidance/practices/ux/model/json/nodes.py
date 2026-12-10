@@ -7,20 +7,27 @@ control shows. The map's context is one record (``context``). A link to a screen
 ``to_screen``, a tab's ``chrome_of``, an interaction's ``destination``, a navigation component's ``destinations``) names
 the screen by its path alone, ``{"path": "cart"}``, the kebab case of its name; a screen renamed is at another path, so a
 link to its old path, or one that names no path, reaches no screen and is refused. Every screen is on the map before any link to a screen is read,
-so a link names a screen that is already there."""
+so a link names a screen that is already there.
+
+A node edit writes one record (*JsonRecordNode*): the object the node's `"name"` line is in (*RecordSpan*), read by this
+adapter alone (``JsonUxMap.record_read``), each screen it refers to stood in for by its path, and rendered by it before
+and after the edit, only the lines the edit changed written over the record (``PersistentNode._span_rendered``)."""
 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from harness.annotations.name import Name
-from harness.graph.named_lines import NamedLines
+from harness.graph.location import Location
+from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.ux.model.nodes import (
+    SCREEN_REFERENCE_KINDS,
     ContentType,
     Control,
     Interaction,
@@ -39,6 +46,161 @@ from harness.guidance.practice_formats import Written
 
 # The names a UX map's JSON file goes by.
 _MAP_FILE_NAMES = ("ux-map.json", "ux.json")
+# A JSON string on one line, which may hold a brace that opens or closes nothing.
+_STRING = re.compile(r'"(?:\\.|[^"\\])*"')
+# How deep the JSON document indents each level, as ``JsonUxMap.save`` writes it.
+_INDENT = 2
+
+
+class RecordSpan:
+    """*RecordSpan* is where one record of a JSON document is written in its lines: the object around a line that writes
+    one of its fields, such as a screen's `"name"` line, from the line that opens it to the line that closes it. A brace
+    inside a string opens nothing."""
+
+    def __init__(self, lines: list[str]) -> None:
+        self._bare = [_STRING.sub('""', line) for line in lines]
+
+    def around(self, line: int) -> tuple[int, int] | None:
+        """The first and last line, counted from 1, of the object that holds line; none when line is in no object, or
+        in a list."""
+        opened = self._opening(line)
+        if opened is None:
+            return None
+        closed = self._closing(*opened)
+        return None if closed is None else (opened[0] + 1, closed + 1)
+
+    def _opening(self, line: int) -> tuple[int, int] | None:
+        """The line and column of the brace that opens the object line is in, read back from the end of line."""
+        depth = 0
+        for row in range(min(line, len(self._bare)) - 1, -1, -1):
+            text = self._bare[row]
+            for column in range(len(text) - 1, -1, -1):
+                char = text[column]
+                if char in "}]":
+                    depth += 1
+                elif char in "{[" and depth:
+                    depth -= 1
+                elif char in "{[":
+                    return (row, column) if char == "{" else None
+        return None
+
+    def _closing(self, row: int, column: int) -> int | None:
+        """The line that closes the object opened at row and column."""
+        depth = 0
+        for at in range(row, len(self._bare)):
+            text = self._bare[at]
+            for char in text[column if at == row else 0:]:
+                depth += char in "{["
+                depth -= char in "}]"
+                if char in "}]" and not depth:
+                    return at
+        return None
+
+
+class JsonRecordNode:
+    """*JsonRecordNode* is a node of the map the JSON document writes as one record: a screen, a region, a control, a
+    transition, a content type, a navigation component, or the map itself, its whole document. An edit renders the
+    record through the JSON adapter before and after the edit (``PersistentNode._span_rendered``), so only the lines the
+    edit changed are written: a rename, a description, a field, a screen it refers to renamed, or a record it holds
+    taken out."""
+
+    def span_lines(self, texts: Any, place: Location | None) -> NodeLines | None:
+        """Its record in its file, at place, else where it is read from: the object its line is in (*RecordSpan*); none
+        when that line is in no object."""
+        node = self._graph_node
+        file = place.file if place is not None else node.source.file
+        line = place.line if place is not None else node.source.start_line
+        lines = [each.rstrip("\r\n") for each in texts.of(Path(node.practice.reading.in_graph.source_root) / file)]
+        span = RecordSpan(lines).around(line or 1)
+        return None if span is None else NodeLines(node, texts, Location(file, *span))
+
+    def span_read(self, lines: list[str], adapter: type) -> Any:
+        """The record lines write, read alone by adapter, the class of its format's adapter (``record_read``); none for
+        a format that writes no record on lines of its own."""
+        return adapter().record_read(lines) if getattr(adapter, "records_in_lines", False) else None
+
+    def span_render(self, read: Any) -> list[str]:
+        """read rendered by the map that read it, as a render of the whole document writes it (``record_rendered``)."""
+        return read.records_read.record_rendered(read)
+
+    def span_edited(self, read: Any, operation: str, arguments: dict[str, Any]) -> None:
+        """Make operation's edit on read, this node's record as the adapter read it: its name, its description, one of
+        its fields, a screen it refers to called by its new path, or a record it holds taken out."""
+        edits: dict[str, Callable[[], None]] = {
+            "rename": lambda: setattr(read, "name", arguments["name"]),
+            "edit_description": lambda: setattr(read, "description", arguments["description"].strip()),
+            "edit_field": lambda: setattr(read, arguments["field"], arguments["text"]),
+            "reference_renamed": lambda: read.records_read.reference_renamed(arguments["old"], arguments["new"]),
+            "take_out": lambda: self._held_taken_out(read, arguments["path"]),
+        }
+        if operation not in edits:
+            raise OwnLinesNotWritten(self, operation)
+        edits[operation]()
+
+    def _held_taken_out(self, read: Any, path: str) -> None:
+        """Take the record at path out of read, the record holding it, found among the lists read holds by the last
+        part of its path, as the graph names it under this node."""
+        name = path.rsplit("/", 1)[-1]
+        for children in read._child_lists:
+            found = next((child for child in children if child.local_name == name), None)
+            if found is not None:
+                children.remove(found)
+                return
+        raise OwnLinesNotWritten(self, "take_out")
+
+    def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
+        """Have the knowledge graph take a field written as the fact a read of the record gives it; any other edit as
+        every node takes it."""
+        if operation == "edit_field":
+            moved.fact_given(self._graph_node, arguments["field"], arguments["text"])
+            return
+        super().span_taken(moved, operation, arguments)
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name in its record, and its new path in each record the graph links to it by a reference, such as a
+        transition's from or an interaction's destination (``_records_referring``), each rendered through the adapter;
+        a record the adapter cannot read, or whose changed line it cannot find, is not renamed (*OwnLinesNotWritten*)."""
+        old, new = self._graph_node.local_name, Name(name).kebab
+        if not self._span_rendered(self.lines_format, self._own_place, "rename", {"name": name}):
+            raise OwnLinesNotWritten(self, "rename")
+        for record in self._records_referring():
+            if not record._span_rendered(self.lines_format, None, "reference_renamed", {"old": old, "new": new}):
+                raise OwnLinesNotWritten(self, "rename")
+
+    def _records_referring(self) -> list[JsonRecordNode]:
+        """Each record of its file the graph links to it by a reference (``SCREEN_REFERENCE_KINDS``), once: a
+        transition, a navigation component, a screen it is the chrome of, or the control whose interaction goes to it."""
+        node = self._graph_node
+        edges = node.practice.reading.in_graph.edge_index
+        found: dict[int, Node] = {}
+        for kind in SCREEN_REFERENCE_KINDS:
+            for edge in edges.of(kind):
+                referring = edges.direct_parent(edge.parent) if edge.parent.type == "Interaction" else edge.parent
+                if edge.child is node and referring is not None and referring.source is not None and referring.source.file == self.change_file:
+                    found[id(referring)] = referring
+        return [self._record_of(each) for each in found.values()]
+
+    def removed(self) -> Any:
+        """Take its record out of the record holding it, rendered through the adapter without it, and it and every node
+        under it off the knowledge graph (*MovedInGraph*); answer it. A screen another record refers to, which would
+        then refer to no screen, is refused (*OwnLinesNotWritten*), as is a record the holder cannot take out."""
+        node = self._graph_node
+        in_graph = node.practice.reading.in_graph
+        holder = in_graph.edge_index.direct_parent(node)
+        if holder is None or holder.source is None or holder.source.file != self.change_file or self._records_referring():
+            raise OwnLinesNotWritten(self, "remove")
+        if not self._record_of(holder)._span_rendered(self.lines_format, None, "take_out", {"path": node.path}):
+            raise OwnLinesNotWritten(self, "remove")
+        MovedInGraph(in_graph, node.source.file).removed(node.path)
+        return self
+
+    def _record_of(self, node: Node) -> JsonRecordNode:
+        """node as a record of this node's format: the graph's own object when the adapter read it, else the kind the
+        format writes standing on it."""
+        if isinstance(node, JsonRecordNode):
+            return node
+        adapter = self._graph_node.practice.formats.adapter_class(self.lines_format)
+        return adapter.record_kind(node.type).named(node.name).standing_on(node)
 
 
 def _is_slice_text(text: str) -> bool:
@@ -79,7 +241,7 @@ class JsonServesStories(ServesStories):
                 "step_states": self.step_states}
 
 
-class JsonControl(Control, JsonServesStories):
+class JsonControl(JsonRecordNode, Control, JsonServesStories):
     """A control as the JSON document writes it: its fields, its states, and each interaction, its destination a
     reference to a screen."""
 
@@ -144,7 +306,7 @@ class JsonStoryDemoControl(StoryDemoControl, JsonControl):
         }
 
 
-class JsonRegion(Region):
+class JsonRegion(JsonRecordNode, Region):
     """A region as the JSON document writes it: its name, its area, and each control's record."""
 
     @classmethod
@@ -159,7 +321,7 @@ class JsonRegion(Region):
         return _named({"area": self.area, "controls": [control.as_record() for control in self.controls]}, self)
 
 
-class JsonScreen(Screen, JsonServesStories):
+class JsonScreen(JsonRecordNode, Screen, JsonServesStories):
     """A screen as the JSON document writes it: its fields, what it shows, and each region's record."""
 
     @classmethod
@@ -169,16 +331,6 @@ class JsonScreen(Screen, JsonServesStories):
         screen.slug, screen.layout = record.get("slug", ""), record.get("layout", "")
         screen.description = record.get("description", "")
         return screen
-
-    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name as the value of the screen's `"name"` line, the line the knowledge graph reads the screen at,
-        and its new path on each line the graph's links to it say a record of the document refers to it on, such as a
-        transition's from or an interaction's destination (``code_references_in``), every other line of the document as
-        it was; a screen whose line does not write its name is not renamed (*OwnLinesNotWritten*)."""
-        if not lines.renamed(json.dumps(self.name), json.dumps(name)):
-            raise OwnLinesNotWritten(self, "rename")
-        references = self.code_references_in("json")
-        NamedLines(self.persisted_on.file_texts).renamed_on(references, Name(self.name).kebab, Name(name).kebab)
 
     def read_record(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
         """The rest of the screen's record, once every screen is on the map: the screen it is the chrome of, what it
@@ -213,7 +365,7 @@ class JsonScreen(Screen, JsonServesStories):
         }, self)
 
 
-class JsonTransition(Transition):
+class JsonTransition(JsonRecordNode, Transition):
     """A transition as the JSON document writes it, each screen it joins a reference to that screen."""
 
     @classmethod
@@ -231,7 +383,7 @@ class JsonTransition(Transition):
         }, self)
 
 
-class JsonContentType(ContentType):
+class JsonContentType(JsonRecordNode, ContentType):
     """A content type as the JSON document writes it: its name, its hierarchy, and its key actions."""
 
     @classmethod
@@ -245,7 +397,7 @@ class JsonContentType(ContentType):
         return _named({"hierarchy": self.hierarchy, "key_actions": list(self.key_actions)}, self)
 
 
-class JsonNavComponent(NavComponent):
+class JsonNavComponent(JsonRecordNode, NavComponent):
     """A navigation component as the JSON document writes it, each destination a reference to that screen."""
 
     @classmethod
@@ -259,7 +411,7 @@ class JsonNavComponent(NavComponent):
         return _named({"ux_type": self.ux_type, "destinations": [screen_reference(screen) for screen in self.destinations]}, self)
 
 
-class JsonUxMap(UxMap):
+class JsonUxMap(JsonRecordNode, UxMap):
     map_file_suffixes = (".json",)
     not_a_map_failures = (json.JSONDecodeError,)
 
@@ -339,7 +491,7 @@ class JsonUxMap(UxMap):
 
     def save(self) -> str:
         """This map as ux.json's text."""
-        return json.dumps(self.document(), indent=2) + "\n"
+        return json.dumps(self.document(), indent=_INDENT) + "\n"
 
     def document(self) -> dict[str, Any]:
         """This map as the JSON document it reads back: each screen, transition, content type, and navigation
@@ -359,3 +511,106 @@ class JsonUxMap(UxMap):
             "content_types": [content_type.as_record() for content_type in self.content_types],
             "nav_components": [nav.as_record() for nav in self.nav_components],
         }
+
+    # Whether this format writes each record of the map on lines of its own, which an edit renders one record of
+    # (*JsonRecordNode*); a page that carries the document in a comment writes them otherwise.
+    records_in_lines = True
+
+    def record_read(self, lines: list[str]) -> Optional[JsonRecordNode]:
+        """The one record lines write, read alone as a whole read reads it, by the type it says it is (``record_kind``),
+        each screen it refers to stood in for by its path (*RecordsRead*); the map itself for lines that write the whole
+        document. None when lines write no record of the map."""
+        text = "\n".join(lines).rstrip()
+        try:
+            record = json.loads(text.rstrip(","))
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(record, dict) or not lines:
+            return None
+        records = RecordsRead.create()
+        read = records.node_of(record)
+        if read is not None:
+            read.records_read = records
+            records.written_as(lines[0][: len(lines[0]) - len(lines[0].lstrip())], text.endswith(","))
+        return read
+
+    def record_kind(self, node_type: str) -> type[JsonRecordNode]:
+        """The class this format writes a record of node_type as: the map's own node types (``screen_type``)."""
+        kinds = {"UxMap": type(self), "Screen": self.screen_type, "Region": self.region_type, "Control": self.control_type,
+                 "StoryDemoControl": self.story_demo_control_type, "Transition": self.transition_type,
+                 "ContentType": self.content_type_type, "NavComponent": self.nav_component_type}
+        return kinds[node_type]
+
+
+class _ReferencedScreen(JsonScreen):
+    """A screen a record read alone refers to, which the record names by its path alone: it stands for the screen at
+    that path, so the record is written again naming the same path, or the new one a rename gives it."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__(path, 0)
+        self.path_named = path
+
+    @property
+    def local_name(self) -> str:
+        return self.path_named
+
+
+class RecordsRead(JsonUxMap):
+    """*RecordsRead* is the map one record of a JSON document is read into alone, by its own record's reading
+    (``from_record``): each screen the record refers to is stood in for by its path (*_ReferencedScreen*), since the map
+    around it is not read, and the record is rendered back at the indent and with the comma its lines wrote it with."""
+
+    def __init__(self, name: str = "UxMap", sequential_order: int = 0, graph: Any = None) -> None:
+        super().__init__(name, sequential_order, graph)
+        self.referenced: dict[str, _ReferencedScreen] = {}
+        self._indent = ""
+        self._comma = False
+
+    def node_of(self, record: dict[str, Any]) -> Optional[JsonRecordNode]:
+        """The node record writes, read as a whole read reads its kind; the map itself for the whole document, which
+        names no type and refers to its own screens; none for a type no record of the map has."""
+        if "type" not in record and "screens" in record:
+            return JsonUxMap.from_document(record)
+        readers: dict[str, Callable[[], Any]] = {
+            "Screen": lambda: self._screen_read(record),
+            "Region": lambda: self.region_type.from_record(record, 0, self),
+            "Control": lambda: self.control_type.from_record(record, 0, self),
+            "StoryDemoControl": lambda: self.control_type.from_record(record, 0, self),
+            "Transition": lambda: self.transition_type.from_record(record, 0, self),
+            "ContentType": lambda: self.content_type_type.from_record(record, 0),
+            "NavComponent": lambda: self.nav_component_type.from_record(record, 0, self),
+        }
+        reader = readers.get(str(record.get("type", "")))
+        return reader() if reader is not None else None
+
+    def _screen_read(self, record: dict[str, Any]) -> JsonScreen:
+        screen = self.screen_type.from_record(record, 0, self)
+        screen.read_record(record, self)
+        return screen
+
+    def written_as(self, indent: str, comma: bool) -> None:
+        """Render the record at indent, the one its first line opens at, followed by a comma when its lines were."""
+        self._indent, self._comma = indent, comma
+
+    def screen_referenced(self, reference: Optional[dict[str, str]]) -> Optional[Screen]:
+        """The screen at the path reference names, stood in for by that path; none for a record that names none. A
+        reference that names no path is refused (*ScreenNotOnMap*), as a whole read refuses it."""
+        if not reference:
+            return None
+        path = reference.get("path")
+        if not path:
+            raise ScreenNotOnMap(f"{reference.get('name', '')} (named without a path)")
+        return self.referenced.setdefault(path, _ReferencedScreen(path))
+
+    def reference_renamed(self, old: str, new: str) -> None:
+        """Have the record refer to the screen at path old by new, its path once renamed."""
+        if old not in self.referenced:
+            raise ScreenNotOnMap(old)
+        self.referenced[old].path_named = new
+
+    def record_rendered(self, read: Any) -> list[str]:
+        """read, a record this map read, written as a render of the whole document writes it, at the indent and with the
+        comma its lines wrote it with."""
+        document = read.document() if isinstance(read, JsonUxMap) else read.as_record()
+        lines = [f"{self._indent}{line}" for line in json.dumps(document, indent=_INDENT).splitlines()]
+        return [*lines[:-1], lines[-1] + ("," if self._comma else "")]

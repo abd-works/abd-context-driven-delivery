@@ -2,10 +2,19 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from harness.graph.persistent_node import PersistentNode
 from harness.graph.graph import Graph
+
+
+class FieldNotEditable(ValueError):
+    """A field edit names a field this kind of node has no tool to write, such as a screen's regions, which their own
+    tools change."""
+
+    def __init__(self, node: "UxNode", field: str) -> None:
+        super().__init__(f"{type(node).__name__} {node.name!r} has no field {field!r} to edit; its fields are {', '.join(node.editable_fields)}")
+        self.field = field
 
 
 class UxNode(PersistentNode):
@@ -24,9 +33,29 @@ class UxNode(PersistentNode):
         ("Interaction", "Control"),
         ("Interaction", "StoryDemoControl"),
     }
+    # The fields of this kind its edit_field tool writes, each a single value its record keeps; none for a kind with no
+    # such tool.
+    editable_fields: tuple[str, ...] = ()
+    # A field is written by rendering the node's record through its format's adapter (``PersistentNode.rendered``).
+    rendered_edits: tuple[str, ...] = ("edit_field",)
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
+
+    def field_edited(self, field: str, text: str) -> UxNode:
+        """Write text as field, one of the fields its kind edits (``editable_fields``), by rendering its record through
+        its format's adapter, and have the knowledge graph take it; answer the node. A field its kind does not edit is
+        refused before any line is written (*FieldNotEditable*)."""
+        if field not in self.editable_fields:
+            raise FieldNotEditable(self, field)
+        return self.rendered("edit_field", field=field, text=text)
+
+    def lines_written_in(self, format: str, change: Any) -> bool:
+        """Write change in format, as every node writes it, unless format's file holds none of the map's screens and
+        their parts, as the UX context holds only the map's scope and notes: there it has nothing to write."""
+        if not getattr(self._practice.formats.adapter_class(format), "holds_screens", True):
+            return True
+        return super().lines_written_in(format, change)
 
     def board_names(self, chain: list[tuple[str, str]]) -> tuple[str, ...]:
         """The names a UX board keys a node by: the type and name of each node from under the map down to it, as

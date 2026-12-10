@@ -11,9 +11,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, List, Mapping, Optional
 
-from harness.agent_tools import agent_toolset
+from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.name import Name
 from harness.graph.model_node import ModelChildren
+from harness.graph.persistent_node import persisted
+from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
 from harness.whiteboard.whiteboard import ElementId
 
@@ -23,6 +25,10 @@ from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from .served import NavType, Served
 from .story_link import StoryLink, StoryLinkWithoutTarget
 from .ux_node import UxNode
+
+# The edges a record of the map refers to a screen by without holding it, as the UX reading relates them: a
+# transition's from and to, an interaction's destination, a navigation component's destinations, a tab's chrome.
+SCREEN_REFERENCE_KINDS = ("from", "to", "destination", "destinations", "chromeOf")
 
 
 @dataclass(frozen=True)
@@ -211,6 +217,7 @@ class ServesStories(UxNode):
         return [link.written for link in self.links_of(kind)]
 
 
+@agent_toolset
 class Control(ServesStories):
     """A control on a region: its type, the label it shows, the field it shows the value of (*bound_field*, the
     expose() path the Story Demo reads), the domain property that value is (*bound_property*, a link to its class's
@@ -218,6 +225,32 @@ class Control(ServesStories):
 
     _semantic_type_name = "Control"
     graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys", "step_keys", "step_states")
+    editable_fields = ("control_type", "label", "bound_field", "bound_property")
+
+    @classmethod
+    def loads_type(cls, node_type: str) -> bool:
+        """A control's tools name a plain control and a Story Demo control alike."""
+        return node_type in ("Control", "StoryDemoControl")
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its controls as, such as the JSON document's."""
+        return adapter.control_type
+
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_field(self, field: str, text: str) -> Control:
+        """Write text as the control's field, one of control_type, label, bound_field and bound_property, in its record,
+        and answer the control (``UxNode.field_edited``)."""
+        return self.field_edited(field, text)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> Control:
+        """Take this control, with its interactions, out of its region and off the knowledge graph, and answer it."""
+        return self.removed()
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -276,9 +309,32 @@ class StoryDemoControl(Control):
         self.item_label = source.item_label
 
 
+@agent_toolset
 class Region(UxNode):
+    """A named area of a screen, which the layout area it fills (*area*) places, holding the controls shown there."""
+
     _semantic_type_name = "Region"
     graph_facts = ("area",)
+    editable_fields = ("area",)
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its regions as, such as the JSON document's."""
+        return adapter.region_type
+
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_field(self, field: str, text: str) -> Region:
+        """Write text as the region's area in its record, and answer the region (``UxNode.field_edited``)."""
+        return self.field_edited(field, text)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> Region:
+        """Take this region, with its controls, out of its screen and off the knowledge graph, and answer it."""
+        return self.removed()
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -321,6 +377,31 @@ class Screen(ServesStories):
 
     # The view a pattern makes a screen of exports it as `function {Name}View(`, its name in Pascal case.
     code_shapes = ("function {name}View(",)
+    editable_fields = ("slug", "layout", "image", "prototype", "view")
+    rendered_edits = ("edit_description", *UxNode.rendered_edits)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_description(self, description: str) -> Screen:
+        """Write description as what the screen is for in its record, and answer the screen."""
+        return self.rendered("edit_description", description=description)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_field(self, field: str, text: str) -> Screen:
+        """Write text as the screen's field, one of slug, layout, image, prototype and view, in its record, and answer
+        the screen (``UxNode.field_edited``)."""
+        return self.field_edited(field, text)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> Screen:
+        """Take this screen, with its regions and controls, out of the map and off the knowledge graph, and answer it;
+        refused while a transition, an interaction, a navigation component or a tab refers to it."""
+        return self.removed()
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
