@@ -44,6 +44,9 @@ _OPEN_PAIR = {"when": _WHEN_LINK, "thens": [_STEP_LINK]}
 # The same scenario's name with a path under a story the map does not hold, and with the path of another scenario.
 _LINK_TO_NO_FILE = "[Browse Book List › List every book](#sell-books/browse-books/none/list-every-book)"
 _LINK_TO_NO_HEADING = f"[Browse Book List › List every book](#{_BROWSE}/list-no-book)"
+# Reported 2026-12-10 from chat 95015c6b: a step link whose place is past its scenario's last step stopped every graph
+# build with StepPlaceOutOfRange, so every node edit and canvas render failed, instead of being reported as a finding.
+_STEP_PAST_END = f"[Browse Book List › List every book › a step past its end](#{_BROWSE}/list-every-book/step-9)"
 # A link to a story as a map wrote one before links named a path: to the heading of the story in the story map.
 _LINK_WITHOUT_PATH = "[View Book](.context/story-map.md#s-customer----view-book)"
 # The same story and scenario, linked from another screen.
@@ -78,7 +81,7 @@ _UX_MAP = {
                             "label": "Open",
                             "story_keys": [_STORY_LINK],
                             "scenario_keys": [_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING],
-                            "step_keys": [_STEP_LINK],
+                            "step_keys": [_STEP_LINK, _STEP_PAST_END],
                             "interactions": [{"name": "open", "trigger": "click", "effect": "shows the book", "destination": {"path": "book-details"}, "pair": _OPEN_PAIR}],
                         },
                         {
@@ -341,6 +344,7 @@ with description("a UX map read into the graph") as self:
                 {"file": home.source.file, "line": home.source.start_line, "link": _WISH_FOR_BOOK},
                 {"file": control.source.file, "line": control.source.start_line, "link": _LINK_TO_NO_FILE},
                 {"file": control.source.file, "line": control.source.start_line, "link": _LINK_TO_NO_HEADING},
+                {"file": control.source.file, "line": control.source.start_line, "link": _STEP_PAST_END},
                 {"file": control.source.file, "line": self.shop.node("StoryDemoControl", "Titles").source.start_line,
                  "link": "[Browse Book List › List every book › a step no story holds](#st-nostep)"},
             ]))

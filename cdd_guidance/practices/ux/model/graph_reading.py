@@ -588,10 +588,15 @@ class _ServedStoryLinks(_LinksAcrossPractices):
             node.set_fact(LINKS_WITHOUT_PATH_FACT, without_path)
 
     def _followed(self, node: Node, link: StoryLink, written: str) -> Node | None:
-        """The node link's path names, else none, with written kept on the root as a link that reaches nothing."""
+        """The node link's path names, else none, with written kept on the root as a link that reaches nothing; a step
+        link whose place is past its scenario's last step reaches nothing too, so one stale link is a finding the read
+        reports, never a failure that stops the whole graph build."""
         if self._story_tree is None:
             return None
-        found = link.found_in(self._story_tree)
+        try:
+            found = link.found_in(self._story_tree)
+        except StepPlaceOutOfRange:
+            found = None
         if found is None:
             self._unreached(node, written)
         return found
