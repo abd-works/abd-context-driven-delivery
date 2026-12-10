@@ -4,6 +4,7 @@ A whiteboard story map holds epics, stories, their kind, and their actors; scena
 do for drawio and miro."""
 
 from pathlib import Path
+from unittest.mock import patch
 from expects import be_a, be_below, equal, expect, raise_error
 from mamba import before, context, description, it
 
@@ -55,6 +56,19 @@ with description("a story map drawn on a Claude whiteboard") as self:
             letters_per_line = (WhiteboardStory.card_width - 24) // 7.5
             lines_room = (WhiteboardStory.size - 24) // 21
             expect(all(len(story.name) <= 3 * letters_per_line and lines_room >= 4 for story in self.story_map.descendants.stories())).to(equal(True))
+
+    # Drawn onto no board, every element is laid out afresh, so reading it back to check the layout only costs time:
+    # on a map the size of this repository's it took a tenth of a second of every edit's one-second budget.
+    with context("that is rendered onto no previous board"):
+        with before.each:
+            with patch.object(WhiteboardStoryMap, "parse", autospec=True, side_effect=WhiteboardStoryMap.parse) as self.parse:
+                self.rendered = WhiteboardStoryMap().render(round_trip_story_map())
+
+        with it("should not read the board back"):
+            expect(self.parse.call_count).to(equal(0))
+
+        with it("should draw the board that reads back as the map"):
+            expect(outline(WhiteboardStoryMap().parse(self.rendered), with_scenarios=False)).to(equal(outline(self.story_map, with_scenarios=False)))
 
     with context("that is drawn twice"):
         with it("should give each epic and story the same element id both times"):

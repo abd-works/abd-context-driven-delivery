@@ -1,12 +1,12 @@
 """GraphStoryLinks. The links each epic and story of the knowledge graph's Stories nodes gives the part a view makes of
 it (*NodeLinks*), read from the node alone: its own place (``Source``), the headings that name it in markdown scenarios
-files, the story tests in code that write its scenarios (``StoryTree.story_tests``), and the screens its ``shownOn``
+files, the story tests in code that write its scenarios (``StoryTree.tests_and_scenarios_files``), and the screens its ``shownOn``
 edges lead to. Nothing is found by a name or by walking a folder."""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 
 from harness.design_canvas.versions import ported_project
 from harness.guidance.link_target import LinkTarget
@@ -38,12 +38,14 @@ class GraphStoryLinks:
         # How many stories have a heading in each markdown scenarios file, counted once from every story's headings.
         self._stories_headed: Optional[Dict[str, int]] = None
 
-    def of(self, node: Node) -> NodeLinks:
-        """node's links: its entry in the story map it was read from, and for a story its own file and its screens."""
+    def of(self, node: Node, tests: Sequence[str] = ()) -> NodeLinks:
+        """node's links: its entry in the story map it was read from, and for a story its own file and its screens;
+        tests are the story tests in code that write a story's scenarios, which the map made from the graph looks up
+        once for each story it shows (``StoryTree.tests_and_scenarios_files``)."""
         entry = self._entry(node)
         if node.type != "Story":
             return NodeLinks(entry)
-        return NodeLinks(entry, self._story_file(node), self._screens(node))
+        return NodeLinks(entry, self._story_file(node, tests), self._screens(node))
 
     def _entry(self, node: Node) -> Optional[LinkTarget]:
         """The heading of the markdown story map node was read from; none for a node read from any other file."""
@@ -52,17 +54,16 @@ class GraphStoryLinks:
             return None
         return self._heading(file, node.source.start_line)
 
-    def _story_file(self, story: Node) -> Optional[LinkTarget]:
+    def _story_file(self, story: Node, tests: Sequence[str]) -> Optional[LinkTarget]:
         """The scenarios file whose heading names story, a markdown ``Story:`` heading or a story test's story call, at
         that heading's line, with its anchor when the file is markdown and holds other stories too; else the first story
-        test in code that writes its scenarios; none when no file but the map writes it."""
+        test in code that writes its scenarios, of tests; none when no file but the map writes it."""
         headed = self._tree.stories.headings_of(story)
         if headed:
             place = headed[0]
             if place.file.lower().endswith(_MARKDOWN) and self._stories_headed_in(place.file) > 1:
                 return self._heading(place.file, place.line)
             return LinkTarget(self._root / place.file, line=place.line)
-        tests = self._tree.story_tests(story)
         return LinkTarget(self._root / tests[0]) if tests else None
 
     def _stories_headed_in(self, file: str) -> int:

@@ -181,8 +181,8 @@ class GraphStoryMap:
     def _story(self, node: Node, kept: set[str]) -> Story:
         story = self._parts.made(Story(node.name, story_type=StoryType(node.facts.get(STORY_KIND_FACT) or StoryType.USER.value)), node)
         story.actors = list(node.facts.get(ACTORS_FACT) or [])
-        story.node_links = self._links.of(node)
         tests, scenarios_files = self._tree.tests_and_scenarios_files(node)
+        story.node_links = self._links.of(node, tests)
         story.story_test_files = [self._from_project(file) for file in tests]
         story.scenarios_file_paths = [self._from_project(file) for file in scenarios_files]
         for place, scenario in enumerate(self._tree.scenarios(node), start=1):

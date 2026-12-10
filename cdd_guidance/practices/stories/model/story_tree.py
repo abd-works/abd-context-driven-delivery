@@ -202,21 +202,12 @@ class StoryTree:
             return []
         return [step for background in self._below(story, "background", ("Background",)) for step in self.steps(background)]
 
-    def story_tests(self, story: Node) -> list[str]:
-        """The story tests in code that write story's scenarios, as the graph names their files: each file that writes
-        the story, its scenarios or its backgrounds (*files_writing*) that the practice reads as a story test in code.
-        A story whose scenarios only markdown writes has none."""
-        return self.tests_and_scenarios_files(story)[0]
-
-    def scenarios_files(self, story: Node) -> list[str]:
-        """The markdown scenarios files that hold story's scenarios, as the graph names their files: each file that
-        writes the story, its scenarios or its backgrounds (*files_writing*) that is neither a story map nor a story test
-        in code, nor written in a format other than markdown, such as the map's whiteboard. A story whose scenarios only the map or code writes has none."""
-        return self.tests_and_scenarios_files(story)[1]
-
     def tests_and_scenarios_files(self, story: Node) -> tuple[list[str], list[str]]:
-        """story's story tests in code and its markdown scenarios files (*story_tests*, *scenarios_files*), from one walk
-        of the nodes that write it, since the map made from the graph asks both of every story it shows."""
+        """story's story tests in code, each file that writes the story, its scenarios or its backgrounds
+        (*files_writing*) that the practice reads as a story test in code, and its markdown scenarios files, each such
+        file that is neither a story map nor a story test; from one walk of the nodes that write it, since the map made
+        from the graph asks both of every story it shows. A story only markdown writes has no story test, and one only
+        the map or code writes has no scenarios file."""
         tests, scenarios = [], []
         for file in self.files_writing(story):
             if self._is_story_test(file):

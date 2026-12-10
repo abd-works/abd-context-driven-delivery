@@ -178,8 +178,10 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
         return True
 
     def render(self, canonical: StoryMap, written: Written = Written()) -> str:
-        """Draw canonical as a board; the elements a previous board held stay where people put them. Written in a
-        folder of a checkout with an origin, each story's name links to its own file there."""
+        """Draw canonical as a board; the elements a previous board held stay where people put them, while the board
+        still reads back as this map. Drawn onto no previous board, every element is laid out afresh and reads back as
+        the map by how it was laid out, so the board is not read back. Written in a folder of a checkout with an
+        origin, each story's name links to its own file there."""
         drawn = self.copy_of(canonical)
         citation = GitCitation.from_branch(written.folder) if written.folder is not None else None
         if citation is not None:
@@ -188,6 +190,8 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
                 story.take_links(links, citation)
         previous = str(written.previous)
         board = drawn.board().drawn_over(previous)
+        if not written.previous:
+            return board
         misread = drawn._epics_read_otherwise(board)
         if not misread:
             return board
