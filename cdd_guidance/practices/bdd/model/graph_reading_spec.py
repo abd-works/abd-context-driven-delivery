@@ -422,6 +422,24 @@ with description("a describe of a spec on the knowledge graph, edited through it
                 equal([("should start empty", 4, 5), ("with a book", 10, 12), ("with two books", 7, 8)])
             )
 
+    # A context hangs under its describe by one kind of edge and an it by another: moved before the it, it takes the
+    # place a read of the file gives it (card 600be26ce4d8, from Byte).
+    with context("that has a context moved before an it"):
+        with before.each:
+            book = next(node for node in self.reading.in_graph.nodes("Context") if node.name == "with a book")
+            empty = next(node for node in self.reading.in_graph.nodes() if node.name == "should start empty")
+            book.move_before(empty)
+
+        with it("should give each block the lines its describe's own lines now read it at"):
+            expect(_lines_of(self.reading.in_graph, self.shelf)).to(equal([("should start empty", 8, 9), ("with a book", 4, 6)]))
+
+        with it("should hold the describe's blocks in the order a read of the file gives them"):
+            fresh = Graph()
+            fresh.load_files(str(self.folder), ["bdd"], ["shelf_spec.py"])
+            nodes = fresh.practices.named("bdd").reading.in_graph
+            shelf = next(node for node in nodes.nodes("Description") if node.name == "a shelf")
+            expect([child.name for child in self.reading.in_graph.edge_index.direct_children(self.shelf)]).to(equal([child.name for child in nodes.edge_index.direct_children(shelf)]))
+
 
 with description("a spec file as it reads once an edit put a block's lines in it"):
     with before.each:

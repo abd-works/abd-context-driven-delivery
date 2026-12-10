@@ -9,6 +9,7 @@ from pathlib import Path
 from expects import equal, expect
 from mamba import after, before, description, it
 
+from cdd_guidance.practices.ddd.model.building_blocks import DomainClass
 from harness.graph.graph import Graph
 from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
@@ -74,3 +75,32 @@ with description("a class card taken off the graph with its parts"):
     with it("should take off every part written within its lines, those no direct edge places among them"):
         held = sorted((node.type, node.name) for node in self.in_graph.nodes() if node.source is not None and node.source.file == _CARDS_FILE and node.type != "File")
         expect(held).to(equal([("OoadClass", "Entry"), ("Property", "amount")]))
+
+
+def _children_as_read(graph: Graph) -> dict:
+    """Each node of the trip model the graph holds, by its kind and name, with its children of the file, by the kind of
+    edge each hangs by, in the graph's order."""
+    in_graph = graph.practices.named("ddd").reading.in_graph
+    held = [node for node in in_graph.nodes() if node.source is not None and node.source.file == _MODEL_FILE]
+    return {(node.type, node.name): [(edge.kind, edge.child.name) for edge in in_graph.edge_index.leaving(node) if edge.child.source is not None and edge.child.source.file == _MODEL_FILE] for node in held}
+
+
+# A value object hangs under its aggregate by an owns edge, its root by a root edge: moved before the root, it takes the
+# place among the aggregate's owned classes, and among the nodes its file holds, that a read of the file gives it, the
+# value object's members with it (card 600be26ce4d8).
+with description("a building block moved before its aggregate's root, which hangs under the aggregate by another kind of edge"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "shop" / ".context").mkdir(parents=True)
+        (self.root / _MODEL_FILE).write_text(_MODEL, encoding="utf-8")
+        self.graph = _read(self.root)
+        ddd = self.graph.practices.named("ddd")
+        held = {node.type: node for node in ddd.reading.in_graph.nodes() if node.name in ("OrderLine", "Order") and node.source.file == _MODEL_FILE}
+        line = DomainClass.from_graph_node(held["ValueObject"], ddd, _MODEL_FILE)
+        line.move_before(DomainClass.from_graph_node(held["EntityRoot"], ddd, _MODEL_FILE))
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should hold every node's children of the file in the order a read of the file gives them"):
+        expect(_children_as_read(self.graph)).to(equal(_children_as_read(_read(self.root))))

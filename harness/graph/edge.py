@@ -234,6 +234,24 @@ class EdgeIndex:
         self._changed()
         return True
 
+    def move_last_under(self, kind: str, child: Node, parent: Node) -> bool:
+        """Move the edge of kind leading to child to just after the last edge of kind leaving parent, under parent,
+        keeping its facts, as a node moved after every sibling its edge kind holds is read; whether child's edge was
+        there."""
+        edges = self._edges.get(kind, [])
+        moved = next((edge for edge in edges if edge.child is child), None)
+        if moved is None:
+            return False
+        kept = [edge for edge in edges if edge is not moved]
+        last = max((at for at, edge in enumerate(kept) if edge.parent is parent), default=len(kept) - 1)
+        kept.insert(last + 1, Edge(moved.type, parent, child, moved.facts))
+        self._index(kind, kept)
+        self._direct_edges = None
+        if moved.display == "direct":
+            self._placed(None)
+        self._changed()
+        return True
+
     def _index(self, kind: str, edges: list[Edge]) -> None:
         """Hold exactly edges of kind, with the pairs they join and the edges leaving each parent."""
         self._edges[kind] = edges

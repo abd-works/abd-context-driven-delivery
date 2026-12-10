@@ -65,20 +65,39 @@ class MovedInGraph:
         self._names = NodeNames(nodes)
 
     def made(self, moved: str, before: str) -> bool:
-        """Make the move of the node at path moved to just before the node at path before; whether
-        the graph held both, read from this file, and so took the move."""
+        """Make the move of the node at path moved to just before the node at path before: among its parent's children
+        of its own kind of edge where other hangs by another kind, such as a value object moved before its aggregate's
+        root (``_moved_in_kind``), and among the nodes the file holds with every node written within its lines, as a
+        read of the file gives them; whether the graph held both, read from this file, and so took the move."""
         child, other = self._read_here(moved), self._read_here(before)
         if child is None or other is None:
             return False
-        parents = {self._nodes.edge_index.direct_parent(child), self._nodes.edge_index.direct_parent(other)}
-        edge = self._nodes.edge_index.direct_edge(child)
-        if edge is None or not self._nodes.edge_index.move_before(edge.kind, child, other):
+        index = self._nodes.edge_index
+        parents = {index.direct_parent(child), index.direct_parent(other)}
+        edge = index.direct_edge(child)
+        if edge is None or not self._moved_in_kind(edge.kind, child, other):
             return False
-        self._nodes.edge_index.move_before(_FILE_HOLDS, child, other)
+        for part in sorted(self._read_here_under(child), key=lambda each: each.source.start_line or 0):
+            index.move_before(_FILE_HOLDS, part, other)
         for parent in parents - {None}:
             self._count_children_of(parent)
         self._tree_placed_again()
         return True
+
+    def _moved_in_kind(self, kind: str, child: Node, other: Node) -> bool:
+        """Move child's edge of kind to just before other's; where other hangs by another kind, before the first sibling
+        of kind written at or after other in this file, else after the last of them, under other's parent, as a read of
+        the file orders the siblings of one kind. Whether child's edge was there."""
+        index = self._nodes.edge_index
+        if index.move_before(kind, child, other):
+            return True
+        parent = index.direct_parent(other)
+        if parent is None:
+            return False
+        following = [edge.child for edge in index.from_parent(kind, parent) if edge.child is not child and self._is_read_here(edge.child) and edge.child.source.start_line >= other.source.start_line]
+        if following:
+            return index.move_before(kind, child, min(following, key=lambda sibling: sibling.source.start_line))
+        return index.move_last_under(kind, child, parent)
 
     def removed(self, path: str) -> bool:
         """Make the removal of the node at path, as its lines were taken out (*NodeLines*): it
