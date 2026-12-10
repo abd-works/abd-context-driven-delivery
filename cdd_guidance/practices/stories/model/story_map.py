@@ -498,10 +498,11 @@ class StoryNode(PersistentNode, ABC):
         return renamed
 
     def written_everywhere(self, change: NodeChange) -> None:
-        """Move the folder of story files a renamed epic or story named by its old path to the one its new path names,
-        once every format wrote the rename where the files were (``OpenedStoryMap.folders_moved``): a rename is a move."""
-        if change.operation == "rename" and "name" in change.arguments:
-            self.story_map.opened.folders_moved(change.node_path, change.arguments["name"])
+        """Warn, once every format wrote the rename of an epic, sub-epic or story, of the scenarios and story tests still
+        kept in the folder its old path names (``OpenedStoryMap.folders_disagree``): a rename changes the node at its
+        own fidelity only, so those folders keep the old name until the next fidelity is generated."""
+        if change.operation == "rename":
+            self.story_map.opened.folders_disagree(self, change.node_path)
 
     def written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write change in the story tests of format, a code format, which write no description, so a description
@@ -1037,7 +1038,6 @@ class Step(CodeHeld):
         those of the steps chained onto it, taken out the same way (``taken_out_of_code``) or moved before the step it
         moved before; a step chained onto it put in after the last one, its scenario rendered (``put_in_code``). A step
         no story test writes has nothing to write there."""
-        opened = self.story_map.opened
         if change.operation in ("rename", "edit_keyword"):
             return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.text})
         if change.operation == "new_continuation":
@@ -1744,7 +1744,6 @@ class Story(CodeHeld):
         stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
         left. A story no story test writes has nothing to write there; a story test that writes none of its scenarios
         has no place for a new one, and fails loudly."""
-        opened = self.story_map.opened
         if change.operation in ("move_before", "remove"):
             return True
         if change.operation == "change_actor":

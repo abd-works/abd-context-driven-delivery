@@ -40,6 +40,7 @@ from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten
+from harness.graph.fidelities_disagree import FidelitiesDisagree
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap  # noqa: E402
 
 TOOLSETS = (
@@ -72,7 +73,6 @@ SCENARIO_FILE = f"story_tests/{CHAT_BAR_FOLDER}/integrate_practice_content_edito
 # hold its stories there, so its stories are the map's by their path.
 SNAPSHOT_SCENARIO_FILE = "story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md"
 # Where the sub-epic's scenarios file is once the sub-epic is renamed Open Editor Apps In Chat Bar: a rename is a move.
-RENAMED_SCENARIO_FILE = "story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/open-editor-apps-in-chat-bar/open_editor_apps_in_chat_bar_story.test.md"
 STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py"
 STORY_TEST = """from story_test import given, scenario, story
 
@@ -401,6 +401,14 @@ def _in_map(path: str) -> dict:
 def _subject(part: dict) -> dict:
     """What a tool names part by, as the tools sent it: its file and its path."""
     return {"file": part["file"], "read_path": part["read_path"]}
+
+
+def _warnings_on(project: StoryMapProject, path: str) -> list:
+    """Each fidelities-disagree warning the knowledge graph's node at path, read from the story map, keeps: the fidelity
+    and the folder it still keeps the node in."""
+    graph = ToolCall({}, project.root).session.graph
+    nodes = [node for node in graph.practices.named("stories").reading.in_graph.nodes_at_path(path) if node.source is not None and node.source.file == MAP_FILE]
+    return sorted((warning.fidelity, warning.kept_in) for node in nodes for warning in FidelitiesDisagree(node).warnings)
 
 
 def _part_named(story_map: dict, name: str) -> dict:
@@ -1593,9 +1601,8 @@ with description("a story map edited through its tools") as self:
             self.project, _, _, _ = _scenario_project()
             self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Integrate Editor Apps In Chat Bar")
 
-        with it("should rename the sub-epic's heading in its scenarios file, moved to the folder and name of its new path"):
-            moved = SCENARIO_FILE.replace("integrate-practice-content-editor-apps-in-chat-bar", "integrate-editor-apps-in-chat-bar").replace("integrate_practice_content_editor_apps_in_chat_bar", "integrate_editor_apps_in_chat_bar")
-            expect(_lines_starting(self.project.text(moved), "# Sub-epic: Integrate Editor Apps In Chat Bar")).to(equal(1))
+        with it("should rename the sub-epic's heading in its scenarios file, kept in the folder of its old path"):
+            expect(_lines_starting(self.project.text(SCENARIO_FILE), "# Sub-epic: Integrate Editor Apps In Chat Bar")).to(equal(1))
 
     # Scout-7 (1a4fb9bcfb5d): a story removed from the map leaves the increment that delivered it.
     with context("whose story is removed while an increment delivers it"):
@@ -1934,6 +1941,8 @@ with description("a story map edited through its tools") as self:
             with it("should answer the map with the story renamed"):
                 expect(self.project.story_at(self.shown, "Open Story UI Beside The Chat")["read_path"].rsplit("/", 1)[-1]).to(equal("open-story-ui-beside-the-chat"))
 
+        # A rename changes the sub-epic on the story map only: its scenarios file keeps its folder, named for its old
+        # path, until the scenarios are generated again, and the sub-epic warns of it.
         with context("with a sub-epic renamed, its scenarios file beside it"):
             with before.all:
                 self.project = _snapshot_project()
@@ -1941,11 +1950,12 @@ with description("a story map edited through its tools") as self:
                 self.scenarios = self.project.text(SNAPSHOT_SCENARIO_FILE)
                 with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
                     self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Open Editor Apps In Chat Bar")))
+                self.warnings = lambda: _warnings_on(self.project, "move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/open-editor-apps-in-chat-bar")
 
             with it("should save the rename"):
                 _again(self.renaming)
 
-            with it("should take the new name onto the knowledge graph reading again only the files it moved, never the map"):
+            with it("should take the new name onto the knowledge graph without reading the map again"):
                 read = [Path(file).name for call in self.read_again.call_args_list for file in call.args[1]]
                 expect(read).not_to(contain(Path(MAP_FILE).name))
 
@@ -1953,15 +1963,41 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
                 expect((removed, added)).to(equal((["### (E) Integrate Practice Content Editor Apps In Chat Bar"], ["### (E) Open Editor Apps In Chat Bar"])))
 
-            with it("should move the sub-epic's scenarios file to the folder and name of its new path"):
-                expect(((self.project.root / SNAPSHOT_SCENARIO_FILE).exists(), (self.project.root / RENAMED_SCENARIO_FILE).exists())).to(equal((False, True)))
+            with it("should leave the sub-epic's scenarios file in the folder of its old path"):
+                expect((self.project.root / SNAPSHOT_SCENARIO_FILE).exists()).to(equal(True))
 
             with it("should change only the sub-epic's heading in its scenarios file"):
-                removed, added = _changed(self.scenarios, self.project.text(RENAMED_SCENARIO_FILE))
+                removed, added = _changed(self.scenarios, self.project.text(SNAPSHOT_SCENARIO_FILE))
                 expect((removed, added)).to(equal((["# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar"], ["# Sub-epic: Open Editor Apps In Chat Bar"])))
+
+            with it("should warn on the sub-epic that its scenarios are kept in the folder of its old path"):
+                expect(self.warnings()).to(equal([("scenarios", str(Path(SNAPSHOT_SCENARIO_FILE).parent.as_posix()))]))
 
             with it("should answer the map with the sub-epic renamed"):
                 expect(_part_named(self.shown, "Open Editor Apps In Chat Bar")["read_path"].rsplit("/", 1)[-1]).to(equal("open-editor-apps-in-chat-bar"))
+
+            with context("that generating its scenarios has since moved to the folder of its new path"):
+                with before.all:
+                    old = self.project.root / Path(SNAPSHOT_SCENARIO_FILE).parent
+                    old.rename(old.with_name("open-editor-apps-in-chat-bar"))
+
+                with it("should warn of the old folder no more"):
+                    expect(self.warnings()).to(equal([]))
+
+        # A story renamed keeps its scenarios and its story test in code in its old folder, and warns of each.
+        with context("with a story renamed, its scenarios file and its story test in code in its folder"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.project.write(STORY_TEST_FILE, 'from story_test import scenario, story, when\n\n# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the side panel button"):\n            pass\n')
+                self.project.call("story.rename", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Open Story UI Beside The Chat")
+
+            with it("should leave its story files in the folder of its old path"):
+                expect(((self.project.root / FIRST_SCENARIOS_FILE).exists(), (self.project.root / STORY_TEST_FILE).exists())).to(equal((True, True)))
+
+            with it("should warn on the story that its scenarios and its acceptance tests are kept in that folder"):
+                folder = Path(FIRST_SCENARIOS_FILE).parent.as_posix()
+                expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([("acceptance_tests", folder), ("scenarios", folder)]))
 
         with context("with an epic renamed"):
             with before.all:

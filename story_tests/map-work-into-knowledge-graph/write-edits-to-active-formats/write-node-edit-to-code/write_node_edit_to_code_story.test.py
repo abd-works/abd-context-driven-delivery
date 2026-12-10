@@ -88,10 +88,9 @@ class CodeProject:
         answered = self.server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True)))
         return json.loads(json.dumps(answered, default=data_of))
 
-    def lines_changed(self, file: str, moved_to: str = "") -> list[tuple[str, str]]:
-        """Each line of file that differs from what it was written with, as it was and as it is, read where the edit
-        moved it to when it moved it."""
-        now = (self.root / (moved_to or file)).read_text(encoding="utf-8").splitlines()
+    def lines_changed(self, file: str) -> list[tuple[str, str]]:
+        """Each line of file that differs from what it was written with, as it was and as it is."""
+        now = (self.root / file).read_text(encoding="utf-8").splitlines()
         return [(before, after) for before, after in zip(self.files[file].splitlines(), now) if before != after]
 
     def members_held(self, path: str) -> list[tuple]:
@@ -184,10 +183,6 @@ REALIZED_WITHDRAWN = "change-log/the-change-log-a-graph-keeps-its-edits-in/that-
 SPEC_TWO_CONTEXTS_TEXT = f"{BDD_SPEC_CODE_TEXT}\n{WITHDRAWN_BLOCK}"
 
 
-# Where the story test of Add Book is once the story is renamed Add Title: a rename is a move.
-RENAMED_STORY_TEST = "story_tests/sell-books/fill-cart/add-title/add_title_story.test.py"
-
-
 # Story: Write Node Edit To Code
 # Actor: Agent
 with story("Write Node Edit To Code"):
@@ -200,12 +195,10 @@ with story("Write Node Edit To Code"):
             # Agent -> story.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
             #   -> StoryNode.code_files_in -> NamedLines.renamed(Story.code_shapes, old, new) -> ChangeLog.passed("python")
             self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
-        with then("the story test moves to story_tests/sell-books/fill-cart/add-title/add_title_story.test.py, the folder and name of the story's new path"):
-            expect(((self.project.root / STORY_TEST).exists(), (self.project.root / RENAMED_STORY_TEST).exists())).to(equal((False, True)))
-        with and_("it holds the new name on the story's own lines"):
-            expect(self.project.lines_changed(STORY_TEST, RENAMED_STORY_TEST)).to(equal([("# Story: Add Book", "# Story: Add Title"), ('with story("Add Book"):', 'with story("Add Title"):')]))
+        with then("story_tests/sell-books/fill-cart/add-book/add_book_story.test.py holds the new name on the story's own lines, kept in the folder of its old path"):
+            expect(self.project.lines_changed(STORY_TEST)).to(equal([("# Story: Add Book", "# Story: Add Title"), ('with story("Add Book"):', 'with story("Add Title"):')]))
         with and_("every other line of the story test is as it was"):
-            expect(len((self.project.root / RENAMED_STORY_TEST).read_text(encoding="utf-8").splitlines())).to(equal(len(STORY_TEST_TEXT.splitlines())))
+            expect(len((self.project.root / STORY_TEST).read_text(encoding="utf-8").splitlines())).to(equal(len(STORY_TEST_TEXT.splitlines())))
         with and_("the code format has passed the rename in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
 

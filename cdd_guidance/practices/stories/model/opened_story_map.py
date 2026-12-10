@@ -11,6 +11,7 @@ from harness.annotations.name import Name
 from harness.graph.file_lines import long_path
 from harness.graph.location import Location
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
+from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.node_lines import NodeLines
 from harness.graph.opened_model import LinesEdit, OpenedModel
 from harness.graph.persistent_node import DRAWN_FORMATS
@@ -25,7 +26,6 @@ from cdd_guidance.practices.stories.model.moved_in_graph import StoryMovedInGrap
 from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
 
 if TYPE_CHECKING:
-    from harness.graph.change_log import NodeChange
     from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import FidelityGuidance
     from space.session.session import Session
@@ -111,19 +111,22 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         rendering the whole file."""
         raise StoryMapEditRefused(self._model, "save", f"{self.file} cannot write this edit on its own lines yet")
 
-    def folders_moved(self, path: str, name: str) -> None:
-        """Move the folder of story files the node at path, now called name, kept them in to the folder its new path
-        names, each story file named for the node renamed with it, its scenarios file and its story tests in code alike,
-        and have the knowledge graph read the moved files
-        where they now are: a rename is a move."""
-        story_tests = self._story_tests_folder
-        folder, own = (story_tests / path, path.rsplit("/", 1)[-1]) if story_tests is not None else (None, "")
-        new = Name(name).kebab
-        if folder is None or new == own or not folder.is_dir():
+    def folders_disagree(self, part: StoryNode, path: str) -> None:
+        """Warn on the knowledge graph's node of part, an epic, sub-epic or story renamed on this map from path, for
+        each fidelity whose story files still sit in the folder path names under story_tests (*FidelitiesDisagree*):
+        its scenarios files (scenarios) and its story tests in code (acceptance_tests). A rename changes the node at
+        its own fidelity only and moves no folder; generating the next fidelity brings its folder in line, and the
+        warning goes once the folder is gone."""
+        story_tests, node = self._story_tests_folder, self.held_on_map(part)
+        if story_tests is None or node is None or node.path == path or not (story_tests / path).is_dir():
             return
-        written = FilesWritten()
-        written.moved(folder, folder.with_name(new), Name(own).snake, Name(name).snake, (*STORY_FILE_SUFFIXES, *(reader.story_file_suffixes[0] for reader in self._story_files.code_readers)))
-        self._session.session_graph.read_again(written.moved_files)
+        folder = story_tests / path
+        kept_in = folder.resolve().relative_to(Path(self._practice.reading.in_graph.source_root).resolve()).as_posix()
+        names = [file.name for file in folder.rglob("*") if file.is_file()]
+        code = tuple(reader.story_file_suffixes[0] for reader in self._story_files.code_readers)
+        for fidelity, suffixes in (("scenarios", STORY_FILE_SUFFIXES), ("acceptance_tests", code)):
+            if any(name.endswith(suffixes) for name in names):
+                FidelitiesDisagree(node).raised(fidelity, kept_in)
 
     @property
     def _story_tests_folder(self) -> Path | None:
@@ -144,8 +147,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         scenarios file writes it under (``StoriesReading.headings_of``) (*StoryNode* ``rendered_on``), every other line
         left as it was, and each bullet of the thin slice naming it when an increment
         delivers it, and having the graph call those nodes by it (*MovedInGraph* ``renamed``). Answer the map as it then
-        holds it. The folder of story files its old path names moves once every format wrote the rename
-        (``folders_moved``). Refused when the graph holds no node of its path in markdown, or an increment retires it."""
+        holds it. The folder of story files its old path names stays where it is, and its node warns of it once every
+        format wrote the rename (``folders_disagree``). Refused when the graph holds no node of its path in markdown, or an increment retires it."""
         nodes = self._nodes_on_own_lines(part)
         if not nodes or any(part in increment.retires for increment in self._model.increments):
             self._refused_off_own_lines()

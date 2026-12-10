@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from harness.graph.file_lines import long_path, walk
+from harness.graph.file_lines import long_path
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
@@ -70,42 +70,6 @@ class FilesWritten:
     def __init__(self) -> None:
         # What each file written held before the save first wrote it; none for a file that was not there.
         self._before: dict[Path, str | None] = {}
-        # Each file or folder the save moved, from where it was to where it went, in the order moved.
-        self._moves: list[tuple[Path, Path]] = []
-
-    def moved(self, folder: Path, to: Path, own_name: str, new_name: str, suffixes: tuple[str, ...]) -> None:
-        """Move folder, a node's folder of story files, to to, the folder its new path names, and each story file in it
-        named for the node, own_name in snake case followed by one of suffixes, to the name new_name gives it, so every
-        file in it keeps its place under the node: a rename is a move."""
-        to.parent.mkdir(parents=True, exist_ok=True)
-        folder.rename(to)
-        self._moves.append((folder, to))
-        for file in sorted(to.iterdir()):
-            renamed = _story_file_renamed(file.name, own_name, new_name, suffixes)
-            if long_path(file).is_file() and renamed is not None:
-                file.rename(to / renamed)
-                self._moves.append((file, to / renamed))
-
-    def moved_to(self, path: Path) -> Path:
-        """Where path is once the save's moves are made: under the folder it was moved to, by the name it was given."""
-        for was, now in self._moves:
-            if path == was or was in path.parents:
-                path = now / path.relative_to(was)
-        return path
-
-    @property
-    def moved_files(self) -> list[Path]:
-        """Where every file the save moved was and where it is now, each a file the knowledge graph reads again."""
-        folders = [now for was, now in self._moves if now.is_dir()]
-        now = sorted({Path(found, name) for folder in folders for found, _folders, names in walk(folder) for name in names})
-        return [*{self._was(file) for file in now}, *now]
-
-    def _was(self, path: Path) -> Path:
-        """Where path was before the save's moves."""
-        for was, now in reversed(self._moves):
-            if path == now or now in path.parents:
-                path = was / path.relative_to(now)
-        return path
 
     def save(self, path: Path, format: Format, rendered: Rendered, as_read: bool = False) -> Path:
         """Write rendered over the file at path in format, keeping what only the file held; answer the path. A file rendered as_read, from every line it was read
@@ -131,12 +95,3 @@ class FilesWritten:
                 path.unlink(missing_ok=True)
             else:
                 long_path(path).write_text(text, encoding="utf-8")
-        for was, now in reversed(self._moves):
-            now.rename(was)
-
-
-def _story_file_renamed(file_name: str, own_name: str, new_name: str, suffixes: tuple[str, ...]) -> str | None:
-    """The name a story file called file_name, own_name in snake case followed by one of suffixes, takes when the node
-    it is named for is renamed to new_name; none for a file named for another node."""
-    suffix = next((each for each in suffixes if file_name == f"{own_name}{each}"), None)
-    return f"{new_name}{suffix}" if suffix is not None else None
