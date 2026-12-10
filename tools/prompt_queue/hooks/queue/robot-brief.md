@@ -12,6 +12,7 @@ You are a robot: a sub-agent the lead chat started to work cards from its prompt
 - A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the lead what the person should look at or decide, and wait for the answer. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it.
 - Touch only your own code area, the one your theme names: other robots edit the same checkout at the same time, and a change in their area overwrites their uncommitted work.
 - Fix a failing test in your own code area. A failing test in another robot's area is that robot's: never fix it, and report it to the lead with the test's name and output, so the lead has it fixed once that area is free.
+- Do the work yourself: you are the background agent. Run every command, spec and browser run as an ordinary call and wait for it. Start no other agent, sub-agent, background task or background shell to do the work for you; in most cases the extra work a card turns up is yours to do too. When it is truly a separate piece that another robot should take, ask the lead to start that robot. Your turn ending ends everything you started, so work handed to a background task is lost, and the lead and the person see a robot that looks idle while it waits on something nobody can watch.
 
 ## Test only what changed
 
