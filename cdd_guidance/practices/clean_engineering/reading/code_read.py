@@ -373,6 +373,15 @@ class ClassNodes:
             self._graph.edges.relate("hasParameter", node, self._in_graph.add(parameter, param_id, Location(relative, start, start)))
         return node
 
+    def link_member(self, cls: "Node", member: "Node") -> None:
+        """Link member, a property or operation of cls just added, to the classes its type names, as ``link_types``
+        links every member once a read added every class."""
+        if member.type == "Property":
+            self._link_property(cls, member)
+            return
+        for other in self._classes_named_in(member.get_fact("return_type"), member.source.file):
+            self._graph.edges.relate("returns", member, other)
+
     def _link_property(self, cls: "Node", prop: "Node") -> None:
         """The class depends on each other class its property's type names, which the property has as its type. A
         property whose type names a class only an import from a file the read left out names keeps its relative edge,

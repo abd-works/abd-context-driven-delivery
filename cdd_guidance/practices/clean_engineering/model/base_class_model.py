@@ -13,9 +13,8 @@ from harness.graph.model_node import ModelChildren
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.moved_in_graph import MovedInGraph
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
-from harness.graph.node_names import NodeNames
 from harness.graph.same_places import SamePlaces, tree_places
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, Node
 from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
 
@@ -34,6 +33,8 @@ from cdd_guidance.practices.clean_engineering.model.type_refs import domain_type
 _EXAMPLE_EXTENSION_PREFIXES = ("Fake", "Isolated", "Production")
 # A class with one of these stereotypes owns the peers it builds, so building them is not a hidden dependency.
 _PEER_COMPOSING_STEREOTYPES = frozenset({"entity", "aggregate root"})
+# The kinds of node a class holds its members as.
+_MEMBER_KINDS = ("Property", "Operation")
 
 
 # The class a parser puts a file's module functions in, which no rule judges as a class of its own.
@@ -228,6 +229,9 @@ class OoadClass(OoadNode):
     # The edits a class writes by rendering its card and its declaration through each format's adapter: its doc comment
     # is its description in code, and a member added on its card is declared in its code.
     rendered_edits = ("set_stereotypes", "set_bases", "remove_member", "rename_member", "edit_description", "new_member")
+    # A member taken off or renamed is written in the code that declares the class as the edit is made, and the graph
+    # reads the class's members again from it.
+    code_read_again = ("remove_member", "rename_member")
 
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
         """Make operation's edit on read, this class as a format's adapter read it from its card or its declaration:
@@ -271,9 +275,9 @@ class OoadClass(OoadNode):
     def span_taken(self, moved: Any, operation: str, arguments: dict) -> None:
         """Have the knowledge graph take operation's edit: a member added, taken off or renamed on a class read from the
         card just rendered is read again with the class from the card (``MovedInGraph.read_again``), as a read of the
-        file holds it; on a class code declares, the member node is taken off or renamed in the graph itself, as the code
-        format then writes it (``_member_taken``), and a member added on its card is taken from the card
-        (``_member_added``). Any other edit gives its node the fact a read of the span gives it."""
+        file holds it; on a class code declares, the members are read again from its code, just rendered
+        (``_members_read_again``), and a member added on its card is taken from the card (``_member_added``). Any other
+        edit gives its node the fact a read of the span gives it."""
         node = self._graph_node
         if operation not in ("remove_member", "rename_member", "new_member"):
             super().span_taken(moved, operation, arguments)
@@ -282,7 +286,7 @@ class OoadClass(OoadNode):
         elif operation == "new_member":
             self._member_added(arguments["declaration"])
         else:
-            self._member_taken(operation, arguments)
+            self._members_read_again(moved, arguments)
 
     def _member_added(self, declaration: str) -> None:
         """Have the graph take the member declaration writes, just put on this class's card, under the class code
@@ -297,20 +301,26 @@ class OoadClass(OoadNode):
         if line is None or MovedInGraph(node.practice.reading.in_graph, self.change_file).added_at(line, node) is None:
             raise OwnLinesNotWritten(self, "add")
 
-    def _member_taken(self, operation: str, arguments: dict) -> None:
-        """Take the member the edit named off the graph's class, with its parameters, or call it by its new name
-        (*NodeNames*): the member of this class that the name it had before the edit names (``NodeChange.named_before``),
-        so the class code declares a block of another practice as, whose member is at another path, takes it too."""
+    def _members_read_again(self, moved: Any, arguments: dict) -> None:
+        """Have the graph read this class's members again from the code that declares it, just rendered, as a read of
+        the code holds them (``MovedInGraph.parts_read_again``): each member keeps the places other files give it, such
+        as its line on the class's card, under the name the edit gives it (``NodeChange.named_before``), so the class
+        code declares a block of another practice as takes the edit too."""
         node = self._graph_node
-        in_graph = node.practice.reading.in_graph
-        named = arguments["named_before"]["member"]
-        member = next((edge.child for edge in in_graph.edge_index.leaving(node) if edge.child.type in ("Property", "Operation") and edge.child.name == named), None)
-        if member is None:
-            raise MemberNotOnClass(self, arguments["member"])
-        if operation == "remove_member":
-            MovedInGraph(in_graph, member.source.file).node_removed(member)
-        else:
-            NodeNames(in_graph).call(member, arguments["name"])
+        renamed = {arguments["named_before"]["member"]: arguments["name"]} if "name" in arguments else {}
+        elsewhere = {renamed.get(member.name, member.name): member.other_places for member in self._code_members()}
+        if not moved.parts_read_again(node, _MEMBER_KINDS):
+            raise OwnLinesNotWritten(self, "read_again")
+        for member in self._code_members():
+            for place in elsewhere.get(member.name, []):
+                member.written_at(place)
+
+    def _code_members(self) -> list[Node]:
+        """The properties and operations of this class's node that the code declaring it is read from."""
+        node = self._graph_node
+        index = node.practice.reading.in_graph.edge_index
+        members = {id(edge.child): edge.child for edge in index.leaving(node) if edge.child.type in _MEMBER_KINDS and edge.child.source.file == node.source.file}
+        return list(members.values())
 
     def read_again_from_span(self, moved: Any) -> None:
         """Have the knowledge graph read this class again from the span just rendered, under its parent, the practice's

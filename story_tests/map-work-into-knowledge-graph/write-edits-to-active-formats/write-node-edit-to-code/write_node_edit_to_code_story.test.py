@@ -460,7 +460,7 @@ with story("Write Node Edit To Code"):
         with and_("harness/graph/change_log.py declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
             pass
         with when("the Agent takes off the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool, naming it by its card"):
-            # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
+            # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass.read_again_from_span
             #   -> PersistentNode.write_in("python", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("python")
             self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append")
@@ -478,7 +478,7 @@ with story("Write Node Edit To Code"):
         with and_("harness/graph/change_log.py declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
             pass
         with when("the Agent renames to add the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool, naming it by its card"):
-            # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
+            # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass.read_again_from_span
             #   -> PersistentNode.write_in("python", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("python")
             self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append", name="add")
@@ -496,7 +496,7 @@ with story("Write Node Edit To Code"):
         with and_("harness/graph/change-log.ts declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
             pass
         with when("the Agent takes off the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool, naming it by its card"):
-            # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
+            # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass.read_again_from_span
             #   -> PersistentNode.write_in("typescript", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("typescript")
             self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append")
@@ -514,7 +514,7 @@ with story("Write Node Edit To Code"):
         with and_("harness/graph/change-log.ts declares the class ChangeLog with its operation append(change: NodeChange): NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card"):
             pass
         with when("the Agent renames to add the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool, naming it by its card"):
-            # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
+            # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass.read_again_from_span
             #   -> PersistentNode.write_in("typescript", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("typescript")
             self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append", name="add")

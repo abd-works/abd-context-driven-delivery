@@ -376,14 +376,19 @@ class PersistentNode(ModelNode):
     def _writes_own_lines(self, edit: str) -> bool:
         """Whether the file its tools named it by writes edit on its own lines as the edit is made: a code file writes
         no line of a move, a description, a removal or a fact on a heading, and is written as any other format is after
-        the graph takes the edit, unless its kind's code holds its own lines (``code_holds_own_lines``)."""
-        if self.code_holds_own_lines:
+        the graph takes the edit, unless its kind's code holds its own lines (``code_holds_own_lines``) or the graph
+        reads the edit again from the code (``code_read_again``)."""
+        if self.code_holds_own_lines or edit in self.code_read_again:
             return True
         return not (Format(self.lines_format).is_code and (edit in _NO_CODE_LINE or edit in self.rendered_edits))
 
     # Whether a code file holds this kind's own lines, as a spec holds its describe tree, so each edit is written there
     # as the edit is made, as markdown is; a class's code is written after the graph takes the edit.
     code_holds_own_lines: bool = False
+
+    # The edits a code file writes on this kind's own lines as the edit is made, so the graph takes each by reading the
+    # code again, as a class's code holds its members; none for a kind whose code the graph takes no edit from.
+    code_read_again: tuple[str, ...] = ()
 
     # The edits this kind of node writes by rendering itself through its format's adapter over its own span in each
     # format (``rendered``), such as a class's stereotypes or a member taken off its card; none for a kind that writes

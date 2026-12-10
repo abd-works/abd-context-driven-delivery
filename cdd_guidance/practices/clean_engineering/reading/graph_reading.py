@@ -35,7 +35,7 @@ from cdd_guidance.practices.clean_engineering.reading.relinked_files import Reli
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers
-from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, ClassNodes, CodeRead, DescribedClasses
+from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, SOURCE_ENCODING, ClassNodes, CodeRead, DescribedClasses
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
@@ -94,10 +94,10 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         # The class model each drawing beside a model document holds, made for the folder the graph reads from.
         self._drawings: DrawingsRead | None = None
 
-    def parts_as_read(self, file: str) -> "ClassModelAsRead":
-        """file, a class model document, as it reads now, once an edit put a new class's card in it
-        (*ClassModelAsRead*)."""
-        return ClassModelAsRead(self, file)
+    def parts_as_read(self, file: str) -> "ClassModelAsRead | CodeFileAsRead":
+        """file as it reads now, once an edit wrote a class's lines in it: a class model document (*ClassModelAsRead*),
+        else a code file (*CodeFileAsRead*)."""
+        return ClassModelAsRead(self, file) if file.endswith(".md") else CodeFileAsRead(self, file)
 
     @property
     def chosen_tools(self) -> ChosenTools:
@@ -428,6 +428,61 @@ class CodeIndex:
         for node in nodes:
             found.setdefault(node.name, []).append(node)
         return found
+
+
+class CodeFileAsRead:
+    """*CodeFileAsRead* are the *PartsAsRead* of a code file: the class it declares at a line, or the member a class
+    declares there, read from the file as it is on disk now by its language's class model, as a read of the code reads
+    it (*CodeRead*), and that part recorded under its folder or its class as the read records it (*ClassNodes*)."""
+
+    def __init__(self, reading: GraphReading, relative: str) -> None:
+        # The file is read from disk, so a batch of edits holding its writes writes them first.
+        reading.graph.file_texts.write_held()
+        root = Path(reading.in_graph.source_root)
+        file = root / relative
+        module = reading.practice.formats.for_file(file).parse(file.read_text(encoding=SOURCE_ENCODING)).file_module()
+        module.source_facts.load(file, root)
+        self._relative = relative
+        self._classes = module.classes
+        for oclass in self._classes:
+            oclass.source_facts.load()
+            oclass.properties.extend(oclass.source_facts.constructor_fields())
+        self._nodes = ClassNodes(reading)
+
+    def part_at_line(self, line: int) -> OoadClass | Operation | Property | None:
+        """The class the file declares at line, else the member a class declares there: a property its instances show,
+        or an operation, each where a read places it."""
+        for oclass in self._classes:
+            if oclass.line == line:
+                return oclass
+            member = next((each for each in self._members_of(oclass) if self._line_of(each) == line), None)
+            if member is not None:
+                return member
+        return None
+
+    def recorded(self, part: OoadClass | Operation | Property, parent: Node) -> None:
+        """Record part under parent: a class under its folder, a member under its class, each linked to the classes
+        its type names, as a read of the code records them."""
+        if isinstance(part, OoadClass):
+            self._nodes.add(self._relative, parent, part)
+            return
+        part.keep_owner()
+        shown = any(part is prop for prop in self._owner_of(part).public_properties)
+        member = self._nodes.add_property(self._relative, parent, part) if shown else self._nodes.add_operation(self._relative, parent, part)
+        self._nodes.link_member(parent, member)
+
+    def _members_of(self, oclass: OoadClass) -> list[Operation | Property]:
+        """The members a read adds under oclass: each property its instances show, then each operation that is not
+        one of them (*ClassNodes* ``add``)."""
+        shown = oclass.public_properties
+        return [*shown, *(each for each in oclass.operations if not each.is_property or not any(each is prop for prop in shown))]
+
+    def _owner_of(self, member: Operation | Property) -> OoadClass:
+        return next(oclass for oclass in self._classes if any(member is each for each in self._members_of(oclass)))
+
+    def _line_of(self, member: Operation | Property) -> int:
+        """The line a read places member at: an operation's first line, a field's own."""
+        return member.source_lines[0] if isinstance(member, Operation) else (member.line or 1)
 
 
 class ClassModelAsRead:

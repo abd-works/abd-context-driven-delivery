@@ -89,12 +89,11 @@ class MovedInGraph:
         node = self._read_here(path)
         if node is None:
             return False
-        self.node_removed(node)
+        self._removed(node)
         return True
 
-    def node_removed(self, node: Node) -> None:
-        """Make the removal of node, read from this file, as ``removed`` makes it: a part no path names alone, such as
-        a class's property, is removed by the node itself."""
+    def _removed(self, node: Node) -> None:
+        """Make the removal of node, read from this file, as ``removed`` makes it."""
         parent = self._nodes.edge_index.direct_parent(node)
         dropped = {id(each) for each in self._read_here_under(node)}
         for practice in self._nodes.graph.practices.opened.values():
@@ -107,11 +106,48 @@ class MovedInGraph:
     def read_again(self, node: Node, parent: Node) -> bool:
         """Make an edit of node's own lines, read from this file, that changes what kind of node a read makes of them,
         such as a class card marked a value object where it was an entity: node and every node under it dropped as a
-        removal drops them (``node_removed``), and the part the file now begins at node's first line taken under parent
+        removal drops them (``_removed``), and the part the file now begins at node's first line taken under parent
         as an addition takes it (``added_at``); whether the graph took it."""
         line = node.source.start_line
-        self.node_removed(node)
+        self._removed(node)
         return self.added_at(line, parent) is not None
+
+    def parts_read_again(self, node: Node, kinds: tuple[str, ...]) -> bool:
+        """Make an edit of node's own lines, read from this file, that changes its parts of kinds, such as a member
+        taken off or renamed in the code that declares a class: each such part under node read from this file dropped
+        with what is under it, as a removal drops it, and each part the file as it now reads begins within node's lines
+        where the graph holds no node read from this file taken under node, as an addition takes it, in the order of
+        their lines, before the parts another file gives node that followed them; node itself, and what the graph holds
+        of it from other files, kept. Whether the practice reads additions, and so took it."""
+        parts = self._nodes.root.practice.reading.parts_as_read(self._file)
+        if parts is None:
+            return False
+        dropped = [edge.child for edge in self._parts_of(node) if edge.child.type in kinds and self._is_read_here(edge.child)]
+        following = self._following(node, dropped)
+        for part in dropped:
+            self._removed(part)
+        held = {each.source.start_line for each in self._nodes.nodes() if self._is_read_here(each)}
+        for line in range(node.source.start_line + 1, (node.source.end_line or node.source.start_line) + 1):
+            taken = self._taken_at(parts, line, node) if line not in held else None
+            edge = self._nodes.edge_index.direct_edge(taken) if taken is not None else None
+            if edge is not None and following.get(edge.kind) is not None:
+                self._nodes.edge_index.move_before(edge.kind, taken, following[edge.kind])
+        return True
+
+    def _following(self, node: Node, parts: list[Node]) -> dict[str, Node | None]:
+        """By each kind of edge node hangs parts by, the first child it hangs by that edge after the last of parts that
+        another file gives it, which parts read again go before, as a read of this file puts them; none for a kind
+        whose parts no other file's follow."""
+        index = self._nodes.edge_index
+        following: dict[str, Node | None] = {}
+        for kind in {edge.kind for edge in map(index.direct_edge, parts) if edge is not None}:
+            children = [edge.child for edge in index.from_parent(kind, node)]
+            last = max(at for at, child in enumerate(children) if any(child is part for part in parts))
+            following[kind] = next((child for child in children[last + 1:] if not self._is_read_here(child)), None)
+        return following
+
+    def _is_read_here(self, node: Node) -> bool:
+        return node.source is not None and node.source.file == self._file
 
     def added_at(self, line: int, parent: Node) -> Node | None:
         """Make the addition of the node whose own lines were put in at line, under parent, as its lines were put in
@@ -120,13 +156,18 @@ class MovedInGraph:
         read records it, then placed among the nodes the file holds and among its siblings (``_placed``); the graph's new node, none when the practice reads no
         additions or the file begins no new part at line."""
         parts = self._nodes.root.practice.reading.parts_as_read(self._file)
-        made = parts.part_at_line(line) if parts is not None else None
+        return self._taken_at(parts, line, parent) if parts is not None else None
+
+    def _taken_at(self, parts: PartsAsRead, line: int, parent: Node) -> Node | None:
+        """The part parts begins at line recorded under parent and placed (``_placed``); the graph's new node, none when
+        parts begins no part at line."""
+        made = parts.part_at_line(line)
         if made is None:
             return None
-        held = {id(node) for node in self._nodes.nodes() if node.source is not None and node.source.file == self._file}
+        held = {id(node) for node in self._nodes.nodes() if self._is_read_here(node)}
         with schema_sync_paused():
             parts.recorded(made, parent)
-        node = next((node for node in self._nodes.nodes() if id(node) not in held and node.source is not None and node.source.file == self._file and node.source.start_line == line), None)
+        node = next((node for node in self._nodes.nodes() if id(node) not in held and self._is_read_here(node) and node.source.start_line == line), None)
         if node is not None:
             self._placed(node, parent)
         return node
