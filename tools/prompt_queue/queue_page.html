@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Prompt queue</title>
+<style>
+:root{--muted:#9B9BA8;--accent:#E5531A;--card:#303030;--keycap:#3F3F3F;--popover:#1C1C1E;--text:#E8E8ED;--human:#E5B81A;--chat:#262624}
+body{background:var(--chat);color:var(--text);font:13px/1.5 ui-monospace,"Cascadia Mono",Consolas,monospace;margin:0;padding:16px}
+.band{max-width:760px;display:flex;flex-direction:column;gap:6px}
+.robot{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.robot svg{width:28px;height:28px;flex-shrink:0}
+.name{font-weight:bold;color:var(--muted)}
+.open>.robot .name{color:var(--accent)}
+.dim{color:var(--muted)}
+.topic{flex:1;min-width:0;color:var(--muted);opacity:.8}
+.flush{color:var(--muted);padding:0 4px}
+.cards{display:none;flex-direction:column;gap:6px;margin:4px 0 6px 36px}
+.open>.cards{display:flex}
+.row{display:flex;align-items:center;gap:8px}
+.task{width:48px;flex-shrink:0;text-align:center;background:var(--keycap);border:1px solid var(--keycap);border-radius:8px;cursor:pointer}
+.task:hover{border-color:var(--muted)}
+.card{position:relative;flex:1;min-width:0;background:var(--card);border:1px solid var(--card);border-radius:8px;padding:2px 8px}
+.card.working{border-color:var(--accent)}
+.card.working .txt{color:var(--accent);font-weight:bold;text-decoration:underline}
+.card.finished .txt{opacity:.5}
+.hoverbar{display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);background:var(--popover);border-radius:8px;padding:0 6px;gap:8px;color:var(--text)}
+.card:hover .hoverbar{display:flex}
+.steps{display:none;flex-direction:column;margin:2px 0 4px 56px}
+.steps.shown{display:flex}
+.step{display:flex;gap:8px}
+.step .mk{flex-shrink:0;width:12px}
+.step.done{opacity:.5}
+.step.doing{color:var(--accent)}
+.step.human{color:var(--human)}
+.tool{margin-left:auto;color:var(--muted);font-size:12px}
+.fold{align-self:flex-start;background:none;border:1px solid var(--keycap);color:var(--text);border-radius:6px;font:inherit;padding:0 6px;cursor:pointer;margin-bottom:2px}
+.add{align-self:flex-start;background:none;border:1px solid var(--keycap);color:var(--text);border-radius:6px;font:inherit;padding:0 8px;margin-top:2px}
+.decisions{color:var(--human);font-weight:bold}
+.dlist{display:flex;flex-direction:column;gap:6px;margin:2px 0 8px}
+.dec{display:flex;gap:10px;align-items:center;border:1px solid var(--human);border-radius:8px;padding:4px 10px}
+.dq{flex:1;color:var(--human)}
+.dact{display:flex;gap:10px;white-space:nowrap}
+.dact b{cursor:pointer;font-weight:normal;border:1px solid var(--keycap);border-radius:6px;padding:0 6px}
+.dact b:hover{border-color:var(--human)}
+.buttons{display:flex;gap:12px;margin-top:6px;font-size:16px}
+.buttons span{color:var(--muted);cursor:pointer}
+.buttons .on{color:var(--accent)}
+.hoverbar b,.step .act,.robot .act{cursor:pointer;font-weight:normal}
+.hoverbar b:hover,.step .act:hover,.robot .act:hover{color:var(--accent)}
+.step .act{color:var(--muted);visibility:hidden}
+.step:hover .act{visibility:visible}
+.step.human .act.ok{visibility:visible;color:var(--human)}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--popover);border:1px solid var(--accent);border-radius:8px;padding:6px 12px;max-width:90%;display:none}
+#toast code{color:var(--accent)}
+</style></head><body>
+<div class="band" id="band"></div><div id="toast"></div>
+<script>
+const STRAT='<svg viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round"><path d="M16 7V3.5" stroke="#C2410C" stroke-width="1.4"/><circle cx="16" cy="3" r="1.8" fill="#FB923C" stroke="#C2410C" stroke-width="0.8"/><rect x="3.5" y="12" width="2.6" height="6" rx="1.1" fill="#C2410C"/><rect x="25.9" y="12" width="2.6" height="6" rx="1.1" fill="#C2410C"/><rect x="6" y="7" width="20" height="16" rx="4" fill="#D97757" stroke="#C2410C" stroke-width="1"/><rect x="8.5" y="10.6" width="15" height="6.6" rx="3.2" fill="#2C2C2A"/><circle cx="12.5" cy="13.9" r="1.7" fill="#FB923C"/><circle cx="19.5" cy="13.9" r="1.7" fill="#FB923C"/><path d="M12 19.8h8" stroke="#712B13" stroke-width="0.9"/><rect x="9" y="24.5" width="14" height="6" rx="2" fill="#D97757" stroke="#C2410C" stroke-width="1"/><rect x="13" y="26" width="6" height="3" rx="0.8" fill="#2C2C2A"/><path d="M14 27.5h1M16.2 27.5h1.8" stroke="#5DCAA5" stroke-width="0.8"/></svg>';
+const TACT='<svg viewBox="0 0 16 16" stroke-width="1.2" stroke-linecap="round"><path d="M6 4L5 1.5M10 4l1-2.5" stroke="#E5531A"/><rect x="3" y="4" width="10" height="8" rx="2" fill="#E5531A"/><rect x="5" y="7" width="2" height="2" fill="#1F1F1F"/><rect x="9" y="7" width="2" height="2" fill="#1F1F1F"/><path d="M6.5 10.5h3" stroke="#1F1F1F" stroke-width="0.9"/><rect x="5" y="12.5" width="6" height="2.5" rx="0.8" fill="#E5531A"/></svg>';
+const MARK={done:'✓',in_progress:'▸',pending:'○',human:'◆'};
+const DATA=/*QUEUE*/null;
+const SVG={strategic:STRAT,tactical:TACT};
+const bare=t=>t.replace(/^\[(human review|decision required|review summary)\]\s*/,'');
+const esc=x=>x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const q=x=>esc(JSON.stringify(x)).replace(/'/g,"\\'").replace(/"/g,'&quot;');
+const call=(tool,args)=>`onclick="event.stopPropagation();cp('${tool} '+'${q(args)}')"`;
+function steps(i){
+ const st=i.steps||[],n=st.filter(s=>s.state==='done').length,fold=n>=3,hs=i.human_steps||[];
+ let h=`<div class="steps" id="st-${i.id}">`;
+ if(fold) h+=`<button class="fold" onclick="foldDone('${i.id}',this)">▸ ✓ ${n} done</button>`;
+ h+=st.map((s,x)=>{const k=hs.includes(x+1)&&s.state!=='done'?'human':s.state, f=fold&&s.state==='done';
+  return `<div class="step ${k==='in_progress'?'doing':k==='pending'?'todo':k}${f?' folded':''}" ${f?'style="display:none"':''}><span class="mk">${MARK[k]}</span><span>${esc(bare(s.text))}</span>`
+  +(k==='human'?`<span class="act ok" title="Reviewed" ${call('item-step.review_done',{item:i.id,step:x+1})}>✓</span>`:'')
+  +(s.state!=='done'?`<span class="act" title="Done" ${call('item-step.done',{item:i.id,step:x+1})}>✓</span>`:'')
+  +`<span class="act" title="Edit" ${call('item-step.edit',{item:i.id,step:x+1,text:s.text})}>✎</span>`
+  +`<span class="act" title="Remove" ${call('item-step.remove',{item:i.id,step:x+1})}>✕</span></div>`}).join('');
+ return h+`<button class="add" ${call('item.add_step',{item:i.id,text:''})}>+</button></div>`;
+}
+function card(i,k){
+ const st=i.steps||[],n=st.filter(s=>s.state==='done').length,working=DATA.next&&DATA.next.id===i.id;
+ return `<div class="row"><div class="task" onclick="toggle('${i.id}')">${st.length?n+'/'+st.length:'+'}</div><div class="card ${working?'working':''} ${i.is_done?'finished':''}"><span class="txt">${k+1}. ${esc(bare(i.text))}</span><span class="hoverbar">`
+ +`<b title="Done" ${call('item.done',{item:i.id})}>✓</b><b title="Edit" ${call('item.edit',{item:i.id,text:i.text})}>✎</b><b title="Remove" ${call('item.remove',{item:i.id})}>✕</b></span></div></div>`+steps(i);
+}
+const all=DATA.prompts, bots=[...new Set(all.map(p=>p.robot).filter(Boolean))];
+let h='';
+const W=DATA.waiting_decisions||[];
+if(W.length){h+=`<div class="decisions">◆ ${W.length} ${W.length===1?'decision':'decisions'} waiting</div><div class="dlist">`+W.map(w=>{const it=all.find(i=>i.id===w.item),n=all.indexOf(it)+1;
+ return `<div class="dec"><div class="dq"><span class="dim">${esc(it.robot||'no robot')} · card ${n}${w.step?' step '+w.step:' (whole card)'}</span><br>${esc(bare(w.question))}</div><div class="dact">${w.step?`<b title="Reviewed" ${call('item-step.review_done',{item:w.item,step:w.step})}>✓</b>`:`<b title="Stop waiting" ${call('item.stop_waiting',{item:w.item})}>✓</b>`}<b title="Answer" ${call('answer',w.step?{item:w.item,step:w.step,answer:''}:{item:w.item,answer:''})}>✎ answer</b></div></div>`}).join('')+'</div>';}
+h+=bots.map((b,p)=>{const items=all.filter(i=>i.robot===b),d=items.filter(i=>i.is_done).length,kind=DATA.kinds[b]||'';
+ const begun=items.some(i=>!i.is_done&&(i.steps||[]).some(s=>s.state!=='pending'));
+ const state=items.every(i=>i.is_done)?'done':begun?'working':'not started';
+ return `<div class="bot ${p===0?'open':''}"><div class="robot" onclick="this.parentNode.classList.toggle('open')">${kind==='strategic'?STRAT:TACT}<span class="name">${esc(b)}</span><span class="dim">-</span><span class="topic act" title="Edit theme" ${call('bot.set_theme',{bot:b,theme:DATA.themes[b]||''})}>${esc(DATA.themes[b]||'add a topic')}</span><span class="dim">-</span>${(DATA.robots_asking||{})[b]?`<b style="color:var(--human)">${DATA.robots_asking[b]}</b>`:`<span class="dim">${d}/${items.length} ${state}</span>`}<span class="flush act" title="Flush" ${call('bot.flush',{bot:b})}>⇣</span></div><div class="cards">${items.map(card).join('')}</div></div>`}).join('');
+const loose=all.filter(i=>!i.robot);
+h+=`<div class="cards" style="display:flex;margin-left:0">${loose.map(card).join('')}</div>`;
+h+=`<div class="buttons"><span class="${DATA.is_on?'on':''}" title="${DATA.is_on?'Stop':'Start'}" ${call(DATA.is_on?'queue.switch_off':'queue.switch_on',{})}>⏻</span><span class="on" title="Collapse">≡${all.length}</span><span title="Add" ${call('queue.new_item',{text:''})}>+</span></div>`;
+band.innerHTML=h;
+function toggle(id){document.getElementById('st-'+id).classList.toggle('shown')}
+function foldDone(id,b){const el=document.getElementById('st-'+id),f=el.querySelectorAll('.folded'),show=f[0].style.display==='none';f.forEach(x=>x.style.display=show?'flex':'none');b.textContent=(show?'▾':'▸')+b.textContent.slice(1)}
+if(DATA.next)toggle(DATA.next.id);
+function cp(t){
+ const done=ok=>{toast.innerHTML=(ok?'Copied: ':'Select and copy: ')+'<code>'+esc(t)+'</code>';toast.style.display='block';clearTimeout(cp.t);cp.t=setTimeout(()=>toast.style.display='none',ok?2500:8000)};
+ const old=()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}a.remove();done(ok)};
+ if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(()=>done(true),old);else old();
+}
+</script></body></html>

@@ -19,10 +19,12 @@ from harness.agent_tools.agent_tools import agent_tool, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import noCatalog
 from harness.chat.chat import CHATS_FOLDER, Chat, ChatNotConnectedError
-from harness.installation.data_class import data_field, identity, language_adapter
+from harness.installation.data_class import data_field, data_of, identity, language_adapter
+from harness.installation.files import command
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import mcp
 from space.session.handoffs import Handoff, Handoffs
+from tools.prompt_queue.queue_page import QueuePage
 from tools.prompt_queue.step_tool import StepTool
 from space.session.open_sessions import OpenSessions
 from space.session.session import Session
@@ -1431,6 +1433,14 @@ class Queue:
     def show_whole(self) -> Queue:
         """Answer this chat's whole prompt queue: every item, first to be done first, each with its bot and steps, the bots' themes, whether the queue and sub-agent mode are on, and the item to do next. The queue band draws from it; to check the queue, call queue.show."""
         return self
+
+    @mcp
+    @command(name="display-queue")
+    @agent_tool
+    def display(self) -> dict:
+        """Show the person this chat's prompt queue as a page they can open on any device: each robot with its cards, each card with its steps, and every decision waiting on them with its question. Writes the page beside the queue's file and answers its path; show that page to the person, in the Claude desktop app by sending it with SendUserFile, display render. Each button on the page copies the CDD tool call it stands for, such as item-step.done {"item": "…", "step": 4}, which the person pastes into the chat: run that tool with those arguments. A pasted answer {"item", "step", "answer"} is the person's answer to the decision on that item's step, or on the whole item when it names no step: act on it as the robot's lead, then tick the step with item-step.review_done, or clear the item's wait with item.stop_waiting. Then display the queue again, so the page shows the change."""
+        page = QueuePage(data_of(self)).write(self._folder)
+        return _ok(path=str(page))
 
     @mcp
     @agent_tool
