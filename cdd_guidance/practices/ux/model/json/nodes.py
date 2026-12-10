@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from harness.annotations.name import Name
+from harness.markdown.format import Format
 from harness.graph.location import Location
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_lines import NodeLines
@@ -104,22 +105,30 @@ class JsonRecordNode:
     transition, a content type, a navigation component, or the map itself, its whole document. An edit renders the
     record through the JSON adapter before and after the edit (``PersistentNode._span_rendered``), so only the lines the
     edit changed are written: a rename, a description, a field, a screen it refers to renamed, or a record it holds
-    taken out."""
+    taken out, put before another or put in. A format that writes the map as one page, as a mockup's HTML does, renders
+    the page instead, the edit made on the part at this node's path."""
 
     def span_lines(self, texts: Any, place: Location | None) -> NodeLines | None:
-        """Its record in its file, at place, else where it is read from: the object its line is in (*RecordSpan*); none
-        when that line is in no object."""
+        """Its record in its file, at place, else where it is read from: the object its line is in (*RecordSpan*),
+        none when that line is in no object; the whole file for a format that writes the map as one page
+        (``records_in_lines`` false), as a mockup's HTML does."""
         node = self._graph_node
         file = place.file if place is not None else node.source.file
         line = place.line if place is not None else node.source.start_line
         lines = [each.rstrip("\r\n") for each in texts.of(Path(node.practice.reading.in_graph.source_root) / file)]
+        if not getattr(self._adapter_of(file), "records_in_lines", True):
+            return NodeLines(node, texts, Location(file, 1, max(1, len(lines))))
         span = RecordSpan(lines).around(line or 1)
         return None if span is None else NodeLines(node, texts, Location(file, *span))
 
+    def _adapter_of(self, file: str) -> type:
+        """The class of the adapter of the format file is written in."""
+        return self._graph_node.practice.formats.adapter_class(Format.from_extension(Path(file).suffix).name)
+
     def span_read(self, lines: list[str], adapter: type) -> Any:
-        """The record lines write, read alone by adapter, the class of its format's adapter (``record_read``); none for
-        a format that writes no record on lines of its own."""
-        return adapter().record_read(lines) if getattr(adapter, "records_in_lines", False) else None
+        """What lines write, read by adapter, the class of its format's adapter (``record_read``): this node's record
+        alone, or the whole map of a page."""
+        return adapter().record_read(lines)
 
     def span_render(self, read: Any) -> list[str]:
         """read rendered by the map that read it, as a render of the whole document writes it (``record_rendered``)."""
@@ -128,18 +137,27 @@ class JsonRecordNode:
     def span_edited(self, read: Any, operation: str, arguments: dict[str, Any]) -> None:
         """Make operation's edit on read, this node's record as the adapter read it: its name, its description, one of
         its fields, a screen it refers to called by its new path, or a record it holds taken out."""
+        record = self._record_in(read)
         edits: dict[str, Callable[[], None]] = {
-            "rename": lambda: setattr(read, "name", arguments["name"]),
-            "edit_description": lambda: setattr(read, "description", arguments["description"].strip()),
-            "edit_field": lambda: setattr(read, arguments["field"], arguments["text"]),
+            "rename": lambda: setattr(record, "name", arguments["name"]),
+            "edit_description": lambda: setattr(record, "description", arguments["description"].strip()),
+            "edit_field": lambda: setattr(record, arguments["field"], arguments["text"]),
             "reference_renamed": lambda: read.records_read.reference_renamed(arguments["old"], arguments["new"]),
-            "take_out": lambda: self._held_taken_out(read, arguments["path"]),
-            "put_before": lambda: self._held_put_before(read, arguments["path"], arguments["before"]),
-            "put_in": lambda: self._part_put_in_record(read, dict(arguments)),
+            "take_out": lambda: self._held_taken_out(record, arguments["path"]),
+            "put_before": lambda: self._held_put_before(record, arguments["path"], arguments["before"]),
+            "put_in": lambda: self._part_put_in_record(record, read.records_read, dict(arguments)),
         }
-        if operation not in edits:
+        if operation not in edits or record is None:
             raise OwnLinesNotWritten(self, operation)
         edits[operation]()
+
+    def _record_in(self, read: Any) -> Any:
+        """This node as read holds it: read itself, the record of this node read alone, or, read the whole map of a
+        page, the part of it at this node's path."""
+        node = self._graph_node
+        if read.type == node.type:
+            return read
+        return next((part for part in read.subtree()[1:] if f"{read.local_name}/{part.path}" == node.path), None)
 
     def _held_taken_out(self, read: Any, path: str) -> None:
         """Take the record at path out of read, the record holding it, found among the lists read holds by the last
@@ -152,11 +170,11 @@ class JsonRecordNode:
                 return
         raise OwnLinesNotWritten(self, "take_out")
 
-    def _part_put_in_record(self, read: Any, arguments: dict[str, Any]) -> None:
-        """Put a new record of the kind arguments name, called by its name and with its other fields, last among the
-        records of that kind read holds."""
+    def _part_put_in_record(self, read: Any, written_by: Any, arguments: dict[str, Any]) -> None:
+        """Put a new record of the kind arguments name, as written_by, the map that read it, writes that kind, called by
+        its name and with its other fields, last among the records of that kind read holds."""
         node_type, name = arguments.pop("type"), arguments.pop("name")
-        part = read.records_read.record_kind(node_type).named(name)
+        part = written_by.record_kind(node_type).named(name)
         for field, value in arguments.items():
             setattr(part, field, value)
         getattr(read, _HELD_IN[node_type]).append(part)
@@ -189,6 +207,9 @@ class JsonRecordNode:
         old, new = self._graph_node.local_name, Name(name).kebab
         if not self._span_rendered(self.lines_format, self._own_place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
+        if not getattr(self._adapter_of(self.change_file), "records_in_lines", True):
+            # A page writes each reference from the screen it refers to, so its render just wrote every one of them.
+            return
         for record in self._records_referring():
             if not record._span_rendered(self.lines_format, None, "reference_renamed", {"old": old, "new": new}):
                 raise OwnLinesNotWritten(self, "rename")
@@ -277,8 +298,7 @@ class JsonRecordNode:
         format writes standing on it."""
         if isinstance(node, JsonRecordNode):
             return node
-        adapter = self._graph_node.practice.formats.adapter_class(self.lines_format)
-        return adapter.record_kind(node.type).named(node.name).standing_on(node)
+        return self._adapter_of(self.change_file)().record_kind(node.type).named(node.name).standing_on(node)
 
 
 def _is_slice_text(text: str) -> bool:

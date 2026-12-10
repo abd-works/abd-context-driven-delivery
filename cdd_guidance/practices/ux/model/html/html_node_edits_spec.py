@@ -1,0 +1,129 @@
+"""A node of a UX map edited in a mockup's HTML page: the page, one render of the whole map, read by the HTML adapter
+and rendered again with the edit made on the part at the node's path, only the lines the edit changed written, and the
+knowledge graph holding what a fresh read of the page holds."""
+
+import inspect
+from pathlib import Path
+
+from expects import be_true, contain, equal, expect, raise_error
+from mamba import before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
+from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from cdd_guidance.practices.ux.model.nodes import SCREEN_REFERENCE_KINDS, Screen
+from cdd_guidance.practices.ux.ux import Ux
+from harness.graph.edge import NAMED_ON_FACT
+from harness.graph.persistent_node import OwnLinesNotWritten
+from harness.graph.rule_fixture import RuleFixture
+
+_PAGE_FILE = "ux/ordering.html"
+_MAP = JsonUxMap().parse((Path(__file__).resolve().parents[1] / "_examples" / "trip" / "ordering-ux-map.json").read_text(encoding="utf-8"))
+_PAGE = HtmlUxMap().copy_of(_MAP).save()
+_LINES = _PAGE.splitlines()
+
+
+class _EditedPage:
+    """The ordering map's mockup page in a project of its own, read into the knowledge graph by the UX practice."""
+
+    def __init__(self) -> None:
+        self.fixture = RuleFixture(Ux, {_PAGE_FILE: _PAGE})
+        self.nodes = self.fixture.practice.reading.in_graph
+
+    def node(self, node_type: str, name: str):
+        return next(node for node in self.nodes.nodes() if node.type == node_type and node.name == name)
+
+    @property
+    def text(self) -> str:
+        return (self.fixture.root / _PAGE_FILE).read_text(encoding="utf-8")
+
+    @property
+    def lines(self) -> list[str]:
+        return self.text.splitlines()
+
+    @property
+    def read_back(self):
+        return HtmlUxMap().parse(self.text)
+
+    def as_fresh_read(self) -> bool:
+        """Whether the graph holds each node, and each reference to a screen, where a fresh read of the page holds it."""
+        fresh = RuleFixture(Ux, {_PAGE_FILE: self.text}).practice.reading.in_graph
+        held = lambda nodes: sorted((node.type, node.path, node.source.start_line, node.source.end_line) for node in nodes.nodes())
+        referred = lambda nodes: sorted(
+            (edge.kind, edge.parent.path, edge.child.path, tuple(edge.facts.get(NAMED_ON_FACT, [])))
+            for kind in SCREEN_REFERENCE_KINDS for edge in nodes.edge_index.of(kind)
+        )
+        return (held(self.nodes), referred(self.nodes)) == (held(fresh), referred(fresh))
+
+
+with description("a node of a UX map edited in a mockup's HTML page"):
+    with context("a screen renamed"):
+        with before.all:
+            self.page = _EditedPage()
+            inspect.unwrap(Screen.rename)(self.page.node("Screen", "Cart"), "Basket")
+
+        with it("should carry the new name in the page's map"):
+            expect([screen.name for screen in self.page.read_back.screens]).to(equal(["Catalog", "Basket", "Cart - Saved"]))
+
+        with it("should show the transition to the screen under its new name"):
+            expect(self.page.text).to(contain('{"from": "Catalog", "to": "Basket", "trigger": "opens cart"}'))
+
+        with it("should keep every other line, the page written over only where the rename changed it"):
+            expect(len(self.page.lines)).to(equal(len(_LINES)))
+
+        with it("should leave the graph as a fresh read of the page holds it"):
+            expect(self.page.as_fresh_read()).to(be_true)
+
+    with context("a control's label edited"):
+        with before.all:
+            self.page = _EditedPage()
+            self.page.node("Control", "Browse").field_edited("label", "See all")
+
+        with it("should show the control with its new label"):
+            expect(self.page.text).to(contain(">See all<"))
+
+        with it("should leave the graph as a fresh read of the page holds it"):
+            expect(self.page.as_fresh_read()).to(be_true)
+
+    with context("a control removed"):
+        with before.all:
+            self.page = _EditedPage()
+            self.page.node("Control", "Browse").removed()
+
+        with it("should take the control out of the page's map"):
+            expect([control.name for control in self.page.read_back.screens[0].regions[0].controls]).to(equal(["Products"]))
+
+        with it("should leave the graph as a fresh read of the page holds it"):
+            expect(self.page.as_fresh_read()).to(be_true)
+
+    with context("a screen moved before another"):
+        with before.all:
+            self.page = _EditedPage()
+            self.page.node("Screen", "Cart - Saved").moved_before(self.page.node("Screen", "Catalog"))
+
+        with it("should show the screen first"):
+            expect([screen.name for screen in self.page.read_back.screens]).to(equal(["Cart - Saved", "Catalog", "Cart"]))
+
+        with it("should leave the graph as a fresh read of the page holds it"):
+            expect(self.page.as_fresh_read()).to(be_true)
+
+    with context("a screen added through the map's tool"):
+        with before.all:
+            self.page = _EditedPage()
+            self.page.node("UxMap", "ordering").new_screen("Checkout")
+
+        with it("should show the screen last"):
+            expect([screen.name for screen in self.page.read_back.screens]).to(equal(["Catalog", "Cart", "Cart - Saved", "Checkout"]))
+
+        with it("should leave the graph as a fresh read of the page holds it"):
+            expect(self.page.as_fresh_read()).to(be_true)
+
+    with context("a screen another screen is the chrome of removed"):
+        with before.all:
+            self.page = _EditedPage()
+
+        with it("should be refused, since the other would refer to no screen"):
+            expect(lambda: self.page.node("Screen", "Cart").removed()).to(raise_error(OwnLinesNotWritten))
+
+        with it("should leave the page as it was"):
+            expect(self.page.lines).to(equal(_LINES))

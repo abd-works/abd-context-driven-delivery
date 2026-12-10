@@ -178,9 +178,20 @@ class HtmlUxMap(JsonUxMap):
 
     map_file_suffixes = (".html",)
     not_a_map_failures = (*JsonUxMap.not_a_map_failures, UxMapNotEmbedded)
-    # The page carries the map's document in one comment and writes its screens as markup, not each record on lines of
-    # its own, so a node edit renders none of them here as the JSON document does.
+    # The page is one render of the whole map: its screens' markup, its explorer tree and its transitions are drawn from
+    # every screen at once, so a node edit renders the page (``record_read``, ``record_rendered``), and only the lines
+    # the edit changed are written over it.
     records_in_lines = False
+
+    def record_read(self, lines: list[str]) -> UxMap:
+        """The map the page lines write carries, read whole, rendered back by itself (``record_rendered``)."""
+        read = self.parse("\n".join(lines))
+        read.records_read = read
+        return read
+
+    def record_rendered(self, read: UxMap) -> list[str]:
+        """read, the map of a page, written as the page this format renders of it."""
+        return read.save().splitlines()
 
     def reads_file(self, file: Path, text: str) -> bool:
         """A page this format rendered, which carries its map in a ux-map-json comment; any other page holds no map."""
