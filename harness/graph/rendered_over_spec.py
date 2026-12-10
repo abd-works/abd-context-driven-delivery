@@ -40,6 +40,20 @@ with description("a node's lines written again from its adapter's render"):
         with it("should take the line out of the file alone"):
             expect(self.patched).to(equal([line for line in HELD if line != "+ last_position: int"]))
 
+    with context("that an edit takes out a stretch holding a line the file never wrote"):
+        with before.all:
+            self.patched = _written([line for line in BEFORE if line not in ("------", "+ last_position: int")])
+
+        with it("should take out of the file the lines it writes of that stretch, every other line as it was"):
+            expect(self.patched).to(equal([line for line in HELD if line != "+ last_position: int"]))
+
+    with context("that an edit takes out only a line the file never wrote"):
+        with before.all:
+            self.patched = _written([line for line in BEFORE if line != "------"])
+
+        with it("should leave the file as it was"):
+            expect(self.patched).to(equal(HELD))
+
     with context("that an edit puts a line in above a line the file writes"):
         with before.all:
             after = BEFORE[:5] + ["+ first_position: int"] + BEFORE[5:]
