@@ -159,7 +159,8 @@ describe('a receipt', () => {
 })
 """
 
-# A BDD realization document, as the markdown format writes it: its title, then its describe tree in headings.
+# A BDD realization document, as the markdown format writes it at the realization fidelity: its title, then its
+# describe tree in headings.
 _CART_REALIZED = """\
 # BDD Realization — cart
 
@@ -211,8 +212,8 @@ _PYTHON_ASSERT = "expect(self.cart.items).to(equal([]))"
 _UNFINISHED_PYTHON = _CART_PYTHON.replace(_PYTHON_ASSERT, "expect(self.cart.items).to(equal([])")
 
 
-def _render(target: str, content: str, source: str, previous: str = "") -> str:
-    return Bdd().render(target, content, source=source, previous=previous).content
+def _render(target: str, content: str, source: str, previous: str = "", fidelity: str = "behavior") -> str:
+    return Bdd(fidelity=fidelity).render(target, content, source=source, previous=previous).content
 
 
 with description("a spec rendered to code"):
@@ -295,7 +296,7 @@ with description("a spec rendered to code"):
     with context("that was read from a BDD realization document"):
         with context("that is rendered to python"):
             with before.each:
-                self.rendered = _render("python", _CART_REALIZED, "markdown")
+                self.rendered = _render("python", _CART_REALIZED, "markdown", fidelity="realization")
 
             with it("should be python that parses"):
                 ast.parse(self.rendered)
@@ -306,13 +307,13 @@ with description("a spec rendered to code"):
 
         with context("with a realization call graph that is rendered to python"):
             with it("should write the call graph as comments above the marker"):
-                expect(_render("python", _CART_REALIZATION, "markdown")).to(
+                expect(_render("python", _CART_REALIZATION, "markdown", fidelity="realization")).to(
                     contain("            # -> cart.items\n            pass  # BDD: SIGNATURE")
                 )
 
         with context("that is rendered to python with the previous python spec"):
             with before.each:
-                self.rendered = _render("python", _CART_REALIZED, "markdown", previous=_CART_PYTHON)
+                self.rendered = _render("python", _CART_REALIZED, "markdown", previous=_CART_PYTHON, fidelity="realization")
 
             with it("should keep the previous file's body for an it the realization still has"):
                 expect(self.rendered).to(contain(f"            {_PYTHON_ASSERT}"))
@@ -327,7 +328,7 @@ with description("a spec rendered to code"):
 
         with context("that is rendered to python over a previous python spec that does not parse"):
             with it("should refuse, so no hand-written test body is replaced"):
-                expect(lambda: _render("python", _CART_REALIZED, "markdown", previous=_UNFINISHED_PYTHON)).to(
+                expect(lambda: _render("python", _CART_REALIZED, "markdown", previous=_UNFINISHED_PYTHON, fidelity="realization")).to(
                     raise_error(UnreadableSpec)
                 )
 

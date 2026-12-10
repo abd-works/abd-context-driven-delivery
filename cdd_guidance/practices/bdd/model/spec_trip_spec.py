@@ -63,28 +63,15 @@ describe("a cart", () => {
 });
 """
 
-# A BDD realization document, as the markdown format writes it: its title, then its describe tree in headings.
+# A behavior hierarchy, as the markdown format writes it at the behavior fidelity: each subject at the margin, each
+# state and `it` indented under the block that holds it.
 _CART_TREE = """\
-# BDD Realization — spec
-
-Fidelity: behavior
-
-## behavior driven development:
-
-### a cart
-
-#### with a book added
-
-```
-it should hold one line for the book
-it should total the book's price
-```
-
-##### that has the same book added again
-
-```
-it should total twice the book's price
-```
+a cart
+  with a book added
+    it should hold one line for the book
+    it should total the book's price
+    that has the same book added again
+      it should total twice the book's price
 """
 
 # A python spec whose state is written above an observation of the same block, an order a realization's headings
