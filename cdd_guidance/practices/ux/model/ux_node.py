@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, List, Optional
 
-from harness.graph.persistent_node import PersistentNode
+from harness.graph.persistent_node import DRAWN_FORMATS, PersistentNode
 from harness.graph.graph import Graph
 
 
@@ -52,9 +52,14 @@ class UxNode(PersistentNode):
 
     def lines_written_in(self, format: str, change: Any) -> bool:
         """Write change in format, as every node writes it, unless format's file holds none of the map's screens and
-        their parts, as the UX context holds only the map's scope and notes: there it has nothing to write."""
+        their parts, as the UX context holds only the map's scope and notes: there it has nothing to write. A field
+        written in a drawing is drawn as a rename is (``_drawn_renamed``), each element of the drawing paired with the id
+        the render now gives it, since a field can be part of that id, as a board keys a region by its area: drawn again
+        without the pairing, the element under its old id would stay beside the new one."""
         if not getattr(self._practice.formats.adapter_class(format), "holds_screens", True):
             return True
+        if format in DRAWN_FORMATS and change.operation == "edit_field":
+            return self._drawn_renamed(format)
         return super().lines_written_in(format, change)
 
     def board_names(self, chain: list[tuple[str, str]]) -> tuple[str, ...]:

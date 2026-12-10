@@ -1,0 +1,96 @@
+"""A node of a UX map edited in its JSON document, drawn on the board beside it: the board drawn again from the graph,
+each element under the id the render now gives it, where the person placed it."""
+
+import inspect
+from pathlib import Path
+
+from expects import be_none, be_true, equal, expect
+from mamba import before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from cdd_guidance.practices.ux.model.nodes import Screen
+from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap
+from cdd_guidance.practices.ux.ux import Ux
+from harness.graph.change_log import NodeChange
+from harness.graph.rule_fixture import RuleFixture
+from harness.whiteboard import Whiteboard
+
+_MAP_FILE = "ux/ux.json"
+_BOARD_FILE = "ux/ux.whiteboard"
+_MAP = JsonUxMap().parse((Path(__file__).resolve().parents[1] / "_examples" / "trip" / "ordering-ux-map.json").read_text(encoding="utf-8")).save()
+_BOARD = WhiteboardUxMap().render(JsonUxMap().parse(_MAP))
+
+
+class _DrawnMap:
+    """The ordering map in a project of its own, with its board beside it, read into the graph by the UX practice."""
+
+    def __init__(self) -> None:
+        self.fixture = RuleFixture(Ux, {_MAP_FILE: _MAP, _BOARD_FILE: _BOARD})
+        self.nodes = self.fixture.practice.reading.in_graph
+
+    def node(self, node_type: str, name: str):
+        return next(node for node in self.nodes.nodes() if node.type == node_type and node.name == name and node.source.file == _MAP_FILE)
+
+    def drawn(self, node, operation: str, arguments: dict, name_before: str = "") -> bool:
+        """Whether the edit, already made in the JSON document, was drawn on the board."""
+        change = NodeChange("ux", node.path, _MAP_FILE, operation, arguments, node_name=name_before or node.name)
+        return node.lines_written_in("whiteboard", change)
+
+    @property
+    def board(self) -> Whiteboard:
+        return Whiteboard.from_text((self.fixture.root / _BOARD_FILE).read_text(encoding="utf-8"))
+
+    def texts(self, role: str) -> list[str]:
+        """The text of each element of role on the board."""
+        return [element.text for element in self.board.elements if element.id.role == role]
+
+
+def _region_box(board: Whiteboard) -> tuple:
+    region = next(element for element in board.elements if element.id.role == "region")
+    return (region.box.x, region.box.y, region.box.w, region.box.h)
+
+
+with description("a node of a UX map edited in its JSON document, drawn on the board beside it"):
+    with context("a region renamed"):
+        with before.all:
+            self.map = _DrawnMap()
+            region = self.map.node("Region", "product list")
+            inspect.unwrap(Screen.rename)(region, "Products Shown")
+            self.written = self.map.drawn(region, "rename", {"name": "Products Shown"}, "product list")
+
+        with it("should be drawn"):
+            expect(self.written).to(be_true)
+
+        with it("should name the region's section anew, with no section left under its old name"):
+            expect(self.map.texts("region")).to(equal(["Products Shown"]))
+
+    with context("a region's area edited, which its element's id carries"):
+        with before.all:
+            self.map = _DrawnMap()
+            region = self.map.node("Region", "product list")
+            region.field_edited("area", "main")
+            self.written = self.map.drawn(region, "edit_field", {"field": "area", "text": "main"})
+
+        with it("should be drawn"):
+            expect(self.written).to(be_true)
+
+        with it("should key the region's section by its new area, with no section left under the old one"):
+            expect([element.id.parts[0] for element in self.map.board.elements if element.id.role == "region"]).to(equal(["main"]))
+
+        with it("should keep the section where it was placed"):
+            expect(_region_box(self.map.board)).to(equal(_region_box(Whiteboard.from_text(_BOARD))))
+
+    with context("a control removed"):
+        with before.all:
+            self.map = _DrawnMap()
+            control = self.map.node("Control", "Browse")
+            change = control._with_places_kept(NodeChange("ux", control.path, _MAP_FILE, "remove", {}, node_name=control.name))
+            control.removed()
+            self.written = control.lines_written_in("whiteboard", change)
+
+        with it("should be drawn"):
+            expect(self.written).to(be_true)
+
+        with it("should take the control's card off the board"):
+            expect(next((text for text in self.map.texts("control") if text.startswith("**Browse**")), None)).to(be_none)
