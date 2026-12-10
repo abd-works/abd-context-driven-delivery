@@ -213,6 +213,9 @@ class ChangeLog:
         self._taken: dict[str, set[int]] = {}
         # The passes held (``passes_held``) while they are; none while they are not.
         self._held: HeldPasses | None = None
+        # The size and modification time of the file as this log last read or wrote it, so a file deleted or replaced
+        # since, as a session's folder taken away between two runs is, is read again; none for a file not there.
+        self._seen: tuple[int, int] | None = None
 
     @property
     def file(self) -> Path | None:
@@ -382,6 +385,7 @@ class ChangeLog:
                 written.write("".join(f"{line}\n" for line in lines))
                 written.flush()
                 os.fsync(written.fileno())
+            self._seen = self._on_disk()
 
     @property
     def _first_held(self) -> int:
@@ -395,12 +399,19 @@ class ChangeLog:
             log.write(f"{line}\n")
             log.flush()
             os.fsync(log.fileno())
+        self._seen = self._on_disk()
 
     def _read(self) -> None:
+        """Read the file once, and again when it was deleted or replaced since this log last read or wrote it: what the
+        log held then is gone with the file, failed writes and all, so no format is held behind on changes the file no
+        longer keeps."""
+        on_disk = self._on_disk()
         if self._changes is not None:
-            return
-        self._changes = []
-        if self._file is None or not long_path(self._file).is_file():
+            if on_disk == self._seen:
+                return
+            self._positions, self._taken, self._last, self._failed = {}, {}, 0, {}
+        self._changes, self._seen = [], on_disk
+        if self._seen is None:
             return
         try:
             with open(long_path(self._file), encoding="utf-8") as log:
@@ -411,6 +422,16 @@ class ChangeLog:
             # Read again from the start next time, so the log is never held as the changes before the line it refused.
             self._changes, self._positions, self._taken, self._last = None, {}, {}, 0
             raise
+
+    def _on_disk(self) -> tuple[int, int] | None:
+        """The size and modification time of the log's file; none when the log keeps no file or its file is not there."""
+        if self._file is None:
+            return None
+        try:
+            found = os.stat(long_path(self._file))
+        except FileNotFoundError:
+            return None
+        return found.st_size, found.st_mtime_ns
 
     def _take(self, line: str, number: int) -> None:
         try:

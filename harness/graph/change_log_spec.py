@@ -129,6 +129,40 @@ with description("the change log a graph keeps its edits in"):
             with it("should keep the other server's change when it is trimmed"):
                 expect([change.arguments["name"] for change in ChangeLog(self.file).after(1)]).to(equal(["Refunds"]))
 
+        with context("whose file is deleted, as a session's folder taken away between two runs is"):
+            with before.each:
+                self.log.failed("drawio", "drawio could not write it", self.file)
+                self.file.unlink()
+
+            with it("should hold no change"):
+                expect(self.log.after(0)).to(equal([]))
+
+            with it("should count no change a format has not written"):
+                expect(self.log.behind(MARKDOWN)).to(equal(0))
+
+            with it("should hold no failed write"):
+                self.log.after(0)
+                expect(self.log.failure_of("drawio")).to(equal(""))
+
+            with it("should give the next edit the first position"):
+                expect(self.log.append(_change("Refunds")).position).to(equal(1))
+
+        with context("whose file is replaced by another log's"):
+            with before.each:
+                self.file.unlink()
+                ChangeLog(self.file).append(_change("Refunds"))
+
+            with it("should hold the changes the new file keeps"):
+                expect([change.arguments["name"] for change in self.log.after(0)]).to(equal(["Refunds"]))
+
+        with context("that another server appended a change to its file since it read it"):
+            with before.each:
+                self.log.after(0)
+                ChangeLog(self.file).append(_change("Refunds"))
+
+            with it("should hold both changes"):
+                expect([change.arguments["name"] for change in self.log.after(0)]).to(equal(["Orders", "Refunds"]))
+
     with context("that holds its passes while three changes are passed, as a batch of edits does"):
         with before.each:
             self.told = []
