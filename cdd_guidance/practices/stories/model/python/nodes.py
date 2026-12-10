@@ -28,14 +28,15 @@ class PythonSyntax(StorySyntax):
     """How a Python story file writes stories: `with story(...)`, `with scenario(...)` and `with given(...)` blocks,
     a story's comment lines opening with `#`."""
 
-    _CALL = re.compile(r'with (?P<kw>given|when|then|and_|but_)\("(?P<text>(?:\\.|[^"\\])*)"\)')
-    scenario_pattern = re.compile(r'with scenario\("(?P<name>(?:\\.|[^"\\])*)"\)\s*:')
+    # A step call, its words in double or single quotes.
+    _CALL = re.compile(r'with (?P<kw>given|when|then|and_|but_)\((?P<q>["\'])(?P<text>(?:\\.|(?!(?P=q))[^\\])*)(?P=q)\)')
+    scenario_pattern = re.compile(r'with scenario\((?P<q>["\'])(?P<name>(?:\\.|(?!(?P=q))[^\\])*)(?P=q)\)\s*:')
     import_pattern = re.compile(r"from\s+\S*examples\S*\s+import\s+(?P<names>.+)")
     description_mark = r"^#\s*"
     story_start = re.compile(r"(?=^# Story:)", re.M)
-    story_mark = re.compile(r'with story\("')
+    story_mark = re.compile(r'with story\(["\']')
     suffix = ".py"
-    story_name_pattern = re.compile(r'with story\("(?P<name>[^"]+)"\)')
+    story_name_pattern = re.compile(r'with story\((?P<q>["\'])(?P<name>(?:(?!(?P=q)).)+)(?P=q)\)')
 
     def backgrounds_in(self, content: str) -> List[Background]:
         match = re.search(r"with background\.(\w+)\s*:", content)

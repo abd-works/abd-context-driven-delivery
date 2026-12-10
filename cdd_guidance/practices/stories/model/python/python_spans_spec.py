@@ -34,6 +34,11 @@ with story("Add Book"):
         with when("the Shopper adds two books"):
             pass
 '''
+# The same story test with its When called in single quotes, and a But in single quotes chained after the And.
+QUOTED_TEXT = STORY_TEST_TEXT.replace('with when("the Shopper adds a book"):', "with when('the Shopper adds a book'):").replace(
+    '        with and_("the Shopper keeps shopping"):\n            pass\n',
+    '        with and_("the Shopper keeps shopping"):\n            pass\n        with but_(\'the Shopper has no card\'):\n            pass\n',
+)
 
 
 def _changed(was: str, now: str) -> list:
@@ -179,3 +184,31 @@ with description("the block a story test writes a node as, rendered through the 
 
         with it("should take out its block and nothing else"):
             expect(self.written()).to(equal(STORY_TEST_TEXT.split('    with scenario("Add two books"):')[0]))
+
+    with context("of a story test whose steps are called in single quotes, with a But chained onto a step"):
+        with before.each:
+            (self.root / STORY_TEST).write_text(QUOTED_TEXT, encoding="utf-8")
+            self.graph = Graph()
+            self.graph.load_files(str(self.root), ["stories"], [STORY_TEST])
+            nodes = [node for node in self.graph.practices.named("stories").reading.in_graph.nodes() if node.type != "File"]
+            self.node = lambda line: next(node for node in nodes if node.source.start_line == line)
+            self.steps = sorted((node.source.start_line, node.name) for node in nodes if node.type in ("Given", "When", "Then"))
+
+        with it("should read each step call, in either quotes, as a step of its own at the line its block opens on"):
+            expect(self.steps[:4]).to(equal([(9, "when the Shopper adds a book"), (11, "and the Shopper keeps shopping"), (13, "but the Shopper has no card"), (15, "then the cart holds the book")]))
+
+        with context("whose single-quoted step says something new"):
+            with before.each:
+                node = self.node(9)
+                Step("the Shopper adds a book").rendered_on(node, node.places["python"], "step_said", {"keyword": "When", "text": "the Shopper adds one book"})
+
+            with it("should write its opening line as the writing writes the step"):
+                expect(_changed(QUOTED_TEXT, self.written())).to(equal([("        with when('the Shopper adds a book'):", '        with when("the Shopper adds one book"):')]))
+
+        with context("whose chained But says something new"):
+            with before.each:
+                node = self.node(13)
+                Step("the Shopper has no card").rendered_on(node, node.places["python"], "step_said", {"keyword": "But", "text": "the Shopper has no saved card"})
+
+            with it("should write only the But's opening line"):
+                expect(_changed(QUOTED_TEXT, self.written())).to(equal([("        with but_('the Shopper has no card'):", '        with but_("the Shopper has no saved card"):')]))
