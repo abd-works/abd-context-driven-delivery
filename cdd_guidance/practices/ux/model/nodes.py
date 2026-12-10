@@ -13,7 +13,10 @@ from typing import Any, Iterable, List, Mapping, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.name import Name
+from harness.graph.location import Location
 from harness.graph.model_node import ModelChildren
+from harness.graph.node_lines import NodeLines
+from harness.markdown.format import Format
 from harness.graph.persistent_node import persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
@@ -399,8 +402,8 @@ class Screen(ServesStories):
         self.state: dict = {}
         self.regions = ModelChildren(self, "regions")
 
-    # The view a pattern makes a screen of exports it as `function {Name}View(`, its name in Pascal case.
-    code_shapes = ("function {name}View(",)
+    # The component a screen's view declares is called by the screen's name in Pascal case, then View.
+    view_component = "{name}View"
     editable_fields = ("slug", "layout", "image", "prototype", "view")
     rendered_edits = ("edit_description", *UxNode.rendered_edits)
 
@@ -494,6 +497,31 @@ class Screen(ServesStories):
     def drawn_path(self) -> str:
         """The screen's path as the knowledge graph holds it, under its map's, which its drawing's ids are made from."""
         return f"{self.parent.read_path}/{self.read_path}" if self.parent is not None else self.read_path
+
+    def lines_written_in(self, format: str, change: Any) -> bool:
+        """Write change in format: a rename in a code format renders each view the screen is made of through format's
+        adapter with its component called by the new name (``_view_renamed``); any other edit as every UX node writes
+        it."""
+        if Format(format).is_code and change.operation == "rename":
+            return self._view_renamed(format, change)
+        return super().lines_written_in(format, change)
+
+    def _view_renamed(self, format: str, change: Any) -> bool:
+        """Render each view of format the screen is made of (``code_files_in``) through format's adapter, before and
+        after its component is called by the screen's new name, and write only the lines that changed over the file
+        (*NodeLines* ``rendered_over``); then every line other code names the screen's view on (``references_renamed``).
+        A screen made of no view has nothing to write, and passes."""
+        old, new = self.code_name_of(change.node_name), self.code_name_of(self.name)
+        adapter = self._practice.formats.adapter_class(format)()
+        texts = self.persisted_on.file_texts
+        for file in self.code_files_in(format):
+            lines = NodeLines(self._graph_node, texts, Location(file.relative_to(self._source_root).as_posix(), 1, max(1, len(texts.of(file)))))
+            view = adapter.parse("\n".join(lines.text))
+            renamed = view.component_renamed(self.view_component.format(name=old), self.view_component.format(name=new))
+            if not lines.rendered_over(adapter.render(view).splitlines(), adapter.render(renamed).splitlines()):
+                return False
+        self.references_renamed(format, old, new)
+        return True
 
     def code_name_of(self, name: str) -> str:
         """The screen's name as its view spells it: in Pascal case, Story Map as StoryMap."""

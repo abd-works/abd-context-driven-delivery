@@ -862,6 +862,14 @@ class FrontEndView:
         """The view's text with each of edits made."""
         return self._view.edited(edits)
 
+    def component_renamed(self, old: str, new: str) -> FrontEndView:
+        """This view with its component called old called new: its declaration and every place its code or a tag
+        names it, such as an export or a tag that mounts it; a string, a comment and the words a screen shows that spell
+        old stay as they are."""
+        named = re.compile(rf"(?<![\w$]){re.escape(old)}(?![\w$])")
+        edits = [Edit(found.start(), found.end(), new) for found in named.finditer(self._view.names)]
+        return FrontEndView(self.edited(edits), self.typed)
+
     @property
     def handlers(self) -> list[str]:
         """What each event of the view is handed, once each: the name of the function, or, for a function written in
