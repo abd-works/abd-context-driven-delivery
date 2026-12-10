@@ -13,5 +13,5 @@
 
 *Given* the chat bar holds the failure "The Story UI did not open" with the context "Pressing the Story UI on the health panel"
   *And* the chat reports it is fixing the failure  
+*When* the chat bar shows its status row  
 *Then* the status row shows the failure icon in yellow
-*When* the chat bar shows its status row
