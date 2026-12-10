@@ -10,7 +10,7 @@ if str(_REPO) not in sys.path:
 from expects import contain, equal, expect
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.stories.rules.rule_examples import assert_stories_example_pair, stories_fixture
+from cdd_guidance.practices.stories.rules.rule_examples import assert_stories_example_pair, stories_example_pair, stories_fixture
 
 _EXAMPLES = _REPO / "cdd_guidance/practices/stories/model/typescript/_examples"
 
@@ -58,8 +58,13 @@ with description("stories TypeScript story-test examples") as self:
             assert_stories_example_pair("kebab-case-paths")
 
     with context("then-observes-an-example"):
+        # Its example reads a domain model beside the story tests, two whole reads that take longer than one example's
+        # time, so they are read once before it.
+        with before.all:
+            self.pair = stories_example_pair("then-observes-an-example")
+
         with it("should flag a Then that names no example where a domain model is written, and accept one that names it"):
-            assert_stories_example_pair("then-observes-an-example")
+            self.pair.check()
 
     with context("vocabulary-traces-to-domain-source"):
         # The executable name check was retired in 49bec82f; the rule is a prompt the agent judges.

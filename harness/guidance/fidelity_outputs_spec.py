@@ -16,8 +16,9 @@ from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 
 
 def is_written(fidelity) -> bool:
-    """Whether the fidelity holds an Overview or Guidance of its own; one with neither is still to be written."""
-    return bool(fidelity.overview or fidelity.guidance)
+    """Whether the fidelity holds Guidance or Rules of its own; one with only an Overview, which describes it, such as
+    Stories' and BDD's hardening, is still to be written."""
+    return bool(fidelity.guidance or fidelity.rules.prose.strip())
 
 
 with description("a fidelity's declared outputs") as self:
@@ -53,8 +54,8 @@ with description("a fidelity's declared outputs") as self:
         with before.each:
             self.practices = [Stories(), Ddd(), Ux(), CleanEngineering(), Bdd()]
 
-        # A fidelity with no Overview and no Guidance of its own, such as Stories' and BDD's hardening, is held empty until
-        # the person writes it, so it declares no outputs yet.
+        # A fidelity with no Guidance and no Rules of its own, such as Stories' and BDD's hardening, which hold only the
+        # Overview that describes them, is held empty until the person writes it, so it declares no outputs yet.
         with it("should leave no written fidelity without declared outputs"):
             missing = [
                 f"{type(practice).__name__}.{name}"
