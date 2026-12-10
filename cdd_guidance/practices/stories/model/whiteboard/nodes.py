@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from harness.graph.drawn_ids import DrawnPaths
 from harness.whiteboard import BoardElement, Box, ElementId, KeepsDocumentOnBoard, Section, Shape, Whiteboard, WhiteboardNode
 
 from cdd_guidance.practices.stories.model.diagram_story_map import (
@@ -51,8 +52,11 @@ class _BoardStoryNode(WhiteboardNode):
         return list(reversed(names))
 
     def element_id(self, role: str, *parts: str) -> ElementId:
-        """This node's element id as role, then parts, then the key its path of names hashes to."""
-        return ElementId.of(role, *self.path_names, length=self.KEY_LENGTH, parts=parts)
+        """This node's element id as role, then parts, then the key its path of names hashes to, said to draw the node
+        at its path (*DrawnPaths*)."""
+        element = ElementId.of(role, *self.path_names, length=self.KEY_LENGTH, parts=parts)
+        DrawnPaths.drawn(str(element), self.read_path, part=role)
+        return element
 
 
 class WhiteboardStory(LaidOutStory, _BoardStoryNode):

@@ -31,6 +31,7 @@ from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks
 from harness.guidance.link_target import LinkTarget
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap, StoryType
 from harness.annotations.name import Name
+from harness.graph.drawn_ids import DrawnPaths
 from harness.drawio import DrawioCell, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
 from harness.guidance.practice_formats import Written
 from harness.whiteboard import Box
@@ -404,7 +405,10 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
             self.code_link = links.code_link(target)
 
         def draw_on(self, page: DrawioPage) -> None:
-            """This vertex as a cell of page; a linked one inside the UserObject that carries its links."""
+            """This vertex as a cell of page; a linked one inside the UserObject that carries its links. A cell drawn
+            for a node is said to draw it, at its path (*DrawnPaths*)."""
+            if self.node is not None:
+                DrawnPaths.drawn(str(self.cell_id), self.node.read_path)
             link = None
             if self.link:
                 link = {"link": self.link, **({"entry": self.entry} if self.entry and self.entry != self.link else {}), **self.code_link}
