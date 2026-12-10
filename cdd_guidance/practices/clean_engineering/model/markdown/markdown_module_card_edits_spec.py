@@ -99,3 +99,11 @@ with description("a module whose card names it otherwise than its folder"):
 
     with it("should be written in its card in the markdown format"):
         expect(self.module.places["markdown"].file).to(equal("shop/.context/module-context.md"))
+
+    with description("whose code is generated again into a folder of the card's name, then read afresh"):
+        with it("should warn no more"):
+            (self.root / "shop").rename(self.root / "store")
+            graph = Graph()
+            graph.load_files(str(self.root), ["clean_engineering"], ["store/.context/module-context.md", "store/cart.py"])
+            module = next(node for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("Module"))
+            expect(FidelitiesDisagree(module).warnings).to(be_empty)
