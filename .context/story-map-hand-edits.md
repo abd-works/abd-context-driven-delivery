@@ -295,6 +295,38 @@ Card e87f2a8c1059. A strategic card needs the strongest model and a tactical car
 *When* the lead examines card [b]'s plan at the hand-out
 *Then* the lead starts Scout with the Agent tool, subagent_type tactical-robot
 
+Card 0429c9013bb6. The queue keeps each robot's kind, strategic or tactical, beside its theme, so the band shows the person which robots run on the strongest model. The lead gives the kind when it starts the robot, with bot.new or bot.set_kind, as the hand-out's start words ask. The band draws a strategic robot with its own detailed icon, in the style of the person's chosen Strategic A and B (a visor, ears or armour, a chest panel or a glowing core), and a tactical robot, or one with no kind, with today's icon; each set has twelve looks, one for each robot's place in turn.
+
+#### Scenario: The hand-out asks for the robot's kind
+
+*Given* Scout holds Compare agent pools with our robots (b), and Scout is not running
+*When* the queue hands out
+*Then* the lead is asked to give Scout its kind with bot.set_kind, strategic or tactical, as the agent it starts
+
+#### Scenario: Draw strategic robots with strategic icons, each its own
+
+*Given* the lead gave Sparky and Gizmo, the queue's first and second robots, the kind strategic with bot.set_kind
+*When* the band draws the robots
+*Then* Sparky is drawn with the first strategic icon and Gizmo with the second, neither with today's icon
+
+#### Scenario: Draw a tactical robot with today's icon
+
+*Given* Scout is the queue's second robot, its kind tactical, and Bolt the third, with no kind
+*When* the band draws the robots
+*Then* Scout is drawn with today's second icon and Bolt with today's third
+
+#### Scenario: A renamed robot keeps its kind
+
+*Given* Sparky's kind is strategic
+*When* the person renames Sparky to Spark
+*Then* the queue keeps Spark's kind as strategic
+
+#### Scenario: A kind that is neither strategic nor tactical is refused
+
+*Given* Sparky is on the queue
+*When* the lead gives Sparky the kind clever
+*Then* the call is refused, and Sparky keeps the kind it had
+
 ## Under (E) Share Queue Among Robots (Gizmo, review)
 
 ### (S) Agent --> Review Robot Card Before Done
