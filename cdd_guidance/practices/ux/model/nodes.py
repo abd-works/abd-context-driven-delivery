@@ -248,6 +248,14 @@ class Control(ServesStories):
     @mcp
     @agent_tool
     @persisted
+    def move_before(self, other: Control) -> Control:
+        """Move this control to just before other, a control of the same region, in its record, and answer it
+        (``moved_before``)."""
+        return self.moved_before(other)
+
+    @mcp
+    @agent_tool
+    @persisted
     def remove(self) -> Control:
         """Take this control, with its interactions, out of its region and off the knowledge graph, and answer it."""
         return self.removed()
@@ -332,6 +340,14 @@ class Region(UxNode):
     @mcp
     @agent_tool
     @persisted
+    def move_before(self, other: Region) -> Region:
+        """Move this region to just before other, a region of the same screen, in its record, and answer it
+        (``moved_before``)."""
+        return self.moved_before(other)
+
+    @mcp
+    @agent_tool
+    @persisted
     def remove(self) -> Region:
         """Take this region, with its controls, out of its screen and off the knowledge graph, and answer it."""
         return self.removed()
@@ -394,6 +410,14 @@ class Screen(ServesStories):
         """Write text as the screen's field, one of slug, layout, image, prototype and view, in its record, and answer
         the screen (``UxNode.field_edited``)."""
         return self.field_edited(field, text)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: Screen) -> Screen:
+        """Move this screen to just before other, a screen of the same map, in its record, and answer it
+        (``moved_before``)."""
+        return self.moved_before(other)
 
     @mcp
     @agent_tool

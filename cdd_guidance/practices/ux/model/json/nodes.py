@@ -132,6 +132,7 @@ class JsonRecordNode:
             "edit_field": lambda: setattr(read, arguments["field"], arguments["text"]),
             "reference_renamed": lambda: read.records_read.reference_renamed(arguments["old"], arguments["new"]),
             "take_out": lambda: self._held_taken_out(read, arguments["path"]),
+            "put_before": lambda: self._held_put_before(read, arguments["path"], arguments["before"]),
         }
         if operation not in edits:
             raise OwnLinesNotWritten(self, operation)
@@ -147,6 +148,19 @@ class JsonRecordNode:
                 children.remove(found)
                 return
         raise OwnLinesNotWritten(self, "take_out")
+
+    def _held_put_before(self, read: Any, path: str, before: str) -> None:
+        """Put the record at path just before the record at before, both held in one list of read, the record holding
+        them, each found by the last part of its path."""
+        moved, other = path.rsplit("/", 1)[-1], before.rsplit("/", 1)[-1]
+        for children in read._child_lists:
+            found = next((child for child in children if child.local_name == moved), None)
+            target = next((child for child in children if child.local_name == other), None)
+            if found is not None and target is not None:
+                children.remove(found)
+                children.insert(list(children).index(target), found)
+                return
+        raise OwnLinesNotWritten(self, "put_before")
 
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
         """Have the knowledge graph take a field written as the fact a read of the record gives it; any other edit as
@@ -192,7 +206,39 @@ class JsonRecordNode:
         if not self._record_of(holder)._span_rendered(self.lines_format, None, "take_out", {"path": node.path}):
             raise OwnLinesNotWritten(self, "remove")
         MovedInGraph(in_graph, node.source.file).removed(node.path)
+        self._placed_again(self._map_holding(holder))
         return self
+
+    def _map_holding(self, node: Node) -> Node:
+        """The map node is under, or node itself when it is the map: every record after the one an edit took lines out
+        of now starts higher, and so do the references it makes."""
+        edges = node.practice.reading.in_graph.edge_index
+        while node.type != "UxMap" and edges.direct_parent(node) is not None:
+            node = edges.direct_parent(node)
+        return node
+
+    def moved_before(self, other: Any) -> Any:
+        """Put its record just before other's in the record holding both, rendered through the adapter with them in
+        that order; the knowledge graph puts it before other (*MovedInGraph*) and places every node of the holder again
+        at the line that names it (``UxReading.placed_again``); answer it. Other under another holder, or in another
+        file, is refused (*OwnLinesNotWritten*)."""
+        node, before = self._graph_node, other._graph_node
+        in_graph = node.practice.reading.in_graph
+        holder = in_graph.edge_index.direct_parent(node)
+        if holder is None or holder.source is None or in_graph.edge_index.direct_parent(before) is not holder or {holder.source.file, before.source.file} != {self.change_file}:
+            raise OwnLinesNotWritten(self, "move_before")
+        if not self._record_of(holder)._span_rendered(self.lines_format, None, "put_before", {"path": node.path, "before": before.path}):
+            raise OwnLinesNotWritten(self, "move_before")
+        MovedInGraph(in_graph, node.source.file).made(node.path, before.path)
+        self._placed_again(holder)
+        return self
+
+    def _placed_again(self, holder: Node) -> None:
+        """Place each node under holder, and each reference it makes, at the line of its file that now names it
+        (``UxReading.placed_again``), once an edit wrote holder's record again."""
+        reading = holder.practice.reading
+        relative = holder.source.file
+        reading.placed_again(relative, "".join(self.persisted_on.file_texts.of(Path(reading.in_graph.source_root) / relative)), holder)
 
     def _record_of(self, node: Node) -> JsonRecordNode:
         """node as a record of this node's format: the graph's own object when the adapter read it, else the kind the

@@ -6,15 +6,16 @@ import inspect
 import json
 from pathlib import Path
 
-from expects import be_none, be_true, equal, expect, raise_error
+from expects import be_below, be_none, be_true, equal, expect, raise_error
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap, RecordSpan
-from cdd_guidance.practices.ux.model.nodes import Control, Screen
+from cdd_guidance.practices.ux.model.nodes import SCREEN_REFERENCE_KINDS, Control, Screen
 from cdd_guidance.practices.ux.model.ux_node import FieldNotEditable
 from cdd_guidance.practices.ux.ux import Ux
 from harness.graph.change_log import NodeChange
+from harness.graph.edge import NAMED_ON_FACT
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.graph.rule_fixture import RuleFixture
 
@@ -48,10 +49,21 @@ class _EditedMap:
         return [line for at, line in enumerate(_LINES) if at >= len(now) or now[at] != line][: len(_LINES) - len(now)]
 
     def as_fresh_read(self) -> bool:
-        """Whether the graph holds each node where a fresh read of the file as it is holds it."""
+        """Whether the graph holds each node, and each reference to a screen, where a fresh read of the file as it is
+        holds it."""
         fresh = RuleFixture(Ux, {_MAP_FILE: "\n".join(self.lines) + "\n"}).practice.reading.in_graph
         held = lambda nodes: sorted((node.type, node.path, node.source.start_line, node.source.end_line) for node in nodes.nodes())
-        return held(self.nodes) == held(fresh)
+        referred = lambda nodes: sorted(
+            (edge.kind, edge.parent.path, edge.child.path, tuple(edge.facts.get(NAMED_ON_FACT, [])))
+            for kind in SCREEN_REFERENCE_KINDS for edge in nodes.edge_index.of(kind)
+        )
+        return (held(self.nodes), referred(self.nodes)) == (held(fresh), referred(fresh))
+
+    def names_in_order(self, node_type: str) -> list[str]:
+        """The name of each node of node_type in the file, in the order the file writes them."""
+        return [node.name for node in sorted(
+            (node for node in self.nodes.nodes() if node.type == node_type), key=lambda node: node.source.start_line,
+        )]
 
 
 def _renamed(node, name: str) -> None:
@@ -143,6 +155,52 @@ with description("a node of a UX map edited in its JSON document"):
 
         with it("should leave the graph as a fresh read of the file holds it"):
             expect(self.map.as_fresh_read()).to(be_true)
+
+    with context("a screen no record refers to removed"):
+        with before.all:
+            self.map = _EditedMap()
+            self.map.node("Screen", "Cart - Saved").removed()
+
+        with it("should take the screen's record out of the map"):
+            expect(self.map.names_in_order("Screen")).to(equal(["Catalog", "Cart"]))
+
+        with it("should leave the graph, and each reference to a screen after it, as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
+    with context("a screen moved before another"):
+        with before.all:
+            self.map = _EditedMap()
+            self.map.node("Screen", "Cart - Saved").moved_before(self.map.node("Screen", "Catalog"))
+
+        with it("should write the screen's record before the other's"):
+            expect(self.map.names_in_order("Screen")).to(equal(["Cart - Saved", "Catalog", "Cart"]))
+
+        with it("should keep every line"):
+            expect(sorted(self.map.lines)).to(equal(sorted(_LINES)))
+
+        with it("should leave the graph as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
+    with context("a control moved before another of its region"):
+        with before.all:
+            self.map = _EditedMap()
+            self.map.node("StoryDemoControl", "Products").moved_before(self.map.node("Control", "Browse"))
+
+        with it("should write the control's record before the other's"):
+            expect(self.map.lines.index('              "name": "Products",')).to(be_below(self.map.lines.index('              "name": "Browse",')))
+
+        with it("should leave the graph, and the interaction's reference to the screen it opens, as a fresh read holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
+    with context("a screen moved before a region"):
+        with before.all:
+            self.map = _EditedMap()
+
+        with it("should be refused, since the two are not held by one record"):
+            expect(lambda: self.map.node("Screen", "Cart").moved_before(self.map.node("Region", "product list"))).to(raise_error(OwnLinesNotWritten))
+
+        with it("should leave the file as it was"):
+            expect(self.map.lines).to(equal(_LINES))
 
     with context("a screen another record refers to removed"):
         with before.all:

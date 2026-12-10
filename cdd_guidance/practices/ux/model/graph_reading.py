@@ -28,7 +28,7 @@ from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
-from cdd_guidance.practices.ux.model.nodes import Interaction, NavComponent, Screen, Transition, screen_reference_written
+from cdd_guidance.practices.ux.model.nodes import SCREEN_REFERENCE_KINDS, Interaction, NavComponent, Screen, Transition, screen_reference_written
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
@@ -146,6 +146,29 @@ class UxReading(PracticeReading):
         except map_files.not_a_map_failures:
             return False
 
+    def placed_again(self, relative: str, text: str, holder: Node) -> None:
+        """Place each node under holder, read from the file at relative, at the line of text, the file as it now reads,
+        that names it, as a read places them (``_UxMapFile.place_of``): in the order the graph holds them, from holder's
+        own line on, once an edit wrote holder's record again with what it holds in another order, and each reference
+        one of them makes at the line that names the screen it refers to (``reference_facts``). The map's context stays
+        on the whole file, as a read places it."""
+        file = _UxMapFile(relative, text, None)
+        file.placed_after(holder.source.start_line - 1)
+        edges = self.in_graph.edge_index
+        pending = list(reversed(edges.direct_children(holder)))
+        placed: list[Node] = []
+        while pending:
+            node = pending.pop()
+            if node.type == "UxContext" or node.source is None or node.source.file != relative:
+                continue
+            place = file.place_of(node.name)
+            node.source.start_line, node.source.end_line = place.line, place.end_line
+            placed.append(node)
+            pending.extend(reversed(edges.direct_children(node)))
+        for node, edge in ((node, edge) for node in placed for kind in SCREEN_REFERENCE_KINDS for edge in edges.from_parent(kind, node)):
+            edge.facts.pop(NAMED_ON_FACT, None)
+            edge.keep_facts(file.reference_facts(node, edge.child) or {})
+
     def read_working_copy(self) -> None:
         """Read each UX map file under the root, or among the edited files, onto the graph, then link every screen and
         control the graph holds to what it serves, and every screen to its domain classes: a node kept from an earlier
@@ -208,6 +231,10 @@ class _UxMapFile:
         self._lines = text.splitlines()
         # The line the node placed last is on: the file writes its nodes in the map's order, so the next is after it.
         self._placed = 0
+
+    def placed_after(self, line: int) -> None:
+        """Look for the next node from line on, as though the node placed before it were there."""
+        self._placed = line
 
     def parsed(self) -> UxMap:
         """The map the file holds, read by its format: detached, as every parsed map is."""
