@@ -165,8 +165,8 @@ with description("the block a TypeScript story test writes a node as, rendered t
             # The story's span starts at its doc comment, line 3: its scenarios begin 5 and 16 lines in.
             Story("Add Book").rendered_on(node, node.places["typescript"], "parts_moved", {"first": 16, "last": 16, "before": 5})
 
-        with it("should write the second scenario's block, every line as it was, above the first's"):
-            expect(self.written()).to(equal("".join([*LINES[:7], *LINES[18:23], *LINES[7:18], *LINES[23:]])))
+        with it("should write the second scenario's block, every line as it was, above the first's, the blank line that parted them still between them"):
+            expect(self.written()).to(equal("".join([*LINES[:7], *LINES[18:23], LINES[17], *LINES[7:17], *LINES[23:]])))
 
         with it("should give each node of the story test the lines a fresh read of it gives"):
             expect(_lines_held(self.graph)).to(equal(_lines_held(_read(self.root))))

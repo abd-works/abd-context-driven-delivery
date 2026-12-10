@@ -79,6 +79,7 @@ node.persist(change)
 | changes to the actor *Buyer* | story *Add Book* | `Actor: Buyer` on its doc comment |
 | renames to *Add a book* | scenario *Add one book* | `scenario('Add a book', ({ when, then }) => {` in place of its call, its callback kept |
 | adds the scenario *Add no book* to | story *Add Book* | `scenario('Add no book', ({ given, when, then }) => {` and its closing after its last scenario, a blank line above |
+| moves before the scenario *Add one book* | scenario *Add two books* | the block of *Add two books* above the block of *Add one book*, every line of each as it was and the blank line between them kept |
 
 #### Scenario Outline: A class's member edit is written into its code by rendering the class through the code format's adapter
 

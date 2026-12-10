@@ -315,6 +315,23 @@ with story("Write Node Edit To Code"):
         with and_("the typescript format has passed the edit in the Change Log"):
             expect(self.project.passed("typescript")).to(equal(self.project.last_change))
 
+    with scenario("A story test in TypeScript writes its node's edit by rendering the block that holds it through the TypeScript adapter | moves before the scenario Add one book | scenario Add two books | the block of Add two books above the block of Add one book, every line of each as it was and the blank line between them kept"):
+        with given("the typescript format is active for the story tests of the Stories practice"):
+            self.project = CodeProject(TS_FILES, "stories", TS_CHOSEN)
+        with and_(TS_GIVEN_HELD):
+            pass
+        with when("the Agent moves before the scenario Add one book the scenario Add two books through its node tool"):
+            # Agent -> scenario.move_before -> PersistentNode.persist(change) -> Scenario.code_edit_written("typescript", change) -> StoryNode.moved_in_code
+            #   -> OpenedStoryMap.code_places_of -> BraceStory.span_edited(parts_moved) -> NodeLines.rendered_over -> ChangeLog.passed("typescript")
+            self.project.call_from_chat("scenario.move_before", file=TS_SCENARIOS, read_path="sell-books/fill-cart/add-book/add-two-books", other={"file": TS_SCENARIOS, "read_path": "sell-books/fill-cart/add-book/add-one-book"})
+        with then("the story test holds the block of Add two books above the block of Add one book, every line of each as it was and the blank line between them kept"):
+            held = TS_STORY_TEST_TEXT.splitlines()
+            expect((self.project.root / TS_STORY_TEST).read_text(encoding="utf-8").splitlines()).to(equal([*held[:7], *held[16:24], "", *held[7:15], *held[24:]]))
+        with and_("every other line of the story test is as it was"):
+            expect(len((self.project.root / TS_STORY_TEST).read_text(encoding="utf-8").splitlines())).to(equal(len(TS_STORY_TEST_TEXT.splitlines())))
+        with and_("the typescript format has passed the edit in the Change Log"):
+            expect(self.project.passed("typescript")).to(equal(self.project.last_change))
+
     with scenario("Each practice writes its node's edit on the node's own lines in its code file | Clean Engineering | class ChangeLog | harness/graph/change_log.py"):
         with given("the code format is active for the Clean Engineering practice"):
             self.project = CodeProject({CLASS_MODEL: CLASS_MODEL_TEXT, CLASS_CODE: CLASS_CODE_TEXT, CLASS_USER: CLASS_USER_TEXT}, "clean_engineering", {"model": "markdown", "code": "python"})

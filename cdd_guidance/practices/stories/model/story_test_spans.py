@@ -126,14 +126,24 @@ class SpanAsRead:
         if self.taken_out:
             return []
         if self.moved is not None:
-            start, end, before = self.moved
-            block, rest = lines[start:end + 1], [*lines[:start], *lines[end + 1:]]
-            at = before if before < start else before - len(block)
-            return [*rest[:at], *block, *rest[at:]]
+            return self._moved_rendered(lines)
         if self.put is None:
             return lines
         at, block = self.put
         return [*lines[:at], *block, *lines[at:]]
+
+
+    def _moved_rendered(self, lines: List[str]) -> List[str]:
+        """lines with the stretch of parts moved before the part they go before. A stretch that ends the block, with no
+        blank line after it, takes the blank lines that parted it from the part above along, put just after it, so
+        parts parted by blank lines, as a story's scenarios are, stay parted."""
+        start, end, before = self.moved
+        gap = start
+        while before < start and gap > before and not lines[gap - 1].strip() and lines[end].strip():
+            gap -= 1
+        block, rest = [*lines[start:end + 1], *lines[gap:start]], [*lines[:gap], *lines[end + 1:]]
+        at = before if before < start else before - len(block)
+        return [*rest[:at], *block, *rest[at:]]
 
 
 def indent_of(line: str) -> str:
