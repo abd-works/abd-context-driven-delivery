@@ -1,7 +1,7 @@
 """The block a story test writes a story, a scenario or a step as, rendered through the Python adapter: a story pointing
 from another actor, a scenario renamed, a step saying something new, and a scenario's examples written over the comment
-lines its block carries them on, only the lines the edit changed written, every other line of the file left as it
-was."""
+lines its block carries them on, a step or a scenario put in among the parts of the block that holds it, and a block
+taken out, only the lines the edit changed written, every other line of the file left as it was."""
 import shutil
 import tempfile
 from pathlib import Path
@@ -10,9 +10,10 @@ from expects import be_true, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.stories.model.story_map import Scenario, Step, Story
+from cdd_guidance.practices.stories.model.story_map import Scenario, Step, StepType, Story
 from harness.graph.graph import Graph
 from harness.graph.persistent_node import OwnLinesNotWritten
+from cdd_guidance.practices.stories.stories import Stories
 
 STORY_TEST = "story_tests/sell-books/fill-cart/add-book/add_book_story.test.py"
 STORY_TEST_TEXT = '''from story_test import and_, scenario, story, then, when
@@ -119,3 +120,62 @@ with description("the block a story test writes a node as, rendered through the 
             except OwnLinesNotWritten:
                 pass
             expect(self.written()).to(equal(STORY_TEST_TEXT))
+
+    with context("of a scenario, rendered with a step put in"):
+        with before.each:
+            node = self.node(15)
+            self.wrote = Scenario("Add two books").rendered_on(node, node.places["python"], "step_put", {"step": Step("the cart holds two books", StepType.THEN)})
+            adapter = Stories().formats.adapter_class("python")
+            written = Scenario.kind_written_by(adapter).named("Add two books").standing_on(node)
+            self.parts = written.parts_placed(written.span_lines(self.graph.file_texts, node.places["python"]), adapter)
+
+        with it("should put the step's block in after its last step, one level further in than its opening line"):
+            expect(self.written()).to(equal(STORY_TEST_TEXT + '        with then("the cart holds two books"):\n            pass\n'))
+
+        with it("should read the step as the last part of its block, on the lines it was put on"):
+            expect([(place.line, place.end_line) for place in self.parts]).to(equal([(16, 17), (18, 19)]))
+
+    with context("of a scenario, rendered with a step chained after the last step of a chain"):
+        with before.each:
+            node = self.node(6)
+            chained = Step("the cart shows the total", StepType.THEN)
+            chained.keyword = "And"
+            Scenario("Add one book").rendered_on(node, node.places["python"], "step_put", {"step": chained, "after": 5})
+
+        with it("should put the step's block in just after the block of the step that begins at after"):
+            expect(self.written().splitlines()[11:14]).to(equal(["            pass", '        with and_("the cart shows the total"):', "            pass"]))
+
+        with it("should leave the step after the chain below it"):
+            expect(self.written().splitlines()[14]).to(equal('        with then("the cart holds the book"):'))
+
+    with context("of a scenario, rendered with a step put after a line no step begins at"):
+        with before.each:
+            node = self.node(6)
+            self.writing = lambda: Scenario("Add one book").rendered_on(node, node.places["python"], "step_put", {"step": Step("the cart is empty", StepType.THEN), "after": 4})
+
+        with it("should refuse the edit, its block having no step there to put it after"):
+            expect(self.writing).to(raise_error(OwnLinesNotWritten))
+
+    with context("of a story, rendered with a scenario put in"):
+        with before.each:
+            node = self.node(5)
+            Story("Add Book").rendered_on(node, node.places["python"], "scenario_put", {"scenario": Scenario("Add a gift card")})
+
+        with it("should put the scenario's block in after its last scenario, one level further in than its opening line"):
+            expect(self.written()).to(equal(STORY_TEST_TEXT + '    with scenario("Add a gift card"):\n        pass\n'))
+
+    with context("of a step, rendered taken out"):
+        with before.each:
+            node = self.node(11)
+            Step("the Shopper keeps shopping").rendered_on(node, node.places["python"], "remove", {})
+
+        with it("should take out its block and nothing else"):
+            expect(self.written()).to(equal(STORY_TEST_TEXT.replace('        with and_("the Shopper keeps shopping"):\n            pass\n', "")))
+
+    with context("of a scenario, rendered taken out"):
+        with before.each:
+            node = self.node(15)
+            Scenario("Add two books").rendered_on(node, node.places["python"], "remove", {})
+
+        with it("should take out its block and nothing else"):
+            expect(self.written()).to(equal(STORY_TEST_TEXT.split('    with scenario("Add two books"):')[0]))

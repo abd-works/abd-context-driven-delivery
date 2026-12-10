@@ -438,6 +438,39 @@ class StoryNode(PersistentNode, ABC):
         except OwnLinesNotWritten:
             return False
 
+    def put_in_code(self, holder: Node, format: str, operation: str, arguments: Dict[str, Any], added: "StoryNode") -> bool:
+        """Write operation's edit, which puts added in among the parts of holder's block in a story test of format, by
+        rendering this node, holder's kind, through the format's adapter (``rendered_on``); and have the knowledge graph
+        hold added written where the block, read again, now has it: the part after the one that begins at arguments'
+        ``after``, counted from the block's first line, else its last part. Whether it was written."""
+        try:
+            if not self.rendered_on(holder, holder.places[format], operation, arguments):
+                return False
+        except OwnLinesNotWritten:
+            return False
+        adapter = holder.practice.formats.adapter_class(format)
+        written = type(self).kind_written_by(adapter).named(self.name).standing_on(holder)
+        lines = written.span_lines(self.persisted_on.file_texts, holder.places[format])
+        parts = written.parts_placed(lines, adapter)
+        if not parts:
+            return False
+        first, after = lines.location_of(0, 0).line, arguments.get("after")
+        starts = [place.line - first for place in parts]
+        placed = parts[starts.index(after) + 1] if after in starts[:-1] else parts[-1]
+        self.story_map.opened.placed_in(added, format, placed)
+        return True
+
+    def parts_placed(self, lines: "StoryTestBlock", adapter: Any) -> List["Location"]:
+        """Where each part of its block, lines, is written in a story test, as adapter reads the block; none for a kind
+        whose format reads no block."""
+        return []
+
+    def taken_out_of_code(self, blocks: List["StoryTestBlock"]) -> bool:
+        """Take out each of blocks, the blocks it and the steps chained onto it were written as, the last first so the
+        lines of those above stay where the graph placed them: each block rendered through its format's adapter with
+        nothing left of it (``rendered_on``). Whether each was taken out."""
+        return all([self.rendered_on(block.node, block.node.places[block.format], "remove", {}) for block in sorted(blocks, key=lambda block: block.line, reverse=True)])
+
     # -- how an edit is written in each other format active for its story map: its drawings and its story tests in code
 
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
@@ -1067,13 +1100,25 @@ class Step(CodeHeld):
         if change.operation in ("rename", "edit_keyword"):
             return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.text})
         if change.operation == "new_continuation":
-            chain = [block for part in (self, *self.ands[:-1]) for block in opened.story_test_blocks(part.read_path, format)]
-            if chain:
-                opened.placed_in(self.ands[-1], format, max(chain, key=lambda block: block.line).step_put_after(self.ands[-1]))
-            return True
-        if change.operation in ("move_before", "remove"):
-            return _blocks_moved_or_taken_out(self._blocks_held(format), change.operation)
+            return self._continuation_written_in_code(format)
+        if change.operation == "remove":
+            return self.taken_out_of_code([block for held in self._blocks_held(format)[:1] for block in held])
+        if change.operation == "move_before":
+            return _blocks_moved(self._blocks_held(format))
         return super().code_edit_written(format, change)
+
+    def _continuation_written_in_code(self, format: str) -> bool:
+        """Put the step last chained onto it in each scenario block of format that writes it, just after the block of
+        the last step of its chain there, the scenario rendered through the format's adapter (``put_in_code``)."""
+        opened = self.story_map.opened
+        chain = [block for part in (self, *self.ands[:-1]) for block in opened.story_test_blocks(part.read_path, format)]
+        scenario = self.parent
+        written = True
+        for holder in opened.nodes_placed_in(scenario.read_path, format):
+            held = [block.line for block in chain if block.node.places[format].file == holder.places[format].file]
+            if held:
+                written = scenario.put_in_code(holder, format, "step_put", {"step": self.ands[-1], "after": max(held) - holder.places[format].line}, self.ands[-1]) and written
+        return written
 
     @property
     def continuation(self) -> bool:
@@ -1368,11 +1413,11 @@ class Scenario(CodeHeld):
         if change.operation == "rename":
             return self.rendered_in_code(opened.path_now(self), format, "rename", {"name": self.name})
         if change.operation == "new_step":
-            for block in opened.story_test_blocks(self.read_path, format):
-                opened.placed_in(self.steps[-1], format, block.step_put_inside(self.steps[-1]))
-            return True
-        if change.operation in ("move_before", "remove"):
-            return _blocks_moved_or_taken_out(self._blocks_held(format), change.operation)
+            return all([self.put_in_code(holder, format, "step_put", {"step": self.steps[-1]}, self.steps[-1]) for holder in opened.nodes_placed_in(self.read_path, format)])
+        if change.operation == "remove":
+            return self.taken_out_of_code([block for held in self._blocks_held(format)[:1] for block in held])
+        if change.operation == "move_before":
+            return _blocks_moved(self._blocks_held(format))
         return super().code_edit_written(format, change)
 
     def steps_in(self, step_type: StepType) -> List[Step]:
@@ -1773,10 +1818,8 @@ class Story(CodeHeld):
         added = next((scenario for scenario in self.scenarios if opened.path_now(scenario) == path), None)
         if added is None:
             return False
-        held = [block for block in opened.scenario_blocks_under(self.read_path, format) if block.path != path]
-        if held:
-            opened.placed_in(added, format, max(held, key=lambda block: block.line).scenario_put_after(added))
-            return True
+        if any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format)):
+            return all([self.put_in_code(holder, format, "scenario_put", {"scenario": added}, added) for holder in opened.nodes_placed_in(self.read_path, format)])
         return not opened.files_under(self, frozenset({Format(format).extension}))
 
 
@@ -2453,15 +2496,11 @@ def scenario_local_name(written: str) -> str:
     return Name(_ROW_PLACEHOLDER.sub("", written)).kebab
 
 
-def _blocks_moved_or_taken_out(held: List[List["StoryTestBlock"]], operation: str) -> bool:
+def _blocks_moved(held: List[List["StoryTestBlock"]]) -> bool:
     """Move each block of held's first list, a node's and those of the steps chained onto it, before the first block of
-    its second, the node it moved before; or take each out, the last first, so the lines of those above stay where the
-    graph placed them. Whether the move had a block to go before, or there was nothing to move."""
+    its second, the node it moved before, every node of the file between them moved with it (*NodeLines*
+    ``move_before``). Whether the move had a block to go before, or there was nothing to move."""
     moved = held[0] if held else []
-    if operation == "remove":
-        for block in sorted(moved, key=lambda block: block.line, reverse=True):
-            block.take_out()
-        return True
     before = held[1] if len(held) > 1 else []
     if not moved:
         return True
