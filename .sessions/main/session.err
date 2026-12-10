@@ -21777,3 +21777,38 @@ Traceback (most recent call last):
            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\jeffa\\AppData\\Local\\Temp\\cdd-graph-answers-xnck3m91\\answer-45.json'
 
+2026-12-10T18:21:29Z ux.render_story_canvas ScopeLinkReachesNothing: The UX map's scope links #increments/decoupled-and-synchronized-uis, which names no epic and no increment of the story map; link the increment or each epic the canvas draws by its path: [Epic](#epic-path) or [Increment](#increments/increment-name).
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\ux.py", line 260, in render_story_canvas
+    return canvas.render().summary()
+           ^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\project_story_canvas.py", line 281, in render
+    story_map = story_graph.drawn_on(StoryMap())
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\story_canvas_graph.py", line 68, in drawn_on
+    epics = [epic for epic in self._top_epics() if self._draws(epic)]
+                                                   ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\story_canvas_graph.py", line 159, in _draws
+    kept = self._scoped_stories
+           ^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\functools.py", line 998, in __get__
+    val = self.func(instance)
+          ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\story_canvas_graph.py", line 140, in _scoped_stories
+    return {story for path in self.scope_links for story in self._stories_linked_at(path)}
+                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\ux\model\claude_design\story_canvas_graph.py", line 150, in _stories_linked_at
+    raise ScopeLinkReachesNothing(
+cdd_guidance.practices.ux.model.claude_design.story_canvas_graph.ScopeLinkReachesNothing: The UX map's scope links #increments/decoupled-and-synchronized-uis, which names no epic and no increment of the story map; link the increment or each epic the canvas draws by its path: [Epic](#epic-path) or [Increment](#increments/increment-name).
