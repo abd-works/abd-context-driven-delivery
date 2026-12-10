@@ -53,5 +53,5 @@ section: body
 *Given* the healing instructions of the ++error type++ `StoryUiNotOpened` have ++send right away++ on  
   *And* lens-chat reported the ++fix stage++ reload for the error "The Story UI did not open", of type `StoryUiNotOpened`  
 *When* the Person opens the Story UI again and it fails with the same error  
-*Then* the error shows green, saying to reload the page to get the fix  
+*Then* the error shows blue, saying to reload the page to get the fix  
   *But* lens-chat is not sent its fix command a second time

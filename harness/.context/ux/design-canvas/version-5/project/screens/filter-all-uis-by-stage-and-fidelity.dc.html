@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Filter All Uis By Stage And Fidelity</title>
+<script src="./support.js"></script>
+<script src="../fixtures/canvas-fixtures.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a.button-primary{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+</style>
+</helmet>
+<div class="guidance-page" data-screen-id="{{screenId}}">
+<div data-canvas-control style="display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #0B0B0B; border-bottom: 1px solid #2A2A2A; font: 600 12px/1 ui-monospace, Consolas, monospace">
+<a href="/Main.dc.html" aria-label="Back to the story map" style="padding: 6px 10px; border: 1px solid #2A2A2A; border-radius: 4px; background: #0B0B0B; color: #E8E8ED; text-decoration: none">← Story map</a>
+<select aria-label="Scenario" value="{{scenario}}" onChange="{{pickScenario}}" style="max-width: 520px; padding: 6px 8px; border: 1px solid #E5531A; border-radius: 4px; background: #0B0B0B; color: #E8E8ED">
+<sc-for list="{{scenarioOptions}}" as="o" hint-placeholder-count="3"><option value="{{o.value}}">{{o.label}}</option></sc-for>
+</select>
+<sc-if value="{{inExplorer}}" hint-placeholder-val="{{ false }}"><a href="/screens/filter-all-uis-by-stage-and-fidelity.dc.html" title="Edit this screen on its own artboard" style="padding: 6px 10px; border: 1px solid #E5531A; border-radius: 4px; background: #E5531A; color: #0B0B0B; text-decoration: none">Edit</a></sc-if>
+</div>
+<div class="canvas-screen" style="box-sizing: border-box; width: 1600px; min-height: 900px; margin: 0 auto; position: relative; container-type: inline-size; container-name: canvas-screen; contain: layout paint" onClickCapture="{{ advance }}">
+<dc-import name="GuidancePage" paneLayout="{{ paneLayout }}" session="{{ session }}" example="{{ example }}" act="{{ position.act }}" hint-size="100%,100%"></dc-import>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"story":{"editor":null},"scenario":{"editor":null},"step":{"editor":null},"stepIndex":{"editor":null},"stepKind":{"editor":null},"storyId":{"editor":null},"scenarioId":{"editor":null},"row":{"editor":null},"example":{"editor":null},"go":{"editor":null},"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+fixtures() {
+return typeof CanvasFixtures !== 'undefined' ? CanvasFixtures : null;
+}
+whenFixtures(then) {
+let tries = 0;
+const wait = () => { if (this.fixtures() || tries++ >= 50) { then(this.fixtures()); return; } setTimeout(wait, 100); };
+wait();
+}
+componentDidMount() {
+this.whenFixtures(() => this.forceUpdate());
+if (this.props.scenarioId) this.followExplorer();
+}
+componentWillUnmount() {
+this.stopEntries();
+}
+componentDidUpdate(previous) {
+if (this.props.scenarioId && (previous.scenarioId !== this.props.scenarioId || previous.row !== this.props.row || previous.step !== this.props.step || previous.stepIndex !== this.props.stepIndex)) {
+this.stopEntries();
+this.setState({ choice: null });
+this.followExplorer();
+}
+}
+followExplorer() {
+this.whenFixtures(() => this.loadFromFixture(this.explorerChoice()));
+}
+storyName() {
+return this.props.story || 'Toggle Stages';
+}
+storyId() {
+return this.props.storyId || 'interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-stages';
+}
+explorerChoice() {
+return this.props.scenarioId ? { id: this.props.scenarioId, row: Number(this.props.row), name: this.props.scenario || '' } : null;
+}
+choice() {
+return (this.state && this.state.choice) || this.explorerChoice();
+}
+scenarioName() {
+const shown = this.choice();
+return (shown && shown.name) || '';
+}
+actionsTaken(fixtures, choice) {
+const taken = Math.max(0, Number(this.props.stepIndex) || 0);
+return fixtures.actions ? Math.min(taken, fixtures.actions(this.storyId(), choice.id, choice.row)) : 0;
+}
+loadFromFixture(chosen) {
+const fixtures = this.fixtures();
+const choice = chosen || this.choice();
+const place = this.storyName() + ' › ' + (choice ? choice.name : this.scenarioName());
+if (!fixtures) { this.notLoaded(place, 'no fixtures bundle loaded'); return; }
+if (!choice) { this.notLoaded(place, 'no scenario picked'); return; }
+fixtures.load(this.storyId(), choice.id, this.actionsTaken(fixtures, choice), choice.row)
+.then((repositories) => Promise.resolve(this.fromFixture(repositories, choice.name, fixtures.examples, this.props.step || '', fixtures.bindings ? fixtures.bindings() : {})))
+.then((state) => this.setState(Object.assign({}, state, state && state.entered, { source: place }), () => this.replayEntries()))
+.catch((problem) => this.notLoaded(place, problem));
+}
+notLoaded(place, problem) {
+const reason = String(problem && problem.message || problem);
+console.error('Canvas fixtures: scenario not loaded:', place, '-', reason);
+this.setState({ source: reason });
+}
+screenId() {
+if (!this.screenKey) this.screenKey = 'screen-' + Math.random().toString(36).slice(2);
+return this.screenKey;
+}
+reducedMotion() {
+try { return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (problem) { return false; }
+}
+replayEntries() {
+this.stopEntries();
+if (this.props.stepKind !== 'when' || this.reducedMotion()) return;
+const replay = { stopped: false, timer: null, fields: [] };
+this.entryReplay = replay;
+replay.timer = setTimeout(() => this.typeEntries(replay), 200);
+}
+entryFields() {
+const frame = typeof document !== 'undefined' ? document.querySelector('[data-screen-id="' + this.screenId() + '"]') : null;
+if (!frame) return [];
+return Array.prototype.slice.call(frame.querySelectorAll('input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="number"], input[type="search"], textarea')).filter((field) => field.value && !field.disabled && !field.readOnly);
+}
+showValue(field, value) {
+const owner = field.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement : window.HTMLInputElement;
+const described = owner && Object.getOwnPropertyDescriptor(owner.prototype, 'value');
+if (described && described.set) described.set.call(field, value); else field.value = value;
+}
+typeEntries(replay) {
+if (replay.stopped) return;
+replay.fields = this.entryFields().map((field) => ({ field: field, value: field.value, shown: '' }));
+replay.fields.forEach((entry) => this.showValue(entry.field, ''));
+let at = 0;
+const next = () => {
+if (replay.stopped) return;
+const entry = replay.fields[at];
+if (!entry) { this.entryReplay = null; return; }
+if (!entry.field.isConnected || entry.field.value !== entry.shown) { this.stopEntries(); return; }
+if (entry.shown.length >= entry.value.length) { at += 1; replay.timer = setTimeout(next, 150); return; }
+entry.shown = entry.value.slice(0, entry.shown.length + 1);
+this.showValue(entry.field, entry.shown);
+replay.timer = setTimeout(next, 50);
+};
+next();
+}
+stopEntries() {
+const replay = this.entryReplay;
+this.entryReplay = null;
+if (!replay) return;
+replay.stopped = true;
+clearTimeout(replay.timer);
+replay.fields.forEach((entry) => { if (entry.field.value === entry.shown && entry.shown !== entry.value) this.showValue(entry.field, entry.value); });
+}
+pasteSeedData() {
+const paste = this.fixtures() && this.fixtures().pasteFor('');
+if (!paste) return;
+const state = { source: 'pasted: ' + paste.title };
+paste.fields.forEach((field) => Object.assign(state, this.paste(field)));
+this.setState(state);
+}
+choices() {
+const fixtures = this.fixtures();
+return (fixtures && fixtures.scenarios(this.storyId())) || [];
+}
+pickScenario(picked) {
+if (!picked) return;
+if (picked === 'dev-seed') { this.pasteSeedData(); return; }
+const choice = this.choices()[Number(picked)];
+if (!choice) return;
+this.setState({ choice: choice });
+this.loadFromFixture(choice);
+if (this.props.go) this.props.go(this.storyId(), choice.id, choice.row, 0);
+}
+follow(event, story) {
+if (!this.props.go) return;
+if (event && event.preventDefault) event.preventDefault();
+this.props.go(story, '', -1, 0);
+}
+barVals() {
+const fixtures = this.fixtures();
+const choices = this.choices();
+const shown = this.choice();
+const at = shown ? choices.findIndex((one) => one.id === shown.id && one.row === shown.row) : -1;
+const paste = fixtures && fixtures.pasteFor('');
+const options = choices.map((one, k) => ({ value: String(k), label: one.name }));
+return {
+screenId: this.screenId(),
+inExplorer: Boolean(this.props.scenarioId),
+scenario: at >= 0 ? String(at) : '',
+scenarioOptions: [{ value: '', label: 'Load a scenario…' }].concat(options, paste ? [{ value: 'dev-seed', label: 'Dev seed: ' + paste.title }] : []),
+pickScenario: (event) => this.pickScenario(event.target.value),
+source: (this.state && this.state.source) || 'no fixture loaded'
+};
+}
+positions() {
+return {"interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/the-node-filter-starts-collapsed-behind-one-filters-toggle": [{"act": "st-8e5694c4-1"}, {"act": "st-8e5694c4-2"}, {"act": "st-8e5694c4-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/pressing-filters-opens-the-node-filter-and-the-browser-remembers-it": [{"act": "st-f2366f3e-1"}, {"act": "st-f2366f3e-2"}, {"act": "st-f2366f3e-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/choosing-a-node-type-keeps-only-those-nodes": [{"act": "st-fb7267c2-1"}, {"act": "st-fb7267c2-2"}, {"act": "st-fb7267c2-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/choosing-a-connector-keeps-the-nodes-on-that-edge": [{"act": "st-c37dfb25-1"}, {"act": "st-c37dfb25-2"}, {"act": "st-c37dfb25-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/a-node-filter-narrows-only-the-files-listed": [{"act": "st-1ea5d75f-1"}, {"act": "st-1ea5d75f-2"}, {"act": "st-1ea5d75f-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/changing-the-file-list-keeps-the-node-filter": [{"act": "st-dfdde5d4-1"}, {"act": "st-dfdde5d4-2"}, {"act": "st-dfdde5d4-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/none-clears-a-filter-list": [{"act": "st-7efab424-1"}, {"act": "st-7efab424-2"}, {"act": "st-7efab424-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/offer-the-canvas-format-while-ux-is-on": [{"act": "st-96b15564-1"}, {"act": "st-96b15564-2"}, {"act": "st-96b15564-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-a-design-canvas-in-its-design-canvas-folder": [{"act": "st-e0205a24-1"}, {"act": "st-e0205a24-2"}, {"act": "st-e0205a24-3"}, {"act": "st-e0205a24-4"}, {"act": "st-e0205a24-5"}, {"act": "st-e0205a24-6"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/list-the-canvas-a-session-folder-or-the-root-holds": [{"act": "st-ea811ee9-1"}, {"act": "st-ea811ee9-2"}, {"act": "st-ea811ee9-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/a-format-press-made-while-the-list-is-read-again-is-still-made": [{"act": "st-549256b4-1"}, {"act": "st-549256b4-2"}, {"act": "st-549256b4-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-each-practice-as-a-toggle-in-its-colour": [{"act": "st-10194abd-1"}, {"act": "st-10194abd-2"}, {"act": "st-10194abd-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/list-only-the-files-of-the-practices-turned-on": [{"act": "st-bf2187f0-1"}, {"act": "st-bf2187f0-2"}, {"act": "st-bf2187f0-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/turn-a-practice-on-to-show-its-files": [{"act": "st-5addabbe-1"}, {"act": "st-5addabbe-2"}, {"act": "st-5addabbe-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/turn-a-practice-off-to-hide-its-files": [{"act": "st-3bca6b94-1"}, {"act": "st-3bca6b94-2"}, {"act": "st-3bca6b94-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/turn-a-practice-off-before-any-stage-is-selected": [{"act": "st-9fc5d209-1"}, {"act": "st-9fc5d209-2"}, {"act": "st-9fc5d209-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-a-practice-turned-on-in-the-files-app-on-the-chat-bar": [{"act": "st-37d466be-1"}, {"act": "st-37d466be-2"}, {"act": "st-37d466be-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-a-practice-turned-off-on-the-chat-bar-in-the-files-app": [{"act": "st-81a5be04-1"}, {"act": "st-81a5be04-2"}, {"act": "st-81a5be04-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/a-practice-turned-off-leaves-the-graph-view": [{"act": "st-50a11ffe-1"}, {"act": "st-50a11ffe-2"}, {"act": "st-50a11ffe-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/every-practice-turned-off-leaves-the-graph-view-with-no-tree": [{"act": "st-0d201ddb-1"}, {"act": "st-0d201ddb-2"}, {"act": "st-0d201ddb-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/the-changed-button-keeps-only-the-nodes-of-changed-files": [{"act": "st-ffee97cb-1"}, {"act": "st-ffee97cb-2"}, {"act": "st-ffee97cb-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/toggle-fidelities/every-open-pane-shows-only-the-stages-and-fidelities-chosen": [{"act": "gp-581327a2-2"}, {"act": "gp-581327a2-3"}]};
+}
+storyPosition() {
+return {"act": "sub-filter-all-uis-by-stage-and-fidelity"};
+}
+fromFixture(repositories, scenario, examples, step, bindings) {
+return { bound: Object.assign({}, bindings || {}), repositories: repositories || {} };
+}
+paste(field) {
+return {};
+}
+positionsFor(choice) {
+if (!choice) return null;
+const positions = this.positions();
+return positions[choice.id + '/' + choice.row] || positions[choice.id] || null;
+}
+shownPosition() {
+const groups = this.positionsFor(this.choice());
+if (!groups || !groups.length) return this.storyPosition();
+return groups[Math.min(Math.max(0, Number(this.props.stepIndex) || 0), groups.length - 1)];
+}
+advance(event) {
+const pressed = event && event.target && event.target.closest && event.target.closest('button, a');
+const groups = this.positionsFor(this.choice()) || [];
+if (!pressed || !this.props.go || (Number(this.props.stepIndex) || 0) >= groups.length - 1) return;
+const shown = this.choice();
+if (!shown) return;
+setTimeout(() => this.props.go(this.storyId(), shown.id, shown.row, (Number(this.props.stepIndex) || 0) + 1), 0);
+}
+renderVals() {
+const st = this.state || {};
+return Object.assign(this.barVals(), {
+...(st.bound || {}),
+bound: st.bound || {},
+repositories: st.repositories || {},
+example: this.props.example || {},
+go: this.props.go || null,
+position: this.shownPosition(),
+advance: (event) => this.advance(event)
+});
+}
+}
+</script>
+</body>
+</html>
