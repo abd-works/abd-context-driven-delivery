@@ -389,7 +389,9 @@ class PersistentNode(ModelNode):
             others = {name: drawn for name, drawn in self.other_drawings_before().items() if drawn}
         if change.operation != "remove":
             return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code={}, cards={}, other_drawings=others)) if drawings or others else change
-        drawings = {format: before.of_its_node() for format, before in drawings.items()}
+        # A node drawn with cells of its own keeps only those, which its removal takes off; one drawn only inside another
+        # node's cell keeps the whole render, which its removal draws again (*DrawnBefore* ``draws_its_node``).
+        drawings = {format: before.of_its_node() if before.draws_its_node else before for format, before in drawings.items()}
         code = {format: self.code_files_in(format) for format in Format.CODE}
         # Each other file that writes the node's own lines, such as the card a model document gives a class code
         # declares, by its format.
@@ -708,10 +710,23 @@ class PersistentNode(ModelNode):
     def _removal_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change, a removal, in format, from where the change keeps that format declared or drew the node, since
         the node has left the graph by then: code takes its declaration out (``removed_from_code``), a drawing its
-        cells (*RemovalWritten*)."""
+        cells (*RemovalWritten*), or, when it drew no cell of the node's own, draws the cells that drew it again from the
+        graph (*DrawnAgain* ``removed``)."""
         if Format(format).is_code:
             return type(self).removed_from_code(self.persisted_on, change, format)
+        kept = change.written_at.drawings.get(format)
+        if kept is not None and not DrawnBefore.from_said(kept).draws_its_node:
+            return self._removal_drawn_again(format, DrawnBefore.from_said(kept))
         return RemovalWritten(self.persisted_on.file_texts, self._source_root, change).written_in(format)
+
+    def _removal_drawn_again(self, format: str, before: DrawnBefore) -> bool:
+        """Draw a removal of this node, which the drawing in format drew only inside another node's cell (before), by
+        drawing the drawing again from the graph (*DrawnAgain* ``removed``); a file with no drawing beside it passes."""
+        drawn = self._drawn_in(format)
+        if drawn is None:
+            return True
+        drawing, file = drawn
+        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).removed(self._practice.formats, self.persisted_on, [file], before)
 
     def _drawn_before(self, format: str, root: Path) -> DrawnBefore | None:
         """What the drawing in format beside a file this node is written in draws before an edit the graph has yet to

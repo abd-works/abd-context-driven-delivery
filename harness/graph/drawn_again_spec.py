@@ -82,6 +82,24 @@ with description("a drawing drawn again from the model the graph holds") as self
         with it("should render nothing after the removal"):
             expect(self.renders_after).to(equal(0))
 
+    with context("that removes the node at m/order/total, which the drawing draws inside Order's cell, with no cell of its own"):
+        with before.each:
+            self.graph.model = DrawnModel(("m/order", "Order · total"), ("m/line", "Line"))
+            self.again.drawn_from_graph(self.formats, self.graph, [self.file])
+            self.kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order/total")
+            self.graph.model = DrawnModel(("m/order", "Order"), ("m/line", "Line"))
+            self.again.removed(self.formats, self.graph, [self.file], self.kept)
+            self.text = self.drawing.read_text(encoding="utf-8")
+
+        with it("should say the drawing draws no cell of the node's own"):
+            expect(self.kept.draws_its_node).to(equal(False))
+
+        with it("should draw the cell that drew it again from the graph"):
+            expect(self.text).to(contain('id="n--order" value="Order"'))
+
+        with it("should keep every other cell, the person's note included"):
+            expect(('id="n--line"' in self.text, 'id="note"' in self.text)).to(equal((True, True)))
+
     with context("with no model of the file on the graph"):
         with it("should draw nothing, and say so"):
             expect(DrawnAgain(self.texts, self.drawing, _DRAWIO).drawn_from_graph(self.formats, GraphOfModel(None), [self.file])).to(equal(False))

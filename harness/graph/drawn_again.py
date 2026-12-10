@@ -51,6 +51,12 @@ class DrawnBefore:
         """The ids the render before the edit gave, in the order it wrote them."""
         return self.drawn.ids
 
+    @property
+    def draws_its_node(self) -> bool:
+        """Whether the render before the edit drew a cell for the edited node or a node under it, rather than drawing it
+        only inside another node's cell, as a UX drawing draws a control in its region's strip of actions."""
+        return bool(self.drawn.under(self.path).ids)
+
     def said(self) -> dict[str, Any]:
         """This as a change keeps it."""
         return {"drawing": self.drawing, "file": self.file, "path": self.path, **self.drawn.said()}
@@ -132,6 +138,14 @@ class DrawnAgain:
         ids = DrawnIds(self._format)
         self._kept_onto(ids.rekeyed(self._held, ids.paired(before.drawn.renamed(before.path, now), after)), rendered)
         return True
+
+    def removed(self, formats: Any, graph: Any, files: list[Path], before: DrawnBefore) -> bool:
+        """Draw a removal of a node the drawing drew no cell of its own for (before, *DrawnBefore* ``draws_its_node``),
+        such as a control drawn in its region's strip of actions, over the drawing from the model graph now holds of
+        files: the cells that drew it drawn again without it, each cell given the id the render before gave the cell
+        drawn for the same nodes (``renamed``, the node's path unchanged); whether the graph held a model of files to
+        draw. A node with cells of its own is taken off with no render (``taken_out``)."""
+        return self.renamed(formats, graph, files, before, before.path)
 
     def taken_out(self, removed: DrawnBefore) -> None:
         """Take a removal off the drawing: each cell the render before it drew for the removed node or a node under it

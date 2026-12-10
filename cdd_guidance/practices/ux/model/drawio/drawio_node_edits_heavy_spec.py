@@ -54,8 +54,9 @@ with description("a node of a UX map edited in its JSON document, drawn in the d
         with before.all:
             self.map = _DrawnMap()
             region = self.map.node("Region", "product list")
+            change = region._with_places_kept(_change(region, "rename", {"name": "Products Shown"}))
             inspect.unwrap(Screen.rename)(region, "Products Shown")
-            self.written = self.map.drawn(region, _change(region, "rename", {"name": "Products Shown"}, "product list"))
+            self.written = self.map.drawn(region, change)
 
         with it("should be drawn"):
             expect(self.written).to(be_true)
@@ -68,8 +69,9 @@ with description("a node of a UX map edited in its JSON document, drawn in the d
         with before.all:
             self.map = _DrawnMap()
             control = self.map.node("Control", "Browse")
+            change = control._with_places_kept(_change(control, "edit_field", {"field": "control_type", "text": "link"}))
             control.field_edited("control_type", "link")
-            self.written = self.map.drawn(control, _change(control, "edit_field", {"field": "control_type", "text": "link"}))
+            self.written = self.map.drawn(control, change)
 
         with it("should be drawn"):
             expect(self.written).to(be_true)
@@ -108,8 +110,9 @@ with description("a node of a UX map edited in its JSON document, drawn in the d
         with before.all:
             self.map = _DrawnMap()
             screen = self.map.node("Screen", "Cart")
+            change = screen._with_places_kept(_change(screen, "rename", {"name": "Basket"}))
             inspect.unwrap(Screen.rename)(screen, "Basket")
-            self.written = self.map.drawn(screen, _change(screen, "rename", {"name": "Basket"}, "Cart"))
+            self.written = self.map.drawn(screen, change)
 
         with it("should be drawn"):
             expect(self.written).to(be_true)
