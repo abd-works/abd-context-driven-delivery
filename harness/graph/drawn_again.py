@@ -13,12 +13,12 @@ A rename or a removal changes the ids the practice's adapter gives the cells of 
 paths of the nodes it draws (``ids``), since only those tell the node's cells from cells a person drew. A rename pairs
 each with the id a render after it gives the cell drawn for the same nodes, the renamed node's path written as it is
 now, and gives the drawing's cells their new ids before it is drawn again, so each stays where the person placed it
-(``renamed``). A removal takes off the cells whose ids a render after it no longer gives, every other line as it was
-(``taken_out``)."""
+(``renamed``). A removal keeps only the ids of the cells drawn for the removed node and the nodes under it, and takes
+those off the drawing, every other line as it was, with no render after it (``taken_out``)."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -59,6 +59,11 @@ class DrawnBefore:
     def from_said(cls, said: dict[str, Any]) -> DrawnBefore:
         """What a change keeps (``said``)."""
         return cls(str(said["drawing"]), str(said["file"]), DrawnKeys.from_said(said), str(said.get("path", "")))
+
+    def of_its_node(self) -> DrawnBefore:
+        """This with only the ids of the cells drawn for the edited node or a node under it (*DrawnKeys* ``under``): what
+        a removal of it takes off the drawing, kept with the removal alone, since every other cell stays."""
+        return replace(self, drawn=self.drawn.under(self.path))
 
     def again(self, texts: FileTexts, root: Path, format: Format) -> DrawnAgain:
         """The drawing, drawn again over the text texts keeps of it, root the project's folder."""
@@ -128,13 +133,11 @@ class DrawnAgain:
         self._kept_onto(ids.rekeyed(self._held, ids.paired(before.drawn.renamed(before.path, now), after)), rendered)
         return True
 
-    def taken_out(self, formats: Any, graph: Any, files: list[Path], was: list[str]) -> None:
-        """Take a removal off the drawing: each cell keyed by an id the render before the removal gave (was) that a
-        render of the model graph now holds of files no longer gives, each cell drawn inside one and each arrow that
-        joins one, every other line as it was."""
-        drawn = formats.drawn_for(self._format, graph, files)
-        now = set(self._drawn_keys(formats, drawn)[0].ids) if drawn is not None else set()
-        self._written(DrawnIds(self._format).taken_out(self._held, [cell for cell in was if cell not in now]))
+    def taken_out(self, removed: DrawnBefore) -> None:
+        """Take a removal off the drawing: each cell the render before it drew for the removed node or a node under it
+        (removed, *DrawnBefore* ``of_its_node``), each cell drawn inside one and each arrow that joins one, every other
+        line as it was. Nothing is rendered after the removal, since the cells it takes off are known by their paths."""
+        self._written(DrawnIds(self._format).taken_out(self._held, removed.of_its_node().ids))
 
     def _drawn_keys(self, formats: Any, drawn: object) -> tuple[DrawnKeys, Any]:
         """drawn rendered alone onto no drawing, and the ids it gives its cells, each keyed by the paths of the nodes

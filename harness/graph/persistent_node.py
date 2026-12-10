@@ -370,6 +370,7 @@ class PersistentNode(ModelNode):
         drawings = {format: before for format in DRAWN_FORMATS if (before := self._drawn_before(format, root)) is not None}
         if change.operation != "remove":
             return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code={}, cards={})) if drawings else change
+        drawings = {format: before.of_its_node() for format, before in drawings.items()}
         code = {format: self.code_files_in(format) for format in Format.CODE}
         # Each other file that writes the node's own lines, such as the card a model document gives a class code
         # declares, by its format.
@@ -629,7 +630,7 @@ class PersistentNode(ModelNode):
         if Format(format).is_code:
             return cls.removed_from_code(graph, change, format)
         practice = graph.practices.named(change.practice)
-        return RemovalWritten(graph.file_texts, Path(practice.reading.in_graph.source_root), change, practice.formats, graph).written_in(format)
+        return RemovalWritten(graph.file_texts, Path(practice.reading.in_graph.source_root), change).written_in(format)
 
     @classmethod
     def removed_from_code(cls, graph: Any, change: NodeChange, format: str) -> bool:
@@ -678,7 +679,7 @@ class PersistentNode(ModelNode):
         cells (*RemovalWritten*)."""
         if Format(format).is_code:
             return type(self).removed_from_code(self.persisted_on, change, format)
-        return RemovalWritten(self.persisted_on.file_texts, self._source_root, change, self._practice.formats, self.persisted_on).written_in(format)
+        return RemovalWritten(self.persisted_on.file_texts, self._source_root, change).written_in(format)
 
     def _drawn_before(self, format: str, root: Path) -> DrawnBefore | None:
         """What the drawing in format beside a file this node is written in draws before an edit the graph has yet to

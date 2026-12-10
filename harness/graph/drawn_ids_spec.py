@@ -95,6 +95,12 @@ with description("the ids a render gives a drawing's cells"):
                 expect('<diagram id="m--order" name="Order">' in rekeyed).to(equal(True))
 
         with context("of a node removed"):
+            with it("should keep only the cells drawn for the node or a node under it, the arrow that joins it to another included"):
+                expect(_keyed(_DRAWING, _SAID).under("m/order").ids).to(equal(("m--order", "m--order/total", "m--order-to-m--line")))
+
+            with it("should keep no cell drawn for no node, which a person may have drawn"):
+                expect("note" in _keyed(_DRAWING, _SAID).under("m").ids).to(equal(False))
+
             with it("should take off its cells, each cell inside one and each arrow that joins one, every other line as it was"):
                 left = DrawnIds(Format("drawio")).taken_out(_DRAWING, {"m--order", "m--order/total", "m--order-to-m--line"})
                 expect(left).to(equal("".join(line for line in _DRAWING.splitlines(keepends=True) if "m--order" not in line and "mxGeometry" not in line and "</UserObject>" not in line)))

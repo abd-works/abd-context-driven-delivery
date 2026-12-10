@@ -64,8 +64,15 @@ class DrawnKeys:
         """These keys with each path that is was, or under it, written under now: the keys a render after a rename of
         the node at was to now gives the same cells."""
         def moved(path: str) -> str:
-            return now + path[len(was):] if path == was or path.startswith(was + "/") else path
+            return now + path[len(was):] if _at_or_under(path, was) else path
         return DrawnKeys(self.ids, {cell: tuple(moved(part) for part in key[:-1]) + key[-1:] for cell, key in self.keys.items()})
+
+    def under(self, node: str) -> DrawnKeys:
+        """These keys of only the cells drawn for the node at node or a node under it, alone or with other nodes, such as
+        an arrow that joins it to another: the cells a removal of that node takes off. A cell drawn for no node is
+        never one of them, since it may be a cell a person drew."""
+        drawn = {cell: key for cell, key in self.keys.items() if any(_at_or_under(path, node) for path in key[:-1])}
+        return DrawnKeys(tuple(cell for cell in self.ids if cell in drawn), drawn)
 
     def said(self) -> dict[str, object]:
         """These keys as a change keeps them."""
@@ -76,6 +83,11 @@ class DrawnKeys:
         """What a change keeps (``said``)."""
         keys = said.get("keys", {})
         return cls(tuple(said.get("ids", ())), {cell: tuple(key) for cell, key in keys.items()} if isinstance(keys, dict) else {})
+
+
+def _at_or_under(path: str, node: str) -> bool:
+    """Whether path is node's path or the path of a node under it."""
+    return path == node or path.startswith(node + "/")
 
 
 _GATHERED: ContextVar[dict[str, CellKey] | None] = ContextVar("drawn_paths", default=None)
