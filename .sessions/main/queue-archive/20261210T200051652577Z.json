@@ -1,0 +1,98 @@
+{
+  "chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+  "taken_off": "2026-12-10T20:00:51.652577+00:00",
+  "prompts": [
+    {
+      "id": "5111edcbd9e6",
+      "text": "Make the Clean Engineering and change-log rows of the node-edit story tests pass",
+      "steps": [
+        {
+          "text": "Read the failures: markdown 12 of 160, code, drawio and whiteboard 1 each",
+          "state": "done"
+        },
+        {
+          "text": "First member on a bare card: RenderedOver puts lines in after unwritten trailing blanks; CE card writes ---- with no operations only when the card did (c097b12fa)",
+          "state": "done"
+        },
+        {
+          "text": "Rename by code reaches the card (renamed_on_own_lines at lines.place), and a removal drops a File node left holding nothing (8d9587b89); code, drawio, whiteboard pass whole",
+          "state": "done"
+        },
+        {
+          "text": "Two markdown scenarios are stale by design (code now writes a class removal, fa7d7ee8a; UX markdown is the UX context, holding no screens): their steps need the lead's decision",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "b38e97268a9d",
+      "text": "Make harness/installation/language_adapter_spec 'leave files another install wrote' fast (113 ms, over the 100 ms unit budget)",
+      "steps": [
+        {
+          "text": "Find the boundary: a second whole install of the kanban toolsets onto disk, made only to have a folder holding board.ts",
+          "state": "done"
+        },
+        {
+          "text": "Write the Ticket toolset alone over the whole install the context already made; under 30 ms in 3 runs, 104 examples pass (554627dda)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "31008763e91c",
+      "text": "Make the DDD rows of the node-edit story tests pass, and its two slow code rows fast",
+      "steps": [
+        {
+          "text": "Run the four story tests and find the cause of each DDD row: found all three are stale Then assertions, not code faults. Markdown: since ef6ea7253 a card's calls are linked (invokes), so `-> OrderLine.price` is renamed to `-> Line.price` too, as designed; the row's expectation left it out. Drawio/whiteboard: the map's cells label a context `<b>Sales | custom</b>` (html) and an aggregate by its whole path `Ordering | custom/Purchase`; the same render at b77daf0ee, where the Then was written, so `value=\"Sales` / text starting `Purchase` never matched, while the row's 'every other line' (a full render) passes. Not caused by b2eebbadd.",
+          "state": "done"
+        },
+        {
+          "text": "Fix the markdown row: the expectation names Line in the call line too (story test row only; behaviour has unit examples in nodes_spec from ef6ea7253) - done in 1f3c1051f",
+          "state": "done"
+        },
+        {
+          "text": "Fix the drawio and whiteboard rows: the Then reads the renamed node's cell label as the drawing writes it (label_of by cell id; whiteboard whole-path label) - done in 1f3c1051f",
+          "state": "done"
+        },
+        {
+          "text": "Make 'A building block code declares refuses an edit its files cannot hold' fast: the slow part was the node tool call deferred into the Then (a lambda run in the timed example, about 1 s, the first whole-graph read). The When now runs the call and keeps the refusal; the Then reads it (also fits when-holds-the-operation). No timed example over budget now - done in 1f3c1051f",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched story tests, commit --only my paths, report: all DDD rows pass in markdown, drawio, whiteboard, code; committed and pushed 1f3c1051f",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash"
+    },
+    {
+      "id": "913149c927a0",
+      "text": "Generate a BDD behavior tree written in the indented notation to Python again",
+      "steps": [
+        {
+          "text": "Find where Bdd(fidelity=behavior) picks its markdown reader: found Bdd.format_adapters['markdown'] = BddModel (realization heading notation, any fidelity); PracticeFormats.render reads source and target through self.adapter(format), no fidelity. The indented reader (_SketchReader) was deleted in 0294b9e73, so SketchBddModel no longer holds it: a behavior hierarchy adapter is needed again",
+          "state": "done"
+        },
+        {
+          "text": "Red: bdd_formats_spec 'BDD's markdown at the behavior fidelity' (4 red for the right reason: only imports rendered), realization context passing; behavior_hierarchy_spec for the adapter's read and render",
+          "state": "done"
+        },
+        {
+          "text": "Fix: BehaviorHierarchyModel (model/behavior_hierarchy.py) reads and writes the indented notation; BddFormats.render at the behavior fidelity renders markdown through a copy of its formats with markdown = BehaviorHierarchyModel; realization keeps BddModel. bdd-model.md updated",
+          "state": "done"
+        },
+        {
+          "text": "Run bdd specs + practice_guidance_behavior_spec, commit --only BDD paths: all pass (behavior_hierarchy, bdd_formats, bdd, bdd_model, practice_guidance_behavior 29/29, format_trip, format_adapter); commit 11c156597",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Byte"
+    }
+  ]
+}

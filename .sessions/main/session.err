@@ -23098,3 +23098,176 @@ Traceback (most recent call last):
     raise error
   File "<frozen os>", line 366, in walk
 FileNotFoundError: [WinError 3] The system cannot find the path specified: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\.context\\checked-graphs\\stories-scenarios-20261210T190809'
+2026-12-10T19:33:23Z graph.refresh PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\connect-sessions-across-channels-and-apps\\check-work-in-generate'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 2119, in refresh
+    return self.reads.refresh(paths, _builds_apart(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 526, in refresh
+    return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 684, in _refresh
+    graph.manifest = manifest if manifest is not None else self._read_again(graph.scope.named or [])
+                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 721, in _read_again
+    return None if manifest is None else manifest.read_with_added(files)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 384, in read_with_added
+    return GraphManifest(self.project, self.graph_key, self.file_key.read_with_added(files), self.git_key, self._hashed_since_open)
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 196, in read_with_added
+    return self._hashed_now(files)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 203, in _hashed_now
+    state = self._state_now(Path(path), None, every=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 216, in _state_now
+    return FileState.from_file(path, stat)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 64, in from_file
+    return cls(stat.st_size, stat.st_mtime_ns, content_hash(path))
+                                               ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 48, in content_hash
+    with long_path(path).open("rb") as file:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\connect-sessions-across-channels-and-apps\\check-work-in-generate'
+2026-12-10T20:13:57Z item.set_steps PromptNotQueued: no prompt 'bceb7ea8bdab' is on the queue of chat 95015c6b-888e-4799-97a9-8ae0278642ef, which holds ac9e4bde0844, 0614b625bf07, 05b3d0abff51; bceb7ea8bdab was taken off the queue at 2026-12-10T20:11:41.191080+00:00
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 902, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 532, in load
+    return Queue.load(chat, call=call).item(item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1375, in item
+    return self._found(self.prompts, item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1877, in _found
+    raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
+tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt 'bceb7ea8bdab' is on the queue of chat 95015c6b-888e-4799-97a9-8ae0278642ef, which holds ac9e4bde0844, 0614b625bf07, 05b3d0abff51; bceb7ea8bdab was taken off the queue at 2026-12-10T20:11:41.191080+00:00
+2026-12-10T20:13:59Z item.set_steps PromptNotQueued: no prompt '6bfa1d14f805' is on the queue of chat 95015c6b-888e-4799-97a9-8ae0278642ef, which holds ac9e4bde0844, 0614b625bf07, 05b3d0abff51; 6bfa1d14f805 was taken off the queue at 2026-12-10T20:11:41.191080+00:00
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 902, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 532, in load
+    return Queue.load(chat, call=call).item(item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1375, in item
+    return self._found(self.prompts, item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1877, in _found
+    raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
+tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt '6bfa1d14f805' is on the queue of chat 95015c6b-888e-4799-97a9-8ae0278642ef, which holds ac9e4bde0844, 0614b625bf07, 05b3d0abff51; 6bfa1d14f805 was taken off the queue at 2026-12-10T20:11:41.191080+00:00
+2026-12-10T20:14:01Z item.set_steps PromptNotQueued: no prompt '8749608c5717' is on the queue of chat 95015c6b-888e-4799-97a9-8ae0278642ef, which holds ac9e4bde0844, 0614b625bf07, 05b3d0abff51; 8749608c5717 was taken off the queue at 2026-12-10T20:11:41.191080+00:00
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 902, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 532, in load
+    return Queue.load(chat, call=call).item(item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1375, in item
+    return self._found(self.prompts, item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1877, in _found
+    raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
+tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt '8749608c5717' is on the queue of chat 95015c6b-888e-4799-97a9-8ae0278642ef, which holds ac9e4bde0844, 0614b625bf07, 05b3d0abff51; 8749608c5717 was taken off the queue at 2026-12-10T20:11:41.191080+00:00
+2026-12-10T21:06:00Z render.answer_board_comment RecipeLineFailed: Render.answer_board_comment recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\render\render.py:214 `drawn_from = self._drawn_from(board, anchor)` failed: BoardNotKept: No whiteboard file or design canvas version under C:\dev\abd-context-driven-delivery keeps the board https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc as the board it was published to
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 534, in <lambda>
+    self._ran(lambda: exec(code, environment, environment), statement)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 6, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\render\render.py", line 231, in _drawn_from
+    raise not_kept
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\render\render.py", line 227, in _drawn_from
+    board_file = self._file_published_to(board)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\render\render.py", line 308, in _file_published_to
+    raise BoardNotKept(board, root)
+cdd_guidance.actions.render.render.BoardNotKept: No whiteboard file or design canvas version under C:\dev\abd-context-driven-delivery keeps the board https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc as the board it was published to
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1217, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1221, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1239, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 568, in _walk
+    self._execute(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 534, in _execute
+    self._ran(lambda: exec(code, environment, environment), statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Render.answer_board_comment recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\render\render.py:214 `drawn_from = self._drawn_from(board, anchor)` failed: BoardNotKept: No whiteboard file or design canvas version under C:\dev\abd-context-driven-delivery keeps the board https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc as the board it was published to

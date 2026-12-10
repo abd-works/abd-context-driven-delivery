@@ -1,0 +1,29 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-10T20:15:06.013173+00:00",
+  "prompts": [
+    {
+      "id": "0614b625bf07",
+      "text": "Merge Increments 3 and 15 into Increment 1 on the thin slice, so the work in progress is one increment",
+      "steps": [
+        {
+          "text": "Read the three increments in thin-slice.md and what links to them",
+          "state": "done"
+        },
+        {
+          "text": "Move Increment 3 and 15 stories and text into Increment 1, remove the two",
+          "state": "done"
+        },
+        {
+          "text": "Write the same change to the thin slice drawio and whiteboard",
+          "state": "done"
+        },
+        {
+          "text": "Point ux.json's scope at the one increment, refresh the graph (committed 92ac5bb7c)",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

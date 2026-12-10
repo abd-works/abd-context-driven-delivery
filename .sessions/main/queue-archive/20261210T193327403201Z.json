@@ -1,0 +1,378 @@
+{
+  "chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+  "taken_off": "2026-12-10T19:33:27.403201+00:00",
+  "prompts": [
+    {
+      "id": "eba8af574f51",
+      "text": "Test every Story UI spec",
+      "steps": [
+        {
+          "text": "Read the brief again; run all 207 *.story.ui.spec.ts tests (197 passed, 10 failed)",
+          "state": "done"
+        },
+        {
+          "text": "Sort the 10 failures: Stories ones fixed (badge check, drawing not drawn on first edit); harness/graph epic move to the top of the file, change log kept after reset, fixture path length and the board specs go to the lead",
+          "state": "done"
+        },
+        {
+          "text": "TypeScript move keeps its blank line (b89363be0); write_node_edit_to_code TypeScript move row; step.move_before probe gives place 6..10, same as a fresh read",
+          "state": "done"
+        },
+        {
+          "text": "story_map_edits_through_graph_heavy 'draw the story under its new name' failed at HEAD: fixed in Stories (first_drawn), and the spec now waits for the drawing (c95e6ccba)",
+          "state": "done"
+        },
+        {
+          "text": "Thin slice edits for Sparky's 7d52fe62717c and 6c070de9e1fc, read_path kept by copy_of/clone, lane cards say their path, show-tickets header from fixtureRoot (83e4e7411); a thin slice rename written after the answer still loses its before-render (harness hook needed, to the lead)",
+          "state": "done"
+        },
+        {
+          "text": "From Scout (2b1476642, fixture folder now C:\\cbs on Windows): show-tickets-on-board's \"Then the header reads cdd-board-surface-fixture \u00b7 10 tickets\u2026\" now reads cbs; take the expected name from fixtureRoot instead of the literal text",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "6c070de9e1fc",
+      "text": "Remove a drawn node within the one-second budget",
+      "steps": [
+        {
+          "text": "A removal keeps only the cells drawn for the removed node and those under it (DrawnKeys.under, DrawnBefore.of_its_node), and taken_out renders nothing after it; RemovalWritten drops formats/graph. Story removal on this repo's map 2.2 s -> 1.3 s (636c6853e). Bolt: slice_taken_out(before) and read_path copied in StoryNode.copy_of/clone (83e4e7411)",
+          "state": "done"
+        },
+        {
+          "text": "Under one second: EpicColumns finds each epic's span/depth once per drawn map (drawio render 0.27->0.15 s, whiteboard 0.12->0.07 s); HeldStill makes the story map from the graph once for both before-renders. Removal now 0.89-0.93 s (49423f26a). Left for Bolt if more room is wanted: the whiteboard render reads its board back even with no previous board; graph_story_links' story_tests lookups per story",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec harness/graph/drawn_removal_budget_heavy_spec.py (synthetic map of 20 epics, 160 sub-epics, 800 stories; not run, heavy is the lead's) (e1c82892b)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "b3e79d76700a",
+      "text": "Unit specs for the drawing render's classes",
+      "steps": [
+        {
+          "text": "drawn_again_spec (before, renamed, taken_out with no render after, drawn_from_graph, DrawnBefore said/from_said/of_its_node) and removal_written_spec (cells taken off, person's cell kept, nothing kept passes, an unkeyed old removal takes nothing off, non-drawing not written) (5b87203ab)",
+          "state": "done"
+        },
+        {
+          "text": "persistent_node_drawings_spec: _drawn_renamed (drawn, nothing kept refuses, no drawing passes) and _other_place_in (other file, own file only, other format); the drawing fakes moved to harness/graph/spec_support.py (aeb4827d6). Node.places keeps one place per format, own file's first, so a second file of the own file's format is never found: a limit, not a test",
+          "state": "done"
+        },
+        {
+          "text": "Ran them under the 100 ms unit budget: 43 examples, none over (with drawn_ids_spec, held_still_spec)",
+          "state": "done"
+        },
+        {
+          "text": "From Pixel (49906b7f5): board_keys_renamed and board_names were already deleted in 6bf0d6d97; no code, doc or generated file names them",
+          "state": "done"
+        },
+        {
+          "text": "From Bolt (e8917d089): node_drawn, board_lines_renamed and _chains_below were already deleted in 6bf0d6d97; no Python, TypeScript or doc names them",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "4ff6b41b9980",
+      "text": "Find the fidelities-disagree warning on every read, so it survives a full rebuild, and draw it in the graph app",
+      "steps": [
+        {
+          "text": "Clean Engineering module: already found on every read (code_read._described_by_card, card name vs folder), so it survives a rebuild. A class's card vs code members stays raise/clear at the edit (a read cannot tell; cards leave private members out). Stories handed to Bolt as its next card: the Stories reading raises the warning from the change log's renames while the old story_tests folder exists",
+          "state": "done"
+        },
+        {
+          "text": "Unit spec: a module whose folder follows its card, read afresh, warns no more (1bc546b3b); the module warning on a fresh read was already in markdown_module_card_edits_spec",
+          "state": "done"
+        },
+        {
+          "text": "Draw the warning in the graph app: already done in 0c08fc4cf (WarningsNode in GraphView.tsx)",
+          "state": "done"
+        },
+        {
+          "text": "Ran markdown_module_card_edits_spec and fidelities_disagree_spec (18 examples, pass); committed --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "aac13bd4087f",
+      "text": "Write no edit in a format switched off for its fidelity, and catch up when it is switched on",
+      "steps": [
+        {
+          "text": "Reproduced (scratchpad sparky/bdd_off.py): python was written while off for development because write_in counted every BDD fidelity with python on, and behavior has python by default; the spec file is placed at development (practice.files.fidelity_of)",
+          "state": "done"
+        },
+        {
+          "text": "PersistentNode.fidelities_writing_in(format): the fidelity the practice places the node's file in that format at, else every fidelity; write_in writes only for those with the format on, and passes the change for a fidelity with it on that writes other files. Probe: spec untouched while off; graph.synch after switching on writes it with no failure told (d188804b0)",
+          "state": "done"
+        },
+        {
+          "text": "Unit examples in persistent_node_spec and persistent_node_drawings_spec, under the 100 ms budget; BDD, Clean Engineering, DDD, UX and Stories model specs pass, apart from the two story_map_edits_spec thin-slice examples of card 778073e66383; committed --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "5bf22ac0bf33",
+      "text": "Rename a class in every type its code writes it as, a constructor parameter's type included",
+      "steps": [
+        {
+          "text": "Reproduced (scratchpad sparky/ctor_rename.py): domain-class.rename OrderLine -> OrderItem left both constructors' `lines: OrderLine`; parameters had no hasType edge and sat on the operation's first line",
+          "state": "done"
+        },
+        {
+          "text": "Parameter.line from its parser (Python annotation line; TypeScript offset in the header's parameter list), its node placed there, and CodeRead._link_parameter relates hasType named on that line for code parameters. Probe: both constructors renamed; the graph refreshed equals the one held (0abff1ef0). Return types (`-> Order`) still carry no line: open question",
+          "state": "done"
+        },
+        {
+          "text": "class_edges_spec: Python and TypeScript parameters on lines of their own keep their line on the edge and give it to the rename; CE, DDD, source code, UX canvas, BDD model, format trip and graph lines specs pass (2551 examples); committed --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "dd10641ce3e9",
+      "text": "Let an epic move before the first heading of a story map, and let the change log follow its file being deleted",
+      "steps": [
+        {
+          "text": "Reproduced (scratchpad sparky/first_heading.py): Buy Books ending the map, moved before Shop For Books on line 1, refused; lines[target - 2] read the file's last line",
+          "state": "done"
+        },
+        {
+          "text": "HeadingNodeLines: a heading on line 1 has nothing above it (_listed_above); a block ending the file goes first with the blank line after it (_ending_block_first line mapping). heading_node_lines_spec example (13ac597ef)",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced in change_log_spec: ChangeLog._read read its file once, so a log whose file was deleted kept its changes, positions and failures",
+          "state": "done"
+        },
+        {
+          "text": "ChangeLog keeps the file's size and mtime as it last read or wrote it and reads again when they differ, dropping what the old file held, failed writes included (49a5f8442); change_log_spec: deleted, replaced, appended by another log",
+          "state": "done"
+        },
+        {
+          "text": "Committed --only; Story UI specs to rerun: add-remove-and-rename-map-nodes.story.ui.spec.ts (epic moved before the first epic), and every Story UI spec that deletes .sessions between runs",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "c4dd22e6df0e",
+      "text": "Find why three session board specs fail when run on their own",
+      "steps": [
+        {
+          "text": "check-cdd-server-health-on-board 'Start the board's server again': cause was the first cold board start using the whole 30 s test timeout (hook included) before columns showed; startBoard in tests/support.ts now adds 70 s to the test's timeout (94e2dc22a); all 7 examples pass",
+          "state": "done"
+        },
+        {
+          "text": "close-and-hand-off 'Complete the active ticket with its work committed': passes in the file run now (10 of 10); the dialog never appeared earlier because of the Close-goes-to-chat state in the next step",
+          "state": "done"
+        },
+        {
+          "text": "close-and-hand-off 'Warn on the board before a close deletes work': cause was the scenario before leaving its fake chat counted for 15 s, so the card's Close went to that chat (ticket.isActive && chat.canSend) and opened no dialog; passes alone. The step now waits for waitForNoChat after openBoard; 10 of 10 pass",
+          "state": "done"
+        },
+        {
+          "text": "Fixed in kanban test code (support.ts) and the story's own ui spec; nothing to hand back",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Scout"
+    },
+    {
+      "id": "0429c9013bb6",
+      "text": "Show a strategic robot with its own detailed icons in the queue band, keeping today's icons for tactical robots",
+      "steps": [
+        {
+          "text": "Scenarios under \"Lead --> Choose Agent For Robot Card\" in .context/story-map-hand-edits.md (overlay cdd_claude_mod): generate stories-scenarios in markdown. Done by hand (story map tools hung): 5 scenarios, story at 7, commit aa852a270",
+          "state": "done"
+        },
+        {
+          "text": "Keep each robot's kind on the queue: generate clean-engineering-code in python. Done, commit e31d15bb9: queue file key kinds beside themes, Queue.kinds data field, Bot.kind, bot.new(kind), bot.set_kind (BotKindUnknown for other kinds), rename moves it, remove/clear/handoff take it off, load_from_file brings it back; 'Start a robot on its card' asks bot.set_kind; tools-model.md updated",
+          "state": "done"
+        },
+        {
+          "text": "Strategic icons: generate ux-front-end-code in typescript. Done, commit 37f208fd4: strategicRobotSvgOf in icon-button-view.tsx, 12 looks (3 heads x 4 eyes, antennas, chests, paints); robotSvgOf unchanged as the tactical set; page .sessions/main/robot-icons-all.html shows all 24 at 96 and 28 px",
+          "state": "done"
+        },
+        {
+          "text": "The band draws each robot by its kind: generate clean-engineering-code in typescript. Done, commit 951abaa57: queue-view.tsx picks robotOfKindSvgOf(kind, place), alt names a strategic robot; QueueState.kinds from queue.show_whole; 5 mod tests, red first",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs beside the change, commit --only; no plugin reload or server restart (the lead does that). Done: bot_kind_spec 14, bot_rename_spec 13, prompt_queue_spec 329, plugin test 389 pass, plugin validate passed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "778073e66383",
+      "text": "Let a practice keep a second drawing's before-render on a rename's change, so a story renamed from a chat renames its thin-slice lane card",
+      "steps": [
+        {
+          "text": "Reproduced: story_map_edits_spec's two thin-slice examples fail; the before-render sat on the node in hand (_slices_before), and the formats are written on the node the graph holds after the answer",
+          "state": "done"
+        },
+        {
+          "text": "RemovalPlaces.other_drawings (by drawing name and format, read with other_drawing), filled in _with_places_kept from PersistentNode.other_drawings_before, a hook a practice overrides (35df76a8a)",
+          "state": "done"
+        },
+        {
+          "text": "Bolt idle, so made the Stories lines myself: StoryNode.other_drawings_before keeps the thin slice (THIN_SLICE_DRAWING); scenario, step, example and increment keep none (on_the_thin_slice); drawn_in reads _slice_before(change); _slices_before deleted. Both examples pass",
+          "state": "done"
+        },
+        {
+          "text": "removal_places_spec and the graph drawing specs pass (248); every Stories and UX unit spec passes (2680); committed --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "6099f849c472",
+      "text": "Set a robot's kind from the agent it is started as, so its icon is right without bot.set_kind",
+      "steps": [
+        {
+          "text": "Mod tests red first (overlay cdd_claude_mod): generate clean-engineering-code in typescript. Done: 4 tests (strategic-robot gives strategic, tactical-robot gives tactical, other agent none, helper no robot none); first two red first",
+          "state": "done"
+        },
+        {
+          "text": "startRobotAgent keeps the kind through botSetKind (bot-client.ts) once the Agent call launched, via changeQueue; module-context.md updated; commit db99603fe",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test 393 pass, 0 fail; plugin validate passed; no plugin reload or server restart",
+          "state": "done"
+        },
+        {
+          "text": "Take the bot.set_kind words out of queue-instructions.md, its fixture copy and register.test.tsx, keeping the tool; scenarios and tools-model.md follow. Done, commit f308cbb99: prompt_queue_spec 329 pass, plugin test 392 pass",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "dd78942e3557",
+      "text": "Give a story removal more room under one second",
+      "steps": [
+        {
+          "text": "Whiteboard render onto no previous board skips the read-back (WhiteboardStoryMap.render); spec red before (165804a61)",
+          "state": "done"
+        },
+        {
+          "text": "Story tests looked up once a build, not twice (GraphStoryMap._story hands them to GraphStoryLinks.of; StoryTree.story_tests/scenarios_files deleted). Not cached across an edit's builds: a node's places in other formats change with no graph counter, so such a cache would show stale story test links (question to the lead)",
+          "state": "done"
+        },
+        {
+          "text": "Measured with a probe of drawn_removal_budget's project: 1.03-1.25 s before, 0.86-1.01 s after on this loaded machine; unit specs beside the change pass but the 2 known thin-slice rename examples; committed 165804a61",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "35864c881084",
+      "text": "Find a renamed story's or epic's fidelities-disagree warning on every read, from the change log's renames, so it survives a full rebuild",
+      "steps": [
+        {
+          "text": "Scenario under the fidelities-disagree story: after an epic or story is renamed on the map, a fresh read (full rebuild) still warns while its old story_tests folder is there, and stops once the folder follows: generate stories-scenarios in markdown (validate runs with it)",
+          "state": "done"
+        },
+        {
+          "text": "The Stories reading goes through the session change log's renames (NodeChange node_path and name) and raises the warning on the node now at the renamed path while the old folder exists, joining by the logged paths only (graph-identity: no name matching): generate clean-engineering-code in code, red first",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs beside the change (opened_story_map and the story map reading), commit --only",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "900007e4b7d3",
+      "text": "Keep a story removal under one second with room to spare, and make its heavy spec's setup read",
+      "steps": [
+        {
+          "text": "Fixture fixed: real maps write epics at # (E), sub-epics at ## (E), stories at ### (S) under the title, so the adapter needed no change; the spec's setup now builds (checked from a scratch timing script)",
+          "state": "done"
+        },
+        {
+          "text": "Before-render draws the map the load made: HeldStill.keep, PersistentNode.keep_models_held_still, OpenedStoryMap.keep_held_still under stories_formats.drawn_key (thin slice too). 3 builds to 2; 0.74-0.82 s to 0.68-0.75 s",
+          "state": "done"
+        },
+        {
+          "text": "Graph specs (256, none over budget) and every Stories unit spec (1799) pass; committed --only b81ae77b7; heavy spec left to the lead",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "2e197499e79e",
+      "text": "Rename a class in every return type its code writes it as",
+      "steps": [
+        {
+          "text": "Failing case: class_edges_spec examples, a Python `) -> Link:` and a TypeScript `): Ring {` on lines of their own; red without the line on the returns edge (4 failures)",
+          "state": "done"
+        },
+        {
+          "text": "Operation.return_line (graph fact), read by the Python parser from the annotation and by the C-family parser from the header (returns_at); code_read names the returns edge on it (_return_named_on)",
+          "state": "done"
+        },
+        {
+          "text": "CE, DDD and source_code unit specs pass (1942); committed --only 71b0fd2e7",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "185dd55c2c6a",
+      "text": "Keep a rename in the change log while its old folder still holds story files, so a full rebuild keeps the fidelities-disagree warning",
+      "steps": [
+        {
+          "text": "Failing case: story_map_edits_spec 'saved and built again' warns no more (red). It needed the trim fixed first: each active format of another practice sat at 0 and held every change, so ChangeLog.held_by measures a format by the first change of its own practice it waits for",
+          "state": "done"
+        },
+        {
+          "text": "PracticeReading.changes_kept hook (none by default), which Graph.save_json trims no further than; Stories keeps each rename whose old folder holds story files (OldPathFolders.kept_story_files, RenamedStoryNodes.renames)",
+          "state": "done"
+        },
+        {
+          "text": "Graph, Stories, render and DDD reading unit specs: 3389, 4 failures in project_patterns_spec from the shared checkout (pass with only this diff at HEAD); committed --only 7e722a2b0",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    }
+  ]
+}

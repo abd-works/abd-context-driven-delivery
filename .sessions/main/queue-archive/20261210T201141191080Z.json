@@ -1,0 +1,230 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-10T20:11:41.191080+00:00",
+  "prompts": [
+    {
+      "id": "db1aa9c98701",
+      "text": "Once the canvas is done: install the frontend-design skill from https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md",
+      "steps": [
+        {
+          "text": "Fetch SKILL.md and LICENSE.txt from anthropics/skills",
+          "state": "done"
+        },
+        {
+          "text": "Read it in full",
+          "state": "done"
+        },
+        {
+          "text": "Install under ~/.claude/skills/frontend-design/",
+          "state": "done"
+        },
+        {
+          "text": "Check it shows in the skill list",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "fd3757023263",
+      "text": "Story map: add an Error Handling feature, or fold it into the existing error stories (the person, 2026-12-10). Display Error, like the chat UI: red when raised, yellow when sent to the chat, green when fixed, and it expands to list every error. Send Error To Chat. Define Common Healing Instructions: what to do when any error happens, kept in the CDD repo under .cdd/. Define Error Specific Healing Instructions: the same place, one entry per exception or error type. Heal Error: run the instructions on any error, or on all errors.",
+      "steps": [
+        {
+          "text": "Read the story map for existing error and failure stories (chat bar failures, failure-fix, debug session)",
+          "state": "done"
+        },
+        {
+          "text": "Place the five stories: epic Show And Fix Errors (story-map.md line 1464)",
+          "state": "done"
+        },
+        {
+          "text": "Write them on .context/story-map.md",
+          "state": "done"
+        },
+        {
+          "text": "Show the person the placement",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] /actions-generate stories-story-map ux-ia",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Give the error stories a screen in the UX map and a state for each step",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Send-fixes-directly is set per error type, off by default",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Error list: fixed and ready-to-reload/reinstall get their own colours and icons",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Error-specific healing instructions add to or replace the common ones, add by default",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Server health panel offers Install latest version",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "bceb7ea8bdab",
+      "text": "Scenarios A, sessions, git, chat and filters: Select Session Branch And Worktree, Create Session, Hand Off Session, Commit Work, Push Session To Main, Pull Latest, Choose Chat For Messages, Send To Chat Directly Or To Prompt First, Toggle Stages, Toggle Fidelities, Show Only Chosen Formats In Every Open UI",
+      "steps": [
+        {
+          "text": "Read the sources: story map text, replaced stories' scenarios, main sketch, thin slice, module contexts, code",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown for Work In A Session and Sync Session Branch With Git (by hand, node tools hang)",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown for Send Work To Chat and the two filter sub-epics (by hand)",
+          "state": "done"
+        },
+        {
+          "text": "Validate: validate stories-scenarios on the five files; HUNG: still_running after 6+ minutes, no stories-scenarios validate on the server has finished since 18:50 UTC (7 reports 'Validation not finished'; session.err OSError on edited-graph.json). Run again once the server answers",
+          "state": "in_progress"
+        },
+        {
+          "text": "[human review] Read the scenarios and answer the open questions; commit on acceptance",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "75d2bea0f1de",
+      "text": "Scenarios B, errors and keeping CDD running: Fix Error Automatically In Chat, List Every Error From Error Icon, Define Common Healing Instructions, Define Error Specific Healing Instructions, Heal Errors With Healing Instructions, Reconnect And Restart CDD, Update CDD, Open Failure From Its Icon, Load Graph And Show Violations When A Session Opens, Read Saved Story Map From Current Graph",
+      "steps": [
+        {
+          "text": "Read the map entries, sibling scenario files, replaced stories and code sources",
+          "state": "done"
+        },
+        {
+          "text": "Show And Fix Errors scenarios (5 stories, one folder each under show-and-fix-errors/): generate stories-scenarios in markdown, by hand (node tools hang)",
+          "state": "done"
+        },
+        {
+          "text": "Open UIs And Keep CDD Running + Open Failure From Its Icon scenarios: generate stories-scenarios in markdown, by hand",
+          "state": "done"
+        },
+        {
+          "text": "System story Load Graph And Show Violations When A Session Opens into check_work_in_generate_story.test.md: generate stories-scenarios in markdown, by hand. Read Saved Story Map From Current Graph DROPPED (person: front-facing only)",
+          "state": "done"
+        },
+        {
+          "text": "Validate the written files: validate.validate stories-scenarios answered still_running for over 3 minutes (edited_only, 9 paths) and never returned; self-checked by hand against the rules instead. Re-run validate once the server is free. Nothing committed: the person reviews",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "23945ed8dc35",
+      "text": "Scenarios C, panes, following and callouts: Put Guidance Panel On Chat Bar, Show Board As Pane, Show Story UI As Pane, Show File Explorer And Content Viewer As Panes, Show Story Explorer As Pane, Show KG App As Pane, Show Design Canvas As A Pane, Refactor Every Window Head Onto The Guidance Panel, Refactor Error Display And Fixes Into One Errors Package, Filter Node Children To Edges From Selected Node In Explorer UI, Sync And Filter Across Stories UX And Clean Engineering Practice Views, See Edge Callouts Beside Node Content, See Stories And Classes Beside Content",
+      "steps": [
+        {
+          "text": "Read guidance, map entries, sibling scenario files, replaced stories and module sources: panes-model, guidance-panel-model (What each UI removes, StoryExplorerPane), ux-model (UxMockupView, DesignCanvasSync), files-model (NodeCallout), content-viewer-model, main-sketch Inc 3, files-link.ts window=explorer|viewer",
+          "state": "done"
+        },
+        {
+          "text": "Show Every UI As A Pane scenarios (7 person stories; the two Refactor technical stories dropped by the person): written in arrange-panes/show-every-ui-as-a-pane/show_every_ui_as_a_pane_story.test.md",
+          "state": "done"
+        },
+        {
+          "text": "Drive Child Windows From A Parent scenarios (2 stories): added to drive_child_windows_from_a_parent_story.test.md",
+          "state": "done"
+        },
+        {
+          "text": "Show Callouts Beside Content scenarios (2 stories): added to show_callouts_beside_content_story.test.md",
+          "state": "done"
+        },
+        {
+          "text": "Validate: validate.validate stories-scenarios hung (still_running past 6 minutes, full and edited_only); checked the files by hand against the rules instead. Nothing committed, person reviews",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "3308474554c7",
+      "text": "Scenarios D, knowledge graph UI components: the six Refactor ... stories under Decouple UIs (File Explorer, Content Viewer, KG App, each Independent And Synchronized and Use Practice Model Shaped UI Components), Edit Node In Practice Explorer, Edit Stories Graph / Story Map / Clean Engineering Graph / UX Node / DDD Node / BDD Node In Practice Explorer, Display Node In Practice Explorer From Explorer Selection, Generate Base UI Components For Stories Practice, Generate Base UI Components For Knowledge Graph Nodes",
+      "steps": [
+        {
+          "text": "Read the sources: map text, sibling scenario files, replaced stories (See Node Edges And Facts: no text, no scenarios), main sketch (Edit Any Node, Story Editor And Story Explorer, NodeGraphView), thin slice, panes/graph/change-log models, each practice's node tools and their refusals in code",
+          "state": "done"
+        },
+        {
+          "text": "Scope cut by the person: the six Decouple UIs Refactor stories and both Generate Base UI Components stories dropped, nothing written for them",
+          "state": "done"
+        },
+        {
+          "text": "Display Node In Practice Explorer From Explorer Selection: written by hand at explore_content_with_practice_explorer_story.test.md line 49 (3 scenarios), uncommitted for review",
+          "state": "done"
+        },
+        {
+          "text": "Edit Nodes In Practice Windows (7 stories): written by hand in edit_nodes_in_practice_windows_story.test.md lines 29-597, edge cases from the code's refusals (hand edit, failed write, wrong keyword, node gone, same-named story, epic under its own sub-epic, member gone), uncommitted for review",
+          "state": "done"
+        },
+        {
+          "text": "Validate: validate.validate stories-scenarios hung (still_running after 10+ minutes, no report saved; earlier robots' reports also unfinished); self-checked against the checked rules instead, merged the one-second scenario into the rename to keep scenarios-differ-in-when-or-outcome",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "6bfa1d14f805",
+      "text": "Robot brief: generated practice content stays uncommitted until the person accepts it, reports link each file to review, and open questions a source answers are answered before they reach the person",
+      "steps": [
+        {
+          "text": "Change the robot brief's work and report rules in tools/prompt_queue/hooks/queue/robot-brief.md",
+          "state": "pending"
+        },
+        {
+          "text": "Run the prompt queue specs that read the brief",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push the brief change",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "8749608c5717",
+      "text": "Session and git scenarios from the person's review: panes follow the session filter, commit timing toggle, Send directly covers every chat message, stage and fidelity toggles filter every UI, Commit Work renamed to push, answers written in, Push Work moved, robot brief: read the code for current behaviour",
+      "steps": [
+        {
+          "text": "Read the code for session filter, commit, send directly, stage and fidelity filters",
+          "state": "pending"
+        },
+        {
+          "text": "Write the answers and new scenarios into Robot A's files",
+          "state": "pending"
+        },
+        {
+          "text": "Rename Commit Work to push on map and model; fix the sketch's main-session git buttons",
+          "state": "pending"
+        },
+        {
+          "text": "Move Push Work's scenarios to the map's path",
+          "state": "pending"
+        },
+        {
+          "text": "Robot brief: current behaviour is read from code, not asked",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}
