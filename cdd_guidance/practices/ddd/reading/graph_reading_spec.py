@@ -190,6 +190,23 @@ with description("DDD's reading of a working copy into the graph"):
             expect(cart_root(self.reopened).facts).to(equal(cart_root(self.fresh.practice.reading.graph).facts))
 
 
+with description("DDD's reading of a building block whose class a Clean Engineering model document describes"):
+    with before.all:
+        self.fixture = RuleFixture(Ddd, {**_SALES, "src/cart/.context/cart-model.md": "# cart\n\n## Cart\n\n----\n+ total(): int\n"})
+
+    with it("should place the block in its code only, the class's card being the class's own place"):
+        expect([place.file for place in cart_root(self.fixture.practice.reading.graph).places.values()]).to(equal(["src/cart/cart.ts"]))
+
+    with context("that is opened again from its saved graph"):
+        with before.all:
+            self.fixture.practice.reading.graph.save_json()
+            self.reopened = Graph()
+            self.reopened.reads.open_saved(self.fixture.root)
+
+        with it("should place the block in its code only"):
+            expect([place.file for place in cart_root(self.reopened).places.values()]).to(equal(["src/cart/cart.ts"]))
+
+
 with description("DDD's reading of a domain model no code realizes yet"):
     with context("with a folder whose only file is a domain model"):
         with before.all:

@@ -22,7 +22,7 @@ from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph import READ_AT_FIDELITY, Node, PracticeNodes
 from harness.graph.load_scope import lies_under
 from harness.graph.schema_conformance import EXEMPT_FACT
-from harness.graph.saved_graph import NodeIdentity
+from harness.graph.saved_graph import WRITTEN_IN_FACT, NodeIdentity
 from harness.graph.saved_graph import FactValue
 from harness.graph.location import Location
 from harness.graph.practice_node_types import PracticeNodeTypes
@@ -162,8 +162,10 @@ class BuildingBlock(Node):
 
     @property
     def facts(self) -> dict:
-        """The class's own facts, then this building block's."""
-        return {**self.ooad_class.facts, **super().facts}
+        """The class's own facts but its places in files besides its own, which are the class's alone, such as its card
+        in a Clean Engineering model document, then this building block's."""
+        held = {key: value for key, value in self.ooad_class.facts.items() if key != WRITTEN_IN_FACT}
+        return {**held, **super().facts}
 
     def has_fact(self, key: str) -> bool:
         return super().has_fact(key) or self.ooad_class.has_fact(key)
@@ -181,7 +183,10 @@ class BuildingBlock(Node):
 
 # The facts a building block keeps of its own, beside the facts of the class it is: its tactical facts, the fidelity it
 # was read at, and the relationships it is exempt from.
-_OWN_BLOCK_FACTS = (*BuildingBlock.graph_facts, READ_AT_FIDELITY, EXEMPT_FACT)
+# The facts a building block keeps of its own, never its class's: what it works out from its class's operations, and
+# its places in the files besides its own, such as its card in the domain model, since a card of its class in a Clean
+# Engineering model document is no place of the block.
+_OWN_BLOCK_FACTS = (*BuildingBlock.graph_facts, READ_AT_FIDELITY, EXEMPT_FACT, WRITTEN_IN_FACT)
 
 
 def _read_with(files: list[Path]) -> set[Path]:
@@ -748,12 +753,14 @@ class _WorkingCopyRead:
         """Give each building block a refresh kept as a plain node, as a worker or a saved graph holds it, the facts its
         class holds now: a block read now holds its class and answers the class's facts, but a kept block holds a copy
         of them, and the code read again beside it, such as a class it calls moved to another file, changes its class's
-        linked facts. The block's own facts, worked out from its class's operations, stay."""
+        linked facts. The block's own facts, worked out from its class's operations, and its own places stay
+        (``_OWN_BLOCK_FACTS``)."""
         for block in [node for node in self._in_graph.nodes() if node.type in BLOCK_KINDS and not isinstance(node, BuildingBlock)]:
             classes = [edge.child for edge in self._graph.edges.from_parent("isA", block)]
             if classes:
                 own = {key: block.data[key] for key in _OWN_BLOCK_FACTS if key in block.data}
-                block.data = {**classes[0].facts, **own}
+                taken = {key: value for key, value in classes[0].facts.items() if key not in _OWN_BLOCK_FACTS}
+                block.data = {**taken, **own}
 
     def _link_blocks(self) -> None:
         """Link the building blocks DDD holds, those read now and those it built before: each repository accesses the
