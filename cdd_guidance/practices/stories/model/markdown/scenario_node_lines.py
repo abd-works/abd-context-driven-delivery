@@ -31,6 +31,25 @@ class ScenarioNodeLines(NodeLines):
             end += 1
         self._replace(start, end, [])
 
+    def move_before(self, other: NodeLines) -> None:
+        """Move its lines, with the blank lines that part them from the next, to just before other's, every node of the
+        file between them moved with them (*NodeLines* ``_move_block``). The last scenario of its story, with no blank
+        line after it, takes the blank lines that parted it from the one above along, put in just after it, so every
+        scenario is still parted from the next as before."""
+        start, end = self._span
+        target, lines = other._span[0], self._stripped
+        if start <= target <= end + 1:
+            return
+        gap = next((at for at in range(end, len(lines)) if lines[at].strip()), len(lines))
+        if gap > end and gap < len(lines):
+            self._move_block(start, gap, target, self._file_lines[start - 1:gap])
+            return
+        above = next((at + 1 for at in range(start - 2, -1, -1) if lines[at].strip()), 1) + 1
+        self._move_block(start, end, target, self._file_lines[start - 1:end])
+        if target < above < start:
+            moved = end - start + 1
+            self._move_block(above + moved, end, target + moved, self._file_lines[above + moved - 1:end])
+
     def step_put_after_its_steps(self, step: Step) -> None:
         """Put in step's line just after its last step line, after its heading when it has none. When that line was the
         scenario's last, the scenario's lines grow to hold the new one, so a step added next goes after it, not above."""
