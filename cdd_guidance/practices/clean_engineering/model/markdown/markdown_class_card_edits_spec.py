@@ -5,6 +5,7 @@ rendered before and after it (card 7a20d7f40e7c)."""
 from expects import contain, equal, expect, raise_error
 from mamba import description, it
 
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MemberNotOnClass
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import NoMemberWritten
 from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownCleanEngineeringModel, MarkdownOoadClass
 
@@ -20,7 +21,7 @@ CARD = [
 ]
 
 
-def _edited(operation: str, **arguments: str) -> tuple[list[str], list[str]]:
+def _edited(operation: str, **arguments: object) -> tuple[list[str], list[str]]:
     """The card as the markdown adapter renders it before operation's edit of its class and after it."""
     card = MarkdownOoadClass("ChangeLog", 1)
     read = card.span_read(CARD, MarkdownCleanEngineeringModel)
@@ -47,6 +48,19 @@ with description("a class card rendered again for one edit of its class"):
         with it("should write the operation among the card's operations"):
             _before, after = _edited("new_member", declaration="undo(): None")
             expect(after[after.index("----"):]).to(contain("+ undo(): None"))
+
+    with description("that takes off a member, named by the name it had before the edit"):
+        with it("should write the card without the member"):
+            _before, after = _edited("remove_member", member="change-log/append", named_before={"member": "append"})
+            expect(after).not_to(contain("+ append(change: NodeChange): NodeChange"))
+
+    with description("that renames a member, named by the name it had before the edit"):
+        with it("should write the member's new name on its line"):
+            expect(_changed(*_edited("rename_member", member="last-position", name="first_position", named_before={"member": "position"}))).to(equal(["+ first_position: int"]))
+
+    with description("that names a member the card does not write"):
+        with it("should refuse it"):
+            expect(lambda: _edited("remove_member", member="change-log/undo", named_before={"member": "undo"})).to(raise_error(MemberNotOnClass))
 
     with description("that adds a declaration writing no member"):
         with it("should refuse it"):

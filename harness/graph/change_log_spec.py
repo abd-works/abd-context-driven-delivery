@@ -205,3 +205,10 @@ with description("the change log a graph keeps its edits in"):
             log = ChangeLog(None)
             log.append(_change("Orders"))
             expect(log.last_position).to(equal(1))
+
+    with context("that an edit naming a member by its path is appended with the member's name before it"):
+        with before.each:
+            self.logged = self.log.append(NodeChange("clean_engineering.OoadClass", "change-log", "model.md", "rename_member", {"member": "change-log/append", "name": "add"}, named_before={"member": "append"}))
+
+        with it("should keep the member's name on disk, read back by another log of the file"):
+            expect(ChangeLog(self.file).after(0)[0].named_before).to(equal({"member": "append"}))

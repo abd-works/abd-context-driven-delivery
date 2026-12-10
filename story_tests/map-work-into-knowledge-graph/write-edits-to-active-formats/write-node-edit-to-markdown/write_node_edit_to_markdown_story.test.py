@@ -867,7 +867,7 @@ with story("Write Node Edit To Markdown"):
             # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
             #   -> MarkdownOoadClass.span_render -> OoadClass.span_edited -> NodeLines.rendered_over -> MovedInGraph.read_again
             #   -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="last_position")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="last-position")
         with then("the card of the class ChangeLog holds no + last_position: int between ------ and ----, every other line as it was, as the markdown format's adapter renders the edited class"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace('+ last_position: int\n', '')))
         with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
@@ -885,7 +885,7 @@ with story("Write Node Edit To Markdown"):
             # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
             #   -> MarkdownOoadClass.span_render -> OoadClass.span_edited -> NodeLines.rendered_over -> MovedInGraph.read_again
             #   -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="append")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="change-log/append")
         with then("the card of the class ChangeLog holds no + append(change: NodeChange): NodeChange after ----, every other line as it was, as the markdown format's adapter renders the edited class"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace('+ append(change: NodeChange): NodeChange\n', '')))
         with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
@@ -903,7 +903,7 @@ with story("Write Node Edit To Markdown"):
             # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
             #   -> MarkdownOoadClass.span_render -> OoadClass.span_edited -> NodeLines.rendered_over -> MovedInGraph.read_again
             #   -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="append", name="add")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="change-log/append", name="add")
         with then("the card of the class ChangeLog holds + add(change: NodeChange): NodeChange in place of + append(change: NodeChange): NodeChange, every other line as it was, as the markdown format's adapter renders the edited class"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace('+ append(', '+ add(')))
         with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
@@ -921,7 +921,7 @@ with story("Write Node Edit To Markdown"):
             # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered -> MarkdownOoadClass.span_read
             #   -> MarkdownOoadClass.span_render -> OoadClass.span_edited -> NodeLines.rendered_over -> MovedInGraph.read_again
             #   -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="last_position", name="first_position")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="last-position", name="first_position")
         with then("the card of the class ChangeLog holds + first_position: int in place of + last_position: int, every other line as it was, as the markdown format's adapter renders the edited class"):
             expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace('+ last_position: int', '+ first_position: int')))
         with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
@@ -951,7 +951,7 @@ with story("Write Node Edit To Markdown"):
         with and_('.context/domain-model.md holds the card of the value object OrderLine, its property price: Money on it'):
             pass
         with when('the Agent renames to cost the property price: Money of the value object OrderLine through its node tool'):
-            self.project.call_from_chat('domain-class.rename_member', file=DOMAIN_MODEL, read_path="ordering/order/order-line", member="price", name="cost")
+            self.project.call_from_chat('domain-class.rename_member', file=DOMAIN_MODEL, read_path="ordering/order/order-line", member="ordering/order/order-line/price", name="cost")
         with then("the card of the value object OrderLine holds + cost: Money in place of + price: Money, every other line as it was, as the markdown format's adapter renders the edited block"):
             expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("+ price: Money\n----\n\n## Catalog", "+ cost: Money\n----\n\n## Catalog")))
         with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
@@ -966,7 +966,7 @@ with story("Write Node Edit To Markdown"):
         with and_('.context/domain-model.md holds the card of the value object OrderLine, its property price: Money on it'):
             pass
         with when('the Agent takes off the property price: Money of the value object OrderLine through its node tool'):
-            self.project.call_from_chat('domain-class.remove_member', file=DOMAIN_MODEL, read_path="ordering/order/order-line", member="price")
+            self.project.call_from_chat('domain-class.remove_member', file=DOMAIN_MODEL, read_path="ordering/order/order-line", member="ordering/order/order-line/price")
         with then("the card of the value object OrderLine holds no + price: Money, every other line as it was, as the markdown format's adapter renders the edited block"):
             expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("+ price: Money\n----\n\n## Catalog", "----\n\n## Catalog")))
         with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):

@@ -44,17 +44,13 @@ class UnreadableSource(ValueError):
 
 
 class MemberNotOnClass(LookupError):
-    """A member edit named a property or operation the class's card or declaration does not hold; nothing is written."""
+    """A member edit named, by its path, a property or operation the class does not hold, or its card or declaration
+    does not write; nothing is written."""
 
     def __init__(self, oclass: "OoadClass", member: str) -> None:
-        super().__init__(f"{oclass.name} holds no property or operation named {member!r}")
+        super().__init__(f"{oclass.name} holds no property or operation at {member!r}")
         self.oclass = oclass
         self.member = member
-
-
-def _names(member: "Operation | Property", named: str) -> bool:
-    """Whether named names member: its own name, or the kebab case its path ends in."""
-    return member.name == named or Name(member.name).kebab == Name(named).kebab
 
 
 def path_parent(name: str) -> Optional[str]:
@@ -208,19 +204,35 @@ class OoadClass(OoadNode):
     @agent_tool
     @persisted
     def remove_member(self, member: str) -> OoadClass:
-        """Take the property or operation named member, its own name or the kebab case its path ends in, off this
-        class: its card rendered again without it by the markdown format's adapter, and answer the class
+        """Take the property or operation at member, its path as the knowledge graph holds it, off this class: its card
+        and its declaration rendered again without it by each format's adapter, and answer the class
         (``PersistentNode.rendered``)."""
-        return self.rendered("remove_member", member=member)
+        return self.rendered("remove_member", member=member, named_before=self.names_before_edit("remove_member", {"member": member}))
 
     @mcp
     @agent_tool
     @persisted
     def rename_member(self, member: str, name: str) -> OoadClass:
-        """Call the property or operation named member, its own name or the kebab case its path ends in, name: its
-        card rendered again with the member's new name by the markdown format's adapter, and answer the class
+        """Call the property or operation at member, its path as the knowledge graph holds it, name: its card and its
+        declaration rendered again with the member's new name by each format's adapter, and answer the class
         (``PersistentNode.rendered``)."""
-        return self.rendered("rename_member", member=member, name=name)
+        return self.rendered("rename_member", member=member, name=name, named_before=self.names_before_edit("rename_member", {"member": member}))
+
+    def names_before_edit(self, operation: str, arguments: dict[str, str]) -> dict[str, str]:
+        """The name of the member a member edit names by its path, as this class holds it before the edit; refused when
+        the class holds no member at that path (*MemberNotOnClass*)."""
+        if operation not in ("remove_member", "rename_member"):
+            return {}
+        return {"member": self._member_at(arguments["member"]).name}
+
+    def _member_at(self, path: str) -> Any:
+        """The graph's node of the property or operation of this class at path; refused when it holds none there
+        (*MemberNotOnClass*)."""
+        node = self._graph_node
+        found = next((edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.type in ("Property", "Operation") and edge.child.path == path), None)
+        if found is None:
+            raise MemberNotOnClass(self, path)
+        return found
 
     # The edits a class writes by rendering its card and its declaration through each format's adapter: its doc comment
     # is its description in code, and a member added on its card is declared in its code.
@@ -245,17 +257,25 @@ class OoadClass(OoadNode):
                 read.operations = [*read.operations, member]
         elif operation == "set_bases":
             read.bases = list(arguments["bases"])
-        elif operation in ("remove_member", "rename_member") and not any(_names(each, arguments["member"]) for each in [*read.properties, *read.operations]):
-            raise MemberNotOnClass(self, arguments["member"])
-        elif operation == "remove_member":
-            read.properties = [each for each in read.properties if not _names(each, arguments["member"])]
-            read.operations = [each for each in read.operations if not _names(each, arguments["member"])]
-        elif operation == "rename_member":
-            for each in [*read.properties, *read.operations]:
-                if _names(each, arguments["member"]):
-                    each.name = arguments["name"]
+        elif operation in ("remove_member", "rename_member"):
+            self._member_edited(read, operation, arguments)
         else:
             super().span_edited(read, operation, arguments)
+
+    def _member_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
+        """Take off read, this class as a format read it, or rename the member the edit named by its path: the one read
+        writes under the name the member had before the edit (``NodeChange.named_before``), the read members of one
+        class each named once; refused when read writes none (*MemberNotOnClass*)."""
+        named = arguments["named_before"]["member"]
+        if not any(each.name == named for each in [*read.properties, *read.operations]):
+            raise MemberNotOnClass(self, arguments["member"])
+        if operation == "remove_member":
+            read.properties = [each for each in read.properties if each.name != named]
+            read.operations = [each for each in read.operations if each.name != named]
+            return
+        for each in [*read.properties, *read.operations]:
+            if each.name == named:
+                each.name = arguments["name"]
 
     def span_taken(self, moved: Any, operation: str, arguments: dict) -> None:
         """Have the knowledge graph take operation's edit: a member taken off or renamed on a class read from the card
@@ -271,11 +291,13 @@ class OoadClass(OoadNode):
             self._member_taken(operation, arguments)
 
     def _member_taken(self, operation: str, arguments: dict) -> None:
-        """Take the member arguments names off the graph's class, with its parameters, or call it by its new name
-        (*NodeNames*)."""
+        """Take the member the edit named off the graph's class, with its parameters, or call it by its new name
+        (*NodeNames*): the member of this class that the name it had before the edit names (``NodeChange.named_before``),
+        so the class code declares a block of another practice as, whose member is at another path, takes it too."""
         node = self._graph_node
         in_graph = node.practice.reading.in_graph
-        member = next((edge.child for edge in in_graph.edge_index.leaving(node) if edge.child.type in ("Property", "Operation") and _names(edge.child, arguments["member"])), None)
+        named = arguments["named_before"]["member"]
+        member = next((edge.child for edge in in_graph.edge_index.leaving(node) if edge.child.type in ("Property", "Operation") and edge.child.name == named), None)
         if member is None:
             raise MemberNotOnClass(self, arguments["member"])
         if operation == "remove_member":

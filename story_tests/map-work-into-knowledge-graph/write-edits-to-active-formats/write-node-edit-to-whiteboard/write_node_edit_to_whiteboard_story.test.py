@@ -356,7 +356,7 @@ with story("Write Node Edit To Whiteboard"):
         with when("the Agent takes off the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
             # Agent -> ooad-class.remove_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("whiteboard", change)
             #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("whiteboard")
-            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="append")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="change-log/append")
         with then("the card of the class ChangeLog in harness/graph/.context/change-log-persistence-model.whiteboard lists its members without append"):
             expect(any("append(" in element.get("text", "") for element in self.project.written["elements"].values())).to(equal(False))
         with and_("the board's elements are those the class model now in its file draws, in its order"):
@@ -374,7 +374,7 @@ with story("Write Node Edit To Whiteboard"):
         with when("the Agent renames to add the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
             # Agent -> ooad-class.rename_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("whiteboard", change)
             #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("whiteboard")
-            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="append", name="add")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="change-log/append", name="add")
         with then("the card of the class ChangeLog in harness/graph/.context/change-log-persistence-model.whiteboard lists its members holding add(change: NodeChange): NodeChange"):
             expect(any("add(change: NodeChange): NodeChange" in element.get("text", "") for element in self.project.written["elements"].values())).to(equal(True))
         with and_("the board's elements are those the class model now in its file draws, in its order"):

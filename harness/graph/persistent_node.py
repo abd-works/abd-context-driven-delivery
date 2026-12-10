@@ -352,7 +352,11 @@ class PersistentNode(ModelNode):
         """change, kept with what each drawing beside a file this node is written in draws (*DrawnBefore*) and where
         each code format declared the node when it removes it (``NodeChange.written_at``), read while the graph still
         holds the node, so each format writes the removal then or, for a format switched off or failed now, later
-        (*RemovalWritten*)."""
+        (*RemovalWritten*), and with the name each node its arguments name by path had before the edit
+        (``names_before_edit``)."""
+        named = self.names_before_edit(change.operation, change.arguments)
+        if named:
+            change = replace(change, named_before=named)
         if change.operation != "remove":
             return change
         root = self._source_root
@@ -362,6 +366,12 @@ class PersistentNode(ModelNode):
         # declares, by its format.
         cards = {format: root / at.file for format, at in self._graph_node.places.items() if at.file and format not in DRAWN_FORMATS and not Format(format).is_code and at.file != self.change_file}
         return replace(change, written_at=RemovalWritten.kept_for(drawings, code, root, cards))
+
+    def names_before_edit(self, operation: str, arguments: dict[str, str]) -> dict[str, str]:
+        """The name of each node operation's arguments name by its path, by the argument, as the graph holds it before
+        the edit, which a format written once the graph has taken the edit finds the node by (``NodeChange.named_before``);
+        none for a kind whose edits name no other node."""
+        return {}
 
     def _writes_own_lines(self, edit: str) -> bool:
         """Whether the file its tools named it by writes edit on its own lines as the edit is made: a code file writes
@@ -625,13 +635,15 @@ class PersistentNode(ModelNode):
         by rendering the node through format's adapter over its span at its place there (``_span_rendered``); a node
         with no place in format has nothing to write there (``_nothing_to_write_in``), a node no code declares nothing
         in code. The file its tools named it by is written at its own place there, a code file that is written once the
-        graph has taken the edit (``_writes_own_lines``)."""
+        graph has taken the edit (``_writes_own_lines``). The edit is made with the names the change kept of the nodes
+        its arguments name by path (``named_before``), since the graph has taken the edit by then."""
+        arguments = {**self._arguments_of(change), "named_before": change.named_before}
         if format == self.lines_format:
-            return self._span_rendered(format, self._own_place, change.operation, self._arguments_of(change))
+            return self._span_rendered(format, self._own_place, change.operation, arguments)
         place = self._other_place_in(format)
         if place is None:
             return Format(format).is_code or self._nothing_to_write_in(format)
-        return self._span_rendered(format, place, change.operation, self._arguments_of(change))
+        return self._span_rendered(format, place, change.operation, arguments)
 
     def _other_place_in(self, format: str) -> Location | None:
         """Its place in format, as the graph places it by the format each file is written in (``Node.places``), when

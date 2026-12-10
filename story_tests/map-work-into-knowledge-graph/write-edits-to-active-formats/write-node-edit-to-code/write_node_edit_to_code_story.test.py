@@ -470,7 +470,7 @@ with story("Write Node Edit To Code"):
             # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
             #   -> PersistentNode.write_in("python", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("python")
-            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="graph/change-log", member="append")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append")
         with then("harness/graph/change_log.py holds no method append, every other line as it was, as the python format's adapter renders the edited class"):
             expect((self.project.root / CLASS_CODE).read_text(encoding="utf-8")).to(equal(CLASS_CODE_TEXT.replace('    def append(self, change: NodeChange) -> NodeChange:\n        return self._write(change)\n\n', '')))
         with and_("the knowledge graph holds the class's members as a read of the files does now"):
@@ -488,7 +488,7 @@ with story("Write Node Edit To Code"):
             # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
             #   -> PersistentNode.write_in("python", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("python")
-            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="graph/change-log", member="append", name="add")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append", name="add")
         with then("harness/graph/change_log.py holds def add(self, change: NodeChange) -> NodeChange: in place of def append(...), every other line as it was, as the python format's adapter renders the edited class"):
             expect((self.project.root / CLASS_CODE).read_text(encoding="utf-8")).to(equal(CLASS_CODE_TEXT.replace('def append(', 'def add(')))
         with and_("the knowledge graph holds the class's members as a read of the files does now"):
@@ -506,7 +506,7 @@ with story("Write Node Edit To Code"):
             # Agent -> ooad-class.remove_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
             #   -> PersistentNode.write_in("typescript", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("typescript")
-            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="graph/change-log", member="append")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append")
         with then("harness/graph/change-log.ts holds no method append, every other line as it was, as the typescript format's adapter renders the edited class"):
             expect((self.project.root / CLASS_TS_CODE).read_text(encoding="utf-8")).to(equal(CLASS_TS_CODE_TEXT.replace('  append(change: NodeChange): NodeChange {\n    return this.write(change)\n  }\n\n', '')))
         with and_("the knowledge graph holds the class's members as a read of the files does now"):
@@ -524,7 +524,7 @@ with story("Write Node Edit To Code"):
             # Agent -> ooad-class.rename_member -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown) -> OoadClass._member_taken
             #   -> PersistentNode.write_in("typescript", change) -> CodeClass.span_lines -> CodeClass.span_read -> CodeClass.span_render
             #   -> OoadClass.span_edited -> NodeLines.rendered_over -> ChangeLog.passed("typescript")
-            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="graph/change-log", member="append", name="add")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="graph/change-log", member="graph/change-log/append", name="add")
         with then("harness/graph/change-log.ts holds add(change: NodeChange): NodeChange { in place of append(...) {, every other line as it was, as the typescript format's adapter renders the edited class"):
             expect((self.project.root / CLASS_TS_CODE).read_text(encoding="utf-8")).to(equal(CLASS_TS_CODE_TEXT.replace('  append(', '  add(')))
         with and_("the knowledge graph holds the class's members as a read of the files does now"):

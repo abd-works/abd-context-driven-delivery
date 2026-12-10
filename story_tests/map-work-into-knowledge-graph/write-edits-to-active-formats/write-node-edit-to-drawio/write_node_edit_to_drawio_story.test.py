@@ -288,7 +288,7 @@ with story("Write Node Edit To Drawio"):
         with when("the Agent takes off the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
             # Agent -> ooad-class.remove_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("drawio", change)
             #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("drawio")
-            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="append")
+            self.project.call_from_chat("ooad-class.remove_member", file=CLASS_MODEL, read_path="change-log", member="change-log/append")
         with then("the cell of the class ChangeLog in harness/graph/.context/change-log-persistence-model.drawio lists its members as its drawio format renders the class without append, every other cell and its place as it was"):
             expect(members_drawn(self.project.written)).to(equal(members_drawn(drawn_by(CleanEngineering, CLASS_MEMBERS_MODEL_TEXT.replace('+ append(change: NodeChange): NodeChange\n', '')))))
             expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).to(equal(cell_of(self.project.drawn, "change-log-persistence-model--nodechange")))
@@ -303,7 +303,7 @@ with story("Write Node Edit To Drawio"):
         with when("the Agent renames to add the operation append(change: NodeChange): NodeChange of the class ChangeLog through its node tool"):
             # Agent -> ooad-class.rename_member -> PersistentNode.rendered (markdown) -> PersistentNode.write_in("drawio", change)
             #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("drawio")
-            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="append", name="add")
+            self.project.call_from_chat("ooad-class.rename_member", file=CLASS_MODEL, read_path="change-log", member="change-log/append", name="add")
         with then("the cell of the class ChangeLog in harness/graph/.context/change-log-persistence-model.drawio lists its members as its drawio format renders the class holding add(change: NodeChange): NodeChange, every other cell and its place as it was"):
             expect(members_drawn(self.project.written)).to(equal(members_drawn(drawn_by(CleanEngineering, CLASS_MEMBERS_MODEL_TEXT.replace('+ append(', '+ add(')))))
             expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).to(equal(cell_of(self.project.drawn, "change-log-persistence-model--nodechange")))
