@@ -278,9 +278,10 @@ class OoadClass(OoadNode):
     def span_taken(self, moved: Any, operation: str, arguments: dict) -> None:
         """Have the knowledge graph take operation's edit: a member added, taken off or renamed on a class read from the
         card just rendered is read again with the class from the card (``MovedInGraph.read_again``), as a read of the
-        file holds it; on a class code declares, the members are read again from its code, just rendered
-        (``_members_read_again``), and a member added on its card is taken from the card (``_member_added``). Any other
-        edit gives its node the fact a read of the span gives it."""
+        file holds it; on a class code declares, named by its code, the members are read again from its code, just
+        rendered (``_members_read_again``), and named by its card, a member added on the card is taken from the card
+        (``_member_added``), while a member taken off or renamed is taken from the code once its format renders it there
+        (``source_rendered``). Any other edit gives its node the fact a read of the span gives it."""
         node = self._graph_node
         if operation not in ("remove_member", "rename_member", "new_member"):
             super().span_taken(moved, operation, arguments)
@@ -288,8 +289,15 @@ class OoadClass(OoadNode):
             self.read_again_from_span(moved)
         elif operation == "new_member":
             self._member_added(arguments["declaration"])
-        else:
+        elif not self.span_is_card:
             self._members_read_again(moved, arguments)
+
+    def source_rendered(self, operation: str, arguments: dict) -> None:
+        """Have the graph read the members again from the code that declares this class, once its format rendered a
+        member taken off or renamed on the class's card there (``_members_read_again``)."""
+        if operation in ("remove_member", "rename_member"):
+            node = self._graph_node
+            self._members_read_again(MovedInGraph(node.practice.reading.in_graph, node.source.file), arguments)
 
     def _member_added(self, declaration: str) -> None:
         """Have the graph take the member declaration writes, just put on this class's card, under the class code
