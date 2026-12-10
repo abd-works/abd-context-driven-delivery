@@ -3302,7 +3302,7 @@ test("in sub-agent mode the note gives each code area one robot, keeps ordered w
   await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
 
   const note = carried.join()
-  expect(['Give each robot one code area', 'must happen in order on one robot', 'Run at most 4 robots at once', 'one robot at a time use each thing', 'with its theme, its kind (strategic or tactical, as the agent its cards need) and all its cards in one bot.new call', 'NO THEME: give it one now', 'card id and robot name', 'every card you add']
+  expect(['Give each robot one code area', 'must happen in order on one robot', 'Run at most 4 robots at once', 'one robot at a time use each thing', 'with its theme and all its cards in one bot.new call', 'NO THEME: give it one now', 'card id and robot name', 'every card you add']
     .map(words => note.includes(words))).toEqual([true, true, true, true, true, true, true, true])
 })
 
@@ -4186,13 +4186,6 @@ test("the hand-out starts a strategic card's robot as the strategic robot, and a
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
   expect(['subagent_type "strategic-robot"', 'subagent_type "tactical-robot" when the card is tactical'].map(words => asked[0]!.includes(words))).toEqual([true, true])
-})
-
-// Asked 2026-12-10: the band draws a strategic robot with its own icons, so the queue must know each robot's kind.
-test("the hand-out asks the lead to give a robot it starts its kind, strategic or tactical, as the agent it starts", async ($, on) => {
-  const { asked } = await handOut($, on, ROBOT_CARDS)
-
-  expect(asked[0]).toContain('bot.set_kind(chat="chat-1", bot="Sparky", kind="strategic" or "tactical")')
 })
 
 test("the hand-out carries none of the brief's rules itself", async ($, on) => {

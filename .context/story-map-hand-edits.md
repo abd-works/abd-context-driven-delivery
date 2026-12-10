@@ -295,17 +295,17 @@ Card e87f2a8c1059. A strategic card needs the strongest model and a tactical car
 *When* the lead examines card [b]'s plan at the hand-out
 *Then* the lead starts Scout with the Agent tool, subagent_type tactical-robot
 
-Card 0429c9013bb6. The queue keeps each robot's kind, strategic or tactical, beside its theme, so the band shows the person which robots run on the strongest model. The lead gives the kind when it starts the robot, with bot.new or bot.set_kind, as the hand-out's start words ask. The band draws a strategic robot with its own detailed icon, in the style of the person's chosen Strategic A and B (a visor, ears or armour, a chest panel or a glowing core), and a tactical robot, or one with no kind, with today's icon; each set has twelve looks, one for each robot's place in turn.
+Card 0429c9013bb6. The queue keeps each robot's kind, strategic or tactical, beside its theme, so the band shows the person which robots run on the strongest model. The queue band keeps the kind from the agent the lead starts the robot as, strategic for strategic-robot and tactical for tactical-robot (card 6099f849c472); bot.new and bot.set_kind also take it. The band draws a strategic robot with its own detailed icon, in the style of the person's chosen Strategic A and B (a visor, ears or armour, a chest panel or a glowing core), and a tactical robot, or one with no kind, with today's icon; each set has twelve looks, one for each robot's place in turn.
 
-#### Scenario: The hand-out asks for the robot's kind
+#### Scenario: A robot's kind follows the agent it is started as
 
 *Given* Scout holds Compare agent pools with our robots (b), and Scout is not running
-*When* the queue hands out
-*Then* the lead is asked to give Scout its kind with bot.set_kind, strategic or tactical, as the agent it starts
+*When* the lead starts Scout with the Agent tool, subagent_type tactical-robot
+*Then* the queue keeps Scout's kind as tactical
 
 #### Scenario: Draw strategic robots with strategic icons, each its own
 
-*Given* the lead gave Sparky and Gizmo, the queue's first and second robots, the kind strategic with bot.set_kind
+*Given* Sparky and Gizmo, the queue's first and second robots, were started as strategic-robot
 *When* the band draws the robots
 *Then* Sparky is drawn with the first strategic icon and Gizmo with the second, neither with today's icon
 

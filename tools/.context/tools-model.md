@@ -270,7 +270,7 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 + set_theme(theme: str): dict
 	-> Queue.set_theme
 + set_kind(kind: str): dict
-	// the lead gives it as it starts the robot, as the hand-out asks: strategic for the strategic-robot agent, tactical for the tactical-robot one
+	// the band's agent.spawn hook gives it as a robot is started: strategic for the strategic-robot agent, tactical for the tactical-robot one
 	-> Queue.set_kind
 + rename(name: str): dict
 	// the robot's name press in the band: every item of it and its theme move to name in one change of the queue's file; a name of only spaces, or its own, changes nothing; a name another bot has (no regard to case) or the lead's raises RobotNameTaken
