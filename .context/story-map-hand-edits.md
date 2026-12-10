@@ -281,19 +281,19 @@ Card 6247ba0fd0e4. The chat's task list is copied only onto the card the lead it
 
 ### (S) Lead --> Choose Agent For Robot Card
 
-Card e87f2a8c1059. A robot doing code work needs the strongest model, and a robot reading code, reviewing a card's commits or making a mechanical change does not, so the hand-out starts each robot as one of two agent definitions installed from `cdd_guidance/agents/robots/`: `robot`, for code and practice work, on the strongest model at high effort with every tool, and `researcher`, for research, review and mechanical cards, on a cheaper model at medium effort with the tools to read, search, edit, run a shell and keep its card's steps. Each names the robots' official CDD tool list (`robot-cdd-tools.md`, card ae933c4525da) as the tools it may use for practice work. The lead examines each card's plan and starts its robot with `subagent_type` set to the one that fits.
+Card e87f2a8c1059. A strategic card needs the strongest model and a tactical card does not, so the hand-out starts each robot as one of two agent definitions installed from `cdd_guidance/agents/robots/`. A strategic card is code and practice work that designs something new, crosses more than one practice, or changes the shared graph, line or render code; it goes to `strategic-robot`, on the strongest model at high effort with every tool. A tactical card is research, review, a mechanical change, or a small fix that stays in one file or one practice's own code, names its failing case and needs no new design; it goes to `tactical-robot`, on a cheaper model at medium effort with the tools to read, search, edit, run a shell and keep its card's steps. An unclear card is strategic. Each names the robots' official CDD tool list (`robot-cdd-tools.md`, card ae933c4525da) as the tools it may use for practice work. The lead examines each card's plan and starts its robot with `subagent_type` set to the one that fits.
 
-#### Scenario: Start a code card's robot as a robot
+#### Scenario: Start a strategic card's robot as a strategic robot
 
 *Given* sub-agent mode is on, Sparky holding Write the hand-out rule (a), whose steps generate stories-acceptance-tests and clean-engineering-code
 *When* the queue hands out
-*Then* the lead is asked to start Sparky with the Agent tool, subagent_type robot
+*Then* the lead is asked to start Sparky with the Agent tool, subagent_type strategic-robot
 
-#### Scenario: Start a research card's robot as a researcher
+#### Scenario: Start a tactical card's robot as a tactical robot
 
 *Given* Scout holds Compare agent pools with our robots (b), whose steps read sources and write a findings note
 *When* the lead examines card [b]'s plan at the hand-out
-*Then* the lead starts Scout with the Agent tool, subagent_type researcher
+*Then* the lead starts Scout with the Agent tool, subagent_type tactical-robot
 
 ## Under (E) Share Queue Among Robots (Gizmo, review)
 

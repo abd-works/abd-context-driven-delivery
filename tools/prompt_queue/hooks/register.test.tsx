@@ -4102,10 +4102,10 @@ test("the hand-out tells the lead to pass a failing test a robot reports in anot
 })
 
 // Asked 2026-12-09: every robot ran on the strongest model, research and review cards included.
-test("the hand-out starts each robot as the robot agent, or the researcher agent for a research, review or mechanical card", async ($, on) => {
+test("the hand-out starts a strategic card's robot as the strategic robot, and a tactical card's as the tactical robot", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
-  expect(['subagent_type "robot"', 'subagent_type "researcher" when the card is only research, review or mechanical work'].map(words => asked[0]!.includes(words))).toEqual([true, true])
+  expect(['subagent_type "strategic-robot"', 'subagent_type "tactical-robot" when the card is tactical'].map(words => asked[0]!.includes(words))).toEqual([true, true])
 })
 
 test("the hand-out carries none of the brief's rules itself", async ($, on) => {

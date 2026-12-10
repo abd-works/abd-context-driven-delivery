@@ -1362,7 +1362,7 @@ with description("guidance agents"):
             installed = sorted(path.name for path in (tree / "agents").glob("*.md"))
             expect(installed).to(equal([
                 "context.md", "discoverer.md", "exploratory-testing-supervisor.md", "exploratory-testing-tester.md",
-                "implementation.md", "researcher.md", "robot.md", "specification.md",
+                "implementation.md", "specification.md", "strategic-robot.md", "tactical-robot.md",
             ]))
             expect((tree / "agents" / "discoverer.md").read_text(encoding="utf-8")).to(contain("name: discoverer"))
             expect(((_REPO_ROOT / "cdd_guidance" / "agents" / "discovery.md").is_file())).to(equal(True))
