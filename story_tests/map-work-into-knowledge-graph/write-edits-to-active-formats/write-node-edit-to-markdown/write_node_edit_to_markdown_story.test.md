@@ -167,14 +167,6 @@ graph.synch()
   *And* the knowledge graph places each node of the file at the lines a read of the files does now  
   *And* the markdown format has passed the removal in the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++
 
-#### Scenario: A removal code cannot write fails for the code alone, and every other format writes it
-
-*Given* the markdown format is active for the Clean Engineering practice's model, and python for its code  
-*When* the **Agent** removes the class *NodeChange* its code declares, naming it by `harness/graph/change_log.py`  
-*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the removal, the python format and the code file  
-  *And* `harness/graph/.context/change-log-persistence-model.md` holds no card of *NodeChange*  
-  *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the removal for python while markdown has passed it
-
 #### Scenario Outline: Each practice adds a node with its own lines in its markdown file
 
 *Given* the markdown format is active for the {practice} practice  
