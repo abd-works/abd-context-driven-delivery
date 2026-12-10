@@ -136,7 +136,7 @@ Hand out the robots' next cards. Send each robot its card's words exactly as wri
 
 - Before you start this chat's first robot, give the person a link to the global, project and session files, as robot-brief.show_whole names them, each with its whole path, and start the robots once the person has seen them: what those files hold is what every robot follows, and a mistake there is repeated by every robot.
 - Start each robot below that is not running yet with one Agent call per message, in the background, and send nothing else in that message: a background robot runs alongside the others, so starting them one message after another costs nothing. SendMessage calls to robots already running may go together in one message.
-- Read each card's plan to choose its agent: the robot agent runs code and practice work on the strongest model; the researcher agent runs research, review and mechanical cards on a cheaper one, and hands back any step that needs a CDD practice tool.
+- Read each card's plan to choose its agent. A strategic card goes to the robot agent, on the strongest model: code and practice work that designs something new, crosses more than one practice, or changes the shared graph, line or render code that every practice goes through, where a fix in the wrong place breaks other practices. A tactical card goes to the researcher agent, on a cheaper one: research, review, a mechanical change, or a small fix that stays in one file or one practice's own code, names its failing case (a failing example or the steps that reproduce it), and needs no new design; it hands back any step that needs a CDD practice tool. When a card is unclear, it is strategic: a cheap model is more likely to patch the symptom where it shows than fix the cause where it is.
 - At most {most robots at once} robots run at once: the queue named only the robots below, and the rest wait for a later hand-out.
 - An Agent call that returned an error started no robot: start that robot again, alone in its own message. Never tell the person a robot is running until its Agent call returned a launched agent.
 - When a robot reports a card finished, mark it done with item.done; its next card follows.
@@ -152,7 +152,7 @@ SendMessage to {agent}, telling it to read the robot brief at {robot brief} agai
 
 ## Start a robot on its card
 
-start it with the Agent tool in the background, subagent_type "robot", or subagent_type "researcher" when the card is only research, review or mechanical work, its description starting "{robot}: " and its prompt starting "Card [{card}]: "
+start it with the Agent tool in the background, subagent_type "robot", or subagent_type "researcher" when the card is tactical (research, review, a mechanical change, or a small fix in one file or one practice's own code with its failing case named), its description starting "{robot}: " and its prompt starting "Card [{card}]: "
 
 ## Tell a robot of a change
 
