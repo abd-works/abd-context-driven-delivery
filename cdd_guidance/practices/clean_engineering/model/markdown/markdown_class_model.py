@@ -131,6 +131,9 @@ class ClassHeading:
 
 class MarkdownOoadClass(OoadClass):
 
+    # Its own lines in a class model document are its card.
+    span_is_card = True
+
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:
         super().__init__(name, sequential_order, intent)
         # The card this class was read from, its heading, and the class as it read then.
@@ -173,10 +176,12 @@ class MarkdownOoadClass(OoadClass):
     def span_read(self, lines: List[str], adapter: type) -> Optional["MarkdownOoadClass"]:
         """The class its card, lines, writes, read as the markdown format reads a class under its heading
         (``read_card``), keeping the heading as it is written, in bold or plain; none when its first line is no
-        heading."""
+        heading that names this class, such as a plain section of the document."""
         if not _CLASS_HEADING.match(lines[0]):
             return None
         heading = ClassHeading.read(lines[0].lstrip("#"))
+        if heading.name != self.name:
+            return None
         read = type(self).read_card(heading, "\n".join(lines[1:]), 1)
         read._card_heading = heading
         read.card_level = len(lines[0]) - len(lines[0].lstrip("#"))

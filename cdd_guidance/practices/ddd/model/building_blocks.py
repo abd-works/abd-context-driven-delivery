@@ -281,9 +281,16 @@ class DomainClass(DomainNode, OoadClass):
     _declared_edits = ("set_stereotypes", "set_bases", "remove_member", "rename_member")
 
     @property
+    def span_is_card(self) -> bool:
+        """Whether its own span in the file its tools named it by is its card: a DDD format that writes each card on
+        lines of its own, as the domain model document does (``BoundedContextMap.writes_cards_on_own_lines``)."""
+        adapter = self._graph_node.practice.formats.adapter_class(self.lines_format)
+        return bool(getattr(adapter, "writes_cards_on_own_lines", False))
+
+    @property
     def _named_by_its_card(self) -> bool:
         """Whether its tools named the block by the card it is read from, so the graph reads it again from that card."""
-        return self._graph_node.source.file == self.change_file and self.lines_format == "markdown"
+        return self._graph_node.source.file == self.change_file and self.span_is_card
 
     def _refused(self, operation: str) -> None:
         """Refuse operation when the block cannot take it (*OwnLinesNotWritten*): a new member on a block code declares,

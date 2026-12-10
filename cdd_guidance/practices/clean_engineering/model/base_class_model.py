@@ -166,9 +166,9 @@ class OoadClass(OoadNode):
         declares the class declares the member too, its declaration rendered again by its language's adapter
         (``rendered_edits``). A class its tools named by a file of another format, or a declaration that writes no
         member, is refused before any line is written (*OwnLinesNotWritten*, *NoMemberWritten*)."""
-        if self.lines_format != "markdown":
+        if not self.span_is_card:
             raise OwnLinesNotWritten(self, "add")
-        self._written_by("markdown").member_of(declaration)
+        self.member_of(declaration)
         return self.rendered("new_member", declaration=declaration)
 
     def member_of(self, declaration: str) -> "Property | Operation":
@@ -232,6 +232,9 @@ class OoadClass(OoadNode):
     # A member taken off or renamed is written in the code that declares the class as the edit is made, and the graph
     # reads the class's members again from it.
     code_read_again = ("remove_member", "rename_member")
+    # Whether its own span in the file its tools named it by is its card, a heading and the lines under it, which the
+    # graph reads it again from once an edit rendered it, and which a member is added on; a card's class says so.
+    span_is_card: bool = False
 
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
         """Make operation's edit on read, this class as a format's adapter read it from its card or its declaration:
@@ -281,7 +284,7 @@ class OoadClass(OoadNode):
         node = self._graph_node
         if operation not in ("remove_member", "rename_member", "new_member"):
             super().span_taken(moved, operation, arguments)
-        elif node.source.file == self.change_file and self.lines_format == "markdown":
+        elif node.source.file == self.change_file and self.span_is_card:
             self.read_again_from_span(moved)
         elif operation == "new_member":
             self._member_added(arguments["declaration"])
@@ -293,10 +296,10 @@ class OoadClass(OoadNode):
         declares: the part the card now begins at the member's line (*CardLines* ``member_line``, *MovedInGraph*
         ``added_at``). The class code declares a block of another practice as, named by that practice's card, takes no
         member that card declares, since its code takes none either."""
-        if self.lines_format != "markdown":
+        if not self.span_is_card:
             return
         node = self._graph_node
-        name = self._written_by("markdown").member_of(declaration).name
+        name = self.member_of(declaration).name
         line = CardLines("\n".join(self.persisted_on.file_texts.of(self._source_root / self.change_file))).member_line(self.name, name)
         if line is None or MovedInGraph(node.practice.reading.in_graph, self.change_file).added_at(line, node) is None:
             raise OwnLinesNotWritten(self, "add")

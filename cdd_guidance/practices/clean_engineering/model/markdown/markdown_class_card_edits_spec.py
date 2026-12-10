@@ -65,3 +65,17 @@ with description("a class card rendered again for one edit of its class"):
     with description("that adds a declaration writing no member"):
         with it("should refuse it"):
             expect(lambda: _edited("new_member", declaration="??")).to(raise_error(NoMemberWritten))
+
+
+with description("a class's own span in a class model document"):
+    with description("that is a plain section of the document"):
+        with it("should be read as no card of the class"):
+            expect(MarkdownOoadClass("ChangeLog", 1).span_read(["## Constraint", "", "Write each change once."], MarkdownCleanEngineeringModel)).to(equal(None))
+
+    with description("that is another class's card"):
+        with it("should be read as no card of the class"):
+            expect(MarkdownOoadClass("ChangeLog", 1).span_read(["## NodeChange <<Value Object>>", "", "------", "+ path: str", "----"], MarkdownCleanEngineeringModel)).to(equal(None))
+
+    with description("that is its card"):
+        with it("should be read as the class its card writes"):
+            expect(MarkdownOoadClass("ChangeLog", 1).span_read(CARD, MarkdownCleanEngineeringModel).name).to(equal("ChangeLog"))

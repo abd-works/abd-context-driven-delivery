@@ -169,6 +169,8 @@ def _quoted(notes: list[str]) -> list[str]:
 class MarkdownBoundedContextMap(BoundedContextMap):
     """The `markdown` format: `## Context | owner` headings, `### Aggregate` sections under them, then the event map."""
 
+    writes_cards_on_own_lines = True
+
     def __init__(self) -> None:
         super().__init__()
         # The lines of the text being parsed, and the line the next context is looked for from.

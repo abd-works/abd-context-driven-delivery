@@ -785,6 +785,9 @@ class BoundedContextMap(FormatAdapter):
     context loads its own children."""
 
     bounded_context_type: type[BoundedContext] = BoundedContext
+    # Whether the format writes each building block's card on lines of its own, as a document does, which one card's
+    # edit renders (``card_read``); a drawing draws every card of an aggregate together.
+    writes_cards_on_own_lines: bool = False
 
     def card_read(self, lines: list[str]) -> "DomainClass | None":
         """The building block lines, one card of the format, write; none for a format that writes no card on lines of
