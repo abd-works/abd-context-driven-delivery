@@ -217,7 +217,8 @@ const cardClassOf = (ticket: TicketClient, isDragged: boolean, shownDrop: DropKi
 
 // Every card drags, locked or not: Active session only keeps commands to the active session's chat, and a move runs
 // nothing in a chat. Chrome starts no drag on a button, and the card's hit button covers the card, so it carries the
-// card's drag too. A press on an empty area of the card chooses its ticket and opens the card; its controls do their own
+// card's drag too. It sits inside the comment wrapper, which is positioned and would otherwise lie over it, so a press
+// on the card's empty area reaches it and a right-click there opens the comment menu. A press on an empty area of the card chooses its ticket and opens the card; its controls do their own
 // work instead.
 export function TicketCardView({ ticket, spot }: { ticket: TicketClient; spot: CardSpot }) {
   const { page, state } = useBoard()
@@ -227,8 +228,8 @@ export function TicketCardView({ ticket, spot }: { ticket: TicketClient; spot: C
   if (!stage) return null
   return (
     <div className={cardClassOf(ticket, state.dragged === ticket.address, shownDrop)} data-ticket={ticket.name} draggable {...handlers} onClick={() => page.cards.open(ticket)} style={{ borderColor: borderColorOf(ticket, isSelected), borderWidth: ticket.isActive ? ACTIVE_BORDER_WIDTH : 1 }}>
-      <button className="card-hit" aria-label={`Show ${ticket.title}`} draggable />
       <SubjectCommentView ticket={ticket} subject={ticket.prompts.comment_subject} isShown={isSelected}>
+        <button className="card-hit" aria-label={`Show ${ticket.title}`} draggable />
         <CardFaceView ticket={ticket} stage={stage} />
       </SubjectCommentView>
       {state.openCard === ticket.name ? <OpenCardView ticket={ticket} stage={stage} spot={spot} /> : null}
