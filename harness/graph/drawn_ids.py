@@ -2,19 +2,23 @@
 
 A format's adapter works out each cell's id, or each board element's key, from the node it draws, so a node renamed is
 drawn under new ids, and so is every node under it, while a node removed is drawn under none. No practice spells those
-ids by hand: the adapter that draws the cells is the only one that names them. So the model the knowledge graph holds is
-rendered through the adapter before the graph takes the edit and again after it (*DrawnAgain*), and the two lists of
-ids say what the edit changed. For a rename, the ids the two renders write at the same place are paired (``paired``),
-since the renders differ only in the names the rename changed, and the drawing's own cells are given their new ids first
-(``rekeyed``), so the drawing drawn again finds each where the person left it. For a removal, the ids the second render
-no longer writes are the node's, and each cell or element keyed by one, with each that names one, is taken off the
-drawing (``taken_out``). Every other line of the drawing is as it was."""
+ids by hand: the adapter that draws the cells is the only one that names them, and as it draws each it says which node,
+by its path on the knowledge graph, the cell draws, or which nodes an arrow joins (*DrawnPaths*). So the model the
+knowledge graph holds is rendered through the adapter before the graph takes the edit and again after it (*DrawnAgain*),
+and the two renders' cells, each keyed by its nodes' paths (*DrawnKeys*), say what the edit changed. For a rename, each
+cell the render before drew is paired with the one the render after draws for the same nodes, the renamed node's path
+written as it is now (``paired``), and the drawing's own cells are given their new ids first (``rekeyed``), so the
+drawing drawn again finds each where the person left it. For a removal, the ids the second render no longer writes are
+the node's, and each cell or element keyed by one, with each that names one, is taken off the drawing (``taken_out``).
+Every other line of the drawing is as it was."""
 
 from __future__ import annotations
 
 import re
-from collections.abc import Collection
-from difflib import SequenceMatcher
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 
 from harness.markdown.format import Format
 from harness.whiteboard.whiteboard import Whiteboard
@@ -23,10 +27,113 @@ from harness.whiteboard.whiteboard import Whiteboard
 _CELL_ID = re.compile(r'<(?:mxCell|UserObject)\b[^>]*?(?<![\w-])id="([^"]*)"')
 # An attribute of a cell that names a cell by its id: its own, the cell it sits in, and the ends of a link.
 _NAMING = re.compile(r'(?<![\w-])(id|parent|source|target)="([^"]*)"')
+# The opening tag of a draw.io cell, written on its own or wrapped to carry a link: the only tags whose attributes name
+# a cell, so a page's, a diagram's or a geometry's attribute that happens to equal a cell's id stays as it was.
+_CELL_TAG = re.compile(r'<(?:mxCell|UserObject|object)\b[^>]*>')
+# The cells every draw.io page holds, drawn for no node.
+_PAGE_CELLS = frozenset({"0", "1"})
 # A draw.io cell, written on its own or wrapped to carry a link, with what it holds, the indent before it and the line
 # break after it, so taking it out leaves every other line as it was.
 _CELL = re.compile(r'[ \t]*<(mxCell|UserObject)\b[^>]*?(?:/>|>.*?</\1>)[ \t]*(?:\r?\n)?', re.DOTALL)
 _DRAWIO = "drawio"
+
+
+# A cell's key: the paths, on the knowledge graph, of the nodes it draws, an arrow's both ends', then the part of them it
+# draws, such as a class's card or the words under a section's title.
+CellKey = tuple[str, ...]
+
+
+class CellDrawnWithoutPath(ValueError):
+    """An edit could not keep a drawing's cell where the person placed it: the render before the edit drew a cell its
+    adapter gave no node's path for, which the render after it draws under no id of its own, so nothing says which cell
+    it became."""
+
+    def __init__(self, format: Format, cell_id: str) -> None:
+        super().__init__(f"the {format.name} adapter drew the cell {cell_id!r} without saying which node it draws (DrawnPaths.drawn), so a rename cannot tell which cell it became")
+        self.cell_id = cell_id
+
+
+@dataclass(frozen=True)
+class DrawnKeys:
+    """The ids one render gave its cells, in the order it wrote them, and the key of each it drew for nodes."""
+
+    ids: tuple[str, ...] = ()
+    keys: dict[str, CellKey] = field(default_factory=dict)
+
+    def renamed(self, was: str, now: str) -> DrawnKeys:
+        """These keys with each path that is was, or under it, written under now: the keys a render after a rename of
+        the node at was to now gives the same cells."""
+        def moved(path: str) -> str:
+            return now + path[len(was):] if path == was or path.startswith(was + "/") else path
+        return DrawnKeys(self.ids, {cell: tuple(moved(part) for part in key[:-1]) + key[-1:] for cell, key in self.keys.items()})
+
+    def said(self) -> dict[str, object]:
+        """These keys as a change keeps them."""
+        return {"ids": list(self.ids), "keys": {cell: list(key) for cell, key in self.keys.items()}}
+
+    @classmethod
+    def from_said(cls, said: dict[str, object]) -> DrawnKeys:
+        """What a change keeps (``said``)."""
+        keys = said.get("keys", {})
+        return cls(tuple(said.get("ids", ())), {cell: tuple(key) for cell, key in keys.items()} if isinstance(keys, dict) else {})
+
+
+_GATHERED: ContextVar[dict[str, CellKey] | None] = ContextVar("drawn_paths", default=None)
+
+
+class DrawnPaths:
+    """The node each cell a render draws is for, as the adapter drawing it says, gathered while the render runs."""
+
+    @staticmethod
+    @contextmanager
+    def gathering() -> Iterator[dict[str, CellKey]]:
+        """Gather, while the block runs, the key of each cell a render draws, by the cell's id; it fills as it runs."""
+        found: dict[str, CellKey] = {}
+        token = _GATHERED.set(found)
+        try:
+            yield found
+        finally:
+            _GATHERED.reset(token)
+
+    @staticmethod
+    def drawn(cell_id: str, *paths: str, part: str = "") -> None:
+        """Say that the cell cell_id draws part of the node at each of paths, on the knowledge graph, such as a class's
+        card (one path) or an arrow from one node to another (two); nothing outside a gathering."""
+        found = _GATHERED.get()
+        if found is None:
+            return
+        key, taken, again = (*paths, part), set(found.values()), 1
+        if found.get(str(cell_id)) == key:
+            return
+        while key in taken:
+            # A second cell drawn for the same nodes, such as a card a page draws twice, is keyed by its turn.
+            again += 1
+            key = (*paths, f"{part}#{again}")
+        found[str(cell_id)] = key
+
+    @staticmethod
+    def drawn_round(cell_id: str, paths: Collection[str], part: str, above: int = 1) -> None:
+        """Say that the cell cell_id is drawn round the cells of the nodes at paths, as an aggregate's box round its
+        classes' cards: it draws the node they share, the one above every node of paths by above levels (*DrawnPaths*
+        ``drawn``); nothing when a cell inside is drawn for no node, or they share none."""
+        if not paths or not all(paths):
+            return
+        shared = [path.split("/")[:-above] for path in paths]
+        common = shared[0]
+        for other in shared[1:]:
+            common = _shared_start(common, other)
+        if common:
+            DrawnPaths.drawn(cell_id, "/".join(common), part=part)
+
+
+def _shared_start(one: list[str], other: list[str]) -> list[str]:
+    """The parts one and other start with alike."""
+    shared: list[str] = []
+    for mine, theirs in zip(one, other):
+        if mine != theirs:
+            break
+        shared.append(mine)
+    return shared
 
 
 class DrawnIds:
@@ -45,14 +152,64 @@ class DrawnIds:
             return _CELL_ID.findall(text)
         return [str(element.id) for element in Whiteboard.from_text(text).elements]
 
-    def paired(self, was: list[str], now: list[str]) -> dict[str, str]:
-        """Each id the render before an edit gave (was) that the render after it gives as another (now), by the place
-        both write it at: ids both write stay, and each run of ids one render writes in place of as many of the
-        other's is paired in order."""
+    def keyed(self, text: str, said: dict[str, CellKey]) -> DrawnKeys:
+        """The ids text, a render in the format, gives its cells, each keyed as its adapter said it drew it (said). A
+        draw.io cell the adapter said nothing of is keyed under a cell it did, as the adapter names it: drawn inside one,
+        which it numbers within that one, such as a region inside a screen's card, by that cell's key and its turn among
+        the cells inside it; else under one whose id its own id goes on from, such as a story's screen under its card
+        (`{card}/screen/...`), by that cell's key and the rest of its id."""
+        keys = dict(said)
+        if self._format.name == _DRAWIO and text.strip():
+            self._keyed_inside(text, keys)
+            self._keyed_under(text, keys)
+        return DrawnKeys(tuple(self.of(text)), keys)
+
+    def _keyed_inside(self, text: str, keys: dict[str, CellKey]) -> None:
+        """Key each cell of text drawn inside a keyed cell, which the adapter numbers within it, by that cell's key and
+        its turn among the cells inside it."""
+        turns: dict[str, int] = {}
+        holder = ""
+        for tag in _CELL_TAG.findall(text):
+            named = dict(_NAMING.findall(tag))
+            if not tag.startswith("<mxCell"):
+                # A cell wrapped to carry a link: the wrapper holds its id, the cell inside it its parent.
+                holder = named.get("id", "")
+                continue
+            cell, parent = named.get("id", holder), named.get("parent", "")
+            holder = ""
+            if cell and cell not in keys and parent in keys:
+                turns[parent] = turns.get(parent, 0) + 1
+                above = keys[parent]
+                keys[cell] = (*above[:-1], f"{above[-1]}/{turns[parent]}")
+
+    def _keyed_under(self, text: str, keys: dict[str, CellKey]) -> None:
+        """Key each cell of text still unkeyed whose id goes on from a keyed cell's, `/` between, by the key of the
+        longest such cell and the rest of its id."""
+        for cell in self.of(text):
+            if cell in keys:
+                continue
+            above = max((held for held in keys if cell.startswith(held + "/")), key=len, default=None)
+            if above is not None:
+                key = keys[above]
+                keys[cell] = (*key[:-1], f"{key[-1]}{cell[len(above):]}")
+
+    def paired(self, before: DrawnKeys, after: DrawnKeys) -> dict[str, str]:
+        """Each id the render before an edit gave (before) that the render after it gives as another (after), paired by
+        the cell's key: each cell before is the cell after drawn for the same nodes, the keys before already written
+        with a renamed node's path as it is now (``DrawnKeys.renamed``). An id both give stays, and one no cell after
+        is drawn for is a node gone. An id before that neither is, drawn for no node, cannot be paired and is refused
+        (*CellDrawnWithoutPath*), since keeping it by its place would give the person's cell to another node."""
+        now = {key: cell for cell, key in after.keys.items()}
+        drawn_after = set(after.ids)
         keys: dict[str, str] = {}
-        for tag, start, end, now_start, now_end in SequenceMatcher(None, was, now, autojunk=False).get_opcodes():
-            if tag == "replace" and end - start == now_end - now_start:
-                keys.update(zip(was[start:end], now[now_start:now_end]))
+        for cell in before.ids:
+            key = before.keys.get(cell)
+            if key is None:
+                if cell not in drawn_after and cell not in _PAGE_CELLS:
+                    raise CellDrawnWithoutPath(self._format, cell)
+                continue
+            if key in now and now[key] != cell:
+                keys[cell] = now[key]
         return keys
 
     def rekeyed(self, text: str, keys: dict[str, str]) -> str:
@@ -61,7 +218,7 @@ class DrawnIds:
         if not keys or not text.strip():
             return text
         if self._format.name == _DRAWIO:
-            return _NAMING.sub(lambda named: f'{named.group(1)}="{keys.get(named.group(2), named.group(2))}"', text)
+            return _CELL_TAG.sub(lambda tag: _NAMING.sub(lambda named: f'{named.group(1)}="{keys.get(named.group(2), named.group(2))}"', tag.group(0)), text)
         board = Whiteboard.from_text(text)
         return board.save() if board.ids_moved(keys) else text
 

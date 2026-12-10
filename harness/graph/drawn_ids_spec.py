@@ -1,13 +1,14 @@
-"""The ids a render gives a drawing's cells or a board's elements: read from a render, paired between a render of the
-model before a rename and one after it, given to the drawing's own cells, and taken off it for a node removed, every
-other line of the drawing as it was (card b14c61cd51d9)."""
+"""The ids a render gives a drawing's cells or a board's elements: read from a render, keyed by the paths of the nodes
+each draws, paired by that key between a render of the model before a rename and one after it, given to the drawing's
+own cells, and taken off it for a node removed, every other line of the drawing as it was (cards b14c61cd51d9,
+7d52fe62717c)."""
 
 import json
 
-from expects import equal, expect
+from expects import equal, expect, raise_error
 from mamba import context, description, it
 
-from harness.graph.drawn_ids import DrawnIds
+from harness.graph.drawn_ids import CellDrawnWithoutPath, DrawnIds, DrawnKeys, DrawnPaths
 from harness.markdown.format import Format
 
 # Seed: a class diagram as its render draws it, Order's card holding a cell inside it, an arrow from Order to Line,
@@ -26,6 +27,23 @@ _DRAWING = (
     '</mxfile>\n'
 )
 _RENAMED = _DRAWING.replace('label="Order"', 'label="Purchase"').replace("m--order", "m--purchase")
+# What the adapter said each cell of the two renders draws: Order at m/order, renamed m/purchase, Line at m/line, and
+# the arrow between them; the cell inside Order's card, the page's own cells and the note it said nothing of.
+_SAID = {"m--order": ("m/order", ""), "m--line": ("m/line", ""), "m--order-to-m--line": ("m/order", "m/line", "association")}
+_SAID_RENAMED = {"m--purchase": ("m/purchase", ""), "m--line": ("m/line", ""), "m--purchase-to-m--line": ("m/purchase", "m/line", "association")}
+
+
+def _keyed(text: str, said: dict) -> DrawnKeys:
+    """text's ids keyed as an adapter said it drew them, while a render gathered them (*DrawnPaths*)."""
+    with DrawnPaths.gathering() as gathered:
+        for cell, key in said.items():
+            DrawnPaths.drawn(cell, *key[:-1], part=key[-1])
+    return DrawnIds(Format("drawio")).keyed(text, gathered)
+
+
+def _paired(before: str, said: dict, after: str, said_after: dict) -> dict:
+    """The pairing of a render before Order's rename to Purchase with one after it."""
+    return DrawnIds(Format("drawio")).paired(_keyed(before, said).renamed("m/order", "m/purchase"), _keyed(after, said_after))
 
 
 def _board(*elements: tuple[str, dict]) -> str:
@@ -45,14 +63,36 @@ with description("the ids a render gives a drawing's cells"):
         with it("should read each cell's id in the order the drawing writes them"):
             expect(DrawnIds(Format("drawio")).of(_DRAWING)).to(equal(["0", "1", "m--order", "m--order/total", "m--line", "m--order-to-m--line", "note"]))
 
+        with it("should key a cell drawn inside a cell the adapter keyed by that cell's key and its turn inside it"):
+            expect(_keyed(_DRAWING, _SAID).keys["m--order/total"]).to(equal(("m/order", "/1")))
+
         with context("rendered before a rename and after it"):
-            with it("should pair each id the render gave before with the one it gives after, where they differ"):
-                ids = DrawnIds(Format("drawio"))
-                expect(ids.paired(ids.of(_DRAWING), ids.of(_RENAMED))).to(equal({"m--order": "m--purchase", "m--order/total": "m--purchase/total", "m--order-to-m--line": "m--purchase-to-m--line"}))
+            with it("should pair each cell with the one drawn for the same nodes, the renamed node's path as it is now"):
+                expect(_paired(_DRAWING, _SAID, _RENAMED, _SAID_RENAMED)).to(equal({"m--order": "m--purchase", "m--order/total": "m--purchase/total", "m--order-to-m--line": "m--purchase-to-m--line"}))
+
+            with it("should pair them though the render after draws a cell more, which no place in the order pairs"):
+                more = _RENAMED.replace('  <mxCell id="note"', '  <mxCell id="m--purchase-badge" value="new" vertex="1" parent="1" />\n  <mxCell id="note"')
+                said = {**_SAID_RENAMED, "m--purchase-badge": ("m/purchase", "badge")}
+                expect(_paired(_DRAWING, _SAID, more, said)).to(equal({"m--order": "m--purchase", "m--order/total": "m--purchase/total", "m--order-to-m--line": "m--purchase-to-m--line"}))
+
+            with it("should pair them though the render after writes its cells in another order"):
+                line = '  <mxCell id="m--line" value="Line" vertex="1" parent="1" />\n'
+                reordered = _RENAMED.replace(line, "").replace('  <UserObject label="Purchase"', line + '  <UserObject label="Purchase"')
+                expect(_paired(_DRAWING, _SAID, reordered, _SAID_RENAMED)).to(equal({"m--order": "m--purchase", "m--order/total": "m--purchase/total", "m--order-to-m--line": "m--purchase-to-m--line"}))
+
+            with it("should refuse a cell the render before drew for no node and the render after no longer draws"):
+                unsaid = {cell: key for cell, key in _SAID.items() if cell != "m--line"}
+                gone = _RENAMED.replace('  <mxCell id="m--line" value="Line" vertex="1" parent="1" />\n', "")
+                expect(lambda: _paired(_DRAWING.replace('"m--line"', '"m--line-old"'), unsaid, gone, _SAID_RENAMED)).to(raise_error(CellDrawnWithoutPath))
 
             with it("should give the drawing's cells their new ids, with every cell and arrow that names one, the rest as it was"):
                 keys = {"m--order": "m--purchase", "m--order/total": "m--purchase/total", "m--order-to-m--line": "m--purchase-to-m--line"}
                 expect(DrawnIds(Format("drawio")).rekeyed(_DRAWING, keys)).to(equal(_DRAWING.replace("m--order", "m--purchase")))
+
+            with it("should leave an attribute of no cell that equals an id as it was"):
+                paged = _DRAWING.replace("<mxfile>", '<mxfile>\n  <diagram id="m--order" name="Order">').replace("</mxfile>", "  </diagram>\n</mxfile>")
+                rekeyed = DrawnIds(Format("drawio")).rekeyed(paged, {"m--order": "m--purchase"})
+                expect('<diagram id="m--order" name="Order">' in rekeyed).to(equal(True))
 
         with context("of a node removed"):
             with it("should take off its cells, each cell inside one and each arrow that joins one, every other line as it was"):

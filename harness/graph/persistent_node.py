@@ -364,15 +364,23 @@ class PersistentNode(ModelNode):
         named = self.names_before_edit(change.operation, change.arguments)
         if named:
             change = replace(change, named_before=named)
-        if change.operation != "remove":
+        if not self.keeps_drawn_before(change.operation):
             return change
         root = self._source_root
         drawings = {format: before for format in DRAWN_FORMATS if (before := self._drawn_before(format, root)) is not None}
+        if change.operation != "remove":
+            return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code={}, cards={})) if drawings else change
         code = {format: self.code_files_in(format) for format in Format.CODE}
         # Each other file that writes the node's own lines, such as the card a model document gives a class code
         # declares, by its format.
         cards = {format: root / at.file for format, at in self._graph_node.places.items() if at.file and format not in DRAWN_FORMATS and not Format(format).is_code and at.file != self.change_file}
         return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code=code, cards=cards))
+
+    def keeps_drawn_before(self, operation: str) -> bool:
+        """Whether a change of operation keeps what each drawing drew before the graph takes it (*DrawnBefore*), since
+        it changes the ids of cells a person placed: a rename, whose cells are paired with the ones a render after it
+        draws for the same nodes, and a removal, whose cells are taken off."""
+        return operation in ("remove", "rename")
 
     def names_before_edit(self, operation: str, arguments: dict[str, str]) -> dict[str, str]:
         """The name of each node operation's arguments name by its path, by the argument, as the graph holds it before
@@ -570,7 +578,7 @@ class PersistentNode(ModelNode):
         """Write the rename in format: drawn again keeping each cell's place, in code at its shapes or place, else at its
         place in format."""
         if format in DRAWN_FORMATS:
-            return self._drawn_renamed(format)
+            return self._drawn_renamed(format, change)
         if Format(format).is_code:
             return self._code_renamed(format, change)
         return self._place_renamed(format, change)
@@ -679,19 +687,23 @@ class PersistentNode(ModelNode):
         if drawn is None:
             return None
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).before(self._practice.formats, self.persisted_on, file, root)
+        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).before(self._practice.formats, self.persisted_on, file, root, self.graph_path)
 
-    def _drawn_renamed(self, format: str) -> bool:
+    def _drawn_renamed(self, format: str, change: NodeChange) -> bool:
         """Draw change, a rename, in the drawing in format beside a file this node is written in, from the model the
         graph now holds of that file, each cell of the node and of every node under it given the id the practice's
-        adapter now gives it first, paired with the ids the drawing holds, so each stays where the person placed it
-        (*DrawnAgain* ``renamed``); whether it could. A file with no drawing beside it has nothing to draw, and
-        passes."""
+        adapter now gives the cell drawn for the same node first, paired by its path with the ids the change kept of
+        the render before it (*DrawnBefore*), so each stays where the person placed it (*DrawnAgain* ``renamed``);
+        whether it could. A file with no drawing beside it has nothing to draw, and passes; a change that kept nothing
+        of the drawing cannot tell its cells apart, and is not written."""
         drawn = self._drawn_in(format)
         if drawn is None:
             return True
+        kept = change.written_at.drawings.get(format)
+        if kept is None:
+            return False
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).renamed(self._practice.formats, self.persisted_on, [file])
+        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).renamed(self._practice.formats, self.persisted_on, [file], DrawnBefore.from_said(kept), self.graph_path)
 
     def _drawn_again(self, format: str) -> bool:
         """Draw the drawing in format beside a file this node is written in again from the model the graph now holds of

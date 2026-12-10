@@ -49,11 +49,19 @@ class _Told(WriteFailuresTold):
         self.told.append(edit)
 
 
+class _Written:
+    """Where a fidelity's files are written: a drawing beside none of them."""
+
+    def saved_beside(self, file, format: str) -> None:
+        return None
+
+
 class _Chosen:
-    """What a session keeps for one fidelity: the formats switched on for it."""
+    """What a session keeps for one fidelity: the formats switched on for it, and where its files are written."""
 
     def __init__(self, formats: list[str]) -> None:
         self.chosen_formats = formats
+        self.written = _Written()
 
 
 class _Fidelity:

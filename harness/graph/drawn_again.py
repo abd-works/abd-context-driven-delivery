@@ -9,11 +9,12 @@ title and the address it was published to, as the Render action saves it. The dr
 graph keeps of it, so a drawing changed by hand is refused (*FileChangedOutside*).
 
 A rename or a removal changes the ids the practice's adapter gives the cells of the node and of every node under it
-(*DrawnIds*). A rename pairs the ids the drawing holds, which the render before it gave, with those a render after it
-gives, and gives the drawing's cells their new ids before it is drawn again, so each stays where the person placed it
-(``renamed``). A removal keeps with its change the ids a render of the model gave before the graph took it (``ids``),
-since only those tell the node's cells from cells a person drew, and takes off the cells whose ids a render after it no
-longer gives, every other line as it was (``taken_out``)."""
+(*DrawnIds*). Either keeps with its change the ids a render of the model gave before the graph took it, each keyed by the
+paths of the nodes it draws (``ids``), since only those tell the node's cells from cells a person drew. A rename pairs
+each with the id a render after it gives the cell drawn for the same nodes, the renamed node's path written as it is
+now, and gives the drawing's cells their new ids before it is drawn again, so each stays where the person placed it
+(``renamed``). A removal takes off the cells whose ids a render after it no longer gives, every other line as it was
+(``taken_out``)."""
 
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from harness.graph.drawn_ids import DrawnIds
+from harness.graph.drawn_ids import DrawnIds, DrawnKeys, DrawnPaths
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import RenderRequest
 from harness.markdown.format import Format
@@ -36,21 +37,28 @@ _WHITEBOARD = "whiteboard"
 @dataclass(frozen=True)
 class DrawnBefore:
     """What a drawing drew before an edit, as the edit's change keeps it (``NodeChange.written_at``), read before the
-    graph took the edit: the drawing and the file it is beside, each a path from the project's root, and the ids the
-    practice's adapter gave its cells then (``DrawnAgain.ids``)."""
+    graph took the edit: the drawing and the file it is beside, each a path from the project's root, the ids the
+    practice's adapter gave its cells then, each keyed by the paths of the nodes it draws (``DrawnAgain.ids``), and the
+    path the edited node had on the knowledge graph then, which a rename finds its cells' keys under."""
 
     drawing: str
     file: str
-    ids: tuple[str, ...]
+    drawn: DrawnKeys
+    path: str = ""
+
+    @property
+    def ids(self) -> tuple[str, ...]:
+        """The ids the render before the edit gave, in the order it wrote them."""
+        return self.drawn.ids
 
     def said(self) -> dict[str, Any]:
         """This as a change keeps it."""
-        return {"drawing": self.drawing, "file": self.file, "ids": list(self.ids)}
+        return {"drawing": self.drawing, "file": self.file, "path": self.path, **self.drawn.said()}
 
     @classmethod
     def from_said(cls, said: dict[str, Any]) -> DrawnBefore:
         """What a change keeps (``said``)."""
-        return cls(str(said["drawing"]), str(said["file"]), tuple(said.get("ids", ())))
+        return cls(str(said["drawing"]), str(said["file"]), DrawnKeys.from_said(said), str(said.get("path", "")))
 
     def again(self, texts: FileTexts, root: Path, format: Format) -> DrawnAgain:
         """The drawing, drawn again over the text texts keeps of it, root the project's folder."""
@@ -92,33 +100,32 @@ class DrawnAgain:
         self.drawn(formats, drawn)
         return True
 
-    def before(self, formats: Any, graph: Any, file: Path, root: Path) -> DrawnBefore:
-        """What the drawing draws of file, the file it is beside, before an edit the graph has yet to take, each path
-        from root, the project's folder (*DrawnBefore*)."""
-        return DrawnBefore(_relative(self._drawing, root), _relative(file, root), tuple(self.ids(formats, graph, [file])))
+    def before(self, formats: Any, graph: Any, file: Path, root: Path, path: str) -> DrawnBefore:
+        """What the drawing draws of file, the file it is beside, before an edit the graph has yet to take of the node
+        at path, each file's path from root, the project's folder (*DrawnBefore*)."""
+        return DrawnBefore(_relative(self._drawing, root), _relative(file, root), self.ids(formats, graph, [file]), path)
 
-    def ids(self, formats: Any, graph: Any, files: list[Path]) -> list[str]:
+    def ids(self, formats: Any, graph: Any, files: list[Path]) -> DrawnKeys:
         """The ids the practice's adapter gives the cells of the model graph holds of files, the file the drawing is
-        beside, rendered alone onto no drawing, in the order it writes them; none when graph holds no model of them."""
+        beside, rendered alone onto no drawing, in the order it writes them, each keyed by the paths of the nodes it
+        draws; none when graph holds no model of them."""
         drawn = formats.drawn_for(self._format, graph, files)
-        return self._ids_of(formats, drawn) if drawn is not None else []
+        return self._drawn_keys(formats, drawn)[0] if drawn is not None else DrawnKeys()
 
-    def renamed(self, formats: Any, graph: Any, files: list[Path]) -> bool:
-        """Draw a rename over the drawing from the model graph now holds of files, rendered alone: each cell of the
-        drawing keyed by an id this render gives as another, at the same place among the ids both write, first given
-        the new one, with every cell that names it (*DrawnIds* ``paired``), then the render written onto the drawing,
-        each cell where the person placed it and what only the drawing held kept (*KeptDocument*); whether the graph
-        held a model of files to draw. A drawing is written by a render of the graph's model, so the ids it holds are
-        those a render gave before the rename, and pairing them needs no render of the model as it was. The render is
-        made onto no drawing, since an adapter reading the drawing as it was would find the old name on a cell and keep
-        it as something only the drawing held."""
+    def renamed(self, formats: Any, graph: Any, files: list[Path], before: DrawnBefore, now: str) -> bool:
+        """Draw a rename of the node at the path it had before (before), at now since, over the drawing from the model graph now holds of
+        files, rendered alone: each cell of the drawing keyed by an id the render before the rename gave first
+        given the id this render gives the cell drawn for the same nodes, with every cell that names it (*DrawnIds*
+        ``paired``), then the render written onto the drawing, each cell where the person placed it and what only the
+        drawing held kept (*KeptDocument*); whether the graph held a model of files to draw. The render is made onto no
+        drawing, since an adapter reading the drawing as it was would find the old name on a cell and keep it as
+        something only the drawing held."""
         drawn = formats.drawn_for(self._format, graph, files)
         if drawn is None:
             return False
-        rendered = formats.render(RenderRequest(self._format, previous="", drawn=drawn))
+        after, rendered = self._drawn_keys(formats, drawn)
         ids = DrawnIds(self._format)
-        held = self._held
-        self._kept_onto(ids.rekeyed(held, ids.paired(ids.of(held), ids.of(str(rendered.content)))), rendered)
+        self._kept_onto(ids.rekeyed(self._held, ids.paired(before.drawn.renamed(before.path, now), after)), rendered)
         return True
 
     def taken_out(self, formats: Any, graph: Any, files: list[Path], was: list[str]) -> None:
@@ -126,11 +133,15 @@ class DrawnAgain:
         render of the model graph now holds of files no longer gives, each cell drawn inside one and each arrow that
         joins one, every other line as it was."""
         drawn = formats.drawn_for(self._format, graph, files)
-        now = set(self._ids_of(formats, drawn)) if drawn is not None else set()
+        now = set(self._drawn_keys(formats, drawn)[0].ids) if drawn is not None else set()
         self._written(DrawnIds(self._format).taken_out(self._held, [cell for cell in was if cell not in now]))
 
-    def _ids_of(self, formats: Any, drawn: object) -> list[str]:
-        return DrawnIds(self._format).of(str(formats.render(RenderRequest(self._format, previous="", drawn=drawn)).content))
+    def _drawn_keys(self, formats: Any, drawn: object) -> tuple[DrawnKeys, Any]:
+        """drawn rendered alone onto no drawing, and the ids it gives its cells, each keyed by the paths of the nodes
+        the adapter says it draws (*DrawnPaths*)."""
+        with DrawnPaths.gathering() as keys:
+            rendered = formats.render(RenderRequest(self._format, previous="", drawn=drawn))
+        return DrawnIds(self._format).keyed(str(rendered.content), keys), rendered
 
     @property
     def _held(self) -> str:
