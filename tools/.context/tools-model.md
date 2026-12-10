@@ -143,6 +143,8 @@ The items one chat has queued, in the order they will be done, kept in a file in
 	// its own items, given to no bot
 + bots: list[Bot]
 + themes: dict[str, str]
++ kinds: dict[str, str]
+	// each bot's kind, strategic or tactical, by its name, kept beside the themes; the band draws a strategic robot with its own detailed robots
 + is_on: bool
 + is_sub_agent_mode: bool
 	// on for a chat that never chose
@@ -169,8 +171,8 @@ The items one chat has queued, in the order they will be done, kept in a file in
 	// the only call that answers the whole queue; the band draws from it
 + new_item(text: str, steps: list[str] | None = None): dict
 	// {"ok": true, "id": ...}; text that is only spaces raises ItemTextEmpty
-+ new_bot(name: str, theme: str, items: list[NewItem]): dict
-	// {"ok": true, "ids": [...]}; a bot with no name raises RobotNotNamed
++ new_bot(name: str, theme: str, items: list[NewItem], kind: str = ""): dict
+	// {"ok": true, "ids": [...]}; a bot with no name raises RobotNotNamed, a kind neither strategic nor tactical BotKindUnknown
 + save_to_file(path: str): dict
 + load_from_file(path: str): dict
 	// keeps a copy of the queue it replaces in the archive first; a missing file raises SavedQueueNotFound, a file holding no queue QueueFileUnreadable
@@ -210,8 +212,10 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + attach_to_item(item: str, pasted: PastedFile): dict
 	-> PastedFile.saved_as
 + set_theme(robot: str, theme: str): dict
++ set_kind(robot: str, kind: str): dict
+	// strategic or tactical, kept in lower case; only spaces takes it off; any other kind raises BotKindUnknown
 + rename_bot(robot: str, name: str): dict
-	// moves the robot's items and its theme in one write of the queue's file; a name another bot has, or the lead's, raises RobotNameTaken
+	// moves the robot's items, its theme and its kind in one write of the queue's file; a name another bot has, or the lead's, raises RobotNameTaken
 + remove_bot(robot: str): dict
 + keep_robot_run(robot: str, card: str, tokens: int, seconds: int): dict
 	// one line in robot-runs.jsonl beside the queue, its outcome Item.run_outcome, or handed off for a card a handoff took
@@ -245,12 +249,14 @@ The items one chat has queued, in the order they will be done, kept in a file in
 
 ## Bot
 
-A robot of a chat's queue in sub-agent mode: its name, as the queue first spelled it, its theme, and the items given to it. The queue's file keeps it as the robot on each of its items and its theme in the queue's themes.
+A robot of a chat's queue in sub-agent mode: its name, as the queue first spelled it, its theme, its kind, and the items given to it. The queue's file keeps it as the robot on each of its items, its theme in the queue's themes and its kind in the queue's kinds.
 
 + Bot(queue: Queue, name: str)
 ------
 + name: str
 + theme: str
++ kind: str
+	// strategic or tactical, as the lead started it; empty when nobody gave it one
 + items: list[Item]
 + next_item: Item | None
 	// its first item that waits (Item.is_waiting): never done, asking a decision, or waiting on another chat
@@ -258,16 +264,19 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 	// whether it stands for the lead chat itself (LEAD_ROBOT), which works its cards and starts no robot for them
 ----
 + load(chat: str, bot: str, call: ToolCall): Bot
-+ new(chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, call: ToolCall): dict
-	// creates the bot with its theme and its items, each with its steps, in one call; a bot already on the queue gets the items after its own and keeps its theme when theme is empty
++ new(chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, kind: str = "", call: ToolCall): dict
+	// creates the bot with its theme, its kind and its items, each with its steps, in one call; a bot already on the queue gets the items after its own and keeps its theme and kind when they are empty
 	-> Queue.new_bot
 + set_theme(theme: str): dict
 	-> Queue.set_theme
++ set_kind(kind: str): dict
+	// the lead gives it as it starts the robot, as the hand-out asks: strategic for the strategic-robot agent, tactical for the tactical-robot one
+	-> Queue.set_kind
 + rename(name: str): dict
 	// the robot's name press in the band: every item of it and its theme move to name in one change of the queue's file; a name of only spaces, or its own, changes nothing; a name another bot has (no regard to case) or the lead's raises RobotNameTaken
 	-> Queue.rename_bot
 + remove(): dict
-	// its items go back to no bot, keeping their work; its theme comes off
+	// its items go back to no bot, keeping their work; its theme and kind come off
 	-> Queue.remove_bot
 + flush(): dict
 	// takes off its done items only, archived, as queue.flush does for the whole queue; its open items and its theme stay; the robot line's flush button calls it

@@ -82,6 +82,11 @@ _IS_ON = "is_on"
 _IS_SUB_AGENT_MODE = "is_sub_agent_mode"
 # The key under which the queue's file keeps each robot's theme, by the robot's name as the queue spells it.
 _THEMES = "themes"
+# The key under which the queue's file keeps each robot's kind, beside its theme, by the robot's name as the queue spells it.
+_KINDS = "kinds"
+# The kinds a robot is started as: strategic on the strongest model, tactical on a cheaper one, as the hand-out chooses
+# its agent; the band draws each kind with its own robots.
+ROBOT_KINDS = ("strategic", "tactical")
 # The key under which the queue's file lists each source, such as a handoff, whose prompts were queued once.
 _QUEUED_SOURCES = "handoffs"
 # The key under which the queue's file keeps the latest handoff that took its cards, and the ids of those cards.
@@ -957,9 +962,9 @@ class Bot:
     @classmethod
     @mcp
     @agent_tool
-    def new(cls, chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, *, call: ToolCall) -> dict:
-        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, and its items, each {text, steps}, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme when theme is empty. A bot with no name is refused. Answers only that it worked, with the ids of the new items."""
-        return Queue.load(chat, call=call).new_bot(name, theme, items or [])
+    def new(cls, chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, kind: str = "", *, call: ToolCall) -> dict:
+        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, its kind, strategic or tactical as the agent it is started as, and its items, each {text, steps}, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme and kind when they are empty. A bot with no name, or a kind that is neither strategic nor tactical, is refused. Answers only that it worked, with the ids of the new items."""
+        return Queue.load(chat, call=call).new_bot(name, theme, items or [], kind)
 
     @property
     def name(self) -> str:
@@ -969,6 +974,11 @@ class Bot:
     def theme(self) -> str:
         """Its theme; empty when nobody gave it one."""
         return self._queue.themes.get(self._name, "")
+
+    @property
+    def kind(self) -> str:
+        """Its kind, strategic or tactical, as the lead started it; empty when nobody gave it one."""
+        return self._queue.kinds.get(self._name, "")
 
     @property
     def items(self) -> list[Item]:
@@ -1003,6 +1013,12 @@ class Bot:
     def set_theme(self, theme: str) -> dict:
         """Give this bot its theme: its purpose or topic as one sentence, which the queue band shows beside the bot while its items are closed. A theme given on several lines is kept as one line, a theme of only spaces takes the bot's theme off, and a bot with no name is refused. Answers only that it worked."""
         return self._queue.set_theme(self._name, theme)
+
+    @mcp
+    @agent_tool
+    def set_kind(self, kind: str) -> dict:
+        """Give this bot its kind as the lead starts it: strategic when it starts the strategic-robot agent, tactical when it starts the tactical-robot agent; the queue band draws a strategic robot with its own detailed robots and a tactical one, or one with no kind, with the plain ones. A kind of only spaces takes it off; any other kind, or a bot with no name, is refused, and the bot keeps the kind it had. Answers only that it worked."""
+        return self._queue.set_kind(self._name, kind)
 
     @mcp
     @agent_tool
@@ -1129,6 +1145,15 @@ class RobotNotNamed(ValueError):
         self.theme = theme
 
 
+class BotKindUnknown(ValueError):
+    """A call gave a bot a kind that is neither strategic nor tactical, which no agent is started as."""
+
+    def __init__(self, robot: str, kind: str) -> None:
+        super().__init__(f"{kind!r} is no kind of robot, so {robot!r} keeps the kind it had: give one of {', '.join(ROBOT_KINDS)}")
+        self.robot = robot
+        self.kind = kind
+
+
 class RobotRunsUnreadable(JsonFileUnreadable):
     """A chat's record of robot runs holds a line that is not a run. Nothing is written over it, so a person can repair
     it or move it away."""
@@ -1166,6 +1191,13 @@ class PromptHandedOff(PromptNotQueued):
             "handoff up works it now: stop its work, keep what is done, and report what you changed")
         self.prompt = prompt
         self.handoff = handoff
+
+
+def _checked_kind(robot: str, kind: str) -> None:
+    """Refuse kind for robot unless it is strategic, tactical, or only spaces, which takes a kind off; case and outer
+    spaces aside."""
+    if kind.strip() and kind.strip().casefold() not in ROBOT_KINDS:
+        raise BotKindUnknown(robot, kind)
 
 
 def _checked_cards(cards: object, refused: Callable[[str], QueueFileUnreadable]) -> list[dict]:
@@ -1252,8 +1284,8 @@ class Queue:
 
     @property
     def bots(self) -> list[Bot]:
-        """Its bots, in the order their first item stands, then the bots that have only a theme."""
-        named = [*(item.robot for item in self.prompts if item.robot), *self.themes]
+        """Its bots, in the order their first item stands, then the bots that have only a theme or a kind."""
+        named = [*(item.robot for item in self.prompts if item.robot), *self.themes, *self.kinds]
         spelled = {name.casefold(): name for name in reversed(named)}
         return [Bot(self, spelled[key]) for key in dict.fromkeys(name.casefold() for name in named)]
 
@@ -1307,6 +1339,13 @@ class Queue:
         """Each bot's theme, its purpose or topic in one sentence, by the bot's name as the queue spells it: the band
         shows it beside a bot whose items are closed. A bot nobody gave a theme has none."""
         return dict(self._file.read().get(_THEMES, {}))
+
+    @property
+    @data_field
+    def kinds(self) -> dict[str, str]:
+        """Each bot's kind, strategic or tactical, by the bot's name as the queue spells it: the band draws a strategic
+        robot with its own detailed robots and the rest with the plain ones. A bot nobody gave a kind has none."""
+        return dict(self._file.read().get(_KINDS, {}))
 
     @property
     @data_field(reference=True)
@@ -1417,12 +1456,14 @@ class Queue:
             self._keep([*self.prompts, made])
         return _ok(id=made.id)
 
-    def new_bot(self, name: str, theme: str, items: list[NewItem]) -> dict:
-        """The bot named name, with its theme and its items, each with its steps, queued at the bottom in one change; a
-        bot already on the queue gets the items after its own and keeps its theme when theme is empty. Answers only
-        that it worked, with the ids of the new items."""
+    def new_bot(self, name: str, theme: str, items: list[NewItem], kind: str = "") -> dict:
+        """The bot named name, with its theme, its kind and its items, each with its steps, queued at the bottom in one
+        change; a bot already on the queue gets the items after its own and keeps its theme and kind when they are
+        empty. A kind that is neither strategic nor tactical is refused before anything is queued. Answers only that it
+        worked, with the ids of the new items."""
         if not name.strip():
             raise RobotNotNamed(name, theme)
+        _checked_kind(name, kind)
         with self._file.held():
             named = self._robot_as_spelled(name)
             made = [Item.new(item.get("text", ""), item.get("steps"), named) for item in items]
@@ -1430,6 +1471,8 @@ class Queue:
             self._keep([*self.prompts, *made])
             if " ".join(theme.split()):
                 self._keep_theme(named, theme)
+            if kind.strip():
+                self._keep_kind(named, kind)
         return _ok(ids=[item.id for item in made])
 
     @mcp
@@ -1474,7 +1517,7 @@ class Queue:
         self._copy_whole_file()
         taken_up = held.get(_QUEUED_SOURCES, [])
         handed_off = {"handoff": handoff.name, "cards": [card["id"] for card in held["prompts"]]}
-        self._file.write({**held, "prompts": [], _THEMES: {}, _IS_ON: False, _HANDED_OFF: handed_off, _QUEUED_SOURCES: [*dict.fromkeys([*taken_up, handoff.name])]})
+        self._file.write({**held, "prompts": [], _THEMES: {}, _KINDS: {}, _IS_ON: False, _HANDED_OFF: handed_off, _QUEUED_SOURCES: [*dict.fromkeys([*taken_up, handoff.name])]})
 
     def take_up_handoff(self, handoff: Handoff) -> int:
         """Build this queue again from the queue handoff kept beside it (keep_with_handoff), once, when that queue holds
@@ -1541,7 +1584,7 @@ class Queue:
         with self._file.held():
             self._copy_whole_file()
             self._take_off(self.prompts)
-            self._file.write({**self._file.read(), "prompts": [], _THEMES: {}})
+            self._file.write({**self._file.read(), "prompts": [], _THEMES: {}, _KINDS: {}})
         return _ok()
 
     @mcp
@@ -1669,6 +1712,16 @@ class Queue:
             self._keep_theme(self._robot_as_spelled(robot), theme)
         return _ok()
 
+    def set_kind(self, robot: str, kind: str) -> dict:
+        """Give the bot named robot its kind, strategic or tactical; a kind of only spaces takes it off, and any other
+        is refused."""
+        if not robot.strip():
+            raise RobotNotNamed(robot, kind)
+        _checked_kind(robot, kind)
+        with self._file.held():
+            self._keep_kind(self._robot_as_spelled(robot), kind)
+        return _ok()
+
     def rename_bot(self, robot: str, name: str) -> dict:
         """Move every item of the bot named robot, and its theme, to name; a name of only spaces changes nothing, and a
         name another bot has, or the lead's, is refused."""
@@ -1678,21 +1731,23 @@ class Queue:
         with self._file.held():
             self._refuse_taken_name(robot, renamed)
             theme = self.bot(robot).theme
+            kind = self.bot(robot).kind
             held = self.prompts
             for item in held:
                 if item.robot.casefold() == robot.casefold():
                     item._assign(renamed)
-            themes = self._themes_with(self._themes_with(self.themes, robot, ""), renamed, theme)
-            self._keep(held, {_THEMES: themes})
+            themes = self._by_robot_with(self._by_robot_with(self.themes, robot, ""), renamed, theme)
+            kinds = self._by_robot_with(self._by_robot_with(self.kinds, robot, ""), renamed, kind)
+            self._keep(held, {_THEMES: themes, _KINDS: kinds})
         return _ok()
 
     def _refuse_taken_name(self, robot: str, name: str) -> None:
-        taken = {item.robot.casefold() for item in self.prompts} | {held.casefold() for held in self.themes} | {LEAD_ROBOT}
+        taken = {item.robot.casefold() for item in self.prompts} | {held.casefold() for held in [*self.themes, *self.kinds]} | {LEAD_ROBOT}
         if name.casefold() != robot.casefold() and name.casefold() in taken:
             raise RobotNameTaken(robot, name)
 
     def remove_bot(self, robot: str) -> dict:
-        """Give every item of the bot named robot back to no bot and take its theme off."""
+        """Give every item of the bot named robot back to no bot and take its theme and kind off."""
         with self._file.held():
             held = self.prompts
             for item in held:
@@ -1700,16 +1755,22 @@ class Queue:
                     item._assign("")
             self._keep(held)
             self._keep_theme(robot, "")
+            self._keep_kind(robot, "")
         return _ok()
 
     def _keep_theme(self, robot: str, theme: str) -> None:
         """Keep theme as robot's one-line theme beside the other bots' themes. Its caller holds the queue's file."""
-        self._file.write({**self._file.read(), _THEMES: self._themes_with(self.themes, robot, theme)})
+        self._file.write({**self._file.read(), _THEMES: self._by_robot_with(self.themes, robot, theme)})
 
-    def _themes_with(self, themes: dict[str, str], robot: str, theme: str) -> dict[str, str]:
-        """themes with theme as robot's one-line theme in place of any it had; a theme of only spaces takes it off."""
-        sentence = " ".join(theme.split())
-        kept = {held: said for held, said in themes.items() if held.casefold() != robot.casefold()}
+    def _keep_kind(self, robot: str, kind: str) -> None:
+        """Keep kind, in lower case, as robot's kind beside the other bots' kinds. Its caller holds the queue's file."""
+        self._file.write({**self._file.read(), _KINDS: self._by_robot_with(self.kinds, robot, kind.strip().casefold())})
+
+    def _by_robot_with(self, by_robot: dict[str, str], robot: str, said: str) -> dict[str, str]:
+        """by_robot, each bot's theme or each bot's kind, with said as robot's, one line, in place of any it had; said
+        of only spaces takes robot's off."""
+        sentence = " ".join(said.split())
+        kept = {held: other for held, other in by_robot.items() if held.casefold() != robot.casefold()}
         return {**kept, robot: sentence} if sentence else kept
 
     def _to_send(self, held: list[Item], prompts: list[str], to_chat: str) -> list[Item]:
@@ -1742,7 +1803,7 @@ class Queue:
         robot's, with no regard to case or outer spaces; robot without its outer spaces when neither has it, so a bot
         given its theme before its first item keeps one spelling."""
         named = robot.strip()
-        held = [*(item.robot for item in self.prompts), *self.themes]
+        held = [*(item.robot for item in self.prompts), *self.themes, *self.kinds]
         return next((spelled for spelled in held if spelled and spelled.casefold() == named.casefold()), named)
 
     def _answered(self, held: list[Item]) -> list[Item | DonePromptBrief]:
@@ -1782,7 +1843,7 @@ class Queue:
         return "\n".join([heading, "", restart, "", *listed])
 
     def _saved_queue(self, path: Path) -> dict:
-        """What the queue file at path gives a queue built from it: its items, its bots' themes, and whether it is on
+        """What the queue file at path gives a queue built from it: its items, its bots' themes and kinds, and whether it is on
         when it says. A file that is not there, or that holds no queue, is refused."""
         saved = JsonFile(path, QueueFileUnreadable)
         if not saved.exists():
@@ -1790,7 +1851,7 @@ class Queue:
         held = saved.read()
         cards = _checked_cards(held.get("prompts", []), lambda fault: QueueFileUnreadable(path, ValueError(fault)))
         on = {_IS_ON: held[_IS_ON]} if _IS_ON in held else {}
-        return {"prompts": cards, _THEMES: dict(held.get(_THEMES, {})), **on}
+        return {"prompts": cards, _THEMES: dict(held.get(_THEMES, {})), _KINDS: dict(held.get(_KINDS, {})), **on}
 
     def _copy_whole_file(self) -> Path:
         """Keeps a copy of the queue's file, every field it holds, in the chat's queue archive, named for when it was

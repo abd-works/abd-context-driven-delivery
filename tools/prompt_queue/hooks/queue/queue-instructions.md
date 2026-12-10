@@ -59,7 +59,7 @@ A cdd server restart, a plugin reload, a redeploy or a retest is never a step of
 - Put work that must happen in order on one robot, after the card it waits on: a fix and the test of it, a change and the work that builds on it, so no robot waits on another or hands its result over.
 - Run at most {most robots at once} robots at once. Every robot runs specs, builds, the server and a browser on this one machine, so past that they compete for processor and memory and each one goes slower. Before starting a robot, give its card to a robot already in that code area; start a new robot only for a code area no robot owns, and only while fewer than {most robots at once} run.
 - Let one robot at a time use each thing there is only one of: the cdd server restart, the browser pane, a heavy or e2e run, a shared spec file. Name in the brief which robot owns each one, and tell the others to leave it alone or ask this chat.
-- Create each robot with its theme and all its cards in one bot.new call, or give a robot already on the queue its theme with bot.set_theme, in the same message that starts it or gives it its first card: its code area in a few words, so the queue band shows what each robot owns and the next card finds its robot.
+- Create each robot with its theme, its kind (strategic or tactical, as the agent its cards need) and all its cards in one bot.new call, or give a robot already on the queue its theme with bot.set_theme, in the same message that starts it or gives it its first card: its code area in a few words, so the queue band shows what each robot owns and the next card finds its robot.
 - Group cards by the code they change, not by the words in their titles: two cards about the Story UI that change the saving code belong to the saving robot. Read the files each card touches before assigning it.
 - Keep what robots must follow in the robot instructions, three files robot-brief.show_whole names, each line a pointer to where the rule is written, not the rule restated, so a robot reads the source that validate and the reviewers check against:
   - global: where CDD keeps its tools, rules and context, and the gotchas of working beside other robots;
@@ -152,7 +152,7 @@ SendMessage to {agent}, telling it to read the robot brief at {robot brief} agai
 
 ## Start a robot on its card
 
-start it with the Agent tool in the background, subagent_type "strategic-robot", or subagent_type "tactical-robot" when the card is tactical (research, review, a mechanical change, or a small fix in one file or one practice's own code with its failing case named), its description starting "{robot}: " and its prompt starting "Card [{card}]: "
+start it with the Agent tool in the background, subagent_type "strategic-robot", or subagent_type "tactical-robot" when the card is tactical (research, review, a mechanical change, or a small fix in one file or one practice's own code with its failing case named), its description starting "{robot}: " and its prompt starting "Card [{card}]: ", and in the same message give it its kind with bot.set_kind(chat="{chat}", bot="{robot}", kind="strategic" or "tactical"), as the agent you start, so the queue band draws it as that kind
 
 ## Tell a robot of a change
 

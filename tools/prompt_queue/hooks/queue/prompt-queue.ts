@@ -1600,7 +1600,7 @@ function handOutOf(words: QueueInstructions, handed: Required<HandOutCard>[], ag
   const cards = handed.map(card => {
     const how = agents[card.bot]
       ? words.of('Hand a running robot its card', { agent: agents[card.bot]!, 'robot brief': brief })
-      : words.of('Start a robot on its card', { robot: card.bot, card: card.id })
+      : words.of('Start a robot on its card', { robot: card.bot, card: card.id, chat })
     return `- ${card.bot} (${how}), card [${card.id}]: ${card.text}`
   })
   return words.of('Hand out', { ...standingWords(words), chat, 'robot brief': brief, cards: cards.join('\n') })
