@@ -342,12 +342,13 @@ node.persist(change)
 | DDD | makes the aggregate's root | value object *OrderLine* | Aggregate Root, Entity | `.context/domain-model.md` | `#### OrderLine <<Aggregate Root>> <<Entity>>` |
 | DDD | makes a value object of | root *Order* | Value Object | `.context/domain-model.md` | `#### Order <<Value Object>>` |
 
-#### Scenario: A practice that cannot write markdown yet fails loudly and keeps the change
+#### Scenario: A rename markdown cannot write yet fails for markdown alone and keeps the change
 
-*Given* the markdown format is active for a practice whose nodes cannot yet write their markdown lines  
-*When* the **Agent** renames one of its nodes  
-*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and the file  
-  *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename until the markdown format passes it
+*Given* the markdown format is active for the DDD practice's model, and python for its tactics, and `.context/domain-model.md` writes the repository *OrderRepository* as a block inside the card of its root *Order*, which markdown cannot rename yet  
+*When* the **Agent** renames the repository *OrderRepository* its code declares, naming it by `ordering/order/order.py`  
+*Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and the code file  
+  *And* `.context/domain-model.md` is as it was  
+  *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename for the model's markdown while python has passed it
 
 #### Scenario: A story renamed on the story map warns on every read while the folder of its old path keeps its story files
 

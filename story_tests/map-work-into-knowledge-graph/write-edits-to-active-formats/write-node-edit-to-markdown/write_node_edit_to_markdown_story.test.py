@@ -21,7 +21,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_REALIZATION_TWO_CONTEXTS_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT, BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_REALIZATION_TWO_CONTEXTS_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -1054,17 +1054,21 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the edit in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
-    with scenario("A practice that cannot write markdown yet fails loudly and keeps the change"):
-        with given("the markdown format is active for a practice whose nodes cannot yet write their markdown lines"):
-            # UX, whose screens are written in its map's JSON: no markdown file writes a screen's lines yet.
-            self.project = MarkdownProject(UX_MAP, UX_MAP_TEXT, "ux", "ia")
+    with scenario("A rename markdown cannot write yet fails for markdown alone and keeps the change"):
+        with given("the markdown format is active for the DDD practice's model, and python for its tactics, and .context/domain-model.md writes the repository OrderRepository as a block inside the card of its root Order, which markdown cannot rename yet"):
+            self.model_text = DOMAIN_MODEL_TEXT.replace("\n#### OrderRepository <<Repository>>\n\n", "\n**OrderRepository** «Repository»\n")
+            self.project = MarkdownProject(DOMAIN_MODEL, self.model_text, "ddd", "model", also={AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"})
+            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "ddd", "fidelity": "tactics", "format": "python", "is_chosen": True})
             self.failures = FailuresTold()
-        with when("the Agent renames one of its nodes"):
-            # Agent -> screen.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("markdown", change)
-            #   -> lines_written_in -> False -> WriteFailuresTold.failed(FailedWrite)
-            self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
-        with then("the chat is sent a Failed Write naming the rename, the markdown format and the file"):
-            expect([told for told in self.failures.told if told.startswith(f"markdown could not write change 1 (rename on ordering/catalog) to {UX_MAP}")]).not_to(be_empty)
-        with and_("the Change Log keeps the rename until the markdown format passes it"):
-            expect((self.project.markdown_passed, self.project.last_change)).to(equal((0, 1)))
+        with when("the Agent renames the repository OrderRepository its code declares, naming it by ordering/order/order.py"):
+            # Agent -> domain-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("markdown", change)
+            #   -> PersistentNode._place_renamed -> DomainClass.renamed_on_own_lines -> OwnLinesNotWritten -> WriteFailuresTold.failed(FailedWrite)
+            self.project.call_from_chat("domain-class.rename", file=AGGREGATE_CODE, read_path="ordering/order/order-repository", name="OrderArchive")
+        with then("the chat is sent a Failed Write naming the rename, the markdown format and the code file"):
+            expect([told for told in self.failures.told if told.startswith(f"markdown could not write change 1 (rename on ordering/order/order-repository) to {AGGREGATE_CODE}")]).not_to(be_empty)
+        with and_(".context/domain-model.md is as it was"):
+            expect(self.project.written).to(equal(self.model_text))
+        with and_("the Change Log keeps the rename for the model's markdown while python has passed it"):
+            log = ToolCall({}, self.project.root).session.graph.changes
+            expect((log.position_of(FidelityFormat("ddd", "model", "markdown")), log.position_of(FidelityFormat("ddd", "tactics", "python")))).to(equal((0, 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
