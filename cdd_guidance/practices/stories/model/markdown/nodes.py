@@ -26,7 +26,7 @@ from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType
-from cdd_guidance.practices.stories.model.story_map import Background, Examples, StepType, Scenario
+from cdd_guidance.practices.stories.model.story_map import Background, Examples, Step, StepType, Scenario
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, ending_as_read, has_map_structure, is_outline, read_at, read_map, read_node
@@ -42,7 +42,7 @@ from harness.guidance.practice_formats import OnFile, Written
 
 if TYPE_CHECKING:
     from harness.graph.file_texts import FileTexts
-    from cdd_guidance.practices.stories.model.story_map import Step, StoryNode
+    from cdd_guidance.practices.stories.model.story_map import StoryNode
 
 # The heading a sketch writes its Stories section under, which tells a sketch from a story map already written.
 _SKETCH_SECTION = "## stories:"
@@ -174,10 +174,29 @@ class MarkdownScenario(Scenario):
         elif operation == "edit_description":
             read.description_text = arguments["description"].strip()
         elif operation == "step_said":
-            step = [each for first in read.steps for each in (first, *first.ands)][arguments["at"]]
+            step = _steps_flat(read)[arguments["at"]]
             step.keyword, step.text = arguments["keyword"], arguments["text"]
+        elif operation == "continued":
+            _continued(_steps_flat(read)[arguments["at"] - 1], arguments["keyword"], arguments["text"])
         else:
             raise OwnLinesNotWritten(self, operation)
+
+
+def _steps_flat(scenario: "MarkdownScenario") -> List["Step"]:
+    """Each step of scenario and each And and But chained onto it, in the order its lines write them."""
+    return [each for first in scenario.steps for each in (first, *first.ands)]
+
+
+def _continued(above: "Step", keyword: str, text: str) -> None:
+    """Chain a step saying text, opening with keyword, onto the chain above is in, just after above."""
+    top = above.parent if isinstance(above.parent, Step) else above
+    chained = top.ands
+    at = 0 if above is top else chained.index(above) + 1
+    continued = type(above)(text, top.step_type)
+    continued.keyword = keyword
+    for order, step in enumerate([*chained[:at], continued, *chained[at:]], start=1):
+        step.sequential_order = order
+    top.ands = [*chained[:at], continued, *chained[at:]]
 
 
 def _example_tables(examples: "Examples") -> List[tuple]:

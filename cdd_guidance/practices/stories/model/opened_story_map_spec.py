@@ -10,6 +10,7 @@ from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import ToolCall
+from harness.graph.change_log import NodeChange
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused
@@ -54,6 +55,22 @@ _UNMAPPED = (
 )
 
 
+_STORY_TEST_FILE = "story_tests/sell-books/take-orders/gift-order/gift_order_story.test.py"
+_STORY_TEST = (
+    "from story_test import given, scenario, story, then, when\n"
+    "\n"
+    "# Story: Gift Order\n"
+    'with story("Gift Order"):\n'
+    '    with scenario("Gift an order"):\n'
+    '        with given("a Customer with an open order"):\n'
+    "            pass\n"
+    '        with when("the Customer marks the order as a gift"):\n'
+    "            pass\n"
+    '        with then("the order is wrapped"):\n'
+    "            pass\n"
+)
+
+
 class _Project:
     """A throwaway project whose open session holds the story map, its scenarios file, and a scenarios file of a story
     no story map lists, its knowledge graph read by the first load."""
@@ -73,6 +90,11 @@ class _Project:
         """The story called name, on the map the session's graph holds of file."""
         story_map = StoryMap.load(file, call=self.call)
         return next(story for epic in story_map.epics for sub_epic in epic.epics for story in sub_epic.stories if story.name == name)
+
+    def write(self, file: str, text: str) -> None:
+        """file written with text before the graph is first read."""
+        (self.root / file).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / file).write_text(text, encoding="utf-8")
 
     def text(self, file: str) -> str:
         return (self.root / file).read_text(encoding="utf-8")
@@ -128,6 +150,20 @@ with description("a story map opened in a session, an edit of one of its nodes s
 
         with it("should write only the step's line, its keyword kept"):
             expect(self.project.text(_SCENARIOS_FILE)).to(equal(_SCENARIOS.replace("*When* the Customer marks the order as a gift", "*When* the Customer marks the order as a present")))
+
+    with context("of a step whose words are changed, written in the story test that writes it in Python"):
+        with before.all:
+            self.project = _Project()
+            self.project.write(_STORY_TEST_FILE, _STORY_TEST)
+            step = self.project.story(_SCENARIOS_FILE, "Gift Order").scenarios[0].steps[1]
+            step.text = "the Customer marks the order as a present"
+            self.project.wrote = step.code_edit_written("python", NodeChange(type(step).__name__, step.read_path, _SCENARIOS_FILE, "rename", {"name": step.text}))
+
+        with after.all:
+            self.project.removed()
+
+        with it("should write only the step's opening line"):
+            expect(self.project.text(_STORY_TEST_FILE)).to(equal(_STORY_TEST.replace('when("the Customer marks the order as a gift")', 'when("the Customer marks the order as a present")')))
 
     with context("of a story no story map lists, given an actor through its scenarios file"):
         with before.all:

@@ -1059,10 +1059,10 @@ class Step(CodeHeld):
         return True
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
-        """Write the step's edit in each block the story tests of format write it as: what it says or the keyword it
-        opens with, the step rendered through the format's adapter (``rendered_in_code``); its block, and those of the steps chained onto it, moved before the step it
-        moved before, or taken out; a step chained onto it put in after the last one. A step no story test writes has
-        nothing to write there; a rename, which writes only its name, fails loudly."""
+        """Write the step's edit in each block the story tests of format write it as: what it says (``rename``) or the
+        keyword it opens with, the step rendered through the format's adapter (``rendered_in_code``); its block, and
+        those of the steps chained onto it, moved before the step it moved before, or taken out; a step chained onto it
+        put in after the last one. A step no story test writes has nothing to write there."""
         opened = self.story_map.opened
         if change.operation in ("rename", "edit_keyword"):
             return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.text})

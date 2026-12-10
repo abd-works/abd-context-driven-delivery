@@ -572,10 +572,12 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         return self._save_step_lines(step, lambda lines, node, scenario, at: scenario.rendered_on(node, None, "step_said", {**said, "at": at}), True)
 
     def save_continued(self, continued: StoryNode) -> StoryMap:
-        """Save continued, an And or But chained onto a step, made on the map last shown, by putting in its line after
-        the line above it (*ScenarioNodeLines* ``continuation_put_after``) and having the graph take the steps chained
-        onto that step as they now read, as ``save_step_said`` saves a step."""
-        return self._save_step_lines(continued, lambda lines, node, scenario, at: lines.continuation_put_after(at - 1, continued), False)
+        """Save continued, an And or But chained onto a step, made on the map last shown, by rendering its scenario
+        through the markdown adapter with continued chained after the step line above it (*StoryNode* ``rendered_on``),
+        every other line left as it was, and having the graph take the steps chained onto that step as they now read,
+        as ``save_step_said`` saves a step."""
+        said = {"keyword": continued.keyword, "text": continued.text}
+        return self._save_step_lines(continued, lambda lines, node, scenario, at: scenario.rendered_on(node, None, "continued", {**said, "at": at}), False)
 
     def _save_step_lines(self, step: StoryNode, write: Callable[[ScenarioNodeLines, Node, StoryNode, int], bool], whole: bool) -> StoryMap:
         """Write step's lines in its scenario's, as write writes them on the lines of the graph's node of its scenario at

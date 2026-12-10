@@ -8,7 +8,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
 
-from cdd_guidance.practices.stories.model.markdown.markup import MarkdownExample, MarkdownStep, step_line
+from cdd_guidance.practices.stories.model.markdown.markup import _CONTINUATION_INDENT, _LINE_BREAK, MarkdownExample, MarkdownStep, step_line
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step
@@ -96,11 +96,9 @@ class SectionSteps:
     def write(self, owner: "Scenario | Background") -> str:
         pending = self._pending.setdefault(id(owner), self._steps_of(owner))
         self._left[id(owner)] -= 1
-        if self._left[id(owner)] > 0:
-            return self._line(*pending.pop(0)) if pending else ""
-        written = "".join(self._line(*entry) for entry in pending)
-        pending.clear()
-        return written
+        last = self._left[id(owner)] <= 0
+        written = [pending.pop(0) for _ in range(len(pending) if last else min(1, len(pending)))]
+        return "".join(self._line(*entry, (written[at + 1:] or pending)[:1]) for at, entry in enumerate(written))
 
     def _steps_of(self, owner: "Scenario | Background") -> list:
         """Each step of owner and each step chained onto it, marked as a continuation, in the order they are written."""
@@ -110,12 +108,27 @@ class SectionSteps:
             pending.extend((extra, True) for extra in step.ands)
         return pending
 
-    def _line(self, step: "Step", continuation: bool) -> str:
-        as_read = (step.line_as_read() or step.line_said_again()) if isinstance(step, MarkdownStep) else None
-        if as_read is not None:
-            return as_read
-        indent = "  " if continuation else ""
-        return f"{indent}{step_line(step)}  \n"
+    def _line(self, step: "Step", continuation: bool, following: list) -> str:
+        """step's line: as read, or said again on the line it was read from, else written as the scenarios template
+        writes it, indented under the step it continues. A line a step read from no line follows, or such a line
+        followed by a step, ends in a line break, as the template ends every step line another follows."""
+        line = _read_line(step)
+        if line is None:
+            line = f"{_CONTINUATION_INDENT if continuation else ''}{step_line(step)}\n"
+        if following and (_read_line(step) is None or _read_line(following[0][0]) is None):
+            return _broken(line)
+        return line
+
+
+def _read_line(step: "Step") -> Optional[str]:
+    """The line step was read from, saying what it says now; none for a step read from no line."""
+    return (step.line_as_read() or step.line_said_again()) if isinstance(step, MarkdownStep) else None
+
+
+def _broken(line: str) -> str:
+    """line ending in a markdown line break before its line ending, as it was when it had one."""
+    words = line.rstrip("\r\n")
+    return line if words.endswith(_LINE_BREAK) else words + _LINE_BREAK + line[len(words):]
 
 
 def written_lines(lines: Sequence[ReadLine], held: Sequence[Any] = ()) -> str:
