@@ -33,6 +33,8 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Dict, List, Optional, Tuple
 
+from harness.graph.drawn_ids import DrawnPaths
+
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, OoadClass, UnreadableSource
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import marks_in
 from cdd_guidance.practices.clean_engineering.model.diagram.class_layout import ArrowRouter, CardSpacing, DiagramArrow
@@ -404,6 +406,7 @@ class _ModulesDiagramWriter(ModulesView):
                 if dependency == module.path_parent or not source_id or not target_id:
                     continue
                 edge_number += 1
+                _drawn_between(f'dep-{edge_number}', self._cells.get(module.name), self._cells.get(dependency), 'dependency')
                 cell = ET.SubElement(root_el, 'mxCell', attrib={
                     'id': f'dep-{edge_number}', 'value': self._cells[module.name].dependency_labels.get(dependency, ''),
                     'style': MODULE_DEP_EDGE_STYLE, 'edge': '1',
@@ -534,6 +537,7 @@ class ClassDiagramPageWriter(ClassViewPage):
         style = EDGE_STYLES.get(arrow.kind, DEFAULT_EDGE_STYLE)
         if arrow.straight:
             style = style.replace('edgeStyle=orthogonalEdgeStyle;', 'edgeStyle=none;')
+        _drawn_between(edge_id, cards.get(arrow.source), cards.get(arrow.target), arrow.kind)
         unmarked = self._writer.unmarked_properties.get((arrow.source, arrow.target))
         if unmarked:
             style = f"{style}{UNMARKED_STYLE_KEY}={','.join(unmarked)};"
@@ -555,6 +559,14 @@ class ClassDiagramPageWriter(ClassViewPage):
             f'{base_style}exitX={exit_x};exitY={exit_y};exitDx=0;exitDy=0;exitPerimeter=0;'
             f'entryX={entry_x};entryY={entry_y};entryDx=0;entryDy=0;entryPerimeter=0;'
         )
+
+
+def _drawn_between(edge_id: str, source: object, target: object, kind: str) -> None:
+    """Say that the edge edge_id draws an arrow of kind between the nodes source and target are drawn for, by their
+    paths (*DrawnPaths*); nothing when either is drawn for no node."""
+    ends = (getattr(source, 'node_path', ''), getattr(target, 'node_path', ''))
+    if all(ends):
+        DrawnPaths.drawn(edge_id, *ends, part=kind)
 
 
 def _set_graph_attrs(graph: ET.Element, page_width: int, page_height: int) -> None:

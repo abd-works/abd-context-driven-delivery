@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from typing import List, Optional, Tuple
 
 from harness.drawio import CellStyle
+from harness.graph.drawn_ids import DrawnPaths
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments
 from cdd_guidance.practices.clean_engineering.model.diagram.diagram_node import (
@@ -59,7 +60,10 @@ class DrawioVertex:
 
     def append_to(self, root_el: ET.Element) -> ET.Element:
         """The vertex's cell; inside a UserObject that carries its id, words and link when it links to where it is
-        described."""
+        described. A vertex drawn for a node says so, by the node's path (*DrawnPaths*)."""
+        path = getattr(self, 'node_path', '')
+        if path:
+            DrawnPaths.drawn(self.cell_id, path)
         place = getattr(self, 'drawn_from', None)
         if place is not None:
             holder = ET.SubElement(root_el, 'UserObject', attrib={'label': self.html(), 'link': place.link, 'id': self.cell_id})

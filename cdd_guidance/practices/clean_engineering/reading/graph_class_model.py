@@ -74,20 +74,22 @@ class GraphClassModel:
         lines = {path: oclass.line for oclass, path in classes_by_path(document)} if document is not None else {}
         for oclass, path in classes_by_path(drawing):
             node = self._node_at(document_at, lines.get(path))
-            oclass.node_place = self.place_of(node) if node is not None else None
+            self._placed(oclass, node)
         return drawing
 
     def _modules_drawn(self, cards: list[str]) -> CleanEngineeringModel:
         """The modules view the module cards at cards write, each card read on its own, so every module it heads is tied
         to the folder node described in that card, by the card's place, never by the module's name; a module of a card
         no folder node is described in carries no place."""
-        described = {_posix(node.get_fact(CARD_FACT)) for kind in _FOLDER_KINDS for node in self._reading.in_graph.nodes(kind)}
+        described = {_posix(node.get_fact(CARD_FACT)): node for kind in _FOLDER_KINDS for node in self._reading.in_graph.nodes(kind)}
         modules: list[Module] = []
         for card in cards:
-            place = LinkTarget(self._root / card) if card in described else None
+            folder = described.get(card)
+            place = LinkTarget(self._root / card) if folder is not None else None
             for module in self._reading.practice.model_document_format().parse((self._root / card).read_text(encoding="utf-8")).modules:
                 module.sequential_order = len(modules) + 1
                 module.node_place = place
+                module.node_path = folder.path if folder is not None else ""
                 modules.append(module)
         drawn = self._reading.practice.model_document_format()
         drawn.modules = modules
@@ -98,8 +100,7 @@ class GraphClassModel:
         its card there; a class no node is written at stays without a place."""
         drawn = document.clone()
         for oclass in self._classes_of(drawn):
-            node = self._node_at(file, oclass.line)
-            oclass.node_place = self.place_of(node) if node is not None else None
+            self._placed(oclass, self._node_at(file, oclass.line))
         return drawn
 
     def _code_drawn(self, files: list[str]) -> CleanEngineeringModel | None:
@@ -129,8 +130,13 @@ class GraphClassModel:
         oclass.properties = [self._property_of(edge.child, place) for place, edge in enumerate(self._edges.from_parent("properties", node), start=1)]
         operations = [edge.child for edge in self._edges.from_parent("owns", node) if edge.child.type == _OPERATION]
         oclass.operations = [self._operation_of(operation, place) for place, operation in enumerate(operations, start=1)]
-        oclass.node_place = self.place_of(node)
+        self._placed(oclass, node)
         return oclass
+
+    def _placed(self, oclass: OoadClass, node: Node | None) -> None:
+        """Give oclass the place and the path of node, the class node it was made from; none for no node."""
+        oclass.node_place = self.place_of(node) if node is not None else None
+        oclass.node_path = node.path if node is not None else ""
 
     def _property_of(self, node: Node, order: int) -> Property:
         drawn = Property(node.name, order, str(node.get_fact("value_type") or ""))

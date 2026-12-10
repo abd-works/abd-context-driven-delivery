@@ -107,6 +107,7 @@ class JsonOoadClass(OoadClass):
         loaded.collaborators = list(record["collaborators"])
         loaded.dependencies = [JsonRelationship.from_record(item) for item in record["dependencies"]]
         loaded.node_place = LinkTarget.from_record(record["place"]) if record["place"] else None
+        loaded.node_path = str(record.get("path", ""))
         members = [(JsonProperty.from_record(item), _concept_of(item)) for item in record["properties"]]
         members.extend((JsonOperation.from_record(item), _concept_of(item)) for item in record["operations"])
         loaded.properties = [member for member, _name in members if isinstance(member, JsonProperty)]
@@ -131,6 +132,7 @@ class JsonModule(Module):
         loaded.dependencies = list(record["dependencies"])
         loaded.constraint = record["constraint"]
         loaded.node_place = LinkTarget.from_record(record["place"]) if record["place"] else None
+        loaded.node_path = str(record.get("path", ""))
         loaded.modules = [JsonModule.from_record(module) for module in record["modules"]]
         loaded.classes = [JsonOoadClass.from_record(oclass) for oclass in record["classes"]]
         return loaded

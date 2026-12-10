@@ -524,6 +524,9 @@ class OoadClass(OoadNode):
         # Where its node in the knowledge graph places it, which a drawing links its card to: its heading in the model
         # document that describes it, else the code that declares it (*GraphClassModel*); none for a class no node made.
         self.node_place: Optional[LinkTarget] = None
+        # Its node's path on the knowledge graph, which a drawing says each of its cells draws (*DrawnPaths*); empty for
+        # a class no node made.
+        self.node_path = ""
 
     def _source_facts(self) -> ClassSourceFacts:
         """The facts its source gives, which a class read from code extends with the measures of its code."""
@@ -618,6 +621,7 @@ class OoadClass(OoadNode):
         self.collaborators = list(source.collaborators)
         self.dependencies = [item.clone() for item in getattr(source, "dependencies", [])]
         self.node_place = source.node_place
+        self.node_path = getattr(source, "node_path", "")
 
     def take_words_from(self, earlier: "OoadClass") -> None:
         """Keep the intent, the invariants no single member governs, and the member words it has, and take earlier's
@@ -667,6 +671,7 @@ class OoadClass(OoadNode):
             "properties": [item.as_record() for item in self.properties],
             "operations": [item.as_record() for item in self.operations],
             "place": self.node_place.record() if self.node_place is not None else None,
+            **({"path": self.node_path} if self.node_path else {}),
         }
 
     def load_property(self, source: Property) -> Property:
@@ -866,6 +871,9 @@ class Module(OoadNode):
         # Where its folder's node in the knowledge graph places it, which a drawing links its box to: the module card the
         # folder is described in (*GraphClassModel*); none for a module no node made.
         self.node_place: Optional[LinkTarget] = None
+        # Its folder's node's path on the knowledge graph, which a drawing says its box draws (*DrawnPaths*); empty for a
+        # module no node made.
+        self.node_path = ""
         self.description = ""
         # Its language: the lines that open its card and define the terms a caller uses.
         self.language = ""
@@ -914,6 +922,7 @@ class Module(OoadNode):
             "dependencies": list(self.dependencies),
             "constraint": self.constraint,
             "place": self.node_place.record() if self.node_place is not None else None,
+            **({"path": self.node_path} if self.node_path else {}),
             "modules": [module.as_record() for module in self.modules],
             "classes": [loaded.as_record() for loaded in self.classes],
         }
@@ -942,6 +951,7 @@ class Module(OoadNode):
         self.name = source.name or self.name
         self.description = source.description
         self.node_place = source.node_place
+        self.node_path = source.node_path
         self.language = source.language
         self.seam = source.seam
         self.constraint = source.constraint
