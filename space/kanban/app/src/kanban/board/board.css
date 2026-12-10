@@ -138,6 +138,9 @@ a:hover { color: #C64514; }
 /* A ticket's face sits in its comment wrapper, which places what it holds from its own corner, inside the card's padding;
    the mark goes back to the card's corner, in the right padding the card keeps for it, clear of the title line's buttons. */
 .ticket-card > .commentable > .expand-mark.card-mark { top: -4px; right: -22px; }
+/* The card's hit button is positioned and covers the card, so the comment box under it is positioned too, after the button,
+   and its buttons are above it. */
+.ticket-card > .commentable > .comment-place { position: relative; }
 .segments { position: absolute; top: 28px; right: 7px; z-index: 1; display: flex; flex-direction: column; gap: 3px; }
 .segment-hit { display: block; padding: 0; background: transparent; border: 0; }
 .segment { display: block; width: 14px; height: 7px; border-radius: 1px; }
