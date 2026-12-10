@@ -1003,7 +1003,7 @@ with description("the board tools") as self:
                         ".context/sign-up-sketch.md": "# Stories\n",
                         "src/orders/chat_bar.py": "class ChatBar:\n    pass\n",
                         "src/carts/cart.py": "@aggregate_root\nclass Cart:\n    pass\n",
-                        "src/carts/carts.py": "class CartRepository:\n    pass\n",
+                        "src/carts/carts.py": "class CartRepository:\n    def load(self, cart_id):\n        return None\n",
                         "lib/billing/billing.py": "class Billing:\n    pass\n",
                         "old/design-canvas/version-1/project/canvas.json": "{}\n",
                         "old/design-canvas/versions.json": '{"version-1": "https://claude.ai/artifact/old-canvas"}\n',
