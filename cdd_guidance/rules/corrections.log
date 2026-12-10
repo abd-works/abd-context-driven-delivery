@@ -1,2 +1,4 @@
 mistake: durable guidance was told to live only in the module, test, skill, or .context, with no correction record
 correction: create corrections.log in the folder of the corrected work; put the mistake and the correction in there (never AGENTS.md)
+
+2026-12-10 — Mistake: the person asked that failures never be ignored, and I wrote it into the always-on guidance rule cdd_guidance/rules/working-with-the-person.md, which ships to every project. Correction: a change to how robots behave goes in the robot instruction files (the global, project or session robot brief, robot-brief.show_whole), here the global robot brief .cdd/global-robot-brief.md; the guidance rule line was taken out.

@@ -20,6 +20,7 @@ What every robot of every project follows. Each line points at where CDD writes 
 - A node tool's answer can be the whole story map, saved to a file: `grep` it, never read it whole.
 - Never edit what the CDD installer writes (the IDE folders, files marked "Written by the CDD installer"): tell the lead instead.
 - Report what `validate` finds; fix it only when your card asks.
+- Never ignore a failure: one in a tool's answer, a spec run, the cdd server's log (`~/.cdd/server.log`), or the chat bar. Weigh it against your card: is it real, is someone already fixing it or is it already on the queue or backlog, and what does it block? Report each real one to the lead with its text word for word and what reproduces it, saying how much it blocks, so the lead queues it at that priority. A failure nobody reports stays broken for every later call, and the person sees it again and again.
 - Never open, switch or close a session or ticket: you share the lead's chat, so it moves every robot's work.
 
 ## Beside other robots
