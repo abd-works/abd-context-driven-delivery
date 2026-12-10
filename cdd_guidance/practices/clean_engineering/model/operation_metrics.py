@@ -143,14 +143,18 @@ class PythonFunctionBody(MeasuredBody):
         """Each parameter as `name: type`, without the receiver Python hands a method first: `self`, or the class as
         `cls` in a classmethod, `__new__`, `__init_subclass__`, or a metaclass's operations. A static method and a
         module function have none."""
+        return [f"{arg.arg}: {ast.unparse(arg.annotation)}" if arg.annotation is not None else arg.arg for arg in self._parameter_arguments()]
+
+    def parameter_lines(self) -> list[int]:
+        """The line each parameter is written on, in the order ``parameters`` gives them: its type's line when it has
+        one, which a signature over several lines writes apart from the function's first."""
+        return [(arg.annotation or arg).lineno for arg in self._parameter_arguments()]
+
+    def _parameter_arguments(self) -> list[ast.arg]:
         arguments = [*self._node.args.posonlyargs, *self._node.args.args]
         if self._receives_itself() and arguments:
             arguments = arguments[1:]
-        return [
-            f"{arg.arg}: {ast.unparse(arg.annotation)}" if arg.annotation is not None else arg.arg
-            for arg in [*arguments, *self._node.args.kwonlyargs]
-            if arg.arg != "self"
-        ]
+        return [arg for arg in [*arguments, *self._node.args.kwonlyargs] if arg.arg != "self"]
 
     def _receives_itself(self) -> bool:
         """True for a method Python calls with its object or its class as the first argument."""

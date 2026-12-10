@@ -36,6 +36,9 @@ class Parameter(OoadNode):
         self.type_hint = type_hint
         # The operation that declares it, which it keeps after the graph places it in its explorer tree.
         self.operation: Operation | None = None
+        # The line of its file its parser read it on, where its type is written; none when it read none, as a model
+        # document's parameter has, which sits on its operation's line.
+        self.line: int | None = None
 
     @property
     def operation_name(self) -> str:
@@ -58,7 +61,9 @@ class Parameter(OoadNode):
         return operation.is_setter or operation.is_property
 
     def clone(self) -> "Parameter":
-        return type(self)(self.name, self.sequential_order, self.type_hint)
+        cloned = type(self)(self.name, self.sequential_order, self.type_hint)
+        cloned.line = self.line
+        return cloned
 
     def save(self) -> str:
         return name_with_type(self.name, self.type_hint)
@@ -266,6 +271,11 @@ class Operation(InvariantHolder, OoadNode):
             name, type_hint = parse_parameter(str(item))
             taken.append(Parameter(name or f"arg{index}", index, type_hint=type_hint))
         self.parameters = taken
+
+    def place_parameters(self, lines: list[int]) -> None:
+        """Give each of its parameters, in order, the line of its file its parser read it on, from lines."""
+        for parameter, line in zip(self.parameters, lines):
+            parameter.line = line
 
     def clone(self) -> "Operation":
         cloned = type(self)(self.name, self.sequential_order)

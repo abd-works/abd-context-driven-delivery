@@ -108,6 +108,7 @@ class PythonOperation(CodeOperation):
         function = PythonFunctionBody(node, owner)
         operation = cls(node.name, return_type=ast.unparse(node.returns) if node.returns is not None else "")
         operation.take_parameters(function.parameters())
+        operation.place_parameters(function.parameter_lines())
         operation.callees = function.callees()
         operation.take_place(node)
         operation.source_facts.take_body_fingerprint("\n".join(ast.unparse(stmt) for stmt in node.body))

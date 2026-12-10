@@ -225,7 +225,7 @@ class CFamilyParse:
             ctor_body, _rel = self._brace_body(self._class_body, ctor.end() - 1)
             if ctor_body is None:
                 continue
-            operation = self._declared_operation("constructor", ctor.group(1))
+            operation = self._declared_operation("constructor", ctor.group(1), at=self._body_start + ctor.start(1))
             operation.line = self._line_at(self._body_start + ctor.start())
             self._apply_method_end_line(operation, ctor.end() - 1)
             oclass.operations.insert(0, self._operation_from_body(operation, ctor_body))
@@ -267,7 +267,7 @@ class CFamilyParse:
         body, body_start = self._brace_body(self._text, match.end() - 1)
         if body is None:
             return None
-        operation = self._declared_operation(match.group(1), match.group(2) or "")
+        operation = self._declared_operation(match.group(1), match.group(2) or "", at=match.start(2))
         operation.line = self._line_at(match.start())
         operation.end_line = self._line_at(body_start + len(body))
         operation.is_constructor_function = self._is_constructor_function(match.group(1), body)
@@ -285,7 +285,7 @@ class CFamilyParse:
     def _arrow_operation(self, match: re.Match) -> Operation:
         """The top-level constant arrow function declared at match."""
         body = self._arrow_body(match.end())
-        operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip())
+        operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip(), at=match.start(2))
         operation.line = self._line_at(match.start())
         operation.end_line = self._line_at(self._text.find(body, match.end()) + len(body))
         return self._operation_from_body(operation, body)
@@ -356,7 +356,7 @@ class CFamilyParse:
 
     def _method(self, match: re.Match, method_body: str, return_type: str, opening: int) -> Operation:
         """The method whose header is match, which returns return_type and whose body opens at opening."""
-        operation = self._declared_operation(match.group(1), match.group(2) or "", return_type)
+        operation = self._declared_operation(match.group(1), match.group(2) or "", return_type, at=self._body_start + match.start(2))
         header = match.group(0)
         header_start = match.start() + len(header) - len(header.lstrip())
         operation.line = self._line_at(self._body_start + header_start)
@@ -401,16 +401,20 @@ class CFamilyParse:
         for match in _BODILESS_RE.finditer(self._top_level(code)):
             if match.group(1) in _NOT_MEMBERS:
                 continue
-            operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip())
+            operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip(), at=self._body_start + match.start(2))
             operation.line = self._line_at(self._body_start + match.start(1))
             operation.end_line = operation.line
             operations.append(self._operation_from_body(operation, ""))
         return operations
 
-    def _declared_operation(self, name: str, parameters: str, return_type: str = "") -> Operation:
-        """An operation of this language's kind named name, with the parameters its header lists between parentheses."""
+    def _declared_operation(self, name: str, parameters: str, return_type: str = "", at: int = -1) -> Operation:
+        """An operation of this language's kind named name, with the parameters its header lists between parentheses,
+        which start at at in the file's text, each on the line it is written on."""
         operation = self.operation_type(name, return_type=return_type)
-        operation.take_parameters(self._split_params(parameters))
+        written = self._parameters_at(parameters)
+        operation.take_parameters([parameter for parameter, _offset in written])
+        if at >= 0:
+            operation.place_parameters([self._line_at(at + offset) for _parameter, offset in written])
         return operation
 
     def _operation_from_body(self, operation: Operation, body: str) -> Operation:
@@ -449,10 +453,19 @@ class CFamilyParse:
         if close_index is not None:
             operation.end_line = self._line_at(self._body_start + close_index)
 
-    def _split_params(self, raw: str) -> list[str]:
+    def _parameters_at(self, raw: str) -> list[tuple[str, int]]:
+        """Each parameter raw, a header's parameter list, names, as a model line writes it (``_parameter``), with where
+        it starts in raw."""
         if not raw.strip():
             return []
-        return [parameter for parameter in (self._parameter(part) for part in split_top_level(_without_comments(raw))) if parameter]
+        code, found, searched = _without_comments(raw), [], 0
+        for part in split_top_level(code):
+            offset = code.find(part.strip(), searched)
+            searched = max(searched, offset + len(part.strip()))
+            parameter = self._parameter(part)
+            if parameter:
+                found.append((parameter, max(offset, 0)))
+        return found
 
     def _parameter(self, part: str) -> str | None:
         """One parameter as a model line writes it, `name: Type`, without its default or access modifier; None for a

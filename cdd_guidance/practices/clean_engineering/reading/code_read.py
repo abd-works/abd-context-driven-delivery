@@ -17,6 +17,7 @@ from harness.graph.edge import NAMED_ON_FACT
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.location import Location
 from harness.graph.saved_graph import WRITTEN_IN_FACT
+from harness.markdown.format import Format
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.whiteboard import UnreadableBoard
 
@@ -342,6 +343,8 @@ class ClassNodes:
         for operation in self._in_graph.nodes("Operation"):
             for other in self._classes_named_in(operation.get_fact("return_type"), operation.source.file):
                 self._graph.edges.relate("returns", operation, other)
+        for parameter in self._in_graph.nodes("Parameter"):
+            self._link_parameter(parameter)
         for cls, kind, target in self._written:
             related = self._index.file(cls.source.file).class_named(target)
             if related is not None:
@@ -371,7 +374,8 @@ class ClassNodes:
         self._graph.edges.link("owns", cls, node)
         for parameter in operation.parameters:
             param_id = f"clean_engineering:Parameter:{relative}:{parameter.name}:{cls.name}.{operation.name}"
-            self._graph.edges.relate("hasParameter", node, self._in_graph.add(parameter, param_id, Location(relative, start, start)))
+            line = parameter.line or start
+            self._graph.edges.relate("hasParameter", node, self._in_graph.add(parameter, param_id, Location(relative, line, line)))
         return node
 
     def link_member(self, cls: "Node", member: "Node") -> None:
@@ -401,6 +405,15 @@ class ClassNodes:
                 # The property's line names the type, which a rename of the type writes its new name on.
                 self._graph.edges.relate("hasType", prop, other, {NAMED_ON_FACT: [prop.source.start_line]})
                 self._graph.edges.relate("dependsOn", cls, other)
+
+    def _link_parameter(self, parameter: "Node") -> None:
+        """A parameter has as its type each class its type names, on the line it is written on, which a rename of the
+        type writes its new name on, as a constructor's `lines: OrderLine` is; a parameter no code file holds, such as a
+        model document's, links none."""
+        if parameter.source is None or not Format.from_extension(Path(parameter.source.file).suffix).is_code:
+            return
+        for other in self._classes_named_in(parameter.get_fact("type_hint"), parameter.source.file):
+            self._graph.edges.relate("hasType", parameter, other, {NAMED_ON_FACT: [parameter.source.start_line]})
 
     def _unrelate(self, cls: "Node", prop: "Node") -> None:
         """Drop the relative edge from cls to prop, which an earlier read linked; nothing when it holds none."""

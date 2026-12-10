@@ -5,6 +5,7 @@ operation its receiver's class gives it."""
 from expects import contain, equal, expect
 from mamba import before, context, description, it
 
+from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 
 # A car that extends a vehicle and reaches each other class of its garage one way: the engine it builds and keeps, the
@@ -231,6 +232,13 @@ _FLEET_SCRIPT = {
     ),
 }
 
+# A chain whose constructor is handed its first link on a line of its own, in Python, and a hook whose constructor is
+# handed its ring the same way, in TypeScript.
+_YARD = {
+    "yard/chain.py": "class Link:\n    pass\n\n\nclass Chain:\n    def __init__(\n        self,\n        first: Link,\n    ) -> None:\n        self.first = first\n",
+    "yard/hook.ts": "export class Ring {}\n\nexport class Hook {\n  constructor(\n    private readonly ring: Ring,\n  ) {}\n}\n",
+}
+
 # A page in TSX that renders a class component and a function component as elements, and a view that renders the
 # class component from an operation of its own.
 _SHELL = {
@@ -334,10 +342,18 @@ def _invoked_by_folder(fixture, folder: str) -> list[str]:
     return sorted(f"{edge.child.get_fact('owner')}.{edge.child.name}" for edge in edges if edge.parent.name == folder and edge.parent.type in ("Module", "Package"))
 
 
-def _named_on(fixture, kind: str, parent: str, child: str) -> list[int]:
-    """The lines of its parent's file the edge of kind from the node called parent to the node called child is named on."""
+def _named_on(fixture, kind: str, parent: str, child: str, parent_type: str = "") -> list[int]:
+    """The lines of its parent's file the edge of kind from the node called parent, of parent_type when given, to the
+    node called child is named on."""
     edges = fixture.practice.reading.in_graph.edge_index.of(kind)
-    return next(edge for edge in edges if edge.parent.name == parent and edge.child.name == child).named_on
+    return next(edge for edge in edges if edge.parent.name == parent and edge.child.name == child and parent_type in ("", edge.parent.type)).named_on
+
+def _lines_renamed(fixture, name: str, format: str) -> list[int]:
+    """The lines of format's files a rename of the class called name writes its new name on, other than its own."""
+    node = _class_named(fixture, name)
+    named = OoadClass.from_graph_node(node, fixture.practice, node.source.file)
+    return sorted(line for lines in named.code_references_in(format).values() for line in lines)
+
 
 def _class_named(fixture, name: str):
     return next(node for node in fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == name)
@@ -561,6 +577,22 @@ with description("the edges Clean Engineering reads between classes of the code"
 
         with it("should keep on the dependsOn edge each line of the class's file that names the class it reaches"):
             expect(_named_on(self.fixture, "dependsOn", "Lamp", "Bulb")).to(equal([8]))
+
+    with context("with constructors whose parameters a class types, each on a line of its own"):
+        with before.all:
+            self.fixture = practice_from_files(_YARD)
+
+        with it("should keep on a Python parameter's type edge the line its type is written on"):
+            expect(_named_on(self.fixture, "hasType", "first", "Link", "Parameter")).to(equal([8]))
+
+        with it("should keep on a TypeScript parameter's type edge the line its type is written on"):
+            expect(_named_on(self.fixture, "hasType", "ring", "Ring", "Parameter")).to(equal([5]))
+
+        with it("should give a rename of the Python class the parameter's line to write its new name on"):
+            expect(_lines_renamed(self.fixture, "Link", "python")).to(contain(8))
+
+        with it("should give a rename of the TypeScript class the parameter's line to write its new name on"):
+            expect(_lines_renamed(self.fixture, "Ring", "typescript")).to(contain(5))
 
     with context("with TypeScript classes"):
         with before.all:
