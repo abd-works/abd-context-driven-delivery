@@ -60,8 +60,15 @@ with description("a describe that holds blocks, edited as its format's adapter r
             expect(_names(self.cart)[-1]).to(equal("should total nothing"))
 
     with context("that is asked to take out a block it does not hold"):
+        with before.each:
+            self.take_out = lambda: self.cart.span_edited(self.cart, "take_out", {"path": f"{_CART_PATH}/with-a-coupon"})
+
         with it("should refuse, writing nothing"):
-            expect(lambda: self.cart.span_edited(self.cart, "take_out", {"path": f"{_CART_PATH}/with-a-coupon"})).to(raise_error(OwnLinesNotWritten))
+            expect(self.take_out).to(raise_error(OwnLinesNotWritten))
+
+        with it("should keep its blocks as they were"):
+            expect(self.take_out).to(raise_error(OwnLinesNotWritten))
+            expect(_names(self.cart)).to(equal(["that has been created", "with an item added"]))
 
     with context("that is asked to move a block before one another holder holds"):
         with it("should refuse, writing nothing"):
@@ -70,10 +77,7 @@ with description("a describe that holds blocks, edited as its format's adapter r
 
         with it("should keep its blocks as they were"):
             edit = {"path": f"{_CART_PATH}/with-an-item-added", "before_path": f"{_CART_PATH}/that-has-been-created/should-hold-no-items"}
-            try:
-                self.cart.span_edited(self.cart, "move", edit)
-            except OwnLinesNotWritten:
-                pass
+            expect(lambda: self.cart.span_edited(self.cart, "move", edit)).to(raise_error(OwnLinesNotWritten))
             expect(_names(self.cart)).to(equal(["that has been created", "with an item added"]))
 
     with context("that makes the edit a change read back from the log names"):

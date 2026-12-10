@@ -3,7 +3,7 @@
 import json
 import time
 
-from expects import be_below, expect
+from expects import be_below, contain, equal, expect
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -86,10 +86,21 @@ with description("a context of a realization drawing its code spec"):
     with context("that is renamed through its node tool on a graph already read"):
         with before.all:
             self.root, self.server = _project()
+            # The first rename is the warm-up: it reads the graph and starts the formats, which the budget leaves out.
             _called(self.root, self.server, "context.rename", file=REALIZATION, read_path=APPENDED, name="that an edit is added")
+            self.first = ((self.root / REALIZATION).read_text(encoding="utf-8"), (self.root / SPEC_CODE).read_text(encoding="utf-8"))
             started = time.perf_counter()
             _called(self.root, self.server, "context.rename", file=REALIZATION, read_path=APPENDED.replace("appended", "added"), name="that an edit is logged")
             self.took = time.perf_counter() - started
 
-        with it("should write the rename in the realization and the code spec within a second"):
+        with it("should write the first rename in the realization and the code spec"):
+            expect(self.first).to(equal((REALIZATION_TEXT.replace("that an edit is appended", "that an edit is added"), SPEC_CODE_TEXT.replace("that an edit is appended", "that an edit is added"))))
+
+        with it("should write the timed rename in the realization"):
+            expect((self.root / REALIZATION).read_text(encoding="utf-8")).to(contain("#### that an edit is logged"))
+
+        with it("should write the timed rename in the code spec"):
+            expect((self.root / SPEC_CODE).read_text(encoding="utf-8")).to(contain('with describe("that an edit is logged"):'))
+
+        with it("should write the timed rename in the realization and the code spec within a second"):
             expect(self.took).to(be_below(SECOND))
