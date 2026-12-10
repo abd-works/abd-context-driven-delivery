@@ -4,11 +4,11 @@ A removal takes the node off the knowledge graph, so a format that writes it aft
 answered or later through ``graph.synch`` once a failed write is fixed, cannot find the node to ask where it was drawn
 or declared. The removal's change keeps that instead (``NodeChange.written_at``, *RemovalPlaces*), read while the node
 was still on the graph: for a drawing, the drawing beside the node's file and the ids the practice's adapter gave its
-cells then (*DrawnBefore*), so the drawing takes off the cells a render after the removal no longer gives; for code, the
-files that declare it. Each format writes the removal from there alone, so the formats stay independent of each other
-and of the graph. A file that writes the node's own lines besides the one its tools named, such as the card a model
-document gives a class code declares, is written by the node's kind, which finds the node there again by its path
-(``PersistentNode.removed_from_card``)."""
+cells then (*DrawnBefore*), so the drawing takes off the cells a render after the removal no longer gives. Each format
+writes the removal from there alone, so the formats stay independent of each other and of the graph. A file that
+writes the node's own lines besides the one its tools named, such as the card a model document gives a class code
+declares, and the code that declares it, are written by the node's kind, which finds the node there again by its path
+(``PersistentNode.removed_from_card``, ``removed_from_code``)."""
 
 from __future__ import annotations
 
@@ -38,13 +38,11 @@ class RemovalWritten:
         self._graph = graph
 
     def written_in(self, format: str) -> bool:
-        """Write the removal in format, a drawing or code; whether it could. A drawing takes off the cells or elements a
-        render no longer gives (*DrawnAgain* ``taken_out``), every other line as it was, and passes when nothing beside
-        the node's file drew it. Code passes a node no code declared, and cannot yet take out one it did. Any other
-        format is not written here."""
+        """Write the removal in format, a drawing; whether it could. A drawing takes off the cells or elements a render
+        no longer gives (*DrawnAgain* ``taken_out``), every other line as it was, and passes when nothing beside the
+        node's file drew it. Any other format is not written here: code takes the node's declaration out through its
+        kind, which spans it (``PersistentNode.removed_from_code``)."""
         places = self._change.written_at
-        if Format(format).is_code:
-            return not places.code.get(format)
         if Format(format).group != _DRAWINGS:
             return False
         drawn = places.drawings.get(format)

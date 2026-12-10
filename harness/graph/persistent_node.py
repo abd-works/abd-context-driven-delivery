@@ -614,8 +614,37 @@ class PersistentNode(ModelNode):
         card = change.written_at.cards.get(format)
         if card:
             return cls.removed_from_card(graph, change, card, call)
+        if Format(format).is_code:
+            return cls.removed_from_code(graph, change, format)
         practice = graph.practices.named(change.practice)
         return RemovalWritten(graph.file_texts, Path(practice.reading.in_graph.source_root), change, practice.formats, graph).written_in(format)
+
+    @classmethod
+    def removed_from_code(cls, graph: Any, change: NodeChange, format: str) -> bool:
+        """Take the declaration of the node change removed out of each file of format that declared it, as the change
+        keeps them (``RemovalPlaces.code``), found there by its path once graph reads the file again: the lines its
+        declaration spans, as format's kind of the node spans them (``span_lines``), taken out, every other line as it
+        was, and the graph's node of it read from the file taken off, so the graph holds what a fresh read of the file
+        does; whether every such file still declared it. A node no code declared passes."""
+        return all([cls._declaration_taken_out(graph, change, file) for file in change.written_at.code.get(format, [])])
+
+    @classmethod
+    def _declaration_taken_out(cls, graph: Any, change: NodeChange, file: str) -> bool:
+        """Take the declaration of the node change removed out of file, a code file, as ``removed_from_code`` does;
+        whether file still declared it."""
+        root = Path(graph.practices.named(change.practice).reading.in_graph.source_root)
+        graph.reads.refresh([str(root / file)], apart=False, checks=False)
+        practice = graph.practices.named(change.practice)
+        in_graph = practice.reading.in_graph
+        found = next((node for node in in_graph.nodes_at_path(change.node_path) if cls.loads_type(node.type) and node.source_file == file), None)
+        lines = cls.from_graph_node(found, practice, file).span_lines(graph.file_texts, None) if found is not None else None
+        if lines is None:
+            return False
+        # Off the graph first, while the lines of its parts still lie within its own, which places the parts no direct
+        # edge does, such as an operation's parameters.
+        MovedInGraph(in_graph, file).removed(found.path)
+        lines.taken_out_apart()
+        return True
 
     @classmethod
     def removed_from_card(cls, graph: Any, change: NodeChange, card: str, call: ToolCall) -> bool:
@@ -632,8 +661,11 @@ class PersistentNode(ModelNode):
         return True
 
     def _removal_written_in(self, format: str, change: NodeChange) -> bool:
-        """Write change, a removal, in format, a drawing or code, from where the change keeps that format drew or
-        declared the node (*RemovalWritten*): the node has left the graph by then."""
+        """Write change, a removal, in format, from where the change keeps that format declared or drew the node, since
+        the node has left the graph by then: code takes its declaration out (``removed_from_code``), a drawing its
+        cells (*RemovalWritten*)."""
+        if Format(format).is_code:
+            return type(self).removed_from_code(self.persisted_on, change, format)
         return RemovalWritten(self.persisted_on.file_texts, self._source_root, change, self._practice.formats, self.persisted_on).written_in(format)
 
     def _drawn_before(self, format: str, root: Path) -> DrawnBefore | None:

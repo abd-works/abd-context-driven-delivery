@@ -130,6 +130,17 @@ class NodeLines:
         start, end = self._span
         self._replace(start, end, [])
 
+    def taken_out_apart(self) -> None:
+        """Take its lines out of the file with the blank lines that part them from the lines above, when blank lines
+        or the file's end follow them, as a declaration among others is parted from them: the lines around it stay
+        parted as they were, and the file ends as it did."""
+        start, end = self._span
+        lines = self._stripped
+        if end == len(lines) or not lines[end].strip():
+            while start > 1 and not lines[start - 2].strip():
+                start -= 1
+        self._replace(start, end, [])
+
     def put_after(self, above: NodeLines | None, lines: list[str]) -> None:
         """Put lines in just after above's lines, or at the top of the file when none, and place the node on the first
         of them; every line after them moved down."""
