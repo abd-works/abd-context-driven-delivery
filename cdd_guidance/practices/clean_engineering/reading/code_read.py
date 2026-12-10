@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
 from harness.graph.skipped_folders import scanned_files, skips_folder
+from harness.graph.edge import NAMED_ON_FACT
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.location import Location
 from harness.graph.saved_graph import WRITTEN_IN_FACT
@@ -397,7 +398,8 @@ class ClassNodes:
         self._graph.edges.link("relative", cls, prop)
         for other in named:
             if other.name != cls.name:
-                self._graph.edges.relate("hasType", prop, other)
+                # The property's line names the type, which a rename of the type writes its new name on.
+                self._graph.edges.relate("hasType", prop, other, {NAMED_ON_FACT: [prop.source.start_line]})
                 self._graph.edges.relate("dependsOn", cls, other)
 
     def _unrelate(self, cls: "Node", prop: "Node") -> None:

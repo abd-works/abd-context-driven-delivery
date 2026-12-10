@@ -115,6 +115,10 @@ class PersistentNodeNotFound(LookupError):
         self.kind = kind
 
 
+# The edge a node of one practice holds the node of another it is by, such as a DDD building block its class.
+_IS_A = "isA"
+
+
 class OwnLinesNotWritten(Exception):
     """A node was edited whose format cannot yet write the edit on its own lines, such as a class read from code, or
     whose own lines do not write what the edit changes; the edit is refused, and nothing is written."""
@@ -782,14 +786,17 @@ class PersistentNode(ModelNode):
         return sorted(self._source_root / file for file in files)
 
     def code_references_in(self, format: str) -> dict[Path, set[int]]:
-        """The lines of format's files where other nodes' code names this node, as each edge to it from another node keeps
-        them (``named_on``): an import of its class, a call to it, a type that names it; by file."""
+        """The lines of format's files where other nodes' code names this node, as each edge to it, or to a node of
+        another practice it is (``isA``), such as the class a DDD building block is, from another node keeps them
+        (``named_on``): an import of its class, a call to it, a type that names it; by file."""
         extension = Format(format).extension
+        node = self._graph_node
+        named = {id(node), *(id(edge.child) for edge in self.persisted_on.edges.from_parent(_IS_A, node))}
         found: dict[Path, set[int]] = {}
         for practice in self.persisted_on.practices.opened.values():
             for edge in practice.reading.in_graph.edge_index.of():
                 parent = edge.parent
-                if edge.child is self._graph_node and edge.named_on and parent.source is not None and Path(parent.source.file).suffix == extension:
+                if id(edge.child) in named and edge.named_on and parent.source is not None and Path(parent.source.file).suffix == extension:
                     found.setdefault(self._source_root / parent.source.file, set()).update(edge.named_on)
         return found
 
