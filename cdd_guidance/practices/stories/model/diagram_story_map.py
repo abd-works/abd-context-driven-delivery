@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from functools import cached_property
-from typing import Dict, List, NamedTuple, Optional
+from typing import Any, Callable, Dict, List, NamedTuple, Optional
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap, StoryType
 from harness.guidance.practice_formats import Written
@@ -265,6 +265,8 @@ class DiagramStoryMap(StoryMap):
                 owner.node.epics.append(cell.node)
                 owners.append(cell)
         self._place_stories(cells, owners)
+        for owner in owners:
+            owner.node.columns.forget()
         return owners
 
     def _place_stories(self, cells: List[DiagramStoryCell], owners: List[DiagramStoryCell]) -> None:
@@ -325,10 +327,8 @@ class DiagramStoryMap(StoryMap):
 
     @property
     def max_sub_epic_depth(self) -> int:
-        deepest = 0
-        for epic in self.epics:
-            deepest = max(deepest, epic.columns.tree_depth())
-        return deepest
+        """The depth of the deepest sub-epic of the map, which every story's and actor's place reads."""
+        return max((epic.columns.tree_depth() for epic in self.epics), default=0)
 
     @property
     def actor_y(self) -> int:
@@ -363,6 +363,19 @@ class EpicColumns:
 
     def __init__(self, epic: DiagramEpic) -> None:
         self._epic = epic
+        # Each measure found, by its name: a drawn map asks the span and depth of the same epics for each of thousands
+        # of cards, and each would otherwise walk every epic under this one again. Found again after ``forget``.
+        self._found: Dict[str, Any] = {}
+
+    def forget(self) -> None:
+        """Find every measure again when next asked, as a map read from a drawing does once it has placed its epics and
+        stories (``DiagramStoryMap.place_cells``)."""
+        self._found.clear()
+
+    def _once(self, measure: str, find: Callable[[], Any]) -> Any:
+        if measure not in self._found:
+            self._found[measure] = find()
+        return self._found[measure]
 
     def estimate_label(self) -> str:
         """The epic's estimate as a bar writes it, `* {estimate}`; empty for an epic with none."""
@@ -375,6 +388,9 @@ class EpicColumns:
 
     def has_estimate(self) -> bool:
         """The epic or a sub-epic under it gives an estimate."""
+        return self._once("has_estimate", self._has_estimate_found)
+
+    def _has_estimate_found(self) -> bool:
         if (self._epic.estimate or "").strip():
             return True
         return any(child.columns.has_estimate() for child in self._epic.epics)
@@ -382,12 +398,18 @@ class EpicColumns:
     def span(self) -> int:
         """Story-grid columns a top-level epic occupies: its own stories, then each nested epic. An empty epic is one
         column."""
+        return self._once("span", self._span_found)
+
+    def _span_found(self) -> int:
         nested = sum(max(child.columns.diagram_span(), 1) for child in self._epic.epics)
         return max(len(self._epic.stories) + nested, 1)
 
     def diagram_span(self) -> int:
         """Bar width in story-pitch columns. Stories and nested epics both take columns; an estimate widens a leaf
         epic."""
+        return self._once("diagram_span", self._diagram_span_found)
+
+    def _diagram_span_found(self) -> int:
         nested = sum(child.columns.diagram_span() for child in self._epic.epics)
         story_columns = len(self._epic.stories)
         if self._epic.epics:
@@ -403,6 +425,9 @@ class EpicColumns:
 
     def tree_depth(self) -> int:
         """The depth of the deepest sub-epic under the epic; its own depth when it has none."""
+        return self._once("tree_depth", self._tree_depth_found)
+
+    def _tree_depth_found(self) -> int:
         if not self._epic.epics:
             return self._epic.depth
         return max(child.columns.tree_depth() for child in self._epic.epics)

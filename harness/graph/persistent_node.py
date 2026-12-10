@@ -24,6 +24,7 @@ from harness.graph.file_texts import FileChangedOutside, FileTexts
 from harness.graph.model_node import ModelNode
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.removal_places import RemovalPlaces
+from harness.graph.held_still import HeldStill
 from harness.graph.removal_written import RemovalWritten
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
@@ -367,7 +368,10 @@ class PersistentNode(ModelNode):
         if not self.keeps_drawn_before(change.operation):
             return change
         root = self._source_root
-        drawings = {format: before for format in DRAWN_FORMATS if (before := self._drawn_before(format, root)) is not None}
+        # Each drawing's render before the edit makes the practice's model from the graph, which takes no edit until
+        # they are done, so the model is made once for all of them (*HeldStill*).
+        with HeldStill.held():
+            drawings = {format: before for format in DRAWN_FORMATS if (before := self._drawn_before(format, root)) is not None}
         if change.operation != "remove":
             return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code={}, cards={})) if drawings else change
         drawings = {format: before.of_its_node() for format, before in drawings.items()}

@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from harness.graph.held_still import HeldStill
 from harness.guidance.practice_formats import PracticeFormats, Rendered, RenderRequest, Written
 from harness.markdown.format import Format
 
@@ -79,8 +80,11 @@ class StoriesFormats(PracticeFormats):
         """The story map graph's Stories nodes hold of files, each epic and story carrying the links its node gives it
         (*GraphStoryMap*); none when graph reads no Stories, or holds no node of the files."""
         tree = StoryTree.of_graph(graph)
-        drawn = GraphStoryMap(tree, files, self._practice.session.checkout.root).story_map() if tree is not None else None
-        return drawn if drawn is not None and drawn.epics else None
+        if tree is None:
+            return None
+        # Made once for every drawing an edit renders while the graph is held still (*HeldStill*); each render copies it.
+        drawn = HeldStill.made(("story map", *map(str, files)), lambda: GraphStoryMap(tree, files, self._practice.session.checkout.root).story_map())
+        return drawn if drawn.epics else None
 
     def drawn_for(self, format: Format, graph: Any, files: list[Path]) -> StoryMap | ThinSlicedMap | None:
         """The story map graph holds of files as a render into format draws it: a thin slice drawn as a diagram, as the
