@@ -2,6 +2,7 @@
 
 import ast
 import sys
+import time
 from pathlib import Path
 
 from expects import be_true, contain, equal, expect, raise_error
@@ -13,6 +14,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 import cdd_guidance.practices  # noqa: F401
 from cdd_guidance.practices.bdd.bdd import Bdd
+from cdd_guidance.practices.bdd.model.bdd_model import BddModel
 from cdd_guidance.practices.bdd.model.code_spec_model import PythonBddModel, TypeScriptBddModel, UnreadableSpec
 
 _CART_PYTHON = '''\
@@ -48,6 +50,26 @@ _EMPTY_CHECK = '''    with it("should be empty"):
         expect(Cart().items).to(equal([]))
 
 '''
+_TWO_CHECKS_TYPESCRIPT = """\
+import { describe, expect, it } from "vitest";
+
+describe("a cart", () => {
+  it("should be empty", () => {
+    expect(new Cart().items).toEqual([]);
+  });
+
+  it("should be full", () => {
+    expect(new Cart().items).toEqual(["apple"]);
+  });
+});
+"""
+
+# A spec of three hundred contexts, each with one `it`, as large a spec as one node edit reads a block of.
+_MANY_CONTEXTS = "from mamba import context, description, it\n\n\nwith description(\"a cart\"):\n" + "".join(
+    f'    with context("with {count} items added"):\n        with it("should count {count}"):\n            pass  # BDD: SIGNATURE\n\n'
+    for count in range(300)
+)
+
 _TWO_CHECKS = f'''from expects import equal, expect
 from mamba import description, it
 
@@ -372,6 +394,53 @@ with description("a spec rendered to code"):
         with it("should number each block at its lines in the file"):
             spec = PythonBddModel().parse_code(_TWO_CHECKS, numbered_from=10)
             expect([(each.line, each.end_line) for each in spec.descriptions[0].held_blocks()]).to(equal([(15, 16), (18, 19)]))
+
+        with it("should number each block of a typescript spec at its lines in the file"):
+            spec = TypeScriptBddModel().parse_code(_TWO_CHECKS_TYPESCRIPT, numbered_from=10)
+            expect([(each.line, each.end_line) for each in spec.descriptions[0].held_blocks()]).to(equal([(13, 15), (17, 19)]))
+
+    with context("whose typescript blocks are moved among the blank lines between them"):
+        with before.each:
+            self.spec = TypeScriptBddModel().parse_code(_TWO_CHECKS_TYPESCRIPT)
+            self.spec.read_in = self.spec
+            empty, full = self.spec.descriptions[0].held_blocks()
+            self.spec.descriptions[0].hold_blocks([full, empty])
+            self.rendered = self.spec.block_rendered(self.spec)
+
+        with it("should write the block moved first with no blank line under its holder's heading"):
+            expect(self.rendered[self.rendered.index('describe("a cart", () => {') + 1]).to(equal('  it("should be full", () => {'))
+
+        with it("should keep the blank line above the block moved second"):
+            expect(self.rendered[self.rendered.index('  it("should be empty", () => {') - 1]).to(equal(""))
+
+    with context("whose blocks were read from a realization and are moved, then rendered to python"):
+        with before.each:
+            spec = BddModel().parse(_CART_REALIZED)
+            created, added = spec.descriptions[0].held_blocks()
+            spec.descriptions[0].hold_blocks([added, created])
+            self.rendered = PythonBddModel().render(spec).splitlines()
+
+        with it("should write the block moved first right under its holder's heading"):
+            expect(self.rendered[self.rendered.index('with description("a cart"):') + 1]).to(equal('    with context("with an item added"):'))
+
+        with it("should lay a blank line above the block moved second, as python lays out any block"):
+            expect(self.rendered[self.rendered.index('    with context("that has been created"):') - 1]).to(equal(""))
+
+    with context("that is given a block past the blocks its file was read with"):
+        with it("should lay a blank line above the new block, as python lays out any block"):
+            spec = PythonBddModel().parse_code(_TWO_CHECKS)
+            spec.read_in = spec
+            spec.descriptions[0].add_child("it", "should count one item")
+            expect(spec.block_rendered(spec)[-3:]).to(equal(["", '    with it("should count one item"):', "        pass  # BDD: SIGNATURE"]))
+
+    with context("of three hundred contexts, whose one context is renamed standing alone, as a node edit renders it"):
+        with it("should read, rename and render that context in under a second"):
+            lines = _MANY_CONTEXTS.splitlines()
+            started = time.perf_counter()
+            block = PythonBddModel().block_read(lines[604:607])
+            block.name = "with many items added"
+            block.read_in.block_rendered(block)
+            expect(time.perf_counter() - started < 1).to(be_true)
 
     with context("that was developed, with a comment written above a context"):
         with before.each:
