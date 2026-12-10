@@ -139,7 +139,9 @@ class InteractionNotFound(ValueError):
     """An edit names an interaction the screen or control does not carry out."""
 
     def __init__(self, holder: "ServesStories", interaction: str) -> None:
-        names = ", ".join(each.name for each in holder.interactions) or "none"
+        node = holder._graph_node
+        held = node.practice.reading.in_graph.edge_index.direct_children(node)
+        names = ", ".join(each.name for each in held if each.type == "Interaction") or "none"
         super().__init__(f"{holder.name!r} has no interaction {interaction!r}; its interactions are {names}")
 
 
@@ -236,10 +238,12 @@ class ServesStories(UxNode):
         return self.rendered("set_interaction_pair", interaction=found.local_name, step_pair=pair.as_record(),
                              state=dict(state) if state else None)
 
-    def interaction_named(self, interaction: str) -> "Interaction":
+    def interaction_named(self, interaction: str) -> Node:
         """The interaction called interaction, by its name or its path's last part, of this node as the knowledge graph
         holds it; *InteractionNotFound* for none."""
-        found = next((each for each in self._graph_node.interactions if interaction in (each.name, each.local_name)), None)
+        node = self._graph_node
+        held = node.practice.reading.in_graph.edge_index.direct_children(node)
+        found = next((each for each in held if each.type == "Interaction" and interaction in (each.name, each.local_name)), None)
         if found is None:
             raise InteractionNotFound(self, interaction)
         return found
