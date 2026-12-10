@@ -202,6 +202,8 @@ function promptQueueTools(prompts: Prompt[]) {
       themes[String(args.bot)] = String(args.theme)
       return ok
     },
+    // As Bot.set_kind: the bot's kind, strategic or tactical, beside its theme.
+    'bot.set_kind': () => ok,
     // As Bot.rename: the bot's cards and theme move to the new name.
     'bot.rename': args => {
       const [robot, name] = [String(args.bot), String(args.name).trim()]
@@ -2813,7 +2815,7 @@ test('hands out again once the card is given a bot', async ($, on) => {
 
 /** This chat starts a sub-agent with the description and prompt given: what the started task shows as, and the queue's
  * stored state after it. */
-async function agentStarted($: TestEngine, on: TestOn, description: string, prompt: string) {
+async function agentStarted($: TestEngine, on: TestOn, description: string, prompt: string, subagentType?: string) {
   const seeded = seedQueue(on, true, '', ROBOT_CARDS)
   seeded.setSubAgentMode(true)
   seeded.stored.tasks = { value: GROUPED, version: 1 }
@@ -2822,9 +2824,39 @@ async function agentStarted($: TestEngine, on: TestOn, description: string, prom
     started.push(e.description)
     return { model: 'sonnet', agentId: 's1' }
   })
-  await $.agent.spawn({ description, prompt })
+  await $.agent.spawn({ description, prompt, ...(subagentType ? { subagent_type: subagentType } : {}) } as never)
   return { seeded, started }
 }
+
+/** The kinds this chat's Agent call gave robots through bot.set_kind, each robot with its kind. */
+function kindsSet(seeded: { calls: { tool: string; args: Record<string, unknown> }[] }) {
+  return seeded.calls.filter(call => call.tool === 'bot.set_kind').map(call => [call.args.bot, call.args.kind])
+}
+
+// Asked 2026-12-10: the robot's icon follows the agent it was started as, without the lead calling bot.set_kind.
+test("a robot started as the strategic-robot agent is kept strategic on the queue", async ($, on) => {
+  const { seeded } = await agentStarted($, on, 'Robot 20: run the tests', 'Card [b]: Run the unit tier', 'strategic-robot')
+
+  expect(kindsSet(seeded)).toEqual([['Bolt', 'strategic']])
+})
+
+test("a robot started as the tactical-robot agent is kept tactical on the queue", async ($, on) => {
+  const { seeded } = await agentStarted($, on, 'Sparky: Write the scenarios', 'Card [a]: Write the scenarios', 'tactical-robot')
+
+  expect(kindsSet(seeded)).toEqual([['Sparky', 'tactical']])
+})
+
+test("a robot started as any other agent is given no kind", async ($, on) => {
+  const { seeded } = await agentStarted($, on, 'Sparky: Write the scenarios', 'Card [a]: Write the scenarios', 'general-purpose')
+
+  expect(kindsSet(seeded)).toEqual([])
+})
+
+test("a helper sub-agent that is no robot is given no kind", async ($, on) => {
+  const { seeded } = await agentStarted($, on, 'Write the session handoff', 'Write the handoff.', 'strategic-robot')
+
+  expect(kindsSet(seeded)).toEqual([])
+})
 
 test("this chat's Agent call that starts a robot is remembered: the robot's name goes with that sub-agent's id", async ($, on) => {
   const { seeded } = await agentStarted($, on, 'Sparky: Write the scenarios', 'Write the scenarios')

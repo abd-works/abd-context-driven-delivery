@@ -17,6 +17,11 @@ export async function botSetTheme($: EngineInterface, bot: string, theme: string
   return changeTool($, 'bot.set_theme', { bot, theme })
 }
 
+/** Give the bot its kind, strategic or tactical, as the agent its sub-agent was started as. */
+export async function botSetKind($: EngineInterface, bot: string, kind: string): Promise<Answered> {
+  return changeTool($, 'bot.set_kind', { bot, kind })
+}
+
 /** Rename the bot: its items and its theme move to name; a name another bot has is refused by the cdd server. */
 export async function botRename($: EngineInterface, bot: string, name: string): Promise<Answered> {
   return changeTool($, 'bot.rename', { bot, name })

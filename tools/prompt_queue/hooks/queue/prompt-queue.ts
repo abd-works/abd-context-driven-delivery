@@ -4,7 +4,7 @@ import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAt
 import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
-import { botFlush, botNew, botRecordRun, botRename, botSetTheme } from './bot-client'
+import { botFlush, botNew, botRecordRun, botRename, botSetKind, botSetTheme } from './bot-client'
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { robotBriefJoin } from './brief-client'
 import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
@@ -1635,8 +1635,20 @@ export async function startRobotAgent($: EngineInterface, spawn: AgentSpawnInput
     await update($, robotAgents, agents => ({ ...agents, [robot]: agentId }))
     await noteRobotWorking($, robot)
     await noteCardHanded($, robot, spawn.prompt)
+    await keepRobotKind($, robot, spawn)
   }
   return started
+}
+
+/** The kind of robot each robot agent is, by the agent's name, as the hand-out starts a robot as one of them. */
+const KIND_OF_AGENT: Record<string, string> = { 'strategic-robot': 'strategic', 'tactical-robot': 'tactical' }
+
+/** Keep on the queue the kind of robot this Agent call started robot as, read from the agent it asked for, so the band
+ * draws the robot by its kind though the lead never called bot.set_kind; an agent that is no robot agent sets none. */
+async function keepRobotKind($: EngineInterface, robot: string, spawn: AgentSpawnInput): Promise<void> {
+  const kind = KIND_OF_AGENT[(spawn as { subagent_type?: string }).subagent_type ?? '']
+  if (kind === undefined) return
+  await changeQueue($, () => botSetKind($, robot, kind))
 }
 
 /** A robot an Agent call started, with the sub-agent and the card the robot held before the call. */
