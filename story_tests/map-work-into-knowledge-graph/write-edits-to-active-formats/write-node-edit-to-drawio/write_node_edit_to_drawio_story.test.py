@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import html
 import json
 import logging
 import re
 import sys
 from pathlib import Path
 
-from expects import be_empty, equal, expect
+from expects import be_empty, equal, expect, start_with
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -127,6 +128,12 @@ def cell_of(drawing: str, cell_id: str) -> str:
     return found.group(0) if found else ""
 
 
+def label_of(drawing: str, cell_id: str) -> str:
+    """The label drawing writes on the cell with cell_id, as draw.io shows it: its html read back from the XML."""
+    found = re.search(r'value="([^"]*)"', cell_of(drawing, cell_id))
+    return html.unescape(found.group(1)) if found else ""
+
+
 def members_drawn(drawing: str) -> str:
     """The label of the class ChangeLog's cell in drawing, which lists its members."""
     return re.search(r'value="([^"]*)"', cell_of(drawing, "change-log-persistence-model--changelog")).group(1)
@@ -230,7 +237,8 @@ with story("Write Node Edit To Drawio"):
             #   -> the drawio adapter's render of the renamed node over its cells -> ChangeLog.passed("drawio")
             self.project.call_from_chat("bounded-context.rename", file=BOUNDED_CONTEXT_MAP, read_path="ordering", name="Sales")
         with then(".context/bounded-context-map.drawio holds the new name on the bounded context Ordering's own lines"):
-            expect('value="Sales' in self.project.written).to(equal(True))
+            # The context's cell, its id from its new path, labels it by its new name.
+            expect(label_of(self.project.written, "sales-custom")).to(start_with('<b style="font-size: 14px;">Sales | custom</b>'))
         with and_("every other line of .context/bounded-context-map.drawio is as it was"):
             # The drawing is what the drawio adapter renders of the renamed map, cell for cell.
             expect(self.project.written).to(equal(drawn_by(Ddd, BOUNDED_CONTEXT_MAP_TEXT.replace("## Ordering | custom\n", "## Sales | custom\n"))))
@@ -247,7 +255,8 @@ with story("Write Node Edit To Drawio"):
             #   -> the drawio adapter's render of the renamed node over its cells -> ChangeLog.passed("drawio")
             self.project.call_from_chat("aggregate.rename", file=BOUNDED_CONTEXT_MAP, read_path="ordering/order", name="Purchase")
         with then(".context/bounded-context-map.drawio holds the new name on the aggregate Order's own lines"):
-            expect('value="Purchase' in self.project.written).to(equal(True))
+            # The aggregate's cell, nested in its context's and labelled by its whole path, labels it by its new name.
+            expect(label_of(self.project.written, "ordering-custom-purchase")).to(start_with('<b style="font-size: 14px;">Ordering | custom/Purchase</b>'))
         with and_("every other line of .context/bounded-context-map.drawio is as it was"):
             # The drawing is what the drawio adapter renders of the renamed map, cell for cell.
             expect(self.project.written).to(equal(drawn_by(Ddd, BOUNDED_CONTEXT_MAP_TEXT.replace("### Order\n", "### Purchase\n"))))

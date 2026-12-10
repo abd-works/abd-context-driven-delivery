@@ -239,7 +239,8 @@ with story("Write Node Edit To Whiteboard"):
             #   -> the whiteboard adapter's render of the renamed node over its elements -> ChangeLog.passed("whiteboard")
             self.project.call_from_chat("aggregate.rename", file=BOUNDED_CONTEXT_MAP, read_path="ordering/order", name="Purchase")
         with then(".context/bounded-context-map.whiteboard holds the new name on the aggregate Order's own lines"):
-            expect(any(element.get("text", "").startswith("Purchase") for element in self.project.written["elements"].values())).to(equal(True))
+            # The aggregate's element, nested in its context's and labelled by its whole path, names it by its new name.
+            expect(any(element.get("text", "").startswith("**Ordering | custom/Purchase**") for element in self.project.written["elements"].values())).to(equal(True))
         with and_("every other line of .context/bounded-context-map.whiteboard is as it was"):
             # Each element is what the whiteboard adapter renders of the renamed map, at its key and in its order.
             renamed = board_of(Ddd, domain_model_read(BOUNDED_CONTEXT_MAP_TEXT.replace("### Order\n", "### Purchase\n")))

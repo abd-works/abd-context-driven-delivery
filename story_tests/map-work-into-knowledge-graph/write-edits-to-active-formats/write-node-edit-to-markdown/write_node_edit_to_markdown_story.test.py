@@ -209,8 +209,9 @@ with story("Write Node Edit To Markdown"):
         with when('the Agent renames the value object OrderLine through its node tool'):
             self.project.call_from_chat('domain-class.rename', file=DOMAIN_MODEL, read_path="ordering/order/order-line", name="Line")
         with then(".context/domain-model.md holds the new name on the value object OrderLine's own lines, every other line as it was"):
-            # Order's card types its lines by OrderLine, which the graph links to the class (hasType), so it names Line too.
-            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("#### OrderLine <<Value Object>>\n", "#### Line <<Value Object>>\n").replace("lines: OrderLine\n", "lines: Line\n")))
+            # Order's card types its lines by OrderLine (hasType) and its total() calls OrderLine.price (invokes), both
+            # linked by the graph to the class, so both name Line too.
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("#### OrderLine <<Value Object>>\n", "#### Line <<Value Object>>\n").replace("lines: OrderLine\n", "lines: Line\n").replace("-> OrderLine.price\n", "-> Line.price\n")))
         with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))

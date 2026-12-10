@@ -5,7 +5,7 @@ import logging
 import sys
 from pathlib import Path
 
-from expects import be_empty, equal, expect, raise_error
+from expects import be_empty, contain, equal, expect
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -492,9 +492,13 @@ with story("Write Node Edit To Code"):
             pass
         with when('the Agent writes a description of the factory OrderFactory through its node tool, naming it by ordering/order/order.py'):
             # Agent -> domain-class.edit_description -> PersistentNode.rendered -> DomainClass.span_taken -> OwnLinesNotWritten
-            self.call = lambda: self.project.call_from_chat("domain-class.edit_description", file=AGGREGATE_CODE, read_path=FACTORY_PATH, description="Makes an order for a book.")
+            try:
+                self.project.call_from_chat("domain-class.edit_description", file=AGGREGATE_CODE, read_path=FACTORY_PATH, description="Makes an order for a book.")
+                self.refused = ""
+            except OwnLinesNotWritten as refusal:
+                self.refused = str(refusal)
         with then('the node tool refuses the edit, naming the factory OrderFactory and the edit'):
-            expect(self.call).to(raise_error(OwnLinesNotWritten))
+            expect(self.refused).to(contain("cannot write the edit_description of DomainClass OrderFactory"))
         with and_("ordering/order/order.py and .context/domain-model.md are as they were"):
             expect((self.project.lines_changed(AGGREGATE_CODE), self.project.lines_changed(DOMAIN_MODEL))).to(equal(([], [])))
 
@@ -505,9 +509,13 @@ with story("Write Node Edit To Code"):
             pass
         with when('the Agent adds the member quantity: int to the value object OrderLine through its node tool, naming it by ordering/order/order.py'):
             # Agent -> domain-class.new_member -> PersistentNode.rendered -> DomainClass.span_taken -> OwnLinesNotWritten
-            self.call = lambda: self.project.call_from_chat("domain-class.new_member", file=AGGREGATE_CODE, read_path="ordering/order/order-line", declaration="quantity: int")
+            try:
+                self.project.call_from_chat("domain-class.new_member", file=AGGREGATE_CODE, read_path="ordering/order/order-line", declaration="quantity: int")
+                self.refused = ""
+            except OwnLinesNotWritten as refusal:
+                self.refused = str(refusal)
         with then('the node tool refuses the edit, naming the value object OrderLine and the edit'):
-            expect(self.call).to(raise_error(OwnLinesNotWritten))
+            expect(self.refused).to(contain("cannot write the add of DomainClass OrderLine"))
         with and_("ordering/order/order.py and .context/domain-model.md are as they were"):
             expect((self.project.lines_changed(AGGREGATE_CODE), self.project.lines_changed(DOMAIN_MODEL))).to(equal(([], [])))
 
