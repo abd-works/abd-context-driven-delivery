@@ -46,6 +46,70 @@ Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](render-pra
 | ++Delete Ticket++ | story | story-map.md | 315 to 319 |
 | ++Clean Engineering++ | practice root | none | none |
 
+## Story: Display Node In Practice Explorer From Explorer Selection
+
+A node selected in one explorer is displayed in the practice explorer of its practice, opened with its children, so opening a node of another practice is a practice explorer following the selection rather than a box drawn in the explorer the person is in. Replaces See Node Edges And Facts, which had no text and no scenarios.
+
+### Domain terms
+
+- [pane](../../../harness/panes/.context/panes-model.md#pane): one UI under the guidance panel; the parent puts the node a person selects on the session, and a synced pane follows it.
+- selection path: the node selected and the path to it, which the session keeps (`Session.select`, `SelectionPath`).
+- Story Explorer: the Stories pane showing the story hierarchy; Class Explorer: the Clean Engineering pane showing classes as boxes with their operations and properties.
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.sessions/graph-fixes/story-map-redundancy-analysis.md` | opening a class or any node is a practice explorer opened from an edge in another explorer; there are no class boxes; See Node Edges And Facts goes into this story |
+| `.context/main-sketch.md`, Follow The Parent In The Story Explorer | the Knowledge Graph as parent, the Story Explorer synced: selecting the scenario Add One Book selects it in the Story Explorer, open with its steps |
+| `.context/main-sketch.md`, Select A Story In The Story Editor | a card selected in the Story Editor moves the other panes, not the chat: the Story Explorer selects the story and opens its scenarios, the Content Viewer opens the story map at its line, and no open_file is sent to the chat |
+| `.context/main-sketch.md`, StoryExplorerView | draws no class boxes: a step's term selects its class, and the Class Explorer, synced, opens it |
+| `harness/panes/.context/panes-model.md`, Pane.follow | a synced pane selects and opens, with all its children, the deepest node of its practice on the session's selection path |
+
+#### Scenario: A scenario selected in the Knowledge Graph Explorer is displayed in the Story Explorer
+
+*Given* the Knowledge Graph Explorer is the parent and the Story Explorer is synced
+*When* the Person selects the scenario *Add One Book* of *Add Book To Cart* in the Knowledge Graph Explorer
+
+```realization
+pane.select(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book))
+  -> Session.select(path)
+storyExplorer.follow()
+```
+
+*Then* the Story Explorer shows *Add One Book* selected, open with its steps
+
+#### Scenario: A story card selected in the Story Editor is displayed in the Story Explorer and the Content Viewer
+
+*Given* the Story Editor is the parent, and the Story Explorer and the Content Viewer are synced
+*When* the Person selects the story card *Add Book To Cart*
+
+```realization
+pane.select(SelectionPath(stories, Sell Books, Add Book To Cart))
+  -> Session.select(path)
+storyExplorer.follow()
+contentViewer.follow()
+```
+
+*Then* the Story Explorer shows *Add Book To Cart* selected, open with its scenarios
+*And* the Content Viewer shows the story map at the line of *Add Book To Cart*
+*But* no open file request is sent to the chat
+
+#### Scenario: A class a step names is displayed in the Class Explorer, not drawn as a box in the Story Explorer
+
+*Given* the Story Explorer is the parent and the Class Explorer is synced
+*And* the step *the cart holds one book* names the class *Cart*
+*When* the Person selects *Cart* in that step in the Story Explorer
+
+```realization
+pane.select(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book, the cart holds one book, names, Cart))
+  -> Session.select(path)
+classExplorer.follow()
+```
+
+*Then* the Class Explorer shows the class *Cart* selected, open with its operations and properties
+*But* the Story Explorer draws no class box for *Cart*
+
 ## Story: Open Several Files From Graph Nodes
 
 ### Evidence

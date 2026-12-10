@@ -437,7 +437,7 @@ The *RuleView* draws one rule: its slug with a switch that turns it on or off, a
 
 The views of the session's repository and of the repositories beside it (`space/repo/app/`). *Repo* and *Repos* are the Python objects.
 
-- **Purpose:** commit, push, push to main and pull the session's branch from the panel, and open any repository in the repos folder in a chat of its own.
+- **Purpose:** push (commit with a message, then push), push to main and pull the session's branch from the panel, and open any repository in the repos folder in a chat of its own.
 - **Seam (terms):** RepoClientGenerated, RepoView, ReposClientGenerated, ReposView.
 - **Dependencies (one-way):** *(none)*
 
@@ -464,7 +464,7 @@ The *RepoClientGenerated* is the browser's Repo, written by the installer.
 
 ## RepoView
 
-The *RepoView* draws Commit, Push, Push to main and Pull, and the commit or the failure each answers. It composes `RepoViewGenerated`, which draws each operation as a button or a small form. It replaces the chat bar's `PushButtonsView` and `PushDialogView`.
+The *RepoView* draws Push, Push to main and Pull on every session, main included, and the commit or the failure each answers. It composes `RepoViewGenerated`, which draws each operation as a button or a small form. It replaces the chat bar's `PushButtonsView` and `PushDialogView`.
 
 + RepoView(repo: RepoClientGenerated)
 ------

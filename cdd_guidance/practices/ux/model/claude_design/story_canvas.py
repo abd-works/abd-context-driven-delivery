@@ -387,8 +387,12 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
                 "s": [self._story_entry(story) for story in epic.stories]}
 
     def _story_entry(self, story: ClaudeDesignStory) -> dict:
+        """A story as the explorer lists it: its scenarios (``c``), and the prototype of the screen it is shown on
+        (``sp``), which the explorer shows while the story has no scenario of its own to show."""
         scenarios = [self._scenario_entry(story, scenario) for scenario in [*story.backgrounds, *story.scenarios]]
-        return {"n": story.name, "a": self.story_graph.path_of(story), "f": self.sources.get(story.name, ""), "c": scenarios}
+        prototype = next((artboard_stem(screen.prototype) for screen in self.shown_on(story) if screen.prototype), "")
+        return {"n": story.name, "a": self.story_graph.path_of(story), "f": self.sources.get(story.name, ""), "c": scenarios,
+                "sp": prototype}
 
     def _scenario_entry(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> dict:
         """A scenario as the explorer lists it: its steps grouped by the screen each group ends on, and the prototype

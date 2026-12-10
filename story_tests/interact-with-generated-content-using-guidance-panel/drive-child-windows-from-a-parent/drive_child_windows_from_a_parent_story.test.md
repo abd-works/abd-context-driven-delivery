@@ -204,6 +204,41 @@ pane.select(SelectionPath(stories, Sell Books, Add Book To Cart))
 
 *Then* the Class Explorer still shows *Till* selected
 
+## Story: Filter Node Children To Edges From Selected Node In Explorer UI
+
+A pane that follows the parent can be narrowed to the node it follows: it then shows only that node, opened with its children, the nodes its edges reach (`harness/panes/.context/panes-model.md`, Pane.filters_to_parent, Pane.filter_to_parent and Pane.trees; Increment 3 sketch, 2026-12-08).
+
+#### Scenario: Narrow a following pane to the parent's node and its edges
+
+*Given* the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) is the parent, with the story *Add Book To Cart* selected
+*And* the story *Add Book To Cart* holds the scenario *Add One Book* and is realized by the class *Cart*
+*And* the Knowledge Graph app follows the parent, showing every practice's tree with *Add Book To Cart* selected
+*When* the Person narrows the Knowledge Graph app to the parent's node
+
+```realization
+pane = PaneLayout.pane("knowledge-graph")
+pane.filter_to_parent(true)
+trees = pane.trees()
+```
+
+*Then* the Knowledge Graph app shows only *Add Book To Cart*, opened with its scenario *Add One Book* and the class *Cart* it is realized by
+*But* no other story, and no class the story does not reach
+
+#### Scenario: Widen a narrowed pane back to every node
+
+*Given* the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) is the parent, with the story *Add Book To Cart* selected
+*And* the Knowledge Graph app follows the parent, narrowed to *Add Book To Cart* and its children
+*When* the Person stops narrowing the Knowledge Graph app to the parent's node
+
+```realization
+pane = PaneLayout.pane("knowledge-graph")
+pane.filter_to_parent(false)
+trees = pane.trees()
+```
+
+*Then* the Knowledge Graph app shows every practice's tree again
+*And* *Add Book To Cart* is still selected and open in it
+
 ## Story: Filter Other Practice Node Children To Items Linked To Parent UI Selected Node
 
 Increment 3 sketch, 2026-12-09: a synced pane follows the deepest node of its own practice on the parent's selection path; a pane of every practice takes the selected node itself.
@@ -260,6 +295,59 @@ pane.follow()
 
 *Then* the Class Explorer shows no class selected
 *And* every node it had open is closed
+
+## Story: Sync And Filter Across Stories UX And Clean Engineering Practice Views
+
+The Stories, UX and Clean Engineering practice views each follow one selection made in the parent: the Story Explorer, the UX Mockup pane that shows the design canvas, and the Class Explorer (Increment 3 sketch, 2026-12-08 and 2026-12-09; `harness/panes/.context/panes-model.md`, Pane.follow; `cdd_guidance/practices/ux/.context/ux-model.md`, UxMockupView; `space/guidance_panel/.context/guidance-panel-model.md`, harness/panes Constraint).
+
+#### Scenario: One step selected in the Story Explorer moves the canvas and the Class Explorer
+
+*Given* the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) is the parent
+*And* the UX Mockup pane follows it
+*And* the Class Explorer follows it
+*And* the When of the scenario *Add One Book* names the class *Cart*, and the *Cart* screen shows that step
+*When* the Person selects the When of *Add One Book* in the Story Explorer
+
+```realization
+parent.select(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book, When, names, Cart))
+  -> session.select(path)
+uxMockup.follow()
+classExplorer.follow()
+  -> path.nodes_of_practice("clean_engineering")
+```
+
+*Then* the design canvas in the UX Mockup pane shows the *Cart* screen, playing *Add One Book* to its When
+*And* the Class Explorer shows the class *Cart* selected and opened with all its children
+
+#### Scenario: A practice turned off in the panel takes its view out while the others still follow
+
+*Given* the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) is the parent, showing the scenario *Add One Book* selected
+*And* the UX Mockup pane follows it, showing the *Cart* screen
+*And* the Class Explorer follows it, turned on with Clean Engineering rather than by hand
+*When* the Person turns Clean Engineering off in the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
+
+```realization
+practiceOutput = PracticeSessionOutput("clean_engineering")
+practiceOutput.enable(false)
+  -> layout.show_practice("clean_engineering", false)
+```
+
+*Then* the Class Explorer leaves the row, and its switch in the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) shows it off
+*And* the Story Explorer still shows *Add One Book* selected, and the UX Mockup pane the *Cart* screen
+
+#### Scenario: A view turned on by hand stays when its practice is turned off
+
+*Given* the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) is the parent, showing the scenario *Add One Book* selected
+*And* the Class Explorer follows it, turned on by hand, showing the class *Cart*
+*When* the Person turns Clean Engineering off in the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
+
+```realization
+practiceOutput = PracticeSessionOutput("clean_engineering")
+practiceOutput.enable(false)
+  -> layout.show_practice("clean_engineering", false)
+```
+
+*Then* the Class Explorer stays in the row, its switch in the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) still on
 
 ## Story: Drive The Design Canvas From Another Pane
 

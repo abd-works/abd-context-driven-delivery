@@ -641,7 +641,7 @@ noMembers: scopedOnly && (card.sections || []).some((section) => section.m.lengt
 membersNote: 'No member of ' + card.title.split('«')[0].trim() + ' used ' + shown.usedWhere,
 languageMark: open('language') ? '▾' : '▸', examplesMark: open('examples') ? '▾' : '▸', modelMark: open('model') ? '▾' : '▸' };
 });
-const scen = S[st.g].c[st.c] || S[st.g].c[0] || { n: '', p: '', t: [{ x: '', i: [] }] };
+const scen = S[st.g].c[st.c] || S[st.g].c[0] || { n: '', p: S[st.g].sp || '', t: [{ x: '', i: [] }] };
 const step = scen.t[st.t] || scen.t[0] || { x: '', i: [] };
 const imgs = step.i;
 const idx = Math.min(st.i, Math.max(imgs.length - 1, 0));

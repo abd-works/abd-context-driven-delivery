@@ -159,7 +159,7 @@ prompt                                      // the comment, then the node's prac
 
 ```
 // Python: Repos, Repo — the repository the session works on and its git work
-// stories: Commit Work, Push Work, Push Session To Main, Pull Latest
+// stories: Push Work, Push Session To Main, Pull Latest (Commit Work folded into Push Work, 2026-12-10: commit also pushes)
 // Track Changes (the person, 2026-12-09): git is the one record of change — one commit per pass, its message carrying the change record as trailers, so an agent can read it later and git revert undoes a pass whole
 // a pass is one action's work: a generate, render, satisfy, repair or document run, or one sketch or iterate pass
 // committed: a multi-turn action's pass (sketch, iterate) when the person accepts it; a single-turn action's pass (generate and the rest) when the next action starts, before it writes; a corrected pass before its correction is made
@@ -207,13 +207,13 @@ trailers                                  // the lines git reads back with git l
 ##### RepoClientGenerated : Repo
 
 ```
-// existing in the panel model; gains commit, push, push to main, pull
+// existing in the panel model; gains push, push to main, pull
 ```
 
 ##### RepoView
 
 ```
-// the git buttons, shown only when the session works on a branch of its own
+// the git buttons, shown on every session, main included (the person, 2026-12-10: the sketch hid them on main, which was wrong)
 ```
 
 ##### ReposView

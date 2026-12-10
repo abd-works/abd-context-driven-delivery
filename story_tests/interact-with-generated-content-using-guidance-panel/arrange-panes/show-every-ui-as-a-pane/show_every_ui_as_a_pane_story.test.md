@@ -1,0 +1,215 @@
+---
+fidelity: [specification]
+artifact: [story-scenarios]
+format: md
+section: body
+---
+
+# Epic: Show Every UI As A Pane
+
+Map: [story-map.md](../../../../.context/story-map.md#e-show-every-ui-as-a-pane). Model: [panes-model.md](../../../../harness/panes/.context/panes-model.md), [guidance-panel-model.md](../../../../space/guidance_panel/.context/guidance-panel-model.md), [ux-model.md](../../../../cdd_guidance/practices/ux/.context/ux-model.md).
+
+Each UI is a pane below the guidance panel, housed in its own app and drawn without the top bar it shows when it is opened on its own: the session picker and the filters the panel now draws once for every pane. The chat bar stays in Claude Code and shows the panel's choices in its own bar.
+
+### Domain terms
+
+- [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage): the one page the CDD UIs open in, the guidance panel's pane across the top and every other UI a pane below it.
+- [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel): the pane across the top that holds the session, the guidance selection, the panes' switches, the chat, the apps and the version.
+- [pane](../../../../harness/panes/.context/panes-model.md#pane): one UI under the panel, housed in its own app: the board, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app, the Story Explorer or the UX Mockup.
+- [session](../../../../space/session/.context/session-model.md#session): the work the page shows; its version moves at every change to what the panes show, the one notice every pane follows.
+- [format group](../../../../space/guidance_panel/.context/guidance-panel-model.md#formatgroupview): one group of formats the panel's format chips choose, such as markdown or code.
+- [Story Explorer pane](../../../../space/guidance_panel/.context/guidance-panel-model.md#storyexplorerpane): the wrapper that makes the story explorer the canvas renders a pane, keeping its selection on the session and moving it to what the parent selected.
+- [story place](../../../../space/guidance_panel/.context/guidance-panel-model.md#storyplace): where the Story Explorer stands: a story and a scenario by their identity, an outline's example and a step group.
+- [UX Mockup](../../../../cdd_guidance/practices/ux/.context/ux-model.md#uxmockupview): the pane that shows the design canvas and translates between the panes' sync and the canvas, both ways.
+- chat bar: the bar the CDD plugin draws in Claude Code under the chat, outside the guidance page.
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.context/story-map.md`, (E) Show Every UI As A Pane, the person, 2026-12-07 | Each UI is a pane below the panel, drawn without its own top bar; the chat bar stays in Claude Code and shows the panel's choices in its own bar |
+| `space/guidance_panel/.context/guidance-panel-model.md`, GuidancePanelView, "What each UI removes" | For the board, the chat bar, the File Explorer and Content Viewer, the Knowledge Graph app, the Story UI and the Story Explorer: what each removes from its head and what it keeps for now |
+| `space/guidance_panel/.context/guidance-panel-model.md`, FormatGroupView | Choosing a format group unchooses the others, except while the File Explorer is the parent pane, which takes several formats at once |
+| `space/guidance_panel/.context/guidance-panel-model.md`, StoryExplorerPane, StoryPlace | A step group selected in the explorer is kept on the Session by the steps' identities; a selection moves the explorer by identity through its `go`, never by name |
+| `.context/story-map.md`, Show Story Explorer As Pane, the person, 2026-12-07 | "the mockup needs a component to wrap the syncing and orchestration with other views so the story explorer is also a UI, not a rendered design canvas" |
+| `.context/story-map.md`, Show Design Canvas As A Pane, and `cdd_guidance/practices/ux/.context/ux-model.md`, UxMockupApp, UxMockupView, DesignCanvasSync | The UX Mockup pane frames the design canvas when it can, and otherwise opens it as its own window and syncs with it the same way; the canvas keeps no selection of its own |
+| `harness/files_app/app/files/files-link.ts`, `files-page.ts` (Built, not walked) | `?window=explorer` shows the file bar and graph view and opens no file; `?window=viewer` shows only the open files |
+
+---
+
+
+## Story: Put Guidance Panel On Chat Bar
+
+
+#### Scenario: Show the panel's choices on the chat bar
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, at the Specification stage, with Stories and Clean Engineering on
+*And* the chat bar is open in Claude Code on the same session graph-fixes
+*When* the Person turns the Discovery stage on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel), changing the [session](../../../../space/session/.context/session-model.md#session)'s guidance selection
+*Then* the chat bar shows the session graph-fixes with the Discovery and Specification stages on and Stories and Clean Engineering on, as the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) shows them
+*And* the chat bar draws each choice the way the panel draws it
+
+
+#### Scenario: Keep the chat bar's own buttons beside the panel's choices
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, at the Specification stage, with Stories and Clean Engineering on
+*When* the Person opens the chat bar in Claude Code on the session graph-fixes
+*Then* the chat bar shows the session graph-fixes, the Specification stage and Stories and Clean Engineering on, as the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) shows them
+*And* it still offers its own Close, restart, overlay chips, action, Files and Debug buttons, which the panel does not draw
+
+
+## Story: Show Board As Pane
+
+
+#### Scenario: Show the board under the panel with its columns and cards
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
+*Then* the board shows below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) with its brand mark, its ticket count, + Ticket, the chat's messages, and its columns and cards, each card with Handoff and Close
+*But* the board draws no Active session only or Send fixes directly switch, no chat picker, no Graph button or Update, and no band or toast of its own
+*And* its violations are counted only in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
+
+
+## Story: Show Story UI As Pane
+
+
+#### Scenario: Show the Story UI under the panel without its own filters
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
+*And* the Story UI [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
+*Then* the Story UI shows below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) the story map, with its toolbar's brand, the open file, the theme and whether its edits are saved
+*But* the Story UI draws no format toggles, no ticket scope toggle and no failure band of its own
+
+
+#### Scenario: Narrow the Story UI to the ticket with Active session only in the panel
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, its ticket's scope holding the story Toggle Formats but not the story Toggle Stages
+*And* the Story UI [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, showing Toggle Formats and Toggle Stages
+*When* the Person turns Active session only on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
+*Then* the Story UI shows Toggle Formats, in the ticket's scope
+*But* it no longer shows Toggle Stages, outside it
+
+
+## Story: Show File Explorer And Content Viewer As Panes
+
+
+#### Scenario: Show the file list and the open files as two panes
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
+*And* the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the Content Viewer is on, beside it
+*When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
+*Then* the File Explorer shows the session's files and the graph view, and opens no file itself
+*And* the Content Viewer shows only the open files, beside it
+*And* the File Explorer keeps its title, its scope toggles, the Cross-file read toggle, the theme, the violations panel, the format alignment and the graph's node filter
+*But* neither pane draws stage, practice or format toggles, a Rules toggle, a Send fixes directly switch, a failure band or a sync bar of its own
+
+
+#### Scenario: Choose several formats while the File Explorer is the parent
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with the markdown [format group](../../../../space/guidance_panel/.context/guidance-panel-model.md#formatgroupview) chosen
+*And* the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, and is the parent
+*When* the Person chooses the code [format group](../../../../space/guidance_panel/.context/guidance-panel-model.md#formatgroupview) in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
+*Then* the panel shows markdown and code both chosen
+*And* the File Explorer lists the session's markdown files and its code files
+
+
+#### Scenario: Choose one format at a time while another pane is the parent
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with the markdown [format group](../../../../space/guidance_panel/.context/guidance-panel-model.md#formatgroupview) chosen
+*And* the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the Knowledge Graph app is on, and is the parent
+*When* the Person chooses the code [format group](../../../../space/guidance_panel/.context/guidance-panel-model.md#formatgroupview) in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
+*Then* the panel shows code chosen and markdown no longer chosen
+*And* the File Explorer lists the session's code files only
+
+
+## Story: Show Story Explorer As Pane
+
+
+#### Scenario: Show the canvas's story explorer as a pane
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories on
+*And* the design canvas's version 2 is rendered from the story map
+*And* the Story Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
+*Then* the [Story Explorer pane](../../../../space/guidance_panel/.context/guidance-panel-model.md#storyexplorerpane) shows below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) the explorer that version 2 of the canvas renders, the live screen on the left and the story hierarchy on the right
+*And* it draws no head of its own
+
+
+#### Scenario: Keep a step group selected in the explorer on the session
+
+*Given* the [Story Explorer pane](../../../../space/guidance_panel/.context/guidance-panel-model.md#storyexplorerpane) is on, and is the parent
+*And* the Knowledge Graph app is on, following it
+*And* the scenario *Add One Book* of the story *Add Book To Cart* holds two step groups, the second its When and its Then
+*When* the Person selects the second step group of *Add One Book* in the Story Explorer
+*Then* the [session](../../../../space/session/.context/session-model.md#session)'s selection holds the When and the Then of *Add One Book*, by their identities
+*And* the Knowledge Graph app shows those two steps selected
+
+
+#### Scenario: Move the explorer to a scenario by its identity, not its name
+
+*Given* the stories *Add Book To Cart* and *Add Book To Wish List* each hold a scenario named *Add One Book*
+*And* the Knowledge Graph app is on, and is the parent
+*And* the [Story Explorer pane](../../../../space/guidance_panel/.context/guidance-panel-model.md#storyexplorerpane) is on, following it, at the [story place](../../../../space/guidance_panel/.context/guidance-panel-model.md#storyplace) of *Add Book To Cart*'s *Add One Book*
+*When* the Person selects *Add Book To Wish List*'s *Add One Book* in the Knowledge Graph app
+*Then* the Story Explorer moves to *Add One Book* under *Add Book To Wish List*
+*But* not to the scenario of the same name under *Add Book To Cart*
+
+
+## Story: Show KG App As Pane
+
+
+#### Scenario: Show the Knowledge Graph app under the panel with the panel's practices
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on and UX, DDD and BDD off
+*And* the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
+*Then* the Knowledge Graph app shows below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) the practice trees of Stories and Clean Engineering only, the practices the panel has on
+*And* it keeps its site navigation, its overlay catalog, its node type and relationship lists and its Fix button
+*But* it draws no practice filter, no rules list, no session choice, no failure toasts and no sync bar of its own
+
+
+#### Scenario: Load the graph of the session the panel switches to
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open
+*And* the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, showing the graph of graph-fixes
+*When* the Person switches to the repo's main session in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
+*Then* the Knowledge Graph app shows the graph of the main session
+
+
+## Story: Show Design Canvas As A Pane
+
+
+#### Scenario: Frame the design canvas under the panel
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and UX on
+*And* version 2 of the design canvas is published, and can be framed
+*And* the [UX Mockup](../../../../cdd_guidance/practices/ux/.context/ux-model.md#uxmockupview) [pane](../../../../harness/panes/.context/panes-model.md#pane) is off
+*When* the Person turns the UX Mockup pane on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
+*Then* the UX Mockup pane shows version 2 of the design canvas below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel), framed in the pane
+
+
+#### Scenario: Open a canvas that cannot be framed in its own window, synced the same way
+
+*Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and UX on
+*And* version 2 of the design canvas is published, and cannot be framed
+*And* the Story Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, and is the parent, with the scenario *Add One Book* selected, which the *Cart* screen shows
+*When* the Person turns the [UX Mockup](../../../../cdd_guidance/practices/ux/.context/ux-model.md#uxmockupview) pane on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel), following the parent
+*Then* version 2 of the design canvas opens in a window of its own
+*And* that window shows the *Cart* screen, playing *Add One Book*, as a framed canvas would

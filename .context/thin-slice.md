@@ -546,7 +546,7 @@ section: body
 
 ### Increment 1: Decoupled And Synchronized UIs
 
-**Outcome:** every UI runs on its own as a pane under the guidance panel and follows the pane chosen to drive it: one selection, filter and fidelity across the File Explorer, the Content Viewer, the Knowledge Graph app and the practice explorers, and comments on any node, edge or part of any UI.
+**Outcome:** every UI runs on its own as a pane under the guidance panel and follows the pane chosen to drive it: one selection, filter and fidelity across the File Explorer, the Content Viewer, the Knowledge Graph app and the practice explorers, and comments on any node, edge or part of any UI. The apps draw each node through UI components shaped by the practice model, generated for the Stories practice first; and every accepted pass, action and correction is one commit whose trailers name its chats, tools, action, changed line ranges and the correction it makes, so an agent can read back what changed and a pass reverts whole.
 
 **Slicing notes:** the graph-fixes ticket, sliced on its thin-slice board on 2026-12-06; only stories with new or changed observable behaviour stay, and architecture changes are technical stories to explore through the Clean Engineering model rather than acceptance tests.
 
@@ -621,6 +621,46 @@ section: body
 - *Load Graph And Show Violations When A Session Opens*
 - *Show Failure Icon In Status Row*
 - *Open Failure From Its Icon*
+- *List Every Error From Error Icon*
+- *Define Common Healing Instructions*
+- *Define Error Specific Healing Instructions*
+- *Heal Errors With Healing Instructions*
+- *Generate Base UI Components For Stories Practice*
+- *Refactor File Explorer To Use Practice Model Shaped UI Components*
+- *Refactor Content Viewer To Use Practice Model Shaped UI Components*
+- *Refactor KG App To Use Practice Model Shaped UI Components*
+- *Edit DDD Node In Practice Explorer*
+- *Edit BDD Node In Practice Explorer*
+- *Edit Descriptions And Increments On Story Map*
+- *Link Story To Its Acceptance Tests*
+- *Edit Scenario Files Through Story Model*
+- *Push Work*
+- *Push Session To Main*
+- *Pull Latest*
+- *Refactor Kanban Board To Web Domain Access*
+- *Generate Base UI Components For Knowledge Graph Nodes*
+- *Keep Open Nodes On The Pane*
+- *Walk The Increment Tree*
+- *Open Any Edge In Place*
+- *Follow A Callout Across Practices*
+- *Keep A Node Comment When Its Lines Move*
+- *Comment On Lines Of A Plain File*
+- *Add An Allowed Child To A Node*
+- *Edit A Node's Allowed Properties*
+- *Show Design Canvas As A Pane*
+- *Drive The Design Canvas From Another Pane*
+- *Select A Node From A Design Canvas Screen*
+- *Record Accepted Pass Changes In Its Commit*
+- *Record Action Changes In Its Commit*
+- *Record Correction In Its Own Commit*
+
+**Merged on 2026-12-10**, at the person's request: Increment 3 (Graph And Model Shaped UI Components) and Increment 15 (Track Changes In Git) are worked together with this increment, so their stories and notes are part of it now.
+
+**Sketched on 2026-12-09** (`.context/main-sketch.md`): the stories from *Generate Base UI Components For Knowledge Graph Nodes* down were added to the map from the Increment 3 sketch: the panes keep their open nodes and follow the parent through the session's selection path, the Content Viewer navigates along every edge of the graph, comments become their own module kept on nodes, the Knowledge Graph gains the generic node editor, and the design canvas joins the panes as the UX Mockup pane. *Open Any Edge In Place* covers the Content Viewer's callouts of every kind; the stories that open calls, classes and linked sections in place stay as its cases, since the refactor keeps what works.
+
+**Stories this increment retires:**
+
+- *Offer Correction Log Entry*
 
 ### Increment 2: Deferred
 
@@ -646,43 +686,6 @@ section: body
 - *Scan Whiteboard Layout Rules*
 - *Read Earlier E2E Runs*
 - *Round Trip Story Map Through Whiteboard*
-### Increment 3: Graph And Model Shaped UI Components
-
-**Outcome:** the apps draw each node through UI components shaped by the practice model, generated for the Stories practice first.
-
-**Slicing notes:** the graph-fixes ticket, sliced on its thin-slice board on 2026-12-06; only stories with new or changed observable behaviour stay, and architecture changes are technical stories to explore through the Clean Engineering model rather than acceptance tests.
-
-**Stories in this increment:**
-
-- *Generate Base UI Components For Stories Practice*
-- *Refactor File Explorer To Use Practice Model Shaped UI Components*
-- *Refactor Content Viewer To Use Practice Model Shaped UI Components*
-- *Refactor KG App To Use Practice Model Shaped UI Components*
-- *Edit DDD Node In Practice Explorer*
-- *Edit BDD Node In Practice Explorer*
-- *Edit Descriptions And Increments On Story Map*
-- *Link Story To Its Acceptance Tests*
-- *Edit Scenario Files Through Story Model*
-- *Commit Work*
-- *Push Work*
-- *Push Session To Main*
-- *Pull Latest*
-- *Refactor Kanban Board To Web Domain Access*
-- *Generate Base UI Components For Knowledge Graph Nodes*
-- *Keep Open Nodes On The Pane*
-- *Walk The Increment Tree*
-- *Open Any Edge In Place*
-- *Follow A Callout Across Practices*
-- *Keep A Node Comment When Its Lines Move*
-- *Comment On Lines Of A Plain File*
-- *Add An Allowed Child To A Node*
-- *Edit A Node's Allowed Properties*
-- *Show Design Canvas As A Pane*
-- *Drive The Design Canvas From Another Pane*
-- *Select A Node From A Design Canvas Screen*
-
-**Sketched on 2026-12-09** (`.context/main-sketch.md`): the stories from *Generate Base UI Components For Knowledge Graph Nodes* down were added to the map from the Increment 3 sketch: the panes keep their open nodes and follow the parent through the session's selection path, the Content Viewer navigates along every edge of the graph, comments become their own module kept on nodes, the Knowledge Graph gains the generic node editor, and the design canvas joins the panes as the UX Mockup pane. *Open Any Edge In Place* covers the Content Viewer's callouts of every kind; the stories that open calls, classes and linked sections in place stay as its cases, since the refactor keeps what works.
-
 ### Increment 4: Edit And Search Context Using Graph Tools
 
 **Outcome:** every action edits, searches and checks its output through the graph tools instead of templates, for every practice.
@@ -879,19 +882,3 @@ section: body
 
 - *Write Node Edit To Code*
 - *Trim Change Log Once Every Format Holds It*
-
-### Increment 15: Track Changes In Git
-
-**Outcome:** every accepted pass, action and correction is one commit whose trailers name its chats, tools, action, changed line ranges and the correction it makes, so an agent can read back what changed and a pass reverts whole.
-
-**Slicing notes:** its own increment, at the person's request on 2026-12-09, planned from the Increment 3 sketch's Track Changes theme. Git is the one record of change: corrections are kept in the correction's commit, and `corrections.log` is no longer written.
-
-**Stories in this increment:**
-
-- *Record Accepted Pass Changes In Its Commit*
-- *Record Action Changes In Its Commit*
-- *Record Correction In Its Own Commit*
-
-**Stories this increment retires:**
-
-- *Offer Correction Log Entry*

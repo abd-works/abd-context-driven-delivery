@@ -51,6 +51,98 @@
    "name": "Content viewer edges"
   },
   {
+   "id": "screen-work-in-a-session-1",
+   "name": "Work in a session 1"
+  },
+  {
+   "id": "screen-work-in-a-session-2",
+   "name": "Work in a session 2"
+  },
+  {
+   "id": "screen-filter-all-uis-by-stage-and-fidel",
+   "name": "Filter all uis by stage and fidelity"
+  },
+  {
+   "id": "screen-filter-all-uis-by-practice-and-pa",
+   "name": "Filter all uis by practice and pattern"
+  },
+  {
+   "id": "screen-filter-all-uis-by-format",
+   "name": "Filter all uis by format"
+  },
+  {
+   "id": "screen-filter-all-uis-by-rules-and-viola",
+   "name": "Filter all uis by rules and violations"
+  },
+  {
+   "id": "screen-send-work-to-chat",
+   "name": "Send work to chat"
+  },
+  {
+   "id": "screen-show-and-fix-errors-1",
+   "name": "Show and fix errors 1"
+  },
+  {
+   "id": "screen-show-and-fix-errors-2",
+   "name": "Show and fix errors 2"
+  },
+  {
+   "id": "screen-open-uis-and-keep-cdd-running",
+   "name": "Open uis and keep cdd running"
+  },
+  {
+   "id": "screen-arrange-panes-1",
+   "name": "Arrange panes 1"
+  },
+  {
+   "id": "screen-arrange-panes-2",
+   "name": "Arrange panes 2"
+  },
+  {
+   "id": "screen-explore-content-with-practice-exp",
+   "name": "Explore content with practice explorer"
+  },
+  {
+   "id": "screen-edit-nodes-in-practice-windows-1",
+   "name": "Edit nodes in practice windows 1"
+  },
+  {
+   "id": "screen-edit-nodes-in-practice-windows-2",
+   "name": "Edit nodes in practice windows 2"
+  },
+  {
+   "id": "screen-drive-child-windows-from-a-parent",
+   "name": "Drive child windows from a parent"
+  },
+  {
+   "id": "screen-comment-on-any-window",
+   "name": "Comment on any window"
+  },
+  {
+   "id": "screen-show-callouts-beside-content",
+   "name": "Show callouts beside content"
+  },
+  {
+   "id": "screen-check-cdd-server-health-in-chat-b",
+   "name": "Check cdd server health in chat bar"
+  },
+  {
+   "id": "screen-generate-ui-components",
+   "name": "Generate ui components"
+  },
+  {
+   "id": "screen-work-fidelity-outputs-in-chat-bar",
+   "name": "Work fidelity outputs in chat bar"
+  },
+  {
+   "id": "screen-sync-session-branch-with-git",
+   "name": "Sync session branch with git"
+  },
+  {
+   "id": "screen-track-changes-in-git",
+   "name": "Track changes in git"
+  },
+  {
    "id": "screen-GuidancePage",
    "name": "Guidancepage"
   }
@@ -59,7 +151,7 @@
   "Main.dc.html": {
    "x": 0,
    "y": 0,
-   "w": 17788,
+   "w": 18508,
    "h": 490,
    "page": "story-map",
    "title": "Story map",
@@ -212,6 +304,213 @@
    "page": "screen-content-viewer-edges",
    "title": "Stories"
   },
+  "screens/work-in-a-session-1.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-work-in-a-session-1",
+   "title": "Work in a session 1",
+   "is_interactive": true
+  },
+  "screens/work-in-a-session-2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-work-in-a-session-2",
+   "title": "Work in a session 2",
+   "is_interactive": true
+  },
+  "screens/filter-all-uis-by-stage-and-fidelity.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-filter-all-uis-by-stage-and-fidel",
+   "title": "Filter all uis by stage and fidelity",
+   "is_interactive": true
+  },
+  "screens/filter-all-uis-by-practice-and-pattern.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-filter-all-uis-by-practice-and-pa",
+   "title": "Filter all uis by practice and pattern",
+   "is_interactive": true
+  },
+  "screens/filter-all-uis-by-format.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-filter-all-uis-by-format",
+   "title": "Filter all uis by format",
+   "is_interactive": true
+  },
+  "screens/filter-all-uis-by-rules-and-violations.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-filter-all-uis-by-rules-and-viola",
+   "title": "Filter all uis by rules and violations",
+   "is_interactive": true
+  },
+  "screens/send-work-to-chat.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-send-work-to-chat",
+   "title": "Send work to chat",
+   "is_interactive": true
+  },
+  "screens/show-and-fix-errors-1.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-show-and-fix-errors-1",
+   "title": "Show and fix errors 1",
+   "is_interactive": true
+  },
+  "screens/show-and-fix-errors-2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-show-and-fix-errors-2",
+   "title": "Show and fix errors 2",
+   "is_interactive": true
+  },
+  "screens/open-uis-and-keep-cdd-running.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-open-uis-and-keep-cdd-running",
+   "title": "Open uis and keep cdd running",
+   "is_interactive": true
+  },
+  "screens/arrange-panes-1.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-arrange-panes-1",
+   "title": "Arrange panes 1",
+   "is_interactive": true
+  },
+  "screens/arrange-panes-2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-arrange-panes-2",
+   "title": "Arrange panes 2",
+   "is_interactive": true
+  },
+  "screens/explore-content-with-practice-explorer.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-explore-content-with-practice-exp",
+   "title": "Explore content with practice explorer",
+   "is_interactive": true
+  },
+  "screens/edit-nodes-in-practice-windows-1.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-edit-nodes-in-practice-windows-1",
+   "title": "Edit nodes in practice windows 1",
+   "is_interactive": true
+  },
+  "screens/edit-nodes-in-practice-windows-2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-edit-nodes-in-practice-windows-2",
+   "title": "Edit nodes in practice windows 2",
+   "is_interactive": true
+  },
+  "screens/drive-child-windows-from-a-parent.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-drive-child-windows-from-a-parent",
+   "title": "Drive child windows from a parent",
+   "is_interactive": true
+  },
+  "screens/comment-on-any-window.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-comment-on-any-window",
+   "title": "Comment on any window",
+   "is_interactive": true
+  },
+  "screens/show-callouts-beside-content.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-show-callouts-beside-content",
+   "title": "Show callouts beside content",
+   "is_interactive": true
+  },
+  "screens/check-cdd-server-health-in-chat-bar.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-check-cdd-server-health-in-chat-b",
+   "title": "Check cdd server health in chat bar",
+   "is_interactive": true
+  },
+  "screens/generate-ui-components.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-generate-ui-components",
+   "title": "Generate ui components",
+   "is_interactive": true
+  },
+  "screens/work-fidelity-outputs-in-chat-bar.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-work-fidelity-outputs-in-chat-bar",
+   "title": "Work fidelity outputs in chat bar",
+   "is_interactive": true
+  },
+  "screens/sync-session-branch-with-git.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-sync-session-branch-with-git",
+   "title": "Sync session branch with git",
+   "is_interactive": true
+  },
+  "screens/track-changes-in-git.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-track-changes-in-git",
+   "title": "Track changes in git",
+   "is_interactive": true
+  },
   "screens/GuidancePage.dc.html": {
    "x": 0,
    "y": 0,
@@ -220,6 +519,190 @@
    "page": "screen-GuidancePage",
    "title": "Guidancepage",
    "is_interactive": true
+  },
+  "context/work-in-a-session-1.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-work-in-a-session-1",
+   "title": "Stories"
+  },
+  "context/work-in-a-session-2.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-work-in-a-session-2",
+   "title": "Stories"
+  },
+  "context/filter-all-uis-by-stage-and-fidelity.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-filter-all-uis-by-stage-and-fidel",
+   "title": "Stories"
+  },
+  "context/filter-all-uis-by-practice-and-pattern.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-filter-all-uis-by-practice-and-pa",
+   "title": "Stories"
+  },
+  "context/filter-all-uis-by-format.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-filter-all-uis-by-format",
+   "title": "Stories"
+  },
+  "context/filter-all-uis-by-rules-and-violations.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-filter-all-uis-by-rules-and-viola",
+   "title": "Stories"
+  },
+  "context/send-work-to-chat.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-send-work-to-chat",
+   "title": "Stories"
+  },
+  "context/show-and-fix-errors-1.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-show-and-fix-errors-1",
+   "title": "Stories"
+  },
+  "context/show-and-fix-errors-2.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-show-and-fix-errors-2",
+   "title": "Stories"
+  },
+  "context/open-uis-and-keep-cdd-running.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-open-uis-and-keep-cdd-running",
+   "title": "Stories"
+  },
+  "context/arrange-panes-1.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-arrange-panes-1",
+   "title": "Stories"
+  },
+  "context/arrange-panes-2.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-arrange-panes-2",
+   "title": "Stories"
+  },
+  "context/explore-content-with-practice-explorer.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-explore-content-with-practice-exp",
+   "title": "Stories"
+  },
+  "context/edit-nodes-in-practice-windows-1.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-edit-nodes-in-practice-windows-1",
+   "title": "Stories"
+  },
+  "context/edit-nodes-in-practice-windows-2.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-edit-nodes-in-practice-windows-2",
+   "title": "Stories"
+  },
+  "context/drive-child-windows-from-a-parent.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-drive-child-windows-from-a-parent",
+   "title": "Stories"
+  },
+  "context/comment-on-any-window.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-comment-on-any-window",
+   "title": "Stories"
+  },
+  "context/show-callouts-beside-content.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-show-callouts-beside-content",
+   "title": "Stories"
+  },
+  "context/check-cdd-server-health-in-chat-bar.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-check-cdd-server-health-in-chat-b",
+   "title": "Stories"
+  },
+  "context/generate-ui-components.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-generate-ui-components",
+   "title": "Stories"
+  },
+  "context/work-fidelity-outputs-in-chat-bar.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-work-fidelity-outputs-in-chat-bar",
+   "title": "Stories"
+  },
+  "context/sync-session-branch-with-git.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-sync-session-branch-with-git",
+   "title": "Stories"
+  },
+  "context/track-changes-in-git.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-track-changes-in-git",
+   "title": "Stories"
   }
  },
  "order": [
@@ -241,7 +724,53 @@
   "context/knowledge-graph-node-editor.dc.html",
   "screens/content-viewer-edges.dc.html",
   "context/content-viewer-edges.dc.html",
-  "screens/GuidancePage.dc.html"
+  "screens/work-in-a-session-1.dc.html",
+  "screens/work-in-a-session-2.dc.html",
+  "screens/filter-all-uis-by-stage-and-fidelity.dc.html",
+  "screens/filter-all-uis-by-practice-and-pattern.dc.html",
+  "screens/filter-all-uis-by-format.dc.html",
+  "screens/filter-all-uis-by-rules-and-violations.dc.html",
+  "screens/send-work-to-chat.dc.html",
+  "screens/show-and-fix-errors-1.dc.html",
+  "screens/show-and-fix-errors-2.dc.html",
+  "screens/open-uis-and-keep-cdd-running.dc.html",
+  "screens/arrange-panes-1.dc.html",
+  "screens/arrange-panes-2.dc.html",
+  "screens/explore-content-with-practice-explorer.dc.html",
+  "screens/edit-nodes-in-practice-windows-1.dc.html",
+  "screens/edit-nodes-in-practice-windows-2.dc.html",
+  "screens/drive-child-windows-from-a-parent.dc.html",
+  "screens/comment-on-any-window.dc.html",
+  "screens/show-callouts-beside-content.dc.html",
+  "screens/check-cdd-server-health-in-chat-bar.dc.html",
+  "screens/generate-ui-components.dc.html",
+  "screens/work-fidelity-outputs-in-chat-bar.dc.html",
+  "screens/sync-session-branch-with-git.dc.html",
+  "screens/track-changes-in-git.dc.html",
+  "screens/GuidancePage.dc.html",
+  "context/work-in-a-session-1.dc.html",
+  "context/work-in-a-session-2.dc.html",
+  "context/filter-all-uis-by-stage-and-fidelity.dc.html",
+  "context/filter-all-uis-by-practice-and-pattern.dc.html",
+  "context/filter-all-uis-by-format.dc.html",
+  "context/filter-all-uis-by-rules-and-violations.dc.html",
+  "context/send-work-to-chat.dc.html",
+  "context/show-and-fix-errors-1.dc.html",
+  "context/show-and-fix-errors-2.dc.html",
+  "context/open-uis-and-keep-cdd-running.dc.html",
+  "context/arrange-panes-1.dc.html",
+  "context/arrange-panes-2.dc.html",
+  "context/explore-content-with-practice-explorer.dc.html",
+  "context/edit-nodes-in-practice-windows-1.dc.html",
+  "context/edit-nodes-in-practice-windows-2.dc.html",
+  "context/drive-child-windows-from-a-parent.dc.html",
+  "context/comment-on-any-window.dc.html",
+  "context/show-callouts-beside-content.dc.html",
+  "context/check-cdd-server-health-in-chat-bar.dc.html",
+  "context/generate-ui-components.dc.html",
+  "context/work-fidelity-outputs-in-chat-bar.dc.html",
+  "context/sync-session-branch-with-git.dc.html",
+  "context/track-changes-in-git.dc.html"
  ],
  "notes": {},
  "designSystems": []

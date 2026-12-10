@@ -27,6 +27,61 @@ section: body
 | ++Ticket details budget++ | UX | screen-story-budget | harness/.context/information-architecture.drawio | 8 to 10 |
 | ++Activate Ticket name++ | Clean Engineering | use-intention-revealing-names | space/kanban/ticket.py | 212 to 213 |
 
+## Story: Load Graph And Show Violations When A Session Opens
+
+### Domain terms
+
+- ++saved graph++ — the session's knowledge graph as last saved in its work folder (`graph.json`), with the manifest of the files it read, so a session opened again reads only the files changed since (`space/session/session_graph.py` *SessionGraph*, CDR 0005).
+- ++warm read++ — the read that makes the session's graph current as a chat opens the session, on a thread of its own, so the first view finds it under way (`SessionGraph.warm`).
+- ++violation count++ — how many violations a fidelity or a session has, shown on the board's tiles and beside the chat bar's practice dots.
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.context/story-map.md`, Load Graph And Show Violations When A Session Opens | Requested (`board-enhancements.md`, "load up from on session open show all violations as a result of graph no need for explicit run"); a file changed afterwards refreshes only that file and updates the counts |
+| commit 6498be9a8 (2026-12-07), `SessionGraph.warm`, `Sessions.warm_open_in`, `OpenSessions._warmed` | Built: a session's graph warms as a chat opens it, held from the saved graph with only the files changed since read again; a view asked for while the warm read runs waits for it instead of starting a second read; a failure of the warm read is written to the session's log |
+| `harness/graph/graph_current_spec.py`, "opened on a folder with nothing saved" | Observed: with no saved graph the whole working copy is read once and saved, saying no graph is saved yet |
+| `space/kanban/ticket.py` `FidelityProgress.violation_count` | Not built (checked 2026-12-10): the counts still come from the latest validation report, so the counts read from the graph with no validate run are Intended |
+
+#### Scenario: Opening a session shows its graph's violations with no validate run
+
+*Given* the session checkout-flow has a ++saved graph++ holding the violations ++Ticket Archive name++, ++Ticket details budget++ and ++Activate Ticket name++  
+  *And* `.context/story-map.md` was changed since the graph was saved, so it now breaks verb-noun-format as ++Delete Ticket name++ too  
+  *But* nobody has run validate since  
+*When* a chat opens the session checkout-flow  
+*Then* the session's graph is read from the saved graph, with only `.context/story-map.md` read again  
+  *And* the board's checkout-flow tile counts 4 violations  
+  *And* the chat bar counts 2 violations beside Stories, 1 beside UX and 1 beside Clean Engineering
+
+#### Scenario: Opening a session with no saved graph reads its whole working copy once
+
+*Given* the session checkout-flow has no ++saved graph++  
+*When* a chat opens the session checkout-flow  
+*Then* the whole working copy is read once and saved as the session's graph  
+  *And* the session's log says the graph was read whole because no graph was saved yet  
+  *And* the board and the chat bar count the 4 violations of checkout-flow
+
+#### Scenario: A file changed after the session opened updates the counts
+
+*Given* the session checkout-flow is open, its graph holding 4 violations  
+*When* `.context/story-map.md` is changed so Ticket Archive is renamed Archive Ticket  
+*Then* the session's graph reads `.context/story-map.md` again and no other file  
+  *And* the chat bar counts 1 violation beside Stories, and the board's checkout-flow tile counts 3
+
+#### Scenario: A view asked for while the session's graph loads waits for that load
+
+*Given* a chat opened the session checkout-flow and its ++warm read++ is still under way  
+*When* the Story UI asks for the story map of checkout-flow  
+*Then* the Story UI is answered from the graph the warm read made current  
+  *But* no second read of the working copy is started
+
+#### Scenario: A warm read that fails is written to the session's log
+
+*Given* the cdd server cannot read the working copy of checkout-flow, its worker process ending before the read finishes  
+*When* a chat opens the session checkout-flow and its ++warm read++ fails  
+*Then* the session's log holds the failure and its reason, named as the session graph warm
+
 ## Story: Refresh Graph After Generate
 
 ### Evidence
@@ -163,6 +218,10 @@ section: body
 | `.sessions/_backlog/fully-integrated-app-flow.md` "Validate on save" | when an artifact in a session changes, the graph rules run on it and the band's violation count updates, with no explicit validate |
 | `story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_graph_rules_when_an_artifact_changes_story.test.py` | each scenario below, run on the session's real graph through the cdd server's tools |
 | `harness/chat-ui/pane/hooks/chat-bar/changed-artifact.test.ts` | the chat bar calls session.check_changed_artifact after an edit that went through, and reads the board again |
+| The person, 2026-12-10 | most edits go through node tools: the node tool checks the rules that apply then and there and returns the violations for the Agent to fix or judge not applicable; some rules fail the edit |
+| `cdd_guidance/practices/stories/model/story_map.py` *StoryMapEditRefused* | Observed: a node tool already refuses an edit that cannot be made, naming the node, the edit and the reason |
+| `space/kanban/ticket.py` `accept_violation` | Observed: a violation accepted as not applicable is kept accepted |
+| Not built (checked 2026-12-10) | no node tool checks rules as part of its edit today; the node tool scenarios are Intended |
 
 ### Examples
 
@@ -170,6 +229,7 @@ section: body
 | --- | --- | --- |
 | ++one sub-epic map++ | .context/story-map.md | the epic Manage Customer Orders holding the one sub-epic Place New Order, which breaks child-count-fits-layer |
 | ++place order map++ | .context/story-map.md | the epic Place New Order holding its four stories, which breaks no graph rule |
+| ++nine story epic++ | .context/story-map.md | the epic Place New Order holding nine stories, the most child-count-fits-layer allows an epic that holds only stories |
 
 #### Scenario: An edited story map's broken rule is counted on the chat bar
 
@@ -198,3 +258,33 @@ section: body
 *Given* checkout-flow's story map is the ++one sub-epic map++  
 *When* the Agent's edit of .context/story-map.md fails  
 *Then* the chat bar asks for no check of .context/story-map.md
+
+#### Scenario: A node tool edit answers the violations it leaves
+
+*Given* checkout-flow's story map holds the ++nine story epic++  
+*When* the Agent adds the story Split Order to Place New Order through its node tool  
+*Then* .context/story-map.md holds Split Order under Place New Order, written in every format the session keeps  
+  *And* the node tool's answer names the violation child-count-fits-layer on Place New Order, holding ten stories where an epic of stories holds four to nine  
+  *And* the chat bar counts 1 violation on stories-story-map
+
+#### Scenario: A violation the Agent judges not applicable is not answered again
+
+*Given* the node tool's answer named the violation child-count-fits-layer on Place New Order  
+*When* the Agent accepts that violation as not applicable  
+  *And* the Agent renames the story Split Order to Split Order By Warehouse through its node tool  
+*Then* the node tool's answer names no violation  
+  *And* the chat bar counts no violation on stories-story-map
+
+#### Scenario: A rule that refuses edits fails the node tool edit
+
+*Given* checkout-flow's story map holds the ++place order map++  
+*When* the Agent renames one story under Place New Order to the name another story under it holds, through its node tool  
+*Then* the node tool refuses the edit, naming the story, the rename and the rule that every story's identity is unique on the map  
+  *But* .context/story-map.md is left as it was, in every format
+
+#### Scenario: A node tool edit checks only the rules of its own fidelity
+
+*Given* checkout-flow works on Stories and Clean Engineering  
+*When* the Agent adds the story Split Order to Place New Order through its node tool  
+*Then* the rules of stories-story-map run on Place New Order and the stories under it  
+  *But* no rule of Clean Engineering runs for that edit

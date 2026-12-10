@@ -1293,13 +1293,9 @@ Replaces [Restrict Actions To Active Session](../story_tests/interact-with-gener
 
 ## (E) Sync Session Branch With Git
 
-### (S) Person --> Commit Work
-
-Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Commit button commits the active session's changes (`WorkingTree.commit`, `repo.working_tree`, in `space/repo/repo.py`).
-
 ### (S) Person --> [Push Work](../space/repo/session_to_main_spec.py)
 
-Observed (2026-11-14): the ⤴ icon, first of the session buttons, calls `repo.push_work` (`Repo.push_work`) for the folder the chat works in: the checkout commits its work on its branch and pushes the branch; nothing is merged. Was Requested (2026-11-10): a Push button pushes the active session's branch.
+Observed (2026-11-14): the ⤴ icon, first of the session buttons, calls `repo.push_work` (`Repo.push_work`) for the folder the chat works in: the checkout commits its work on its branch and pushes the branch; nothing is merged. Was Requested (2026-11-10): a Push button pushes the active session's branch. Commit Work is folded in (the person, 2026-12-10, "commit also pushes: use push instead"): the panel has Push, which commits with a message and pushes, on every session, main included; its scenarios hold the old Commit button's. Requested (2026-12-10): a choice of when work is pushed, manually (the Push button, the default), every turn, on acceptance of a pass, or on session close.
 
 ### (S) Person --> [Push Session To Main](../space/repo/session_to_main_heavy_spec.py)
 
@@ -1483,17 +1479,19 @@ Replaces [Send Failure To Be Fixed](../story_tests/interact-with-generated-conte
 
 ### (S) Person --> Fix Error Automatically In Chat
 
+Requested (2026-12-10, "send fixes on should be configured by exception type ... part of that is sent right away or not; default is off"): an error whose type's healing instructions have send right away on is sent to the chosen chat as soon as it is raised, with the common healing instructions and those of its type; an error of any other type waits for the Person.
+
 ### (S) Person --> Define Common Healing Instructions
 
 Requested (2026-12-10, "Define Common Healing Instructions: when any error happens, do these instructions; saved in the cdd repo .cdd/"): the Person writes the instructions the chat follows to heal any error, and they are kept in the repository's `.cdd/` folder, beside the robot briefs, so every chat on the repository heals errors the same way.
 
 ### (S) Person --> Define Error Specific Healing Instructions
 
-Requested (2026-12-10, "Define Error Specific Healing Instructions: same place but an entry by exception / error type"): the Person writes instructions for one kind of error, named by its exception or error type, kept in `.cdd/` beside the common ones; an error of that type is healed with its own instructions as well as the common ones.
+Requested (2026-12-10, "Define Error Specific Healing Instructions: same place but an entry by exception / error type"): the Person writes instructions for one kind of error, named by its exception or error type, kept in `.cdd/` beside the common ones; an error of that type is healed with its own instructions as well as the common ones. Each entry also says whether its instructions add to the common ones or replace them, add until the Person changes it, and whether an error of that type is sent to the chat right away, off until the Person turns it on (2026-12-10).
 
 ### (S) Person --> Heal Errors With Healing Instructions
 
-Requested (2026-12-10, "Heal Error: run the instruction on all errors, any error"): the Person heals one error from its line in the error list, or every error at once, and the chat is sent each error with the common healing instructions and those of its type. Fix Error Automatically In Chat sends the same, unasked, when Send fixes directly is on.
+Requested (2026-12-10, "Heal Error: run the instruction on all errors, any error"): the Person heals one error from its line in the error list, or every error at once, and the chat is sent each error with the common healing instructions and those of its type. Fix Error Automatically In Chat sends the same, unasked, for an error whose type is set to send right away.
 
 ## (E) Open UIs And Keep CDD Running
 
@@ -2253,7 +2251,7 @@ Requested (2026-11-06, "validate still exists as independent action"; "validate 
 
 ### (S:system) Claude Code --> [Check Graph Rules When An Artifact Changes](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-check-graph-rules-when-an-artifact-changes)
 
-Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "Validate on save"): when an artifact in a session changes, the graph rules run on it and the band's violation count updates, with no explicit validate. Built on release-2 (2026-11-15) for one file: with the Files app's Rules toggle on, `SessionGraph.alone`, a *DocumentGraph* reads the open file into the session's live graph when it changed, in under a second, and answers its broken rules. Built (2026-11-24): after each Edit or Write the agent makes that goes through, the chat bar calls `session.check_changed_artifact` without holding the agent up; the session runs Validate on that file alone for each fidelity the chat bar shows that declares it (`ChangedArtifact`, `space/session/validation/changed_artifact.py`), saving a report and logging its validate line, and the bar reads the board again, so its violation count follows the edit (`harness/chat-ui/pane/hooks/chat-bar/changed-artifact-client.ts`).
+Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "Validate on save"): when an artifact in a session changes, the graph rules run on it and the band's violation count updates, with no explicit validate. Built on release-2 (2026-11-15) for one file: with the Files app's Rules toggle on, `SessionGraph.alone`, a *DocumentGraph* reads the open file into the session's live graph when it changed, in under a second, and answers its broken rules. Built (2026-11-24): after each Edit or Write the agent makes that goes through, the chat bar calls `session.check_changed_artifact` without holding the agent up; the session runs Validate on that file alone for each fidelity the chat bar shows that declares it (`ChangedArtifact`, `space/session/validation/changed_artifact.py`), saving a report and logging its validate line, and the bar reads the board again, so its violation count follows the edit (`harness/chat-ui/pane/hooks/chat-bar/changed-artifact-client.ts`). Requested (2026-12-10, "most will be through node tools: when editing through the practice node tool you would validate applicable rules then and there and return the violation for AI to ignore (e.g. not applicable), fix if applicable, or for some you even fail the edit"): a node tool edit checks the rules of its own fidelity on the node it changed as part of the edit, and its answer names each violation the edit leaves, so the Agent fixes it or accepts it as not applicable (`fidelity-progress.accept_violation`); a rule that refuses edits fails the edit instead, leaving every format as it was.
 
 ## (E) Change Stories From Canvas And Story UI
 

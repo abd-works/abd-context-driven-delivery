@@ -201,6 +201,21 @@ with description("a Claude Design story map") as self:
             explorer = self.files["project/screens/explorer.dc.html"]
             expect((explorer.count('step-kind="{{stepKind}}"'), explorer.count("stepKind: scen.b ? '' : (step.k || '')"))).to(equal((1, 1)))
 
+    with context("rendered from a story with no scenarios, on a screen that shows the story"):
+        with before.each:
+            screen = Screen("Credentials form", 2)
+            screen.prototype = "credentials-form.dc.html"
+            screen.show_story(linked(_PLAN_EPICS, "Create Credentials"))
+            explorer = GraphCanvas.of(_story_map(), _ux_map(_catalog_screen(), screen)).files()["project/screens/explorer.dc.html"]
+            self.story = _tree_of(explorer)[0]["e"][0]["s"][1]
+            self.explorer = explorer
+
+        with it("gives the story its screen, so the explorer opens the story on it"):
+            expect((self.story["n"], self.story["c"], self.story["sp"])).to(equal(("Create Credentials", [], "credentials-form")))
+
+        with it("shows the story's own screen when the story has no scenario to show"):
+            expect(self.explorer).to(contain("{ n: '', p: S[st.g].sp || '', t: [{ x: '', i: [] }] }"))
+
     with context("rendered from a scenario with two actions, on a screen that names its story but no steps"):
         with before.each:
             story_map = _story_map()

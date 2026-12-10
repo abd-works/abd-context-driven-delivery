@@ -41,6 +41,39 @@ See Work On Session Board holds two sub-epics since 2026-11-24, each with its sc
 *Given* Active session only is on  
 *When* the Person turns Active session only off  
 *Then* billing-report's actions are on like the active ticket's
+
+#### Scenario Outline: Every pane shows the active session while Active session only is on
+
+Intended (the person, 2026-12-10, "they now are rendering according to that session if session filter is on"): today Active session only locks the board's commands only.
+
+*Given* checkout-flow is the active session, in its worktree *C:\dev\shop-checkout-flow*  
+  *And* Active session only is on in the guidance panel  
+*When* the Person opens the {pane}  
+*Then* the {pane} shows {content} of checkout-flow
+
+##### Examples
+
+| pane | content |
+| --- | --- |
+| File Explorer | the files of checkout-flow's roots, read from its worktree |
+| Content Viewer | the files of checkout-flow's worktree |
+| Knowledge Graph app | the graph of checkout-flow's worktree |
+| Story UI | the story map in checkout-flow's worktree |
+| Story Explorer | the stories and scenarios in checkout-flow's worktree |
+| CDD Kanban | checkout-flow's ticket, its actions on, every other ticket's locked |
+
+#### Scenario: Every pane follows the session the Person switches to
+
+*Given* Active session only is on, and every pane shows checkout-flow  
+*When* the Person switches to the session billing-report in the guidance panel  
+*Then* within a second every open pane shows billing-report, read from *C:\dev\shop-billing-report*
+
+#### Scenario: Every pane shows the main checkout while Active session only is off
+
+*Given* checkout-flow is the active session  
+*When* the Person turns Active session only off in the guidance panel  
+*Then* the File Explorer, the Content Viewer, the Knowledge Graph app, the Story UI and the Story Explorer show the main checkout *C:\dev\shop*  
+  *And* the CDD Kanban's actions are on for every ticket
 ## Story: Switch Session
 
 #### Scenario: Work on the ticket from a chat in its worktree

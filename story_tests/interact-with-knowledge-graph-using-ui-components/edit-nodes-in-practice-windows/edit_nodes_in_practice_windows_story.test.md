@@ -26,6 +26,575 @@ The generic node editor: any pane adds, renames, removes and edits a node only a
 
 ---
 
+## Story: Edit Node In Practice Explorer
+
+The base edits every node of every practice shares, made on the node's entry in a pane's hierarchy: rename in place, move before a sibling, move under another parent, and remove.
+
+### Domain terms
+
+- [model node](../../../harness/graph/.context/graph-model.md#modelnode--node): the base edits every practice node shares: rename, change a field, delete, move before, add under.
+- [pane](../../../harness/panes/.context/panes-model.md#pane): one UI under the guidance panel, such as the Knowledge Graph Explorer or the Story Editor; every pane reads its trees again when the session changes.
+- change log: the record each base edit is appended to before the node changes and writes its own lines in every format the session keeps active ([change-log-persistence-model.md](../../../harness/graph/.context/change-log-persistence-model.md)).
+- hand edit: a change made to a format's file outside the node tools, found when the node's write is refused because the file changed since its text was kept.
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.context/main-sketch.md`, NodeGraphView | the tree's structural edits on each entry: rename in place, remove (`node.delete`), drag (`node.moveBefore`), drop (`parent.addUnder`); the domain operation only, nothing kept in the page; every pane reads again on `Session.after` |
+| `.context/main-sketch.md`, ModelNode (generic node editor) | the base edits stay: rename, change field, delete, move before, add under; every UI edit goes through these and the practice's tools, never a file write |
+| The person, 2026-12-09 | "all edit operations on UI need to use these operations, eg KG and Story Editor, Story Explorer should support add/remove/etc" |
+| The person, 2026-12-09 (single node edit) | one node edit is appended to the change log and shows in the view the person used within one second; every other format is written after the answer |
+| `harness/graph/.context/change-log-persistence-model.md`, HandEdit, FailedWrite | a write refused because the file changed by hand is sent to the chat as a hand edit; a write that fails in one format is told to the chat with the change, format, file and error |
+| `.context/thin-slice.md`, Increment 1 | the story is in Decoupled And Synchronized UIs |
+
+#### Scenario: A node renamed in place is renamed in every pane and format
+
+*Given* the Knowledge Graph Explorer and the Story Editor show the epic *Sell Books* of a story map the size of this repository's
+*When* the Person renames *Sell Books* to *Sell Books Online* on its entry in the Knowledge Graph Explorer
+
+```realization
+epic = graph.node(SelectionPath(stories, Sell Books))
+epic.rename("Sell Books Online")
+  -> changeLog.append(rename)
+```
+
+*Then* the Knowledge Graph Explorer shows the epic *Sell Books Online* within one second of the rename
+*And* the Story Editor shows *Sell Books Online*
+*And* the story map and its drawing hold *Sell Books Online* in place of *Sell Books* once they are written after the answer
+
+#### Scenario: A node dragged before a sibling moves there
+
+*Given* the epic *Sell Books* holds the stories *Add Book To Cart* then *Gift Wrap A Book*
+*When* the Person drags *Gift Wrap A Book* before *Add Book To Cart* in the Knowledge Graph Explorer
+
+```realization
+story = graph.node(SelectionPath(stories, Sell Books, Gift Wrap A Book))
+sibling = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart))
+story.move_before(sibling)
+```
+
+*Then* every pane lists *Gift Wrap A Book* first under *Sell Books*
+*And* the story map holds *Gift Wrap A Book* before *Add Book To Cart*
+
+#### Scenario: A node dropped on another parent moves under it
+
+*Given* the epics *Sell Books* and *Ship Books*, with *Gift Wrap A Book* under *Sell Books*
+*When* the Person drops *Gift Wrap A Book* on *Ship Books* in the Knowledge Graph Explorer
+
+```realization
+story = graph.node(SelectionPath(stories, Sell Books, Gift Wrap A Book))
+parent = graph.node(SelectionPath(stories, Ship Books))
+story.add_under(parent)
+```
+
+*Then* every pane shows *Gift Wrap A Book* under *Ship Books*
+*But* not under *Sell Books*
+
+#### Scenario: A node removed goes with every node under it
+
+*Given* the story *Add Book To Cart* holds the scenario *Add One Book* with its steps
+*When* the Person removes *Add One Book* from its entry in the Knowledge Graph Explorer
+
+```realization
+scenario = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book))
+scenario.delete()
+```
+
+*Then* no pane shows *Add One Book* or its steps
+*And* the scenarios file of *Add Book To Cart* no longer holds them
+
+#### Scenario: An edit to a file changed by hand since it was read goes to the chat as a hand edit
+
+*Given* the story map was changed by hand since the graph kept its text
+*When* the Person renames the epic *Sell Books* to *Sell Books Online* in the Knowledge Graph Explorer
+
+```realization
+epic = graph.node(SelectionPath(stories, Sell Books))
+epic.rename("Sell Books Online")
+  -> NodeLines.write refused: FileChangedOutside -> WriteFailuresTold.hand_edit(HandEdit(story-map.md, markdown, difference))
+```
+
+*Then* the chat that opened the session is told of the hand edit to the story map, with its difference from the kept text
+*But* the story map keeps the hand edit, not overwritten by the rename
+
+#### Scenario: A write that fails in one format is told to the chat
+
+*Given* the session keeps the story map active in markdown and drawio
+  *But* the story map's drawio file cannot be written
+*When* the Person renames the epic *Sell Books* to *Sell Books Online* in the Knowledge Graph Explorer
+
+```realization
+epic = graph.node(SelectionPath(stories, Sell Books))
+epic.rename("Sell Books Online")
+  -> drawio write fails -> WriteFailuresTold.failed(FailedWrite(rename, drawio, story-map.drawio, error))
+```
+
+*Then* the chat is told the rename, the drawio format, the file and the error
+*And* the panes and the story map's markdown show *Sell Books Online*
+
+## Story: Edit Stories Graph In Practice Explorer
+
+The Story Explorer's edits of a story's scenarios, steps and examples, each through the Stories node tool for that node.
+
+### Domain terms
+
+- Story Explorer: the Stories pane that shows the story hierarchy, story, scenario, step and example (`stories/client/story_explorer/`, `.context/main-sketch.md`).
+- [model node](../../../harness/graph/.context/graph-model.md#modelnode--node): the base edits the Story Explorer's entries share with every pane.
+- Stories node tools: `scenario.rename`, `scenario.new_step`, `step.rename`, `step.edit_keyword`, `step.new_continuation`, `example.edit_field` (`cdd_guidance/practices/stories/model/story_map.py`).
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| The person, 2026-12-09 | "all edit operations on UI need to use these operations, eg KG and Story Editor, Story Explorer should support add/remove/etc" |
+| `.context/main-sketch.md`, NodeEditorView | the Story Editor and Story Explorer offer the same add, remove, rename and move on their own views of Stories nodes, through the same operations |
+| `cdd_guidance/practices/stories/model/story_map.py` | the Stories node tools of scenarios, steps and examples |
+| `.context/thin-slice.md`, Increment 1 | the story is in Decoupled And Synchronized UIs |
+
+#### Scenario: A scenario renamed in the Story Explorer is renamed in its scenarios file
+
+*Given* the Story Explorer shows the story *Add Book To Cart* with the scenario *Add One Book*
+*When* the Person renames *Add One Book* to *Add A Single Book*
+
+```realization
+scenario = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book))
+scenario.rename("Add A Single Book")
+```
+
+*Then* the Story Explorer shows *Add A Single Book* under *Add Book To Cart*
+*And* the scenarios file of *Add Book To Cart* heads the scenario *Add A Single Book*
+
+#### Scenario: A step added to a scenario is written after its last step
+
+*Given* the scenario *Add One Book* ends with the Then *the cart holds one book*
+*When* the Person adds the step *And the cart total is the book's price* to *Add One Book*
+
+```realization
+scenario = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book))
+scenario.new_step("And", "the cart total is the book's price")
+```
+
+*Then* the Story Explorer shows the new step after *the cart holds one book*
+*And* the scenarios file holds it as the scenario's last step
+
+#### Scenario: A step's keyword changed in the Story Explorer is changed in its file
+
+*Given* the scenario *Add One Book* holds the step *And the cart total is the book's price*
+*When* the Person changes that step's keyword to *But*
+
+```realization
+step = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book, the cart total is the book's price))
+step.edit_keyword("But")
+```
+
+*Then* the Story Explorer and the scenarios file show the step as *But the cart total is the book's price*
+
+#### Scenario: An example's field edited in the Story Explorer is changed in its table
+
+*Given* the story *Add Book To Cart* has the example *one paperback* with the price *12.99*
+*When* the Person changes the price of *one paperback* to *14.99*
+
+```realization
+example = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, one paperback))
+example.edit_field("price", "14.99")
+```
+
+*Then* the Story Explorer shows *one paperback* at *14.99*
+*And* the examples table of *Add Book To Cart* holds *14.99* for it
+
+#### Scenario: A keyword of the other kind is refused
+
+`Step.edit_keyword` (`story_map.py`): a step of a scenario takes Given, When or Then, a line chained onto a step takes And or But, and a keyword of the other kind is refused, since it would take the step into or out of its chain.
+
+*Given* the scenario *Add One Book* holds the chained line *And the cart total is the book's price*
+*When* the Person changes that line's keyword to *When*
+
+```realization
+step = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart, Add One Book, the cart total is the book's price))
+step.edit_keyword("When")
+  -> StoryMapEditRefused
+```
+
+*Then* the Story Explorer says the edit is refused because that line takes And or But, not When
+*But* the scenarios file still holds *And the cart total is the book's price*
+
+#### Scenario: An edit of a scenario gone since the Story Explorer read it is refused
+
+`StoryNode.load` and `StoryMap.part_with` (`story_map.py`): a node no longer at the path the knowledge graph held it at is refused with StoryNodeNotFound.
+
+*Given* the Story Explorer shows the scenario *Add One Book*
+  *But* *Add One Book* was removed from the scenarios file since the Story Explorer read it
+*When* the Person renames *Add One Book* to *Add A Single Book*
+
+```realization
+scenario = StoryNode.load(file, "sell-books/add-book-to-cart/add-one-book")
+  -> StoryNodeNotFound
+```
+
+*Then* the Story Explorer says no scenario is at the path of *Add One Book*
+*But* no scenario *Add A Single Book* is written
+
+## Story: Edit Story Map In Practice Explorer
+
+The Story Editor's edits of the story map's epics and stories, each through the Stories node tool behind the card's generated control, with no model of the map kept in the page.
+
+### Domain terms
+
+- Story Editor: the Story UI, which shows the story map down the epic tree as lanes and cards (`stories/client/story_editor/`).
+- story card: a story drawn on the Story Editor, its controls built from the story's generated field and control parts.
+- Stories node tools: `story.rename`, `story.change_actor`, `story.move_before`, `epic.new_story`, `epic.move_under`, `epic.rename` (`cdd_guidance/practices/stories/model/story_map.py`).
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.context/main-sketch.md`, Edit A Story Card Through Its Node Tool | a rename goes through the story's generated client; the card shows the new name; the story map and its scenarios file hold it; the page holds no StoryOnPage or StoryMapClient of its own |
+| `.context/main-sketch.md`, StoryEditorView | a card's edits go to its generated controls (rename, change actor) and the node's tool; shownEdits goes: the page draws what the call answers |
+| The person, 2026-12-09 | "all edit operations on UI need to use these operations, eg KG and Story Editor, Story Explorer should support add/remove/etc" |
+| `.context/thin-slice.md`, Increment 1 | the story is in Decoupled And Synchronized UIs |
+
+#### Scenario: A story card renamed is renamed in the story map and its scenarios file
+
+*Given* the Story Editor shows the story card *Add Book To Cart* under the epic *Sell Books*
+*When* the Person renames the card *Add A Book To The Cart*
+
+```realization
+story = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart))
+story.rename("Add A Book To The Cart")
+```
+
+*Then* the card shows *Add A Book To The Cart* as the rename answers
+*And* the story map and the story's scenarios file hold the new name
+
+#### Scenario: A story card's actor changed is changed on the map
+
+*Given* the story card *Add Book To Cart* has the actor *Person*
+*When* the Person changes the card's actor to *Customer*
+
+```realization
+story = graph.node(SelectionPath(stories, Sell Books, Add Book To Cart))
+story.change_actor("Customer")
+```
+
+*Then* the card shows the actor *Customer*
+*And* the story map writes *Add Book To Cart* with the actor *Customer*
+
+#### Scenario: A story added to an epic's lane is added to the map
+
+*Given* the Story Editor shows the epic *Sell Books* with the story *Add Book To Cart*
+*When* the Person adds the story *Gift Wrap A Book* with the actor *Customer* to the lane of *Sell Books*
+
+```realization
+epic = graph.node(SelectionPath(stories, Sell Books))
+epic.new_story("Gift Wrap A Book", "Customer")
+```
+
+*Then* the lane of *Sell Books* shows the card *Gift Wrap A Book* after *Add Book To Cart*
+*And* the story map holds *Gift Wrap A Book* under *Sell Books*
+
+#### Scenario: An epic moved under another epic is moved on the map
+
+*Given* the Story Editor shows the epics *Sell Books* and *Wrap Gifts*
+*When* the Person moves *Wrap Gifts* under *Sell Books*
+
+```realization
+epic = graph.node(SelectionPath(stories, Wrap Gifts))
+parent = graph.node(SelectionPath(stories, Sell Books))
+epic.move_under(parent)
+```
+
+*Then* the Story Editor shows *Wrap Gifts* as a sub-epic of *Sell Books*, with its stories
+*And* the story map holds *Wrap Gifts* under *Sell Books*
+
+#### Scenario: A story renamed to the name of another story on the map is refused
+
+`StoryMap.refuse_story_named` (`story_map.py`): the knowledge graph names a story by its file and its name, so two stories of one name in one file would be read as one.
+
+*Given* the story map holds the stories *Add Book To Cart* and *Gift Wrap A Book*
+*When* the Person renames the card *Gift Wrap A Book* to *Add Book To Cart*
+
+```realization
+story = graph.node(SelectionPath(stories, Sell Books, Gift Wrap A Book))
+story.rename("Add Book To Cart")
+  -> StoryMapEditRefused
+```
+
+*Then* the Story Editor says the rename is refused because another story on the map is called *Add Book To Cart*
+*But* the card and the story map keep *Gift Wrap A Book*
+
+#### Scenario: An epic moved under its own sub-epic is refused
+
+`Epic.move_under` (`story_map.py`): an epic cannot go under a node that is under it.
+
+*Given* the epic *Sell Books* holds the sub-epic *Wrap Gifts*
+*When* the Person moves *Sell Books* under *Wrap Gifts*
+
+```realization
+epic = graph.node(SelectionPath(stories, Sell Books))
+holder = graph.node(SelectionPath(stories, Sell Books, Wrap Gifts))
+epic.move_under(holder)
+  -> StoryMapEditRefused
+```
+
+*Then* the Story Editor says the move is refused because *Wrap Gifts* is under *Sell Books*
+*But* the story map keeps *Wrap Gifts* under *Sell Books*
+
+## Story: Edit DDD Node In Practice Explorer
+
+A DDD node's edits in a practice explorer, each through the DDD node tool for that node, written in the domain model.
+
+### Domain terms
+
+- DDD node tools: `bounded-context.new_aggregate`, `bounded-context.rename`, `aggregate.edit_description`, `aggregate.move_before`, `aggregate.remove`, `domain-class.new_member`, `domain-class.rename_member` (`cdd_guidance/practices/ddd/model/nodes.py`, `building_blocks.py`).
+- [node schema](../../../harness/graph/.context/graph-model.md#nodeschema): a bounded context holds bounded contexts and aggregates (`cdd_guidance/practices/ddd/model/schema.yaml`).
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| The person, 2026-12-09 | "all edit operations on UI need to use these operations, eg KG and Story Editor, Story Explorer should support add/remove/etc" |
+| `.context/main-sketch.md`, scope | the Knowledge Graph Explorer is the base explorer: it handles every node the same way |
+| `cdd_guidance/practices/ddd/model/nodes.py`, `building_blocks.py` | the DDD node tools |
+| `.context/thin-slice.md`, Increment 3 | the story is in Graph And Model Shaped UI Components |
+
+#### Scenario: An aggregate added to a bounded context is written in the domain model
+
+*Given* the Knowledge Graph Explorer shows the bounded context *Sales* with the aggregate *Order*
+*When* the Person adds the aggregate *Cart* to *Sales*
+
+```realization
+context = graph.node(SelectionPath(ddd, Sales))
+aggregate = context.new_aggregate("Cart")
+```
+
+*Then* the Knowledge Graph Explorer shows *Cart* under *Sales*
+*And* the domain model holds *Cart* in *Sales*
+
+#### Scenario: An aggregate's description edited is written in the domain model
+
+*Given* the aggregate *Cart* in *Sales* has no description
+*When* the Person describes *Cart* as *the books a customer means to buy*
+
+```realization
+aggregate = graph.node(SelectionPath(ddd, Sales, Cart))
+aggregate.edit_description("the books a customer means to buy")
+```
+
+*Then* the Knowledge Graph Explorer and the domain model show *Cart* described as *the books a customer means to buy*
+
+#### Scenario: A member added to a domain class is written in its class
+
+*Given* the aggregate *Cart* has the root entity *Cart* with no operation
+*When* the Person adds the member *add book(book: Book): Cart* to the entity *Cart*
+
+```realization
+entity = graph.node(SelectionPath(ddd, Sales, Cart, Cart))
+entity.new_member("add book(book: Book): Cart")
+```
+
+*Then* the Knowledge Graph Explorer shows *add book* under the entity *Cart*
+*And* the domain model lists *add book(book: Book): Cart* among the entity's members
+
+## Story: Edit UX Node In Practice Explorer
+
+A UX node's edits in a practice explorer, each through the UX node tool for that node, written in the UX map.
+
+### Domain terms
+
+- UX node tools: `ux-map.new_screen`, `screen.rename`, `screen.new_region`, `screen.edit_description`, `region.new_control`, `control.edit_field`, `control.remove` (`cdd_guidance/practices/ux/model/nodes.py`, `ux_map.py`).
+- UX map: the practice's screens, their regions and the controls in each region.
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| The person, 2026-12-09 | "all edit operations on UI need to use these operations, eg KG and Story Editor, Story Explorer should support add/remove/etc" |
+| `.context/main-sketch.md`, scope | the Knowledge Graph Explorer is the base explorer: it handles every node the same way; the UX mockup stays the design canvas |
+| `cdd_guidance/practices/ux/model/nodes.py`, `ux_map.py` | the UX node tools |
+| `.context/thin-slice.md`, Increment 1 | the story is in Decoupled And Synchronized UIs |
+
+#### Scenario: A region added to a screen is written in the UX map
+
+*Given* the Knowledge Graph Explorer shows the screen *Cart* with no region
+*When* the Person adds the region *Cart Lines* to *Cart*
+
+```realization
+screen = graph.node(SelectionPath(ux, Cart))
+screen.new_region("Cart Lines")
+```
+
+*Then* the Knowledge Graph Explorer shows *Cart Lines* under *Cart*
+*And* the UX map holds *Cart Lines* in the screen *Cart*
+
+#### Scenario: A control added to a region is written in the UX map
+
+*Given* the screen *Cart* holds the region *Cart Lines* with no control
+*When* the Person adds the button *Remove Line* to *Cart Lines*
+
+```realization
+region = graph.node(SelectionPath(ux, Cart, Cart Lines))
+region.new_control("Remove Line", "button")
+```
+
+*Then* the Knowledge Graph Explorer shows the button *Remove Line* under *Cart Lines*
+*And* the UX map holds *Remove Line* as a button of *Cart Lines*
+
+#### Scenario: A screen renamed is renamed in the UX map
+
+*Given* the UX map holds the screen *Cart*
+*When* the Person renames *Cart* to *Shopping Cart*
+
+```realization
+screen = graph.node(SelectionPath(ux, Cart))
+screen.rename("Shopping Cart")
+```
+
+*Then* the Knowledge Graph Explorer and the UX map show the screen *Shopping Cart* with its regions
+
+## Story: Edit Clean Engineering Graph In Practice Explorer
+
+A Clean Engineering module's and class's edits in the Class Explorer, each through the Clean Engineering node tool for that node, written in the class model.
+
+### Domain terms
+
+- Class Explorer: the Clean Engineering pane that shows the model's modules and classes as boxes with their operations and properties (`clean_engineering/client/class_explorer/`, `.context/main-sketch.md`).
+- Clean Engineering node tools: `ooad-class.new_member`, `ooad-class.rename_member`, `ooad-class.remove_member`, `ooad-class.new_class_after`, `module.set_dependencies` (`cdd_guidance/practices/clean_engineering/model/base_class_model.py`).
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| The person, 2026-12-09 | "all edit operations on UI need to use these operations, eg KG and Story Editor, Story Explorer should support add/remove/etc" |
+| `.context/main-sketch.md`, ClassExplorerView, ClassBoxView | the class boxes the story explorer drew move to the Class Explorer: one class as a box with its operations and properties |
+| `cdd_guidance/practices/clean_engineering/model/base_class_model.py` | the Clean Engineering node tools |
+| `.context/thin-slice.md`, Increment 1 | the story is in Decoupled And Synchronized UIs |
+
+#### Scenario: An operation added to a class box is written in the class model
+
+*Given* the Class Explorer shows the class *Cart* with the operation *total(): Money*
+*When* the Person adds the operation *add book(book: Book): Cart* to *Cart*
+
+```realization
+cart = graph.node(SelectionPath(clean_engineering, checkout, Cart))
+cart.new_member("add book(book: Book): Cart")
+```
+
+*Then* the box of *Cart* lists *add book(book: Book): Cart* after *total(): Money*
+*And* the class model lists it among the members of *Cart*
+
+#### Scenario: A member renamed in a class box is renamed in the class model
+
+*Given* the class *Cart* holds the operation *total(): Money*
+*When* the Person renames *total* to *sum*
+
+```realization
+cart = graph.node(SelectionPath(clean_engineering, checkout, Cart))
+cart.rename_member("total", "sum")
+```
+
+*Then* the box of *Cart* and the class model show *sum(): Money*
+*But* no *total*
+
+#### Scenario: A class added after another is written after it in its module
+
+*Given* the module *checkout* holds the class *Cart*
+*When* the Person adds the class *Till* after *Cart*
+
+```realization
+cart = graph.node(SelectionPath(clean_engineering, checkout, Cart))
+cart.new_class_after("Till")
+```
+
+*Then* the Class Explorer shows the box of *Till* after *Cart* in *checkout*
+*And* the class model holds *Till* after *Cart*
+
+#### Scenario: A module's dependencies set are written in the class model
+
+*Given* the module *checkout* depends on no module
+*When* the Person sets *checkout* to depend on *catalogue*
+
+```realization
+module = graph.node(SelectionPath(clean_engineering, checkout))
+module.set_dependencies(["catalogue"])
+```
+
+*Then* the Class Explorer and the class model show *checkout* depending on *catalogue*
+
+#### Scenario: A member renamed after it left its class is refused
+
+`OoadClass._member_at` and *MemberNotOnClass* (`base_class_model.py`): a member edit that names a property or operation the class no longer holds is refused, and nothing is written.
+
+*Given* the Class Explorer shows the operation *total(): Money* in the box of *Cart*
+  *But* *total* was removed from *Cart* since the Class Explorer read it
+*When* the Person renames *total* to *sum*
+
+```realization
+cart = graph.node(SelectionPath(clean_engineering, checkout, Cart))
+cart.rename_member("total", "sum")
+  -> MemberNotOnClass
+```
+
+*Then* the Class Explorer says the rename is refused because *Cart* holds no member *total*
+*But* the class model holds no *sum*
+
+## Story: Edit BDD Node In Practice Explorer
+
+A BDD spec's describes, contexts and observations edited in a practice explorer, each through the BDD node tool for that node, written in the spec's file.
+
+### Domain terms
+
+- BDD node tools: `description.new_context`, `description.new_observation`, `context.new_context`, `context.new_observation`, `observation.rename`, `observation.move_before`, `observation.remove` (`cdd_guidance/practices/bdd/model/nodes.py`).
+- describe, context, observation: a spec's subject, a state it is in, and an `it should` the spec checks.
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| The person, 2026-12-09 | "all edit operations on UI need to use these operations, eg KG and Story Editor, Story Explorer should support add/remove/etc" |
+| `.context/main-sketch.md`, scope | the Knowledge Graph Explorer is the base explorer: it handles every node the same way |
+| `cdd_guidance/practices/bdd/model/nodes.py` | the BDD node tools: each edit renders its own lines again through its format's adapter |
+| `.context/thin-slice.md`, Increment 3 | the story is in Graph And Model Shaped UI Components |
+
+#### Scenario: A context added to a describe is written in the spec
+
+*Given* the Knowledge Graph Explorer shows the describe *Cart* of the spec *cart_spec.py*, with no context
+*When* the Person adds the context *with one book* to *Cart*
+
+```realization
+describe = graph.node(SelectionPath(bdd, cart_spec.py, Cart))
+describe.new_context("with one book")
+```
+
+*Then* the Knowledge Graph Explorer shows *with one book* under *Cart*
+*And* *cart_spec.py* holds the context *with one book* inside the describe *Cart*
+
+#### Scenario: An observation added to a context is written in the spec
+
+*Given* the describe *Cart* holds the context *with one book* with no observation
+*When* the Person adds the observation *should total the book's price* to *with one book*
+
+```realization
+context = graph.node(SelectionPath(bdd, cart_spec.py, Cart, with one book))
+context.new_observation("should total the book's price")
+```
+
+*Then* the Knowledge Graph Explorer shows *should total the book's price* under *with one book*
+*And* *cart_spec.py* holds that `it` inside the context
+
+#### Scenario: An observation renamed keeps its body
+
+*Given* the context *with one book* holds the observation *should total the book's price*, whose body checks the total
+*When* the Person renames it *should total the price of the book*
+
+```realization
+observation = graph.node(SelectionPath(bdd, cart_spec.py, Cart, with one book, should total the book's price))
+observation.rename("should total the price of the book")
+```
+
+*Then* *cart_spec.py* names the `it` *should total the price of the book*
+*And* its body is as it was
+
 ## Story: Add An Allowed Child To A Node
 
 #### Scenario: Add Child To offers only the child types the schema allows

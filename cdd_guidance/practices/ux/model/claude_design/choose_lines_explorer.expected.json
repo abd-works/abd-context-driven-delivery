@@ -121,7 +121,8 @@
      ],
      "f": "tests/story_tests/choose-lines/display-plans/display_plans_story.test.md:34"
     }
-   ]
+   ],
+   "sp": "display-plans"
   },
   {
    "n": "Add Line To Cart",
@@ -387,7 +388,8 @@
      ],
      "f": "tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md:53"
     }
-   ]
+   ],
+   "sp": "add-line-to-cart"
   },
   {
    "n": "View Cart",
@@ -607,7 +609,8 @@
      ],
      "f": "tests/story_tests/choose-lines/view-cart/view_cart_story.test.md:61"
     }
-   ]
+   ],
+   "sp": "view-cart"
   },
   {
    "n": "Remove Line From Cart",
@@ -1050,7 +1053,8 @@
      ],
      "f": "tests/story_tests/choose-lines/remove-line-from-cart/remove_line_from_cart_story.test.md:139"
     }
-   ]
+   ],
+   "sp": "remove-line-from-cart"
   },
   {
    "n": "Apply Family Discount",
@@ -1203,7 +1207,8 @@
       }
      }
     }
-   ]
+   ],
+   "sp": "apply-family-discount"
   },
   {
    "n": "Apply Voucher",
@@ -1554,7 +1559,8 @@
      ],
      "f": "tests/story_tests/choose-lines/apply-voucher/apply_voucher_story.test.md:116"
     }
-   ]
+   ],
+   "sp": "apply-voucher"
   },
   {
    "n": "Unlock Promo Plan",
@@ -1651,7 +1657,8 @@
      ],
      "f": "tests/story_tests/choose-lines/unlock-promo-plan/unlock_promo_plan_story.test.md:11"
     }
-   ]
+   ],
+   "sp": "unlock-promo-plan"
   }
  ]
 }

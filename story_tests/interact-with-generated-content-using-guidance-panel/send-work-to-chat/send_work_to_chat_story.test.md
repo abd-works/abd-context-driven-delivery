@@ -53,6 +53,132 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 ---
 
+## Story: Choose Chat For Messages
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.context/story-map.md`, Choose Chat For Messages | Requested 2026-12-07, the chat bar's Chat picker: the chat every message, fix and comment from any window goes to |
+| `space/guidance_panel/.context/guidance-panel-model.md`, FixSending and FixSendingView | the chat chosen is the chat that opened the page until a person chooses another; kept beside the board's file, so a choice made in one window holds in every other at once; the view is a picker of the open chats |
+| `space/kanban/app/src/kanban/chat/chat-picker-view.tsx`, `chat-client.tsx` | Observed on the CDD Kanban: a busy chat is marked *(busy)*; with no chat connected the picker says so; a chat chosen that stops checking in is chosen again when it reconnects; a send with no chat chosen asks for one |
+
+#### Scenario: Send every window's messages to the chat chosen
+
+*Given* the [chats](../../../harness/chat/.context/chat-model.md#chat) *checkout-chat* and *billing-chat* have checked in  
+  *And* the guidance panel was opened from *checkout-chat*  
+*When* the **Person** chooses *billing-chat* for messages in the guidance panel  
+*Then* the guidance panel shows *billing-chat* as the chat chosen  
+*When* the **Person** sends a comment on *order.py* lines 12 to 14 from the Content Viewer  
+*Then* *billing-chat*'s queue holds the comment  
+  *But* *checkout-chat*'s queue does not
+
+#### Scenario: Choose the chat that opened the page until the Person chooses another
+
+*Given* the [chats](../../../harness/chat/.context/chat-model.md#chat) *checkout-chat* and *billing-chat* have checked in  
+  *But* no chat was chosen for messages  
+*When* the **Person** opens the guidance panel from *checkout-chat*  
+*Then* the guidance panel shows *checkout-chat* as the chat chosen
+
+#### Scenario: Hold the chat chosen in every open window
+
+*Given* the guidance panel and the CDD Kanban are open, with *checkout-chat* chosen for messages  
+*When* the **Person** chooses *billing-chat* for messages in the guidance panel  
+*Then* within a second, with no press on the CDD Kanban, its chat picker shows *billing-chat*
+
+#### Scenario: Mark a chat that is running a turn
+
+*Given* *billing-chat* has checked in and is running a turn  
+*When* the **Person** opens the chat picker in the guidance panel  
+*Then* the picker lists *billing-chat (busy)*
+
+#### Scenario: Say no chat is connected
+
+*Given* no [chat](../../../harness/chat/.context/chat-model.md#chat) has checked in  
+*When* the **Person** opens the chat picker in the guidance panel  
+*Then* the guidance panel says *No chat connected: load the cdd-board mod in a chat to send commands*
+
+#### Scenario: Choose a chat again when it reconnects
+
+*Given* *billing-chat* is chosen for messages  
+  *But* *billing-chat* has stopped checking in  
+*When* the **Person** sends a comment on *order.py* lines 12 to 14 from the Content Viewer  
+*Then* nothing is sent, and the guidance panel says *Pick the chat to send to in the chat list first.*  
+*When* *billing-chat* checks in again  
+*Then* the guidance panel shows *billing-chat* as the chat chosen
+
+## Story: Send To Chat Directly Or To Prompt First
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.context/story-map.md`, Send To Chat Directly Or To Prompt First | Requested 2026-12-07, "send chat messages to user first (same as toggle fixes)": with Send fixes directly off every message a window sends waits in the chat's prompt; on, it is sent; today the switch covers fixes and comments only (`space/session/fix_sending.py` *FixSending*); replaces Fill Prompt With Fidelity Action and Send Tile Action To Chat, whose scenarios move here |
+| `space/session/fix_sending.py` *FixSending* | one setting for the repository, kept in the board's file, off until a person turns it on: off sends a fill, on a command; the CDD Kanban's switch and the Files app's are the same switch |
+| `.context/story-map.md` before 5a3313a68, Fill Prompt With Fidelity Action | Observed: validate, render, iterate, sketch or document puts `/actions-<action> <guidance>` in the prompt box for the person to send |
+| `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md`, Send Tile Action To Chat | sketch, iterate and document each go as their own command; with no chat chosen nothing is sent |
+| `space/kanban/app/src/kanban/chat/chat-client.tsx` `command`, `fill` | the toasts *Sent to <chat>: <text>* and *Queued for the prompt of <chat>, for you to review: <text>*, with *It goes in when this turn ends.* while the chat runs a turn |
+
+#### Scenario: Put a message in the chat's prompt while Send directly is off
+
+*Given* *checkout-chat* is chosen for messages  
+  *And* Send directly is off, as it is until a person turns it on  
+*When* the **Person** runs sketch on the story map from the guidance panel  
+*Then* *checkout-chat*'s prompt holds */actions-sketch stories-story-map*, for the Person to edit and send  
+  *And* the guidance panel says *Queued for the prompt of checkout-chat, for you to review: /actions-sketch stories-story-map*
+
+#### Scenario: Send a message straight to the chat while Send directly is on
+
+*Given* *checkout-chat* is chosen for messages  
+  *And* Send directly is on  
+*When* the **Person** runs sketch on the story map from the guidance panel  
+*Then* *checkout-chat* receives the command */actions-sketch stories-story-map*  
+  *And* the guidance panel says *Sent to checkout-chat: /actions-sketch stories-story-map*
+
+#### Scenario Outline: Every message a window sends follows the switch
+
+Intended (the person, 2026-12-10, "Send directly impacts comments on content, rules, errors, everything where we send a message to the chat"): today the switch covers fixes and comments only.
+
+*Given* *checkout-chat* is chosen for messages, with Send directly off  
+*When* the **Person** sends {message} from the {window}  
+*Then* *checkout-chat*'s prompt holds {message}, for the Person to edit and send  
+  *But* *checkout-chat* has not received it as a command
+
+##### Examples
+
+| window | message |
+| --- | --- |
+| Content Viewer | the comment *Refuse an empty cart before placing* on *order.py* lines 12 to 14 |
+| guidance panel's failure list | the fix for the failure *The push to main failed* |
+| guidance panel | */actions-validate stories-story-map* |
+| Story Explorer | the comment *Name the actor* on the story *Place Order* |
+| File Explorer's rules | the fix of the violation *verb-noun-format* on *Place Order* |
+| guidance panel's error list | the heal of the error *The Story UI did not open* |
+| design canvas | the answer to the comment *Show the empty cart* on the screen *Cart* |
+| CDD Kanban | the next step *Generate stories-scenarios* of the ticket checkout-flow |
+
+#### Scenario: Turn the switch once for every window
+
+*Given* the guidance panel, the CDD Kanban and the File Explorer are open, with Send directly off  
+*When* the **Person** turns Send directly on in the guidance panel  
+*Then* the CDD Kanban's *Send fixes directly* switch shows on  
+  *And* the File Explorer's switch shows on
+
+#### Scenario: Hold a message for the prompt until the chat's turn ends
+
+*Given* *checkout-chat* is chosen for messages and is running a turn, with Send directly off  
+*When* the **Person** runs sketch on the story map from the guidance panel  
+*Then* the guidance panel says *Queued for the prompt of checkout-chat, for you to review: /actions-sketch stories-story-map It goes in when this turn ends.*  
+  *And* *checkout-chat*'s prompt receives it once the turn has ended
+
+#### Scenario: Send nothing while no chat is chosen
+
+*Given* *checkout-chat* and *billing-chat* have checked in  
+  *But* no chat is chosen for messages  
+*When* the **Person** runs sketch on the story map from the guidance panel  
+*Then* nothing is sent  
+  *And* the guidance panel says *Pick the chat to send to in the chat list first.*
+
 ## Sub-epic: Open Files In Files App
 
 ## Story: Add File Or Selection To Chat Context
