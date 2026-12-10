@@ -413,6 +413,12 @@ def _warnings_on(project: StoryMapProject, path: str) -> list:
     return sorted((warning.fidelity, warning.kept_in) for node in nodes for warning in FidelitiesDisagree(node).warnings)
 
 
+def _built_again(project: StoryMapProject) -> None:
+    """Have the session's knowledge graph read its whole working copy again, from nothing, as a full rebuild does; the
+    change log is kept."""
+    ToolCall({}, project.root).session.graph.reads.load(True, False)
+
+
 def _part_named(story_map: dict, name: str) -> dict:
     """The epic, story, scenario, step, example or increment called name on story_map, as the tools sent it."""
     pending = [*story_map["epics"], *story_map["increments"]]
@@ -2016,6 +2022,25 @@ with description("a story map edited through its tools") as self:
             with it("should warn on the story that its scenarios and its acceptance tests are kept in that folder"):
                 folder = Path(FIRST_SCENARIOS_FILE).parent.as_posix()
                 expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([("acceptance_tests", folder), ("scenarios", folder)]))
+
+            # A graph built again from the files holds none of the warnings the edit raised; the reading raises them
+            # again from the rename the session's change log keeps, joined by its paths alone.
+            with context("that is built again from the files"):
+                with before.all:
+                    _built_again(self.project)
+
+                with it("should warn on the story again that its scenarios and its acceptance tests are kept in that folder"):
+                    folder = Path(FIRST_SCENARIOS_FILE).parent.as_posix()
+                    expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([("acceptance_tests", folder), ("scenarios", folder)]))
+
+                with context("once its story files have moved to the folder of its new path"):
+                    with before.all:
+                        old = self.project.root / Path(FIRST_SCENARIOS_FILE).parent
+                        old.rename(old.with_name("open-story-ui-beside-the-chat"))
+                        _built_again(self.project)
+
+                    with it("should warn of the old folder no more"):
+                        expect(_warnings_on(self.project, f"{CHAT_BAR_FOLDER}/open-story-ui-beside-the-chat")).to(equal([]))
 
         # A story test in code beside the story's scenarios file is joined to the story by the scenarios file, which
         # heads the story at the story test's call, so the story's edits are written at that call.

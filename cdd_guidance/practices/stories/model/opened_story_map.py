@@ -11,7 +11,6 @@ from harness.annotations.name import Name
 from harness.graph.file_lines import long_path
 from harness.graph.location import Location
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
-from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.node_lines import NodeLines
 from harness.graph.opened_model import LinesEdit, OpenedModel
 from harness.graph.persistent_node import DRAWN_FORMATS
@@ -23,6 +22,7 @@ from cdd_guidance.practices.stories.model.node_changes import FilesWritten, Node
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import StoryMovedInGraph
+from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
 from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
 
 if TYPE_CHECKING:
@@ -113,28 +113,16 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
     def folders_disagree(self, part: StoryNode, path: str) -> None:
         """Warn on the knowledge graph's node of part, an epic, sub-epic or story renamed on this map from path, for
-        each fidelity whose story files still sit in the folder path names under story_tests (*FidelitiesDisagree*):
-        its scenarios files (scenarios) and its story tests in code (acceptance_tests). A rename changes the node at
-        its own fidelity only and moves no folder; generating the next fidelity brings its folder in line, and the
-        warning goes once the folder is gone."""
-        story_tests, node = self._story_tests_folder, self.held_on_map(part)
-        if story_tests is None or node is None or node.path == path or not (story_tests / path).is_dir():
-            return
-        folder = story_tests / path
-        kept_in = folder.resolve().relative_to(Path(self._practice.reading.in_graph.source_root).resolve()).as_posix()
-        names = [file.name for file in folder.rglob("*") if file.is_file()]
-        code = tuple(reader.story_file_suffixes[0] for reader in self._story_files.code_readers)
-        for fidelity, suffixes in (("scenarios", STORY_FILE_SUFFIXES), ("acceptance_tests", code)):
-            if any(name.endswith(suffixes) for name in names):
-                FidelitiesDisagree(node).raised(fidelity, kept_in)
+        each fidelity whose story files still sit in the folder path names under story_tests (*OldPathFolders*). Every
+        read raises it again from the change log's rename, so the warning outlives a graph built again."""
+        node = self.held_on_map(part)
+        if node is not None:
+            OldPathFolders(self._story_files, Path(self._practice.reading.in_graph.source_root)).warned(node, self._path, path)
 
     @property
     def _story_tests_folder(self) -> Path | None:
-        """The folder this map's story files sit in, named for the map's epics: the story_tests beside the map, or beside
-        the .context that keeps it; none when there is none."""
-        folder = self._path.parent
-        candidates = [folder / STORY_TESTS_FOLDER, *([folder.parent / STORY_TESTS_FOLDER] if folder.name == CONTEXT_FOLDER else [])]
-        return next((each for each in candidates if each.is_dir()), None)
+        """The folder this map's story files sit in, named for the map's epics; none when there is none."""
+        return story_tests_beside(self._path)
 
     def links_followed(self) -> LinksFollowed:
         """The paths of the map last shown, before an edit made on it, whose save rewrites each link from another

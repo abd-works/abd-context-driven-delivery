@@ -26,6 +26,7 @@ from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryPartsAsRead
 from cdd_guidance.practices.stories.model.markdown.thin_slice import ThinSlice
 from cdd_guidance.practices.stories.model.example_links import ExampleReferences
+from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, RenamedStoryNodes
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations, ModelledAreas
 from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
 from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT
@@ -336,6 +337,7 @@ class StoriesReading(PracticeReading):
         HolderInvokes(self.story_tree).link()
         ModelledAreas(self.story_tree).record()
         self._record_read_fidelities()
+        self._warn_of_old_path_folders()
 
     def fidelities_shown(self, node: Node) -> dict[str, str]:
         """The fidelity node shows each file it is written in to be at. A story's recorded fidelity is how far its work
@@ -393,6 +395,23 @@ class StoriesReading(PracticeReading):
         for story in self.in_graph.nodes("Story"):
             has_scenarios = bool(self.graph.edges.from_parent("scenarios", story))
             story.read_at("acceptance_tests" if id(story) in with_a_body else "scenarios" if has_scenarios else "story_map")
+
+    def _warn_of_old_path_folders(self) -> None:
+        """Warn on each epic, sub-epic and story the session's change log renamed on a story map, at the path it is at
+        now, while the folder its old path names under story_tests keeps its story files (*OldPathFolders*), so the
+        warning a rename raised outlives a graph built again from the files. Each node is found by the logged paths
+        alone."""
+        if self.graph is None or not self.in_graph.source_root:
+            return
+        renamed = RenamedStoryNodes(self.graph.changes.after(0)).paths()
+        if not renamed:
+            return
+        root = Path(self.in_graph.source_root)
+        folders = OldPathFolders(self._story_files(), root)
+        for old, now in renamed:
+            for node in self.in_graph.nodes_at_path(now):
+                if node.source is not None and is_story_map_file(root / node.source.file):
+                    folders.warned(node, root / node.source.file, old)
 
     def _link_background_givens(self) -> None:
         """Record the ``given`` edge from each background to the Given steps it holds: the step its schema says it is
