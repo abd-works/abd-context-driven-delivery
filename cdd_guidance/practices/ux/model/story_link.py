@@ -33,11 +33,13 @@ class StoryLinkWithoutTarget(ValueError):
 
 class StepPlaceOutOfRange(ValueError):
     """A link to a step at a place the scenario its path names holds no step at: it reaches no step, and is refused,
-    naming it."""
+    naming it and, once the graph reads it, the file and line that write it, so the link is fixed there."""
 
-    def __init__(self, written: str, steps: int) -> None:
-        super().__init__(f"The step link {written!r} names no step of its scenario, which has {steps}")
+    def __init__(self, written: str, steps: int, where: str = "") -> None:
+        said = f"The step link {written!r} names no step of its scenario, which has {steps}"
+        super().__init__(f"{where}: {said}" if where else said)
         self.written = written
+        self.steps = steps
 
 
 class StoryLink:
@@ -145,6 +147,17 @@ class HalfStepPair(ValueError):
             f"answer it, {{\"when\": \"[key](#epic/story/scenario/step-2)\", \"thens\": [\"[key](#epic/story/scenario/step-3)\"]}}"
         )
         self.written = dict(written)
+
+
+class NoStepPair(ValueError):
+    """A pair whose steps are all there but are no When→Then pair: its When is no When, a Then it names does not answer
+    that When, or it leaves out a Then that does. An interaction carries out one whole pair, so the graph read is refused,
+    naming the interaction's file and line, the pair and why, so the pair is fixed there."""
+
+    def __init__(self, where: str, written: Mapping[str, Any], why: str) -> None:
+        super().__init__(f"{where}: the step pair {dict(written)!r} is no When→Then pair: {why}")
+        self.written = dict(written)
+        self.why = why
 
 
 class StepPair:

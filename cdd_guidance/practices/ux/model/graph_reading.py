@@ -35,7 +35,7 @@ from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
 from cdd_guidance.practices.ux.model.story_link import (
-    PAIRED_ON, THEN_STEPS, WHEN_STEP, HalfStepPair, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget,
+    PAIRED_ON, THEN_STEPS, WHEN_STEP, HalfStepPair, NoStepPair, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget,
 )
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
@@ -52,7 +52,6 @@ UNREAD_FILES_FACT = "unread_files"
 UNREACHED_LINKS_FACT = "unreached_story_links"
 # The fact the practice's root keeps of each interaction's When→Then pair whose steps are on the graph but are no pair,
 # by the file and line of the interaction, with why.
-UNPAIRED_STEPS_FACT = "unpaired_interaction_steps"
 # The story links a screen or control writes that name no path, such as one a map wrote before links named a path,
 # kept on that node so the read reports them and goes on.
 LINKS_WITHOUT_PATH_FACT = "story_links_without_path"
@@ -205,7 +204,6 @@ class UxReading(PracticeReading):
         if unread:
             self.in_graph.root.set_fact(UNREAD_FILES_FACT, unread)
         self.in_graph.root.set_fact(UNREACHED_LINKS_FACT, [])
-        self.in_graph.root.set_fact(UNPAIRED_STEPS_FACT, [])
         _ServedStoryLinks(self).link()
         _DomainTermLinks(self).link()
         _StoryDemoControlLinks(self).link()
@@ -588,15 +586,15 @@ class _ServedStoryLinks(_LinksAcrossPractices):
             node.set_fact(LINKS_WITHOUT_PATH_FACT, without_path)
 
     def _followed(self, node: Node, link: StoryLink, written: str) -> Node | None:
-        """The node link's path names, else none, with written kept on the root as a link that reaches nothing; a step
-        link whose place is past its scenario's last step reaches nothing too, so one stale link is a finding the read
-        reports, never a failure that stops the whole graph build."""
+        """The node link's path names, else none, with written kept on the root as a link that reaches nothing. A step
+        link whose place is past its scenario's last step is refused (*StepPlaceOutOfRange*), naming the file and line
+        of node, which writes it, so the link is fixed there rather than lost."""
         if self._story_tree is None:
             return None
         try:
             found = link.found_in(self._story_tree)
-        except StepPlaceOutOfRange:
-            found = None
+        except StepPlaceOutOfRange as past_end:
+            raise StepPlaceOutOfRange(past_end.written, past_end.steps, _written_at(node)) from None
         if found is None:
             self._unreached(node, written)
         return found
@@ -686,15 +684,22 @@ class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
         ]
 
 
+def _written_at(node: Node) -> str:
+    """The file and line that write node, as an error names where to fix it."""
+    source = node.source
+    return f"{source.file}:{source.start_line}" if source is not None else node.name
+
+
 class _InteractionPairLinks(_ServedStoryLinks):
     """The edges from each UX interaction to the scenario's When→Then pair it carries out: to the When that sets it off
     (``whenStep``) and to each Then that answers that When, an And or But continuing a Then among them (``thenSteps``),
     each step recording ``pairedOn`` the interaction back. The pair is read from the links the interaction's file writes
     (``StepPair``), each followed to the step at its path, never found by its words. A link whose path no step is at is
-    named as a screen's is (``UNREACHED_LINKS_FACT``). A pair whose steps are there but are no pair, such as a Then
-    linked as the When or a Then that answers another When, gets no edge at all, so a When or a Then is never linked to
-    an interaction alone; it is kept on the practice's root (``UNPAIRED_STEPS_FACT``) with the interaction's file and
-    line and why. They are read from the fact every interaction saves with the graph, as what a screen serves is."""
+    refused, and so is a pair whose steps are there but are no pair: a Then linked as the When, a When no Then answers,
+    a Then that answers another When, or a pair that leaves out a Then of its When (*NoStepPair*, naming the
+    interaction's file and line and why). A When or a Then is never linked to an interaction alone, and a broken pair is
+    never dropped quietly: the read stops on it so it is fixed where it is written. They are read from the fact every
+    interaction saves with the graph, as what a screen serves is."""
 
     def link(self) -> None:
         if self._story_tree is None:
@@ -706,13 +711,13 @@ class _InteractionPairLinks(_ServedStoryLinks):
 
     def _link_pair(self, interaction: Node, pair: StepPair) -> None:
         steps = [self._followed(interaction, link, link.written) for link in pair.links]
-        if any(step is None for step in steps):
-            return
+        unreached = [link.written for link, step in zip(pair.links, steps) if step is None]
+        if unreached:
+            raise NoStepPair(_written_at(interaction), pair.as_record(), f"{', '.join(unreached)} reaches no step")
         when, thens = steps[0], steps[1:]
         why = self._why_no_pair(when, thens)
         if why:
-            self._unpaired(interaction, pair, why)
-            return
+            raise NoStepPair(_written_at(interaction), pair.as_record(), why)
         for kind, step in ((WHEN_STEP, when), *((THEN_STEPS, then) for then in thens)):
             self._graph.edges.relate(kind, interaction, step)
             self._graph.edges.relate(PAIRED_ON, step, interaction)
@@ -722,9 +727,16 @@ class _InteractionPairLinks(_ServedStoryLinks):
         if self._story_tree.step_phase(when) != "when":
             return f"{StoryTree.key_of(when)} is no When"
         answers = self._answers_to(when)
+        if not answers:
+            return f"{StoryTree.key_of(when)} has no Then that answers it, and a When with no Then is no interaction"
         stray = [StoryTree.key_of(then) for then in thens if not any(then is answer for answer in answers)]
-        verb = "is no Then that answers" if len(stray) == 1 else "are no Thens that answer"
-        return f"{', '.join(stray)} {verb} {StoryTree.key_of(when)}" if stray else ""
+        if stray:
+            verb = "is no Then that answers" if len(stray) == 1 else "are no Thens that answer"
+            return f"{', '.join(stray)} {verb} {StoryTree.key_of(when)}"
+        left_out = [StoryTree.key_of(answer) for answer in answers if not any(answer is then for then in thens)]
+        if left_out:
+            return f"it leaves out {', '.join(left_out)}, which answers {StoryTree.key_of(when)}: a pair names every Then of its When"
+        return ""
 
     def _answers_to(self, when: Node) -> list[Node]:
         """The Then steps that answer when: those its scenario writes after it, an And or But continuing a Then among
@@ -745,13 +757,3 @@ class _InteractionPairLinks(_ServedStoryLinks):
                 answers.append(step)
         return answers
 
-    def _unpaired(self, interaction: Node, pair: StepPair, why: str) -> None:
-        """Keep pair, which interaction writes and which is no When→Then pair, on the practice's root with interaction's
-        file and line and why."""
-        root = self._reading.in_graph.root
-        source = interaction.source
-        entry = {"file": source.file if source is not None else "", "line": source.start_line if source is not None else 0,
-                 "pair": pair.as_record(), "why": why}
-        held = list(root.get_fact(UNPAIRED_STEPS_FACT) or [])
-        if entry not in held:
-            root.set_fact(UNPAIRED_STEPS_FACT, [*held, entry])

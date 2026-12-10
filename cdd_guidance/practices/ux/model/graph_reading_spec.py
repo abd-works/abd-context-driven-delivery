@@ -10,7 +10,7 @@ _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import contain, equal, expect  # noqa: E402
+from expects import contain, equal, expect, raise_error  # noqa: E402
 from mamba import before, context, description, it  # noqa: E402
 
 from harness.annotations.name import Name  # noqa: E402
@@ -19,7 +19,8 @@ from harness.graph.graph import Graph  # noqa: E402
 import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
-from cdd_guidance.practices.ux.model.graph_reading import LINKS_WITHOUT_PATH_FACT, UNPAIRED_STEPS_FACT, UNREACHED_LINKS_FACT  # noqa: E402
+from cdd_guidance.practices.ux.model.graph_reading import LINKS_WITHOUT_PATH_FACT, UNREACHED_LINKS_FACT  # noqa: E402
+from cdd_guidance.practices.ux.model.story_link import NoStepPair, StepPlaceOutOfRange  # noqa: E402
 
 _STORY_MAP = (
     "# (E) Sell Books\n## (E) Browse Books\n"
@@ -44,8 +45,8 @@ _OPEN_PAIR = {"when": _WHEN_LINK, "thens": [_STEP_LINK]}
 # The same scenario's name with a path under a story the map does not hold, and with the path of another scenario.
 _LINK_TO_NO_FILE = "[Browse Book List › List every book](#sell-books/browse-books/none/list-every-book)"
 _LINK_TO_NO_HEADING = f"[Browse Book List › List every book](#{_BROWSE}/list-no-book)"
-# Reported 2026-12-10 from chat 95015c6b: a step link whose place is past its scenario's last step stopped every graph
-# build with StepPlaceOutOfRange, so every node edit and canvas render failed, instead of being reported as a finding.
+# A step link whose place is past its scenario's last step: the read stops on it, naming where it is written, so it is
+# fixed there; the person: "you don't drop, you raise an error".
 _STEP_PAST_END = f"[Browse Book List › List every book › a step past its end](#{_BROWSE}/list-every-book/step-9)"
 # A link to a story as a map wrote one before links named a path: to the heading of the story in the story map.
 _LINK_WITHOUT_PATH = "[View Book](.context/story-map.md#s-customer----view-book)"
@@ -81,7 +82,7 @@ _UX_MAP = {
                             "label": "Open",
                             "story_keys": [_STORY_LINK],
                             "scenario_keys": [_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING],
-                            "step_keys": [_STEP_LINK, _STEP_PAST_END],
+                            "step_keys": [_STEP_LINK],
                             "interactions": [{"name": "open", "trigger": "click", "effect": "shows the book", "destination": {"path": "book-details"}, "pair": _OPEN_PAIR}],
                         },
                         {
@@ -175,15 +176,14 @@ _STATES_MAP = {
         "regions": [],
     }],
 }
-# A map whose interactions write pairs that are no When→Then pair: a Then as the When, and a Given as a Then.
+# Maps whose one interaction writes a pair that is no When→Then pair: a Then as the When, a Given as a Then, a step
+# past its scenario's end; and a map whose screen links a step past its scenario's end.
 _UNPAIRED_FILE = "unpaired/ux.json"
-_UNPAIRED_MAP = {
-    "name": "Unpaired",
-    "screens": [{"name": "Shelf", "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button", "interactions": [
-        {"name": "then as when", "pair": {"when": _STEP_LINK, "thens": [_STEP_LINK]}},
-        {"name": "given as then", "pair": {"when": _WHEN_LINK, "thens": [_GIVEN_LINK]}},
-    ]}]}]}],
-}
+
+
+def _map_pairing(pair: dict) -> dict:
+    return {"name": "Unpaired", "screens": [{"name": "Shelf", "regions": [{"name": "Books", "controls": [
+        {"name": "Open", "control_type": "button", "interactions": [{"name": "paired", "pair": pair}]}]}]}]}
 # Files named or marked as a UX map that are no map after all: a drawing that is not XML, a page whose map is not JSON,
 # a JSON map that is not JSON, and one whose navigation goes to a screen it lacks.
 _NOT_MAPS = {
@@ -195,6 +195,10 @@ _NOT_MAPS = {
     "headless/ux.json": json.dumps({"name": "Headless", "screens": [
         {"name": "Shelf", "scenario_keys": [f"[Browse Book List › List every book](../{_STORY_FILE})"]}]}),
 }
+
+
+def _paired(pair: dict) -> "Bookshop":
+    return Bookshop(("ux", "stories"), {_UNPAIRED_FILE: json.dumps(_map_pairing(pair), indent=2) + "\n"})
 
 
 class Bookshop:
@@ -310,7 +314,7 @@ with description("a UX map read into the graph") as self:
 
     with context("from a project whose story map and domain model the graph reads too"):
         with before.all:
-            self.shop = Bookshop(("ux", "stories", "ddd", "clean_engineering"), {_UNPAIRED_FILE: json.dumps(_UNPAIRED_MAP, indent=2) + "\n"})
+            self.shop = Bookshop(("ux", "stories", "ddd", "clean_engineering"))
 
         with it("should join a screen to each story it shows"):
             expect(self.shop.linked("shows", self.shop.node("Screen", "Book List"))).to(equal([("Story", "Browse Book List")]))
@@ -344,7 +348,6 @@ with description("a UX map read into the graph") as self:
                 {"file": home.source.file, "line": home.source.start_line, "link": _WISH_FOR_BOOK},
                 {"file": control.source.file, "line": control.source.start_line, "link": _LINK_TO_NO_FILE},
                 {"file": control.source.file, "line": control.source.start_line, "link": _LINK_TO_NO_HEADING},
-                {"file": control.source.file, "line": control.source.start_line, "link": _STEP_PAST_END},
                 {"file": control.source.file, "line": self.shop.node("StoryDemoControl", "Titles").source.start_line,
                  "link": "[Browse Book List › List every book › a step no story holds](#st-nostep)"},
             ]))
@@ -401,23 +404,28 @@ with description("a UX map read into the graph") as self:
             expect((self.shop.linked("pairedOn", when), self.shop.linked("pairedOn", then))).to(
                 equal(([("Interaction", "open")], [("Interaction", "open")])))
 
-        with it("should join no step to an interaction whose pair is no When with the Thens that answer it"):
-            linked = [self.shop.linked(kind, self.shop.node("Interaction", name, _UNPAIRED_FILE))
-                      for name in ("then as when", "given as then") for kind in ("whenStep", "thenSteps")]
-            expect(linked).to(equal([[], [], [], []]))
-
-        with it("should name each pair that is no When→Then pair, with the file and line of its interaction and why"):
-            unpaired = self.shop.ux.root.get_fact(UNPAIRED_STEPS_FACT)
-            wrong_when, wrong_then = (self.shop.node("Interaction", name, _UNPAIRED_FILE) for name in ("then as when", "given as then"))
-            expect([(entry["line"], entry["why"]) for entry in unpaired]).to(equal([
-                (wrong_when.source.start_line, "Browse Book List › List every book › every book is listed is no When"),
-                (wrong_then.source.start_line,
-                 "Browse Book List › List every book › a Customer is no Then that answers Browse Book List › List every book › the Customer opens the book list"),
-            ]))
-
         with it("should join a Story Demo control to the property its bound property links, and never to one its bound field's path names"):
             bound = self.shop.graph.edges.from_parent("boundField", self.shop.node("StoryDemoControl", "Titles"))
             expect([edge.child.node_id for edge in bound]).to(equal(["ddd:Property:.context/domain-model.md:title:Book"]))
+
+    with context("from a project whose interaction's pair is no When→Then pair"):
+        with it("should refuse a Then written as the When, naming the interaction's file and line"):
+            expect(lambda: _paired({"when": _STEP_LINK, "thens": [_STEP_LINK]})).to(
+                raise_error(NoStepPair, contain(f"{_UNPAIRED_FILE}:") & contain("every book is listed is no When")))
+
+        with it("should refuse a Given written as a Then"):
+            expect(lambda: _paired({"when": _WHEN_LINK, "thens": [_GIVEN_LINK]})).to(
+                raise_error(NoStepPair, contain("a Customer is no Then that answers")))
+
+        with it("should refuse a step link past its scenario's end, naming the file and line that write it"):
+            expect(lambda: _paired({"when": _WHEN_LINK, "thens": [_STEP_PAST_END]})).to(
+                raise_error(StepPlaceOutOfRange, contain(f"{_UNPAIRED_FILE}:") & contain("which has 3")))
+
+    with context("from a project whose screen links a step past its scenario's end"):
+        with it("should refuse the read, naming the file and line of the screen"):
+            past_end = {"name": "Past", "screens": [{"name": "Shelf", "step_keys": [_STEP_PAST_END], "regions": []}]}
+            expect(lambda: Bookshop(("ux", "stories"), {_UNPAIRED_FILE: json.dumps(past_end, indent=2) + "\n"})).to(
+                raise_error(StepPlaceOutOfRange, contain(f"{_UNPAIRED_FILE}:")))
 
     with context("from a project whose map keeps a screen's state at the steps it shows"):
         with before.all:
