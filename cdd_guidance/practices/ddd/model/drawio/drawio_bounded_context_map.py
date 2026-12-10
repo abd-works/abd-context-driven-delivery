@@ -17,6 +17,7 @@ import html
 from typing import Dict, Iterable, List, Tuple
 from xml.etree import ElementTree as ET
 
+from harness.graph.drawn_ids import DrawnPaths
 from harness.drawio import DrawioPage
 from harness.whiteboard import Box
 
@@ -134,9 +135,16 @@ class AggregateViewPage(ClassDiagramPageWriter):
             aggregates = [(module, _round(_bounds(boxes))) for module, boxes in held if boxes]
             if not aggregates:
                 continue
-            page.add(_context_cell_id(context_labels), " · ".join(context_labels), CONTEXT_STYLE, _round(_bounds(box for _module, box in aggregates)))
+            context_id = _context_cell_id(context_labels)
+            DrawnPaths.drawn_round(context_id, [path for module, _box in aggregates for path in self._paths_of(module, cards)], "context", above=2)
+            page.add(context_id, " · ".join(context_labels), CONTEXT_STYLE, _round(_bounds(box for _module, box in aggregates)))
             for module, box in aggregates:
+                DrawnPaths.drawn_round(aggregate_cell_id(module.name), self._paths_of(module, cards), "aggregate")
                 page.add(aggregate_cell_id(module.name), module_path_in(module.name)[-1], AGGREGATE_STYLE, box)
+
+    def _paths_of(self, module: Module, cards: Dict[str, DiagramClass]) -> List[str]:
+        """The path of the building block each card of module's classes is drawn for; empty for one drawn for none."""
+        return [getattr(cards[cell_id], "node_path", "") for cell_id in self._cell_ids_of(module) if cell_id in cards]
 
     def _modules_by_context(self) -> Dict[Tuple[str, ...], List[Module]]:
         """Each aggregate's module, by the labels of the bounded contexts that hold it, in the model's order."""

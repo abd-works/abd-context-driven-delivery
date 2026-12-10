@@ -350,6 +350,7 @@ class DomainClass(DomainNode, OoadClass):
         card.sequential_order = oclass.sequential_order
         card.intent = oclass.intent
         card.node_place = oclass.node_place
+        card.node_path = oclass.node_path
         card.properties = list(oclass.properties)
         card.operations = [item for item in oclass.operations if not item.is_constructor and item.name != oclass.name]
         return card

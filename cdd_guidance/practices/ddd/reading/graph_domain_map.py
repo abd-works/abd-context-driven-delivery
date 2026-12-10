@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from harness.guidance.link_target import HeadingTargets, LinkTarget
 
@@ -16,6 +16,9 @@ from cdd_guidance.practices.clean_engineering.reading.graph_class_model import G
 from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap
 from cdd_guidance.practices.ddd.reading.graph_reading import BLOCK_KINDS, heading_path
 from harness.annotations.name import Name
+
+# The kinds of node a DDD document writes as a section under its heading.
+_SECTION_KINDS = ("BoundedContext", "Aggregate")
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -50,7 +53,23 @@ class GraphDomainMap:
         for oclass in document.classes:
             node = written.get(oclass.line or 0)
             oclass.node_place = self._headings.at(self._root / relative, oclass.line) if node is not None else None
+            oclass.node_path = node.path if node is not None else ""
+        self._sections_placed(document)
         return document.map
+
+    def _sections_placed(self, document: Any) -> None:
+        """Give each bounded context and aggregate of document's map the path of the node written at its heading there,
+        which a drawing says the box it draws for it draws (*DrawnPaths*); none for a heading no node is written at."""
+        sections = {
+            (_posix(place.file), place.line): node
+            for node in self._reading.in_graph.nodes() if node.type in _SECTION_KINDS
+            for place in node.places.values()
+        }
+        headed = [*((context, document.context_lines(context.name)[0]) for context in document.map.every_context),
+                  *((aggregate, document.aggregate_lines(aggregate.name)[0]) for aggregate in document.map.every_aggregate)]
+        for section, line in headed:
+            node = sections.get((document.relative, line))
+            section.node_path = node.path if node is not None else ""
 
     def _drawing_drawn(self, drawing: BoundedContextMap | CleanEngineeringModel, relative: str) -> BoundedContextMap | CleanEngineeringModel:
         """The map a drawing at relative holds, as the reading keeps it (*DrawingsRead*), each class card at the place
@@ -63,6 +82,7 @@ class GraphDomainMap:
         for oclass, path in cards_by_path(drawing):
             block = written.get(lines.get(path, 0))
             oclass.node_place = self._place_of(block) if block is not None else None
+            oclass.node_path = block.path if block is not None else ""
         return drawing
 
     def _code_drawn(self, paths: list[Path]) -> CleanEngineeringModel | None:
@@ -78,6 +98,7 @@ class GraphDomainMap:
             code = oclass.node_place
             block = blocks.get((_posix(os.path.relpath(code.path, self._root)), code.line)) if code is not None else None
             oclass.node_place = self._place_of(block) if block is not None else None
+            oclass.node_path = block.path if block is not None else ""
         return drawn
 
     def _blocks_at(self) -> dict[tuple[str, int], Node]:
