@@ -11,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.heading_node_lines import HeadingNodeLines
+from harness.graph.node_lines import NodeLines
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
@@ -98,6 +99,17 @@ with description("the lines a node headed in a markdown file is written on"):
 
         with it("should take the paragraph under its heading out, one blank line left before its members"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_MODEL.replace("The log of every change.\n\n", "")))
+
+    with context("of a class rendered again with a line after its last"):
+        with before.each:
+            node = self.nodes["ChangeLog"]
+            lines = NodeLines(node, self.graph.file_texts)
+            self.before = lines.text
+            lines.rendered_over(self.before, [*self.before, "+ undo(change: NodeChange): bool"])
+
+        with it("should name the class at its lines through the line its render put after them"):
+            source = self.nodes["ChangeLog"].source
+            expect((source.start_line, source.end_line)).to(equal((3, 2 + len(self.before) + 1)))
 
     with context("of a class with a new card put after it"):
         with before.each:

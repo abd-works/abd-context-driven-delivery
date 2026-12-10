@@ -70,7 +70,32 @@ class NodeLines:
         for start, end, written in changes:
             # Each change is written over its own lines only, so every node of the file below it moves by as many lines.
             self._replace(first + start, first + end - 1, written)
+        self._spans_through(first + len(after) - 1)
         return True
+
+    def _spans_through(self, last: int) -> None:
+        """Its node written on its lines from its first through last, the last line its render wrote: a line the render
+        put after the node's last, such as a context added to a describe's last block, is the node's too, as it is each
+        node of the file holding it that ended where it did."""
+        source = self._node.source
+        own = source is not None and (self._place is None or (source.file == self._file and source.start_line == self._place.line))
+        place = [source.file, source.start_line, source.end_line] if own else self._written_place()
+        if place is None:
+            return
+        ended, place[2] = place[2], last
+        if own:
+            source.end_line = last
+        if not ended or last <= ended:
+            return
+        holder = self._in_graph.edge_index.direct_parent(self._node)
+        while holder is not None and holder.source is not None and holder.source.file == self._file and holder.source.end_line == ended:
+            holder.source.end_line = last
+            holder = self._in_graph.edge_index.direct_parent(holder)
+
+    def _written_place(self) -> list | None:
+        """Where its lines are as the writes left them, [file, first line, last line]: the place its node is written in
+        another format beginning where its lines begin."""
+        return next((place for place in (self._node.data.get(WRITTEN_IN_FACT) or {}).values() if place and place[0] == self._file and place[1] == self._place.line), None)
 
     def take_out(self) -> None:
         """Take its lines out of the file, every line after them moved up."""
