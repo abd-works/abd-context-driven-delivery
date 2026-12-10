@@ -12,6 +12,7 @@ thin slice (Scout-6 and Scout-7 of the hardening round)."""
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -32,6 +33,8 @@ _SNAPSHOT = Path(__file__).resolve().parent / "fixtures" / "repository-story-map
 _SUB_EPIC = "move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/integrate-practice-content-editor-apps-in-chat-bar"
 _SCENARIOS = f"story_tests/{_SUB_EPIC}/integrate_practice_content_editor_apps_in_chat_bar_story.test.md"
 _MAP = ".context/story-map.md"
+# The longest the server takes to draw the story map once a rename is answered.
+_DRAWN_SECONDS = 20.0
 _SESSION = ".sessions/checkout-flow/session.json"
 # The tester's project of quill-02 as it was committed: a story map whose parts already carry identities, its drawing,
 # drawn before the tester moved a story in the markdown alone, its thin slice, and the document one story's name links to.
@@ -56,6 +59,15 @@ def _part(shown: dict, name: str) -> dict:
             return {"file": shown["file"], "read_path": part["read_path"]}
         waiting.extend(child for key in ("epics", "stories", "scenarios") for child in part.get(key, []))
     raise LookupError(name)
+
+
+def _written_by_then(project: ThrowawayProject, file: str, seconds: float = _DRAWN_SECONDS) -> str:
+    """The text of file once the server has written it, or empty when it has not within seconds: a drawing is written
+    after the edit's call is answered (*WritesAfterAnswer*), so it appears a moment after the answer."""
+    path, until = project.root / file, time.monotonic() + seconds
+    while not path.is_file() and time.monotonic() < until:
+        time.sleep(0.1)
+    return path.read_text(encoding="utf-8") if path.is_file() else ""
 
 
 def _lines_naming(project: ThrowawayProject, file: str, name: str) -> list[str]:
@@ -92,7 +104,7 @@ with description("A story map edit called through a cdd server, saved through th
             expect(_lines_naming(self.project, ".context/thin-slice.md", "Story Through Artifacts")).to(equal(["- *Follow Story Through Artifacts*"]))
 
         with it("should draw the story under its new name"):
-            expect((self.project.root / ".context/story-map.drawio").read_text(encoding="utf-8")).to(contain("Follow Story Through Artifacts"))
+            expect(_written_by_then(self.project, ".context/story-map.drawio")).to(contain("Follow Story Through Artifacts"))
 
     with context("removing a story an increment delivers"):
         with before.all:

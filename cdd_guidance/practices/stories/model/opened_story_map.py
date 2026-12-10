@@ -484,6 +484,15 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         self._drawn_over(self._drawing_in(format), Format(format), self._model)
         self.slice_drawn_again(format)
 
+    def first_drawn(self, format: str) -> bool:
+        """Draw the map last shown in format, a drawing, when the file is a story map the session keeps no drawing of
+        yet, as when its drawing was just chosen, so an edit draws the whole map there (``drawn_again``); whether it
+        drew it. Another file, such as a scenarios file, has no drawing of its own to draw."""
+        if not is_story_map_file(self._path) or self.draws_in(format):
+            return False
+        self.drawn_again(format)
+        return True
+
     def slice_drawn_again(self, format: str) -> None:
         """Draw the increments of the map last shown again in format, a drawing, over the thin slice's drawing beside
         the file, when there is one."""

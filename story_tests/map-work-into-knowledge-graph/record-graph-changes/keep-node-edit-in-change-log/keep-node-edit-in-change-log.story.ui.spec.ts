@@ -72,7 +72,9 @@ const changeLogText = (): string => {
   const file = join(fixtureRoot, '.sessions', SESSION, 'change-log.jsonl')
   try { return readFileSync(file, 'utf-8') } catch { return '' }
 }
-const badgesBehind = (page: Page) => page.locator('.format-badge').filter({ has: page.locator('.format-behind') })
+// Every format badge not yet green: yellow while its format is behind, red when its format failed to write the edit,
+// whether or not it still counts changes behind.
+const badgesBehind = (page: Page) => page.locator('.format-badge.behind, .format-badge.failed')
 
 // Press Enter in the field the page focuses, and answer how long the edit's call took to come back, and the call.
 async function savedWithin(page: Page, tool: RegExp): Promise<{ milliseconds: number; answered: Response }> {

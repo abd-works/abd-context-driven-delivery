@@ -632,6 +632,22 @@ with description("a story map edited through its tools") as self:
         with it("should answer the story map as its file now holds it"):
             expect(self.project.story_names(self.renamed)).to(contain("Open Board Side Panel From Chat Bar"))
 
+    # A drawing chosen for a story map no render has drawn yet is drawn whole by the next edit, rather than left unwritten
+    # while its badge says it holds every change.
+    with context("whose story is renamed, with drawio chosen and no drawing beside it yet"):
+        with before.all:
+            self.project = StoryMapProject.fresh()
+            self.project.choose("drawio", True)
+            # The shared project's log holds the edits of the contexts before, which drawio, chosen just now, never had
+            # to write: it starts in step with the log.
+            graph = ToolCall({}, self.project.root).session.graph
+            for chosen in (each for each in graph.active_fidelity_formats if each.format == "drawio"):
+                graph.changes.passed(chosen, graph.changes.last_position)
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
+
+        with it("should draw the story map in story-map.drawio, the story under its new name"):
+            expect(self.project.drawio.read_text(encoding="utf-8") if self.project.drawio.is_file() else "").to(contain("Follow Story Through Artifacts"))
+
     # Issue #160: a story's description edited on a map drawn in draw.io beside it was saved as any other edit, reading
     # every story file again, which held a chat's call for most of a minute on this repository's map.
     with context("whose story's description is edited, with drawio chosen and drawn beside it"):

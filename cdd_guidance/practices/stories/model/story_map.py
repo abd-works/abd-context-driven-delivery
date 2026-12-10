@@ -510,11 +510,14 @@ class StoryNode(PersistentNode, ABC):
         and the lane cards of its stories, the ids a render now gives them, where a person placed them, and a removal
         takes off the cells a render no longer gives (*PersistentNode*, ``OpenedStoryMap.slice_renamed`` and
         ``slice_taken_out``); any other edit draws the map again over the drawing, keeping what only the drawing held
-        (``OpenedStoryMap.drawn_again``). A file the session keeps no drawing of, such as a scenarios file, draws only
-        its thin slice. Whether it could."""
+        (``OpenedStoryMap.drawn_again``). A story map with no drawing yet, its drawing just chosen, is drawn whole
+        (``OpenedStoryMap.first_drawn``); another file the session keeps no drawing of, such as a scenarios file, draws
+        only its thin slice. Whether it could."""
         if change.operation == "edit_description":
             return True
         opened = self.story_map.opened
+        if opened.first_drawn(format):
+            return True
         if not opened.draws_in(format):
             opened.slice_drawn_again(format)
             return True
