@@ -97,6 +97,11 @@ with description("a building block's card typing a member by a class renamed"):
         changed = [(was, now) for was, now in zip(self.before, MarkdownBoundedContextMap().card_rendered(self.read)) if was != now]
         expect(changed).to(equal([("+ << composition >> lines: OrderLine", "+ << composition >> lines: Line")]))
 
+    with it("should write the new name in the call of the operation the graph links to the class, every other line as it was"):
+        self.card.span_edited(self.read, "reference_renamed", {"members": ["total"], "old": "OrderLine", "name": "Line"})
+        changed = [(was, now) for was, now in zip(self.before, MarkdownBoundedContextMap().card_rendered(self.read)) if was != now]
+        expect(changed).to(equal([("\t-> OrderLine.price", "\t-> Line.price")]))
+
 
 with description("a DDD class"):
     with before.each:

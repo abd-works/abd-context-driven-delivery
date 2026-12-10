@@ -226,14 +226,15 @@ class DomainClass(DomainNode, OoadClass):
         return next((format for format, at in node.places.items() if at.file == file), self.lines_format)
 
     def _references_renamed_on_cards(self, name: str) -> None:
-        """Have each block whose card types a member by this block, a property's type or an operation's return type, as
-        the graph links the member to it (``hasType``, ``returnType``), name it name there: the card rendered again
+        """Have each block whose card types a member by this block, a property's type or an operation's return type, or
+        whose operation calls it, as the graph links the member to it (``hasType``, ``returnType``, ``invokes``), name it
+        name there: the card rendered again
         through the markdown adapter with the member's type renamed, and the graph's member typed as a read of the card
         now types it (``reference_renamed``)."""
         node = self._graph_node
         index = node.practice.reading.in_graph.edge_index
         typed: dict[int, tuple[Node, list[str]]] = {}
-        for edge in (each for each in index.of() if each.child is node and each.kind in ("hasType", "returnType")):
+        for edge in (each for each in index.of() if each.child is node and each.kind in _REFERENCES):
             owner = index.direct_parent(edge.parent)
             if owner is not None and owner is not node and "markdown" in owner.places:
                 typed.setdefault(id(owner), (owner, []))[1].append(edge.parent.name)
@@ -523,16 +524,23 @@ class DomainEvent(DomainNode, Property):
         return f"{self.name}: emitted by {producer}; consumed by {consumers}"
 
 
+# The links from a member of one card to the class it names: its type, its return type, and the calls it makes on it.
+_REFERENCES = ("hasType", "returnType", "invokes")
+
+
 def _retyped(member: "Property | Operation | Node", old: str, new: str) -> None:
-    """member, a property or an operation, typed new where its type named the class old, as its card writes it once
-    that class is renamed: a property's type, an operation's return type, or the type fact a saved graph keeps."""
+    """member, a property or an operation, naming new where it named the class old, as its card writes it once that
+    class is renamed: a property's type, an operation's return type and the calls it makes on the class, or the facts
+    a saved graph keeps them in."""
     word = re.compile(rf"\b{re.escape(old)}\b")
     if isinstance(member, Property):
         member.type_hint = word.sub(new, member.type_hint)
     elif isinstance(member, Operation):
         member.return_type = word.sub(new, member.return_type or "")
+        member.callees = [word.sub(new, callee) for callee in member.callees]
     else:
         member.set_fact("value_type", word.sub(new, str(member.get_fact("value_type") or "")))
+        member.set_fact("callees", [word.sub(new, callee) for callee in member.get_fact("callees") or []])
 
 
 def _card_of(callee: str, drawn_in: dict[str, str]) -> str:

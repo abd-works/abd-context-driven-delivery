@@ -1207,10 +1207,12 @@ class _DescribedDomain:
             node.read_at(MODEL_FIDELITY)
             self._edges.link("owns", block, node)
             self._typed.setdefault(document.relative, []).append((node, "returnType", operation.return_type or ""))
+            for callee in operation.callees:
+                self._typed[document.relative].append((node, "invokes", _callee_receiver(callee.strip())))
 
     def _relate_blocks(self) -> None:
         """Within each document, each member a card types to the blocks its type names (a property ``hasType``, an
-        operation ``returnType``), and each block to every other block its card relates it to (``dependsOn``): the
+        operation ``returnType``), each operation to the block each call it writes is made on (``invokes``), and each block to every other block its card relates it to (``dependsOn``): the
         classes its properties' types and its operations' return types name, the classes its operations call, and the
         classes it extends. A type names a class by a link to the class's heading, or by the name of a class its own
         document describes, as code names a class its own file declares; never a class of that name in another

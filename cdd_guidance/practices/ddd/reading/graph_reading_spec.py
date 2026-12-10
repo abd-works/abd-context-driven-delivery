@@ -107,6 +107,15 @@ with description("DDD's reading of a working copy into the graph"):
             with it("should hold the mappings the build that saved it held"):
                 expect(mappings_of(self.reopened)).to(equal(mappings_of(self.graph)))
 
+    with context("whose domain model writes a call of one card's operation on another card's class"):
+        with before.all:
+            model = (_REPO / "cdd_guidance/practices/ddd/model/_examples/trip/domain-model.md").read_text(encoding="utf-8")
+            reading = RuleFixture(Ddd, {"src/.context/domain-model.md": model}).practice.reading
+            self.invoked = [(edge.parent.name, edge.child.name, edge.child.type) for edge in reading.in_graph.edge_index.of("invokes")]
+
+        with it("should link the operation to the block its call is made on, as the card's class is linked"):
+            expect(self.invoked).to(contain(("total", "OrderLine", "ValueObject")))
+
     with context("whose root a code edit's stereotypes make an entity"):
         with before.all:
             self.fixture = RuleFixture(Ddd, _SALES)
