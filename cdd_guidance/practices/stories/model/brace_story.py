@@ -4,21 +4,25 @@ from __future__ import annotations
 import posixpath
 import re
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
+from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.source_code import CodeLanguage
+from cdd_guidance.practices.stories.model.brace_spans import BraceCodeLines, BraceSpanAsRead
 from cdd_guidance.practices.stories.model.brace_story_file import BraceStoryFile
 from cdd_guidance.practices.stories.model.code_story_map import CodeScenario, CodeStory, CodeStoryMap, StorySyntax, unescaped
 from cdd_guidance.practices.stories.model.story_file import StoryFile
-from cdd_guidance.practices.stories.model.story_map import Background, Story
-from cdd_guidance.practices.stories.model.story_writing import StepClause, StoryFilePlace, StoryWriting, background_examples_line, example_names_of, story_description, story_notes_lines
+from cdd_guidance.practices.stories.model.story_map import Background, Step, StepType, Story
+from cdd_guidance.practices.stories.model.story_test_blocks import BraceBlockWithComments
+from cdd_guidance.practices.stories.model.story_writing import StepClause, StoryFilePlace, StoryWriting, actor_lines, background_examples_line, example_names_of, story_description, story_notes_lines
 
 
 class BraceSyntax(StorySyntax):
     """How a brace-language story file writes stories: `story(...)`, `scenario(...)` and `background(...)` calls whose
     callbacks hold `given(...)` step calls. TypeScript and JavaScript read them the same way."""
 
-    _CALL = re.compile(
+    # A step call: its verb, chained (`.and`, `.but`) or not, and the words it is called with.
+    step_call = re.compile(
         r"(?P<kw>\.(?:and|but)|(?<![.\w])(?:given|when|then|but))\(\s*(?P<q>['\"`])(?P<text>(?:\\.|(?!(?P=q)).)*)(?P=q)",
         re.IGNORECASE,
     )
@@ -30,7 +34,8 @@ class BraceSyntax(StorySyntax):
     story_start = re.compile(r"(?=/\*\*\s*\n \* Story:)")
     story_mark = re.compile(r"\*\s*Story:")
     story_name_pattern = re.compile(r"\*\s*Story:\s*(?P<name>.+)")
-    _CALL_NAME = re.compile(r"(?i)(?:shareStory|story)\(\s*(['\"])(?P<name>(?:\\.|(?!\1).)*)\1")
+    # A story call and the name it is made with.
+    story_call = re.compile(r"(?i)(?:shareStory|story)\(\s*(['\"])(?P<name>(?:\\.|(?!\1).)*)\1")
 
     def without_background(self, body: str) -> str:
         """The body with every background call and its callback taken out."""
@@ -77,11 +82,11 @@ class BraceSyntax(StorySyntax):
         return self._outside_scenarios(self._balanced(content, brace)) if brace >= 0 else None
 
     def _calls_in(self, body: str) -> List[tuple]:
-        return [(match.group("kw").lstrip("."), unescaped(match.group("text"))) for match in self._CALL.finditer(body)]
+        return [(match.group("kw").lstrip("."), unescaped(match.group("text"))) for match in self.step_call.finditer(body)]
 
     def _name_in(self, content: str) -> Optional[str]:
         """The name the story's comment gives, else the name its story call is made with."""
-        call = self._CALL_NAME.search(content)
+        call = self.story_call.search(content)
         return super()._name_in(content) or (call.group("name") if call else None)
 
     def _inside_scenario(self, content: str, pos: int) -> bool:
@@ -97,21 +102,151 @@ class BraceSyntax(StorySyntax):
         return False
 
 
-class BraceScenario(CodeScenario):
-    """A scenario read from a brace-language story file: TypeScript and JavaScript read it the same way."""
+# How the brace languages write stories, which the span of a node of a story test reads its call by.
+_SYNTAX = BraceSyntax()
+# The step a brace-language step call opens, by the call's verb.
+_STEP_CALLS = {"given": ("Given", StepType.GIVEN), "when": ("When", StepType.WHEN), "then": ("Then", StepType.THEN), "but": ("But", StepType.THEN), ".and": ("And", StepType.THEN), ".but": ("But", StepType.THEN)}
+# A line of a story's doc comment that names the actor the story points from, and what comes before the name.
+_ACTOR_SAID = re.compile(r"^(?P<lead>\s*\*\s*)Actor:\s")
 
-    syntax = BraceSyntax()
+
+class BraceStep(BraceCodeLines, Step):
+    """A step of a story test in a brace language, written as a call such as `given("...", () => {`, or chained onto the
+    step before it (`.and("...", () => {`); an edit of what it says, or of its keyword within its kind of call, writes
+    the call's words again, and a removal takes the statement out, or its chained call out of the chain."""
+
+    def span_read(self, lines: List[str], adapter: type) -> Optional["BraceStep"]:
+        """The step its call opens, with the keyword and words it is called with; none when the span opens no step."""
+        writing = adapter().writing
+        opening = 1 if len(lines) > 1 and lines[1].strip().startswith(".") else 0
+        found = _SYNTAX.step_call.search(lines[opening]) if lines else None
+        if found is None or found.group("kw").lower() not in _STEP_CALLS:
+            return None
+        keyword, step_type = _STEP_CALLS[found.group("kw").lower()]
+        read = type(self)(unescaped(found.group("text")), step_type)
+        read.keyword = keyword
+        read.span_as_read = BraceSpanAsRead.from_lines(lines, writing, opening)
+        return read
+
+    def span_render(self, read: "BraceStep") -> List[str]:
+        """Its span as read, its call's words as the writing writes the step."""
+        span = read.span_as_read
+        return span.edit_rendered(span.call_rendered(_SYNTAX.step_call, span.writing.step_block(read, "")[0]))
+
+    def span_edited(self, read: "BraceStep", operation: str, arguments: Dict[str, Any]) -> None:
+        """Make operation's edit on read: what it says and its keyword, which must keep it chained or not as it was; or
+        its statement taken out, or its chained call out of the chain."""
+        chained = read.continuation
+        if operation == "step_said":
+            read.keyword, read.text = arguments["keyword"], arguments["text"]
+            if read.continuation != chained:
+                raise OwnLinesNotWritten(self, operation)
+        elif operation == "remove" and chained:
+            read.span_as_read.unchained = True
+        elif not self._taken_out(read, operation):
+            raise OwnLinesNotWritten(self, operation)
+
+
+class BraceScenario(BraceCodeLines, CodeScenario):
+    """A scenario read from a brace-language story file: TypeScript and JavaScript read it the same way. In a story
+    test, a rename writes its call's name again, a step added is put in after its last step, a step chained onto
+    another is chained onto the statement that holds that one, its steps move among themselves, and a removal takes the
+    block out (*BraceCodeLines*)."""
+
+    syntax = _SYNTAX
+    step_class = BraceStep
 
     def read(self, body: str, example_names: List[str] | None = None) -> None:
         self.backgrounds = self.syntax.backgrounds_in(body)
         super().read(self.syntax.without_background(body), example_names)
 
+    def span_read(self, lines: List[str], adapter: type) -> Optional["BraceScenario"]:
+        """The scenario its call opens, called as its call says; none when the span opens no scenario."""
+        writing = adapter().writing
+        found = _SYNTAX.scenario_pattern.search(lines[0]) if lines else None
+        if found is None:
+            return None
+        read = type(self)(unescaped(found.group("name")))
+        read.span_as_read = BraceSpanAsRead.from_lines(lines, writing)
+        return read
 
-class BraceStory(CodeStory):
-    """A story read from a brace-language story file: TypeScript and JavaScript read it the same way."""
+    def span_render(self, read: "BraceScenario") -> List[str]:
+        """Its block as read, its call's name as the writing writes the scenario, and what the edit puts in, moves or
+        takes out."""
+        span = read.span_as_read
+        return span.edit_rendered(span.call_rendered(_SYNTAX.scenario_pattern, span.writing.scenario_block(read, "")[0]))
+
+    def span_edited(self, read: "BraceScenario", operation: str, arguments: Dict[str, Any]) -> None:
+        """Make operation's edit on read: its name; a step put in after the part that holds after, else after its last
+        step, or chained onto the statement that holds after; its parts moved; or its block taken out."""
+        span = read.span_as_read
+        if operation == "rename":
+            read.name = arguments["name"]
+        elif operation == "step_put":
+            step = arguments["step"]
+            block = span.writing.step_block(step, "")
+            if not (span.chain_put(block, arguments["after"]) if step.continuation else span.part_put(block, arguments.get("after"))):
+                raise OwnLinesNotWritten(self, operation)
+        elif operation == "parts_moved":
+            self._parts_moved(read, arguments)
+        elif not self._taken_out(read, operation):
+            raise OwnLinesNotWritten(self, operation)
+
+
+class BraceStory(BraceCodeLines, CodeStory):
+    """A story read from a brace-language story file: TypeScript and JavaScript read it the same way. In a story test,
+    with the doc comment above its call, an edit of its actor writes the comment's actor line again, a scenario added
+    is put in after its last scenario, and its scenarios move among themselves (*BraceCodeLines*)."""
 
     scenario_class = BraceScenario
     syntax = BraceScenario.syntax
+    block_class = BraceBlockWithComments
+
+    def span_read(self, lines: List[str], adapter: type) -> Optional["BraceStory"]:
+        """The story its call opens, below the doc comment that describes it, with the actor it names and the line that
+        names it; none when no line opens a story."""
+        writing = adapter().writing
+        opening = next((at for at, line in enumerate(lines) if _SYNTAX.story_call.search(line)), None)
+        if opening is None:
+            return None
+        read = type(self)(unescaped(_SYNTAX.story_call.search(lines[opening]).group("name")), 1)
+        read._read_description("\n".join(lines[:opening]))
+        read.span_as_read = BraceSpanAsRead.from_lines(lines, writing, opening)
+        read.span_as_read.marked = [at for at in range(opening) if _ACTOR_SAID.match(lines[at])]
+        return read
+
+    def span_render(self, read: "BraceStory") -> List[str]:
+        """Its doc comment and block as read, the actor line written as the writing writes it, put in just above the
+        comment's last line when it names none, or taken out when the story has no actor; and a scenario put in or the
+        scenarios moved."""
+        span = read.span_as_read
+        return span.edit_rendered(self._actor_rendered(read, span))
+
+    def _actor_rendered(self, read: "BraceStory", span: BraceSpanAsRead) -> List[str]:
+        """span's lines, the actor line of its doc comment written for read's actor."""
+        lines = span.lines
+        if span.marked:
+            at = span.marked[0]
+            return [*lines[:at], *actor_lines(read, _ACTOR_SAID.match(lines[at]).group("lead")), *lines[at + 1:]]
+        closing = next((at for at in range(span.opening - 1, -1, -1) if lines[at].strip().endswith("*/")), None)
+        if closing is None:
+            return lines
+        return [*lines[:closing], *actor_lines(read, f"{lines[closing][:lines[closing].index('*/')]}* "), *lines[closing:]]
+
+    def span_edited(self, read: "BraceStory", operation: str, arguments: Dict[str, Any]) -> None:
+        """Make operation's edit on read: the actor it points from, none for an empty one, which a story with no doc
+        comment has no line for; a scenario put in after its last scenario; or its scenarios moved."""
+        span = read.span_as_read
+        if operation == "change_actor":
+            read.actors = [arguments["actor"]] if arguments["actor"] else []
+            if not span.marked and read.actors and not any(line.strip().endswith("*/") for line in span.lines[:span.opening]):
+                raise OwnLinesNotWritten(self, operation)
+        elif operation == "scenario_put":
+            span.part_put(span.writing.scenario_block(arguments["scenario"], ""), None)
+        elif operation == "parts_moved":
+            self._parts_moved(read, arguments)
+        else:
+            raise OwnLinesNotWritten(self, operation)
 
 
 class BraceStoryWriting(StoryWriting):

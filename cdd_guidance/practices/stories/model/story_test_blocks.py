@@ -4,6 +4,7 @@ file as it was."""
 
 from __future__ import annotations
 
+import re
 from difflib import SequenceMatcher
 from typing import TYPE_CHECKING
 
@@ -106,6 +107,68 @@ class StoryBlockWithComments(StoryTestBlock):
         while start > 1 and lines[start - 2].strip().startswith(mark):
             start -= 1
         return start, end
+
+
+class BraceBlock(StoryTestBlock):
+    """*BraceBlock* is the block one node of a story map is written as in a story test in a brace language, TypeScript or
+    JavaScript: a call whose callback holds its lines, such as `scenario("Add one book", ({ when }) => {`, down to the
+    line that closes it, `});`, and the calls chained onto it (`}).and("...", () => {`). A step chained onto another
+    is its chained call alone, from the line that opens it, and the closing line above when the call opens a line of
+    its own, down to the line that closes its callback."""
+
+    @property
+    def _span(self) -> tuple[int, int]:
+        start, lines = self.line, self._stripped
+        opening = lines[start - 1]
+        if _CHAINED_CALL.match(opening.strip()):
+            return self._chained_span(start, lines)
+        depth, end = depth_of(opening), start
+        for number in range(start + 1, len(lines) + 1):
+            line = lines[number - 1].strip()
+            if not line:
+                continue
+            if depth_of(lines[number - 1]) < depth or (depth_of(lines[number - 1]) == depth and not line.startswith(_CLOSING)):
+                break
+            end = number
+            if depth_of(lines[number - 1]) == depth and line.endswith(";"):
+                break
+        return start, end
+
+    def _chained_span(self, start: int, lines: list[str]) -> tuple[int, int]:
+        """A chained call's lines: from the line that opens it, or the closing line above when it opens a line of its
+        own, down to the line at its depth that closes its callback."""
+        depth, end = depth_of(lines[start - 1]), start
+        for number in range(start + 1, len(lines) + 1):
+            if lines[number - 1].strip():
+                end = number
+                if depth_of(lines[number - 1]) <= depth and lines[number - 1].strip().startswith("}"):
+                    break
+        above = next((number for number in range(start - 1, 0, -1) if lines[number - 1].strip()), start)
+        return (above if lines[start - 1].strip().startswith(".") else start), end
+
+
+class BraceBlockWithComments(BraceBlock):
+    """*BraceBlockWithComments* is a story's block in a story test in a brace language with the doc comment above it
+    that describes the story (`/** ... * Actor: Shopper ... */`), and any line comment or blank line between them."""
+
+    @property
+    def _span(self) -> tuple[int, int]:
+        start, end = super()._span
+        lines = self._stripped
+        above = start - 1
+        while above >= 1 and (not lines[above - 1].strip() or lines[above - 1].strip().startswith("//")):
+            above -= 1
+        if above < 1 or not lines[above - 1].strip().endswith("*/"):
+            return start, end
+        while above > 1 and not lines[above - 1].strip().startswith("/*"):
+            above -= 1
+        return above, end
+
+
+# A line that opens a step chained onto the one before it: `.and(`, `.but(`, or the closing `})` of the step before.
+_CHAINED_CALL = re.compile(r"^(?:\}\)\s*)?\.(?:and|but)\(", re.IGNORECASE)
+# How a line that closes a callback, or chains onto one, begins.
+_CLOSING = ("}", ")", ".")
 
 
 def _moved_stretch(before: list[str], after: list[str]) -> tuple[int, int, int] | None:
