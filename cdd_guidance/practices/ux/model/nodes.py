@@ -340,6 +340,14 @@ class Region(UxNode):
     @mcp
     @agent_tool
     @persisted
+    def new_control(self, name: str, control_type: str = "") -> Region:
+        """Add a control called name, of control_type when one is given, after this region's controls, in its record,
+        and answer the region (``part_put_in``)."""
+        return self.part_put_in("Control", name, control_type=control_type)
+
+    @mcp
+    @agent_tool
+    @persisted
     def move_before(self, other: Region) -> Region:
         """Move this region to just before other, a region of the same screen, in its record, and answer it
         (``moved_before``)."""
@@ -410,6 +418,14 @@ class Screen(ServesStories):
         """Write text as the screen's field, one of slug, layout, image, prototype and view, in its record, and answer
         the screen (``UxNode.field_edited``)."""
         return self.field_edited(field, text)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_region(self, name: str, area: str = "") -> Screen:
+        """Add a region called name, filling area when one is given, after this screen's regions, in its record, and
+        answer the screen (``part_put_in``)."""
+        return self.part_put_in("Region", name, area=area)
 
     @mcp
     @agent_tool

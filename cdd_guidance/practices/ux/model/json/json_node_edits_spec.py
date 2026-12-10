@@ -202,6 +202,41 @@ with description("a node of a UX map edited in its JSON document"):
         with it("should leave the file as it was"):
             expect(self.map.lines).to(equal(_LINES))
 
+    with context("a control added to a region"):
+        with before.all:
+            self.map = _EditedMap()
+            self.map.node("Region", "product list").part_put_in("Control", "Checkout Now", control_type="button")
+
+        with it("should write the control's record last among the region's"):
+            expect(self.map.names_in_order("Control")).to(equal(["Browse", "Checkout Now"]))
+
+        with it("should give the graph the control under the region"):
+            expect(self.map.node("Control", "Checkout Now").path).to(equal("ordering/catalog/product-list/checkout-now"))
+
+        with it("should leave the graph, and each reference to a screen after it, as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
+    with context("a region added to a screen that holds none"):
+        with before.all:
+            self.map = _EditedMap()
+            self.map.node("Screen", "Cart").part_put_in("Region", "Summary", area="side")
+
+        with it("should write the region's record in the screen's"):
+            expect(self.map.node("Region", "Summary").area).to(equal("side"))
+
+        with it("should leave the graph as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
+    with context("a control added under a name the region's controls already have"):
+        with before.all:
+            self.map = _EditedMap()
+
+        with it("should be refused, since the two would have one path"):
+            expect(lambda: self.map.node("Region", "product list").part_put_in("Control", "Browse")).to(raise_error(OwnLinesNotWritten))
+
+        with it("should leave the file as it was"):
+            expect(self.map.lines).to(equal(_LINES))
+
     with context("a screen another record refers to removed"):
         with before.all:
             self.map = _EditedMap()

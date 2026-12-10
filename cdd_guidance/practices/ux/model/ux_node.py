@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, List, Optional
 
-from harness.graph.persistent_node import DRAWN_FORMATS, PersistentNode
+from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode
 from harness.graph.graph import Graph
 
 
@@ -49,6 +49,11 @@ class UxNode(PersistentNode):
         if field not in self.editable_fields:
             raise FieldNotEditable(self, field)
         return self.rendered("edit_field", field=field, text=text)
+
+    def part_put_in(self, node_type: str, name: str, **fields: str) -> "UxNode":
+        """Put a new node of node_type, called name and with fields, under this node in its file: a format that writes
+        each node's record on lines of its own, as the JSON document does, says how; any other refuses it."""
+        raise OwnLinesNotWritten(self, f"new {node_type}")
 
     def lines_written_in(self, format: str, change: Any) -> bool:
         """Write change in format, as every node writes it, unless format's file holds none of the map's screens and

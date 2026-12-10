@@ -90,3 +90,16 @@ with description("a node of a UX map edited in its JSON document, drawn in the d
 
         with it("should take the control out of the drawing"):
             expect([name for name, _type in self.map.controls()]).to(equal(["Products"]))
+
+    with context("a control added"):
+        with before.all:
+            self.map = _DrawnMap()
+            region = self.map.node("Region", "product list")
+            region.part_put_in("Control", "Checkout Now", control_type="button")
+            self.written = self.map.drawn(region, _change(region, "new_control", {"name": "Checkout Now", "control_type": "button"}))
+
+        with it("should be drawn"):
+            expect(self.written).to(be_true)
+
+        with it("should draw the control in its region"):
+            expect(self.map.controls()).to(contain(("Checkout Now", "button")))

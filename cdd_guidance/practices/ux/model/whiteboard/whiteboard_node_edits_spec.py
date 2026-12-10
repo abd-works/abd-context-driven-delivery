@@ -94,3 +94,16 @@ with description("a node of a UX map edited in its JSON document, drawn on the b
 
         with it("should take the control's card off the board"):
             expect(next((text for text in self.map.texts("control") if text.startswith("**Browse**")), None)).to(be_none)
+
+    with context("a control added"):
+        with before.all:
+            self.map = _DrawnMap()
+            region = self.map.node("Region", "product list")
+            region.part_put_in("Control", "Checkout Now", control_type="button")
+            self.written = self.map.drawn(region, "new_control", {"name": "Checkout Now", "control_type": "button"})
+
+        with it("should be drawn"):
+            expect(self.written).to(be_true)
+
+        with it("should put the control's card on the board"):
+            expect([text for text in self.map.texts("control") if text.startswith("**Checkout Now**")]).to(equal(["**Checkout Now**\n*button*"]))

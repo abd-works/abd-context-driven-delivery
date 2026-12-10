@@ -50,6 +50,8 @@ _MAP_FILE_NAMES = ("ux-map.json", "ux.json")
 _STRING = re.compile(r'"(?:\\.|[^"\\])*"')
 # How deep the JSON document indents each level, as ``JsonUxMap.save`` writes it.
 _INDENT = 2
+# The list of its holder's record a new record of each kind is put in.
+_HELD_IN = {"Screen": "screens", "Region": "regions", "Control": "controls", "StoryDemoControl": "controls"}
 
 
 class RecordSpan:
@@ -133,6 +135,7 @@ class JsonRecordNode:
             "reference_renamed": lambda: read.records_read.reference_renamed(arguments["old"], arguments["new"]),
             "take_out": lambda: self._held_taken_out(read, arguments["path"]),
             "put_before": lambda: self._held_put_before(read, arguments["path"], arguments["before"]),
+            "put_in": lambda: self._part_put_in_record(read, dict(arguments)),
         }
         if operation not in edits:
             raise OwnLinesNotWritten(self, operation)
@@ -148,6 +151,15 @@ class JsonRecordNode:
                 children.remove(found)
                 return
         raise OwnLinesNotWritten(self, "take_out")
+
+    def _part_put_in_record(self, read: Any, arguments: dict[str, Any]) -> None:
+        """Put a new record of the kind arguments name, called by its name and with its other fields, last among the
+        records of that kind read holds."""
+        node_type, name = arguments.pop("type"), arguments.pop("name")
+        part = read.records_read.record_kind(node_type).named(name)
+        for field, value in arguments.items():
+            setattr(part, field, value)
+        getattr(read, _HELD_IN[node_type]).append(part)
 
     def _held_put_before(self, read: Any, path: str, before: str) -> None:
         """Put the record at path just before the record at before, both held in one list of read, the record holding
@@ -231,6 +243,24 @@ class JsonRecordNode:
             raise OwnLinesNotWritten(self, "move_before")
         MovedInGraph(in_graph, node.source.file).made(node.path, before.path)
         self._placed_again(holder)
+        return self
+
+    def part_put_in(self, node_type: str, name: str, **fields: str) -> Any:
+        """Put a new node of node_type, called name and with fields, last among its kind in its record, rendered through
+        the adapter with it, and have the knowledge graph take it as a read of the file takes it (*MovedInGraph*
+        ``added``, from *UxPartsAsRead*), every node of the map placed again at the line that names it; answer this
+        node. A name a node of that kind under it already has, or a record the adapter cannot write it in, is refused
+        (*OwnLinesNotWritten*)."""
+        node = self._graph_node
+        in_graph = node.practice.reading.in_graph
+        path = f"{node.path}/{Name(name).kebab}"
+        if any(each.source is not None and each.source.file == self.change_file for each in in_graph.nodes_at_path(path)):
+            raise OwnLinesNotWritten(self, f"new {node_type}")
+        if not self._span_rendered(self.lines_format, None, "put_in", {"type": node_type, "name": name, **fields}):
+            raise OwnLinesNotWritten(self, f"new {node_type}")
+        if not MovedInGraph(in_graph, node.source.file).added(path, node.path):
+            raise OwnLinesNotWritten(self, f"new {node_type}")
+        self._placed_again(self._map_holding(node))
         return self
 
     def _placed_again(self, holder: Node) -> None:
