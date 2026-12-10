@@ -135,6 +135,14 @@ class Interaction(UxNode):
         return self.destination.name if self.destination is not None else ""
 
 
+class InteractionNotFound(ValueError):
+    """An edit names an interaction the screen or control does not carry out."""
+
+    def __init__(self, holder: "ServesStories", interaction: str) -> None:
+        names = ", ".join(each.name for each in holder.interactions) or "none"
+        super().__init__(f"{holder.name!r} has no interaction {interaction!r}; its interactions are {names}")
+
+
 class ServesStories(UxNode):
     """A node of the map that serves stories: a screen, or a control on it.
 
@@ -206,6 +214,36 @@ class ServesStories(UxNode):
         self._story_links.append(link)
         self._sync_schema_edges()
 
+    def interaction_put_in(self, name: str, when: str, thens: List[str], state: Optional[Mapping[str, Any]]) -> "ServesStories":
+        """Put a new interaction called name, carrying out the When→Then pair of when and thens, each a link to its step's
+        path, and keeping state while it runs, last among this node's interactions in its file, and link it to its pair
+        on the knowledge graph; answer this node. Half a pair is refused (*HalfStepPair*), and so is a pair that is no
+        When→Then pair of the story map, or a link that reaches no step (*NoStepPair*), before any line is written."""
+        pair = StepPair.of(when, thens)
+        reading = self._graph_node.practice.reading
+        reading.pair_checked(f"{self.change_file}, interaction {name}", pair)
+        self.part_put_in("Interaction", name, step_pair=pair.as_record(), **({"state": dict(state)} if state else {}))
+        reading.pair_linked(self.interaction_named(Name(name).kebab))
+        return self
+
+    def interaction_pair_set(self, interaction: str, when: str, thens: List[str], state: Optional[Mapping[str, Any]]) -> "ServesStories":
+        """Have this node's interaction (its name or its path's last part) carry out the When→Then pair of when and
+        thens, keeping state while it runs (none keeps no state), in its file and on the knowledge graph; answer this
+        node. A pair that is no When→Then pair, or a link that reaches no step, is refused before any line is written."""
+        found = self.interaction_named(interaction)
+        pair = StepPair.of(when, thens)
+        self._graph_node.practice.reading.pair_checked(f"{self.change_file}, interaction {found.name}", pair)
+        return self.rendered("set_interaction_pair", interaction=found.local_name, step_pair=pair.as_record(),
+                             state=dict(state) if state else None)
+
+    def interaction_named(self, interaction: str) -> "Interaction":
+        """The interaction called interaction, by its name or its path's last part, of this node as the knowledge graph
+        holds it; *InteractionNotFound* for none."""
+        found = next((each for each in self._graph_node.interactions if interaction in (each.name, each.local_name)), None)
+        if found is None:
+            raise InteractionNotFound(self, interaction)
+        return found
+
     @property
     def story_links(self) -> List[StoryLink]:
         """The stories this node serves, in the order it serves them: each link holds its Story once the node's
@@ -276,6 +314,28 @@ class Control(ServesStories):
     def remove(self) -> Control:
         """Take this control, with its interactions, out of its region and off the knowledge graph, and answer it."""
         return self.removed()
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_interaction(self, name: str, when: str, thens: list[str], state: dict | None = None) -> Control:
+        """Add an interaction called name to this control, carrying out one When→Then pair of a scenario: when, the
+        When that sets it off, and thens, the Then steps that answer it with their And and But, each a markdown link to
+        the step's path, ``[Story › Scenario › step](#epic/story/scenario/step-2)``; state is where the screen is while
+        the pair runs, such as {"page": "plans"}. Written in its record and every format of the map, and linked to
+        its steps on the knowledge graph; answer the control. A pair that is no When→Then pair, or a link that reaches
+        no step, is refused before any line is written (*NoStepPair*)."""
+        return self.interaction_put_in(name, when, thens, state)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def set_interaction_pair(self, interaction: str, when: str, thens: list[str], state: dict | None = None) -> Control:
+        """Have this control's interaction, by its name, carry out the When→Then pair of when and thens, each a markdown
+        link to the step's path, keeping state while it runs (none keeps no state), in place of the pair and state it
+        had; answer the control. A pair that is no When→Then pair, or a link that reaches no step, is refused before any
+        line is written (*NoStepPair*)."""
+        return self.interaction_pair_set(interaction, when, thens, state)
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -452,6 +512,28 @@ class Screen(ServesStories):
         """Add a region called name, filling area when one is given, after this screen's regions, in its record, and
         answer the screen (``part_put_in``)."""
         return self.part_put_in("Region", name, area=area)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_interaction(self, name: str, when: str, thens: list[str], state: dict | None = None) -> Screen:
+        """Add an interaction called name to this screen, carrying out one When→Then pair of a scenario: when, the
+        When that sets it off, and thens, the Then steps that answer it with their And and But, each a markdown link to
+        the step's path, ``[Story › Scenario › step](#epic/story/scenario/step-2)``; state is where the screen is while
+        the pair runs, such as {"page": "plans"}. Written in its record and every format of the map, and linked to
+        its steps on the knowledge graph; answer the screen. A pair that is no When→Then pair, or a link that reaches
+        no step, is refused before any line is written (*NoStepPair*)."""
+        return self.interaction_put_in(name, when, thens, state)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def set_interaction_pair(self, interaction: str, when: str, thens: list[str], state: dict | None = None) -> Screen:
+        """Have this screen's interaction, by its name, carry out the When→Then pair of when and thens, each a markdown
+        link to the step's path, keeping state while it runs (none keeps no state), in place of the pair and state it
+        had; answer the screen. A pair that is no When→Then pair, or a link that reaches no step, is refused before any
+        line is written (*NoStepPair*)."""
+        return self.interaction_pair_set(interaction, when, thens, state)
 
     @mcp
     @agent_tool

@@ -1,0 +1,166 @@
+"""A UX map's interaction given its When→Then pair through the tools of the control or the screen it is carried out on:
+written in the map's JSON document, linked to its steps on the knowledge graph as a fresh read links them, and refused
+before any line is written when the pair is no When→Then pair of the story map."""
+
+import inspect
+import json
+import tempfile
+from pathlib import Path
+
+from expects import be_none, equal, expect, raise_error
+from mamba import before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from cdd_guidance.practices.ux.model.nodes import Control, InteractionNotFound, Screen
+from cdd_guidance.practices.ux.model.story_link import NoStepPair, StepPlaceOutOfRange
+from harness.graph.graph import Graph
+
+_BROWSE = "sell-books/browse-books/browse-book-list"
+_SCENARIO = f"{_BROWSE}/pick-a-book"
+
+
+def _step(place: str, words: str) -> str:
+    return f"[Browse Book List › Pick a book › {words}](#{_SCENARIO}/{place})"
+
+
+_OPENS = _step("step-2", "the Customer opens the book list")
+_LISTED = _step("step-3", "every book is listed")
+_SORTED = _step("step-3/step-1", "the books are sorted by title")
+_PICKS = _step("step-4", "the Customer picks Dune")
+_SHOWN = _step("step-5", "Dune is shown")
+_PAST_END = _step("step-9", "a step past its end")
+
+_FILES = {
+    ".context/story-map.md": "# (E) Sell Books\n## (E) Browse Books\n### (S) Customer --> Browse Book List\n",
+    "story_tests/sell-books/browse-books/browse_books_story.test.md": (
+        "# Sub-epic: Browse Books\n\n## Story: Browse Book List\n\n#### Scenario: Pick a book\n\n"
+        "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed\n"
+        "  *And* the books are sorted by title\n*When* the Customer picks Dune\n*Then* Dune is shown\n"
+    ),
+}
+_MAP_FILE = "shop/ux.json"
+_MAP = {"name": "Shop", "screens": [{
+    "name": "Book List", "story_keys": [f"[Browse Book List](#{_BROWSE})"], "state": {"page": "home"},
+    "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button"}]}],
+}]}
+
+
+# The map as the JSON adapter writes it, every field of every record on a line of its own.
+_MAP_WRITTEN = JsonUxMap().parse(json.dumps(_MAP)).save()
+
+
+class _Shop:
+    """The shop's story map, scenarios and UX map in a folder of their own, read into one graph by Stories and UX."""
+
+    def __init__(self) -> None:
+        self._folder = tempfile.TemporaryDirectory()
+        self.root = Path(self._folder.name).resolve()
+        for relative, text in {**_FILES, _MAP_FILE: _MAP_WRITTEN}.items():
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / relative).write_text(text, encoding="utf-8")
+        self.text_before = self.text
+        self.graph = Graph()
+        self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in ("ux", "stories")}, force=True)
+        self.ux = self.graph.practices.named("ux").reading.in_graph
+
+    @property
+    def text(self) -> str:
+        return (self.root / _MAP_FILE).read_text(encoding="utf-8")
+
+    def node(self, node_type: str, name: str):
+        return next(node for node in self.ux.nodes(node_type) if node.name == name)
+
+    def written(self, *holders: str) -> list[dict]:
+        """The interactions the file writes on the record at the path of names, from its first screen down."""
+        record = json.loads(self.text)["screens"][0]
+        for name in holders:
+            record = next(each for each in record.get("regions", []) + record.get("controls", []) if each["name"] == name)
+        return [{key: each[key] for key in ("name", "pair", "state") if key in each} for each in record.get("interactions", [])]
+
+    def paired(self, name: str) -> list[tuple[str, str]]:
+        """Each step edge of the interaction called name, its kind and the step's place, and each step's pairedOn it."""
+        interaction = self.node("Interaction", name)
+        edges = [(kind, edge.child) for kind in ("whenStep", "thenSteps") for edge in self.graph.edges.from_parent(kind, interaction)]
+        back = [step for _, step in edges if [each.child for each in self.graph.edges.from_parent("pairedOn", step)] == [interaction]]
+        steps = [(kind, step.path.rsplit("/", 1)[-1]) for kind, step in edges]
+        return steps if len(back) == len(steps) else [("pairedOn back", str(len(back)))]
+
+
+def _new_interaction(holder, name: str, when: str, thens: list[str], state: dict | None = None) -> None:
+    """holder's new interaction, as its tool adds it, unlogged."""
+    inspect.unwrap(type(holder).new_interaction)(holder, name, when, thens, state)
+
+
+def _set_pair(holder, interaction: str, when: str, thens: list[str], state: dict | None = None) -> None:
+    inspect.unwrap(type(holder).set_interaction_pair)(holder, interaction, when, thens, state)
+
+
+with description("an interaction given its When→Then pair through a node tool"):
+    with context("added to a control"):
+        with before.all:
+            self.shop = _Shop()
+            _new_interaction(self.shop.node("Control", "Open"), "open the list", _OPENS, [_LISTED, _SORTED], {"page": "list"})
+
+        with it("should write the interaction with its pair and state in the control's record"):
+            expect(self.shop.written("Books", "Open")).to(equal([
+                {"name": "open the list", "pair": {"when": _OPENS, "thens": [_LISTED, _SORTED]}, "state": {"page": "list"}}]))
+
+        with it("should link the interaction to its When and its Thens, each step pairedOn it back"):
+            expect(self.shop.paired("open the list")).to(equal([("whenStep", "step-2"), ("thenSteps", "step-3"), ("thenSteps", "step-1")]))
+
+    with context("added to a screen no control of which sets it off"):
+        with before.all:
+            self.shop = _Shop()
+            _new_interaction(self.shop.node("Screen", "Book List"), "pick a book", _PICKS, [_SHOWN])
+
+        with it("should write the interaction in the screen's record, keeping no state"):
+            expect(self.shop.written()).to(equal([{"name": "pick a book", "pair": {"when": _PICKS, "thens": [_SHOWN]}}]))
+
+        with it("should link it to its pair"):
+            expect(self.shop.paired("pick a book")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+
+    with context("whose pair is no When→Then pair"):
+        with before.all:
+            self.shop = _Shop()
+            self.control = self.shop.node("Control", "Open")
+
+        with it("should refuse a Then that answers another When"):
+            expect(lambda: _new_interaction(self.control, "mixed", _OPENS, [_SHOWN])).to(raise_error(NoStepPair))
+
+        with it("should refuse a pair that leaves out a Then of its When"):
+            expect(lambda: _new_interaction(self.control, "half", _OPENS, [_LISTED])).to(raise_error(NoStepPair))
+
+        with it("should refuse a link past its scenario's last step"):
+            expect(lambda: _new_interaction(self.control, "lost", _OPENS, [_LISTED, _PAST_END])).to(raise_error(StepPlaceOutOfRange))
+
+        with it("should leave the file as it was"):
+            expect(self.shop.text).to(equal(self.shop.text_before))
+
+    with context("an interaction given another pair and state"):
+        with before.all:
+            self.shop = _Shop()
+            self.control = self.shop.node("Control", "Open")
+            _new_interaction(self.control, "open the list", _OPENS, [_LISTED, _SORTED], {"page": "list"})
+            _set_pair(self.control, "open the list", _PICKS, [_SHOWN], {"page": "book"})
+
+        with it("should write the new pair and state in place of the old"):
+            expect(self.shop.written("Books", "Open")).to(equal([
+                {"name": "open the list", "pair": {"when": _PICKS, "thens": [_SHOWN]}, "state": {"page": "book"}}]))
+
+        with it("should link the interaction to the new pair alone"):
+            expect(self.shop.paired("open the list")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+
+        with it("should give the graph's interaction the new state"):
+            expect(self.shop.node("Interaction", "open the list").state).to(equal({"page": "book"}))
+
+        with it("should refuse a pair that is no When→Then pair, keeping the one it has"):
+            expect(lambda: _set_pair(self.control, "open the list", _PICKS, [_LISTED])).to(raise_error(NoStepPair))
+            expect(self.shop.paired("open the list")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+
+        with it("should refuse an interaction the control does not carry out"):
+            expect(lambda: _set_pair(self.control, "nothing here", _PICKS, [_SHOWN])).to(raise_error(InteractionNotFound))
+
+        with it("should drop the state when none is given"):
+            _set_pair(self.control, "open the list", _PICKS, [_SHOWN])
+            expect(self.shop.node("Interaction", "open the list").state).to(be_none)

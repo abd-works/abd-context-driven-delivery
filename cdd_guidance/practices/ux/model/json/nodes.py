@@ -52,7 +52,8 @@ _STRING = re.compile(r'"(?:\\.|[^"\\])*"')
 # How deep the JSON document indents each level, as ``JsonUxMap.save`` writes it.
 _INDENT = 2
 # The list of its holder's record a new record of each kind is put in.
-_HELD_IN = {"Screen": "screens", "Region": "regions", "Control": "controls", "StoryDemoControl": "controls"}
+_HELD_IN = {"Screen": "screens", "Region": "regions", "Control": "controls", "StoryDemoControl": "controls",
+            "Interaction": "interactions"}
 
 
 class RecordSpan:
@@ -167,6 +168,7 @@ class JsonRecordNode:
             "take_out": lambda: self._held_taken_out(record, arguments["path"]),
             "put_before": lambda: self._held_put_before(record, arguments["path"], arguments["before"]),
             "put_in": lambda: self._part_put_in_record(record, read.records_read, dict(arguments)),
+            "set_interaction_pair": lambda: self._interaction_pair_written(record, arguments),
         }
         if operation not in edits or record is None:
             raise OwnLinesNotWritten(self, operation)
@@ -191,10 +193,21 @@ class JsonRecordNode:
         """Put a new record of the kind arguments name, as written_by, the map that read it, writes that kind, called by
         its name and with its other fields, last among the records of that kind read holds."""
         node_type, name = arguments.pop("type"), arguments.pop("name")
-        part = written_by.record_kind(node_type).named(name)
+        held = getattr(read, _HELD_IN[node_type])
+        # An interaction is written inside the record of the screen or control it is carried out on, not as one of its own.
+        part = Interaction(name, len(held)) if node_type == "Interaction" else written_by.record_kind(node_type).named(name)
         for field, value in arguments.items():
             setattr(part, field, value)
-        getattr(read, _HELD_IN[node_type]).append(part)
+        held.append(part)
+
+    def _interaction_pair_written(self, read: Any, arguments: dict[str, Any]) -> None:
+        """Write the pair and the state arguments name on the interaction of read, the screen or control's record,
+        found by the last part of its path."""
+        found = next((each for each in read.interactions if each.local_name == arguments["interaction"]), None)
+        if found is None:
+            raise OwnLinesNotWritten(self, "set_interaction_pair")
+        found.step_pair = arguments["step_pair"]
+        found.state = arguments["state"]
 
     def _held_put_before(self, read: Any, path: str, before: str) -> None:
         """Put the record at path just before the record at before, both held in one list of read, the record holding
@@ -214,6 +227,12 @@ class JsonRecordNode:
         every node takes it."""
         if operation == "edit_field":
             moved.fact_given(self._graph_node, arguments["field"], arguments["text"])
+            return
+        if operation == "set_interaction_pair":
+            interaction = self.interaction_named(arguments["interaction"])
+            moved.fact_given(interaction, "step_pair", arguments["step_pair"])
+            moved.fact_given(interaction, "state", arguments["state"])
+            interaction.practice.reading.pair_linked(interaction)
             return
         super().span_taken(moved, operation, arguments)
 

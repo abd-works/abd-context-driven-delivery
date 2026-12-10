@@ -206,6 +206,18 @@ class UxReading(PracticeReading):
         _StoryDemoControlLinks(self).link()
         _InteractionPairLinks(self).link()
 
+    def pair_checked(self, where: str, pair: StepPair) -> None:
+        """Refuse pair, which an edit is about to write at where (a file and the interaction), when it is no When→Then
+        pair of the story map the graph reads, as a read of the file would refuse it (*NoStepPair*): a link that reaches no
+        step, a When that is no When, a Then that answers another When, or a Then of its When left out. Nothing is
+        checked while the graph reads no Stories, as a read links no pair then."""
+        _InteractionPairLinks(self).steps_of(where, pair)
+
+    def pair_linked(self, interaction: Node) -> None:
+        """Link interaction to the When→Then pair it now writes, in place of the steps it linked before: its
+        ``whenStep`` and ``thenSteps`` edges and each step's ``pairedOn`` back, as a read of its file links them."""
+        _InteractionPairLinks(self).relinked(interaction)
+
 
     def _restore_slices(self, slices: list[tuple[str, str]]) -> None:
         """Restore each UX map kept as the knowledge graph's slice: every slice's nodes, then their edges, which point
@@ -690,6 +702,38 @@ class _InteractionPairLinks(_ServedStoryLinks):
             written = interaction.get_fact("step_pair") or {}
             if written:
                 self._link_pair(interaction, StepPair.from_record(written))
+
+    def relinked(self, interaction: Node) -> None:
+        """interaction's step edges, and each step's ``pairedOn`` it, dropped, then linked again to the pair it writes."""
+        ux_edges = self._reading.in_graph.edge_index
+        steps = [edge.child for kind in (WHEN_STEP, THEN_STEPS) for edge in ux_edges.from_parent(kind, interaction)]
+        ux_edges.drop(lambda edge: edge.kind in (WHEN_STEP, THEN_STEPS) and edge.parent is interaction)
+        # Each step keeps its pairedOn edge on its own practice's edges.
+        for practice in {id(step.practice): step.practice for step in steps}.values():
+            self._graph.practices.part_of(practice).edge_index.drop(lambda edge: edge.kind == PAIRED_ON and edge.child is interaction)
+        written = interaction.get_fact("step_pair") or {}
+        if written and self._story_tree is not None:
+            self._link_pair(interaction, StepPair.from_record(written))
+
+    def steps_of(self, where: str, pair: StepPair) -> list[Node]:
+        """The When then each Then pair links, each followed by its path; *NoStepPair*, naming where, when a link reaches
+        no step or the steps are no When→Then pair. None while the graph reads no Stories."""
+        if self._story_tree is None:
+            return []
+        steps = [self._followed_at(where, link) for link in pair.links]
+        unreached = [link.written for link, step in zip(pair.links, steps) if step is None]
+        if unreached:
+            raise NoStepPair(where, pair.as_record(), f"{', '.join(unreached)} reaches no step")
+        why = PairFit(self._story_tree).why_not(steps[0], steps[1:])
+        if why:
+            raise NoStepPair(where, pair.as_record(), why)
+        return steps
+
+    def _followed_at(self, where: str, link: StoryLink) -> Node | None:
+        try:
+            return link.found_in(self._story_tree)
+        except StepPlaceOutOfRange as past_end:
+            raise StepPlaceOutOfRange(past_end.written, past_end.steps, where) from None
 
     def _link_pair(self, interaction: Node, pair: StepPair) -> None:
         steps = [self._followed(interaction, link, link.written) for link in pair.links]
