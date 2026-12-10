@@ -60,7 +60,7 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
   useEffect(() => {
     if (open && leftOut > 0) void onOpenBranch(shown.node_id);
   }, [open, leftOut, shown.node_id]);
-  const opens = entry.children.length > 0 || entry.metrics.length > 0 || entry.rules.length > 0 || leftOut > 0;
+  const opens = entry.children.length > 0 || entry.metrics.length > 0 || entry.warnings.length > 0 || entry.rules.length > 0 || leftOut > 0;
   const violating = trees.isViolating(entry);
   return (
     <li data-node-id={shown.node_id} data-kind={shown.type} className={shown.node_id === selectedId ? 'is-selected' : undefined}>
@@ -85,6 +85,7 @@ function TreeNode({ node: entry, ...row }: TreeRowProps & { node: ExplorerEntryD
             ),
           )}
           {entry.metrics.length > 0 ? <MetricsNode metrics={entry.metrics} /> : null}
+          {entry.warnings.length > 0 ? <WarningsNode warnings={entry.warnings} /> : null}
           {entry.rules.length > 0 ? <RulesNode ownerId={shown.node_id} rules={entry.rules} {...row} /> : null}
         </ul>
       ) : null}
@@ -136,6 +137,38 @@ function MetricsNode({ metrics }: { metrics: NodeMetricData[] }) {
                 <span className={metric.is_past_limit ? 'tree-violating' : undefined}>
                   <KindMark label="Metric" />
                   <span className="node-name">{metric.said}</span>
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+// A node's warnings, one row a person opens to see each as the graph says it, such as a fidelity that still keeps the
+// node in a folder named as it was before a rename. A warning is no violation, so its row is drawn as a warning.
+function WarningsNode({ warnings }: { warnings: ExplorerEntryData['warnings'] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li data-kind="warnings">
+      <div className="tree-row">
+        <TreeTwist opens open={open} label="warnings" testId="tree-expand-warnings" onToggle={() => setOpen((value) => !value)} />
+        <button type="button" className="tree-warning" onClick={() => setOpen((value) => !value)}>
+          <KindMark label="Warnings" />
+          <span className="node-name">warnings</span>
+        </button>
+      </div>
+      {open ? (
+        <ul>
+          {warnings.map((warning) => (
+            <li key={`${warning.fidelity}:${warning.kept_in}`} data-kind="Warning">
+              <div className="tree-row">
+                <span className="tree-twist-spacer" />
+                <span className="tree-warning">
+                  <KindMark label="Warning" />
+                  <span className="node-name">{warning.message}</span>
                 </span>
               </div>
             </li>
