@@ -34,6 +34,29 @@ TYPESCRIPT = [
     "}",
 ]
 
+# A class whose constructor sets each property it declares from the parameter of that name, as a rendered
+# constructor sets it.
+PYTHON_FIELDS = [
+    "class ChangeLog:",
+    "    file: Path",
+    "    count: int",
+    "",
+    "    def __init__(self, file: Path, count: int) -> None:",
+    "        self.file = file",
+    "        self.count = count",
+]
+TYPESCRIPT_FIELDS = [
+    "export class ChangeLog {",
+    "  file: string;",
+    "  count: number;",
+    "",
+    "  constructor(file: string, count: number) {",
+    "    this.file = file;",
+    "    this.count = count;",
+    "  }",
+    "}",
+]
+
 
 def _edited(language: str, lines: list[str], operation: str, **arguments: str) -> tuple[list[str], list[str]]:
     """The declaration as its language's adapter renders it before operation's edit of its class and after it."""
@@ -91,6 +114,17 @@ with description("a class's declaration rendered again for one edit of its class
             with it("should refuse it"):
                 expect(lambda: _edited("python", PYTHON, "remove_member", member="change-log/undo", named_before={"member": "undo"})).to(raise_error(MemberNotOnClass))
 
+        with description("that renames a property its constructor sets"):
+            with it("should set the field of the new name from the parameter of the new name"):
+                expect(_changed(*_edited("python", PYTHON_FIELDS, "rename_member", member="change-log/count", name="size", named_before={"member": "count"}))).to(
+                    equal(["size: int", "def __init__(self, file: Path, size: int) -> None:", "self.size = size"])
+                )
+
+        with description("that takes off a property its constructor sets"):
+            with it("should take the parameter and the field it sets off the constructor"):
+                _before, after = _edited("python", PYTHON_FIELDS, "remove_member", member="change-log/count", named_before={"member": "count"})
+                expect([line for line in after if "count" in line]).to(equal([]))
+
     with description("in TypeScript"):
         with description("that renames the class"):
             with it("should write the new name on the declaration's line, its export and base kept"):
@@ -103,6 +137,17 @@ with description("a class's declaration rendered again for one edit of its class
         with description("that adds an operation"):
             with it("should declare the operation with a body still to write"):
                 expect(_changed(*_edited("typescript", TYPESCRIPT, "new_member", declaration="undo(change: NodeChange): bool"))).to(equal(["", "undo(change: NodeChange): boolean {", 'throw new Error("not implemented");', "}"]))
+
+        with description("that renames a property its constructor sets"):
+            with it("should set the field of the new name from the parameter of the new name"):
+                expect(_changed(*_edited("typescript", TYPESCRIPT_FIELDS, "rename_member", member="change-log/count", name="size", named_before={"member": "count"}))).to(
+                    equal(["size: number;", "constructor(file: string, size: number) {", "this.size = size;"])
+                )
+
+        with description("that takes off a property its constructor sets"):
+            with it("should take the parameter and the field it sets off the constructor"):
+                _before, after = _edited("typescript", TYPESCRIPT_FIELDS, "remove_member", member="change-log/count", named_before={"member": "count"})
+                expect([line for line in after if "count" in line]).to(equal([]))
 
 with description("the lines a class's declaration spans in its file"):
     with description("in TypeScript, with a doc comment above the class"):

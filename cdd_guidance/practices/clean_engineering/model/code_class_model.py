@@ -261,6 +261,34 @@ class CodeClass(OoadClass):
     def constructor(self) -> Optional[CodeOperation]:
         return next((operation for operation in self.operations if operation.is_constructor_of(self)), None)
 
+    def member_taken_off(self, name: str) -> None:
+        """Take the property or operation called name off this class, and a property's parameter and the statement
+        assigning it off its constructor, so the code no longer sets a field the class does not declare."""
+        if any(each.name == name for each in self.properties):
+            self._constructor_field_edited(name, None)
+        super().member_taken_off(name)
+
+    def member_renamed(self, name: str, renamed: str) -> None:
+        """Call the property or operation called name renamed, and a property's parameter and the field its constructor
+        assigns it to by that name too, so the code sets the field the class declares."""
+        if any(each.name == name for each in self.properties):
+            self._constructor_field_edited(name, renamed)
+        super().member_renamed(name, renamed)
+
+    def _constructor_field_edited(self, name: str, renamed: Optional[str]) -> None:
+        """Rename the constructor's parameter called name and the statement assigning it to the field of that name, or
+        take both off when renamed is none; nothing for a class whose constructor takes no such parameter."""
+        constructor = self.constructor()
+        if constructor is None or not any(parameter.name == name for parameter in constructor.parameters):
+            return
+        if renamed is None:
+            constructor.parameters = [parameter for parameter in constructor.parameters if parameter.name != name]
+        else:
+            for parameter in constructor.parameters:
+                if parameter.name == name:
+                    parameter.name = renamed
+        constructor.body = constructor.body.with_field_assigned(name, renamed)
+
     def stand_in_lines(self) -> Optional[List[str]]:
         """Lines a language writes instead of the class; none when it writes the class itself."""
         return None

@@ -282,17 +282,26 @@ class OoadClass(OoadNode):
     def _member_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
         """Take off read, this class as a format read it, or rename the member the edit named by its path: the one read
         writes under the name the member had before the edit (``NodeChange.named_before``), the read members of one
-        class each named once; refused when read writes none (*MemberNotOnClass*)."""
+        class each named once (``member_taken_off``, ``member_renamed``); refused when read writes none
+        (*MemberNotOnClass*)."""
         named = arguments["named_before"]["member"]
         if not any(each.name == named for each in [*read.properties, *read.operations]):
             raise MemberNotOnClass(self, arguments["member"])
         if operation == "remove_member":
-            read.properties = [each for each in read.properties if each.name != named]
-            read.operations = [each for each in read.operations if each.name != named]
-            return
-        for each in [*read.properties, *read.operations]:
-            if each.name == named:
-                each.name = arguments["name"]
+            read.member_taken_off(named)
+        else:
+            read.member_renamed(named, arguments["name"])
+
+    def member_taken_off(self, name: str) -> None:
+        """Take the property or operation called name off this class as a format reads it."""
+        self.properties = [each for each in self.properties if each.name != name]
+        self.operations = [each for each in self.operations if each.name != name]
+
+    def member_renamed(self, name: str, renamed: str) -> None:
+        """Call the property or operation called name renamed, on this class as a format reads it."""
+        for each in [*self.properties, *self.operations]:
+            if each.name == name:
+                each.name = renamed
 
     def span_taken(self, moved: Any, operation: str, arguments: dict) -> None:
         """Have the knowledge graph take operation's edit: a member added, taken off or renamed on a class read from the

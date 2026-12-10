@@ -252,6 +252,25 @@ class CodeBody:
             return cls(text, language)
         return cls("\n".join(line[len(sign):].removeprefix(" ") for line in lines[1:]), other)
 
+    def with_field_assigned(self, name: str, renamed: Optional[str]) -> "CodeBody":
+        """This body with the statement that assigns the parameter called name to the field of that name, as its
+        language writes one (``CodeLanguage.assignment``), assigning renamed instead, or taken out when renamed is none:
+        a constructor's body once the property it sets is renamed or taken off. Itself when it holds no such statement."""
+        if self.language is None:
+            return self
+        written = self.language.assignment(name)
+        kept = []
+        for moves, line in self._lines:
+            if line.strip() != written:
+                kept.append((moves, line))
+            elif renamed is not None:
+                kept.append((moves, line[: len(line) - len(line.lstrip())] + self.language.assignment(renamed)))
+        if kept == self._lines:
+            return self
+        body = CodeBody()
+        body._lines, body.text, body.language = kept, "\n".join(line for _moves, line in kept), self.language
+        return body
+
     def in_language_of(self, other: "CodeBody", language: CodeLanguage) -> "CodeBody":
         if self.language is language or other.language is not language:
             return self
