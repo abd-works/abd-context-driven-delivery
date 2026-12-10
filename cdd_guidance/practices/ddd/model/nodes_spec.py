@@ -14,6 +14,7 @@ for _cat in ("cdd_guidance/practices", "tools"):
 from expects import be, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
+from harness.agent_tools.agent_tools import ToolsetMembers
 from harness.graph.graph import Graph
 
 from cdd_guidance.practices.clean_engineering.model import OoadClass
@@ -168,3 +169,22 @@ with description("a module holding a value object"):
 
         with it("should keep the value object's operations"):
             expect([item.name for item in self.cloned.operations]).to(equal(["add"]))
+
+
+# DDD relates its contexts by mappings and its aggregates by integrations, in its own model, so neither publishes the
+# module card's dependencies edit it inherits; what a context or an aggregate keeps true is still edited (card
+# 7022039e02d6).
+with description("the tools of a DDD section"):
+    with context("that is an aggregate"):
+        with it("should offer no edit of a module card's dependencies"):
+            expect(ToolsetMembers.of(Aggregate).tool_names).not_to(contain("set_dependencies"))
+
+        with it("should edit what it keeps true"):
+            expect(ToolsetMembers.of(Aggregate).tool_names).to(contain("edit_description"))
+
+    with context("that is a bounded context"):
+        with it("should offer no edit of a module card's dependencies"):
+            expect(ToolsetMembers.of(BoundedContext).tool_names).not_to(contain("set_dependencies"))
+
+        with it("should edit what it keeps true"):
+            expect(ToolsetMembers.of(BoundedContext).tool_names).to(contain("edit_description"))

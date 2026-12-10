@@ -113,6 +113,19 @@ with description("a node's source that reaches other nodes"):
 # An increment of a thin slice, or a node a snapshot read with no file, has no source; a removal asks where it is
 # written to keep the files that write it (card 6bc5dadbf0fb).
 with description("a node read from no file"):
+    with before.all:
+        self.increment = Node(None, NodeIdentity(type="Increment", node_id="Maybe Later", name="Maybe Later"), None)
+
     with it("should be written at no place"):
-        increment = Node(None, NodeIdentity(type="Increment", node_id="Maybe Later", name="Maybe Later"), None)
-        expect(increment.places).to(equal({}))
+        expect(self.increment.places).to(equal({}))
+
+    with it("should name no file it was read from"):
+        expect(self.increment.source_file).to(equal(""))
+
+    with it("should be written in no language"):
+        expect(self.increment.file_language).to(equal(None))
+
+    with context("that is a module"):
+        with it("should be written in the graph alone"):
+            module = Node(None, NodeIdentity(type="Module", node_id="ordering", name="ordering"), None)
+            expect(module.file_language).to(equal("graph"))

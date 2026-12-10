@@ -350,7 +350,7 @@ class Node:
     _type_data = attribute_data("type", str)
     _source_data = attribute_data("source", Optional[Source])
 
-    def __init__(self, practice: PracticeGuidance, identity: NodeIdentity, source: Source) -> None:
+    def __init__(self, practice: PracticeGuidance, identity: NodeIdentity, source: Source | None) -> None:
         self.practice = practice
         self.type = identity["type"]
         self.node_id = identity["node_id"]
@@ -358,7 +358,8 @@ class Node:
         # under (``path``); none once a change to the node or a node above it forgot it (``forget_paths``).
         self._kept_path: tuple[int, PracticeSchema, str] | None = None
         self.name = identity["name"]
-        self.source = source
+        # Where it was read from; none for a node read from no source, such as a thin slice's increment.
+        self.source: Source | None = source
         self.stage = ""
         self.data: NodeFacts = {}
         # The node's place in its practice's explorer tree, placed when it is first read (``children``, ``parent``).
@@ -631,12 +632,17 @@ class Node:
             self.rules.restore(violation)
 
     @property
+    def source_file(self) -> str:
+        """The file the node was read from, from its practice's root; empty for a node read from no source."""
+        return (self.source.file if self.source is not None else "") or ""
+
+    @property
     def file_language(self) -> str | None:
         """The format the node's file is written in (``python``, ``typescript``, ``drawio``, ...), as the format of its
         practice, else of another practice the graph holds, that reads the file's extension says; ``graph`` for a node
         read from no file of its own such as a module, or from a file no format reads; none for any other node without
         a file."""
-        file = (self.source.file if self.source is not None else "") or ""
+        file = self.source_file
         if file in {"", "."}:
             return "graph" if self.type in {"Module", "Package"} else None
         return self.practice.formats.reading_with(Path(file), self.graph.practices.held.values()) or "graph"
@@ -671,7 +677,7 @@ class Node:
         gives the nearest file first, moved when the same file gives it again, as a refresh of that file does. Its own
         file is no other format's place: a refresh that reads a document again finds the nodes the document alone wrote
         under the class it describes, and they stay as a fresh read leaves them."""
-        if location.file == self.source.file:
+        if location.file == self.source_file:
             return
         written = Path(location.file)
         format_name = str(self.practice.formats.reading_with(written, self.graph.practices.held.values()) or "graph")
@@ -1251,7 +1257,7 @@ class PracticeNodes:
         is written in; none when no node is there, or when two in one file are, since
         two siblings of one local name are a fault ``duplicate_paths`` reports, never a choice to guess."""
         held = self.nodes_at_path(path)
-        files = [node.source.file if node.source is not None else "" for node in held]
+        files = [node.source_file for node in held]
         return held[0] if held and len(files) == len(set(files)) else None
 
     def nodes_at_path(self, path: str) -> list[Node]:
@@ -1267,7 +1273,7 @@ class PracticeNodes:
         for path, held in self._by_path().items():
             by_file: dict[str, list[Node]] = {}
             for node in held:
-                by_file.setdefault(node.source.file if node.source is not None else "", []).append(node)
+                by_file.setdefault(node.source_file, []).append(node)
             twins = [node for nodes in by_file.values() if len(nodes) > 1 for node in nodes]
             if twins:
                 found[path] = twins

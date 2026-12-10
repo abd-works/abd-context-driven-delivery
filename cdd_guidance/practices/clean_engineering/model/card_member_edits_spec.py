@@ -8,6 +8,7 @@ from mamba import before, description, it
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
+from harness.graph.location import Location
 from harness.graph.fidelities_disagree import FIDELITIES_DISAGREE_FACT, FidelitiesDisagree
 
 _MODEL = "shop/.context/shop-model.md"
@@ -56,3 +57,28 @@ with description("a member of a class code declares, edited on the class's card 
 
         with it("should clear the warning, once the two declare it alike"):
             expect(self.node.data.get(FIDELITIES_DISAGREE_FACT)).to(equal(None))
+
+
+def _member(node: object, name: str) -> object:
+    """The member of the class at node called name."""
+    return next(edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.child.name == name)
+
+
+with description("a member added on the card of a class code declares, then rendered in its code"):
+    with before.all:
+        self.card, self.node = _ledger_by_its_card()
+        # The card as the edit wrote it, and the code as its format renders the member the card declares, close.
+        texts = self.card.persisted_on.file_texts
+        texts.write(self.card._source_root / _MODEL, _FILES[_MODEL].splitlines(keepends=True))
+        code = self.card._source_root / _CODE
+        rendered = _FILES[_CODE] + "\n    def close(self) -> None:\n        raise NotImplementedError\n"
+        texts.write(code, rendered.splitlines(keepends=True))
+        # The class's lines end on the member's, as the render's lines written over the class's leave them.
+        self.node.source.end_line = len(rendered.splitlines())
+        self.card.rendered_at(Location(_CODE, 1), "new_member", {"declaration": "close(): None"})
+
+    with it("should read the member from the code"):
+        expect(_member(self.node, "close").source.file).to(equal(_CODE))
+
+    with it("should place the member on its card line too"):
+        expect(sorted(place.file for place in _member(self.node, "close").places.values())).to(equal([_MODEL, _CODE]))

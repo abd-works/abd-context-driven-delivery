@@ -213,6 +213,12 @@ class SectionNode(DomainNode):
         card of a Clean Engineering module."""
         return self._renders_in(format, edit) if edit == "edit_description" else PersistentNode.writes_edit_in(self, format, edit)
 
+    def set_dependencies(self, dependencies: list[str]) -> SectionNode:
+        """Refused, and no tool: DDD relates its contexts by their mappings and an aggregate by its integrations, in its
+        own model, never by the dependencies a Clean Engineering module's card names, which a section does not write
+        (*OwnLinesNotWritten*)."""
+        raise OwnLinesNotWritten(self, "set_dependencies")
+
     def span_lines(self, texts: Any, place: Any) -> NodeLines:
         """Its section in its file, at place, else where it is read from: the lines its source spans, every node
         under it included."""

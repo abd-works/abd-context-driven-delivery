@@ -361,12 +361,27 @@ class OoadClass(OoadNode):
     def rendered_at(self, place: Location, operation: str, arguments: dict) -> None:
         """Have the graph take a member edit rendered at place once the graph took it: from the code that declares this
         class, the members read again from it after a member taken off or renamed on the class's card
-        (``_members_read_again``); from the class's card, the line of a member its code took (``_member_carded``)."""
+        (``_members_read_again``), and a member added on the card taken from the code with its line on the card
+        (``_card_member_coded``); from the class's card, the line of a member its code took (``_member_carded``)."""
         node = self._graph_node
         if place.file == node.source.file and operation in ("remove_member", "rename_member"):
             self._members_read_again(MovedInGraph(node.practice.reading.in_graph, node.source.file), arguments)
+        elif place.file == node.source.file and operation == "new_member" and self.change_file != node.source.file:
+            self._card_member_coded(self.member_of(arguments["declaration"]).name, arguments)
         elif place.file != node.source.file and operation == "new_member":
             self._member_carded(place.file, self.member_of(arguments["declaration"]).name)
+
+    def _card_member_coded(self, name: str, arguments: dict) -> None:
+        """Have the graph take the member called name, added on this class's card and just rendered in the code that
+        declares the class, as a read of both files holds it: read from the code (``_members_read_again``), with its
+        line on the card (``_member_carded``), in place of the member the graph took from the card as it was added."""
+        node = self._graph_node
+        in_graph = node.practice.reading.in_graph
+        carded = [edge.child for edge in in_graph.edge_index.leaving(node) if edge.child.type in _MEMBER_KINDS and edge.child.name == name and edge.child.source.file == self.change_file]
+        for member in carded:
+            MovedInGraph(in_graph, self.change_file).removed(member.path)
+        self._members_read_again(MovedInGraph(in_graph, node.source.file), arguments)
+        self._member_carded(self.change_file, name)
 
     def _member_carded(self, card_file: str, name: str) -> None:
         """Give the member called name, which this class's code declares and the graph read from it, its line on the
