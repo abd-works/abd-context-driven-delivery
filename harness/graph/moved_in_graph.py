@@ -263,15 +263,24 @@ class MovedInGraph:
         self._read_sections_of(self._file)
 
     def _holders_end_on(self, node: Node, parent: Node) -> None:
-        """End parent, and each node above it read from this file, no earlier than node, the node it now holds: a read
-        of the file ends a node holding others on its last one's lines at the earliest, and lines put in just after a
-        node's last move no end."""
-        end = node.source.end_line
+        """End parent, and each node above it read from this file, no earlier than node, the node it now holds, and as
+        far past it as it ended past what it held before: a read of the file ends a node holding others on its last
+        one's lines at the earliest, and on the lines after them it ended on, such as the blank line that closes a
+        bounded context before the next one's heading; lines put in just after a node's last move no end."""
+        held_before, end = self._last_held_end(parent, node), node.source.end_line
         holder: Node | None = parent
         while holder is not None and holder.source is not None and holder.source.file == self._file:
-            if holder.source.end_line and holder.source.end_line < end:
-                holder.source.end_line = end
+            ended = holder.source.end_line
+            if ended and ended < end:
+                holder.source.end_line = end + max(0, ended - held_before) if held_before else end
+            held_before, end = ended, max(holder.source.end_line or 0, end)
             holder = self._nodes.edge_index.direct_parent(holder)
+
+    def _last_held_end(self, parent: Node, node: Node) -> int:
+        """The last line any child of parent other than node, read from this file, ends on; none when it holds no
+        other."""
+        children = self._nodes.edge_index.direct_children(parent)
+        return max((child.source.end_line or 0 for child in children if child is not node and child.source is not None and child.source.file == self._file), default=0)
 
     def _place_among_siblings(self, node: Node, parent: Node) -> None:
         """Put node among parent's children it hangs with, by the edge that hangs it there, just before the first one

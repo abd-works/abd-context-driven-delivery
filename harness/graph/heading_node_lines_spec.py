@@ -45,6 +45,12 @@ def _lines_named(graph: Graph) -> list:
     return sorted((node.type, node.name, node.source.start_line, node.source.end_line) for node in nodes if node.source is not None and node.source.file == _MODEL_FILE)
 
 
+def _headings_named(graph: Graph) -> list:
+    """The file and each class of it the graph holds, with the lines its source names: what a render written over a
+    heading's lines places, the graph taking what it changed in the members apart."""
+    return [named for named in _lines_named(graph) if named[0] in ("File", "OoadClass")]
+
+
 with description("the lines a node headed in a markdown file is written on"):
     with before.each:
         self.root = Path(tempfile.mkdtemp())
@@ -110,6 +116,23 @@ with description("the lines a node headed in a markdown file is written on"):
         with it("should name the class at its lines through the line its render put after them"):
             source = self.nodes["ChangeLog"].source
             expect((source.start_line, source.end_line)).to(equal((3, 2 + len(self.before) + 1)))
+
+    with context("of a class whose heading's lines are rendered again with a line changed"):
+        with before.each:
+            lines = HeadingNodeLines(self.nodes["ChangeLog"], self.graph.file_texts)
+            lines.rendered_over(lines.text, [line.replace("append", "add") for line in lines.text])
+
+        with it("should name the file and each class at the lines a read of the file names them at"):
+            expect(_headings_named(self.graph)).to(equal(_headings_named(_read(self.root))))
+
+    with context("of a class whose heading's lines are rendered again with a member after its last, before the blank line ending them"):
+        with before.each:
+            lines = HeadingNodeLines(self.nodes["ChangeLog"], self.graph.file_texts)
+            held = lines.text
+            lines.rendered_over(held, [*held[:-1], "+ undo(change: NodeChange): bool", held[-1]])
+
+        with it("should name the file and each class at the lines a read of the file names them at"):
+            expect(_headings_named(self.graph)).to(equal(_headings_named(_read(self.root))))
 
     with context("of a class with a new card put after it"):
         with before.each:
