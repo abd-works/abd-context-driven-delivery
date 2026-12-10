@@ -103,3 +103,16 @@ with description("a node of a UX map edited in its JSON document, drawn in the d
 
         with it("should draw the control in its region"):
             expect(self.map.controls()).to(contain(("Checkout Now", "button")))
+
+    with context("a screen a transition joins renamed"):
+        with before.all:
+            self.map = _DrawnMap()
+            screen = self.map.node("Screen", "Cart")
+            inspect.unwrap(Screen.rename)(screen, "Basket")
+            self.written = self.map.drawn(screen, _change(screen, "rename", {"name": "Basket"}, "Cart"))
+
+        with it("should be drawn"):
+            expect(self.written).to(be_true)
+
+        with it("should draw the transition's arrow once, to the screen under its new name"):
+            expect([(transition.from_name, transition.to_name) for transition in self.map.read_back.transitions]).to(equal([("Catalog", "Basket")]))

@@ -65,6 +65,22 @@ with description("a node of a UX map edited in its JSON document, drawn on the b
         with it("should name the region's section anew, with no section left under its old name"):
             expect(self.map.texts("region")).to(equal(["Products Shown"]))
 
+    with context("a screen a transition joins renamed"):
+        with before.all:
+            self.map = _DrawnMap()
+            screen = self.map.node("Screen", "Cart")
+            inspect.unwrap(Screen.rename)(screen, "Basket")
+            self.written = self.map.drawn(screen, "rename", {"name": "Basket"}, "Cart")
+
+        with it("should be drawn"):
+            expect(self.written).to(be_true)
+
+        with it("should name the screen's section anew"):
+            expect(self.map.texts("screen")).to(equal(["Catalog", "Basket", "Cart - Saved"]))
+
+        with it("should draw the transition's arrow once, under the id its screens' new names give it"):
+            expect(len([element for element in self.map.board.elements if element.id.role == "transition"])).to(equal(1))
+
     with context("a region's area edited, which its element's id carries"):
         with before.all:
             self.map = _DrawnMap()
