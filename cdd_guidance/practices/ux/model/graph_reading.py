@@ -2,7 +2,8 @@
 that carries it, its UX context) is read by its format into a map, whose screens, regions, controls, interactions,
 transitions, content types, nav components, and context are added to the graph that holds UX as they are; then each
 screen and each control is linked to the stories, scenarios, and steps it serves, and each screen to the domain classes
-its domain terms name."""
+its domain terms name, and each interaction to the When step and the Then steps that answer it, the scenario's pair
+it carries out."""
 
 from __future__ import annotations
 
@@ -33,7 +34,9 @@ from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermL
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
-from cdd_guidance.practices.ux.model.story_link import StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget
+from cdd_guidance.practices.ux.model.story_link import (
+    PAIRED_ON, THEN_STEPS, WHEN_STEP, HalfStepPair, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget,
+)
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
 
@@ -47,6 +50,9 @@ UNREAD_FILES_FACT = "unread_files"
 # The fact the practice's root keeps of each link to a story, scenario or step whose path no node is at, by the file and
 # line of the screen or control that writes it.
 UNREACHED_LINKS_FACT = "unreached_story_links"
+# The fact the practice's root keeps of each interaction's When→Then pair whose steps are on the graph but are no pair,
+# by the file and line of the interaction, with why.
+UNPAIRED_STEPS_FACT = "unpaired_interaction_steps"
 # The story links a screen or control writes that name no path, such as one a map wrote before links named a path,
 # kept on that node so the read reports them and goes on.
 LINKS_WITHOUT_PATH_FACT = "story_links_without_path"
@@ -71,6 +77,8 @@ class UxNodeTypes(PracticeNodeTypes):
 
     schema_node_types = {"map": "UxMap"}
     child_lists = frozenset({"screens", "ands"})
+    # An interaction's pair is followed by the reading from the links its file writes (*_InteractionPairLinks*).
+    read_kinds = frozenset({WHEN_STEP, THEN_STEPS})
     edge_order = {"screens": 1, "ands": 9}
 
 
@@ -197,9 +205,11 @@ class UxReading(PracticeReading):
         if unread:
             self.in_graph.root.set_fact(UNREAD_FILES_FACT, unread)
         self.in_graph.root.set_fact(UNREACHED_LINKS_FACT, [])
+        self.in_graph.root.set_fact(UNPAIRED_STEPS_FACT, [])
         _ServedStoryLinks(self).link()
         _DomainTermLinks(self).link()
         _StoryDemoControlLinks(self).link()
+        _InteractionPairLinks(self).link()
 
 
     def _restore_slices(self, slices: list[tuple[str, str]]) -> None:
@@ -303,9 +313,9 @@ class _UxMapFiles:
     @property
     def not_a_map_failures(self) -> tuple[type[Exception], ...]:
         """What reading a UX file that is not a map after all fails with: what each format says its own reading fails
-        with for text that is not its format, a link to a screen the map lacks, and a link to a story, scenario or step
-        that names neither its heading nor its identity."""
-        return (*(failure for format in self._formats for failure in format.not_a_map_failures), ScreenNotOnMap, StoryLinkWithoutTarget, StepPlaceOutOfRange)
+        with for text that is not its format, a link to a screen the map lacks, a link to a story, scenario or step
+        that names neither its heading nor its identity, and an interaction's pair that names a When or Thens alone."""
+        return (*(failure for format in self._formats for failure in format.not_a_map_failures), ScreenNotOnMap, StoryLinkWithoutTarget, StepPlaceOutOfRange, HalfStepPair)
 
     def slices(self) -> list[tuple[str, str]]:
         """Each UX map file under the root kept as the knowledge graph's slice, named from the root, with its text."""
@@ -669,3 +679,74 @@ class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
             for member in owner.practice.reading.in_graph.nodes("Property")
             if member.name == link.term and self._graph.edges.direct_parent(member) is owner
         ]
+
+
+class _InteractionPairLinks(_ServedStoryLinks):
+    """The edges from each UX interaction to the scenario's When→Then pair it carries out: to the When that sets it off
+    (``whenStep``) and to each Then that answers that When, an And or But continuing a Then among them (``thenSteps``),
+    each step recording ``pairedOn`` the interaction back. The pair is read from the links the interaction's file writes
+    (``StepPair``), each followed to the step at its path, never found by its words. A link whose path no step is at is
+    named as a screen's is (``UNREACHED_LINKS_FACT``). A pair whose steps are there but are no pair, such as a Then
+    linked as the When or a Then that answers another When, gets no edge at all, so a When or a Then is never linked to
+    an interaction alone; it is kept on the practice's root (``UNPAIRED_STEPS_FACT``) with the interaction's file and
+    line and why. They are read from the fact every interaction saves with the graph, as what a screen serves is."""
+
+    def link(self) -> None:
+        if self._story_tree is None:
+            return
+        for interaction in self._reading.in_graph.nodes("Interaction"):
+            written = interaction.get_fact("step_pair") or {}
+            if written:
+                self._link_pair(interaction, StepPair.from_record(written))
+
+    def _link_pair(self, interaction: Node, pair: StepPair) -> None:
+        steps = [self._followed(interaction, link, link.written) for link in pair.links]
+        if any(step is None for step in steps):
+            return
+        when, thens = steps[0], steps[1:]
+        why = self._why_no_pair(when, thens)
+        if why:
+            self._unpaired(interaction, pair, why)
+            return
+        for kind, step in ((WHEN_STEP, when), *((THEN_STEPS, then) for then in thens)):
+            self._graph.edges.relate(kind, interaction, step)
+            self._graph.edges.relate(PAIRED_ON, step, interaction)
+
+    def _why_no_pair(self, when: Node, thens: list[Node]) -> str:
+        """Why when and thens are no When→Then pair; empty when they are one."""
+        if self._story_tree.step_phase(when) != "when":
+            return f"{StoryTree.key_of(when)} is no When"
+        answers = self._answers_to(when)
+        stray = [StoryTree.key_of(then) for then in thens if not any(then is answer for answer in answers)]
+        verb = "is no Then that answers" if len(stray) == 1 else "are no Thens that answer"
+        return f"{', '.join(stray)} {verb} {StoryTree.key_of(when)}" if stray else ""
+
+    def _answers_to(self, when: Node) -> list[Node]:
+        """The Then steps that answer when: those its scenario writes after it, an And or But continuing a Then among
+        them, up to the scenario's next When."""
+        tree = self._story_tree
+        scenario = tree.scenario_of(when)
+        if scenario is None:
+            return []
+        written = tree.written_steps(scenario)
+        own = tree.steps(scenario)
+        start = next(index for index, step in enumerate(written) if step is when) + 1
+        answers: list[Node] = []
+        for step in written[start:]:
+            phase = tree.step_phase(step)
+            if phase == "when" and any(step is held for held in own):
+                break
+            if phase == "then":
+                answers.append(step)
+        return answers
+
+    def _unpaired(self, interaction: Node, pair: StepPair, why: str) -> None:
+        """Keep pair, which interaction writes and which is no When→Then pair, on the practice's root with interaction's
+        file and line and why."""
+        root = self._reading.in_graph.root
+        source = interaction.source
+        entry = {"file": source.file if source is not None else "", "line": source.start_line if source is not None else 0,
+                 "pair": pair.as_record(), "why": why}
+        held = list(root.get_fact(UNPAIRED_STEPS_FACT) or [])
+        if entry not in held:
+            root.set_fact(UNPAIRED_STEPS_FACT, [*held, entry])

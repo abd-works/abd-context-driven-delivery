@@ -148,7 +148,13 @@ interaction:
   trigger?: string
   effect?: string
   destination?: screen
+  step_pair?: string
+  whenStep?: when
+  thenSteps?: [then]
   where:
+    - step_pair is the scenario's When→Then pair the interaction carries out, as every format writes it, {when, thens}, each a markdown link to the step's path
+    - whenStep is the When that sets the interaction off, its trigger; thenSteps are the Thens that answer that When, an And or But continuing a Then among them, its effect; each records pairedOn this interaction
+    - a When alone or a Then alone is never linked to an interaction
   rules:
     - key-interactions-wired
     - controls-match-interaction-decisions

@@ -19,7 +19,7 @@ from harness.graph.graph import Graph  # noqa: E402
 import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
-from cdd_guidance.practices.ux.model.graph_reading import LINKS_WITHOUT_PATH_FACT, UNREACHED_LINKS_FACT  # noqa: E402
+from cdd_guidance.practices.ux.model.graph_reading import LINKS_WITHOUT_PATH_FACT, UNPAIRED_STEPS_FACT, UNREACHED_LINKS_FACT  # noqa: E402
 
 _STORY_MAP = (
     "# (E) Sell Books\n## (E) Browse Books\n"
@@ -37,6 +37,10 @@ _BROWSE = "sell-books/browse-books/browse-book-list"
 _STORY_LINK = f"[Browse Book List](#{_BROWSE})"
 _SCENARIO_LINK = f"[Browse Book List › List every book](#{_BROWSE}/list-every-book)"
 _STEP_LINK = f"[Browse Book List › List every book › every book is listed](#{_BROWSE}/list-every-book/step-3)"
+# The scenario's When and the Then that answers it, which the interaction "open" carries out together.
+_GIVEN_LINK = f"[Browse Book List › List every book › a Customer](#{_BROWSE}/list-every-book/step-1)"
+_WHEN_LINK = f"[Browse Book List › List every book › the Customer opens the book list](#{_BROWSE}/list-every-book/step-2)"
+_OPEN_PAIR = {"when": _WHEN_LINK, "thens": [_STEP_LINK]}
 # The same scenario's name with a path under a story the map does not hold, and with the path of another scenario.
 _LINK_TO_NO_FILE = "[Browse Book List › List every book](#sell-books/browse-books/none/list-every-book)"
 _LINK_TO_NO_HEADING = f"[Browse Book List › List every book](#{_BROWSE}/list-no-book)"
@@ -75,7 +79,7 @@ _UX_MAP = {
                             "story_keys": [_STORY_LINK],
                             "scenario_keys": [_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING],
                             "step_keys": [_STEP_LINK],
-                            "interactions": [{"name": "open", "trigger": "click", "effect": "shows the book", "destination": {"path": "book-details"}}],
+                            "interactions": [{"name": "open", "trigger": "click", "effect": "shows the book", "destination": {"path": "book-details"}, "pair": _OPEN_PAIR}],
                         },
                         {
                             "name": "Titles",
@@ -167,6 +171,15 @@ _STATES_MAP = {
         ],
         "regions": [],
     }],
+}
+# A map whose interactions write pairs that are no When→Then pair: a Then as the When, and a Given as a Then.
+_UNPAIRED_FILE = "unpaired/ux.json"
+_UNPAIRED_MAP = {
+    "name": "Unpaired",
+    "screens": [{"name": "Shelf", "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button", "interactions": [
+        {"name": "then as when", "pair": {"when": _STEP_LINK, "thens": [_STEP_LINK]}},
+        {"name": "given as then", "pair": {"when": _WHEN_LINK, "thens": [_GIVEN_LINK]}},
+    ]}]}]}],
 }
 # Files named or marked as a UX map that are no map after all: a drawing that is not XML, a page whose map is not JSON,
 # a JSON map that is not JSON, and one whose navigation goes to a screen it lacks.
@@ -294,7 +307,7 @@ with description("a UX map read into the graph") as self:
 
     with context("from a project whose story map and domain model the graph reads too"):
         with before.all:
-            self.shop = Bookshop(("ux", "stories", "ddd", "clean_engineering"))
+            self.shop = Bookshop(("ux", "stories", "ddd", "clean_engineering"), {_UNPAIRED_FILE: json.dumps(_UNPAIRED_MAP, indent=2) + "\n"})
 
         with it("should join a screen to each story it shows"):
             expect(self.shop.linked("shows", self.shop.node("Screen", "Book List"))).to(equal([("Story", "Browse Book List")]))
@@ -370,6 +383,34 @@ with description("a UX map read into the graph") as self:
             expect(sorted(node.get_fact("text") for node in shown if node.type in ("Given", "When", "Then"))).to(
                 equal(["a Customer", "every book is listed", "the Customer opens the book list"]))
 
+        with it("should join an interaction to the When its pair names, the trigger it carries out"):
+            edges = self.shop.graph.edges.from_parent("whenStep", self.shop.node("Interaction", "open"))
+            expect([(edge.child.type, edge.child.get_fact("text")) for edge in edges]).to(equal([("When", "the Customer opens the book list")]))
+
+        with it("should join an interaction to each Then that answers its When, the effect it shows"):
+            edges = self.shop.graph.edges.from_parent("thenSteps", self.shop.node("Interaction", "open"))
+            expect([(edge.child.type, edge.child.get_fact("text")) for edge in edges]).to(equal([("Then", "every book is listed")]))
+
+        with it("should join the When and each Then of the pair back to the interaction"):
+            stories = self.shop.graph.practices.named("stories").reading.in_graph
+            when, then = next(iter(stories.nodes("When"))), next(iter(stories.nodes("Then")))
+            expect((self.shop.linked("pairedOn", when), self.shop.linked("pairedOn", then))).to(
+                equal(([("Interaction", "open")], [("Interaction", "open")])))
+
+        with it("should join no step to an interaction whose pair is no When with the Thens that answer it"):
+            linked = [self.shop.linked(kind, self.shop.node("Interaction", name, _UNPAIRED_FILE))
+                      for name in ("then as when", "given as then") for kind in ("whenStep", "thenSteps")]
+            expect(linked).to(equal([[], [], [], []]))
+
+        with it("should name each pair that is no When→Then pair, with the file and line of its interaction and why"):
+            unpaired = self.shop.ux.root.get_fact(UNPAIRED_STEPS_FACT)
+            wrong_when, wrong_then = (self.shop.node("Interaction", name, _UNPAIRED_FILE) for name in ("then as when", "given as then"))
+            expect([(entry["line"], entry["why"]) for entry in unpaired]).to(equal([
+                (wrong_when.source.start_line, "Browse Book List › List every book › every book is listed is no When"),
+                (wrong_then.source.start_line,
+                 "Browse Book List › List every book › a Customer is no Then that answers Browse Book List › List every book › the Customer opens the book list"),
+            ]))
+
         with it("should join a Story Demo control to the property its bound property links, and never to one its bound field's path names"):
             bound = self.shop.graph.edges.from_parent("boundField", self.shop.node("StoryDemoControl", "Titles"))
             expect([edge.child.node_id for edge in bound]).to(equal(["ddd:Property:.context/domain-model.md:title:Book"]))
@@ -444,6 +485,7 @@ with description("a UX map read into the graph") as self:
 
             nested = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(_UX_MAP, indent=2) + "\n"})
             sliced = UxGraphSlice(nested.graph).of_file(_SLICED_FILE)
+            self.sliced = sliced
             shop = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(sliced, indent=2) + "\n"})
             self.followed = json.loads(JsonUxMap.create().render(UxGraphSlice(shop.graph).ux_map_of(_SLICED_FILE)))
             # A link names a screen by its path, the kebab case of its name.
@@ -464,6 +506,15 @@ with description("a UX map read into the graph") as self:
         with it("should hold each screen's regions, controls and interactions"):
             control = self.followed["screens"][0]["regions"][0]["controls"][0]
             expect((control["name"], self.named[control["interactions"][0]["destination"]["path"]])).to(equal(("Open book", "Book Details")))
+
+        with it("should hold each interaction's When→Then pair, followed back from its edges to the steps"):
+            interaction = self.followed["screens"][0]["regions"][0]["controls"][0]["interactions"][0]
+            expect(interaction["pair"]).to(equal(_OPEN_PAIR))
+
+        with it("should keep each interaction's pair as edges to the steps' node ids, never by the steps' words"):
+            facts = [node["facts"] for node in self.sliced["practices"]["ux"]["nodes"] if node["type"] == "Interaction"][0]
+            kinds = sorted(edge["kind"] for edge in self.sliced["practices"]["ux"]["edges"] if edge["kind"] in ("whenStep", "thenSteps"))
+            expect(("step_pair" in facts, kinds)).to(equal((False, ["thenSteps", "whenStep"])))
 
     with context("from a project whose map, kept as the graph's slice, holds a story link that names no path"):
         with before.all:

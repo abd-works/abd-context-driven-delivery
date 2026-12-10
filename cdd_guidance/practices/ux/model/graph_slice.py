@@ -3,13 +3,14 @@ the UX practice alone, with the map's nodes and the edges that leave them.
 
 A screen, region, control and interaction is a node with its facts; the edges that hold them (``screens``, ``regions``,
 ``controls``, ``interactions``) and the ones that point out of the map are edges, as the graph keeps them. ``shows``,
-``showsScenarios`` and ``showsSteps`` point at the Stories nodes by node id, never by their text, and the state a screen
+``showsScenarios`` and ``showsSteps``, and an interaction's ``whenStep`` and ``thenSteps``, its When→Then pair, point at
+the Stories nodes by node id, never by their text, and the state a screen
 shows for the step group that ends on a step sits on that ``showsSteps`` edge (``ShownPlaces.STATE_FACT``). A node keeps no
 place: the file it is read from is its place, and each node sits on the line of the file that names its id.
 
 Reading a slice restores those nodes and edges onto the graph, after the practices its edges point into, and records
-each edge back the way the UX reading links it (``shownOn``, ``runBy``, ``domainTerms``), so the graph holds what it
-holds when the map is read from any other format. Each ``showsSteps`` edge is written with where its step is (its
+each edge back the way the UX reading links it (``shownOn``, ``runBy``, ``domainTerms``, ``pairedOn``), so the graph
+holds what it holds when the map is read from any other format. Each edge to a step is written with where its step is (its
 path, its scenario's and its place there), so an edge whose step was reworded since is matched again and re-linked
 on the next read; an edge nothing matches is kept under its old id, stale, and one to a step of a deleted story is
 dropped, each named for whoever writes or renders the map (*SliceLinks*)."""
@@ -19,9 +20,10 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from cdd_guidance.practices.stories.model.story_tree import StepId
+from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
-from cdd_guidance.practices.ux.model.slice_links import SliceLinkRead, SliceLinks, step_address
+from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, SliceLinkRead, SliceLinks, step_address
+from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, THEN_STEPS, WHEN_STEP
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -32,11 +34,12 @@ UX = "ux"
 # What tells a UX map's JSON file that it is the graph's slice, not the nested map the json format reads.
 PRACTICES = "practices"
 # The facts a node keeps of the stories, scenarios and steps it shows by their text, which the slice keeps as edges.
-_NAMED_BY_TEXT = ("story_keys", "scenario_keys", "step_keys", "step_states")
+_NAMED_BY_TEXT = ("story_keys", "scenario_keys", "step_keys", "step_states", "step_pair")
 # The place a saved node keeps, which a slice leaves out: its file is the slice itself.
 _PLACE = ("file", "line", "end_line")
 # The edge each edge out of the map is recorded back with on the node it points at.
-_BACK = {"shows": "shownOn", "showsScenarios": "shownOn", "showsSteps": "shownOn", "storySteps": "runBy", "domainTerms": "domainTerms"}
+_BACK = {"shows": "shownOn", "showsScenarios": "shownOn", "showsSteps": "shownOn", "storySteps": "runBy", "domainTerms": "domainTerms",
+         WHEN_STEP: PAIRED_ON, THEN_STEPS: PAIRED_ON}
 # The facts a map keeps of what the story canvas draws its screens with (``UxMap.theme``).
 _CANVAS_FACTS = ("theme", "prototype_screen", "production_views")
 
@@ -107,9 +110,9 @@ class UxGraphSlice:
 
     @staticmethod
     def _addressed(edge) -> dict:
-        """edge as the slice writes it: a ``showsSteps`` edge with its step's path (*step_address*)."""
+        """edge as the slice writes it: an edge to a step (*STEP_EDGES*) with its step's path (*step_address*)."""
         record = edge.saved.record
-        if edge.type.kind == "showsSteps":
+        if edge.type.kind in STEP_EDGES:
             record["facts"] = {**record.get("facts", {}), **step_address(edge.child)}
             if not record["facts"]:
                 del record["facts"]
@@ -249,8 +252,25 @@ class FollowedMap:
             interaction = self._made(Interaction, interaction_node, interaction_order)
             interaction.trigger, interaction.effect = interaction_node.get_fact("trigger") or "", interaction_node.get_fact("effect") or ""
             interaction.destination = self._screen_at("destination", interaction_node)
+            self._pair(interaction, interaction_node)
             control.append_interaction(interaction)
         return control
+
+    def _pair(self, interaction: Interaction, node: Node) -> None:
+        """Carry out the When and the Thens node's edges lead to, the Thens in the order their scenario writes them;
+        none while node has no such edges."""
+        when = [edge.child for edge in self.graph.edges.from_parent(WHEN_STEP, node)]
+        thens = [edge.child for edge in self.graph.edges.from_parent(THEN_STEPS, node)]
+        if when and thens:
+            interaction.pair_with(when[0], self._in_written_order(thens))
+
+    def _in_written_order(self, steps: list[Node]) -> list[Node]:
+        """steps in the order their scenario writes them."""
+        tree = StoryTree.of_graph(self.graph)
+        scenario = tree.scenario_of(steps[0]) if tree is not None else None
+        written = tree.written_steps(scenario) if scenario is not None else []
+        ordered = [step for step in written if any(step is held for held in steps)]
+        return ordered if len(ordered) == len(steps) else steps
 
     def _show(self, served: ServesStories, node: Node) -> None:
         """Serve the Stories nodes node's edges show, each step with the state, and each outline row's, its edge keeps."""

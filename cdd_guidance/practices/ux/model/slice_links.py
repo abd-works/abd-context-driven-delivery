@@ -20,21 +20,24 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
+from cdd_guidance.practices.ux.model.story_link import THEN_STEPS, WHEN_STEP
 from harness.graph.edge import Edge
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
 
 STEP_PATH_FACT = "step_path"
-"""The fact a ``showsSteps`` edge keeps of its step's path, which a reworded step keeps."""
+"""The fact an edge to a step (*STEP_EDGES*) keeps of its step's path, which a reworded step keeps."""
 SLICE_LINKS_FACT = "slice_links"
 """The fact the UX practice's root keeps of the links each read of a slice re-linked, kept stale or dropped, by file."""
-_SHOWS_STEPS = "showsSteps"
+STEP_EDGES = frozenset({"showsSteps", WHEN_STEP, THEN_STEPS})
+"""The edges of the map that lead to a step: a screen's or control's ``showsSteps``, and an interaction's ``whenStep``
+and ``thenSteps``, each matched again to its step's path once the step is reworded."""
 
 
 def step_address(step: "Node") -> dict[str, list[str]]:
-    """The facts a ``showsSteps`` edge keeps of its step, so a read after the step is reworded matches it again: its
-    path."""
+    """The facts an edge to a step (*STEP_EDGES*) keeps of it, so a read after the step is reworded matches it again:
+    its path."""
     return {STEP_PATH_FACT: [step.path]}
 
 
@@ -115,7 +118,7 @@ class SliceLinkRead:
 
     def _matched(self, kept: Edge[str]) -> tuple[Optional["Node"], str]:
         address = StepId.parse(kept.child)
-        if kept.type.kind != _SHOWS_STEPS or self.tree is None or address is None:
+        if kept.type.kind not in STEP_EDGES or self.tree is None or address is None:
             return None, ""
         return StepMatch(self.tree).step_for((kept.facts.get(STEP_PATH_FACT) or [""])[0])
 
