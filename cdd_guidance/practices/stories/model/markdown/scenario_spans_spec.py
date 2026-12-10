@@ -1,17 +1,22 @@
-"""The lines a scenarios file writes a node on, rendered through the markdown adapter: a scenario renamed, described or
-with a step saying something new, an example's row written, a story's heading renamed, and an increment of the thin
-slice renamed, only the lines the edit changed written, every other line of the file left as it was."""
+"""The lines a scenarios file writes a node on, rendered through the markdown adapter: a scenario renamed, described,
+with a step saying something new or a step continued, an example's row written or renamed, a story's and a sub-epic's
+heading renamed, and an increment of the thin slice renamed, only the lines the edit changed written, every other line
+of the file left as it was; an edit the format does not write fails by name, the file left as it was."""
 
 import shutil
 import tempfile
 from pathlib import Path
 
-from expects import be_true, equal, expect
+from expects import be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.location import Location
-from cdd_guidance.practices.stories.model.story_map import Example, Increment, Scenario, Story
+from harness.graph.persistent_node import OwnLinesNotWritten
+from cdd_guidance.practices.stories.model.markdown.markup import MarkdownExample
+from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
+from cdd_guidance.practices.stories.model.markdown.thin_slice import MarkdownIncrement
+from cdd_guidance.practices.stories.model.story_map import Epic, Example, Increment, Scenario, Story
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
@@ -167,3 +172,36 @@ with description("the lines a scenarios file writes a node on, rendered through 
 
         with it("should change only its heading, its stories' bullets kept as written"):
             expect((self.root / _THIN_SLICE_FILE).read_text(encoding="utf-8")).to(equal(_with_line(_THIN_SLICE, "### Increment 1: First Sales\n", "### Increment 1: First Orders\n")))
+
+    with context("of a sub-epic, rendered with a new name at the heading its scenarios file names it under"):
+        with before.each:
+            Epic("Take Orders").rendered_on(self.node("SubEpic", "Take Orders"), Location(_SCENARIOS_FILE, 1, 1), "rename", {"name": "Place Orders"})
+
+        with it("should change only that heading"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "# Sub-epic: Take Orders\n", "# Sub-epic: Place Orders\n")))
+
+    with context("of an example, rendered with the column that names it written"):
+        with before.each:
+            Example("to a sister").rendered_on(self.node("Example", "to a sister"), None, "example_written", {"row": {"scenario": "to an aunt", "friend": "Ann"}})
+
+        with it("should write only its naming cell in its row"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "| to a sister | Ann |\n", "| to an aunt | Ann |\n")))
+
+    with context("of a scenario, rendered with an edit its format does not write"):
+        with it("should fail naming the edit"):
+            expect(lambda: Scenario("Gift an order").rendered_on(self.node("Scenario", "Gift an order"), None, "move_before", {})).to(raise_error(OwnLinesNotWritten, contain("move_before")))
+
+        with it("should leave the file as it was"):
+            try:
+                Scenario("Gift an order").rendered_on(self.node("Scenario", "Gift an order"), None, "move_before", {})
+            except OwnLinesNotWritten:
+                pass
+            expect(self.text()).to(equal(_SCENARIOS))
+
+
+with description("the kinds of node the markdown adapter writes"):
+    with it("should write an example as a row of a scenarios file's examples table"):
+        expect(Example.kind_written_by(MarkdownStoryMap)).to(equal(MarkdownExample))
+
+    with it("should write an increment as a heading of the thin slice"):
+        expect(Increment.kind_written_by(MarkdownStoryMap)).to(equal(MarkdownIncrement))
