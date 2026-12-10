@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterable, List
+from typing import TYPE_CHECKING, Any, Iterable, List
 
+from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.model_node import ModelChildren
+from harness.graph.persistent_node import persisted
+from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph
 from harness.guidance.practice_formats import FormatAdapter, TextOrData
 
@@ -34,7 +37,11 @@ class ScreenNotOnMap(KeyError):
         self.name = name
 
 
+@agent_toolset
 class UxMap(UxNode, FormatAdapter):
+    """A UX map: its screens, the transitions between them, its content types and navigation components, and its
+    context. Its tools add a screen to it, each written in the map's own file as the format writes it."""
+
     _semantic_type_name = "UxMap"
     graph_facts = ("scope", "position_settings", "theme", "prototype_screen", "production_views")
 
@@ -65,6 +72,19 @@ class UxMap(UxNode, FormatAdapter):
     not_a_map_failures: tuple[type[Exception], ...] = ()
     """What reading a file fails with when the file is not this format's map after all, such as text that is not its
     format. The graph reading keeps such a file, with the reason, among the files it could not read."""
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_screen(self, name: str, layout: str = "") -> UxMap:
+        """Add a screen called name, laid out as layout when one is given, after the map's screens, in its file, and
+        answer the map (``part_put_in``)."""
+        return self.part_put_in("Screen", name, layout=layout)
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format writes its maps as: the format's adapter class itself, such as the JSON document's."""
+        return adapter
 
     def content_beside(self, file: Path) -> TextOrData:
         """What a render reads of this format's map from file when the map is written as several files beside it; none

@@ -227,6 +227,20 @@ with description("a node of a UX map edited in its JSON document"):
         with it("should leave the graph as a fresh read of the file holds it"):
             expect(self.map.as_fresh_read()).to(be_true)
 
+    with context("a screen added to the map through its tool"):
+        with before.all:
+            self.map = _EditedMap()
+            self.map.node("UxMap", "ordering").new_screen("Checkout", "form")
+
+        with it("should write the screen's record last among the map's screens"):
+            expect(self.map.names_in_order("Screen")).to(equal(["Catalog", "Cart", "Cart - Saved", "Checkout"]))
+
+        with it("should give the graph the screen, laid out as asked"):
+            expect(self.map.node("Screen", "Checkout").layout).to(equal("form"))
+
+        with it("should leave the graph, and each reference to a screen after it, as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
     with context("a control added under a name the region's controls already have"):
         with before.all:
             self.map = _EditedMap()
