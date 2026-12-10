@@ -20,7 +20,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.clean_engineering.rules import BY_SLUG
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 
-_CARD = "# module\n"
+
 # A Clean Engineering class model of the shop folder, describing a ledger no code declares.
 _SHOP_MODEL = "# shop\n\n## Ledger <<Entity>>\n\n------\n+ balance: int\n----\n+ record(entry: str): str\n"
 _CART = "".join(f"class {name}:\n    def run(self) -> int:\n        return 1\n\n\n" for name in ("Cart", "Line", "Price"))
@@ -38,9 +38,9 @@ _EXPOSURE = (
 
 def _shop(*names: str) -> dict[str, str]:
     return {
-        "cart/.context/module-context.md": _CARD,
+        "cart/.context/module-context.md": "# cart\n",
         "cart/cart.py": _CART,
-        "shop/.context/module-context.md": _CARD,
+        "shop/.context/module-context.md": "# shop\n",
         "shop/checkout.py": f"from cart.cart import {', '.join(names)}\n",
     }
 

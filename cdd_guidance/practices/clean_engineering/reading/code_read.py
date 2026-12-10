@@ -13,7 +13,9 @@ from typing import TYPE_CHECKING
 from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
 from harness.graph.skipped_folders import scanned_files, skips_folder
+from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.location import Location
+from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.whiteboard import UnreadableBoard
 
@@ -28,7 +30,7 @@ from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
-from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleContext
+from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext
 from cdd_guidance.practices.source_code import ScriptImports
 
 if TYPE_CHECKING:
@@ -655,12 +657,27 @@ class CodeFolders:
         module.set_fact(OTHER_FILES_FACT, self._other_files(folder, filenames, sources))
         if module.has_module_context:
             module.type = "Module"
-            module.set_fact(CARD_FACT, f"{relative}/.context/module-context.md".lstrip("/"))
+            self._described_by_card(module, folder, relative)
         elif has_code:
             module.type = "Package"
         else:
             return None
         return module
+
+    def _described_by_card(self, module: Module, folder: Path, relative: str) -> None:
+        """Give module what its card says of it: the card it is described in, written as its place in the markdown
+        format, and the name the card gives it, which a rename on the card changes while the folder keeps its own until
+        the code is generated again; the folder then warns that the code fidelity keeps the module under its old name
+        (*FidelitiesDisagree*). A card that writes the folder's name in another case or spelling of the same words
+        (`# Shop` for `shop`) leaves the module its folder's name, and so does the project's own folder, as every path
+        below it does."""
+        card = ModuleContext(folder)
+        place = f"{relative}/.context/{CARD_NAME}".lstrip("/")
+        module.set_fact(CARD_FACT, place)
+        module.set_fact(WRITTEN_IN_FACT, {"markdown": [place, 1, max(1, card.line_count)]})
+        if relative and card.name and Name(card.name).kebab != Name(folder.name).kebab:
+            module.name = card.name
+            FidelitiesDisagree(module).raised("code", relative)
 
     def _other_files(self, folder: Path, names: list[str], sources: list[str]) -> list[str]:
         """The files of the folder that are not its source code, a README, or hidden; names can hold folders too."""

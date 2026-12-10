@@ -24,7 +24,7 @@ def _hits(slug: str, fixture) -> list[str]:
 
 def _module(folder: str, files: dict[str, str]) -> dict[str, str]:
     """A first-class module: a folder with its module card plus the given source files."""
-    tree = {f"{folder}/.context/module-context.md": "# module\n"}
+    tree = {f"{folder}/.context/module-context.md": f"# {folder}\n"}
     tree.update({f"{folder}/{name}": text for name, text in files.items()})
     return tree
 

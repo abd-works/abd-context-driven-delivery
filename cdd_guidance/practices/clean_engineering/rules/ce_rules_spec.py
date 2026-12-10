@@ -804,12 +804,11 @@ export class CustomerProfile {
             _check_all(self.dropped_failure)
 
 
-_MODULE_CONTEXT = "# module\n"
 
 
 def _module(folder: str, files: dict[str, str]) -> dict[str, str]:
     """A module folder: its own module-context.md plus the given source files."""
-    tree = {f"{folder}/.context/module-context.md": _MODULE_CONTEXT}
+    tree = {f"{folder}/.context/module-context.md": f"# {folder}\n"}
     tree.update({f"{folder}/{name}": text for name, text in files.items()})
     return tree
 

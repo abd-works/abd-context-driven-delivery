@@ -17,6 +17,8 @@ _MODEL_BLOCKS = (
 )
 # The name of a folder's module card, in its `.context`.
 CARD_NAME = "module-context.md"
+# The heading a module card opens with, its words naming the module: `# src/ordering`.
+_CARD_HEADING = re.compile(r"(?m)^#[ \t]+(.+?)[ \t]*$")
 # `- **Seam (terms):** Cart, Order`: the public names other modules use.
 _SEAM = re.compile(r"\*\*Seam(?:\s*\(terms\))?:\*\*", re.IGNORECASE)
 # A `## Constraint` heading, or a `**Constraint:**` line: what callers must or must not do.
@@ -98,6 +100,19 @@ class ModuleContext:
             self._text = _COMMENT.sub("", self.path.read_text(encoding="utf-8")) if self.exists() else ""
         return self._text
 
+    @property
+    def name(self) -> str:
+        """The module's name as its card writes it: the last part of the path its `#` heading names, such as `ordering`
+        for `# src/ordering`; empty for a card with no such heading. A rename changes it on the card alone, so it can
+        differ from the folder's name until the code is generated again."""
+        heading = _CARD_HEADING.search(self.read())
+        return heading.group(1).strip().strip("`").rstrip("/").rsplit("/", 1)[-1].strip() if heading else ""
+
+    @property
+    def line_count(self) -> int:
+        """How many lines the card is written on, which is the module's place in the markdown format."""
+        return len(self.path.read_text(encoding="utf-8").splitlines()) if self.exists() else 0
+
     def bullets(self) -> ModuleMeta:
         """What the card's Purpose, Seam, and Dependencies bullets say."""
         return ModuleMeta(self.read())
@@ -137,6 +152,7 @@ class ModuleContext:
         bullets = self.bullets()
         return {
             "has_module_context": self.exists(),
+            "card_purpose": bullets.purpose,
             "card_seam_terms": bullets.seam_terms,
             "card_dependencies": bullets.dependencies,
             "has_bounded_context": (self.folder / ".context" / "bounded-context.md").is_file(),

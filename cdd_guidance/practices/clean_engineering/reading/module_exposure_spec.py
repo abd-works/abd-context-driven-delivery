@@ -16,8 +16,8 @@ from cdd_guidance.practices.clean_engineering.reading.module_exposure import Mod
 from cdd_guidance.practices.clean_engineering.reading.public_routes import PublicRoutes, RegisteredClasses
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 
-_CARD = "# module\n"
-_SHOP_CARD = {"shop/.context/module-context.md": _CARD}
+
+_SHOP_CARD = {"shop/.context/module-context.md": "# shop\n"}
 
 
 def _classes(*names: str) -> str:
@@ -26,13 +26,13 @@ def _classes(*names: str) -> str:
 
 def _module_of(folder: str, file: str, names: tuple[str, ...]) -> dict[str, str]:
     """A module folder with its card and one Python file of the named classes."""
-    return {f"{folder}/.context/module-context.md": _CARD, f"{folder}/{file}": _classes(*names)}
+    return {f"{folder}/.context/module-context.md": f"# {folder}\n", f"{folder}/{file}": _classes(*names)}
 
 
 def _ts_module_of(folder: str, names: tuple[str, ...]) -> dict[str, str]:
     """A module folder with its card and one TypeScript file, named after the folder, of the named classes."""
     text = "".join(f"export class {name} {{\n  run(): number {{\n    return 1;\n  }}\n}}\n\n" for name in names)
-    return {f"{folder}/.context/module-context.md": _CARD, f"{folder}/{folder}.ts": text}
+    return {f"{folder}/.context/module-context.md": f"# {folder}\n", f"{folder}/{folder}.ts": text}
 
 
 def _module(fixture, name: str):
@@ -178,7 +178,7 @@ with description("module exposure"):
     with context("with a script module's exported and unexported functions"):
         with before.all:
             script = "export function shown(): number {\n  return 1;\n}\n\nfunction hidden(): number {\n  return 2;\n}\n"
-            self.fixture = practice_from_files({"cart/.context/module-context.md": _CARD, "cart/cart.ts": script})
+            self.fixture = practice_from_files({"cart/.context/module-context.md": "# cart\n", "cart/cart.ts": script})
 
         with it("should count an unexported function as private"):
             expect(_operations(_module(self.fixture, "cart"))[:3]).to(equal((2, 1, 1)))
@@ -188,7 +188,7 @@ with description("module exposure"):
             toolsets = "@agent_toolset\nclass Cart:\n    def run(self) -> int:\n        return 1\n\n\n"
             hosted = "@hosted_only\n@agent_toolset\nclass Line:\n    def run(self) -> int:\n        return 1\n\n\n"
             self.fixture = practice_from_files(
-                {"cart/.context/module-context.md": _CARD, "cart/cart.py": toolsets + hosted + _classes("Price")}
+                {"cart/.context/module-context.md": "# cart\n", "cart/cart.py": toolsets + hosted + _classes("Price")}
             )
 
         with it("should make the toolset public as published, and not the hosted one"):
@@ -210,7 +210,7 @@ with description("module exposure"):
                 {
                     **_module_of("cart", "cart.py", ("Cart", "Line", "Price")),
                     "cart/mock_cart.py": _classes("MockCart"),
-                    "catalog/.context/module-context.md": _CARD,
+                    "catalog/.context/module-context.md": "# catalog\n",
                     "catalog/examples/shop.py": "from cart.cart import Cart\n",
                 }
             )
@@ -231,7 +231,7 @@ with description("module exposure"):
             )
             self.fixture = practice_from_files(
                 {
-                    "cart/.context/module-context.md": _CARD,
+                    "cart/.context/module-context.md": "# cart\n",
                     "cart/cart.py": cart + "\n\n" + _classes("Line", "Price"),
                     **_SHOP_CARD,
                     "shop/checkout.py": "from cart.cart import Cart\n",

@@ -45,6 +45,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     OoadClass,
 )
 from harness.graph.heading_node_lines import HeadingNodeLines
+from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import REPOSITORY_IN_ROOT, ClassCard, member_declared
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
@@ -56,7 +57,6 @@ if TYPE_CHECKING:
     from harness.graph.graph import Graph
     from harness.graph.file_texts import FileTexts
     from harness.graph.location import Location
-    from harness.graph.node_lines import NodeLines
     from harness.guidance.link_target import LinkTarget
     from cdd_guidance.practices.clean_engineering.model.operation import Operation
     from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -321,6 +321,66 @@ class MarkdownModule(Module):
         the model holds a card's facts, not every word of it."""
         self._read_text = text
         self._read_as = self._from_model()
+
+    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> Optional[NodeLines]:
+        """Its module card, every line of it, at place, the card its node is written in."""
+        return NodeLines(self._graph_node, texts, place) if place is not None else None
+
+    def span_read(self, lines: List[str], adapter: type) -> Optional["MarkdownModule"]:
+        """The module its card, lines, writes, read as a plain model document reads a module under its `#` heading;
+        none when the card opens with no such heading."""
+        heading = re.match(r"^#[ \t]+(.*)", lines[0]) if lines else None
+        if heading is None:
+            return None
+        read = type(self)(name=_heading_words(heading.group(1)), sequential_order=1)
+        text = "\n".join(lines)
+        read.read_body(text[len(lines[0]):].lstrip("\n"))
+        read.keep_text(text)
+        read._card_read = (read.name, read.description, list(read.dependencies))
+        return read
+
+    def span_render(self, read: "MarkdownModule") -> List[str]:
+        """read's card as it was read, with each of its name, purpose and dependencies the model changed since written
+        in its own line, so every line the model does not hold stays as the person wrote it."""
+        return read.card_kept()
+
+    def card_kept(self) -> List[str]:
+        """The card's lines as read, its heading naming the module, its `**Purpose:**` bullet its description and its
+        `**Dependencies (one-way):**` bullet its dependencies, where the model changed them: a bullet the card lacked is
+        put after its other bullets, else after its opening paragraph, and a dependencies bullet left with none is taken
+        out, as a card that names none has none."""
+        lines = (self._read_text or "").rstrip("\n").split("\n")
+        name, description, dependencies = getattr(self, "_card_read", (self.name, self.description, list(self.dependencies)))
+        if self.name != name:
+            at = lines[0].rfind(name)
+            lines[0] = lines[0][:at] + self.name + lines[0][at + len(name):] if at >= 0 else f"# {self.name}"
+        if self.description != description:
+            self._bullet_written(lines, ModuleMeta._PURPOSE, f"- **Purpose:** {self.description}")
+        if self.dependencies != dependencies:
+            self._bullet_written(lines, ModuleMeta._DEPENDENCIES, f"- **Dependencies (one-way):** {', '.join(self.dependencies)}" if self.dependencies else None)
+        return lines
+
+    @staticmethod
+    def _bullet_written(lines: List[str], bullet: "re.Pattern[str]", written: Optional[str]) -> None:
+        """Write written over the line bullet matches in lines, or take that line out when written is none; a bullet the
+        lines lack goes after their last bullet, else after the paragraph under the heading."""
+        found = next((at for at, line in enumerate(lines) if bullet.match(line.strip())), None)
+        if found is not None:
+            lines[found:found + 1] = [written] if written is not None else []
+            return
+        if written is None:
+            return
+        bullets = [at for at, line in enumerate(lines) if line.strip().startswith("- **")]
+        if bullets:
+            lines.insert(bullets[-1] + 1, written)
+            return
+        at = 1
+        while at < len(lines) and not lines[at].strip():
+            at += 1
+        while at < len(lines) and lines[at].strip() and not lines[at].startswith("#"):
+            at += 1
+        # The bullet stands apart from the paragraph above it and from a heading below it, each by one blank line.
+        lines[at:at] = ["", written, ""] if at < len(lines) and lines[at].startswith("#") else ["", written]
 
     def take_preamble(self, text: str) -> None:
         """The module's description, seam terms, and dependencies, from the prose and bullets under its heading."""

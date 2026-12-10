@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Iterable, List, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
+from harness.annotations.name import Name
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.model_node import ModelChildren
+from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.moved_in_graph import MovedInGraph
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from harness.graph.node_names import NodeNames
@@ -630,14 +632,75 @@ class ClassArrows:
 MODEL_DOCUMENT_ENDING = "-model.md"
 
 
+@agent_toolset
 class Module(OoadNode):
-    """A named module boundary grouping closely related classes."""
+    """A named module boundary grouping closely related classes. Its node tools write its module card
+    (`.context/module-context.md`) through the markdown format's adapter, and never move its folder: a rename changes
+    the module at the modules fidelity only, and its folder keeps its old name, which the module warns of, until the
+    code is generated again (*FidelitiesDisagree*)."""
 
     _semantic_type_name = "Module"
+    # The fact of its node each edit its card renders gives a read of the card.
+    _CARD_FACTS = {"edit_description": ("card_purpose", "description"), "set_dependencies": ("card_dependencies", "dependencies")}
+    # Its card's edits are rendered in each format it is written in: code, which declares no module, has none to write.
+    rendered_edits = tuple(_CARD_FACTS)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_description(self, description: str) -> Module:
+        """Write description as this module's purpose on its card, its `**Purpose:**` bullet, every other line of the
+        card as it was, and answer it (``PersistentNode.rendered``)."""
+        return self.rendered("edit_description", description=description.strip())
+
+    @mcp
+    @agent_tool
+    @persisted
+    def set_dependencies(self, dependencies: list[str]) -> Module:
+        """Name dependencies as the modules this one depends on, one way, in place of the ones its card names: its
+        `**Dependencies (one-way):**` bullet, every other line of the card as it was, the graph's card dependencies
+        following; answer it (``PersistentNode.rendered``)."""
+        return self.rendered("set_dependencies", dependencies=[each.strip() for each in dependencies if each.strip()])
+
+    @classmethod
+    def kind_written_by(cls, adapter: "type[CleanEngineeringModel]") -> type:
+        """The module a format's model writes its modules as, such as a markdown module card."""
+        return adapter.module_type
+
+    def renamed_on_own_lines(self, lines: Any, name: str) -> None:
+        """Write name as the module's name on its card, the last part of the path its heading names, by rendering the
+        card through the markdown format's adapter, every other line as it was; then warn that the code keeps the module
+        in a folder of its old name, or stop warning once the names agree. A module named by a file that is no card is
+        not renamed (*OwnLinesNotWritten*)."""
+        if self.lines_format != "markdown" or not self._span_rendered("markdown", self._own_place, "rename", {"name": name}):
+            raise OwnLinesNotWritten(self, "rename")
+        node = self._graph_node
+        folder = node.source.file
+        if Name(PurePosixPath(folder).name).kebab == Name(name).kebab:
+            FidelitiesDisagree(node).cleared("code")
+        else:
+            FidelitiesDisagree(node).raised("code", folder)
+
+    def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
+        """Make operation's edit on read, the module as its card was read: its name, purpose or dependencies."""
+        if operation == "rename":
+            prefix = read.name.rsplit("/", 1)[0] + "/" if "/" in read.name else ""
+            read.name = prefix + arguments["name"]
+        elif operation in self._CARD_FACTS:
+            _, field = self._CARD_FACTS[operation]
+            setattr(read, field, arguments[field])
+        else:
+            raise OwnLinesNotWritten(self, operation)
+
+    def span_taken(self, moved: Any, operation: str, arguments: dict) -> None:
+        """Give the module's node the fact a read of its card now gives it."""
+        fact, field = self._CARD_FACTS[operation]
+        moved.fact_given(self._graph_node, fact, arguments[field])
     # The kind of class this module holds; a format's module names its own.
     class_type: type = OoadClass
     graph_facts = (
         "has_module_context",
+        "card_purpose",
         "card_seam_terms",
         "card_dependencies",
         "has_bounded_context",
