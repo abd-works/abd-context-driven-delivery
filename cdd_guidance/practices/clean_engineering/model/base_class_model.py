@@ -426,6 +426,24 @@ class OoadClass(OoadNode):
         for member in self._code_members():
             for place in elsewhere.get(member.name, []):
                 member.written_at(place)
+        self._other_members_joined()
+
+    def _other_members_joined(self) -> None:
+        """Join each member another file alone gives this class to the member its code now declares in its place, as a
+        read of both files joins them (*ClassJoins*): the member of that name, or the constructor, which a card names by
+        the class's name (`+ ChangeLog(file: Path)`) and code does not; the code's member takes the other file's place,
+        and the other file's node of it leaves the graph, such as the card's constructor once a property added in code
+        made the code render one."""
+        node = self._graph_node
+        in_graph = node.practice.reading.in_graph
+        coded = {member.name: member for member in self._code_members()}
+        constructor = next((coded[name] for name in sorted(CONSTRUCTOR_NAMES) if name in coded), None)
+        others = [edge.child for edge in in_graph.edge_index.leaving(node) if edge.child.type in _MEMBER_KINDS and edge.child.source.file != node.source.file]
+        for member in others:
+            held = coded.get(member.name) or (constructor if member.name == self.name else None)
+            if held is not None:
+                held.written_at(Location(member.source.file, member.source.start_line, member.source.end_line))
+                MovedInGraph(in_graph, member.source.file).removed(member.path)
 
     def _code_members(self) -> list[Node]:
         """The properties and operations of this class's node that the code declaring it is read from."""

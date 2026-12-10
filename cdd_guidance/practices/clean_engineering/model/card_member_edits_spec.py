@@ -9,6 +9,7 @@ from mamba import before, description, it
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 from harness.graph.location import Location
+from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.fidelities_disagree import FIDELITIES_DISAGREE_FACT, FidelitiesDisagree
 
 _MODEL = "shop/.context/shop-model.md"
@@ -82,3 +83,32 @@ with description("a member added on the card of a class code declares, then rend
 
     with it("should place the member on its card line too"):
         expect(sorted(place.file for place in _member(self.node, "close").places.values())).to(equal([_MODEL, _CODE]))
+
+
+# The card names the class's constructor by the class's name, which the code does not declare until a property added in
+# code makes its format render one.
+_CONSTRUCTED = {
+    "shop/.context/module-context.md": "# shop\n",
+    _MODEL: "# shop\n\n## Ledger\n\n------\n+ owner: str\n----\n+ Ledger(owner: str)\n",
+    _CODE: "class Ledger:\n    owner: str\n",
+}
+
+
+with description("a constructor its card names, once the code that declares the class renders one"):
+    with before.all:
+        # Kept, since its folder goes when it does.
+        self.fixture = practice_from_files(_CONSTRUCTED)
+        node = next(node for node in self.fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "Ledger")
+        self.node = node
+        code = OoadClass.from_graph_node(node, self.fixture.practice, _CODE)
+        rendered = _CONSTRUCTED[_CODE] + "\n    def __init__(self, owner: str) -> None:\n        self.owner = owner\n"
+        code.persisted_on.file_texts.write(code._source_root / _CODE, rendered.splitlines(keepends=True))
+        node.source.end_line = len(rendered.splitlines())
+        code._members_read_again(MovedInGraph(node.practice.reading.in_graph, _CODE), {})
+
+    with it("should hold one constructor, the code's"):
+        held = [edge.child for edge in self.node.practice.reading.in_graph.edge_index.leaving(self.node) if edge.child.type == "Operation"]
+        expect([(member.name, member.source.file) for member in held]).to(equal([("__init__", _CODE)]))
+
+    with it("should place the code's constructor on the card's line for it too"):
+        expect(sorted(place.file for place in _member(self.node, "__init__").places.values())).to(equal([_MODEL, _CODE]))
