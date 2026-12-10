@@ -64,3 +64,19 @@ with description("a class taken off the graph, then out of the code that declare
         held = _graph_now(self.graph)
         self.graph.reads.refresh([str(self.root / _CODE)], apart=False, checks=False)
         expect(held).to(equal(_graph_now(self.graph)))
+
+
+with description("a class code declares and its card describes, renamed by its tools naming it by its code"):
+    with before.all:
+        fixture = practice_from_files(_FILES)
+        node = next(node for node in fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "Ledger")
+        ledger = OoadClass.from_graph_node(node, fixture.practice, _CODE)
+        ledger.name = "Journal"
+        self.written = ledger._place_renamed("markdown", NodeChange("OoadClass", node.path, _CODE, "rename", {"name": "Journal"}, node_name="Ledger"))
+        self.card = "".join(fixture.practice.reading.graph.file_texts.of(Path(fixture.practice.reading.in_graph.source_root) / _MODEL))
+
+    with it("should write the rename on the card"):
+        expect(self.written).to(equal(True))
+
+    with it("should write the new name on the card's heading, every other line as it was"):
+        expect(self.card.splitlines()).to(equal(_FILES[_MODEL].replace("## Ledger", "## Journal").splitlines()))

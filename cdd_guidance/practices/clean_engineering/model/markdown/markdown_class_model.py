@@ -162,9 +162,10 @@ class MarkdownOoadClass(OoadClass):
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
         """Write name as the class's name on its card: the card rendered again under name by the markdown format's
         adapter over its own lines (``PersistentNode._span_rendered``), its marks, bases, note and every other line as
-        they were. A class written in a block inside its root's card has no card of its own to render, and is not
-        renamed (*OwnLinesNotWritten*)."""
-        if self._in_root or not self._span_rendered("markdown", self._own_place, "rename", {"name": name}):
+        they were: at the card's place lines are at, as a class its code declares is given them, else its own place. A
+        class written in a block inside its root's card has no card of its own to render, and is not renamed
+        (*OwnLinesNotWritten*)."""
+        if self._in_root or not self._span_rendered("markdown", lines.place or self._own_place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
 
     def member_of(self, declaration: str) -> "Property | Operation":

@@ -77,6 +77,17 @@ with description("a class card taken off the graph with its parts"):
         expect(held).to(equal([("OoadClass", "Entry"), ("Property", "amount")]))
 
 
+    with it("should keep the file's node while the file holds another card"):
+        expect(self.in_graph.file_node(_CARDS_FILE) is not None).to(equal(True))
+
+    with description("that takes off the file's last card too"):
+        with before.each:
+            MovedInGraph(self.in_graph, _CARDS_FILE).removed("entry")
+
+        with it("should take off the file's node, which a read of a file holding no card makes none of"):
+            expect(self.in_graph.file_node(_CARDS_FILE)).to(equal(None))
+
+
 def _children_as_read(graph: Graph) -> dict:
     """Each node of the trip model the graph holds, by its kind and name, with its children of the file, by the kind of
     edge each hangs by, in the graph's order."""

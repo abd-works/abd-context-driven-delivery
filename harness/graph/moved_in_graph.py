@@ -118,9 +118,20 @@ class MovedInGraph:
         for practice in self._nodes.graph.practices.opened.values():
             practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
         self._nodes.drop(dropped)
+        self._file_dropped_when_empty()
         if parent is not None:
             self._count_children_of(parent)
         self._tree_placed_again()
+
+    def _file_dropped_when_empty(self) -> None:
+        """Drop the practice's node of this file once it holds no node read from it, as a read of a file that writes
+        none of the practice's nodes makes none (*Graph* ``_contain_in_its_file``)."""
+        held = self._nodes.file_node(self._file)
+        if held is None or self._nodes.edge_index.leaving(held):
+            return
+        for practice in self._nodes.graph.practices.opened.values():
+            practice.reading.in_graph.edge_index.drop(lambda edge: edge.parent is held or edge.child is held)
+        self._nodes.drop({id(held)})
 
     def read_again(self, node: Node, parent: Node) -> bool:
         """Make an edit of node's own lines, read from this file, that changes what kind of node a read makes of them,
