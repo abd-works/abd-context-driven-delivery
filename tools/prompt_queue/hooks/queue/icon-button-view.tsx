@@ -158,3 +158,79 @@ export function robotSvgOf(place: number): string {
     + `${antenna}<rect x="3" y="4" width="10" height="8" rx="2" fill="${orange}"/>${eyes}`
     + `<path d="M6.5 10.5h3" stroke="#1F1F1F" stroke-width="0.9"/><rect x="5" y="12.5" width="6" height="2.5" rx="0.8" fill="${orange}"/></svg>`
 }
+
+/** The kind of robot the lead started a sub-agent as: strategic on the strongest model, tactical on a cheaper one. */
+export type RobotKind = 'strategic' | 'tactical' | ''
+
+/** A strategic robot's colours, one set for each robot in turn: its body, its armour's edge, its lights. */
+const STRATEGIC_PAINTS = [
+  { body: '#D97757', edge: '#C2410C', light: '#FB923C' },
+  { body: '#E5531A', edge: '#9A3412', light: '#FDBA74' },
+  { body: '#F0883E', edge: '#C2410C', light: '#FED7AA' },
+  { body: '#EA580C', edge: '#7C2D12', light: '#FB923C' },
+]
+/** The glow of a strategic robot's chest, one for each robot in turn: teal, sky, amber. */
+const STRATEGIC_GLOWS = ['#5DCAA5', '#7DD3FC', '#FDE68A']
+/** The dark of a strategic robot's visor and chest panel. */
+const STRATEGIC_DARK = '#2C2C2A'
+/** A strategic robot's head, one for each robot in turn: rounded with ears and a grille, armoured with side guards and a
+ * brow gem, a dome with side bolts. Each draws its own dark visor, centred where the eyes go. */
+const STRATEGIC_HEADS = [
+  '<rect x="3.5" y="12" width="2.6" height="6" rx="1.1" fill="EDGE"/><rect x="25.9" y="12" width="2.6" height="6" rx="1.1" fill="EDGE"/>'
+    + '<rect x="6" y="7" width="20" height="16" rx="4" fill="BODY" stroke="EDGE" stroke-width="1"/>'
+    + '<rect x="8.5" y="10.6" width="15" height="6.6" rx="3.2" fill="DARK"/>'
+    + '<circle cx="8.3" cy="9.2" r="0.6" fill="#F5C4B3"/><circle cx="23.7" cy="9.2" r="0.6" fill="#F5C4B3"/>'
+    + '<path d="M12 19.8h8M13.5 19.8v1.2M16 19.8v1.2M18.5 19.8v1.2" stroke="#712B13" stroke-width="0.9"/>',
+  '<path d="M6 11l-2.5 1.5v5L6 19M26 11l2.5 1.5v5L26 19" fill="none" stroke="EDGE" stroke-width="1.2"/>'
+    + '<path d="M8 7h16l3 4v8l-3 4H8l-3-4v-8z" fill="BODY" stroke="EDGE" stroke-width="1"/>'
+    + '<path d="M9 11.4h14v5.2H9z" fill="DARK"/>'
+    + '<circle cx="16" cy="9.2" r="0.9" fill="#FAEEDA" stroke="EDGE" stroke-width="0.5"/><path d="M11 20h10" stroke="#712B13" stroke-width="1"/>',
+  '<circle cx="4.8" cy="17" r="1.7" fill="EDGE"/><circle cx="27.2" cy="17" r="1.7" fill="EDGE"/>'
+    + '<path d="M6 23V14a10 8 0 0 1 20 0v9z" fill="BODY" stroke="EDGE" stroke-width="1"/>'
+    + '<rect x="8.5" y="11" width="15" height="6" rx="3" fill="DARK"/>'
+    + '<path d="M12.5 20.2h1M15.5 20.2h1M18.5 20.2h1" stroke="#712B13" stroke-width="1.1"/>',
+]
+/** A strategic robot's eyes in its visor, one look for each robot in turn: two round lenses, two bars, one big lens, a
+ * scanner line. */
+const STRATEGIC_EYES = [
+  '<circle cx="12.5" cy="13.9" r="1.7" fill="LIGHT"/><circle cx="19.5" cy="13.9" r="1.7" fill="LIGHT"/>'
+    + '<circle cx="13.1" cy="13.3" r="0.5" fill="#FAEEDA"/><circle cx="20.1" cy="13.3" r="0.5" fill="#FAEEDA"/>',
+  '<path d="M10.8 14h3.8M17.4 14h3.8" stroke="LIGHT" stroke-width="1.6"/>',
+  '<circle cx="16" cy="14" r="2.4" fill="LIGHT"/><circle cx="16" cy="14" r="1" fill="DARK"/><circle cx="16.8" cy="13.2" r="0.5" fill="#FAEEDA"/>',
+  '<path d="M10.5 14h11" stroke="LIGHT" stroke-width="0.8" opacity="0.6"/><circle cx="18.5" cy="14" r="1.5" fill="LIGHT"/>',
+]
+/** A strategic robot's antenna, for the first four robots, the next four and the last four: a ball, two prongs, a bolt. */
+const STRATEGIC_ANTENNAS = [
+  '<path d="M16 7V3.5" stroke="EDGE" stroke-width="1.4"/><circle cx="16" cy="3" r="1.8" fill="LIGHT" stroke="EDGE" stroke-width="0.8"/>',
+  '<path d="M11 7.5L8.5 2.5M21 7.5l2.5-5" stroke="EDGE" stroke-width="1.3"/><circle cx="8.3" cy="2.2" r="1.3" fill="LIGHT"/><circle cx="23.7" cy="2.2" r="1.3" fill="LIGHT"/>',
+  '<path d="M17.5 1l-3.2 3.8h3l-2.6 3.4" fill="none" stroke="LIGHT" stroke-width="1.4"/>',
+]
+/** A strategic robot's chest, one for each robot in turn: a panel with lit readouts, an armoured plate with a glowing core. */
+const STRATEGIC_CHESTS = [
+  '<rect x="9" y="24.5" width="14" height="6" rx="2" fill="BODY" stroke="EDGE" stroke-width="1"/>'
+    + '<rect x="13" y="26" width="6" height="3" rx="0.8" fill="DARK"/><path d="M14 27.5h1M16.2 27.5h1.8" stroke="GLOW" stroke-width="0.8"/>',
+  '<path d="M6 24h20l-2 6.5H8z" fill="BODY" stroke="EDGE" stroke-width="1"/>'
+    + '<circle cx="16" cy="27" r="1.9" fill="DARK"/><circle cx="16" cy="27" r="0.9" fill="GLOW"/>',
+]
+/** How many looks a strategic robot has before they come round again: each head (3) with each eyes (4). */
+export const STRATEGIC_LOOKS = STRATEGIC_HEADS.length * STRATEGIC_EYES.length
+
+/** The robot on top of a strategic robot's column: drawn in more detail than a tactical one, in a 32-unit box, with a
+ * visor, ears or armour, and a chest panel or a glowing core; its head, eyes, antenna, chest and colours change with its
+ * place, so each of the first twelve strategic robots looks different from the others. */
+export function strategicRobotSvgOf(place: number): string {
+  const paint = STRATEGIC_PAINTS[place % STRATEGIC_PAINTS.length]!
+  const glow = STRATEGIC_GLOWS[place % STRATEGIC_GLOWS.length]!
+  const antenna = STRATEGIC_ANTENNAS[Math.floor(place / STRATEGIC_EYES.length) % STRATEGIC_ANTENNAS.length]!
+  const parts = antenna + STRATEGIC_HEADS[place % STRATEGIC_HEADS.length]! + STRATEGIC_EYES[place % STRATEGIC_EYES.length]!
+    + STRATEGIC_CHESTS[place % STRATEGIC_CHESTS.length]!
+  const painted = parts.replaceAll('BODY', paint.body).replaceAll('EDGE', paint.edge).replaceAll('LIGHT', paint.light)
+    .replaceAll('DARK', STRATEGIC_DARK).replaceAll('GLOW', glow)
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round">${painted}</svg>`
+}
+
+/** The robot drawn for a robot of kind at its place: a strategic robot's own detailed set, else today's plain set,
+ * which a tactical robot and one nobody gave a kind are drawn with. */
+export function robotOfKindSvgOf(kind: RobotKind, place: number): string {
+  return kind === 'strategic' ? strategicRobotSvgOf(place) : robotSvgOf(place)
+}
