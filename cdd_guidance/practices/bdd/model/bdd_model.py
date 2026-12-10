@@ -10,8 +10,9 @@ from harness.mcp.mcp_annotations import mcp
 from harness.graph.file_texts import FileTexts
 from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
-from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
-from harness.graph.graph import Graph, Node
+from harness.graph.node_names import NodeNames
+from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
+from harness.graph.graph import Graph
 
 
 from cdd_guidance.practices.bdd.model.nodes import Context, Description, HoldsBlocks, Observation, private_probe_in_text
@@ -32,16 +33,6 @@ class SpecBodiesNotKept(ContentNotHeld):
             f"spec's imports and setup gone: {'; '.join(tests)}. Keep the spec in its code format, or render it to another code format"
         )
         self.tests = tests
-
-
-def _phrase_renamed(text: str, old: str, new: str) -> str:
-    """text with the first place it writes old as a whole phrase, in any case, written with new, in lower case where
-    text writes old in lower case; text as it is when it does not write old."""
-    found = re.search(rf"(?<![\w$]){re.escape(old)}(?![\w$])", text, re.IGNORECASE)
-    if found is None:
-        return text
-    written = new.lower() if found.group(0).islower() else new
-    return text[:found.start()] + written + text[found.end():]
 
 
 @agent_toolset
@@ -90,30 +81,17 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
 
     @mcp
     @agent_tool
+    @persisted
     def rename(self, name: str) -> "BddModel":
-        """Call this spec name: its own lines name it name in each format that writes a spec's name, as a realization's
-        title does, and the knowledge graph calls it name (``PersistentNode.rename``). Then its first top describe, the
-        first the spec holds on the graph, is called by the spec's new name in place of its old one where its name writes
-        that, through its own node edit (*Description* ``rename``), so each format writes it at its path; answer the
-        spec."""
-        top = self._first_top_describe()
-        old = self.name
+        """Call this spec and its first top describe, the subject the spec describes, name, as one change: each format
+        renders the spec with both renamed (``renamed_in_read``), so a realization writes its title and its describe's
+        heading and code its describe's line, and the knowledge graph calls both name. A format that cannot write the
+        rename refuses it before the graph changes (``PersistentNode.rename``); answer the spec."""
+        top = self.first_held("descriptions")
         super().rename(name)
         if top is not None:
-            renamed = _phrase_renamed(top.name, old, name)
-            if renamed != top.name:
-                top.rename(renamed)
+            NodeNames(self._graph_node.practice.reading.in_graph).call(top, name)
         return self
-
-    def _first_top_describe(self) -> Description | None:
-        """The first describe this spec holds on the knowledge graph, as a node its tools name by the file the spec's
-        were; none for a spec that holds none."""
-        node = self._graph_node
-        edges = node.practice.reading.in_graph.edge_index
-        first: Node | None = next((child for child in edges.direct_children(node) if child.type == "Description"), None)
-        if first is None:
-            return None
-        return first if isinstance(first, Description) else Description.from_graph_node(first, node.practice, self.change_file)
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
         """Write name on lines, the spec's own lines in its file: the spec read from them by its format's adapter, named
@@ -127,8 +105,11 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
             raise OwnLinesNotWritten(self, "rename")
 
     def renamed_in_read(self, read: "BddModel", name: str) -> None:
-        """Call read, this spec as its format's adapter read it, name: a realization's title names the spec."""
+        """Call read, this spec as its format's adapter read it, and its first describe, name: a realization's title
+        names the spec, and code names it by its file, so only its describe's line changes there."""
         read.name = name
+        if read.descriptions:
+            read.descriptions[0].name = name
 
     def span_lines(self, texts: FileTexts, place: Location | None) -> NodeLines:
         """The whole spec in its file, at place, else the lines it is read from."""

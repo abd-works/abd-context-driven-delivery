@@ -10,7 +10,6 @@ from typing import Callable, Iterable, List, Optional, Tuple, Union
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.source_code import CODE_LANGUAGES, JAVASCRIPT, PYTHON, TYPESCRIPT, BraceCall, CodeBody, CodeLanguage, InsideLines, WrittenBlock
 from harness.graph.graph import Graph
-from harness.graph.node_lines import NodeLines
 
 from cdd_guidance.practices.bdd.model.spec_reshape import SpecReshape
 from harness.guidance.practice_formats import Reshaped, Written
@@ -110,10 +109,6 @@ class CodeBddModel(BddModel):
     def parse(self, text: str, file: str = "") -> "CodeBddModel":
         self.check_readable(text)
         return self.parse_code(text)
-
-    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write nothing: code names a spec by its file, which a rename does not move, and writes its top describe's new
-        name as that describe's own rename (``BddModel.rename``)."""
 
     def spec_read(self, lines: List[str]) -> "CodeBddModel":
         """The spec lines write, read by a model of this language made for it alone, which renders it again."""

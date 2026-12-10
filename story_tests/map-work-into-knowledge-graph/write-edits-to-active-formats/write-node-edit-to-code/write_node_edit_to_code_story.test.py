@@ -392,18 +392,18 @@ with story("Write Node Edit To Code"):
         with and_("harness/graph/change_log_spec.py holds the spec change log on its own lines"):
             pass
         with when("the Agent renames the spec change log through its node tool"):
-            # Agent -> spec.rename -> PersistentNode.persist(change) -> BddModel.renamed_on_own_lines (the realization's title)
-            #   -> PersistentNode.write_in("python", change) -> PersistentNode._place_renamed -> PythonBddModel.renamed_on_own_lines
+            # Agent -> spec.rename -> PersistentNode.persist(change) -> BddModel.renamed_on_own_lines (the realization's title and top describe)
+            #   -> PersistentNode.write_in("python", change) -> PersistentNode._place_renamed -> PythonBddModel.renamed_on_own_lines (its top describe)
             #   -> ChangeLog.passed("python")
             self.project.call_from_chat("spec.rename", file=BDD_REALIZATION, read_path="change-log", name="Change Journal")
-        with then("harness/graph/change_log_spec.py holds the new name on the spec's own lines"):
-            expect(self.project.lines_changed(BDD_SPEC_CODE)).to(equal([('with describe("the change log a graph keeps its edits in"):', 'with describe("the change journal a graph keeps its edits in"):')]))
+        with then("harness/graph/change_log_spec.py holds the new name on its first top describe's line, which names the subject the spec describes"):
+            expect(self.project.lines_changed(BDD_SPEC_CODE)).to(equal([('with describe("the change log a graph keeps its edits in"):', 'with describe("Change Journal"):')]))
         with and_("every other line of harness/graph/change_log_spec.py is as it was"):
             expect(len((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8").splitlines())).to(equal(len(BDD_SPEC_CODE_TEXT.splitlines())))
         with and_("the code format has passed the rename in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
-        with and_("the realization's title names the new name"):
-            expect(self.project.lines_changed(BDD_REALIZATION)).to(equal([("# BDD Realization — change log", "# BDD Realization — Change Journal"), ("### the change log a graph keeps its edits in", "### the change journal a graph keeps its edits in")]))
+        with and_("the realization's title and its first top describe's heading name the new name"):
+            expect(self.project.lines_changed(BDD_REALIZATION)).to(equal([("# BDD Realization — change log", "# BDD Realization — Change Journal"), ("### the change log a graph keeps its edits in", "### Change Journal")]))
 
     with scenario("Each practice writes its node's edit on the node's own lines in its code file | UX | screen Story Map | cdd_guidance/practices/stories/app/story-map/story-map.tsx"):
         with given("the code format is active for the UX practice"):

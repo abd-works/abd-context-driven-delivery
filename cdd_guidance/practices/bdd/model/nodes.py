@@ -186,6 +186,13 @@ class HoldsBlocks:
         """The blocks held straight in it, in the order its file writes them."""
         raise NotImplementedError
 
+    def first_held(self, kind: str) -> Node | None:
+        """The first block it holds on the knowledge graph by an edge of kind, such as a spec's first describe by
+        ``descriptions``, in the order the graph holds them; none when it holds none."""
+        node = self._graph_node
+        held = node.practice.reading.in_graph.edge_index.from_parent(kind, node)
+        return held[0].child if held else None
+
     def hold_blocks(self, blocks: list) -> None:
         """Hold blocks straight in it, in that order, which a render writes them in."""
         raise NotImplementedError
