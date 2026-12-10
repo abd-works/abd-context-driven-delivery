@@ -1,0 +1,25 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-10T17:56:22.736870+00:00",
+  "prompts": [
+    {
+      "id": "10a4823fef1a",
+      "text": "After the Increment 3 artifacts are generated: create the thin slice with the story-map tools (story-map.new_increment, increment.add_story) \u2014 Increment 3's stories, and Track Changes In Git as its own increment.",
+      "steps": [
+        {
+          "text": "Read the thin slice template and the current thin-slice.md",
+          "state": "done"
+        },
+        {
+          "text": "Write Increment 3's increment with its new stories and the stories it retires, by hand",
+          "state": "done"
+        },
+        {
+          "text": "Write Track Changes In Git as its own increment, by hand",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}
