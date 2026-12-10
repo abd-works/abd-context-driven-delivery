@@ -399,6 +399,64 @@ with description("a spec rendered to code"):
                 equal(_COMMENTED_CART.replace("with an item added", "with one item added").splitlines())
             )
 
+    with context("that was developed, with a comment written above its first it"):
+        with before.each:
+            self.spec = PythonBddModel().parse_code(_TWO_CHECKS.replace('    with it("should be empty"):', '    # Nothing added yet.\n    with it("should be empty"):'))
+            self.spec.read_in = self.spec
+            self.cart = self.spec.descriptions[0]
+
+        with it("should read the comment as the it's"):
+            expect(self.cart.observations[0].written.lead).to(equal(["    # Nothing added yet."]))
+
+        with it("should write the comment above the it once the it is moved after the other"):
+            empty, full = self.cart.held_blocks()
+            self.cart.hold_blocks([full, empty])
+            rendered = self.spec.block_rendered(self.spec)
+            expect(rendered[rendered.index('    with it("should be empty"):') - 1]).to(equal("    # Nothing added yet."))
+
+    with context("that was developed, with a comment written above its second context"):
+        with before.each:
+            self.spec = PythonBddModel().parse_code(_CART_PYTHON.replace('    with context("with an item added"):', '    # One apple in.\n    with context("with an item added"):'))
+            self.spec.read_in = self.spec
+            self.cart = self.spec.descriptions[0]
+
+        with it("should read the comment as the second context's"):
+            expect(self.cart.contexts[1].written.lead[-1]).to(equal("    # One apple in."))
+
+        with it("should write the comment above the context once the context is moved before the other"):
+            created, added = self.cart.held_blocks()
+            self.cart.hold_blocks([added, created])
+            rendered = self.spec.block_rendered(self.spec)
+            expect(rendered[rendered.index('    with context("with an item added"):') - 1]).to(equal("    # One apple in."))
+
+        with it("should take the comment out with the context"):
+            self.cart.hold_blocks(self.cart.held_blocks()[:1])
+            expect("    # One apple in." in self.spec.block_rendered(self.spec)).to(equal(False))
+
+    with context("that was developed in typescript, with a comment written above a describe"):
+        with before.each:
+            self.spec = TypeScriptBddModel().parse_code(_CART_TYPESCRIPT.replace('  describe("that has been created", () => {', '  // A cart nobody has added to.\n  describe("that has been created", () => {'))
+            self.spec.read_in = self.spec
+
+        with it("should read the comment as the describe's, not the setup of the describe above it"):
+            expect(self.spec.descriptions[0].contexts[0].written.lead[-1]).to(equal("  // A cart nobody has added to."))
+
+        with it("should take the comment out with the describe"):
+            self.spec.descriptions[0].hold_blocks([])
+            expect("  // A cart nobody has added to." in self.spec.block_rendered(self.spec)).to(equal(False))
+
+    with context("that keeps a typescript setup for translation, written right above its first context"):
+        with before.each:
+            kept = '    # typescript body to translate:\n    # cart = new Cart();\n'
+            self.spec = PythonBddModel().parse_code(_CART_PYTHON.replace('    with before.each:\n        self.cart = Cart()\n\n', kept))
+            self.cart = self.spec.descriptions[0]
+
+        with it("should read the kept body as the describe's setup, in typescript"):
+            expect(self.cart.setup.language.name).to(equal("typescript"))
+
+        with it("should give the first context none of its lines"):
+            expect("    # typescript body to translate:" in self.cart.contexts[0].written.lead).to(equal(False))
+
     with context("that was read from a python spec that does not parse"):
         with it("should refuse to read it as an empty spec"):
             expect(lambda: _render("markdown", _UNFINISHED_PYTHON, "python")).to(raise_error(UnreadableSpec))

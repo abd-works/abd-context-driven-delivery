@@ -230,7 +230,8 @@ class CodeBddModel(BddModel):
 
     def _read_block(self, node: Union[BddModel, BehaviorBlock], inside: Tuple[int, int], children: List[ChildBlock]) -> List[str]:
         """Read the lines inside one block: setup before the first child, each child with the lines above it,
-        and return the lines after the last child. Blank lines right above the first child belong to it."""
+        and return the lines after the last child. Every line between two children belongs to the child below it, and
+        the comment and blank lines right above the first child belong to that child (``_comment_above_first``)."""
         setup, leads, closing = InsideLines(self._lines, inside).split([(first, last) for first, last, _ in children])
         if children:
             setup, leads[0] = self._comment_above_first(setup, leads[0])
@@ -251,16 +252,20 @@ class CodeBddModel(BddModel):
         """The number line, counted from 1 in the text a parse reads, has in its file."""
         return line + self._numbered_from - 1
 
+    def _kept_for_translation(self, body: CodeBody) -> bool:
+        """Whether body, as this language's file was read, is a body of another language kept there for translation, as
+        comments under its note (*KeptLines* ``body``)."""
+        return body.language is not None and body.language is not self.language
+
     def _comment_above_first(self, setup: List[str], lead: List[str]) -> Tuple[List[str], List[str]]:
         """setup, and the lines above a block's first child, with the comment lines written right above that child, and
         the blank lines above them, given to the child: a comment above a block is the block's, so it moves and is taken
-        out with it. A body kept in another language for translation, written as comments under its note, stays the
-        setup it is."""
+        out with it. Comments the adapter reads as a body of another language kept for translation stay the setup they
+        are (``_kept_for_translation``)."""
         at = len(setup)
         while at and setup[at - 1].strip().startswith(self.language.line_comment):
             at -= 1
-        notes = {self.language.translation_note(other) for other in CODE_LANGUAGES if other is not self.language}
-        if at == len(setup) or any(line.strip() in notes for line in setup[at:]):
+        if at == len(setup) or self._kept_for_translation(self._kept_lines.body("\n".join(setup[at:]))):
             return setup, lead
         while at and not setup[at - 1].strip():
             at -= 1
