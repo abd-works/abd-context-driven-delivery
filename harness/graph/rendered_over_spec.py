@@ -75,3 +75,30 @@ with description("a node's lines written again from its adapter's render"):
 
         with it("should write nothing"):
             expect(self.patched).to(be_none)
+
+
+# A describe's lines as a person wrote them and as the adapter renders them: two blocks parted by a blank line.
+BLOCKS = ["with description('the log'):", "    with context('that is empty'):", "        pass", "", "    with context('that is full'):", "        pass"]
+
+
+with description("a node's lines rendered with one stretch of them moved"):
+    with context("that moves a block before another, the blank line between them written apart"):
+        with before.all:
+            self.after = [BLOCKS[0], *BLOCKS[4:6], "", *BLOCKS[1:3]]
+            self.rendered = RenderedOver(BLOCKS, BLOCKS)
+            self.moved = self.rendered.moved(self.after)
+
+        with it("should find the block moved, without its blank line"):
+            expect(self.moved).to(equal((4, 6, 1)))
+
+        with it("should give the lines as the move alone writes them"):
+            expect(self.rendered.moved_before(self.moved)).to(equal([BLOCKS[0], *BLOCKS[4:6], *BLOCKS[1:4]]))
+
+    with context("that a person wrote otherwise among the lines it passes"):
+        with it("should find no move"):
+            held = [BLOCKS[0], "    with context('that holds nothing'):", *BLOCKS[2:]]
+            expect(RenderedOver(BLOCKS, held).moved([BLOCKS[0], *BLOCKS[4:6], "", *BLOCKS[1:3]])).to(be_none)
+
+    with context("that changes a line besides"):
+        with it("should find no move"):
+            expect(RenderedOver(BLOCKS, BLOCKS).moved([BLOCKS[0], *BLOCKS[4:6], "", BLOCKS[1], "        return"])).to(be_none)

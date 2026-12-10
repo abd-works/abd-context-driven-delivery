@@ -5,7 +5,6 @@ file as it was."""
 from __future__ import annotations
 
 import re
-from difflib import SequenceMatcher
 from typing import TYPE_CHECKING
 
 from harness.graph.location import Location
@@ -22,8 +21,9 @@ class StoryTestBlock(NodeLines):
     """*StoryTestBlock* is the block of code one node of a story map is written as in a story test, such as a
     scenario's `with scenario("Add one book"):` and every line indented under it: from the line the knowledge graph
     places the node at in the code format now (``Node.places``), or the place it is given, such as the story call a
-    story is headed under, down to the last line indented further than that one. Its writes change only those lines, and move the places of every other node the graph read from the file, as
-    *NodeLines* does; a node's adapter renders what an edit puts in, moves or takes out of it."""
+    story is headed under, down to the last line indented further than that one. Its writes change only those lines,
+    and move the places of every other node the graph read from the file, as *NodeLines* does, a render that moves a
+    stretch of its lines written as that move; a node's adapter renders what an edit puts in, moves or takes out of it."""
 
     def __init__(self, node: Node, texts: FileTexts, format: str, writing: StoryWriting, place: Location | None = None) -> None:
         super().__init__(node, texts, place or node.places[format])
@@ -51,21 +51,6 @@ class StoryTestBlock(NodeLines):
     def path(self) -> str:
         """The path of the node on the knowledge graph its block writes."""
         return self._node.path
-
-    def rendered_over(self, before: list[str], after: list[str]) -> bool:
-        """Write after, its node as its format's adapter renders it once edited, over its own lines, which the adapter
-        rendered as before. A render that moves one stretch of its lines to another place among them, every line as
-        the file writes it, such as a scenario moved before another, is written as that move, so every node written in the
-        lines moved keeps its place in them (*NodeLines* ``_move_block``); any other render writes only the lines it
-        changed (*NodeLines* ``rendered_over``)."""
-        moved = _moved_stretch(before, after)
-        held = self.text
-        if moved is None or len(held) != len(before) or held[min(moved):max(moved)] != before[min(moved):max(moved)]:
-            return super().rendered_over(before, after)
-        start, end, target = moved
-        first, _ = self._span
-        self._move_block(first + start, first + end - 1, first + target, self._file_lines[first + start - 1:first + end - 1])
-        return True
 
     def location_of(self, start: int, end: int) -> Location:
         """Where lines start to end of its span, counted from its first line, are written in the story test."""
@@ -169,21 +154,6 @@ class BraceBlockWithComments(BraceBlock):
 _CHAINED_CALL = re.compile(r"^(?:\}\)\s*)?\.(?:and|but)\(", re.IGNORECASE)
 # How a line that closes a callback, or chains onto one, begins.
 _CLOSING = ("}", ")", ".")
-
-
-def _moved_stretch(before: list[str], after: list[str]) -> tuple[int, int, int] | None:
-    """Where after is before with one stretch of its lines moved, every line as it was, to another place among them:
-    the first line of the stretch, the line after it, and the line it goes before, counted from the first line; none
-    when after is not before so moved."""
-    changed = [opcode for opcode in SequenceMatcher(None, before, after, autojunk=False).get_opcodes() if opcode[0] != "equal"]
-    tags = sorted(opcode[0] for opcode in changed)
-    if tags != ["delete", "insert"]:
-        return None
-    taken = next(opcode for opcode in changed if opcode[0] == "delete")
-    put = next(opcode for opcode in changed if opcode[0] == "insert")
-    if before[taken[1]:taken[2]] != after[put[3]:put[4]]:
-        return None
-    return taken[1], taken[2], put[1]
 
 
 def depth_of(line: str) -> int:

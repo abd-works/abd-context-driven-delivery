@@ -62,8 +62,21 @@ class NodeLines:
         """Write after, its node as its format's adapter renders it once edited, over its own lines, which the adapter
         rendered as before: only the lines the edit changed in the render are written, each over the line of the file
         that writes it, so every line a person wrote that the edit did not change stays as they wrote it; whether each
-        changed line was found in the file, and so was written."""
-        changes = RenderedOver(before, self.text).changes(after)
+        changed line was found in the file, and so was written. A render that moves one stretch of its lines to another
+        place among them, such as a scenario moved before another, is written as that move first, so every node written
+        in the lines moved keeps its place in them (``_move_block``), then any line the render writes apart from it,
+        such as a blank line between two blocks."""
+        rendered = RenderedOver(before, self.text)
+        moved = rendered.moved(after)
+        if moved is not None:
+            start, end, target = moved
+            first, _ = self._span
+            self._move_block(first + start, first + end - 1, first + target, self._file_lines[first + start - 1:first + end - 1])
+            before = rendered.moved_before(moved)
+            if before == after:
+                return True
+            rendered = RenderedOver(before, self.text)
+        changes = rendered.changes(after)
         if changes is None:
             return False
         first, _ = self._span
@@ -196,15 +209,18 @@ class NodeLines:
     def _moved(self, line_after: Callable[[int], int]) -> None:
         """Every node the graph read from this file, in every practice it holds, since a code file one practice reads
         as classes another reads as building blocks: its source and each other place it is written in this file moved
-        as line_after moves a line; and each practice's node of the file itself read again (``_file_read_again``)."""
+        as line_after moves a line, and each line a fact of its practice's own keeps (``PracticeReading.lines_moved``);
+        and each practice's node of the file itself read again (``_file_read_again``)."""
         for practice_nodes in self._practices_reading():
             held = practice_nodes.file_node(self._file)
+            reading = practice_nodes.practice.reading
             for node in practice_nodes.nodes():
                 if node is not held:
                     self._move_source(node, line_after)
                 written = node.data.get(WRITTEN_IN_FACT)
                 if written:
                     node.data[WRITTEN_IN_FACT] = {name: self._place_moved(place, line_after) for name, place in written.items()}
+                reading.lines_moved(node, self._file, line_after)
             self._file_read_again(held)
 
     def _file_read_again(self, held: Node | None) -> None:

@@ -8,7 +8,7 @@ import os
 import re
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.skipped_folders import scanned_files
@@ -125,6 +125,13 @@ class StoriesReading(PracticeReading):
         """An example is: a scenario uses it from where the story declares it, such as the examples module a story test
         imports its fixtures from or the Examples table of a markdown story."""
         return node.type == EXAMPLE_TYPE
+
+    def lines_moved(self, node: Node, file: str, line_after: Callable[[int], int]) -> None:
+        """Move each heading node is written under in file (``headings_of``) as line_after moves a line, so a second
+        edit in the session finds the heading where the first left it."""
+        headings = node.get_fact(HEADED_IN_FACT) if node.has_fact(HEADED_IN_FACT) else None
+        if headings and any(held == file for held, _line in headings):
+            node.set_fact(HEADED_IN_FACT, [[held, line_after(line) if held == file else line] for held, line in headings])
 
     def headings_of(self, node: Node) -> list[Location]:
         """The headings a story or an epic is written under in scenarios files other than the one it was read from (its

@@ -4,7 +4,7 @@ from __future__ import annotations
 import functools
 import importlib
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from harness.graph.load_scope import LoadScope, lies_under
 from harness.graph.practice_files import PracticeFiles
@@ -92,6 +92,12 @@ class PracticeReading:
         """Be read in graph, where nodes, the practice's part of it, holds the practice's nodes and edges."""
         self.graph = graph
         self.in_graph = nodes
+
+    def lines_moved(self, node: Node, file: str, line_after: Callable[[int], int]) -> None:
+        """Move each line of file a fact of node keeps besides its source and its places, as line_after moves a line,
+        once an edit wrote lines of file (*NodeLines*): the facts a practice keeps of its own, such as the headings a
+        story is written under in scenarios files, which a second edit in the session reads again. None for a practice
+        that keeps no such fact."""
 
     def parts_as_read(self, file: str) -> PartsAsRead | None:
         """file, a file of the practice's from its root, as it reads now, once an edit put a new node's lines in it: the

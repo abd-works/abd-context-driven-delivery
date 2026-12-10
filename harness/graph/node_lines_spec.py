@@ -11,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.file_node import FILE_NODE_TYPE
 from harness.graph.graph import Graph
+from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -82,6 +83,15 @@ with description("the lines a node of the graph is written on"):
         with it("should move every node below it up"):
             expect(self.nodes["Close Board"].source.start_line).to(equal(10))
 
+    with context("taken out above a heading a fact of its practice keeps"):
+        with before.each:
+            # A heading a story is written under in the file, as Stories keeps one for a story test's story call.
+            self.nodes["Close Board"].set_fact("headed_in", [[_MAP_FILE, 11], ["board/other.md", 11]])
+            self.lines["Draw Columns"].take_out()
+
+        with it("should move that heading up with the lines below, leaving headings in other files as they were"):
+            expect(self.nodes["Close Board"].get_fact("headed_in")).to(equal([[_MAP_FILE, 10], ["board/other.md", 11]]))
+
     with context("taken out at the foot of a place another node is written at in the file"):
         with before.each:
             # A place another format writes a node at, such as the card a model document gives a class, ending on the
@@ -101,6 +111,19 @@ with description("the lines a node of the graph is written on"):
 
         with it("should name each node at the line it moved to"):
             expect(_starts(self.stories)).to(equal({"Move Work On Board": 3, "Display Board": 5, "Close Board": 7, "Open Board": 8, "Draw Columns": 10}))
+
+    with context("rendered again with its last story moved before its first, the blank line between them written apart"):
+        with before.each:
+            # The sub-epic's lines down to its last story, as a render of the sub-epic writes them.
+            lines = NodeLines(self.nodes["Display Board"], self.graph.file_texts, Location(_MAP_FILE, 5, 11))
+            before = lines.text
+            self.written = lines.rendered_over(before, [*before[:2], before[6], "", *before[2:5]])
+
+        with it("should write the file as the render gives it"):
+            expect(self.path.read_text(encoding="utf-8").splitlines()[4:]).to(equal(["## (E) Display Board", "", "### (S) Person --> Close Board", "", "### (S) Person --> Open Board", "", "### (S) Board Pane --> Draw Columns"]))
+
+        with it("should name each story at the line it moved to"):
+            expect(_starts(self.stories)).to(equal({"Move Work On Board": 3, "Display Board": 5, "Close Board": 7, "Open Board": 9, "Draw Columns": 11}))
 
     with context("that another node puts lines in after"):
         with before.each:

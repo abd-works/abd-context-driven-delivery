@@ -24,6 +24,33 @@ class RenderedOver:
             elif tag == "delete":
                 self._unwritten.update(range(start, end))
 
+    def moved(self, after: list[str]) -> tuple[int, int, int] | None:
+        """Where after is before with one stretch of its lines moved to another place among them, every line it moves
+        and every line it passes as the file writes it: the first line of the stretch, the line after it and the line
+        it goes before, counted from the node's first line, its blank lines at either end left out, which a render may
+        write apart from the stretch, such as the blank line between two scenarios; none when after is not before so
+        moved (``moved_before``)."""
+        changed = [opcode for opcode in SequenceMatcher(None, self._before, after, autojunk=False).get_opcodes() if opcode[0] != "equal"]
+        if sorted(opcode[0] for opcode in changed) != ["delete", "insert"] or len(self._held) != len(self._before):
+            return None
+        taken = next(opcode for opcode in changed if opcode[0] == "delete")
+        put = next(opcode for opcode in changed if opcode[0] == "insert")
+        start, end = _without_blank_ends(self._before, taken[1], taken[2])
+        if start == end or self._before[start:end] != [line for line in after[slice(*_without_blank_ends(after, put[3], put[4]))]]:
+            return None
+        target = put[1]
+        first, last = min(start, target), max(end, target)
+        if self._held[first:last] != self._before[first:last]:
+            return None
+        return start, end, target
+
+    def moved_before(self, moved: tuple[int, int, int]) -> list[str]:
+        """before with the stretch moved (``moved``) moved, as the file holds it once that move is written."""
+        start, end, target = moved
+        stretch, rest = self._before[start:end], self._before[:start] + self._before[end:]
+        at = target if target < start else target - len(stretch)
+        return rest[:at] + stretch + rest[at:]
+
     def changes(self, after: list[str]) -> list[tuple[int, int, list[str]]] | None:
         """Each change from before to after as the file's lines it is written over, from the last up, so writing each
         in turn leaves the lines of the file a change has not reached in their places: the first line, the line after
@@ -61,3 +88,12 @@ class RenderedOver:
         if start - 1 in self._at:
             return self._at[start - 1] + 1, self._at[start - 1] + 1
         return (0, 0) if not self._before else None
+
+
+def _without_blank_ends(lines: list[str], start: int, end: int) -> tuple[int, int]:
+    """Lines start to end of lines without the blank lines at either end."""
+    while start < end and not lines[start].strip():
+        start += 1
+    while end > start and not lines[end - 1].strip():
+        end -= 1
+    return start, end
