@@ -5,7 +5,7 @@ levels as it moves, and a removal takes out with them; no other line of the file
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from harness.graph.node_lines import NodeLines
 
@@ -109,7 +109,7 @@ class HeadingNodeLines(NodeLines):
         if start <= target <= end or max(heads) > MARKED_LEVELS:
             return False
         own = start + len(without_blank_end(lines[start:end]))
-        if own == start < end and (start == 1 or not lines[start - 2].strip()) and lines[target - 2].strip():
+        if own == start < end and (start == 1 or not lines[start - 2].strip()) and self._listed_above(lines, target):
             # Its heading alone between blank lines, moved into a list of headings on the lines after each other: the
             # blank lines below it are taken out first, the one above it left to part what stood around it.
             self._replace(start + 1, end, [])
@@ -119,17 +119,27 @@ class HeadingNodeLines(NodeLines):
             # lines around it part a list from the nodes beside it, so they stay where they are and only its own lines
             # move.
             end = own
-        elif lines[end - 1].strip() and not (end == len(lines) and start > 1 and not lines[target - 2].strip()):
+        elif lines[end - 1].strip() and not (end == len(lines) and start > 1 and not self._listed_above(lines, target)):
             return False
         ending = self._texts.new_line(self._path)
         block = [f"{self._shifted(line, heads[1] - heads[0])}{ending}" for line in lines[start - 1:end]]
         if lines[end - 1].strip() and end == len(lines):
             # Its lines end the file with no blank line after them: they move with the blank line above them, put in
-            # above the blank line before other's heading, so the file ends as it did, on the lines above them.
-            self._move_block(start - 1, end, target - 1, [ending, *block])
+            # above the blank line before other's heading, so the file ends as it did, on the lines above them; before
+            # a heading on the file's first line, the blank line goes after them, between them and that heading.
+            if target == 1:
+                lines_written = self._file_lines
+                self._write([*block, lines_written[start - 2], *lines_written[:start - 2]], _ending_block_first(start, end))
+            else:
+                self._move_block(start - 1, end, target - 1, [ending, *block])
             return True
         self._move_block(start, end, target, block)
         return True
+
+    def _listed_above(self, lines: list[str], target: int) -> bool:
+        """Whether the line above line target holds text, as a heading listed on the line after another's does; a
+        heading on the file's first line has nothing above it."""
+        return target > 1 and bool(lines[target - 2].strip())
 
     def moved_under(self, parent: Node) -> bool:
         """Move its heading, the lines under it and every epic or story under it to be the last lines of parent and the
@@ -210,3 +220,18 @@ def start_taken_out(lines: list[str], start: int, end: int) -> int:
 def _first_written(at: int, put: list[str]) -> int:
     """The first line with text among put, the lines put in at line at."""
     return at + next((index for index, line in enumerate(put) if line.strip()), 0)
+
+
+def _ending_block_first(start: int, end: int) -> Callable[[int], int]:
+    """Where a line goes once lines start to end, which end the file after the blank line start - 1, are put first,
+    that blank line after them and every line above it after that."""
+    size = end - start + 1
+
+    def line_after(line: int) -> int:
+        if start <= line <= end:
+            return line - start + 1
+        return size + 1 if line == start - 1 else line + size + 1
+
+    # The lines moved, which a node holding them at its end keeps its end by (``NodeLines._move_source``).
+    line_after.span = (start, end)
+    return line_after

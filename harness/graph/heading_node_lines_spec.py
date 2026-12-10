@@ -177,3 +177,51 @@ with description("the lines a node headed in a markdown file is written on"):
 
         with it("should put the lines after its own, the blank line that ended them after the new lines"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_MODEL.replace("NodeChange\n\n## FileTexts", "NodeChange\n\n### Cache\n\n## FileTexts")))
+
+
+_MAP_FILE = ".context/story-map.md"
+_MAP = (
+    "# (E) Shop For Books\n\n## (E) Find Books\n\n### (S) Shopper --> Search Books\n\n"
+    "# (E) Buy Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book To Cart\n"
+)
+
+
+def _map_read(root: Path) -> Graph:
+    graph = Graph()
+    graph.load_files(str(root), ["stories"], [_MAP_FILE])
+    return graph
+
+
+def _map_lines_named(graph: Graph) -> list:
+    """Each node of the story map the graph holds, by its kind and name, with the lines its source names."""
+    nodes = graph.practices.named("stories").reading.in_graph.nodes()
+    return sorted((node.type, node.name, node.source.start_line, node.source.end_line) for node in nodes if node.source is not None and node.source.file == _MAP_FILE)
+
+
+with description("the lines an epic headed on a story map is written on"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / ".context").mkdir(parents=True)
+        self.path = self.root / _MAP_FILE
+        self.path.write_text(_MAP, encoding="utf-8")
+        self.graph = _map_read(self.root)
+        self.nodes = {node.name: node for node in self.graph.practices.named("stories").reading.in_graph.nodes() if node.type == "Epic"}
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("of the epic that ends the file, moved before the epic on the file's first line"):
+        with before.each:
+            self.moved = HeadingNodeLines(self.nodes["Buy Books"], self.graph.file_texts).moved_before(self.nodes["Shop For Books"])
+
+        with it("should move"):
+            expect(self.moved).to(equal(True))
+
+        with it("should put its heading and every node under it first, a blank line before the epic that was first, the file ending on the lines that were above it"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(
+                "# (E) Buy Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book To Cart\n\n"
+                "# (E) Shop For Books\n\n## (E) Find Books\n\n### (S) Shopper --> Search Books\n"
+            ))
+
+        with it("should name every node of the map at the lines a read of the file names it at"):
+            expect(_map_lines_named(self.graph)).to(equal(_map_lines_named(_map_read(self.root))))
