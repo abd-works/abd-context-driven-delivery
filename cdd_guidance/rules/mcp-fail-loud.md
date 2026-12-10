@@ -1,5 +1,5 @@
 ---
-description: "When a slash command or workflow names an MCP tool, call MCP only; if MCP fails, stop and report — no shell workaround; a failed node tool is reported, then its change is made by hand from the guidance"
+description: "When a slash command or workflow names an MCP tool, call MCP only; if MCP fails, stop and report — no shell workaround; a failed node tool is sent with the exact data to reproduce it to the chat that fixes CDD tools, fixed and retested there, then called again, never done by hand"
 alwaysApply: true
 ---
 
@@ -15,6 +15,6 @@ Shell invoke tails on deployed markdown apply only to operations that are **not*
 
 Matching a problem by hiding it behind a shell path leaves MCP broken for the next turn and trains the wrong habit. Fail loud so the integration gets fixed.
 
-## Node tools: warn, then edit by hand
+## Node tools: send the failure to be fixed, then try again
 
-A node tool writes one node of a practice's content, such as `epic.new_story`, `story.rename`, `scenario.new_step`, `domain-class.new_member`, `screen.rename` or `graph.batch`. When one fails, refuses, is missing, or answers `still_running` for more than a few minutes, report it in the chat first, with the tool name and its error, so the tool gets fixed. Then make the same change by hand, following the practice's guidance and templates for that fidelity, in every format the tool would have written (the markdown and the drawio both, for a story map), and validate the result against the fidelity's rules. The work goes on while the tool is broken, and the warning makes sure the failure is still seen and fixed. A shell script or `python -c` is still never the substitute: the hand edit follows the guidance, so it keeps the practice's rules.
+A node tool writes one node of a practice's content, such as `epic.new_story`, `story.rename`, `scenario.new_step`, `domain-class.new_member`, `screen.rename` or `graph.batch`. When one fails, refuses, is missing, or answers `still_running` for more than a few minutes, never make the change by hand. Send the failure to the chat that fixes CDD's tools, with everything needed to make it happen again: the tool name, the exact arguments of the call, the error text word for word, the session, branch and commit, and the files and lines the call reads or writes. That chat reproduces it, fixes it, tests the fix, and answers when it is shipped; then run the same call again. Do this for every failure, each time it happens. A hand edit hides the failure, so the tool stays broken for every later call and the edit misses formats and rules the tool keeps; a shell script or `python -c` is never the substitute either.
