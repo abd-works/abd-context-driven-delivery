@@ -264,10 +264,9 @@ with description("a language adapter"):
 
         with context("written in part over a folder that holds files it does not write"):
             with it("should leave them, since another install's toolsets may have written them"):
-                part_path = Path(tempfile.mkdtemp(prefix="language-adapter-"))
-                _install(part_path)
-                _install(part_path, ("space.kanban.ticket:Ticket",))
-                expect((part_path / _ADAPTERS / "space/kanban/board.ts").is_file()).to(be_true)
+                # Written over the whole install this context made, which holds the board's file it does not write.
+                _install(self.install_path, ("space.kanban.ticket:Ticket",))
+                expect((self.root / "space/kanban/board.ts").is_file()).to(be_true)
 
         with context("whose tools run on the one toolset a project holds, which no call loads by name"):
             with before.all:
