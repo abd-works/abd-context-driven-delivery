@@ -20,6 +20,7 @@ import re
 from pathlib import Path
 from typing import List, Optional
 
+from harness.graph.drawn_ids import DrawnPaths
 from harness.whiteboard import Arrow, BoardElement, Box, ElementId, KeepsDocumentOnBoard, Section, Shape, Whiteboard, WhiteboardNode
 
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen, StoryDemoControl, Transition
@@ -67,7 +68,9 @@ class DrawnNode(UxNode, WhiteboardNode):
         while node is not None and not isinstance(node, UxMap):
             names.append(f"{node.semantic_type()}:{node.name}")
             node = node.parent
-        return ElementId.of(role, *reversed(names), length=self.KEY_LENGTH, parts=parts)
+        element = ElementId.of(role, *reversed(names), length=self.KEY_LENGTH, parts=parts)
+        DrawnPaths.drawn(str(element), self.node_path, part=role)
+        return element
 
     def board_box(self) -> Box:
         return self.box
@@ -188,8 +191,10 @@ class WhiteboardTransition(Transition, DrawnNode):
         if not isinstance(self.from_screen, WhiteboardScreen) or not isinstance(self.to_screen, WhiteboardScreen):
             return []
         label = f"[{self.nav_type}] {self.trigger}" if self.nav_type.is_named_on_label else self.trigger
+        element = ElementId.of("transition", self.from_screen.name, self.to_screen.name, self.trigger, length=self.KEY_LENGTH)
+        DrawnPaths.drawn(str(element), self.node_path, part="transition")
         return [Arrow(
-            ElementId.of("transition", self.from_screen.name, self.to_screen.name, self.trigger, length=self.KEY_LENGTH),
+            element,
             from_id=self.from_screen.element_id("screen"), to_id=self.to_screen.element_id("screen"),
             label=label, dash=self.nav_type.is_tab, head="arrow",
         )]

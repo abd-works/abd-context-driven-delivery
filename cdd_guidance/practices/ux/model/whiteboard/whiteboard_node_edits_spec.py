@@ -32,9 +32,13 @@ class _DrawnMap:
     def node(self, node_type: str, name: str):
         return next(node for node in self.nodes.nodes() if node.type == node_type and node.name == name and node.source.file == _MAP_FILE)
 
-    def drawn(self, node, operation: str, arguments: dict, name_before: str = "") -> bool:
-        """Whether the edit, already made in the JSON document, was drawn on the board."""
-        change = NodeChange("ux", node.path, _MAP_FILE, operation, arguments, node_name=name_before or node.name)
+    def kept(self, node, operation: str, arguments: dict) -> NodeChange:
+        """The change an edit of node about to be made makes, kept with what the board draws before it, as the change
+        log keeps it."""
+        return node._with_places_kept(NodeChange("ux", node.path, _MAP_FILE, operation, arguments, node_name=node.name))
+
+    def drawn(self, node, change: NodeChange) -> bool:
+        """Whether change, already made in the JSON document, was drawn on the board."""
         return node.lines_written_in("whiteboard", change)
 
     @property
@@ -56,8 +60,9 @@ with description("a node of a UX map edited in its JSON document, drawn on the b
         with before.all:
             self.map = _DrawnMap()
             region = self.map.node("Region", "product list")
+            change = self.map.kept(region, "rename", {"name": "Products Shown"})
             inspect.unwrap(Screen.rename)(region, "Products Shown")
-            self.written = self.map.drawn(region, "rename", {"name": "Products Shown"}, "product list")
+            self.written = self.map.drawn(region, change)
 
         with it("should be drawn"):
             expect(self.written).to(be_true)
@@ -69,8 +74,9 @@ with description("a node of a UX map edited in its JSON document, drawn on the b
         with before.all:
             self.map = _DrawnMap()
             screen = self.map.node("Screen", "Cart")
+            change = self.map.kept(screen, "rename", {"name": "Basket"})
             inspect.unwrap(Screen.rename)(screen, "Basket")
-            self.written = self.map.drawn(screen, "rename", {"name": "Basket"}, "Cart")
+            self.written = self.map.drawn(screen, change)
 
         with it("should be drawn"):
             expect(self.written).to(be_true)
@@ -85,8 +91,9 @@ with description("a node of a UX map edited in its JSON document, drawn on the b
         with before.all:
             self.map = _DrawnMap()
             region = self.map.node("Region", "product list")
+            change = self.map.kept(region, "edit_field", {"field": "area", "text": "main"})
             region.field_edited("area", "main")
-            self.written = self.map.drawn(region, "edit_field", {"field": "area", "text": "main"})
+            self.written = self.map.drawn(region, change)
 
         with it("should be drawn"):
             expect(self.written).to(be_true)
@@ -115,8 +122,9 @@ with description("a node of a UX map edited in its JSON document, drawn on the b
         with before.all:
             self.map = _DrawnMap()
             region = self.map.node("Region", "product list")
+            change = self.map.kept(region, "new_control", {"name": "Checkout Now", "control_type": "button"})
             region.part_put_in("Control", "Checkout Now", control_type="button")
-            self.written = self.map.drawn(region, "new_control", {"name": "Checkout Now", "control_type": "button"})
+            self.written = self.map.drawn(region, change)
 
         with it("should be drawn"):
             expect(self.written).to(be_true)

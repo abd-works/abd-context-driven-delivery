@@ -38,6 +38,14 @@ class UxNode(PersistentNode):
     # such tool.
     editable_fields: tuple[str, ...] = ()
 
+    @property
+    def node_path(self) -> str:
+        """Its path on the knowledge graph: each node's own part of its path, from its map down, as a copy a render draws
+        holds it too, which a drawing says each element it draws for it draws (*DrawnPaths*)."""
+        own = self.read_path.rsplit("/", 1)[-1]
+        parent = getattr(self, "parent", None)
+        return f"{parent.node_path}/{own}" if isinstance(parent, UxNode) else own
+
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
 
@@ -68,8 +76,13 @@ class UxNode(PersistentNode):
         if not getattr(self._practice.formats.adapter_class(format), "holds_screens", True):
             return True
         if format in DRAWN_FORMATS and change.operation == "edit_field":
-            return self._drawn_renamed(format)
+            return self._drawn_renamed(format, change)
         return super().lines_written_in(format, change)
+
+    def keeps_drawn_before(self, operation: str) -> bool:
+        """A field edit keeps what each drawing drew before it too, since a field can be part of a cell's id and its
+        drawing pairs each cell as a rename does."""
+        return operation == "edit_field" or super().keeps_drawn_before(operation)
 
     def _renumber(self, nodes: List["UxNode"]) -> None:
         for index, node in enumerate(nodes):

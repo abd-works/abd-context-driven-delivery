@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from harness.graph.drawn_ids import DrawnPaths
 from harness.installation.json_file import JsonFile
 from cdd_guidance.practices.ux.model.nodes import (
     ContentType, Control, NavComponent, Region, Screen, ServesStories, StoryDemoControl, Transition,
@@ -278,11 +279,16 @@ class DrawioScreen(Screen, DrawnServed):
                 self.append_region(region)
 
     def cli_record(self, column: int) -> Dict[str, Any]:
-        """This screen in the drawio-ux command line's state, in column."""
+        """This screen in the drawio-ux command line's state, in column. Its card on each page, and the stories callout
+        under it, are said to draw it (*DrawnPaths*); the command line numbers each cell drawn inside its card under the
+        card's id, which a drawing keys by the card's."""
+        cell, flow = self.cell_id_of(self.drawn_path, self.name), self.redrawn_cell_ids_of(self.drawn_path, self.name)[0]
+        for drawn, part in ((cell, "screen"), (flow, "flow"), (f"{cell}/callout", "callout")):
+            DrawnPaths.drawn(drawn, self.node_path, part=part)
         return {
             "name": self.name,
-            "id": self.cell_id_of(self.drawn_path, self.name),
-            "flowId": self.redrawn_cell_ids_of(self.drawn_path, self.name)[0],
+            "id": cell,
+            "flowId": flow,
             "layout": _CLI_LAYOUTS.get((self.layout or "").strip().lower(), "stack"),
             "uxLayout": self.layout,
             "tabOf": self.chrome_of.name if self.chrome_of else None,
@@ -528,7 +534,7 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
                     "label": transition.trigger or transition.name,
                     "dashed": transition.nav_type.is_tab,
                     "navType": transition.nav_type,
-                    **transition.drawn_ids,
+                    **_said_drawn(transition),
                 }
                 for transition in self.transitions
             ],
@@ -572,3 +578,11 @@ def _is_annotation(name: str) -> bool:
 def _plain_text(markup: str) -> str:
     plain = re.sub(r"<[^>]+>", " ", markup or "")
     return html.unescape(re.sub(r"\s+", " ", plain)).strip()
+
+
+def _said_drawn(transition: Transition) -> dict[str, str]:
+    """The ids the drawing gives transition's arrow on each page, each said to draw it (*DrawnPaths*)."""
+    ids = transition.drawn_ids
+    for part, drawn in ids.items():
+        DrawnPaths.drawn(drawn, transition.node_path, part=part)
+    return ids
