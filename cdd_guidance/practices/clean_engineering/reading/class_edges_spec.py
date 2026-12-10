@@ -232,11 +232,15 @@ _FLEET_SCRIPT = {
     ),
 }
 
-# A chain whose constructor is handed its first link on a line of its own, in Python, and a hook whose constructor is
-# handed its ring the same way, in TypeScript.
+# A chain whose constructor is handed its first link on a line of its own, and which returns its last link on another
+# line than its operation's first, in Python; and a hook whose constructor is handed its ring, and which returns it, the
+# same way, in TypeScript.
 _YARD = {
-    "yard/chain.py": "class Link:\n    pass\n\n\nclass Chain:\n    def __init__(\n        self,\n        first: Link,\n    ) -> None:\n        self.first = first\n",
-    "yard/hook.ts": "export class Ring {}\n\nexport class Hook {\n  constructor(\n    private readonly ring: Ring,\n  ) {}\n}\n",
+    "yard/chain.py": (
+        "class Link:\n    pass\n\n\nclass Chain:\n    def __init__(\n        self,\n        first: Link,\n    ) -> None:\n        self.first = first\n\n"
+        "    def last(\n        self,\n    ) -> Link:\n        return self.first\n"
+    ),
+    "yard/hook.ts": "export class Ring {}\n\nexport class Hook {\n  constructor(\n    private readonly ring: Ring,\n  ) {}\n\n  held(\n  ): Ring {\n    return this.ring;\n  }\n}\n",
 }
 
 # A page in TSX that renders a class component and a function component as elements, and a view that renders the
@@ -578,7 +582,7 @@ with description("the edges Clean Engineering reads between classes of the code"
         with it("should keep on the dependsOn edge each line of the class's file that names the class it reaches"):
             expect(_named_on(self.fixture, "dependsOn", "Lamp", "Bulb")).to(equal([8]))
 
-    with context("with constructors whose parameters a class types, each on a line of its own"):
+    with context("with operations whose parameters and return types a class types, each on a line of its own"):
         with before.all:
             self.fixture = practice_from_files(_YARD)
 
@@ -588,11 +592,17 @@ with description("the edges Clean Engineering reads between classes of the code"
         with it("should keep on a TypeScript parameter's type edge the line its type is written on"):
             expect(_named_on(self.fixture, "hasType", "ring", "Ring", "Parameter")).to(equal([5]))
 
-        with it("should give a rename of the Python class the parameter's line to write its new name on"):
-            expect(_lines_renamed(self.fixture, "Link", "python")).to(contain(8))
+        with it("should give a rename of the Python class the parameter's line and the return type's line to write its new name on"):
+            expect(_lines_renamed(self.fixture, "Link", "python")).to(equal([8, 10, 14]))
 
-        with it("should give a rename of the TypeScript class the parameter's line to write its new name on"):
-            expect(_lines_renamed(self.fixture, "Ring", "typescript")).to(contain(5))
+        with it("should give a rename of the TypeScript class the parameter's line and the return type's line to write its new name on"):
+            expect(_lines_renamed(self.fixture, "Ring", "typescript")).to(contain(5, 9))
+
+        with it("should keep on a Python operation's return edge the line its return type is written on"):
+            expect(_named_on(self.fixture, "returns", "last", "Link")).to(equal([14]))
+
+        with it("should keep on a TypeScript operation's return edge the line its return type is written on"):
+            expect(_named_on(self.fixture, "returns", "held", "Ring")).to(equal([9]))
 
     with context("with TypeScript classes"):
         with before.all:

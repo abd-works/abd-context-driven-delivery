@@ -285,7 +285,7 @@ class CFamilyParse:
     def _arrow_operation(self, match: re.Match) -> Operation:
         """The top-level constant arrow function declared at match."""
         body = self._arrow_body(match.end())
-        operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip(), at=match.start(2))
+        operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip(), at=match.start(2), returns_at=match.start(3))
         operation.line = self._line_at(match.start())
         operation.end_line = self._line_at(self._text.find(body, match.end()) + len(body))
         return self._operation_from_body(operation, body)
@@ -356,7 +356,8 @@ class CFamilyParse:
 
     def _method(self, match: re.Match, method_body: str, return_type: str, opening: int) -> Operation:
         """The method whose header is match, which returns return_type and whose body opens at opening."""
-        operation = self._declared_operation(match.group(1), match.group(2) or "", return_type, at=self._body_start + match.start(2))
+        returns_at = self._body_start + match.start(3) if match.group(3) is not None else -1
+        operation = self._declared_operation(match.group(1), match.group(2) or "", return_type, at=self._body_start + match.start(2), returns_at=returns_at)
         header = match.group(0)
         header_start = match.start() + len(header) - len(header.lstrip())
         operation.line = self._line_at(self._body_start + header_start)
@@ -401,16 +402,20 @@ class CFamilyParse:
         for match in _BODILESS_RE.finditer(self._top_level(code)):
             if match.group(1) in _NOT_MEMBERS:
                 continue
-            operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip(), at=self._body_start + match.start(2))
+            returns_at = self._body_start + match.start(3) if match.group(3) is not None else -1
+            operation = self._declared_operation(match.group(1), match.group(2) or "", (match.group(3) or "").strip(), at=self._body_start + match.start(2), returns_at=returns_at)
             operation.line = self._line_at(self._body_start + match.start(1))
             operation.end_line = operation.line
             operations.append(self._operation_from_body(operation, ""))
         return operations
 
-    def _declared_operation(self, name: str, parameters: str, return_type: str = "", at: int = -1) -> Operation:
+    def _declared_operation(self, name: str, parameters: str, return_type: str = "", at: int = -1, returns_at: int = -1) -> Operation:
         """An operation of this language's kind named name, with the parameters its header lists between parentheses,
-        which start at at in the file's text, each on the line it is written on."""
+        which start at at in the file's text, each on the line it is written on, and the return type its header writes
+        at returns_at, on that line."""
         operation = self.operation_type(name, return_type=return_type)
+        if return_type and returns_at >= 0:
+            operation.return_line = self._line_at(returns_at)
         written = self._parameters_at(parameters)
         operation.take_parameters([parameter for parameter, _offset in written])
         if at >= 0:

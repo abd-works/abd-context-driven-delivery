@@ -342,7 +342,7 @@ class ClassNodes:
             self._link_property(edge.parent, edge.child)
         for operation in self._in_graph.nodes("Operation"):
             for other in self._classes_named_in(operation.get_fact("return_type"), operation.source.file):
-                self._graph.edges.relate("returns", operation, other)
+                self._graph.edges.relate("returns", operation, other, self._return_named_on(operation))
         for parameter in self._in_graph.nodes("Parameter"):
             self._link_parameter(parameter)
         for cls, kind, target in self._written:
@@ -385,7 +385,13 @@ class ClassNodes:
             self._link_property(cls, member)
             return
         for other in self._classes_named_in(member.get_fact("return_type"), member.source.file):
-            self._graph.edges.relate("returns", member, other)
+            self._graph.edges.relate("returns", member, other, self._return_named_on(member))
+
+    def _return_named_on(self, operation: "Node") -> dict:
+        """The line operation's code writes its return type on, which a rename of a class the type names writes its
+        new name on; none for an operation whose parser read no such line, such as a model document's."""
+        line = operation.get_fact("return_line")
+        return {NAMED_ON_FACT: [int(line)]} if line else {}
 
     def _link_property(self, cls: "Node", prop: "Node") -> None:
         """The class depends on each other class its property's type names, which the property has as its type. A

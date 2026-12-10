@@ -133,6 +133,7 @@ class Operation(InvariantHolder, OoadNode):
         "owner",
         "packed_parameters",
         "return_type",
+        "return_line",
         "value_type",
         "body_text",
     )
@@ -140,6 +141,9 @@ class Operation(InvariantHolder, OoadNode):
     def __init__(self, name: str, sequential_order: int = 0, return_type: str = "") -> None:
         super().__init__(name, sequential_order)
         self.return_type = return_type
+        # The line of its file its return type is written on, which a rename of a class the type names writes the new
+        # name on; none when it writes none, or its parser read no line, as a model document's operation has.
+        self.return_line: int | None = None
         # What it says about itself: its doc comment, or its invariant lines joined.
         self.description = ""
         # The operations its body calls, as written.
@@ -287,6 +291,7 @@ class Operation(InvariantHolder, OoadNode):
         self.name = source.name
         self.sequential_order = source.sequential_order
         self.return_type = source.return_type
+        self.return_line = source.return_line
         self.description = source.description
         self.callees = list(source.callees)
         self.callee_cards = dict(source.callee_cards)
