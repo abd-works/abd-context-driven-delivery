@@ -141,6 +141,10 @@ class StoryPartsAsRead:
     def part_at(self, path: str, parent: str | None = None) -> StoryNode | None:
         return self._as_read.part_at(self.read, path)
 
+    def part_at_line(self, line: int) -> StoryNode | None:
+        """The epic, sub-epic or story whose heading the file as it now reads writes at line; none when none is there."""
+        return next((part for part in self.read.written_parts if part.source is not None and part.source.start_line == line), None)
+
     def recorded(self, part: StoryNode, parent: Node) -> None:
         with self.read.batch_schema_sync():
             part.record(StoryRecording(self.read, self._practice, None), parent)
@@ -388,18 +392,4 @@ class StoryMovedInGraph(MovedInGraph):
     def _describe(self, node: Node, description: str) -> None:
         """Give node description: on the parsed part it is, or among its facts for a node a saved graph made."""
         self.fact_given(node, _DESCRIPTION_FACT, description)
-
-    def _parent_node(self, parts: StoryPartsAsRead, made: StoryNode, parent: str | None) -> Node | None:
-        """The node made goes under: the one the node written just before it among its siblings is under, since a
-        sub-epic whose stories are read from a scenarios file is recorded as the node of that file's folder; else the
-        node at path parent read from this file, or the map's root for an epic."""
-        holder = self._as_read.part_at(parts.read, parent) if parent is not None else parts.read
-        if holder is None:
-            return None
-        siblings = holder.holding(made)
-        place = next(at for at, each in enumerate(siblings) if each is made)
-        previous = self._read_here(self._as_read.path_of(siblings[place - 1])) if place else None
-        if previous is not None:
-            return self._nodes.edge_index.direct_parent(previous)
-        return super()._parent_node(parts, made, parent)
 

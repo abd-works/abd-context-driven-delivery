@@ -522,21 +522,30 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
     def _save_added_to_map(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         """Put in added's heading, an epic or story, after the lines of the node written just above it on the story map;
         refused (``_refused_off_own_lines``) when no node above it is read from this file."""
-        added.read_path = self._path_under(parent.read_path, added)
         siblings = parent.holding(added)
         place = next(at for at, each in enumerate(siblings) if each is added)
         above = siblings[place - 1] if place else (None if parent is self._model else parent)
         nodes = self._nodes_read_here(above) if above is not None else []
         if not nodes or not is_story_map_file(self._path):
             self._refused_off_own_lines()
-        under = None if parent is self._model else parent.read_path
         is_sibling, is_epic = above is not parent, added in getattr(parent, "epics", [])
+        # The graph's node the added one goes under: the one the node above it is under, as a read records a sibling,
+        # else the node above it, its parent.
+        under = self._practice.reading.in_graph.edge_index.direct_parent(nodes[0]) if is_sibling else nodes[0]
+        put_on: list[int] = []
 
         def put(lines: OutlineNodeLines, node: Node) -> bool:
-            lines.heading_put_after(added, lines.level + (0 if is_sibling else 1), is_sibling or is_epic)
+            put_on.append(lines.heading_put_after(added, lines.level + (0 if is_sibling else 1), is_sibling or is_epic))
             return True
 
-        return self._save_on_own_lines(LinesEdit(added, nodes, put, lambda in_graph: in_graph.added(added.read_path, under)))
+        return self._save_on_own_lines(LinesEdit(added, nodes, put, lambda in_graph: self._took(added, in_graph.added_at(put_on[0], under))))
+
+    def _took(self, added: StoryNode, node: Node | None) -> bool:
+        """Whether the knowledge graph took added as node, which then names the path added is read at."""
+        if node is None:
+            return False
+        added.read_path = node.path
+        return True
 
     def _path_under(self, parent: str, added: StoryNode) -> str:
         """The path the knowledge graph will hold added at once its lines are put in under the node at path parent: the

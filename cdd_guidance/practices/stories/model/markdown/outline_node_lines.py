@@ -33,10 +33,11 @@ class OutlineNodeLines(HeadingNodeLines):
     def ends_outline(self, line: str) -> bool:
         return bool(_DOCUMENT_SECTION.match(line))
 
-    def heading_put_after(self, part: StoryNode, level: int, under: bool) -> None:
+    def heading_put_after(self, part: StoryNode, level: int, under: bool) -> int:
         """Put in the heading of part, an epic or story just added, at level, carrying part's identity, just after its
         own heading and the lines under it, or after every epic or story under it too when under; every line below it
-        moves down. A story's heading points from its actor, or from no one when it names none (``--> name``)."""
+        moves down. A story's heading points from its actor, or from no one when it names none (``--> name``). Answer
+        the line the heading is put on."""
         lines = self._stripped
         end = self._span_with_under[1] if under else self._span[1]
         mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *part.actors[:1], "-->"])
@@ -45,9 +46,10 @@ class OutlineNodeLines(HeadingNodeLines):
         if under and start > 1 and lines[start - 2].strip() and not without_blank_end(lines[start:end]):
             # Its heading alone, listed on the line after the node above it: the new heading joins that list.
             self._replace(start + 1, start, [heading])
-            return
+            return start + 1
         put = [heading, ""] if end and not lines[end - 1].strip() else ["", heading]
         self._replace(end + 1, end, put)
+        return end + 1 + put.index(heading)
 
 
 def heading_lines(node: Node, texts: FileTexts, place: Optional[Location]) -> HeadingNodeLines:
