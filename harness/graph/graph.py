@@ -2131,8 +2131,14 @@ class Graph(GraphExplorer):
         position = log.last_position
         saved = SavedGraph.from_graph(self).at_log_position(position)
         path = self.saved_file.save(saved if self.manifest is None else saved.with_manifest(self.manifest))
-        log.trim_to(min([position, *(log.position_of(each) for each in self.active_fidelity_formats), *log.held_positions]))
+        log.trim_to(min([position, *(log.held_by(each) for each in self.active_fidelity_formats), *log.held_positions, *self._changes_kept(log)]))
         return GraphSaved(str(path))
+
+    def _changes_kept(self, log: ChangeLog) -> list[int]:
+        """The position before each change a practice the graph holds still shows something from (*PracticeReading*
+        ``changes_kept``), which a trim keeps."""
+        changes = log.after(0)
+        return [kept - 1 for practice in self.practices.held.values() for kept in practice.reading.changes_kept(changes)]
 
     @property
     def saved_file(self) -> SavedGraphFile:

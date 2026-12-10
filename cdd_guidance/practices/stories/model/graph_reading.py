@@ -43,6 +43,7 @@ from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_T
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, may_hold_scenarios
 
 if TYPE_CHECKING:
+    from harness.graph.change_log import NodeChange
     from harness.graph.graph import Node
     from harness.graph.load_scope import LoadScope
 
@@ -412,6 +413,16 @@ class StoriesReading(PracticeReading):
             for node in self.in_graph.nodes_at_path(now):
                 if node.source is not None and is_story_map_file(root / node.source.file):
                     folders.warned(node, root / node.source.file, old)
+
+    def changes_kept(self, changes: list[NodeChange]) -> list[int]:
+        """The position of each rename of an epic, sub-epic or story in changes whose old path's folder under its story
+        map's story_tests still holds story files, since every read warns of that folder from the rename
+        (``_warn_of_old_path_folders``): the log keeps it until generating the next fidelity moves the files."""
+        if not self.in_graph.source_root:
+            return []
+        root = Path(self.in_graph.source_root)
+        folders = OldPathFolders(self._story_files(), root)
+        return [change.position for change, old, _ in RenamedStoryNodes(changes).renames() if folders.kept_story_files(root / change.file, old)]
 
     def _link_background_givens(self) -> None:
         """Record the ``given`` edge from each background to the Given steps it holds: the step its schema says it is

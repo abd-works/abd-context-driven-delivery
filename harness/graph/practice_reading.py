@@ -15,6 +15,7 @@ from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE, PracticeCatalogue, PracticesNotRegistered
 
 if TYPE_CHECKING:
+    from harness.graph.change_log import NodeChange
     from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.graph.location import Location
     from harness.graph.moved_in_graph import PartsAsRead
@@ -92,6 +93,12 @@ class PracticeReading:
         """Be read in graph, where nodes, the practice's part of it, holds the practice's nodes and edges."""
         self.graph = graph
         self.in_graph = nodes
+
+    def changes_kept(self, changes: list[NodeChange]) -> list[int]:
+        """The position of each of changes, the change log's, that the practice still shows something from on a read of
+        the files, such as a rename whose node warns of its old folder while that folder holds its files, which a trim
+        of the log keeps, with every change after it; none for a practice that reads nothing from the log."""
+        return []
 
     def lines_moved(self, node: Node, file: str, line_after: Callable[[int], int]) -> None:
         """Move each line of file a fact of node keeps besides its source and its places, as line_after moves a line,

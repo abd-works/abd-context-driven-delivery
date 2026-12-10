@@ -120,6 +120,23 @@ with description("the change log a graph keeps its edits in"):
             with it("should keep the last position given"):
                 expect(ChangeLog(self.file).last_position).to(equal(2))
 
+        # A save trims the log to what every active format holds, each held back by the first change of its own
+        # practice it has not written, so a format of another practice never holds this practice's changes in the log.
+        with context("with a second change, which one format of its practice has written and the other not"):
+            with before.each:
+                self.log.append(_change("Payments"))
+                self.log.passed(MARKDOWN, 2)
+                self.log.passed(DRAWIO, 1)
+
+            with it("should hold the log back, for the format that waits, to the change before the one it waits for"):
+                expect(self.log.held_by(DRAWIO)).to(equal(1))
+
+            with it("should hold none of it back for the format that wrote both"):
+                expect(self.log.held_by(MARKDOWN)).to(equal(2))
+
+            with it("should hold none of it back for a format of another practice, which writes neither"):
+                expect(self.log.held_by(MODEL_DRAWIO)).to(equal(2))
+
         with context("that another server appended a change to its file since it read it, as a restarted server does"):
             with before.each:
                 self.log.after(0)

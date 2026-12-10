@@ -48,16 +48,22 @@ class OldPathFolders:
         """Warn on node, read from story_map and renamed from old_path, for each fidelity whose story files still sit in
         the folder old_path names under the map's story_tests; nothing when node is still at old_path or no such
         folder is there."""
-        story_tests = story_tests_beside(story_map)
-        if story_tests is None or node.path == old_path or not (story_tests / old_path).is_dir():
+        if node.path == old_path:
             return
+        for fidelity, kept_in in self.kept_story_files(story_map, old_path):
+            FidelitiesDisagree(node).raised(fidelity, kept_in)
+
+    def kept_story_files(self, story_map: Path, old_path: str) -> list[tuple[str, str]]:
+        """Each fidelity whose story files still sit in the folder old_path names under story_map's story_tests, with
+        that folder from the project's root; none when no such folder is there."""
+        story_tests = story_tests_beside(story_map)
+        if story_tests is None or not (story_tests / old_path).is_dir():
+            return []
         folder = story_tests / old_path
         kept_in = folder.resolve().relative_to(self._source_root).as_posix()
         names = [file.name for file in folder.rglob("*") if file.is_file()]
         code = tuple(reader.story_file_suffixes[0] for reader in self._story_files.code_readers)
-        for fidelity, suffixes in (("scenarios", STORY_FILE_SUFFIXES), ("acceptance_tests", code)):
-            if any(name.endswith(suffixes) for name in names):
-                FidelitiesDisagree(node).raised(fidelity, kept_in)
+        return [(fidelity, kept_in) for fidelity, suffixes in (("scenarios", STORY_FILE_SUFFIXES), ("acceptance_tests", code)) if any(name.endswith(suffixes) for name in names)]
 
 
 class RenamedStoryNodes:
@@ -70,14 +76,19 @@ class RenamedStoryNodes:
 
     def paths(self) -> list[tuple[str, str]]:
         """Each old path a rename left behind, with the path its node is at now, in the order the renames were made."""
-        followed: list[list[str]] = []
+        return [(old, now) for _, old, now in self.renames()]
+
+    def renames(self) -> list[tuple[NodeChange, str, str]]:
+        """Each rename that left an old path behind, with that path and the path its node is at now, in the order the
+        renames were made."""
+        followed: list[list] = []
         for change in self._changes:
             old, now = change.node_path, _renamed_path(change.node_path, change.arguments["name"])
             for each in followed:
-                if each[1] == old or each[1].startswith(f"{old}/"):
-                    each[1] = now + each[1][len(old):]
-            followed.append([old, now])
-        return [(old, now) for old, now in followed if old != now]
+                if each[2] == old or each[2].startswith(f"{old}/"):
+                    each[2] = now + each[2][len(old):]
+            followed.append([change, old, now])
+        return [(change, old, now) for change, old, now in followed if old != now]
 
     @staticmethod
     def _is_renamed_story_node(change: NodeChange) -> bool:

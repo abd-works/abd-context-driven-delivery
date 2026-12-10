@@ -325,6 +325,13 @@ class ChangeLog:
             self._read()
             return self._positions.get(written.key, self._positions.get(written.format, self._first_held - 1))
 
+    def held_by(self, written: FidelityFormat) -> int:
+        """How far a trim may drop changes for a fidelity's format (written): to the change before the first of its
+        practice's it has not written; to the last position when it waits for none, so a format never holds another
+        practice's changes in the log, which it never writes."""
+        waiting = self.waiting_for(written)
+        return waiting[0].position - 1 if waiting else self.last_position
+
     def waiting_for(self, written: FidelityFormat) -> list[NodeChange]:
         """Each change of its practice a fidelity's format (written) has not written, in the order made."""
         return [change for change in self.after(self.position_of(written)) if written.writes(change)]
