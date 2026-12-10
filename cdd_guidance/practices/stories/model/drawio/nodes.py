@@ -720,4 +720,6 @@ class _ThinSliceDrawing(ThinSliceSurface):
         self._draw(DrawIOStoryMap.Vertex.make(f"inc-lane/{increment.slug}", increment.name, box.x, box.y, DrawIOIncrement.label_width - _HEADER_INSET, box.h, DrawIOIncrement.label_style))
         for cell_id, story, card in self.places.cards[index]:
             style = DrawIOIncrement.retired_story_style if story.name in self._retired else DrawIOIncrement.story_style
+            # A lane card draws its story, at the story's path (*DrawnPaths*), so a rename or removal finds it by path.
+            DrawnPaths.drawn(cell_id, story.read_path, part="lane-card")
             self._draw(DrawIOStoryMap.Vertex.make(cell_id, story.name, card.x, card.y, card.w, card.h, style))

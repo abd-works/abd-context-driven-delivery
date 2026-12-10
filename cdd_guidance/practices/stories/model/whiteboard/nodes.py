@@ -124,6 +124,8 @@ class WhiteboardStory(LaidOutStory, _BoardStoryNode):
         """This story's card in a thin-slice lane: keyed by the lane too, since the board holds the lanes beside the map,
         and in the retired colour when a later increment retires it."""
         card = ElementId.of("story", lane.key, self.element_id("story").key, length=self.KEY_LENGTH, parts=(self.story_type.value,))
+        # The card draws this story, at its path (*DrawnPaths*), so a rename or removal finds it by path.
+        DrawnPaths.drawn(str(card), self.read_path, part="lane-card")
         color = self.RETIRED_COLOR if self.retired else "yellow"
         return Shape(card, box=Box(left, top, self.card_width, self.size), kind="rounded", color=color, size="small", text=self.card_text)
 

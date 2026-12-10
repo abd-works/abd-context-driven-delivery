@@ -503,29 +503,31 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         if drawing is not None:
             self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model))
 
-    def slice_renamed(self, format: str) -> None:
+    def slice_renamed(self, format: str, before: DrawnBefore | None, now_path: str) -> None:
         """Draw a rename on the thin slice's drawing in format beside the file, when there is one, from the slice the
-        graph now holds: each lane card given the id the practice's adapter now gives it, paired with the ids the
-        drawing holds, so each stays where a person left it (*DrawnAgain* ``renamed``)."""
+        graph now holds: each lane card the drawing drew before the rename (before) paired by the path of the node it
+        draws, the renamed node's old path read as now_path, with the id the practice's adapter now gives it, so each
+        stays where a person left it (*DrawnAgain* ``renamed``)."""
         drawing = self._slice_drawing(format)
-        if drawing is not None:
-            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).renamed(self._practice.formats, self._session.graph, [self._slice_path])
+        if drawing is not None and before is not None:
+            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).renamed(self._practice.formats, self._session.graph, [self._slice_path], before, now_path)
 
-    def slices_drawn_before(self) -> dict[str, DrawnBefore]:
+    def slices_drawn_before(self, path: str) -> dict[str, DrawnBefore]:
         """What the thin slice's drawing in each drawn format beside the file draws before an edit the graph has yet to
-        take, by format (*DrawnBefore*), so a removal takes off the lane cards a render after it no longer gives; none
-        for a format with no such drawing."""
+        take of the node at path, by format (*DrawnBefore*), so a removal takes off each lane card it drew before the
+        removal for the removed node or a node under it, and a rename pairs each card by the path of its node; none for
+        a format with no such drawing."""
         root = Path(self._practice.reading.in_graph.source_root)
         drawings = {format: self._slice_drawing(format) for format in DRAWN_FORMATS}
-        return {format: DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).before(self._practice.formats, self._session.graph, self._slice_path, root) for format, drawing in drawings.items() if drawing is not None}
+        return {format: DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).before(self._practice.formats, self._session.graph, self._slice_path, root, path) for format, drawing in drawings.items() if drawing is not None}
 
     def slice_taken_out(self, format: str, before: DrawnBefore | None) -> None:
         """Take a removal off the thin slice's drawing in format beside the file, when there is one: each lane card it
-        drew before the removal (before) that a render of the slice the graph now holds no longer gives (*DrawnAgain*
-        ``taken_out``); then draw its increments again."""
+        drew before the removal (before) for the removed node or a node under it (*DrawnAgain* ``taken_out``); then draw
+        its increments again."""
         drawing = self._slice_drawing(format)
         if drawing is not None and before is not None:
-            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).taken_out(self._practice.formats, self._session.graph, [self._slice_path], list(before.ids))
+            DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).taken_out(before)
         self.slice_drawn_again(format)
 
     def _slice_drawing(self, format: str) -> Path | None:

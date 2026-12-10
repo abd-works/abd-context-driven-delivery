@@ -213,9 +213,11 @@ class StoryNode(PersistentNode, ABC):
     @classmethod
     def copy_of(cls, source: "StoryNode") -> "StoryNode":
         """source made as this class, each of its parts made as the class this class holds that part as: how a story
-        map is copied into another format, so a markdown epic copied from a plain one holds markdown stories."""
+        map is copied into another format, so a markdown epic copied from a plain one holds markdown stories. The copy
+        keeps the path the graph held source at, so a drawing drawn from the copy says which node each cell draws."""
         copy = cls(source.name)
         copy._copy_fields(source, _as_part_class)
+        copy.read_path = source.read_path
         return copy
 
     def clone(self) -> "StoryNode":
@@ -223,6 +225,7 @@ class StoryNode(PersistentNode, ABC):
         story under a plain epic stays a markdown story."""
         copy = type(self)(self.name)
         copy._copy_fields(self, _as_own_class)
+        copy.read_path = self.read_path
         return copy
 
     @abstractmethod
@@ -341,6 +344,7 @@ class StoryNode(PersistentNode, ABC):
         (``OpenedStoryMap.save_renamed``). Each link from another practice's file to a path the rename changed is
         rewritten to the new path (*LinksFollowed*)."""
         followed = self.story_map.opened.links_followed()
+        self._slices_before = self.story_map.opened.slices_drawn_before(self.read_path)
         self.name = plain_name(name)
         return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
 
@@ -384,7 +388,7 @@ class StoryNode(PersistentNode, ABC):
         story_map = self.story_map
         followed = story_map.opened.links_followed()
         self._blocks_before = self._code_blocks_of([self])
-        self._slices_before = story_map.opened.slices_drawn_before()
+        self._slices_before = story_map.opened.slices_drawn_before(self.read_path)
         self.leave()
         return followed.saved_with(lambda: story_map.opened.save_removed(self))
 
@@ -530,7 +534,7 @@ class StoryNode(PersistentNode, ABC):
             return True
         renamed = super().lines_written_in(format, change)
         if renamed:
-            opened.slice_renamed(format)
+            opened.slice_renamed(format, self.__dict__.get("_slices_before", {}).get(format), opened.path_now(self))
         return renamed
 
     def written_everywhere(self, change: NodeChange) -> None:

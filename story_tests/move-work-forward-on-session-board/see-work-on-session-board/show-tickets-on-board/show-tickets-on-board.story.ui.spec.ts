@@ -9,7 +9,7 @@
  * page; a Then reads what the person sees.
  */
 
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { ACCENT, BOARD_POST_HEADERS, card, DISCOVERY_FIDELITIES, expect, fixtureRoot, generatedLine, openBoard, openReportOf, resetSessions, test, toast, validatedLine, writeInto, writeSession } from '../../../../space/kanban/app/tests/story-ui'
 import type { Page } from '../../../../space/kanban/app/tests/story-ui'
@@ -25,8 +25,9 @@ test.describe('Open Board', () => {
       await openBoard(page)
     })
 
-    test('Then the header reads cdd-board-surface-fixture · 10 tickets · active: Checkout flow', async ({ page }) => {
-      await expect(page.locator('.header-meta')).toHaveText('cdd-board-surface-fixture · 10 tickets · active: Checkout flow')
+    // The header names the project by its folder's name, wherever the fixture project is kept (BOARD_FIXTURE_ROOT).
+    test(`Then the header reads ${basename(fixtureRoot)} · 10 tickets · active: Checkout flow`, async ({ page }) => {
+      await expect(page.locator('.header-meta')).toHaveText(`${basename(fixtureRoot)} · 10 tickets · active: Checkout flow`)
     })
 
     test('And the session board reads the board again every two seconds', async ({ page }) => {
