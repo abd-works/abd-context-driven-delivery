@@ -231,6 +231,19 @@ class PersistentNode(ModelNode):
         """format as each fidelity that writes the node and has format switched on in the session writes it."""
         return [FidelityFormat.of(fidelity, format) for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats]
 
+    def fidelities_writing_in(self, format: str) -> list[FidelityGuidance]:
+        """The fidelities that write the node in format: the one its practice places the file at that the graph places
+        the node in, in format, such as the development fidelity for a block of a spec with bodies; every fidelity of
+        the node when the graph places it in no file of format, or in a file the practice places at no fidelity, as a
+        drawing beside its file is. A fidelity with format switched on that writes other files, such as the behavior
+        fidelity of a spec the development fidelity writes, does not write the node there."""
+        node = self._graph_node
+        place = node.places.get(format)
+        if place is None:
+            return self.fidelities_writing
+        at = node.practice.files.fidelity_of(Path(node.practice.reading.in_graph.source_root) / place.file)
+        return [fidelity for fidelity in self.fidelities_writing if fidelity.name == at] or self.fidelities_writing
+
     @property
     def written_file(self) -> Path:
         """Its file, the file its own lines are written in, as a path on disk."""
@@ -943,13 +956,16 @@ class PersistentNode(ModelNode):
         they were. Most kinds have nothing to finish."""
 
     def write_in(self, format: str, change: NodeChange) -> None:
-        """Write change in this node's lines in format for each fidelity of the node that has format switched on and
-        has not written it, once each has written every change before it; told as a *FailedWrite* when the format
-        cannot write it. A fidelity with format switched off passes nothing, so it falls behind and catches up when
-        switched on (``Graph.synch``); one switched on after another fidelity wrote the change in the node's files
-        passes it without writing it twice."""
+        """Write change in this node's lines in format for each fidelity that writes the node in format
+        (``fidelities_writing_in``), has format switched on and has not written it, once each has written every change
+        before it; told as a *FailedWrite* when the format cannot write it. A fidelity with format switched off passes
+        nothing, so it falls behind, writes nothing, and catches up when switched on (``Graph.synch``); one switched on
+        after another fidelity wrote the change in the node's files passes it without writing it twice; one with format
+        on that writes the node in no file of format passes it, having nothing of it to write."""
         log = self.persisted_on.changes
-        switched_on = self.fidelity_formats_on(format)
+        writing = {fidelity.name for fidelity in self.fidelities_writing_in(format)}
+        switched_on = [each for each in self.fidelity_formats_on(format) if each.fidelity in writing]
+        self._passed_by_others(format, writing, change)
         needing = [written for written in switched_on if log.position_of(written) < change.position]
         if not needing or self._behind_in(needing, change):
             return
@@ -968,6 +984,13 @@ class PersistentNode(ModelNode):
             self._told_failed(FailedWrite(change, format, self.change_file, f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)
             return
         self._passed_in(needing, change.position)
+
+    def _passed_by_others(self, format: str, writing: set[str], change: NodeChange) -> None:
+        """Pass change for each fidelity with format switched on that is none of writing, the fidelities that write the
+        node in format, once it has written every change before it: it holds nothing of the node to write."""
+        log = self.persisted_on.changes
+        others = [each for each in self.fidelity_formats_on(format) if each.fidelity not in writing]
+        self._passed_in([each for each in others if log.position_of(each) < change.position and not self._behind_in([each], change)], change.position)
 
     def _lines_written_taking_hand_edit(self, format: str, change: NodeChange) -> bool:
         """Write change in format (``lines_written_in``); when its file was changed by hand, read it into the graph

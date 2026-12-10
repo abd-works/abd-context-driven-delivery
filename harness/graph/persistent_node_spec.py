@@ -223,6 +223,34 @@ with shared_context("a persistent node of a practice"):
             with it("should not write the change in the node's files a second time"):
                 expect(self.outcome["drawn"]).to(equal(self.drawn))
 
+    with context("with another fidelity that has the format switched on and writes files the node is not written in"):
+        with before.each:
+            self.outcome["draws"] = True
+            self.node.fidelities_writing.append(_Fidelity("code", ["drawio"]))
+            # The graph places the node in drawio in a file of the first fidelity, which has drawio switched off.
+            type(self.node).fidelities_writing_in = lambda node, format: node.fidelities_writing[:1]
+            self.node.rename("Basket")
+
+        with it("should not write the change in that fidelity's files"):
+            expect(self.outcome["drawn"]).to(equal(0))
+
+        with it("should pass the change for that fidelity's format, which holds nothing of the node"):
+            expect(self.graph.changes.position_of(FidelityFormat("cart", "code", "drawio"))).to(equal(1))
+
+        with it("should keep the change waiting for the first fidelity's format"):
+            expect(self.graph.changes.behind(DRAWIO)).to(equal(1))
+
+        with context("that the format is switched on for the first fidelity and the change written again, as a synch does"):
+            with before.each:
+                self.node.fidelities_writing[0].session_output.chosen_formats.append("drawio")
+                self.node.write_in("drawio", self.graph.changes.after(0)[0])
+
+            with it("should write the change in the first fidelity's files"):
+                expect(self.outcome["drawn"]).to(equal(1))
+
+            with it("should catch the first fidelity's format up"):
+                expect(self.graph.changes.behind(DRAWIO)).to(equal(0))
+
     with context("that is renamed from a view, with another format active for it"):
         with before.each:
             self.outcome["draws"] = True

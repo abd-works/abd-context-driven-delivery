@@ -1,5 +1,5 @@
-"""A persistent node's edit drawn in the drawing beside its file, and the node's place in a format besides the file its
-tools named it by (card b3e79d76700a)."""
+"""A persistent node's edit drawn in the drawing beside its file, the node's place in a format besides the file its
+tools named it by (card b3e79d76700a), and the fidelities that write it in a format (card aac13bd4087f)."""
 
 import tempfile
 from pathlib import Path
@@ -23,11 +23,25 @@ from cdd_guidance.practices.clean_engineering.model.ooad_node import OoadNode  #
 
 
 class _GraphNode:
-    """The node of the knowledge graph a persistent node stands on: its path, and where it is written by format."""
+    """The node of the knowledge graph a persistent node stands on: its path, where it is written by format, and its
+    practice, which places each of its files at a fidelity."""
 
-    def __init__(self, path: str, places: dict[str, Location]) -> None:
+    def __init__(self, path: str, places: dict[str, Location], fidelity_of: dict[str, str] | None = None) -> None:
         self.path = path
         self.places = places
+        root = Path(tempfile.gettempdir())
+        at = {root / file: fidelity for file, fidelity in (fidelity_of or {}).items()}
+        self.practice = type("Practice", (), {
+            "files": type("Files", (), {"fidelity_of": lambda files, file: at.get(file, "")})(),
+            "reading": type("Reading", (), {"in_graph": type("InGraph", (), {"source_root": str(root)})()})(),
+        })()
+
+
+class _Fidelity:
+    """A fidelity of the node's practice: its name."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
 
 
 class _Graph(GraphOfModel):
@@ -46,10 +60,15 @@ def _node(graph: _Graph, formats: DrawingFormats, drawn: tuple[Path, Path] | Non
         "_practice": property(lambda self: type("Practice", (), {"formats": formats})()),
         "change_file": property(lambda self: "cart.md"),
         "_drawn_in": lambda self, format: drawn,
+        "fidelities_writing": property(lambda self: FIDELITIES),
     })
     node = kind("Cart", 1)
     node.__dict__["_stands_on"] = standing
     return node
+
+
+# The fidelities of the node's practice, as BDD's: a spec's describe tree at behavior, its bodies at development.
+FIDELITIES = [_Fidelity("behavior"), _Fidelity("realization"), _Fidelity("development")]
 
 
 def _renamed(kept: dict | None) -> NodeChange:
@@ -109,3 +128,25 @@ with description("a persistent node's place in a format besides the file its too
         with it("should be none"):
             node = _node(self.graph, DrawingFormats(), None, _GraphNode("cart", {"markdown": Location("cart.md", 1, 3)}))
             expect(node._other_place_in("drawio")).to(equal(None))
+
+
+with description("the fidelities that write a persistent node in a format") as self:
+    with before.each:
+        self.graph = _Graph(DrawnModel())
+        places = {"markdown": Location(".context/cart-realization.md", 3, 9), "python": Location("cart_spec.py", 4, 12)}
+        at = {".context/cart-realization.md": "realization", "cart_spec.py": "development"}
+        self.node = _node(self.graph, DrawingFormats(), None, _GraphNode("cart/that-is-empty", places, at))
+        self.named = lambda format: [fidelity.name for fidelity in self.node.fidelities_writing_in(format)]
+
+    with context("placed in a file of the format its practice places at a fidelity"):
+        with it("should be that fidelity alone"):
+            expect(self.named("python")).to(equal(["development"]))
+
+    with context("placed in no file of the format, as a drawing beside its file is"):
+        with it("should be every fidelity of its practice"):
+            expect(self.named("drawio")).to(equal(["behavior", "realization", "development"]))
+
+    with context("placed in a file of the format its practice places at no fidelity"):
+        with it("should be every fidelity of its practice"):
+            node = _node(self.graph, DrawingFormats(), None, _GraphNode("cart", {"python": Location("cart_spec.py", 4, 12)}))
+            expect([fidelity.name for fidelity in node.fidelities_writing_in("python")]).to(equal(["behavior", "realization", "development"]))
