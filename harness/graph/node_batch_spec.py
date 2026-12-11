@@ -17,6 +17,7 @@ from harness.graph.file_texts import FileTexts
 from harness.graph.node_batch import NodeBatch
 from harness.process.file_swap import FileSwap
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 
 _MARKDOWN = FidelityFormat("stories", "story_map", "markdown")
 _DRAWIO = FidelityFormat("stories", "story_map", "drawio")
@@ -245,6 +246,38 @@ with description("a batch of node edits made in one call"):
 
         with it("should leave the format of the fidelity whose file was written where it stood"):
             expect(self.graph.changes.position_of(_DRAWIO)).to(equal(2))
+
+    # GitHub #193: a UX batch answered a Clean Engineering drawing among its files written, and held a server thread
+    # for over a minute: an earlier edit's writes, waiting to be made after its answer, were made inside the batch's
+    # held writes, by the first edit the batch made.
+    with context("that comes while an earlier edit's writes still wait to be made after its answer"):
+        with before.each:
+            self.made: list[str] = []
+            earlier = self.root / "earlier.drawio"
+
+            def earlier_write() -> None:
+                self.made.append("earlier write")
+                self.graph.file_texts.write(earlier, ["Drawn\n"])
+
+            original = self.toolsets.answer
+
+            def answered(tool: str, call: ToolCall) -> object:
+                self.made.append(call.arguments["name"])
+                return original(tool, call)
+
+            self.toolsets.answer = answered
+            with patch("harness.graph.writes_after_answer.threading.Thread"):
+                WRITES_AFTER_ANSWER.of(self.graph.changes).add(earlier_write)
+            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Two")])
+
+        with it("should make the earlier edit's writes before its own edits"):
+            expect(self.made).to(equal(["earlier write", "One", "Two"]))
+
+        with it("should name only the files its own edits wrote"):
+            expect(self.answer.files_written).to(equal(["map.md", "map.drawio"]))
+
+        with it("should leave the earlier edit's file as its write left it"):
+            expect((self.root / "earlier.drawio").read_text(encoding="utf-8")).to(equal("Drawn\n"))
 
     with context("that no server answers"):
         with before.each:

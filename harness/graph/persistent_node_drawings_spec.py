@@ -150,3 +150,38 @@ with description("the fidelities that write a persistent node in a format") as s
         with it("should be every fidelity of its practice"):
             node = _node(self.graph, DrawingFormats(), None, _GraphNode("cart", {"python": Location("cart_spec.py", 4, 12)}))
             expect([fidelity.name for fidelity in node.fidelities_writing_in("python")]).to(equal(["behavior", "realization", "development"]))
+
+
+def _class_written_in(root: Path, files: list[str]) -> OoadNode:
+    """A class node whose tools name it by the model document other-model.md in m/.context, written also in each of
+    files, from root; the module m's model drawing, m/.context/m-model.drawio, drawn from m/.context/m-model.md, is
+    the drawing beside its code m/cart.py, as a module's code is drawn in its model's drawing."""
+    module_drawing = root / "m" / ".context" / "m-model.drawio"
+    kind = type("ModuleClass", (OoadNode,), {
+        "written_file": property(lambda self: root / "m" / ".context" / "other-model.md"),
+        "_other_files_written": lambda self: [root / file for file in files],
+        "_drawing_beside": lambda self, file, format: module_drawing if file.suffix == ".py" else None,
+    })
+    return kind("Cart", 1)
+
+
+# GitHub #193: a class's stereotypes set on its card in harness/graph/.context/change-log-persistence-model.md drew the
+# module's graph-model.drawio again from graph-model.md, a document that holds no card of the class, rewriting the whole
+# drawing and holding a server thread for over a minute.
+with description("the drawing a persistent node's edit draws again, in the module its code sits in") as self:
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        context_folder = self.root / "m" / ".context"
+        context_folder.mkdir(parents=True)
+        for name in ("m-model.drawio", "m-model.md", "other-model.md"):
+            (context_folder / name).write_text("", encoding="utf-8")
+        (self.root / "m" / "cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")
+
+    with context("whose module's model document holds no card of it"):
+        with it("should be none, since that drawing draws nothing of it"):
+            expect(_class_written_in(self.root, ["m/cart.py"])._drawn_in("drawio")).to(equal(None))
+
+    with context("whose module's model document holds its card"):
+        with it("should be the module's drawing, drawn from that document"):
+            drawn = _class_written_in(self.root, ["m/cart.py", "m/.context/m-model.md"])._drawn_in("drawio")
+            expect(drawn).to(equal((self.root / "m" / ".context" / "m-model.drawio", self.root / "m" / ".context" / "m-model.md")))

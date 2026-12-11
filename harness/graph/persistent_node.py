@@ -899,14 +899,21 @@ class PersistentNode(ModelNode):
     def _drawn_in(self, format: str) -> tuple[Path, Path] | None:
         """The drawing in format the session keeps beside a file this node is written in, with the file a render of
         which drew it (``_drawn_from``): a model document's drawing before code's, and its own file's first among each;
-        none when format is no drawing or no such drawing is there."""
+        none when format is no drawing or no such drawing is there. A drawing drawn from a file this node is not written
+        in draws nothing of it, as a module's model drawing beside a class's code draws the module's model document,
+        which may hold no card of the class: it is not drawn again for the node's edit, which would rewrite a drawing the
+        edit never touched, and take a minute on a large module (GitHub #193)."""
         if format not in DRAWN_FORMATS:
             return None
         files = [self.written_file, *self._other_files_written()]
+        written = {file.resolve() for file in files}
         for file in sorted(files, key=lambda each: Format.from_extension(each.suffix).is_code):
             drawing = self._drawing_beside(file, format)
-            if drawing is not None:
-                return drawing, self._drawn_from(drawing, file)
+            if drawing is None:
+                continue
+            drawn_from = self._drawn_from(drawing, file)
+            if drawn_from.resolve() in written:
+                return drawing, drawn_from
         return None
 
     def _other_files_written(self) -> list[Path]:

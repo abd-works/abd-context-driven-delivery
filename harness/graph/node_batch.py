@@ -11,6 +11,7 @@ from harness.markdown.format import Format
 from harness.graph.change_log import FidelityFormat, HeldPasses
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.write_failures import FailedWrite, HandEdit
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -150,17 +151,22 @@ class NodeBatch:
         self._call = call
 
     def answered(self, edits: list[dict[str, Any]]) -> BatchAnswered:
-        """Make edits, each a tool's published name and its arguments, in order, and answer what each did."""
+        """Make edits, each a tool's published name and its arguments, in order, and answer what each did. The writes an
+        earlier edit left waiting after its answer (*WritesAfterAnswer*) are made first, before the batch holds its own,
+        so the batch names only the files its own edits wrote, never another edit's, such as a drawing of another
+        practice (GitHub #193)."""
         log, taken = self._graph.changes, _WritesTaken()
-        before = log.last_position
-        with log.taking_turns, log.passes_held(taken.passed) as passes:
-            with self._graph.file_texts.held(taken.wrote) as writes:
-                answered = self._made_in_order(edits)
-            after = log.last_position
-            for refused in writes.refused:
-                self._told_hand_edit(refused, taken.positions_writing(refused.path), passes, after)
-            for path, failure in writes.failed.items():
-                self._told_failed_write(path, failure, taken.positions_writing(path), passes, after)
+        with log.taking_turns:
+            WRITES_AFTER_ANSWER.of(log).write_waiting()
+            before = log.last_position
+            with log.passes_held(taken.passed) as passes:
+                with self._graph.file_texts.held(taken.wrote) as writes:
+                    answered = self._made_in_order(edits)
+                after = log.last_position
+                for refused in writes.refused:
+                    self._told_hand_edit(refused, taken.positions_writing(refused.path), passes, after)
+                for path, failure in writes.failed.items():
+                    self._told_failed_write(path, failure, taken.positions_writing(path), passes, after)
         kept = (before + 1, after) if after > before else (0, 0)
         return BatchAnswered(answered, self._named(writes.written), self._named([refused.path for refused in writes.refused] + list(writes.failed)), *kept)
 
