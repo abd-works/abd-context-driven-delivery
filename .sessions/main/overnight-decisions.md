@@ -152,3 +152,7 @@ Decisions the lead and the robots made while the person slept, each to be checke
       - Reading's 3010252d6928 commits and 260ec31ae (6f0dc3a37b1d: kept documentation is keyed by a digest of the text parsed, and a deleted file's entry is dropped).
       - Graph's spec-only commits.
     - **Mockup** was told the production_views tool is live.
+60. **Reading 3d63fb34bd8e done** (fdfb90b92).
+    - **Change:** the comparison caches now share one form, KeptReads (new kept_reads.py), keyed by Python's hash of each text and its length. They hold 39.2 MB instead of 49.8 MB, at the same speed.
+    - **Reading's decision:** a hash plus the length, not blake2b, because blake2b cost about 0.25 s per record. It would only give a wrong answer if two texts of the same length shared a 64-bit hash. KeptDocumentation still uses blake2b.
+    - **Lead:** the heavy specs it names (check_one_file, graph_incremental, repository_scan) are left until Graph's open cards on them finish, so the runs don't collide.
