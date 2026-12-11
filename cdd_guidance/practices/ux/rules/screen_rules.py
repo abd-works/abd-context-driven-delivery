@@ -39,3 +39,15 @@ class ScreenNamesUseDomainTerms(PracticeGraphRule):
         if name.lower() in {"screen", "page", "view", "home", "main"}:
             return [Finding(node, f"Screen {name!r} should use a domain term, not a generic label.")]
         return []
+
+
+class InteractionCarriesAWholePair(PracticeGraphRule):
+    """An interaction carries out one whole When→Then pair of a scenario: the When that sets it off and every Then that
+    answers it. The UX reading links no step of a pair that is not one, and keeps why on the interaction."""
+
+    slug = "interaction-carries-a-whole-pair"
+    node_types = ("Interaction",)
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        broken = node.get_fact("step_pair_broken") or ""
+        return [Finding(node, broken)] if broken else []

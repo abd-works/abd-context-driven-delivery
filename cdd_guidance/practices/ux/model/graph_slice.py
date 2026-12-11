@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
 from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, SliceLinkRead, SliceLinks, step_address
-from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit
+from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -172,9 +172,10 @@ class UxGraphSlice:
         self._check_pairs(file, saved)
 
     def _check_pairs(self, file: str, saved: SavedPractice) -> None:
-        """Refuse an interaction of the slice in file whose pair a story change broke: a step of it that its link
-        reaches no more, or steps re-linked by their places that are no When→Then pair any more, such as a When written
-        between the When and its Then (*NoStepPair*). A pair is never dropped or kept broken quietly."""
+        """Keep on each interaction of the slice in file whose pair a story change broke why, and link none of its steps:
+        a step of it that its link reaches no more, or steps re-linked by their places that are no When→Then pair any
+        more, such as a When written between the When and its Then (*NoStepPair*, kept as ``step_pair_broken``, which a
+        rule reports). A pair is never dropped or kept broken quietly, and never stops the whole read."""
         tree = StoryTree.of_graph(self.graph)
         if tree is None:
             return
@@ -191,11 +192,10 @@ class UxGraphSlice:
             thens = [edge.child for edge in self.graph.edges.from_parent(THEN_STEPS, interaction)]
             where = f"{file}, interaction {interaction.name}"
             record = {"when": written.get(WHEN_STEP, []), "thens": written.get(THEN_STEPS, [])}
-            if len(whens) != 1 or len(thens) != len(record["thens"]):
-                raise NoStepPair(where, record, "a step of its pair is no longer at the place its link names")
-            why = fit.why_not(whens[0], thens)
+            why = "a step of its pair is no longer at the place its link names" if len(whens) != 1 or len(thens) != len(record["thens"]) else fit.why_not(whens[0], thens)
+            interaction.set_fact(STEP_PAIR_BROKEN, str(NoStepPair(where, record, why)) if why else "")
             if why:
-                raise NoStepPair(where, record, why)
+                self.graph.practices.named("ux").reading.pair_unlinked(interaction)
 
 def _written_order(node: Node) -> tuple:
     return (node.source.start_line if node.source is not None else 0, node.node_id)

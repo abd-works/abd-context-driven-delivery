@@ -148,6 +148,10 @@ class HalfStepPair(ValueError):
         self.written = dict(written)
 
 
+# The fact an interaction keeps when the pair it writes is no When→Then pair: why, naming its file and line; empty when whole.
+STEP_PAIR_BROKEN = "step_pair_broken"
+
+
 class NoStepPair(ValueError):
     """A pair whose steps are all there but are no When→Then pair: its When is no When, a Then it names does not answer
     that When, or it leaves out a Then that does. An interaction carries out one whole pair, so the graph read is refused,

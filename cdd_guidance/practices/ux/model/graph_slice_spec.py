@@ -2,8 +2,9 @@
 keeps its When→Then pair as whenStep and thenSteps edges, each matched by its path, its scenario's and its place there,
 never by its words, so a reworded step keeps its link under its new id and the re-link is named. A change that leaves the
 pair no When→Then pair, such as a When written between the When and its Then, a Then written above the one it holds,
-or the story file moved so its links reach no step, stops the read naming the interaction (*NoStepPair*): a pair is
-never dropped or kept broken quietly."""
+or the story file moved so its links reach no step, links none of the pair's steps and keeps on the interaction why,
+naming it (``step_pair_broken``), which a rule reports: a pair is never dropped or kept broken quietly, and never stops
+the whole read."""
 
 import json
 import sys
@@ -14,13 +15,12 @@ _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import contain, equal, expect, raise_error  # noqa: E402
+from expects import contain, equal, expect  # noqa: E402
 from mamba import after, before, description, it  # noqa: E402
 
 import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
-from cdd_guidance.practices.ux.model.story_link import NoStepPair  # noqa: E402
 from harness.graph.graph import Graph  # noqa: E402
 
 _STORY_MAP = "# (E) Sell Books\n## (S) Customer --> Browse Book List\n"
@@ -47,6 +47,11 @@ _WHEN_BETWEEN = _SCENARIOS.replace("*Then* every", "*When* the Customer sorts th
 # A Then written above the Then the map holds, which becomes an And of it with its words unchanged.
 _THEN_ABOVE = _SCENARIOS.replace("*Then* every book is listed", "*Then* the list is headed Books\n*And* every book is listed")
 _MOVED_FILE = "story_tests/sell-books/book-list/browse_book_list_story.test.md"
+
+
+def _pair_broken(graph: Graph) -> str:
+    """Why the slice's one interaction carries out no whole When→Then pair, as the read keeps it."""
+    return next(iter(graph.practices.named("ux").reading.in_graph.nodes("Interaction"))).get_fact("step_pair_broken")
 
 
 def _graph_of(root: Path) -> Graph:
@@ -131,17 +136,17 @@ with description("a UX map kept as the graph's slice, read again after a story c
     with after.each:
         self._folder.cleanup()
 
-    with it("should refuse the read when a When is written between the When and its Then, naming the interaction"):
+    with it("should report on the interaction a When written between the When and its Then, naming it"):
         _write(self.root, _STORY_FILE, _WHEN_BETWEEN)
-        expect(lambda: _graph_of(self.root)).to(raise_error(NoStepPair, contain("ux.json, interaction open the list", "no Then")))
+        expect(_pair_broken(_graph_of(self.root))).to(contain("ux.json, interaction open the list", "no Then"))
 
-    with it("should refuse the read when a Then is written above the one it holds, which it now leaves out"):
+    with it("should report on the interaction a Then written above the one it holds, which it now leaves out"):
         _write(self.root, _STORY_FILE, _THEN_ABOVE)
-        expect(lambda: _graph_of(self.root)).to(raise_error(NoStepPair, contain("leaves out")))
+        expect(_pair_broken(_graph_of(self.root))).to(contain("leaves out"))
 
-    with it("should refuse the read when the story file moved, so its pair's links reach no step"):
+    with it("should report on the interaction that the story file moved, so its pair's links reach no step"):
         _move_story_file(self.root)
-        expect(lambda: _graph_of(self.root)).to(raise_error(NoStepPair, contain("no longer at the place")))
+        expect(_pair_broken(_graph_of(self.root))).to(contain("no longer at the place"))
 
 
 # The scenarios with a line of description written under the story's heading, which leaves every node's id as it was.

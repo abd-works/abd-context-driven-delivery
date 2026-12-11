@@ -147,17 +147,19 @@ interaction:
   step_pair?: string
   state?: string
   example_states?: string
+  step_pair_broken?: string
   whenStep?: when
   thenSteps?: [then]
   where:
     - step_pair is the scenario's When→Then pair the interaction carries out, as every format writes it, {when, thens}, each a markdown link to the step's path
     - whenStep is the When that sets the interaction off, its trigger; thenSteps are the Thens that answer that When, an And or But continuing a Then among them, its effect; each records pairedOn this interaction
-    - a When alone or a Then alone is never linked to an interaction; a pair whose steps are no When→Then pair stops the read
+    - a When alone or a Then alone is never linked to an interaction; a pair whose steps are no When→Then pair links no step, and step_pair_broken says why
     - it belongs to the control that sets it off, or to its screen when no control does
     - state is where the screen is while its pair runs; example_states is each outline row's own, by the row's node id
   rules:
     - key-interactions-wired
     - controls-match-interaction-decisions
+    - interaction-carries-a-whole-pair
 
 transition:
   fidelity: ia

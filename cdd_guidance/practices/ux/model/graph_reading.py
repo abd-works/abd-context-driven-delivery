@@ -34,7 +34,7 @@ from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermL
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.story_link import (
-    PAIRED_ON, THEN_STEPS, WHEN_STEP, HalfStepPair, NoStepPair, PairFit, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget,
+    PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, HalfStepPair, NoStepPair, PairFit, StepPair, StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget,
 )
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
@@ -707,8 +707,10 @@ class _InteractionPairLinks(_ServedStoryLinks):
     refused, and so is a pair whose steps are there but are no pair: a Then linked as the When, a When no Then answers,
     a Then that answers another When, or a pair that leaves out a Then of its When (*NoStepPair*, naming the
     interaction's file and line and why). A When or a Then is never linked to an interaction alone, and a broken pair is
-    never dropped quietly: the read stops on it so it is fixed where it is written. They are read from the fact every
-    interaction saves with the graph, as what a screen serves is."""
+    never dropped quietly: the read links none of its steps and keeps why on the interaction (``step_pair_broken``), which
+    the rule ``interaction-carries-a-whole-pair`` reports, so one step added in one story never stops the whole graph
+    build and the node tools that would fix the pair can still run. They are read from the fact every interaction saves
+    with the graph, as what a screen serves is."""
 
     def link(self) -> None:
         if self._story_tree is None:
@@ -755,14 +757,21 @@ class _InteractionPairLinks(_ServedStoryLinks):
             raise StepPlaceOutOfRange(past_end.written, past_end.steps, where) from None
 
     def _link_pair(self, interaction: Node, pair: StepPair) -> None:
-        steps = [self._followed(interaction, link, link.written) for link in pair.links]
+        interaction.set_fact(STEP_PAIR_BROKEN, "")
+        try:
+            steps = [self._followed(interaction, link, link.written) for link in pair.links]
+        except StepPlaceOutOfRange as past_end:
+            interaction.set_fact(STEP_PAIR_BROKEN, str(past_end))
+            return
         unreached = [link.written for link, step in zip(pair.links, steps) if step is None]
         if unreached:
-            raise NoStepPair(_written_at(interaction), pair.as_record(), f"{', '.join(unreached)} reaches no step")
+            interaction.set_fact(STEP_PAIR_BROKEN, str(NoStepPair(_written_at(interaction), pair.as_record(), f"{', '.join(unreached)} reaches no step")))
+            return
         when, thens = steps[0], steps[1:]
         why = PairFit(self._story_tree).why_not(when, thens)
         if why:
-            raise NoStepPair(_written_at(interaction), pair.as_record(), why)
+            interaction.set_fact(STEP_PAIR_BROKEN, str(NoStepPair(_written_at(interaction), pair.as_record(), why)))
+            return
         for kind, step in ((WHEN_STEP, when), *((THEN_STEPS, then) for then in thens)):
             self._graph.edges.relate(kind, interaction, step)
             self._graph.edges.relate(PAIRED_ON, step, interaction)

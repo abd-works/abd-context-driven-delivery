@@ -20,7 +20,8 @@ import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
 from cdd_guidance.practices.ux.model.graph_reading import LINKS_WITHOUT_PATH_FACT, UNREACHED_LINKS_FACT  # noqa: E402
-from cdd_guidance.practices.ux.model.story_link import NoStepPair, StepPlaceOutOfRange, StepServedAlone  # noqa: E402
+from cdd_guidance.practices.ux.model.story_link import StepServedAlone  # noqa: E402
+from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 
 _STORY_MAP = (
     "# (E) Sell Books\n## (E) Browse Books\n"
@@ -188,6 +189,12 @@ _NOT_MAPS = {
     "headless/ux.json": json.dumps({"name": "Headless", "screens": [
         {"name": "Shelf", "scenario_keys": [f"[Browse Book List › List every book](../{_STORY_FILE})"]}]}),
 }
+
+
+def _broken(pair: dict) -> str:
+    """Why the one interaction of a map pairing pair carries out no whole When→Then pair, as the read keeps it."""
+    shop = _paired(pair)
+    return shop.node("Interaction", "paired", _UNPAIRED_FILE).get_fact("step_pair_broken")
 
 
 def _paired(pair: dict) -> "Bookshop":
@@ -390,17 +397,23 @@ with description("a UX map read into the graph") as self:
             expect([edge.child.node_id for edge in bound]).to(equal(["ddd:Property:.context/domain-model.md:title:Book"]))
 
     with context("from a project whose interaction's pair is no When→Then pair"):
-        with it("should refuse a Then written as the When, naming the interaction's file and line"):
-            expect(lambda: _paired({"when": _STEP_LINK, "thens": [_STEP_LINK]})).to(
-                raise_error(NoStepPair, contain(f"{_UNPAIRED_FILE}:") & contain("every book is listed is no When")))
+        with it("should report a Then written as the When on the interaction, naming its file and line"):
+            expect(_broken({"when": _STEP_LINK, "thens": [_STEP_LINK]})).to(contain(f"{_UNPAIRED_FILE}:") & contain("every book is listed is no When"))
 
-        with it("should refuse a Given written as a Then"):
-            expect(lambda: _paired({"when": _WHEN_LINK, "thens": [_GIVEN_LINK]})).to(
-                raise_error(NoStepPair, contain("a Customer is no Then that answers")))
+        with it("should report a Given written as a Then"):
+            expect(_broken({"when": _WHEN_LINK, "thens": [_GIVEN_LINK]})).to(contain("a Customer is no Then that answers"))
 
-        with it("should refuse a step link past its scenario's end, naming the file and line that write it"):
-            expect(lambda: _paired({"when": _WHEN_LINK, "thens": [_STEP_PAST_END]})).to(
-                raise_error(StepPlaceOutOfRange, contain(f"{_UNPAIRED_FILE}:") & contain("which has 3")))
+        with it("should report a step link past its scenario's end, naming the file and line that write it"):
+            expect(_broken({"when": _WHEN_LINK, "thens": [_STEP_PAST_END]})).to(contain(f"{_UNPAIRED_FILE}:") & contain("which has 3"))
+
+        with it("should link none of the steps of a pair that is no pair"):
+            shop = _paired({"when": _WHEN_LINK, "thens": [_GIVEN_LINK]})
+            expect(shop.linked("thenSteps", shop.node("Interaction", "paired", _UNPAIRED_FILE))).to(equal([]))
+
+        with it("should find the interaction against interaction-carries-a-whole-pair"):
+            shop = _paired({"when": _WHEN_LINK, "thens": [_GIVEN_LINK]})
+            found = BY_SLUG["interaction-carries-a-whole-pair"].check(shop.node("Interaction", "paired", _UNPAIRED_FILE), None)
+            expect([finding.message for finding in found]).to(contain(contain("a Customer is no Then that answers")))
 
     with context("from a project whose screen still links a step on its own"):
         with it("should refuse the read, since a step reaches a screen only in an interaction's When→Then pair"):
