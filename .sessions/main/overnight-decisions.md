@@ -270,3 +270,6 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - epic.move_story_tests skips .story.ui.spec.ts: queued Graph b96239eac850.
     - About 60 stale shows links can't be removed or relinked by any tool: queued Analyst eaf2eba72906.
     - Graph's heavy specs: put_off_save 7 and graph_incremental 18 pass. check_one_file still runs 28.3 s against its 10 s budget, waiting on 6f44516a7acf and 9a4a99728aad.
+90. **Review of c2c04bc8625d: 5 problems.** The JSON reading works and the rule is honest. Format trips and copies drop the old field, the drawio and whiteboard readers still refuse a lone step, and specs and docs lag.
+    - Fix card queued for Analyst after eaf2eba72906.
+    - Analyst's two heavy specs pass: templates_and_rules 25, format_trip 9.
