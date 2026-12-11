@@ -66,7 +66,7 @@ screen:
     - state is where the screen opens for its story; each interaction keeps where the screen is while its pair runs
   rules:
     - screen-is-a-combination-of-views
-    - story-is-a-user-interaction
+    - story-is-a-user-goal
     - build-as-the-app-is-built
     - screen-story-budget
     - screen-names-use-domain-terms

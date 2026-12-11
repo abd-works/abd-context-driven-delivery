@@ -55,7 +55,7 @@ globs: "**/*-sketch.md"
 Whenever you name screens, attach stories, or import domain terms on the UX surface, or change later UI work that forces that vocabulary to move. Follow these rules.
 
 - **`screen-is-a-combination-of-views`** — A screen is one unique combination of views (the panes or regions shown together), not a page and not a story. The same views at another step are a state of that screen, kept on the interaction that carries that step's When→Then pair, never a new screen; only a different set of views is another screen. A tab that swaps the views shown is another screen and shares chrome via `chrome_of`. Splitting one set of views into a screen per story or step draws copies of one page that drift apart and no longer act like the app.
-- **`story-is-a-user-interaction`** — A story is a meaningful interaction the user has with the product, not a screen or a page: its scenarios move one screen through its states, or across screens only where the set of views changes. Mapping a story to a screen of its own splits the app along the story map instead of along what the user sees.
+- **`story-is-a-user-goal`** — A story is a meaningful goal the user reaches, not a screen or a page; each user-facing When→Then pair in its scenarios is one interaction on a screen. Its scenarios move one screen through its states, one interaction at a time, or across screens only where the set of views changes. Mapping a story or a step to a screen of its own splits the app along the story map instead of along what the user sees.
 - **`build-as-the-app-is-built`** — At mockup and after, build the prototype the way the product is built and the way the canvas works: one page put together from its views, each view drawn by its own component, the page's state set by the story explorer's steps. A copy of the page per story, or a hand-drawn scene per step, shows nothing about how the real app behaves.
 - **`screen-story-budget`** — ~4 user stories per screen; more signals missed decomposition. {{decided.screen_story_budget}}
 - **`screen-names-use-domain-terms`** — Screen labels trace to domain language when it exists. {{decided.screen_names_use_domain_terms}}
@@ -138,7 +138,7 @@ Whenever you decide which screens exist and how users move between them, or chan
 
 If this change will not stay here, follow `practices/ux.mdc`.
 
-- **`screen-is-a-combination-of-views`** / **`story-is-a-user-interaction`** / **`screen-story-budget`** / **`ia-named-regions-only`** — as above.
+- **`screen-is-a-combination-of-views`** / **`story-is-a-user-goal`** / **`screen-story-budget`** / **`ia-named-regions-only`** — as above.
 - **`system-stories-group-with-visible-trigger`** — System stories group with the closest user-visible screen.
 - **`in-scope-epics-only`** — Screens come from story-map epics this map covers. A deferred epic in `ux-context.md` stays off the IA and the mockup.
 
