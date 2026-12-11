@@ -8,7 +8,7 @@
  * human_steps: the number, from 1, of each human step, whose text starts with [human review] or [review summary]: the person's to tick. */
 /** title: one short sentence the band shows for the card, its text folded under it; is_open: whether the person opened it
  * to read the rest; refers_to: the decision whose further work it is, for a card the person's answer opened. */
-export type DecisionReference = { item: string; step: number }
+export type DecisionReference = { item: string; step: number; question?: string; answer?: string }
 export type QueuedPrompt = { id: string; text: string; title?: string; is_open?: boolean; refers_to?: DecisionReference | null; steps?: PromptStep[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string; is_waiting?: boolean; step_pointer?: number; human_steps?: number[] }
 
 /** Where a step of a queued prompt stands, as prompt-queue's tools answer it. */
@@ -27,9 +27,14 @@ export type PromptStep = { text: string; state: StepState; title?: string; tool?
 /** done_left_out: how many older done prompts the answer left out; it brings only the latest done prompts, without their steps or files. */
 /** The chat's queue as queue.show answers it, QueueData in the language adapter, its prompts typed: the
  * contract imports nothing, so the client file checks its answer against the adapter's type. */
+/** What the person needs beside a decision's question to review it, as Queue.waiting_decisions answers it: the goal of
+ * the card it is on, the decision it follows (its question and the person's answer) for a card their answer opened, and
+ * the steps already done on the card before it. */
+export type DecisionContext = { card: string; follows: { question: string; answer: string } | null; done: string[] }
+
 /** A decision waiting on the person, as Queue.waiting_decisions answers it: the card it is on, the number from 1 of its
- * human step, or 0 for a card asking a decision itself, and its question. */
-export type WaitingDecision = { item: string; step: number; question: string; title?: string; is_open?: boolean }
+ * human step, or 0 for a card asking a decision itself, its question, and its context, shown with the question. */
+export type WaitingDecision = { item: string; step: number; question: string; title?: string; is_open?: boolean; context?: DecisionContext }
 
 /** waiting_decisions: every decision waiting on the person, in queue order, which the band lists in one place. */
 /** is_message_note_due: whether a message the person sends is noted with the queue's goals, as Queue.is_message_note_due answers it. */

@@ -254,6 +254,10 @@ with describe(Queue):
         with it("answers one line for each open card, its id and its text"):
             expect(self.queue.show()).to(contain(f"[{self.queue.prompts[1].id}] Run the unit tier"))
 
+        with it("answers each open card by its title, not the start of its text"):
+            self.queue.new_item("[sent back] The person sent back step 2 of card [abc]: a long text", title="Act on the answer")
+            expect(self.queue.show()).to(contain(f"[{self.queue.prompts[-1].id}] Act on the answer"))
+
         with it("answers no line for a done card"):
             expect(self.queue.show()).not_to(contain("Write the scenarios"))
 
@@ -758,8 +762,8 @@ with describe(Queue):
             self.queue.item(first).edit("[decision required] Merge to main now?")
             self.queue.item(second).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[human review] Look at the story map", "state": "pending"}])
             expect(self.queue.waiting_decisions).to(equal([
-                {"item": first, "step": 0, "question": "Merge to main now?", "title": "Write the scenarios", "is_open": False},
-                {"item": second, "step": 2, "question": "Look at the story map", "title": "", "is_open": False},
+                {"item": first, "step": 0, "question": "Merge to main now?", "title": "Write the scenarios", "is_open": False, "context": {"card": "Write the scenarios", "follows": None, "done": []}},
+                {"item": second, "step": 2, "question": "Look at the story map", "title": "", "is_open": False, "context": {"card": "Run the unit tier", "follows": None, "done": ["Write the stories"]}},
             ]))
 
         # Card 404fcfa01648: a review placed last on a card reached the person while its robot was still on step 1.
@@ -783,7 +787,7 @@ with describe(Queue):
             goal = self.queue.prompts[0].id
             self.queue.item(goal).set_steps([{"text": "Write the stories", "state": "in_progress"}, {"text": "[human review] Look at the story map", "state": "pending"}])
             self.queue.item(goal).step(1).done()
-            expect(self.queue.waiting_decisions).to(equal([{"item": goal, "step": 2, "question": "Look at the story map", "title": "", "is_open": False}]))
+            expect(self.queue.waiting_decisions).to(equal([{"item": goal, "step": 2, "question": "Look at the story map", "title": "", "is_open": False, "context": {"card": "Write the scenarios", "follows": None, "done": ["Write the stories"]}}]))
 
         with it("leaves out a human step the person ticked and a done card"):
             first, second = (prompt.id for prompt in self.queue.prompts)
@@ -795,7 +799,7 @@ with describe(Queue):
 
         with it("answers the decisions waiting with the whole queue, for the band"):
             self.queue.item(self.queue.prompts[0].id).edit("[decision required] Merge to main now?")
-            expect(data_of(self.queue.show_whole())["waiting_decisions"]).to(equal([{"item": self.queue.prompts[0].id, "step": 0, "question": "Merge to main now?", "title": "Write the scenarios", "is_open": False}]))
+            expect(data_of(self.queue.show_whole())["waiting_decisions"]).to(equal([{"item": self.queue.prompts[0].id, "step": 0, "question": "Merge to main now?", "title": "Write the scenarios", "is_open": False, "context": {"card": "Write the scenarios", "follows": None, "done": []}}]))
 
     # Card 520644b1e0a7: the person's answer saved in the band is handled in code, with no AI turn in between.
     with context("that the person answers a decision in the band"):
@@ -843,11 +847,30 @@ with describe(Queue):
             with it("opens the card for the further work right after the card, given its robot"):
                 expect([self.opened.robot, self.queue.prompts[2].text]).to(equal(["Bolt", "Run the unit tier"]))
 
-            with it("titles the new card by the person's words"):
-                expect(self.opened.title).to(equal("Yes, but move the legend left"))
+            with it("titles the new card by the person's words and the question they answered"):
+                expect(self.opened.title).to(equal('Act on "Yes, but move the legend left": Look at the story map'))
 
-            with it("makes the new card refer to the decision that needs the further work"):
-                expect(self.opened.refers_to).to(equal({"item": self.goal, "step": 2}))
+            with it("makes the new card refer to the decision that needs the further work, its question and the person's answer"):
+                expect(self.opened.refers_to).to(equal({"item": self.goal, "step": 2, "question": "Look at the story map", "answer": "Yes, but move the legend left"}))
+
+            with context("that the new card's work ends with a review for the person"):
+                with before.each:
+                    self.queue.item(self.opened.id).set_steps([{"text": "Move the legend left", "state": "done"}, {"text": "[human review] Is the legend where you want it?", "state": "pending"}])
+                    self.waiting = data_of(self.queue.show_whole())["waiting_decisions"][0]
+
+                with it("gives the review the card's goal, so the person sees what it is about"):
+                    expect(self.waiting["context"]["card"]).to(equal('Act on "Yes, but move the legend left": Look at the story map'))
+
+                with it("gives the review the decision it follows, its question and the person's answer word for word"):
+                    expect(self.waiting["context"]["follows"]).to(equal({"question": "Look at the story map", "answer": "Yes, but move the legend left"}))
+
+                with it("gives the review the work already done on the card"):
+                    expect(self.waiting["context"]["done"]).to(equal(["Move the legend left"]))
+
+        with it("gives a decision on a card with no title the card's text as its goal, without its mark"):
+            self.queue.item(self.goal).edit("[decision required] Write the scenarios")
+            self.queue.item(self.goal).set_title("")
+            expect(self.queue.waiting_decisions[0]["context"]["card"]).to(equal("Write the scenarios"))
 
             with it("names the decision, its question and the person's answer in the new card's text"):
                 expect(self.opened.text).to(equal(f'[sent back] The person sent back step 2 of card [{self.goal}]: "Yes, but move the legend left". It asked: Look at the story map'))
@@ -864,7 +887,7 @@ with describe(Queue):
 
         with it("refuses an answer of only spaces, changing nothing"):
             expect(lambda: self.queue.item(self.goal).answer(2, "   ")).to(raise_error(AnswerEmpty))
-            expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 2, "question": "Look at the story map", "title": "", "is_open": False}]))
+            expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 2, "question": "Look at the story map", "title": "", "is_open": False, "context": {"card": "Write the scenarios", "follows": None, "done": ["Write the stories"]}}]))
 
         with context("to a card that asks a decision itself"):
             with before.each:
@@ -925,7 +948,7 @@ with describe(Queue):
             expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
 
         with it("lists the summary among the decisions waiting, the person's to tick or answer like any other"):
-            expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 2, "question": "No problems found", "title": "", "is_open": False}]))
+            expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 2, "question": "No problems found", "title": "", "is_open": False, "context": {"card": "Write the scenarios", "follows": None, "done": ["Write the stories"]}}]))
 
         with it("lists the summary and the question of a card holding both, in step order"):
             self.queue.item(self.goal).add_step("[human review] Merge to main now?")

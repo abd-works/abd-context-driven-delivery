@@ -756,12 +756,33 @@ function DecisionView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue
       </Box>
       {isOpen && (
         <Box key={`${key}-opened`} flexDirection="column" width="100%" rowGap="sm" paddingLeft={BODY_INDENT}>
+          {DecisionContextView($, e, key, decision)}
           {rest.length > 0 && (rest.some(part => 'href' in part)
             ? QuestionView($, e, `${key}-question`, rest)
             : PressedWordsView($, e, `${key}-question-press`, 'Answer', QuestionView($, e, `${key}-question`, rest), () => answerDecision($, decision, scope)))}
           {AnswerLineView($, e, state, decision, scope)}
         </Box>
       )}
+    </Box>
+  )
+}
+
+/** How many of the steps done before a decision its context lists, the latest ones, so a long card stays readable. */
+const CONTEXT_DONE_SHOWN = 5
+
+/** What the person needs beside an opened decision's question to review it, dim above the question: the goal of its
+ * card, the decision it follows with the person's own words for a card their answer opened, and the latest steps done
+ * before it. A question alone, such as "Is a 2 s wait right?", cannot be reviewed. Nothing for a decision with none. */
+function DecisionContextView($: EngineInterface, e: AbovePromptEvent, key: string, decision: WaitingDecision) {
+  const { Box, Text } = $.ui.resolve(e)
+  const context = decision.context
+  if (!context) return null
+  const done = context.done.slice(-CONTEXT_DONE_SHOWN)
+  return (
+    <Box key={`${key}-context`} flexDirection="column" width="100%">
+      <Text key={`${key}-context-card`} wrap="wrap" dimColor>{`Card: ${context.card}`}</Text>
+      {context.follows && <Text key={`${key}-context-follows`} wrap="wrap" dimColor>{`You answered "${context.follows.answer}" to: ${context.follows.question}`}</Text>}
+      {done.length > 0 && <Text key={`${key}-context-done`} wrap="wrap" dimColor>{`Done so far: ${done.join('; ')}`}</Text>}
     </Box>
   )
 }

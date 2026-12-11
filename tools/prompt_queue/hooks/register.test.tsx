@@ -81,8 +81,9 @@ function answered(prompt: Prompt) {
  * its step among open_decisions, as item.set_decision_open keeps it. */
 function waitingDecisionsOf(prompt: Prompt) {
   if (prompt.is_done) return []
-  const decision = (step: number, question: string, title: string) => ({ item: prompt.id, step, question, title, is_open: (prompt.open_decisions ?? []).includes(step) })
   const all = prompt.steps ?? []
+  const context = (step: number) => ({ card: prompt.title || prompt.text, follows: null, done: (step ? all.slice(0, step - 1) : all).filter(done => done.state === 'done').map(done => done.text) })
+  const decision = (step: number, question: string, title: string) => ({ item: prompt.id, step, question, title, is_open: (prompt.open_decisions ?? []).includes(step), context: context(step) })
   const isReached = (place: number) => all.slice(0, place).every(step => step.state === 'done' || /^\[(human review|review summary)\]/.test(step.text))
   const steps = all.flatMap((step, place) => step.text.startsWith('[human review]') && step.state !== 'done' && isReached(place)
     ? [decision(place + 1, step.text.slice('[human review]'.length).trim(), step.title ?? '')] : [])
@@ -1475,6 +1476,16 @@ test("a human step is drawn only as its card's decision, after the card's steps,
 
   expect([asStep, body.indexOf('"steps-of-a"') < body.indexOf('"card-decision-a-2"'), !line.includes('◆') && line.includes('#E5B81A'), body.includes('Look at the story map'), body.includes('[human review]')])
     .toEqual([undefined, true, true, true, false])
+})
+
+// The person: an opened decision shows what it is about, so it can be reviewed without asking for the context.
+test("an opened decision shows its card's goal and the steps done before it, above its question", async ($, on) => {
+  seedQueue(on, true, '', REVIEWED.map(prompt => ({ ...prompt, is_open: true, open_decisions: [2] })))
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const context = JSON.stringify(await ui.find({ type: 'Box', key: 'card-decision-a-2-context' }))
+  await ui.unmount()
+
+  expect([context.includes('Card: Write the scenarios'), context.includes('Done so far: Read the epic')]).toEqual([true, true])
 })
 
 test("a review summary is drawn only as its card's decision, like a human step, never among the card's steps", async ($, on) => {

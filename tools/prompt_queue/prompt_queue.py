@@ -319,25 +319,46 @@ def _shown(step: PromptStep) -> ShownStep:
     return {**step, "tool": tool.data} if tool is not None else ShownStep(**step)
 
 
+class FollowedDecision(TypedDict):
+    """A decision the person already answered, which a later decision follows: its question and their words."""
+
+    question: str
+    answer: str
+
+
+class DecisionContext(TypedDict):
+    """What the person needs beside a decision's question to review it: the goal of the card it is on, its title or else
+    its text, the decision it follows when the card was opened by the person's answer to another, and the work already
+    done on the card before it, each step's text. A question alone, such as "Is a 2 s wait right?", cannot be reviewed."""
+
+    card: str
+    follows: FollowedDecision | None
+    done: list[str]
+
+
 class WaitingDecision(TypedDict):
     """A decision waiting on the person: the item it is on, the number from 1 of its human step, or 0 for an item asking
     a decision itself, its question, the text after its mark, its title, the question in one line as its step's title,
     or the item's own title for an item asking it, empty when none was given, which the band shows until the person
-    opens it, and whether the person opened it."""
+    opens it, whether the person opened it, and its context, which the band shows with the question."""
 
     item: str
     step: int
     question: str
     title: str
     is_open: bool
+    context: DecisionContext
 
 
 class DecisionReference(TypedDict):
     """The decision a card refers to, for a card the person's answer opened for the further work it needs: the card the
-    decision was on and the number from 1 of its human step, or 0 for a card that asked the decision itself."""
+    decision was on, the number from 1 of its human step, or 0 for a card that asked the decision itself, and its
+    question and the person's answer, which a card opened before they were kept does not hold."""
 
     item: str
     step: int
+    question: NotRequired[str]
+    answer: NotRequired[str]
 
 
 class NewItem(TypedDict):
@@ -722,10 +743,12 @@ class Item:
     @classmethod
     def sent_back(cls, decision: WaitingDecision, answer: PersonsAnswer, robot: str) -> Item:
         """The card the person's answer opens for the further work a decision needs, given to robot: titled by their
-        words, its text naming the decision it refers to, its question and their answer."""
+        words and the decision they answered, its text naming the decision it refers to, its question and their answer,
+        and referring to that decision with its question and their words, so its own review can show what it follows."""
         where = f"step {decision['step']} of card [{decision['item']}]" if decision["step"] else f"card [{decision['item']}]"
-        made = cls.new(f'{SENT_BACK_MARK} The person sent back {where}: "{answer.words}". It asked: {decision["question"]}', robot=robot, title=answer.words)
-        made._refers_to = DecisionReference(item=decision["item"], step=decision["step"])
+        asked = decision["title"] or decision["question"]
+        made = cls.new(f'{SENT_BACK_MARK} The person sent back {where}: "{answer.words}". It asked: {decision["question"]}', robot=robot, title=f'Act on "{answer.words}": {asked}')
+        made._refers_to = DecisionReference(item=decision["item"], step=decision["step"], question=decision["question"], answer=answer.words)
         return made
 
     @classmethod
@@ -840,7 +863,23 @@ class Item:
 
     def _decision(self, step: int, question: str) -> WaitingDecision:
         title = self.steps.title_of(step) if step else self._title
-        return WaitingDecision(item=self._id, step=step, question=question, title=title, is_open=step in self._open_decisions)
+        return WaitingDecision(item=self._id, step=step, question=question, title=title, is_open=step in self._open_decisions, context=self._decision_context(step))
+
+    def _decision_context(self, step: int) -> DecisionContext:
+        """The context of its decision at step, 0 for its own: its goal, the decision it follows, and the steps done
+        before it, every step done for its own decision."""
+        before = self.steps.listed[: step - 1] if step else self.steps.listed
+        done = [planned["text"] for planned in before if planned["state"] == "done"]
+        text = self._text.removeprefix(DECISION_MARK)
+        return DecisionContext(card=self._title or " ".join(text.split()), follows=self._followed_decision, done=done)
+
+    @property
+    def _followed_decision(self) -> FollowedDecision | None:
+        """The decision whose further work it is, its question and the person's words; none for a card no answer opened,
+        or one opened before they were kept."""
+        if not self._refers_to or "question" not in self._refers_to:
+            return None
+        return FollowedDecision(question=self._refers_to["question"], answer=self._refers_to.get("answer", ""))
 
     @property
     def asks_person(self) -> str:
@@ -872,10 +911,10 @@ class Item:
 
     @property
     def brief(self) -> list[str]:
-        """How queue.show lists it while it is open: one line of its id, its bot and the start of its text, then, while
-        one of its steps is under way, each step with its state."""
+        """How queue.show lists it while it is open: one line of its id, its bot and its title, or the start of its text
+        when it has none, then, while one of its steps is under way, each step with its state."""
         bot = f" ({self._robot})" if self._robot else ""
-        line = f"[{self._id}]{bot} {' '.join(self._text.split())[:BRIEF_TEXT_COLUMNS]}"
+        line = f"[{self._id}]{bot} {self._title or ' '.join(self._text.split())[:BRIEF_TEXT_COLUMNS]}"
         listed = self.steps.listed
         if not any(step["state"] == "in_progress" for step in listed):
             return [line]
