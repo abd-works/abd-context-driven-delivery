@@ -291,10 +291,12 @@ class ServingProcess:
         """Write the heartbeat that names listener's port, from now on, every few seconds, from a thread of its own."""
         heartbeat.beat_in_background(listener.getsockname()[1], source, self.home.served_commit)
 
-    def publish(self, source: Path) -> None:
-        """Write the address and pid for tools that look for the server without calling it, and log that it answers."""
+    def publish(self, source: Path, listener: socket.socket) -> None:
+        """Write the address and pid for tools that look for the server without calling it, and log that it answers on
+        listener's private port, behind the lane's front door."""
         self.home.state_file.write({"url": self.address.url, "port": self.address.port, "pid": os.getpid(), "source": str(source)})
-        self.log.write_line(f"the cdd server, pid {os.getpid()}, answers on port {self.address.port}, serving {source}")
+        self.log.write_line(f"the cdd server, pid {os.getpid()}, answers on its private port {listener.getsockname()[1]} behind the front door "
+                            f"on port {self.address.port}, serving {source}")
 
     @property
     def belongs_to_a_run(self) -> bool:

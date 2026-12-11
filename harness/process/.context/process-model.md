@@ -200,9 +200,9 @@ A long-running server that answered when asked: its process, the folder it serve
 
 ## ServerDidNotStart : Exception
 
-A server was started but did not answer within its wait.
+A server was started but did not answer within its wait: why says which server, and what it did meanwhile.
 
-+ ServerDidNotStart(daemon: ServerDaemon, seconds: float, log_tail: str)
++ ServerDidNotStart(daemon: ServerDaemon, why: str, log_tail: str)
 ------
 + daemon: ServerDaemon
 ----

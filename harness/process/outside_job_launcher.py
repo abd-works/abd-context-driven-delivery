@@ -16,10 +16,13 @@ Usage: ``pythonw launcher.py FOLDER``
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 
 # The command opens no console window and gets a process group of its own, as every background start gives it.
 _WINDOWLESS = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -31,6 +34,50 @@ LIFETIME_SECONDS = 60.0
 _LOOK_SECONDS = 0.05
 REQUEST_SUFFIX = ".json"
 _CLAIMED_SUFFIX = ".claimed"
+# How Windows is asked for a file that only appends: access to append and nothing else, shared with every other reader
+# and writer, opened when it is there and made when it is not.
+_FILE_APPEND_DATA = 0x0004
+_SYNCHRONIZE = 0x00100000
+_FILE_SHARE_READ_AND_WRITE = 0x0001 | 0x0002
+_OPEN_ALWAYS = 4
+_FILE_ATTRIBUTE_NORMAL = 0x80
+_INVALID_HANDLE_VALUE = 2 ** (8 * 8) - 1
+
+
+class AppendOnlyLog:
+    """A log file that several processes write at once, such as a lane's server.log, which every server, its front door
+    and the code starting them write to, opened for a started process's output so that each of its writes lands at the
+    file's end. A file opened in Python with "a" gives the process it starts a handle that writes where that handle last
+    stood, so its output, a traceback say, wrote over the lines other processes had appended since, and a server's stop
+    line was lost (card d5ca25161b35). On Windows the file is opened with access to append only, which the system keeps at
+    the end for every write; elsewhere with O_APPEND, which does the same."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = Path(path)
+
+    @contextmanager
+    def opened(self) -> Iterator[int]:
+        """A file descriptor on the log that only appends, to hand to a started process as its output, closed after."""
+        descriptor = self._descriptor()
+        try:
+            yield descriptor
+        finally:
+            os.close(descriptor)
+
+    def _descriptor(self) -> int:
+        if sys.platform != "win32":
+            return os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        import ctypes
+        import msvcrt
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateFileW.restype = ctypes.c_void_p
+        kernel32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+        handle = kernel32.CreateFileW(str(self.path), _FILE_APPEND_DATA | _SYNCHRONIZE, _FILE_SHARE_READ_AND_WRITE, None, _OPEN_ALWAYS,
+                                      _FILE_ATTRIBUTE_NORMAL, None)
+        if handle is None or handle == _INVALID_HANDLE_VALUE:
+            raise ctypes.WinError(ctypes.get_last_error())
+        return msvcrt.open_osfhandle(handle, os.O_APPEND)
 
 
 class Launcher:
@@ -65,7 +112,7 @@ class Launcher:
         try:
             asked = json.loads(claimed.read_text(encoding="utf-8"))
             claimed.unlink()
-            with open(asked["log"], "a", encoding="utf-8") as log:
+            with AppendOnlyLog(Path(asked["log"])).opened() as log:
                 process = subprocess.Popen(asked["command"], cwd=asked["cwd"], env=asked["env"], stdin=subprocess.DEVNULL,
                                            stdout=log, stderr=subprocess.STDOUT, creationflags=_WINDOWLESS, close_fds=True)
         except (OSError, ValueError, KeyError) as failed:

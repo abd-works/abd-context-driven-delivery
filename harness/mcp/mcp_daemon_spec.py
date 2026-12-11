@@ -20,6 +20,7 @@ from harness.mcp.mcp_daemon_doubles import BusyAddress, NoFrontDoor, PortStub, R
 
 PORT = 47999
 SERVED = Path("C:/dev/served")
+PRIVATE_PORT = 63426
 
 
 def _lines_logged(home: CddHome) -> list[str]:
@@ -102,10 +103,12 @@ with description("the cdd server process") as self:
 
     with context("that has published its address"):
         with before.each:
-            self.serving.publish(SERVED)
+            # The listening socket the server claimed, which says only its private port.
+            self.serving.publish(SERVED, SimpleNamespace(getsockname=lambda: (McpAddress.HOST, PRIVATE_PORT)))
 
-        with it("should log that it answers, with its pid, its port and the code it serves"):
-            expect(_lines_logged(self.home)).to(equal([f"the cdd server, pid {os.getpid()}, answers on port {PORT}, serving {SERVED}"]))
+        with it("should log that it answers, with its pid, its private port, the front door's port and the code it serves"):
+            expect(_lines_logged(self.home)).to(equal([f"the cdd server, pid {os.getpid()}, answers on its private port {PRIVATE_PORT} behind "
+                                                       f"the front door on port {PORT}, serving {SERVED}"]))
 
         with context("that has ended"):
             with before.each:

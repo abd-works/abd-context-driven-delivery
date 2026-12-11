@@ -9,9 +9,10 @@ from typing import TYPE_CHECKING
 from harness.mcp.front_door import BackServer, Heartbeat
 from harness.mcp.lane_front_door import FrontDoorRefused
 from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
+from harness.mcp.starting_server import StartingServer
 from harness.process.lock_file import LockFile
 from harness.process.launcher import LaunchedProcess, OutsideJobStartFailed
-from harness.process.process import ProcessNotStopped, RunningProcess
+from harness.process.process import ProcessNotStopped
 from harness.process.process_ending import PROCESS_ENDING
 from harness.process.server_daemon import ServerDidNotStart, ServerFolderMissing, ServerPortHeldByAnother
 
@@ -21,6 +22,9 @@ if TYPE_CHECKING:
 # How long a new server has to write its heartbeat and answer a ping, and how often it is asked meanwhile.
 _START_SECONDS = 60.0
 _POLL_SECONDS = 0.2
+# How long at most a new server whose heartbeat stays fresh is waited for: it is alive and loading, as a server starting
+# while the machine runs several chats, robots and heavy specs is, and took over a minute to on 2026-12-11.
+_START_MOST_SECONDS = 180.0
 _LOG_LINES_SHOWN = 20
 # How long a retired server's process has to end once it is stopped.
 _STOP_SECONDS = 10.0
@@ -46,6 +50,9 @@ class ServersBehind:
         self._heartbeats = daemon.home.folder / "heartbeats"
         # How long a server swapped away from is given to finish its calls; a spec gives it less.
         self.restart_wait_seconds = RESTART_WAIT_SECONDS
+        # How long a new server is given to beat and answer, and at most while its heartbeat is fresh; a spec gives less.
+        self.start_seconds = _START_SECONDS
+        self.start_most_seconds = _START_MOST_SECONDS
         # How long the front door is given to pass cdd.restart's answer on before it is started again; a spec gives none.
         self.answer_passed_on_seconds = _ANSWER_PASSED_ON_SECONDS
         # The thread that retires the server asking for cdd.restart, once its calls end; none before it is asked.
@@ -56,7 +63,7 @@ class ServersBehind:
         """Start a server behind the door when it has none, or only a dead one; one start at a time across processes."""
         if self._has_live_server():
             return
-        with LockFile(self._daemon.home.folder / "server-start.lock", _START_SECONDS).held():
+        with LockFile(self._daemon.home.folder / "server-start.lock", self.start_most_seconds).held():
             if not self._has_live_server():
                 self.swap_in()
 
@@ -130,8 +137,9 @@ class ServersBehind:
         return status is not None and status.has_live_server
 
     def _started(self) -> BackServer:
-        """A new server on a private port, answering; raises *ServerDidNotStart* with the log's last lines when it does
-        not within ``_START_SECONDS``, and *ServerFolderMissing* when the checkout it serves is gone."""
+        """A new server on a private port, answering; raises *ServerDidNotStart*, naming the server, its private port
+        and what it did, with the log's last lines, when it is no longer waited for (*StartingServer*), and
+        *ServerFolderMissing* when the checkout it serves is gone."""
         home = self._daemon.home
         source = home.source
         if not source.is_dir():
@@ -143,24 +151,25 @@ class ServersBehind:
         launched = self._launched(heartbeat)
         process = launched.start(command, source, self._daemon.server_environment, home.log_path)
         self._daemon.log.write_line(f"started a cdd server behind the front door as pid {process.pid}, serving {source}")
-        try:
-            return self._answering(process, heartbeat)
-        except ServerDidNotStart:
-            self._daemon.log.write_line(f"stopping the cdd server started as pid {process.pid}: it did not answer once started")
-            self._forget(launched, heartbeat)
-            raise
+        starting = StartingServer(process, heartbeat, self._daemon.port, self.start_seconds, self.start_most_seconds)
+        answering = self._answering(starting)
+        if answering is not None:
+            return answering
+        # Read before the heartbeat is removed, which names the server's own process and its private port.
+        server, why = str(starting), starting.not_answering
+        self._daemon.log.write_line(f"stopping {server}: it {why}")
+        failure = ServerDidNotStart(self._daemon, f"{server} {why}", self._daemon.log.last_lines(_LOG_LINES_SHOWN))
+        self._forget(launched, heartbeat)
+        raise failure
 
-    def _answering(self, process: RunningProcess, heartbeat: Heartbeat) -> BackServer:
-        deadline = time.monotonic() + _START_SECONDS
-        while time.monotonic() < deadline and process.alive:
-            beat = heartbeat.read()
-            port = int(beat.get("port") or 0)
-            # The server's own process, as its heartbeat names it: the process started may only be a launcher of it,
-            # such as a virtual environment's pythonw.exe.
-            if port and McpAddress(port).ping_answer(_POLL_SECONDS * 10) is not None:
-                return BackServer(port, int(beat["pid"]), heartbeat.path)
+    def _answering(self, starting: StartingServer) -> BackServer | None:
+        """The new server once it answers its ping; none when it is no longer waited for."""
+        while starting.is_waited_for:
+            answering = starting.answering()
+            if answering is not None:
+                return answering
             time.sleep(_POLL_SECONDS)
-        raise ServerDidNotStart(self._daemon, _START_SECONDS, self._daemon.log.last_lines(_LOG_LINES_SHOWN))
+        return None
 
     def _retire(self, previous: BackServer) -> None:
         """Let the server the door swapped away from finish its calls, then stop it. It answers a read it cuts off once

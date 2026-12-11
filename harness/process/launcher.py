@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import NamedTuple
 from xml.sax.saxutils import escape as xml_escape
 
+from harness.process.log_timestamp import LogTimestamp
+from harness.process.outside_job_launcher import AppendOnlyLog
 from harness.process.process import BackgroundStart, PythonInterpreter, RunningProcess
 
 # What the launcher's task runs: this script, copied into the launcher's folder.
@@ -134,7 +136,7 @@ class OutsideJobLauncher:
         """The process started here, breaking away from the starter's job; none when the job refuses breakaway."""
         background = BackgroundStart()
         try:
-            with open(log_path, "a", encoding="utf-8") as log:
+            with AppendOnlyLog(log_path).opened() as log:
                 started = subprocess.Popen(command, cwd=str(folder), env=environment, stdin=subprocess.DEVNULL, stdout=log,
                                            stderr=subprocess.STDOUT, creationflags=background.creationflags,
                                            startupinfo=background.startupinfo, close_fds=True)
@@ -342,4 +344,4 @@ class _Guid(ctypes.Structure):
 def _note(log_path: Path, line: str) -> None:
     """Write line to the log, stamped with the time, before the started process writes there."""
     with open(log_path, "a", encoding="utf-8") as log:
-        log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {line}\n")
+        log.write(f"{LogTimestamp.now()} {line}\n")

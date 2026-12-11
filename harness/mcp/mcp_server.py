@@ -1266,13 +1266,16 @@ class HttpEndpoints:
 
         from harness.mcp.listening_loop import _ListeningLoop
 
-        daemon.this_process.publish(self._host.checkout_toolsets.repo)
+        # The web app is made, with the MCP SDK, Starlette and pydantic it imports, before the warm-up starts: the warm-up
+        # restores session graphs in Python on its own thread, and an import racing it for the interpreter kept a new
+        # server's private port from answering its first ping for over a minute on a busy machine (card d5ca25161b35).
+        server = uvicorn.Server(uvicorn.Config(self.app(daemon.port), log_level="warning"))
+        daemon.this_process.publish(self._host.checkout_toolsets.repo, listener)
         if not daemon.this_process.belongs_to_a_run:
             # On a thread of its own, so finding the session never holds up the server answering.
             threading.Thread(target=self._host.warm_open_sessions, name="warm-open-sessions", daemon=True).start()
         ended = "it stopped listening"
         try:
-            server = uvicorn.Server(uvicorn.Config(self.app(daemon.port), log_level="warning"))
             asyncio.run(server.serve(sockets=[listener]), loop_factory=_ListeningLoop(server).new_event_loop)
         except BaseException as failure:
             ended = f"{type(failure).__name__}: {failure}"

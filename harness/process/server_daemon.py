@@ -38,10 +38,10 @@ class RunningServer:
 
 
 class ServerDidNotStart(Exception):
-    """A server was started but did not answer within its wait."""
+    """A server was started but did not answer within its wait: why says which server, and what it did meanwhile."""
 
-    def __init__(self, daemon: ServerDaemon, seconds: float, log_tail: str) -> None:
-        super().__init__(f"{daemon} did not answer within {seconds:g} seconds. Last log lines:\n{log_tail}")
+    def __init__(self, daemon: ServerDaemon, why: str, log_tail: str) -> None:
+        super().__init__(f"{why}. Last log lines:\n{log_tail}")
         self.daemon = daemon
 
 
@@ -234,4 +234,4 @@ class ServerDaemon(ABC):
             if running is not None:
                 return running
             time.sleep(_POLL_SECONDS)
-        raise ServerDidNotStart(self, self.START_SECONDS, self.log.last_lines(_LOG_LINES_SHOWN))
+        raise ServerDidNotStart(self, f"{self} did not answer within {self.START_SECONDS:g} seconds", self.log.last_lines(_LOG_LINES_SHOWN))
