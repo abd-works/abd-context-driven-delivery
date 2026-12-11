@@ -187,3 +187,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **Fix card for Reading:** 7628576f6be6, a JSON save-and-reload example plus pinning the source-parses message.
     - **Dropped by the lead:** the ': ' path example, because Windows refuses ':' in file names.
     - **Graph** bumped SAVED_SHAPE_VERSION to 9 (0d98d420f; 249 examples pass). Every saved graph.json, the session's included, rebuilds once on its next load after the next restart, so expect one slow first call per project.
+67. **Mockup d97e6bd7869d done:** canvas version 1796982553-6b8f; the walk's gaps went from 207 to 4.
+    - Each outline example now draws its own values. The stray session line in the Mockup pane is gone. The Knowledge Graph head row fits at 1600 px.
+    - ux.json (31 new interactions, added through graph.batch) and the version-5 render are left uncommitted for your review.
+    - **Lead's decision:** the 4 gaps left (Show Failure Icon's Given values) are accepted as the scenario's design, because the status row appears only at the When.
+    - **Lead's decision:** Select Parent UI's follower now shows the real child pane the example names, instead of the Story Explorer titled with it. Folded into 4e51459eee1f.
+    - Heavy specs running: screen_walk, ux_render, story_screen, project_story_canvas.
