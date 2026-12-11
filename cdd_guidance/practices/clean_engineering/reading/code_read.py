@@ -55,6 +55,10 @@ _README = "readme"
 CARD_FACT = "described_in"
 # The classes a folder's production files import, kept on its node by each file's path from the source root.
 IMPORTED_CLASSES_BY_FILE = "imported_classes_by_file"
+# The files of a folder that do not parse, kept on its node, each as its path from the source root (``UNREADABLE_FILE``)
+# and the reason (``UNREADABLE_REASON``) apart, so the path is never read back out of a sentence.
+UNREADABLE_SOURCES = "unreadable_sources"
+UNREADABLE_FILE, UNREADABLE_REASON = "file", "reason"
 # The fidelities a class is read at, by name: model while none of its operations has a body, code once one has.
 MODEL_FIDELITY, CODE_FIDELITY = "model", "code"
 # A name a type hint writes, as the code spells an identifier: each is resolved by the file the hint is written in.
@@ -679,12 +683,12 @@ class CodeFolders:
         source root, or that is gone: a folder keeps the files of an earlier read, so a file fixed or deleted since would
         stay listed for good. Each one that still does not parse is listed again (``keep_unreadable``)."""
         for node in [*folders_of(self._in_graph), *self._nodes.values(), self._in_graph.root]:
-            if not node.has_fact("unreadable_sources"):
+            if not node.has_fact(UNREADABLE_SOURCES):
                 continue
-            listed = node.get_fact("unreadable_sources") or []
-            kept = [entry for entry in listed if not self._decided_or_gone(entry.partition(": ")[0], decided)]
+            listed = node.get_fact(UNREADABLE_SOURCES) or []
+            kept = [entry for entry in listed if not self._decided_or_gone(entry[UNREADABLE_FILE], decided)]
             if kept != listed:
-                node.set_fact("unreadable_sources", kept)
+                node.set_fact(UNREADABLE_SOURCES, kept)
 
     def _decided_or_gone(self, relative: str, decided: set[str]) -> bool:
         return relative in decided or not (self._root / relative).is_file()
@@ -696,8 +700,9 @@ class CodeFolders:
         folder = str(Path(relative).parent).replace("\\", "/")
         cards = {path: module for path, module in self._modules.items() if module.type == "Module"}
         owner = self._nodes.get(self._nearest(folder, cards)) or self._nodes.get(self._nearest(folder, self._modules)) or self._in_graph.root
-        kept = (owner.get_fact("unreadable_sources") or []) if owner.has_fact("unreadable_sources") else []
-        owner.set_fact("unreadable_sources", list(dict.fromkeys([*kept, f"{relative}: {reason}"])))
+        listed = (owner.get_fact(UNREADABLE_SOURCES) or []) if owner.has_fact(UNREADABLE_SOURCES) else []
+        others = [entry for entry in listed if entry[UNREADABLE_FILE] != relative]
+        owner.set_fact(UNREADABLE_SOURCES, [*others, {UNREADABLE_FILE: relative, UNREADABLE_REASON: reason}])
 
     def link(self) -> None:
         """Each folder is owned by the folder that encloses it, and depends on each folder its files import from."""

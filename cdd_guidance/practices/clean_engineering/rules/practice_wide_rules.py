@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
+from cdd_guidance.practices.clean_engineering.reading.code_read import UNREADABLE_FILE, UNREADABLE_REASON, UNREADABLE_SOURCES
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES
 import cdd_guidance.practices.clean_engineering.rules.rule_numbers as rule_numbers
 from cdd_guidance.practices.clean_engineering.rules.production_code_rule import ProductionCodeRule
@@ -144,10 +145,10 @@ class SourceParses(PracticeGraphRule):
     node_types = FOLDER_TYPES
 
     def check(self, node: "Node", context: "RuleCheckContext") -> list[Finding]:
-        if not node.has_fact("unreadable_sources"):
+        if not node.has_fact(UNREADABLE_SOURCES):
             # A folder reads its module's facts as its own, and the module has already reported these files.
             return []
         return [
-            Finding(node, f"Source file {entry}; fix it so its classes can be checked.")
-            for entry in node.get_fact("unreadable_sources", []) or []
+            Finding(node, f"Source file {entry[UNREADABLE_FILE]}: {entry[UNREADABLE_REASON]}; fix it so its classes can be checked.")
+            for entry in node.get_fact(UNREADABLE_SOURCES, []) or []
         ]

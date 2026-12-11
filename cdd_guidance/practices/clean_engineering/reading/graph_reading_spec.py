@@ -26,7 +26,8 @@ _TILL = '"""The till.\n\n## Internal\n\nHow takings are kept."""\n\n\nclass Till
 _TILL_UNNOTED = _TILL.replace("## Internal", "## Overview")
 # A file that does not parse, and how its folder lists it.
 _BROKEN = "class Broken(:\n    pass\n"
-_BROKEN_REASON = "shop/broken.py: Python does not parse at line 1: invalid syntax"
+# Card 886337061b2a: each is kept as its path and its reason apart, so a path is never read back out of a sentence.
+_BROKEN_REASON = {"file": "shop/broken.py", "reason": "Python does not parse at line 1: invalid syntax"}
 
 
 def _till_of(type_name: str) -> str:
@@ -220,7 +221,7 @@ with description("Clean Engineering reading code into its graph"):
             self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
 
         with it("should keep the file that does not parse on its module, as a load of the whole folder does"):
-            expect([kept.split(":")[0] for kept in self.shop.get_fact("unreadable_sources") or []]).to(equal(["shop/broken.py"]))
+            expect([kept["file"] for kept in self.shop.get_fact("unreadable_sources") or []]).to(equal(["shop/broken.py"]))
 
     with context("with a Python file that starts with a byte-order mark"):
         with before.all:
@@ -285,7 +286,7 @@ with description("Clean Engineering reading code into its graph"):
             self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
 
         with it("should keep the file on its module as a source that does not parse"):
-            expect([kept.split(":")[0] for kept in self.shop.get_fact("unreadable_sources") or []]).to(equal(["shop/broken.whiteboard"]))
+            expect([kept["file"] for kept in self.shop.get_fact("unreadable_sources") or []]).to(equal(["shop/broken.whiteboard"]))
 
     with context("with a class read again by a refresh"):
         with before.all:
