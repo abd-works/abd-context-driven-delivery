@@ -144,6 +144,32 @@ with description("a saved graph"):
         with it("should place the node under its parent there"):
             expect(self.parent is not None).to(equal(True))
 
+    # Card 2f5349326f11: the nodes an after-edit check writes for its files asked every node of the graph whether a node
+    # above it is written in them, which placed each practice's tree first: seconds of a one-file check, though no node
+    # of a code file is written in any other file.
+    with context("read back, when the nodes read from one of its files are saved, no node being written in another file"):
+        with before.all:
+            self.held = Graph()
+            self.held.practices.restore(SavedGraph.from_text(self.text))
+            self.placed = []
+            populate = NodeTree.populate
+
+            def recorded(tree, parent=None):
+                self.placed.append(tree)
+                populate(tree, parent)
+
+            NodeTree.populate = recorded
+            try:
+                self.saved = SavedGraph.from_graph(self.held, ["src/cart.ts"])
+            finally:
+                NodeTree.populate = populate
+
+        with it("should place no node in its explorer tree"):
+            expect(self.placed).to(equal([]))
+
+        with it("should keep the folders of the files it leaves out"):
+            expect(self.saved.held_beside).to(equal([".", "src"]))
+
     with context("as its document"):
         with it("should name each node's fields"):
             node = json.loads(self.text)["practices"]["clean_engineering"]["nodes"][0]

@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Callable, NotRequired, TypeAlias, TypedDict
+from typing import TYPE_CHECKING, Any, Callable, Iterable, NotRequired, TypeAlias, TypedDict
 
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeRecord
@@ -410,6 +410,7 @@ class SavedGraph:
         other file the graph held a node of."""
         saved_files = SavedFiles(files)
         opened = graph.practices.opened
+        saved_files.find_written_in(node for practice in opened.values() for node in practice.reading.in_graph.nodes())
         beside = [] if files is None else saved_files.folders_beside(graph)
         return cls(graph.overlays, {name: SavedPractice.from_practice(practice, saved_files) for name, practice in opened.items()}, beside)
 
@@ -579,6 +580,21 @@ class SavedFiles:
         # (card 60058fc5eccd).
         self._read_named: dict[int, bool] = {}
         self._file_named: dict[str, bool] = {}
+        # Whether some node of the graph saved is written in one of the files besides its own; unknown until
+        # ``find_written_in`` looks, and then, when none is, no node's ancestors are walked, which places its
+        # practice's explorer tree first.
+        self._some_written_in: bool | None = None
+
+    def find_written_in(self, nodes: Iterable[Node]) -> None:
+        """Look over nodes, every node of the graph saved, for one written in one of the files besides its own file,
+        as a scenario is written again in a story test, so a save that finds none asks no node's ancestors: placing
+        the explorer trees to walk them took seconds of a one-file check that saves one code file's nodes (card
+        2f5349326f11)."""
+        if self._named is None:
+            return
+        self._some_written_in = any(
+            self._names(place.file.replace("\\", "/")) for node in nodes if node.data.get(WRITTEN_IN_FACT) for place in node.other_places if place.file
+        )
 
     def reads(self, node: Node) -> bool:
         """Whether node was read from one of the files, or it or a node above it is written in one of them besides its
@@ -600,6 +616,8 @@ class SavedFiles:
     def _written_in_files(self, node: Node) -> bool:
         """Whether node or a node above it is written in one of the files besides its own file, worked out once for each
         node over this save, since the graph does not change while it is saved."""
+        if self._some_written_in is False:
+            return False
         known = self._written_in_named.get(id(node))
         if known is None:
             here = any(self._names(place.file.replace("\\", "/")) for place in node.other_places if place.file)
@@ -631,8 +649,12 @@ class SavedFiles:
 
     def folders_beside(self, graph: Graph) -> list[str]:
         """The folders, two levels deep, of the files graph holds a node of besides these files."""
-        held = (node for practice in graph.practices.opened.values() for node in practice.reading.in_graph.nodes())
-        files = {node.source.file for node in held if node.source.file not in ("", ".") and not self.reads(node)}
+        files: set[str] = set()
+        for practice in graph.practices.opened.values():
+            for node in practice.reading.in_graph.nodes():
+                file = node.source.file
+                if file not in files and file not in ("", ".") and not self.reads(node):
+                    files.add(file)
         beside = {PurePosixPath(file.replace("\\", "/")).parent for file in files}
         return sorted({"/".join(folder.parts[:2]) or "." for folder in beside})
 
