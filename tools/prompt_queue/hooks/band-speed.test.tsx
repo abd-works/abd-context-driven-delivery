@@ -152,19 +152,23 @@ test('a click whose press waits on the cdd server leaves the focus ring on no el
   const seeded = seedLongQueue(on)
   const waits: (() => void)[] = []
   on('clock.after', () => new Promise<{ value: undefined }>(resolve => waits.push(() => resolve({ value: undefined }))))
-  on('ui.focus', () => ({}))
+  const moved: string[] = []
+  on('ui.focus', (_, e) => {
+    moved.push((e as { element?: string }).element ?? '')
+    return {}
+  })
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await $.ui.focus({ component: 'AbovePrompt', requestId: BAND.requestId, element: 'card-title-c3', origin: { kind: 'person' } } as never)
   const pressing = ui.press({ key: 'card-title-c3' })
   for (let turn = 0; turn < 1000; turn++) await Promise.resolve()
   while (waits.length > 0) waits.shift()!()
   for (let turn = 0; turn < 1000; turn++) await Promise.resolve()
-  const movedTo = (seeded.stored.ringMoves?.value as { movedTo?: { element: string } } | undefined)?.movedTo?.element
+  const ringOn = (seeded.stored.ringMoves?.value as { ringOn?: string } | undefined)?.ringOn
   await seeded.release()
   await pressing
   await ui.unmount()
 
-  expect(movedTo).toBeUndefined()
+  expect({ moved, ringOn }).toEqual({ moved: [], ringOn: undefined })
 })
 
 test('a check of the robots at work that finds them as they were draws nothing again', async ($, on) => {

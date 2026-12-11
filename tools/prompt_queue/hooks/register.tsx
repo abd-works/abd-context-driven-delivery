@@ -33,7 +33,7 @@ import {
 import { QueueView } from './queue/queue-view'
 import { currentRobotBrief } from './queue/brief-client'
 import { BAND_PERF, noteDrawn, notePressEnded, switchPerfLog } from './queue/band-perf'
-import { isClickFocus, noteClickPressed, noteFocusMoved } from './queue/focus-ring'
+import { noteClickPressed, personMovedRing, ringMovedTo } from './queue/focus-ring'
 import { PLAN_TOOL, PROMPT_QUEUE_TOOL, SET_STEPS_TOOL, WRAP_UP_TOOL } from './queue/plan-steps'
 
 /** Whether a tool call's answer says the call failed, such as the server refusing a prompt it does not hold. */
@@ -150,14 +150,12 @@ export const register: Register = on => {
   // was typed in it; the focus leaving the band's elements, as the desktop app moves it when it takes Escape, cancels.
   on('ui.focus', { component: 'AbovePrompt' }, async ($, e, next) => {
     await leaveEdit($, e.element)
-    // On the desktop a click leaves the focus ring on no element, as the desktop scrolls to the ring on every redraw
-    // (focus-ring.ts): the person's move is held back, and made by the band a moment later when no press came, as Tab's.
-    if (drawnSurface === 'desktop' && e.origin.kind === 'person' && e.element !== undefined && e.element !== EDIT_BOX) {
-      if (!(await isClickFocus($, e.element))) await noteFocusMoved($, e.requestId, e.element)
-      return {}
-    }
-
-    return next(e)
+    if (drawnSurface !== 'desktop') return next(e)
+    // On the desktop a click leaves no focus ring where there was none, as the desktop scrolls to the ring on every redraw,
+    // and Tab moves it at once once it is on an element (focus-ring.ts); the text box open in place, and a plugin's move,
+    // take it as they come.
+    if (e.origin.kind === 'person' && e.element !== EDIT_BOX) return personMovedRing($, e, next)
+    return ringMovedTo($, e, next)
   })
 
   // Escape in the text box open in place closes it and leaves what it edits as it was. The terminal alone raises a key
