@@ -236,3 +236,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
 80. **production_views stays {} (open for you).** The render takes one bundle entry {entry, folder, namespace}, and no canvas-views entry exports the Board, File Explorer, Knowledge Graph and Story UI views yet. Writing it is front_end_code work. Please decide whether to start that, and who does it.
 81. **Mockup's follow-up d59e918add46:** relink Switch Session and Restrict Actions once e208ac102b89 is done, then validate again and walk every story, step and interaction.
     - **Analyst's follow-up 1c5dc90f214d:** the render drops a removed screen's page and writes the act enum itself.
+82. **Review of 4e51459eee1f: 6 problems.** No redesign was found, and the specs pass. Fix cards queued for Mockup:
+    - cf3c0df94075: 16 act options do nothing, and states=[] hides the act.
+    - 57990e958372: named brand tokens plus a colour spec.
+    - d87e3172edec: GIVEN_ACTIONS and STEP_ACTIONS are found by words, not by path. This predates the card, and it comes after d59e918add46.
+    - Writing the act list from the scripted states stays on Analyst's 1c5dc90f214d.
+    - The four canvas heavy specs pass: project_story_canvas 4, story_screen 19, screen_walk 19, ux_render 12.
