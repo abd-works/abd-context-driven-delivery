@@ -542,7 +542,15 @@ export async function saveEdit($: EngineInterface, text?: string): Promise<void>
     return
   }
   await update($, editing, () => null)
-  await saveEditOf($, { ...open, text: text ?? open.text })
+  const edit = { ...open, text: text ?? open.text }
+  if (edit.target === 'answer' && edit.text.trim() !== '') {
+    // The press returns as soon as the decision is hidden, so the band redraws without it at once; the answer is
+    // saved and sent after, since the band drew only once the whole press, with its server calls, had finished.
+    await hideDecision($, edit.item, edit.step)
+    void saveEditOf($, edit).catch(thrown => showCallFailure($, thrown))
+    return
+  }
+  await saveEditOf($, edit)
 }
 
 async function saveEditOf($: EngineInterface, edit: InPlaceEdit): Promise<void> {
@@ -1911,8 +1919,10 @@ export async function moveStepPointerDown($: EngineInterface, prompt: QueuedProm
 /** ✓ beside a human step: the person has looked or decided, so it is done and the agent goes on. */
 export async function reviewStepDone($: EngineInterface, prompt: QueuedPrompt, index: number): Promise<void> {
   await hideDecision($, prompt.id, index + 1)
-  await changeStepsBy($, prompt, () => itemStepReviewDone($, prompt.id, index + 1))
-  await goOnAfterTick($, prompt)
+  void (async () => {
+    await changeStepsBy($, prompt, () => itemStepReviewDone($, prompt.id, index + 1))
+    await goOnAfterTick($, prompt)
+  })().catch(thrown => showCallFailure($, thrown))
 }
 
 /** The person's tick may make a card that waited on them work to do again, and with no card left to work the queue sent
