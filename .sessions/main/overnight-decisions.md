@@ -183,3 +183,7 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **886337061b2a:** each unparseable file is kept as {file, reason}, not as one 'path: reason' line, so no path is read back out of text anywhere. Reading wrote no fallback for the old string form. No example uses a path with ': ', because Windows refuses ':' in a file name.
     - **Lead's decision:** Graph bumps SAVED_SHAPE_VERSION, so an old saved graph with string entries rebuilds instead of failing.
     - **Reading** has no cards left. graph_incremental_heavy still to run.
+66. **Review of 886337061b2a:** clean, no string form left, message unchanged.
+    - **Fix card for Reading:** 7628576f6be6, a JSON save-and-reload example plus pinning the source-parses message.
+    - **Dropped by the lead:** the ': ' path example, because Windows refuses ':' in file names.
+    - **Graph** bumped SAVED_SHAPE_VERSION to 9 (0d98d420f; 249 examples pass). Every saved graph.json, the session's included, rebuilds once on its next load after the next restart, so expect one slow first call per project.
