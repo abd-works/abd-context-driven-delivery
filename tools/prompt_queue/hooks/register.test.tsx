@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { INSTRUCTIONS_FILE } from './queue/queue-instructions'
 import { QUEUE_INSTRUCTIONS_COPY } from './queue/queue-instructions.test.fixture'
-import { LOOK, robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
+import { IDLE_GREY, LOOK, robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
 import { storyPathRuns } from './queue/queue-view'
 
 const BAND = {
@@ -1443,7 +1443,7 @@ test("a decision opened in Outstanding decisions stays folded under its card, an
   expect([outstandingOpened, await openings('card-decision-b-1-fold')]).toEqual([[true, false], [false, true]])
 })
 
-test("every card, decision, robot and the Outstanding decisions box starts folded to its ▸ line", async ($, on) => {
+test("every card, decision and the Outstanding decisions box starts folded to its ▸ line, and every robot with its cards closed", async ($, on) => {
   const seeded = groupedQueue(on)
   seeded.stored.expandedAgents = { value: [], version: 1 }
   seeded.stored.queue = { value: { chat: CHAT, is_on: true, is_sub_agent_mode: true, prompts: [{ ...QUEUED[0], robot: 'Sparky', steps: [{ text: '[human review] Look at the story map', state: 'pending' }] }, { ...QUEUED[1], robot: 'Bolt' }].map(answered), waiting_decisions: [{ item: 'a', step: 1, question: 'Look at the story map', title: 'Look at the story map', is_open: false }] }, version: 2 }
@@ -1453,15 +1453,15 @@ test("every card, decision, robot and the Outstanding decisions box starts folde
   const column = await ui.find({ type: 'Box', key: 'agent-column-1' })
   await ui.unmount()
 
-  expect([heading.trimStart().startsWith('▸'), robot.trimStart().startsWith('▸'), column]).toEqual([true, true, undefined])
+  expect([heading.trimStart().startsWith('▸'), robot.includes('▾'), column]).toEqual([true, false, undefined])
 })
 
-test("a press on a robot's ▸ opens its cards under it, ▾, and a second press folds them", async ($, on) => {
+test("a press on a robot's count opens its cards under it, and a second press folds them", async ($, on) => {
   const seeded = groupedQueue(on)
   seeded.stored.expandedAgents = { value: [], version: 1 }
   const press = async () => {
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-    await ui.press({ key: 'agent-fold-1' })
+    await ui.press({ key: 'agent-progress-1' })
     await ui.unmount()
     return [...(seeded.stored.expandedAgents?.value as number[])]
   }
@@ -2159,22 +2159,25 @@ test("a card's step count stands before its title in a box of one width, and a p
     .toEqual([true, true, true, 5, 5, true, true])
 })
 
-// The person: "line up the …". Every title box runs to one column, less where its title starts, so the … of a card and
-// of its decision stand at one x; and what an opened title shows stands in the title's own column, a little in from it.
-test("a card's … and its decision's … stand in one column, and the card's text and decisions stand in the title's column, indented from it", async ($, on) => {
+// The person: "line up the …" and "decision not aligned anymore". Every card and decision line ends in a controls box
+// of one width, its … first, and its title box fills the rest of the line, so every … stands at the line's right edge
+// less that width; a card's decisions stand at its title's left edge, and only its text and steps are indented.
+test("every card and decision line ends in a controls box of one width, its … first, and a card's decision stands at the card title's left edge", async ($, on) => {
   seedQueue(on, true, '', REVIEWED.map(prompt => ({ ...prompt, is_open: true, open_decisions: [2] })))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const [cardControls, decisionControls] = [await ui.find({ type: 'Box', key: 'card-controls-a' }), await ui.find({ type: 'Box', key: 'card-decision-a-2-controls' })]
   const [cardTitle, decisionTitle] = [await ui.find({ type: 'Box', key: 'card-title-box-a' }), await ui.find({ type: 'Box', key: 'card-decision-a-2-title-box' })]
-  const column = await ui.find({ type: 'Box', key: 'card-column-a' })
-  const body = await ui.find({ type: 'Box', key: 'card-body-a' })
-  const lead = await ui.find({ type: 'Box', key: 'card-lead-a' })
+  const [body, words] = [await ui.find({ type: 'Box', key: 'card-body-a' }), await ui.find({ type: 'Box', key: 'card-words-a' })]
+  const lines = [await ui.find({ type: 'Box', key: 'card-row-a' }), await ui.find({ type: 'Box', key: 'card-decision-a-2-line' })]
   await ui.unmount()
-  const kids = JSON.stringify(column?.children)
+  type Node = { props: Record<string, unknown> }
+  const lastOf = (line: unknown) => ((line as { children: Node[] }).children.filter(child => typeof child === 'object' && child !== null)).at(-1)!.props.key
+  const firstKey = (controls: unknown) => JSON.stringify(controls).match(/"key":"([^"]*-more[^"]*?)(?:-tip)?"/)?.[1]
 
-  const indent = body?.props.paddingLeft as number
-  expect([(cardTitle?.props.width as number) - (decisionTitle?.props.width as number), indent > 0, kids.includes('"card-row-a"') && kids.includes('"card-body-a"'), lead?.props.flexShrink])
-    .toEqual([indent, true, true, 0])
+  expect([cardControls?.props.width, cardControls?.props.width === decisionControls?.props.width, cardTitle?.props.flexGrow, decisionTitle?.props.flexGrow,
+    lines.map(lastOf), firstKey(cardControls), firstKey(decisionControls), body?.props.paddingLeft, (words?.props.paddingLeft as number) > 0])
+    .toEqual([10, true, 1, 1, ['card-controls-a', 'card-decision-a-2-controls'], 'card-more-a', 'card-decision-a-2-more', undefined, true])
 })
 
 const ATTACHED = [
@@ -3410,40 +3413,42 @@ test('an Agent call that returned a launched agent starts its robot', async ($, 
   expect([seeded.stored.robotAgents?.value, seeded.stored.sentCards?.value]).toEqual([{ Bolt: 's1' }, { Bolt: 'b' }])
 })
 
-test('a robot whose sub-agent has not started says so beside its name', async ($, on) => {
+// The person: "orange is working, yellow waiting for decision, grey both with grey title not working, paused or not
+// started". A robot's picture and name take the colour of where it stands.
+test('a robot whose sub-agent was launched is orange, picture and name, and one not started is grey', async ($, on) => {
   const seeded = groupedQueue(on)
   seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const sparky = JSON.stringify(await ui.find({ type: 'Box', key: 'agent-robot-1' }))
-  const bolt = JSON.stringify(await ui.find({ type: 'Box', key: 'agent-robot-2' }))
+  const [sparky, bolt] = [await ui.find({ type: 'Text', text: 'Sparky' }), await ui.find({ type: 'Text', text: 'Bolt' })]
+  const [sparkyRobot, boltRobot] = [JSON.stringify(await ui.find({ type: 'Box', key: 'robot-box-1' })), JSON.stringify(await ui.find({ type: 'Box', key: 'robot-box-2' }))]
   await ui.unmount()
 
-  expect([sparky.includes('not started'), bolt.includes('not started')]).toEqual([false, true])
+  expect([sparky?.props.color, sparkyRobot.includes(JSON.stringify(robotSvgOf(0, 'working')).slice(1, -1)), bolt?.props.color, boltRobot.includes(JSON.stringify(robotSvgOf(1, 'idle')).slice(1, -1))])
+    .toEqual([LOOK.accent, true, IDLE_GREY, true])
 })
 
 /** Bolt's one card, 'b', changed as given, and the text of Bolt's line on the robot list. */
-async function boltLineWith($: TestEngine, on: TestOn, card: Record<string, unknown>): Promise<string> {
+async function boltLineWith($: TestEngine, on: TestOn, card: Record<string, unknown>): Promise<[string, unknown]> {
   const seeded = groupedQueue(on)
   const held = seeded.stored.queue!.value as { prompts: Record<string, unknown>[] }
   seeded.stored.queue = { value: { ...held, prompts: held.prompts.map(prompt => prompt.id === 'b' ? { ...prompt, ...card } : prompt) }, version: 2 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  // The count's own words, its first child; the tip that says them follows.
-  // The count's own words; the tip that says them in full, such as 1 of 1 cards done, follows them.
-  const progress = String((await ui.find({ type: 'Box', key: 'agent-progress-2' }))?.text).replace(/\d+ of \d+ cards done.*$/, '')
+  const progress = String((await ui.find({ type: 'Button', key: 'agent-progress-2' }))?.props.label)
+  const name = await ui.find({ type: 'Text', text: 'Bolt' })
   await ui.unmount()
-  return progress
+  return [progress, name?.props.color]
 }
 
 // Asked 2026-12-07: Bolt read "2/2 not started" with both its cards done, and robots mid-card read "not started"
 // because the queue never saw their sub-agents launched.
-test('a robot whose cards are all done reads done, not "not started"', async ($, on) => {
-  expect(await boltLineWith($, on, { is_done: true })).toEqual('1/1 done')
+test('a robot whose cards are all done counts them all and is grey, as it works nothing', async ($, on) => {
+  expect(await boltLineWith($, on, { is_done: true })).toEqual(['1/1', IDLE_GREY])
 })
 
-test('a robot with a step under way reads working, though the queue never saw its sub-agent launched', async ($, on) => {
+test('a robot with a step under way is orange, working, though the queue never saw its sub-agent launched', async ($, on) => {
   const steps = [{ text: 'Run it', state: 'done' }, { text: 'Fix it', state: 'in_progress' }]
-  expect(await boltLineWith($, on, { steps, step_pointer: 1 })).toEqual('0/1 working')
+  expect(await boltLineWith($, on, { steps, step_pointer: 1 })).toEqual(['0/1', LOOK.accent])
 })
 
 // Asked 2026-12-01: the handoff's cards came onto the queue for the lead, given to no robot, and play then showed them
@@ -4050,19 +4055,19 @@ async function robotPictureOf($: TestEngine, number: number): Promise<string> {
 test("a robot started strategic is drawn with the strategic robot for its place", async ($, on) => {
   kindedQueue(on, { Sparky: 'strategic' })
 
-  expect(await robotPictureOf($, 1)).toContain(JSON.stringify(strategicRobotSvgOf(0)).slice(1, -1))
+  expect(await robotPictureOf($, 1)).toContain(JSON.stringify(strategicRobotSvgOf(0, 'idle')).slice(1, -1))
 })
 
 test("a robot started tactical is drawn with today's robot for its place", async ($, on) => {
   kindedQueue(on, { Sparky: 'strategic', bolt: 'tactical' })
 
-  expect(await robotPictureOf($, 2)).toContain(JSON.stringify(robotSvgOf(1)).slice(1, -1))
+  expect(await robotPictureOf($, 2)).toContain(JSON.stringify(robotSvgOf(1, 'idle')).slice(1, -1))
 })
 
 test("a robot nobody gave a kind is drawn with today's robot for its place", async ($, on) => {
   kindedQueue(on, {})
 
-  expect(await robotPictureOf($, 1)).toContain(JSON.stringify(robotSvgOf(0)).slice(1, -1))
+  expect(await robotPictureOf($, 1)).toContain(JSON.stringify(robotSvgOf(0, 'idle')).slice(1, -1))
 })
 
 test("a strategic robot's picture says it is a strategic robot", async ($, on) => {
@@ -4145,13 +4150,17 @@ test("a robot whose cards are closed shows its whole theme beside its name", asy
   await ui.unmount()
 })
 
-test("a robot whose cards are open still shows its topic, as name, topic, progress", async ($, on) => {
+// The person: "move bot to left and put 0/8 in between bot and title of bot; kill 'working'".
+test("a robot whose cards are open still shows its topic, as count, name, topic", async ($, on) => {
   themedQueue(on, [0])
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const robot = await ui.find({ type: 'Box', key: 'agent-robot-1' })
 
-  expect(robot?.text).toMatch(/Sparky\s*Writes the story map.*\d+\/\d+/)
+  const drawn = JSON.stringify(robot)
+  const order = ['"robot-box-1"', '"agent-progress-1"', '"agent-name-1"', '"agent-theme-1"'].map(key => drawn.indexOf(key))
+  const count = await ui.find({ type: 'Button', key: 'agent-progress-1' })
+  expect([order.every((at, place) => at > (order[place - 1] ?? -1)), /^\d+\/\d+$/.test(String(count?.props.label)), String(robot?.text).includes('Writes the story map')]).toEqual([true, true, true])
   await ui.unmount()
 })
 
@@ -4224,11 +4233,11 @@ test("a robot's name is bold text, the press holding it", async ($, on) => {
 
 // Card c7608dd590f6: the name now edits, so the robot's picture and its ▸ are the presses that open its queue; its count
 // is words, with a tip that says them.
-test("a press on a robot's picture opens its cards, and a press on its ▾ closes them", async ($, on) => {
+test("a press on a robot's picture opens its cards, and a press on its count closes them", async ($, on) => {
   const seeded = themedQueue(on, [])
   const opened: unknown[] = []
 
-  for (const key of ['collapse-agent-1', 'agent-fold-1']) {
+  for (const key of ['collapse-agent-1', 'agent-progress-1']) {
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
     await ui.press({ key })
     await ui.unmount()

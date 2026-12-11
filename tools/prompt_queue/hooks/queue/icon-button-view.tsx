@@ -149,10 +149,17 @@ const ROBOT_ANTENNAS = [
   '<path d="M8.5 1L7 3h2l-1.5 2" stroke="ORANGE"/>',
 ]
 
-/** The robot on top of a sub-agent's column: Claude orange, with its own shade, eyes and antenna for its place; yellow,
- * the person's colour, while it asks the person for a decision or a review. */
-export function robotSvgOf(place: number, isAsking = false): string {
-  const orange = isAsking ? LOOK.human : ROBOT_ORANGES[place % ROBOT_ORANGES.length]!
+/** Where a robot stands, as its picture and name are coloured: working a card, orange; asking the person for a decision
+ * or a review, yellow, the person's colour, whatever else is so; idle, grey: paused, stopped, done or not started. */
+export type RobotStanding = 'working' | 'asking' | 'idle'
+
+/** The grey of an idle robot's picture and name. */
+export const IDLE_GREY = '#6B6B75'
+
+/** The robot on top of a sub-agent's column: Claude orange, with its own shade, eyes and antenna for its place, while it
+ * works; yellow while it asks the person; grey while it is idle. */
+export function robotSvgOf(place: number, standing: RobotStanding = 'working'): string {
+  const orange = standing === 'asking' ? LOOK.human : standing === 'idle' ? IDLE_GREY : ROBOT_ORANGES[place % ROBOT_ORANGES.length]!
   const eyes = ROBOT_EYES[place % ROBOT_EYES.length]!
   const antenna = ROBOT_ANTENNAS[place % ROBOT_ANTENNAS.length]!.replaceAll('ORANGE', orange)
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" stroke-width="1.2" stroke-linecap="round">'
@@ -172,6 +179,8 @@ const STRATEGIC_PAINTS = [
 ]
 /** A strategic robot's colours while it asks the person for a decision or a review: yellow, the person's colour. */
 const ASKING_PAINT = { body: LOOK.human, edge: '#A16207', light: '#FDE68A' }
+/** A strategic robot's colours while it is idle: grey. */
+const IDLE_PAINT = { body: IDLE_GREY, edge: '#4A4A52', light: '#9B9BA8' }
 /** The glow of a strategic robot's chest, one for each robot in turn: teal, sky, amber. */
 const STRATEGIC_GLOWS = ['#5DCAA5', '#7DD3FC', '#FDE68A']
 /** The dark of a strategic robot's visor and chest panel. */
@@ -221,8 +230,8 @@ export const STRATEGIC_LOOKS = STRATEGIC_HEADS.length * STRATEGIC_EYES.length
 /** The robot on top of a strategic robot's column: drawn in more detail than a tactical one, in a 32-unit box, with a
  * visor, ears or armour, and a chest panel or a glowing core; its head, eyes, antenna, chest and colours change with its
  * place, so each of the first twelve strategic robots looks different from the others. */
-export function strategicRobotSvgOf(place: number, isAsking = false): string {
-  const paint = isAsking ? ASKING_PAINT : STRATEGIC_PAINTS[place % STRATEGIC_PAINTS.length]!
+export function strategicRobotSvgOf(place: number, standing: RobotStanding = 'working'): string {
+  const paint = standing === 'asking' ? ASKING_PAINT : standing === 'idle' ? IDLE_PAINT : STRATEGIC_PAINTS[place % STRATEGIC_PAINTS.length]!
   const glow = STRATEGIC_GLOWS[place % STRATEGIC_GLOWS.length]!
   const antenna = STRATEGIC_ANTENNAS[Math.floor(place / STRATEGIC_EYES.length) % STRATEGIC_ANTENNAS.length]!
   const parts = antenna + STRATEGIC_HEADS[place % STRATEGIC_HEADS.length]! + STRATEGIC_EYES[place % STRATEGIC_EYES.length]!
@@ -233,7 +242,7 @@ export function strategicRobotSvgOf(place: number, isAsking = false): string {
 }
 
 /** The robot drawn for a robot of kind at its place: a strategic robot's own detailed set, else today's plain set,
- * which a tactical robot and one nobody gave a kind are drawn with; yellow while it asks the person. */
-export function robotOfKindSvgOf(kind: RobotKind, place: number, isAsking = false): string {
-  return kind === 'strategic' ? strategicRobotSvgOf(place, isAsking) : robotSvgOf(place, isAsking)
+ * which a tactical robot and one nobody gave a kind are drawn with; coloured by where it stands. */
+export function robotOfKindSvgOf(kind: RobotKind, place: number, standing: RobotStanding): string {
+  return kind === 'strategic' ? strategicRobotSvgOf(place, standing) : robotSvgOf(place, standing)
 }

@@ -77,6 +77,8 @@ import {
   type Icon,
   type RobotKind,
   robotOfKindSvgOf,
+  IDLE_GREY,
+  type RobotStanding,
 } from './icon-button-view'
 
 type AbovePromptEvent = RenderInput<'AbovePrompt'>
@@ -92,13 +94,6 @@ const ADD_COLUMNS = 3
  * fixed indents, in the Outstanding decisions box too. */
 const MARKER_COLUMNS = 2
 
-/** The cells an opened card's text and steps keep free at the band's right edge, so its paragraph ends short of it. */
-const BODY_RIGHT_MARGIN = 2
-
-/** The cells a robot's cards, and the decisions of the Outstanding decisions box, stand in from the line above them: its
- * marker column and the gap after it. */
-const LEVEL_COLUMNS = MARKER_COLUMNS + 1
-
 /** The width of a card's step count, 3/4 or 10/12, or its + while it has no steps: fixed, so every title starts at one x. */
 const COUNT_COLUMNS = 5
 
@@ -109,17 +104,14 @@ const LEAD_COLUMNS = MARKER_COLUMNS + 1 + COUNT_COLUMNS
  * from the title's first letter: a little, so the title reads as the head of what is under it. */
 const BODY_INDENT = 2
 
-/** Where every line's … stands, in cells from the band's left: each title box runs to just before it, its width the
- * column less where the title starts, so the … of every card and decision, at any depth, stands in one column. */
-const CONTROLS_COLUMN = 84
+/** The width of the controls box that ends every card and decision line, in cells: its … at the box's left edge, then
+ * a decision's ⧉ and ✓, or a card's ☑ and 📎. Each line's title box grows to fill the line up to it, so every … stands
+ * at the line's right edge less this width, one x for every card and decision however deep it stands. */
+const CONTROLS_COLUMNS = 10
 
-/** Where the titles of the Outstanding decisions box start: inside its border and padding, then the list's indent. */
-const OUTSTANDING_TITLE_START = 2 + LEVEL_COLUMNS
-
-/** The width of the title box of a title starting at the given cell, so its line's … stands at CONTROLS_COLUMN. */
-function titleColumnsFrom(start: number): number {
-  return CONTROLS_COLUMN - start - 1
-}
+/** The most columns of a title the band keeps, cut at a word with one … past it; the title box cuts it again where the
+ * band is narrower. */
+const TITLE_SHOWN_COLUMNS = 120
 
 /** The faint tint a line takes while the pointer is over it: the band's only feedback on a line, no box around it. */
 const HOVER_TINT = '#2A2A30'
@@ -280,9 +272,8 @@ export function doneLeftOutLine(count: number): string {
  * title line and its decisions' title lines alone. A card keeps its place in the
  * whole queue, so its ↑ and ↓ move it there. The current card is the first waiting to be done, or the last when none
  * waits; its ▲ shows only while the card just before the pointer is done, and opens that card again. */
-function CardsView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, prompts: QueuedPrompt[], indent = 0) {
+function CardsView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, prompts: QueuedPrompt[]) {
   const { Box } = $.ui.resolve(e)
-  const titleStart = indent + LEAD_COLUMNS + 1
   const all = state.queue.prompts
   const pointer = pointerOf(prompts)
   const isAllDone = pointer === prompts.length
@@ -293,7 +284,7 @@ function CardsView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, p
   return (
     <Box flexDirection="column" rowGap="sm" width="100%">
       {prompts.map((prompt, place) =>
-        CardView($, e, state, prompt, all.indexOf(prompt), neighboursOf(all, prompts, place), place === current ? arrowsOf(prompt) : null, titleStart))}
+        CardView($, e, state, prompt, all.indexOf(prompt), neighboursOf(all, prompts, place), place === current ? arrowsOf(prompt) : null))}
     </Box>
   )
 }
@@ -380,15 +371,15 @@ function neighboursOf(all: QueuedPrompt[], shown: QueuedPrompt[], place: number)
 /** One card, the same in the single queue and in a robot's queue: its lead, ▸ and its steps' count, 3/5, or + to add
  * one, then a column holding its title line and, under the title, what it shows. The title line holds the title, bold,
  * then …; the card worked next, where the queue's pointer stands, has its title in the band's orange; a done card is
- * dim. Its text, steps and decisions stand in that same column, BODY_INDENT past the title's first letter, so they line
- * up with the title however wide the lead draws. ▸, the count and the title open or fold the card; a press on the title
+ * dim. Its text and steps stand in that same column, BODY_INDENT past the title's first letter, and its decisions at the
+ * title's own left edge, so they line up with the title however wide the lead draws. ▸, the count and the title open or fold the card; a press on the title
  * also chooses it for the band's corner toolbar, which then holds the pointer's ▲ ▼ and the card's own buttons. The
  * pointer over the lead or the title line tints both; the chosen card's stay tinted. */
-function CardView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, prompt: QueuedPrompt, index: number, neighbours: Neighbours, pointer: RenderChildren[] | null, titleStart: number) {
+function CardView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, prompt: QueuedPrompt, index: number, neighbours: Neighbours, pointer: RenderChildren[] | null) {
   const elements = $.ui.resolve(e)
   const { Box, Text } = elements
   const isEditing = state.editing?.target === 'card' && state.editing.item === prompt.id
-  const title = shownTitleOf(titleOf(prompt), titleColumnsFrom(titleStart))
+  const title = shownTitleOf(titleOf(prompt))
   const line = cardLine(prompt.id)
   if (!isEditing) state.corner.offer(line, title, [...(pointer ?? []), ...CardButtonsView($, e, prompt, index, neighbours, state.selected.includes(prompt.id))])
   const tint = state.corner.isChosen(line) ? HOVER_TINT : undefined
@@ -406,7 +397,7 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, pr
         <Box key={`card-row-${prompt.id}`} flexDirection="row" alignItems="center" gap={1} width="100%" backgroundColor={tint} hover={lit}>
           {isEditing
             ? EditBoxView($, e, state.editing!)
-            : <Box key={`card-title-box-${prompt.id}`} width={titleColumnsFrom(titleStart)} flexShrink={1} minWidth={0}>
+            : <Box key={`card-title-box-${prompt.id}`} flexGrow={1} flexShrink={1} minWidth={0}>
                 {PressedWordsView($, e, `card-title-${prompt.id}`, title,
                   <Text bold wrap="truncate-end" color={pointer !== null ? LOOK.accent : undefined} dimColor={Boolean(prompt.is_done)}>{title}</Text>,
                   () => Promise.all([chooseToolbarLine($, line), toggleCardOpen($, prompt)]))}
@@ -416,13 +407,16 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, pr
             state.selected.includes(prompt.id) && <Box key={`selected-${prompt.id}`} flexShrink={0}><Text>☑</Text></Box>,
             (prompt.attachments ?? []).length > 0 && <Text key={`attached-${prompt.id}`} dimColor>{`📎${prompt.attachments!.length}`}</Text>,
           ])}
-          <Box flexGrow={1} />
         </Box>
         {(prompt.is_open || isShowingSteps || decisions.length > 0) && (
-          <Box key={`card-body-${prompt.id}`} flexDirection="column" width="100%" rowGap="sm" paddingLeft={BODY_INDENT} paddingRight={BODY_RIGHT_MARGIN}>
-            {prompt.is_open && CardTextView($, e, state, prompt)}
-            {isShowingSteps && StepsView($, e, state, prompt)}
-            {decisions.map(decision => DecisionView($, e, state, decision, 'card', titleStart + BODY_INDENT))}
+          <Box key={`card-body-${prompt.id}`} flexDirection="column" width="100%" rowGap="sm">
+            {(prompt.is_open || isShowingSteps) && (
+              <Box key={`card-words-${prompt.id}`} flexDirection="column" width="100%" rowGap="sm" paddingLeft={BODY_INDENT} paddingRight={CONTROLS_COLUMNS}>
+                {prompt.is_open && CardTextView($, e, state, prompt)}
+                {isShowingSteps && StepsView($, e, state, prompt)}
+              </Box>
+            )}
+            {decisions.map(decision => DecisionView($, e, state, decision, 'card'))}
           </Box>
         )}
       </Box>
@@ -470,25 +464,13 @@ function MarkerView($: EngineInterface, e: AbovePromptEvent, key: string, isOpen
   )
 }
 
-/** A line's controls, together after its title box, in one order on every line: a count, …, ⧉, ✓; every title box is
- * one width, so the controls of a card and of its decisions start at one x. */
+/** A line's controls, in a box of one width at the line's right end, in one order on every line: …, then ⧉ and ✓ or ☑
+ * and 📎, so the … of every line stands at one x. */
 function ControlsView($: EngineInterface, e: AbovePromptEvent, key: string, controls: RenderChildren[]) {
   const { Box } = $.ui.resolve(e)
   return (
-    <Box key={key} flexShrink={0} flexDirection="row" alignItems="center" gap={1}>
+    <Box key={key} width={CONTROLS_COLUMNS} flexShrink={0} flexDirection="row" alignItems="center" gap={1}>
       {controls}
-    </Box>
-  )
-}
-
-/** A count a line shows, such as a card's 3/4, dim, with a tip that says it in words: words, not a button, since a
- * press on it would only fold the line, which its title's ▸ does. */
-function CountView(elements: ReturnType<EngineInterface['ui']['resolve']>, key: string, count: string, tip: string) {
-  const { Box, Text } = elements
-  return (
-    <Box key={key} flexShrink={0}>
-      <Text dimColor>{count}</Text>
-      {TipLabelView(elements, tip)}
     </Box>
   )
 }
@@ -506,8 +488,8 @@ function QuietButtonView(elements: ReturnType<EngineInterface['ui']['resolve']>,
 
 /** A title as the band draws it: on one line, without a mark such as [decision required] or a number before it, and cut
  * at a word with one … when it runs past its title box, never inside a word. */
-export function shownTitleOf(title: string, columns = CONTROLS_COLUMN): string {
-  return cutAtWord(title.replace(/\s+/g, ' ').trim().replace(/^(\[[^\]]*\]\s*)+/, '').replace(/^\d+\.\s+/, ''), columns - 1)
+export function shownTitleOf(title: string): string {
+  return cutAtWord(title.replace(/\s+/g, ' ').trim().replace(/^(\[[^\]]*\]\s*)+/, '').replace(/^\d+\.\s+/, ''), TITLE_SHOWN_COLUMNS)
 }
 
 /** words on one line, cut at the last word that ends within columns, with one … past it; whole when they fit. */
@@ -541,12 +523,13 @@ function CardTextView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue
   )
 }
 
-/** Words the person presses: a plain Button holding the words as they are drawn, a Text for a line or a Box of wrapping
- * Text for a paragraph, so the press lands on the words themselves. A see-through Button with a blank label laid over
- * the words drew an ellipsis where its blank label ran past its box, floating among the lines. */
+/** Words the person presses: a plain Button holding the words as they are drawn in a Box, so the press lands on the
+ * words themselves and the desktop draws no button of its own around them: a Button holding bare Text drew a rounded
+ * grey band behind a title under the pointer, apart from its line's tint. A see-through Button with a blank label laid
+ * over the words drew an ellipsis where its blank label ran past its box, floating among the lines. */
 function PressedWordsView($: EngineInterface, e: AbovePromptEvent, key: string, words: string, drawn: RenderChildren, onPress: () => void) {
-  const { Button } = $.ui.resolve(e)
-  return <Button key={key} plain label={words.trim() || ' '} onPress={onPress}>{drawn}</Button>
+  const { Box, Button } = $.ui.resolve(e)
+  return <Button key={key} plain label={words.trim() || ' '} onPress={onPress}><Box flexShrink={1} minWidth={0}>{drawn}</Box></Button>
 }
 
 /** Whether the text box for a new task is open under this card. */
@@ -630,59 +613,57 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
   }
   const { Box } = $.ui.resolve(e)
   return (
-    IndentView($, e, `agent-column-${place + 1}`, [CardsView($, e, state, robotPromptsOf(state.queue.prompts, task, place), LEVEL_COLUMNS)])
+    IndentView($, e, `agent-column-${place + 1}`, [CardsView($, e, state, robotPromptsOf(state.queue.prompts, task, place))])
   )
 }
 
-/** One robot on one line: ▸, its picture, its name, its topic dim and cut to the line, and in the controls column how
- * many of its cards are done and where it stands, and flush. Folded until opened: ▸, ▾ while open, and the robot
- * each open its queue under its line and close it again, its name and its topic in full, each of which a press opens a box to edit, how many of its items are
- * done, such as 3/5, which opens and closes its queue as the robot does, and where it stands, done, working or not
- * started, read from its cards (robotStateOf). While one of its cards has a decision waiting, a question or a review
- * summary, as the decisions listed at the top of the band are, its name and its robot turn yellow, the person's colour,
- * and the line says nothing more; otherwise its name is in the text's own colour. */
+/** One robot on one line, from the band's left edge: its picture, how many of its cards are done, such as 0/8, its
+ * name and its topic dim and cut to the line, and in the controls box at the line's end, flush. The picture and the
+ * name are coloured by where it stands (robotStandingOf): orange while it works a card, yellow, the person's colour,
+ * while one of its cards has a decision waiting, a question or a review summary, as the decisions listed at the top of
+ * the band are, grey while it is idle. A press on the picture or the count opens its queue under its line and closes
+ * it again; a press on its name or its topic opens a box to edit it. */
 function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, task: SubAgentTask, place: number) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
   const number = place + 1
   const name = agentNameOf(task, place)
-  const isOpen = state.expandedAgents.includes(place)
   const items = robotPromptsOf(state.queue.prompts, task, place)
   const kind = byRobotName(state.kinds, name) as RobotKind
-  const isAsking = state.waitingDecisions.some(decision => items.some(item => item.id === decision.item))
+  const progress = robotStateOf(items, state.startedRobots.includes(name))
+  const standing = robotStandingOf(progress, state.waitingDecisions.some(decision => items.some(item => item.id === decision.item)))
+  const colour = STANDING_COLOURS[standing]
   const picture = 'Svg' in elements
-    ? <elements.Svg key={`robot-${number}`} source={robotOfKindSvgOf(kind, place, isAsking)} alt={`${name}, a ${kind ? `${kind} ` : ''}robot`} width={ROBOT_PIXELS} height={ROBOT_PIXELS} />
-    : <Text key={`robot-${number}`} color={isAsking ? LOOK.human : LOOK.accent}>🤖</Text>
-
-  const progress = `${items.filter(item => item.is_done).length}/${items.length} ${robotStateOf(items, state.startedRobots.includes(name))}`
+    ? <elements.Svg key={`robot-${number}`} source={robotOfKindSvgOf(kind, place, standing)} alt={`${name}, a ${kind ? `${kind} ` : ''}robot`} width={ROBOT_PIXELS} height={ROBOT_PIXELS} />
+    : <Text key={`robot-${number}`} color={colour}>🤖</Text>
+  const count = `${items.filter(item => item.is_done).length}/${items.length}`
   const theme = byRobotName(state.themes, name)
   const topic = topicOf(theme)
   const isEditingTopic = state.editing?.target === 'topic' && state.editing.robot === name
   const isEditingName = state.editing?.target === 'robot' && state.editing.robot === name
 
-  // The picture, the name and the topic are each a Button holding what it draws, so a press lands on that alone. The
-  // picture and the ▸ open the robot's queue; the name and the topic open a box to edit them; the count is words.
-  // The name's and the topic's boxes open on a line of their own under the robot's line, as wide as the chat: on the
-  // line itself they had only the room the name and the count left, and wrapped a theme onto many short lines.
+  // The picture, the count, the name and the topic are each a Button holding what it draws, so a press lands on that
+  // alone. The name's and the topic's boxes open on a line of their own under the robot's line, as wide as the chat: on
+  // the line itself they had only the room the name and the count left, and wrapped a theme onto many short lines.
   return (
     <Box key={`agent-robot-${number}`} flexDirection="column" width="100%">
       <Box key={`agent-robot-row-${number}`} flexDirection="row" alignItems="center" gap={1} width="100%" hover={{ backgroundColor: HOVER_TINT }}>
-        {MarkerView($, e, `agent-fold-${number}`, isOpen, () => toggleAgentQueue($, place))}
         <Box key={`robot-box-${number}`} flexShrink={0}>
           <Button key={`collapse-agent-${number}`} plain label={name} onPress={() => toggleAgentQueue($, place)}>{picture}</Button>
         </Box>
-        <Box key={`agent-name-box-${number}`} flexShrink={0}>
-          {PressedWordsView($, e, `agent-name-${number}`, name, <Text bold color={isAsking ? LOOK.human : undefined}>{name}</Text>, () => editRobotName($, name))}
+        <Box key={`agent-progress-box-${number}`} flexShrink={0}>
+          {QuietButtonView(elements, `agent-progress-${number}`, count, robotCountTipOf(items, progress), () => toggleAgentQueue($, place))}
         </Box>
-        <Box key={`agent-theme-box-${number}`} flexShrink={1} minWidth={0}>
+        <Box key={`agent-name-box-${number}`} flexShrink={0}>
+          {PressedWordsView($, e, `agent-name-${number}`, name, <Text bold color={colour}>{name}</Text>, () => editRobotName($, name))}
+        </Box>
+        <Box key={`agent-theme-box-${number}`} flexGrow={1} flexShrink={1} minWidth={0}>
           {PressedWordsView($, e, `agent-theme-${number}`, topic || 'add a topic',
             <Text wrap="truncate-end" dimColor>{shownTopicOf(topic) || 'add a topic'}</Text>, () => editTopic($, name, theme))}
         </Box>
         {ControlsView($, e, `agent-controls-${number}`, [
-          CountView(elements, `agent-progress-${number}`, progress, robotCountTipOf(items, progress)),
           IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: 'Clear its done cards' }, () => flushRobot($, name)),
         ])}
-        <Box flexGrow={1} />
       </Box>
       {(isEditingName || isEditingTopic) && (
         <Box key={`agent-edit-line-${number}`} flexDirection="row" width="100%">{EditBoxView($, e, state.editing!)}</Box>
@@ -691,9 +672,19 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
   )
 }
 
-/** A robot's count in words, such as 1 of 3 cards done, working. */
+/** Where a robot stands, as its picture and name are coloured: asking while one of its cards has a decision waiting,
+ * whatever else is so; working while it works its cards; idle otherwise. */
+function robotStandingOf(progress: string, isAsking: boolean): RobotStanding {
+  if (isAsking) return 'asking'
+  return progress === WORKING ? 'working' : 'idle'
+}
+
+/** The colour of a robot's name for where it stands, the same as its picture's. */
+const STANDING_COLOURS: Record<RobotStanding, string> = { working: LOOK.accent, asking: LOOK.human, idle: IDLE_GREY }
+
+/** A robot's count in words, such as 1 of 3 cards done, working — show its cards. */
 function robotCountTipOf(items: { is_done?: boolean }[], progress: string): string {
-  return `${items.filter(item => item.is_done).length} of ${items.length} cards done, ${progress.split(' ').slice(1).join(' ')}`
+  return `${items.filter(item => item.is_done).length} of ${items.length} cards done, ${progress} — show its cards`
 }
 
 /** What the cdd server answers for a robot by its name, such as its theme or what it waits on the person for, matched to
@@ -744,7 +735,7 @@ function OutstandingDecisionsView($: EngineInterface, e: AbovePromptEvent, state
   const label = `Outstanding decisions (${count})`
 
   return (
-    <Box key="outstanding-decisions" flexDirection="column" width="100%" rowGap="sm" paddingX={1}
+    <Box key="outstanding-decisions" flexDirection="column" width="100%" rowGap="sm" paddingLeft={1}
       borderStyle="round" borderColor={LOOK.human}>
       <Box key="outstanding-decisions-heading" flexDirection="row" alignItems="center" gap={1} width="100%">
         {MarkerView($, e, 'outstanding-decisions-marker', state.isDecisionsShown, () => toggleOutstandingDecisions($))}
@@ -754,7 +745,7 @@ function OutstandingDecisionsView($: EngineInterface, e: AbovePromptEvent, state
         </Button>
       </Box>
       {state.isDecisionsShown && (
-        IndentView($, e, 'outstanding-decisions-list', state.waitingDecisions.map(decision => DecisionView($, e, state, decision, 'outstanding', OUTSTANDING_TITLE_START)))
+        IndentView($, e, 'outstanding-decisions-list', state.waitingDecisions.map(decision => DecisionView($, e, state, decision, 'outstanding')))
       )}
     </Box>
   )
@@ -766,14 +757,14 @@ function OutstandingDecisionsView($: EngineInterface, e: AbovePromptEvent, state
  * question in the text's own colour and its answer box, under its title at the same edge; in the controls column … to
  * answer it, which opens it with its answer box open, ⧉ to copy the question and, for a human step, ✓ to mark it done. Under its card it stays
  * open as the person left it there, kept by the cdd server; in Outstanding decisions the band keeps it. */
-function DecisionView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, decision: WaitingDecision, scope: string, titleStart: number) {
+function DecisionView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, decision: WaitingDecision, scope: string) {
   const elements = $.ui.resolve(e)
   const { Box, Text } = elements
   const prompts = state.queue.prompts
   const place = prompts.findIndex(prompt => prompt.id === decision.item)
   const key = `${scope}-decision-${decision.item}-${decision.step}`
   const title = decisionTitleOf(decision)
-  const shown = shownTitleOf(title, titleColumnsFrom(titleStart))
+  const shown = shownTitleOf(title)
   const rest = questionParts(decision.question, titleEndIn(decision.question, title))
   const isOutstanding = scope === 'outstanding'
   const isOpen = isOutstanding ? Boolean(state.outstandingOpen[decisionKey(decision.item, decision.step)]) : Boolean(decision.is_open)
@@ -782,7 +773,7 @@ function DecisionView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue
   return (
     <Box key={key} flexDirection="column" width="100%">
       <Box key={`${key}-line`} flexDirection="row" gap={1} alignItems="center" width="100%" hover={{ backgroundColor: HOVER_TINT }}>
-        <Box key={`${key}-title-box`} width={titleColumnsFrom(titleStart)} flexShrink={1} minWidth={0}>
+        <Box key={`${key}-title-box`} flexGrow={1} flexShrink={1} minWidth={0}>
           {PressedWordsView($, e, `${key}-fold`, shown, <Text color={LOOK.human} bold wrap="truncate-end">{shown}</Text>, toggle)}
         </Box>
         {ControlsView($, e, `${key}-controls`, [
@@ -792,10 +783,9 @@ function DecisionView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue
             ? QuietButtonView(elements, `${key}-review`, '✓', 'Done', () => reviewStepDone($, prompts[place]!, decision.step - 1))
             : null,
         ])}
-        <Box flexGrow={1} />
       </Box>
       {isOpen && (
-        <Box key={`${key}-opened`} flexDirection="column" width="100%" rowGap="sm" paddingLeft={BODY_INDENT}>
+        <Box key={`${key}-opened`} flexDirection="column" width="100%" rowGap="sm" paddingLeft={BODY_INDENT} paddingRight={CONTROLS_COLUMNS}>
           {rest.length > 0 && QuestionView($, e, `${key}-question`, rest)}
           {AnswerLineView($, e, state, decision, scope)}
         </Box>
