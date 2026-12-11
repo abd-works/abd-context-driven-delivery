@@ -352,7 +352,14 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 + record_run(card: str, tokens: int, seconds: int): dict
 	// one line in robot-runs.jsonl, its outcome read from the card; a card that went with the chat's handoff is kept as handed off, not refused
 	-> Queue.keep_robot_run
++ open_session(session_file: str, call: ToolCall): dict
+	// the chat bar's session list, opened for this robot from the + on its line: the session whose session.json is session_file (ticket.activate's session_path) becomes its session, with its branch and its own worktree; a session the call cannot find raises RobotSessionNotFound
+	-> Queue.open_robot_session
++ leave_session(): dict
+	// the band, once it closed the robot's done session through ticket.close
+	-> Queue.leave_robot_session
 ---<<changes through>>--> Queue
+---<<raises>>--> RobotSessionNotFound
 ---<<raises>>--> RobotNameTaken
 ---<<annotated with>>--> AgentToolSetAnnotation
 ---<<annotated with>>--> Mcp
