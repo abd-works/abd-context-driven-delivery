@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Callable, Iterable, NotRequired, TypeAlias, TypedDict
 
 from harness.annotations.name import Name
-from harness.graph.edge import Edge, EdgeRecord
+from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.json_parts import JsonParts
@@ -249,7 +249,7 @@ class SavedPractice:
         """The practice as the graph that holds it has it now, only its nodes read from files and the edges files
         keeps; each node and edge kept says the build left as it was is the one kept saved before."""
         nodes = [node for node in practice.reading.in_graph.nodes() if files.keeps_node(node)]
-        edges = [edge for edge in practice.reading.in_graph.edge_index.of() if files.keeps(edge)]
+        edges = files.kept_edges(practice.reading.in_graph.edge_index, nodes)
         return cls.from_fields(
             practice.key,
             practice.reading.in_graph.source_root,
@@ -646,6 +646,16 @@ class SavedFiles:
         if self._named is None:
             return True
         return all(self.reads(end) or end.type == "Practice" for end in (parent, child)) and (self.reads(parent) or self.reads(child))
+
+    def kept_edges(self, index: EdgeIndex, nodes: list[Node]) -> list[Edge[Node]]:
+        """The edges of index a save keeps (``keeps``), in their order. When files are named, each kept edge has an end
+        read from them among nodes, the nodes the save keeps, so only the edges of those nodes are asked about: asking
+        it of every edge of the graph took about half a second of a one-file check on this repository (card
+        2f5349326f11)."""
+        if self._named is None:
+            return [edge for edge in index.of() if self.keeps(edge)]
+        near = {id(edge) for node in nodes if self.reads(node) for edge in (*index.leaving(node), *index.reaching(node))}
+        return [edge for edge in index.of() if id(edge) in near and self.keeps(edge)]
 
     def folders_beside(self, graph: Graph) -> list[str]:
         """The folders, two levels deep, of the files graph holds a node of besides these files."""

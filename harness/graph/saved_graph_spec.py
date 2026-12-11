@@ -170,6 +170,38 @@ with description("a saved graph"):
         with it("should keep the folders of the files it leaves out"):
             expect(self.saved.held_beside).to(equal([".", "src"]))
 
+    # Card 2f5349326f11: a one-file check saves the nodes of that file, and asking every edge of the graph whether the
+    # save keeps it took half a second on this repository.
+    with context("read back, when the nodes read from one of its files are saved, its edges asked about"):
+        with before.all:
+            from harness.graph.saved_graph import SavedFiles
+
+            held = Graph()
+            held.practices.restore(SavedGraph.from_text(self.text))
+            asked = []
+            keeps = SavedFiles.keeps
+
+            def counted(files, edge):
+                asked.append(edge)
+                return keeps(files, edge)
+
+            SavedFiles.keeps = counted
+            try:
+                self.saved = SavedGraph.from_graph(held, ["src/cart.ts"])
+            finally:
+                SavedFiles.keeps = keeps
+            self.asked = {(edge.parent.source.file, edge.child.source.file) for edge in asked}
+            self.whole = SavedGraph.from_graph(held)
+
+        with it("should ask only about the edges of the nodes read from that file"):
+            expect([files for files in self.asked if "src/cart.ts" not in files]).to(equal([]))
+
+        with it("should keep each edge between two nodes of that file"):
+            kept = {(edge.parent, edge.child) for edge in self.saved.practices["clean_engineering"].edges}
+            whole = self.whole.practices["clean_engineering"]
+            cart = {node.node_id for node in whole.nodes if node.is_in(["src/cart.ts"])}
+            expect(kept).to(equal({(edge.parent, edge.child) for edge in whole.edges if edge.parent in cart and edge.child in cart}))
+
     # Card 2f5349326f11: an operation read from code names its class, as its owner, by the class that declares it: the
     # check of a refresh saved them with its practice's tree still to place, and placing it took seconds.
     with context("read from its files again, its trees still to place, when the nodes read from one of them are saved"):
