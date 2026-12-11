@@ -9,6 +9,9 @@ from cdd_guidance.practices.stories.model.fixtures.bookshop_project import Books
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.stories.rules import BY_SLUG
 from cdd_guidance.practices.stories.stories import Stories
+from cdd_guidance.practices.stories.model.fixtures.scenario_layouts import MAP, MAP_TEXT, PYTHON_PAY, PYTHON_STORY_TEST, SUB_EPIC_FILE, SUB_EPIC_FILE_HOLDING_BOTH
+from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT
+
 
 _STORY_MAP = (
     "# (E) Sell Books\n## (E) Take Orders\n"
@@ -292,3 +295,42 @@ with description("the files a refresh of one file reads Stories with, the explor
 
     with it("should place no explorer tree"):
         expect(self.placed).to(equal([]))
+
+
+# Card 055a899e26f5: a scenario markdown and a story test both write keeps the story test as its own fact, so a refresh of
+# the markdown reads the story test too.
+with description("the files a refresh of a scenarios file reads Stories with, a story test writing one of its scenarios") as self:
+    with before.all:
+        # The story test writes only the scenario the markdown writes, so no node of its own is read from it.
+        self.fixture = RuleFixture(Stories, {MAP: MAP_TEXT, **SUB_EPIC_FILE_HOLDING_BOTH, PYTHON_STORY_TEST: PYTHON_PAY})
+        self.story_test = (self.fixture.root / PYTHON_STORY_TEST).resolve()
+        self.code_files = [
+            node.get_fact(CODE_FILE_FACT) for node in self.fixture.practice.reading.in_graph.nodes("Scenario") if node.has_fact(CODE_FILE_FACT)
+        ]
+        self.files = self.fixture.practice.reading.read_with([self.fixture.root / SUB_EPIC_FILE])
+
+    with it("should keep the story test on the scenario both write"):
+        expect(self.code_files).to(equal([PYTHON_STORY_TEST]))
+
+    with it("should name the story test among the files read"):
+        expect(self.story_test in self.files).to(equal(True))
+
+    # A refresh of the story map alone reads every other file the graph's Stories nodes were read from, the story test
+    # only the scenario's fact names among them.
+    with context("with the story map refreshed alone"):
+        with before.all:
+            from pathlib import Path
+
+            fixture = RuleFixture(Stories, {MAP: MAP_TEXT, **SUB_EPIC_FILE_HOLDING_BOTH, PYTHON_STORY_TEST: PYTHON_PAY})
+            (fixture.root / MAP).write_text(MAP_TEXT + "### (S) Shopper --> Keep Receipt\n", encoding="utf-8")
+            self.read: list[Path] = []
+            kept = Path.read_text
+            Path.read_text = lambda path, *arguments, **named: (self.read.append(Path(path).resolve()), kept(path, *arguments, **named))[1]
+            try:
+                fixture.practice.reading.graph.refresh([str(fixture.root / MAP)])
+            finally:
+                Path.read_text = kept
+            self.map_story_test = (fixture.root / PYTHON_STORY_TEST).resolve()
+
+        with it("should read the story test"):
+            expect(self.map_story_test in self.read).to(equal(True))

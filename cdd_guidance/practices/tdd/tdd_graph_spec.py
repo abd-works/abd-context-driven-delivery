@@ -123,6 +123,23 @@ with description("a test file TDD checks in the graph") as self:
         with it("should not search the spec kept again"):
             expect(self.searched).to(equal([]))
 
+    # Card 055a899e26f5: what a test file imports and stubs is kept by its text, so a spec whose text changed is searched
+    # again and holds what it imports and stubs now.
+    with context("that is a BDD unit spec whose text changes, then is refreshed"):
+        with before.all:
+            first = "import subprocess\nfrom unittest.mock import Mock\n\nwith description(\"a gadget\"):\n    with it(\"should hum\"):\n        Mock()\n"
+            now = "import socket\n\nwith description(\"a gadget\"):\n    with it(\"should hum\"):\n        FakeGit()\n"
+            fixture = RuleFixture(Bdd, {"gadget_spec.py": first})
+            (fixture.root / "gadget_spec.py").write_text(now, encoding="utf-8")
+            fixture.practice.reading.graph.refresh([str(fixture.root / "gadget_spec.py")])
+            self.gadget = next(spec for spec in fixture.practice.reading.in_graph.nodes("Spec") if spec.source.file == "gadget_spec.py")
+
+        with it("should hold the real resources it imports now"):
+            expect([module for _file, _line, module in self.gadget.get_fact("real_resources")]).to(equal(["socket"]))
+
+        with it("should hold the boundaries it stubs now"):
+            expect([stub for _line, stub in self.gadget.get_fact("stubbed_boundaries")]).to(equal(["FakeGit"]))
+
     with context("that is a Stories acceptance test"):
         with it("should be flagged for reaching a real socket, and pass once it uses a fake"):
             story_pair("unit-tier-fakes-every-boundary").check()
