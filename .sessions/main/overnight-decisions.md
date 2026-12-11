@@ -328,3 +328,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - "/queue turn iton" queued the words as a card; it doesn't switch anything.
     - Done cards showing open: item.add_step reopens a done card, so each "[review summary]" step reopened 19 cards until you tick it. This contradicts the docstring of awaits_review_tick (prompt_queue.py:518). Proposed fix: a review summary leaves the card done. Needs a spec in prompt_queue_spec.py.
     - **For the new chat:** start Queue on 855678f71fcb from step 1, and add the review-summary fix to it.
+
+100. **New lead chat 8e3180ec took over the queue** (handoff-20261211T155835). Loaded the queue, switched it and sub-agent mode on, started Queue (855678f71fcb), Graph (6f44516a7acf), Mockup (57990e958372), Analyst (24442dc53aa9). The band in the new chat shows no robots (the person: "cant see the bots"); sent it to Queue as a live reproduction and gave the person the queue page instead.
+
+101. **Analyst 24442dc53aa9 done** (a0a3f6285). Four new MCP tools (screen/control remove_step_served_alone, relink_step_served_alone) need a cdd.restart; ux.md changed, so a reinstall too. Both batched with the next restart. Analyst says the commit also covers c2c04bc8625d — to be checked against that card.
+
+102. **Server 52198710329b: lead sends the reviewer's three problems back to Server to fix** (read-only files in the spec, a partly withdrawn plugin found again and its failed delete logged, delete_unheld in _withdraw_all_but), rather than waiting on a review. Started Server on it in the slot Analyst freed.
