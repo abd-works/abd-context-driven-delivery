@@ -9,7 +9,7 @@ from pathlib import Path
 from expects import be_false, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles, ScreenViewMissing
+from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles, ScreenViewMissing, ScreenViewRefused
 
 COMPONENT = """<!doctype html><html><head>
 <script src="./vendor/react.js"></script>
@@ -195,19 +195,75 @@ with description("the views a ported page mounts through dc-import, copied into 
             view = (self.project / "screens" / "PanelView.dc.html").read_text(encoding="utf-8")
             expect(view).to(contain(".panel{width:100cqw}"))
 
-        with it("should name every view it wrote"):
+        with it("should name each view the page imports among the files it wrote"):
             expect(self.project / "screens" / "PanelView.dc.html" in self.written).to(be_true)
+
+        with it("should name each view a copied view imports among the files it wrote"):
             expect(self.project / "screens" / "ChipView.dc.html" in self.written).to(be_true)
 
     with context("asked where its copies come from"):
-        with it("should name each view's file by the path its copy takes beside the page"):
-            sources = self.files.sources("screens/GuidancePage.dc.html")
-            expect(sources["screens/PanelView.dc.html"]).to(equal(self.root / "ux" / "guidance-page" / "PanelView.dc.html"))
-            expect(sources["screens/PaneView.dc.html"]).to(equal(self.root / "ux" / "PaneView.dc.html"))
-            expect(sources["screens/ChipView.dc.html"]).to(equal(self.root / "ux" / "guidance-page" / "ChipView.dc.html"))
+        with before.each:
+            self.sources = self.files.sources("screens/GuidancePage.dc.html")
+
+        with it("should name a view from the folder named for the page by the path its copy takes beside the page"):
+            expect(self.sources["screens/PanelView.dc.html"]).to(equal(self.root / "ux" / "guidance-page" / "PanelView.dc.html"))
+
+        with it("should name a view from the page's own folder by the path its copy takes beside the page"):
+            expect(self.sources["screens/PaneView.dc.html"]).to(equal(self.root / "ux" / "PaneView.dc.html"))
+
+        with it("should name a view a copied view imports by the path its copy takes beside the page"):
+            expect(self.sources["screens/ChipView.dc.html"]).to(equal(self.root / "ux" / "guidance-page" / "ChipView.dc.html"))
+
+    with context("when a view imports a sibling of its own folder that the folder named for the page holds too"):
+        with it("should copy the sibling from the importing view's own folder"):
+            write(self.root, "ux/PaneView.dc.html", '<x-dc><dc-import name="BadgeView"></dc-import></x-dc>')
+            write(self.root, "ux/BadgeView.dc.html", "<x-dc>sibling</x-dc>")
+            write(self.root, "ux/guidance-page/BadgeView.dc.html", "<x-dc>other</x-dc>")
+            expect(self.files.sources("screens/GuidancePage.dc.html")["screens/BadgeView.dc.html"]).to(equal(self.root / "ux" / "BadgeView.dc.html"))
+
+    with context("when two views import one name that leads each to a file of its own"):
+        with it("should stop, naming both files, since both would be copied to one place"):
+            write(self.root, "ux/PaneView.dc.html", '<x-dc><dc-import name="BadgeView"></dc-import></x-dc>')
+            write(self.root, "ux/BadgeView.dc.html", "<x-dc>sibling</x-dc>")
+            write(self.root, "ux/guidance-page/PanelView.dc.html", '<x-dc><dc-import name="BadgeView"></dc-import></x-dc>')
+            write(self.root, "ux/guidance-page/BadgeView.dc.html", "<x-dc>other</x-dc>")
+            expect(lambda: self.files.sources("screens/GuidancePage.dc.html")).to(
+                raise_error(ScreenViewRefused, contain(str(self.root / "ux" / "BadgeView.dc.html"))))
+
+    with context("when a view imports another file under the page's own name"):
+        with it("should stop, naming the page, since its copy would take the page's place"):
+            write(self.root, "ux/guidance-page/ChipView.dc.html", '<x-dc><dc-import name="GuidancePage"></dc-import></x-dc>')
+            write(self.root, "ux/guidance-page/GuidancePage.dc.html", "<x-dc>impostor</x-dc>")
+            expect(lambda: self.files.copy_into(self.project, "screens/GuidancePage.dc.html")).to(
+                raise_error(ScreenViewRefused, contain("GuidancePage")))
+
+    with context("when views import each other in a cycle, back to the page"):
+        with before.each:
+            write(self.root, "ux/guidance-page/ChipView.dc.html", '<x-dc><dc-import name="PanelView"></dc-import><dc-import name="GuidancePage"></dc-import></x-dc>')
+            self.files.copy_into(self.project, "screens/GuidancePage.dc.html")
+
+        with it("should copy each view in the cycle once"):
+            expect(sorted(path.name for path in (self.project / "screens").glob("*.dc.html"))).to(
+                equal(["ChipView.dc.html", "GuidancePage.dc.html", "PaneView.dc.html", "PanelView.dc.html"]))
+
+        with it("should keep the page's own copy, not copy it again as a view"):
+            expect((self.project / "screens" / "GuidancePage.dc.html").read_text(encoding="utf-8")).to(contain('<link rel="stylesheet" href="../ds/bundle.css">'))
+
+    with context("when an import names a path rather than a view"):
+        with it("should stop, naming the import, since its copy would leave the screens folder"):
+            write(self.root, "ux/guidance-page/ChipView.dc.html", '<x-dc><dc-import name="../Secret"></dc-import></x-dc>')
+            write(self.root, "Secret.dc.html", "<x-dc></x-dc>")
+            expect(lambda: self.files.copy_into(self.project, "screens/GuidancePage.dc.html")).to(
+                raise_error(ScreenViewRefused, contain("../Secret")))
 
     with context("when the page imports a view neither folder holds"):
         with it("should stop, naming the view and where it was looked for"):
             write(self.root, "ux/GuidancePage.dc.html", PAGE.replace("PanelView", "MissingView"))
             expect(lambda: self.files.copy_into(self.project, "screens/GuidancePage.dc.html")).to(
                 raise_error(ScreenViewMissing, contain("MissingView")))
+
+    with context("when a copied view imports a view no folder holds"):
+        with it("should stop, naming the view and the view that imports it"):
+            write(self.root, "ux/guidance-page/ChipView.dc.html", '<x-dc><dc-import name="GoneView"></dc-import></x-dc>')
+            expect(lambda: self.files.copy_into(self.project, "screens/GuidancePage.dc.html")).to(
+                raise_error(ScreenViewMissing, contain(f"{self.root / 'ux' / 'guidance-page' / 'ChipView.dc.html'} mounts the view GoneView")))

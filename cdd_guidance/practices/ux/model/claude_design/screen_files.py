@@ -7,8 +7,8 @@ copies them into the version's project folder. The component is copied beside th
 copied repointed at the copies from where it now sits, and the links the source names to drop (a vendor script the
 canvas supplies itself, a prototype tool's script) removed with their line. Each view the component mounts through
 ``<dc-import name="X">`` is copied beside it as ``X.dc.html``, and each view those mount, as deep as they go: from the
-folder beside the component named for it in kebab case (``GuidancePage.dc.html`` keeps its views in ``guidance-page/``),
-else from the component's own folder.
+importing view's own folder, else the folder beside the component named for it in kebab case (``GuidancePage.dc.html``
+keeps its views in ``guidance-page/``), else the component's own folder.
 
 A story screen draws in a frame of its own size (``.canvas-screen``, a size container named ``canvas-screen``), while
 the browser window around the canvas is always wide. So each stylesheet copied, and each ``<style>`` block of the
@@ -36,6 +36,8 @@ from harness.annotations.name import Name
 _LINKED_TAG = re.compile(
     r"(<script\b[^>]*?\bsrc=[\"']([^\"']+)[\"'][^>]*>\s*</script>|<link\b[^>]*?\bhref=[\"']([^\"']+)[\"'][^>]*>)(\r?\n)?",
     re.IGNORECASE)
+# A view's name as dc-import names it: a plain name, never a path.
+_VIEW_NAME = re.compile(r"^[A-Za-z_][\w-]*$")
 # A view mounted through dc-import, its name in group 1.
 _IMPORT = re.compile(r"<dc-import\b[^>]*?\bname=[\"']([^\"']+)[\"']", re.IGNORECASE)
 # A link that leaves the project: a URL with a scheme, a path from the site's root, an anchor, inline data.
@@ -54,6 +56,12 @@ class ContainerCssFailed(RuntimeError):
 class ScreenViewMissing(FileNotFoundError):
     """A ported component, or a view it mounts, imports a view that neither the component's views folder nor its own
     folder holds, so the screen would draw an empty import where the view should be."""
+
+
+class ScreenViewRefused(ValueError):
+    """A ported component, or a view it mounts, imports a view whose copy cannot be made: an import name that is a path
+    rather than a plain name, which would copy outside the screens folder, another file under the component's own name,
+    which would take the component's place, or one name that leads two views to two files, which would share one copy."""
 
 
 class ContainerCss:
@@ -118,41 +126,60 @@ class ScreenFiles:
         found.update(self._markup_sources(component_at))
         return found
 
-    def views(self) -> dict[str, Path]:
-        """Each view the component mounts through ``<dc-import name="X">``, and each view those mount, as deep as they
-        go, by the name it is imported under: ``X.dc.html`` in the component's views folder, the folder beside it named
-        for it in kebab case, else in the component's own folder. Stops with *ScreenViewMissing* for a view neither
-        holds."""
+    def views(self, name: str) -> dict[str, Path]:
+        """Each view the component, copied under name, mounts through ``<dc-import name="X">``, and each view those
+        mount, as deep as they go, by the name it is imported under: ``X.dc.html`` in the importing view's own folder,
+        then in the component's views folder (the folder beside it named for it in kebab case), then in the component's
+        own folder. An import that leads back to the component is not copied again. Stops with *ScreenViewMissing* for
+        a view no folder holds, and with *ScreenViewRefused* for an import name that is a path, another file under the
+        component's own name, or one name that leads to two files."""
         if self.component is None:
             return {}
-        component = Path(self.component)
-        folders = [component.parent / Name(component.name.removesuffix(".dc.html")).kebab, component.parent]
+        component = Path(self.component).resolve()
+        views_folder = component.parent / Name(component.name.removesuffix(".dc.html")).kebab
         found: dict[str, Path] = {}
         waiting = [component]
         while waiting:
             mounting = waiting.pop(0)
-            for name in dict.fromkeys(_IMPORT.findall(mounting.read_text(encoding="utf-8"))):
-                if name in found:
+            folders = list(dict.fromkeys([*([mounting.parent] if mounting != component else []), views_folder, component.parent]))
+            for imported in dict.fromkeys(_IMPORT.findall(mounting.read_text(encoding="utf-8"))):
+                view = self._view_file(mounting, imported, folders)
+                if view == component:
                     continue
-                view = next((folder / f"{name}.dc.html" for folder in folders if (folder / f"{name}.dc.html").is_file()), None)
-                if view is None:
-                    looked = " and ".join(str(folder) for folder in folders)
-                    raise ScreenViewMissing(f"{mounting} mounts the view {name} (<dc-import name=\"{name}\">), but neither {looked} "
-                                            f"holds {name}.dc.html: write the view there, or take the import out, then render again.")
-                if view.resolve() == component.resolve():
-                    continue
-                found[name] = view
-                waiting.append(view)
+                if imported == name:
+                    raise ScreenViewRefused(f"{mounting} mounts {view} under the name {name}, which the component {component} is "
+                                            f"copied under, so its copy would take the component's place: rename the view, then render again.")
+                if imported in found and found[imported] != view:
+                    raise ScreenViewRefused(f"The views mount two files under the one name {imported}, {found[imported]} and {view} "
+                                            f"(the second from {mounting}), and both would be copied to {imported}.dc.html: give "
+                                            f"them names of their own, then render again.")
+                if imported not in found:
+                    found[imported] = view
+                    waiting.append(view)
         return found
+
+    @staticmethod
+    def _view_file(mounting: Path, name: str, folders: list[Path]) -> Path:
+        """The file of the view mounting imports under name: ``name.dc.html`` in the first of folders that holds it."""
+        if not _VIEW_NAME.match(name):
+            raise ScreenViewRefused(f"{mounting} mounts the view {name!r} (<dc-import name=\"{name}\">), a path rather than a "
+                                    f"view's name, and its copy would leave the screens folder: import the view by its name alone, "
+                                    f"from a folder the render searches, then render again.")
+        view = next((folder / f"{name}.dc.html" for folder in folders if (folder / f"{name}.dc.html").is_file()), None)
+        if view is None:
+            looked = ", ".join(str(folder) for folder in folders)
+            raise ScreenViewMissing(f"{mounting} mounts the view {name} (<dc-import name=\"{name}\">), but none of {looked} "
+                                    f"holds {name}.dc.html: write the view there, or take the import out, then render again.")
+        return view.resolve()
 
     def _markup_sources(self, component_at: str) -> dict[str, Path]:
         """The component at component_at and each view it mounts beside it, each by the path its copy takes; none when
         the component is not copied."""
         if self.component is None or not component_at:
             return {}
-        beside = Path(component_at).parent
+        at = Path(component_at)
         return {component_at: Path(self.component),
-                **{(beside / f"{name}.dc.html").as_posix(): view for name, view in self.views().items()}}
+                **{(at.parent / f"{name}.dc.html").as_posix(): view for name, view in self.views(at.name.removesuffix(".dc.html")).items()}}
 
     def relinked(self, project: Path, target: Path, source: Optional[Path] = None) -> str:
         """The text of source, the component when none is given, as it reads at target: each link to a file it needs
