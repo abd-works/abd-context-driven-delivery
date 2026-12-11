@@ -14,12 +14,12 @@ from cdd_guidance.practices.ux.model.nodes import Interaction, ServesStories
 from cdd_guidance.practices.ux.model.story_link import StoryLink
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 
-# The line of a page's script that holds the paths, as the render writes it.
-_PATHS_LINE = re.compile(r"^const STEP_PATHS = .*;$", re.M)
 # A step's place in its scenario at the end of its path, /step-2, and an And's under it, /step-2/step-1.
 _STEP_PLACE = re.compile(r"(?:/step-\d+)+$")
 # The tables of a page's script keyed by path, each written as JSON on one line: the scenarios' Givens and the steps'.
 _GIVENS, _STEPS = "GIVEN_ACTIONS", "STEP_ACTIONS"
+# The table of a page's script that holds the path of each act's When, as the render writes it.
+_PATHS = "STEP_PATHS"
 
 
 class StepPaths(ScriptLine):
@@ -48,13 +48,24 @@ class StepPaths(ScriptLine):
     def line(self, text: str) -> str:
         """The script line that holds the paths of the acts whose steps text keys actions by: ``const STEP_PATHS = {...};``."""
         keyed = set(_keys(text, _STEPS))
-        return "const STEP_PATHS = " + json.dumps({act: path for act, path in sorted(self.steps.items()) if path in keyed}, ensure_ascii=False) + ";"
+        return f"const {_PATHS} = " + json.dumps({act: path for act, path in sorted(self.steps.items()) if path in keyed}, ensure_ascii=False) + ";"
 
     def written_into(self, text: str) -> str:
-        if not _PATHS_LINE.search(text):
+        """text with its tables keyed by the paths the UX map links now (``_rekeyed``) and its step paths line written
+        from them; text as it is when its script holds no step paths line."""
+        if not _table_line(_PATHS).search(text):
             return text
-        line = self.line(text)
-        return _PATHS_LINE.sub(lambda _: line, text, count=1)
+        rekeyed = self._rekeyed(text)
+        line = self.line(rekeyed)
+        return _table_line(_PATHS).sub(lambda _: line, rekeyed, count=1)
+
+    def _rekeyed(self, text: str) -> str:
+        """text with each key its step paths line gave an act's When, where the UX map now links that When by another
+        path, as a story renamed or moved leaves it, moved to the new path: the step's actions to the When's new path,
+        and the Givens of its scenario to the new scenario's path."""
+        moved = {held: self.steps[act] for act, held in _table(text, _PATHS).items() if self.steps.get(act, held) != held}
+        scenarios = {_STEP_PLACE.sub("", held): _STEP_PLACE.sub("", now) for held, now in moved.items()}
+        return _with_keys(_with_keys(text, _STEPS, moved), _GIVENS, scenarios)
 
     def stale_in(self, text: str) -> List[str]:
         """Each key of text's tables that the UX map no longer links, by its table: a scenario no screen links, or a
@@ -75,7 +86,27 @@ def _acts_of(interaction: Interaction) -> List[str]:
     return [state["act"] for state in states if isinstance(state, Mapping) and isinstance(state.get("act"), str)]
 
 
+def _table(text: str, table: str) -> Dict[str, object]:
+    """text's table written as JSON on one line, ``const STEP_ACTIONS = {...};``; empty when it holds none."""
+    found = _table_line(table).search(text)
+    return json.loads(found.group(1)) if found else {}
+
+
 def _keys(text: str, table: str) -> List[str]:
-    """The keys of text's table written as JSON on one line, ``const STEP_ACTIONS = {...};``; none when it holds none."""
-    found = re.search(rf"^const {table} = (.*);$", text, re.M)
-    return list(json.loads(found.group(1))) if found else []
+    """The keys of text's table (``_table``)."""
+    return list(_table(text, table))
+
+
+def _with_keys(text: str, table: str, moved: Mapping[str, str]) -> str:
+    """text with each key of its table that moved names under the key moved gives it, in its place; text as it is when
+    no key moves."""
+    held = _table(text, table)
+    if not any(key in moved for key in held):
+        return text
+    line = f"const {table} = " + json.dumps({moved.get(key, key): value for key, value in held.items()}, ensure_ascii=False) + ";"
+    return _table_line(table).sub(lambda _: line, text, count=1)
+
+
+def _table_line(table: str) -> re.Pattern:
+    """The line of a page's script that holds table, written as JSON on one line."""
+    return re.compile(rf"^const {table} = (.*);$", re.M)

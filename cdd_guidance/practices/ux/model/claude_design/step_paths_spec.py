@@ -63,6 +63,24 @@ with description("the paths of the When steps a page's acts carry out"):
     with it("should leave a page whose script holds no step paths line as it was"):
         expect(self.paths.written_into("<p>no script</p>")).to(equal("<p>no script</p>"))
 
+    with context("with a page keyed by the paths its acts' Whens had before their story was renamed"):
+        with before.each:
+            renamed = "sell-books/fill-cart/put-book-in-cart/add-one-book"
+            page = "\n".join([
+                "const GIVEN_ACTIONS = " + json.dumps({renamed: [["givens"]]}) + ";",
+                "const STEP_ACTIONS = " + json.dumps({f"{renamed}/step-2": [["adds"]]}) + ";",
+                "const STEP_PATHS = " + json.dumps({"add-one": f"{renamed}/step-2"}) + ";"])
+            self.rekeyed = self.paths.written_into(page)
+
+        with it("should key the step's actions by the path the UX map links its When by now"):
+            expect(self.rekeyed).to(contain("const STEP_ACTIONS = " + json.dumps({f"{_SCENARIO}/step-2": [["adds"]]}) + ";"))
+
+        with it("should key the scenario's Givens by the path the UX map links its When's scenario by now"):
+            expect(self.rekeyed).to(contain("const GIVEN_ACTIONS = " + json.dumps({_SCENARIO: [["givens"]]}) + ";"))
+
+        with it("should leave nothing stale"):
+            expect(self.paths.stale_in(self.rekeyed)).to(be_empty)
+
     with it("should name each step the page keys actions by that no interaction of the UX map carries out"):
         expect(self.paths.stale_in(_PAGE)).to(contain("STEP_ACTIONS sell-books/old-name/gone-scenario/step-2"))
 
