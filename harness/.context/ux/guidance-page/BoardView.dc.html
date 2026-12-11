@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<!-- BoardView: the kanban app's board of tickets, a column per stage (space/kanban) -->
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0">
+<div style="{{boardStyle}}">
+<sc-for list="{{columns}}" as="column" hint-placeholder-count="4">
+<div style="background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 4px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="font-size: 12px; font-weight: 600; color: #9B9BA8; padding: 2px 2px 4px">{{column.name}}</span>
+<sc-for list="{{column.tickets}}" as="ticket" hint-placeholder-count="2">
+<div style="{{ticket.style}}"><span style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ticket.title}}</span>
+<span style="display: flex; gap: 3px; flex-wrap: wrap"><sc-for list="{{ticket.dots}}" as="dot" hint-placeholder-count="2"><span style="{{dot.style}}">{{dot.text}}</span></sc-for></span></div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view": {"editor": null}, "$preview": {"width": 640, "height": 320}}'>
+const COLORS = { Stories: '#4F8EF7', UX: '#C77DFF', 'Clean Engineering': '#5BD08A', DDD: '#F2C14E', BDD: '#FF6A6A' };
+const TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#E5531A', grey: '#9B9BA8', orange: '#E5531A' };
+const tone = name => TONE[name] || TONE.grey;
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.view || {};
+    return {
+      boardStyle: 'display: grid; grid-template-columns: repeat(' + Math.max(1, (v.columns || []).length) + ', minmax(0, 1fr)); gap: 4px; min-height: 0',
+      columns: (v.columns || []).map(c => ({ name: c.name, tickets: (c.tickets || []).map(k => ({ title: k.title,
+          style: 'border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 2px; ' + (k.sel ? 'background: rgba(229,83,26,0.16); border: 1px solid #E5531A;' : 'background: #1B1B20; border: 1px solid #2A2A2A;') + (k.mark ? mark(k.mark) : ''),
+          dots: (k.dots || []).map(d => ({ text: d.text, style: 'font-size: 9px; border-radius: 4px; padding: 0 4px; color: #0B0B0B; background: ' + (COLORS[d.practice] || tone(d.tone)) + ';' })) })) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

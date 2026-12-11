@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pane lines</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<!-- LinesView: the lines a step gives a pane whose app it does not draw, such as the parent pane's path in the synced-pane stories -->
+<div style="display: flex; flex-direction: column; gap: 0; min-width: 0">
+<sc-for list="{{rows}}" as="line" hint-placeholder-count="4">
+<div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"lines": {"editor": null}, "kind": {"editor": null}, "$preview": {"width": 480, "height": 320}}'>
+const LINE_LOOK = { '': 'color: #E8E8ED;', chg: 'color: #F2A07A;', bar: 'color: #E8E8ED; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 #F2A07A;', sel: 'color: #FFFFFF; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 #C64514;', new: 'color: #22C55E; background: rgba(34,197,94,0.10);', gone: 'color: #9B9BA8; text-decoration: line-through;', open: 'color: #E8E8ED; background: #1B1B20; box-shadow: inset 2px 0 0 #E5531A;', menu: "color: #9B9BA8; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;", ro: 'color: #9B9BA8; font-style: italic;', edit: 'color: #E8E8ED; border: 1px solid #2A2A2A;', comment: 'color: #E8E8ED; background: rgba(245,158,11,0.10);', refused: 'color: #EF4444; background: rgba(239,68,68,0.10);', hit: 'color: #E8E8ED; background: rgba(229,83,26,0.10);', dim: 'color: #9B9BA8; opacity: 0.5;', warn: 'color: #F59E0B; background: rgba(245,158,11,0.10);', err: 'color: #EF4444; background: rgba(239,68,68,0.10);' };
+// The mark the Knowledge Graph app draws before a node of each kind (harness/graph/app/labels/kind-mark.tsx), in place of a
+// chip naming the kind in words, so the mockup shows the icons the app shows.
+const KIND_MARKS = {
+  Class: '<rect x="3" y="3" width="10" height="10" rx="0.5"/><path d="M3 6.5h10"/>',
+  Operation: '<path stroke-linecap="round" d="M5 4.5 2.5 8 5 11.5M11 4.5 13.5 8 11 11.5"/>',
+  Epic: '<path d="M4 2.5v11"/><path d="M4 3.5h8L10.5 6 12 8.5H4"/>',
+  'Sub-epic': '<path d="M5.5 4v9"/><path d="M5.5 4.5h6.5L10.5 6.5 12 8.5H5.5"/>',
+  Story: '<rect x="3" y="2.5" width="10" height="11" rx="1"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"/>',
+  Scenario: '<g stroke-linecap="round"><circle cx="4" cy="12" r="1.6"/><circle cx="12" cy="4" r="1.6"/><path d="M5.3 10.8 10.7 5.2"/></g>',
+  Step: '<path stroke-linecap="round" d="M3 12.5h3.5V9h3.5V5.5H13"/>',
+  Background: '<rect x="5" y="2.5" width="8" height="8"/><path d="M3 5.5h8V13.5H3z"/>',
+};
+KIND_MARKS.Practice = '<path d="M8 2.5 13.2 5.5v5L8 13.5 2.8 10.5v-5z"/>';
+KIND_MARKS.File = '<path d="M5 2.5h4.2L12 5.3V13.5H5z"/><path d="M9.2 2.5V5.3H12"/>';
+KIND_MARKS.Rule = '<path d="M4 2.5h8v11.5L8 11.5 4 14z"/>';
+// a label the Graph app knows no mark for draws its plain circle
+KIND_MARKS.Node = '<circle cx="8" cy="8" r="4.5"/>';
+const KIND_OF_CHIP = { 'class': 'Class', '◆ class': 'Class', 'domain class': 'Class', 'operation': 'Operation', 'ƒ operation': 'Operation',
+  'epic': 'Epic', 'sub-epic': 'Sub-epic', 'story': 'Story', 'scenario': 'Scenario', 'step': 'Step', 'rule': 'Rule', 'field': 'Node', 'increment': 'Node' };
+// A line's first chip names its node's kind when it is one of these and the line is no filter list (whose chips are buttons).
+const nodeKindOf = chips => chips.length && KIND_OF_CHIP[chips[0]] && !chips.some(c => c.startsWith('None')) ? KIND_OF_CHIP[chips[0]] : '';
+const nodeKindSrc = (kind, stroke) => kind ? 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><g fill="none" stroke="' + (stroke || '#9B9BA8') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + KIND_MARKS[kind] + '</g></svg>') : '';
+const MONO = "font-family: 'JetBrains Mono', ui-monospace, monospace; ";
+const TREE_TEXT = {
+  Practice: MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #E8E8ED;',
+  File: MONO + 'font-size: 12px; color: #9B9BA8;',
+  Epic: MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #E5531A;',
+  'Sub-epic': MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;',
+  Story: 'font-size: 14px; line-height: 20px; font-weight: 600;',
+  Class: 'font-size: 14px; line-height: 20px; font-weight: 600;',
+  Scenario: 'font-size: 13px;', Operation: 'font-size: 13px;', Rule: 'font-size: 13px;', Node: 'font-size: 13px;',
+  Step: MONO + 'font-size: 12px; line-height: 18px; color: #9B9BA8;',
+  '': 'font-size: 13px;',
+};
+// marks whose colour says what happened to the line, so the kind's own colour gives way to it
+const TOLD_MARKS = ['chg', 'new', 'gone', 'ro', 'refused', 'dim', 'warn', 'err'];
+// The mark the Knowledge Graph app draws for a line with no kind chip: a practice's root, or a file of it
+function treeKindOf(paneKind, l, bare) {
+  const kind = nodeKindOf(l.chips);
+  if (kind || paneKind !== 'kg') return kind;
+  if (l.depth === 0 && l.practice && !l.chips.length) return 'Practice';
+  return /\.(md|py|ts|tsx|js|json|drawio|whiteboard|html)$/.test(bare) ? 'File' : '';
+}
+// A chip as the panes draw it: a practice filter chip names its colour and whether it is filled, as data, and the colour
+// draws it; a pressed chip is on; a comment is ✎; a violation is ▲. The rest are the line's relationships, in mono.
+function treeChip(c) {
+  const pressed = / \(pressed\)$/.test(c);
+  const text = c.replace(/ \(pressed\)$/, '');
+  const practice = text.match(/^(.*?) (#[0-9A-Fa-f]{6}) (filled|outline)$/);
+  const base = 'flex-shrink: 0; font-size: 10px; border-radius: 4px; padding: 0 6px; line-height: 16px; ';
+  if (practice) return { text: practice[1], style: base + 'font-weight: 600; color: ' + practice[2] + '; border: 1px solid ' + (pressed ? '#E5531A' : practice[3] === 'filled' ? practice[2] : '#2A2A2A') + ';' + (pressed ? ' background: rgba(229,83,26,0.16);' : '') };
+  if (pressed) return { text, style: base + 'font-weight: 600; color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A;' };
+  if (text.startsWith('✎')) return { text, style: base + 'color: #0B0B0B; background: #F59E0B;' };
+  if (text.startsWith('▲') || /▲$/.test(text)) return { text, style: base + MONO + 'color: #F59E0B; border: 1px solid rgba(245,158,11,0.5);' };
+  return { text, style: base + MONO + 'color: #9B9BA8; border: 1px solid #2A2A2A;' };
+}
+const COLORS = { Stories: '#4F8EF7', UX: '#C77DFF', 'Clean Engineering': '#5BD08A', DDD: '#F2C14E', BDD: '#FF6A6A' };
+function plainRow(paneKind, l, colors) {
+  const open = /^▾\s/.test(l.text), closed = /^▸\s/.test(l.text);
+  const bare = open || closed ? l.text.replace(/^[▾▸]\s+/, '') : l.text;
+  const kind = treeKindOf(paneKind, l, bare);
+  const selected = l.mark === 'sel';
+  const stroke = kind === 'Practice' ? (colors[l.practice] || '#9B9BA8') : kind === 'Epic' || selected ? '#E5531A' : '#9B9BA8';
+  return {
+    text: bare,
+    chev: open || closed ? '›' : '',
+    chevStyle: 'display: inline-block; width: 10px; flex-shrink: 0; text-align: center; color: #E5531A; font-weight: 700; transition: transform 150ms ease;' + (open ? ' transform: rotate(90deg);' : ''),
+    dotStyle: 'display: none;',
+    kind: kind === 'Node' ? (l.chips[0] || '') : kind, kindSrc: nodeKindSrc(kind, stroke), kindStyle: kind ? 'width: 14px; height: 14px; flex-shrink: 0;' : 'display: none;',
+    textStyle: 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (TREE_TEXT[kind] || TREE_TEXT['']) + (TOLD_MARKS.includes(l.mark) ? ' color: inherit;' : '') + (selected ? ' font-weight: 600;' : ''),
+    style: 'display: flex; gap: 8px; align-items: center; box-sizing: border-box; width: 100%; min-width: 0; padding: 5px 8px 5px ' + Math.max(selected ? 14 : 0, 8 + 16 * l.depth) + "px; border-radius: 4px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 20px; cursor: pointer; white-space: nowrap; overflow: hidden; " + (LINE_LOOK[l.mark] || LINE_LOOK['']) + (kind === 'Sub-epic' && !l.mark ? ' background: #1A1A1E;' : ''),
+    glyph: '', glyphStyle: 'display: none;',
+    chips: (nodeKindOf(l.chips) ? l.chips.slice(1) : l.chips).map(treeChip),
+  };
+}
+class Component extends DCLogic {
+  renderVals() {
+    const lines = this.props.lines || [];
+    const kind = this.props.kind || '';
+    const colors = COLORS;
+    return { rows: lines.map((l, i, all) => plainRow(kind, l, colors)) };
+  }
+}
+</script>
+</body>
+</html>

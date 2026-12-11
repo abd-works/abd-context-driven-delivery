@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guidance panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<!-- GuidancePanelView: where you are and what is wrong, the panes you can open, and the chat: the repository and session, the stages, the status row with the CDD server's health, the version and the failure icon, the formats, fidelities and git rows a step opens, the pane bar with each app's dot, the practices, and the chat box -->
+<div style="background: #111113; border: 1px solid #2A2A2A; border-radius: 4px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 16px; padding: 8px 12px; flex-wrap: wrap">
+<span style="display: flex; align-items: baseline; gap: 6px; font-size: 15px">
+<button type="button" title="Repository" style="color: #9B9BA8; background: transparent; border: 0; padding: 0; font-size: 15px">{{repoLabel}}</button>
+<span style="color: #9B9BA8">/</span>
+<button type="button" title="Session" style="color: #E8E8ED; background: transparent; border: 0; padding: 0; font-size: 15px; font-weight: 600">{{sessionLabel}} ▾</button>
+</span>
+<span role="tablist" aria-label="Stages" style="display: flex; gap: 2px; background: #111113; border: 1px solid #2A2A2A; border-radius: 999px; padding: 2px">
+<sc-for list="{{stages}}" as="stage" hint-placeholder-count="4">
+<button type="button" role="tab" onClick="{{stage.pick}}" style="{{stage.style}}">{{stage.name}}</button>
+</sc-for>
+</span>
+<span style="flex-grow: 1"></span>
+<span style="display: flex; align-items: center; gap: 10px" aria-label="status row">
+<sc-for list="{{statusOthers}}" as="app" hint-placeholder-count="0">
+<button type="button" title="{{app.tip}}" style="{{app.style}}">{{app.label}}</button>
+</sc-for>
+<span title="{{healthTip}}" style="{{healthStyle}}">{{healthLabel}}</span>
+<button type="button" title="{{versionTip}}" style="{{versionStyle}}">{{versionLabel}}</button>
+<sc-if value="{{hasFailureIcon}}" hint-placeholder-val="{{false}}">
+<span class="gp-fail" style="position: relative; display: inline-flex"><button type="button" aria-label="Failures" onClick="{{toggleFailures}}" style="{{failureIconStyle}}">▲</button><span class="gp-fail-tip" role="tooltip" style="{{failureTipStyle}}">{{failureIconTip}}</span></span>
+</sc-if>
+</span>
+</div>
+<sc-if value="{{hasFormats}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8; margin-right: 4px">Formats</span>
+<sc-for list="{{formats}}" as="format" hint-placeholder-count="4">
+<button type="button" title="{{format.tip}}" style="{{format.style}}">{{format.mark}} {{format.name}}</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{hasFidelities}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8; margin-right: 4px">Fidelities</span>
+<sc-for list="{{fidelities}}" as="fidelity" hint-placeholder-count="4">
+<button type="button" style="{{fidelity.style}}">{{fidelity.mark}} {{fidelity.name}}</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{hasGit}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 12px 8px">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8">Branch</span><span style="font-weight: 600">{{gitBranch}}</span>
+<span style="{{gitChangesStyle}}">{{gitChanges}}</span>
+<span style="flex-grow: 1; min-width: 160px; background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 4px; padding: 4px 10px; color: {{gitMessageColor}}">{{gitMessage}}</span>
+<sc-for list="{{gitButtons}}" as="button" hint-placeholder-count="3">
+<button type="button" style="{{button.style}}">{{button.label}}</button>
+</sc-for>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8">Push</span>
+<sc-for list="{{pushChoices}}" as="choice" hint-placeholder-count="4">
+<button type="button" style="{{choice.style}}">{{choice.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+<div style="display: flex; align-items: stretch; gap: 2px; padding: 0 8px; border-top: 1px solid #2A2A2A; border-bottom: 1px solid #2A2A2A; flex-wrap: wrap">
+<sc-for list="{{toggles}}" as="toggle" hint-placeholder-count="6">
+<button type="button" onClick="{{toggle.toggle}}" title="{{toggle.tip}}" style="{{toggle.style}}"><span style="{{toggle.dotStyle}}"></span>{{toggle.title}}<span style="{{toggle.noteStyle}}">{{toggle.note}}</span></button>
+</sc-for>
+<span style="flex-grow: 1"></span>
+<span style="display: flex; align-items: center; gap: 4px" aria-label="Practices">
+<sc-for list="{{practices}}" as="practice" hint-placeholder-count="5">
+<button type="button" onClick="{{practice.flip}}" onDoubleClick="{{practice.toggle}}" title="{{practice.tip}}" style="{{practice.style}}"><span style="{{practice.dotStyle}}"></span>{{practice.name}}</button>
+</sc-for>
+</span>
+<sc-if value="{{hasParent}}" hint-placeholder-val="{{true}}">
+<button type="button" onClick="{{syncAll}}" title="Make every following pane show what the parent selected" style="align-self: center; margin-left: 8px; color: #E5531A; background: transparent; border: 1px solid #E5531A; border-radius: 4px; padding: 3px 10px; font-weight: 600">⇄ Sync all</button>
+</sc-if>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 12px">
+<span style="{{promptStyle}}">{{promptText}}</span>
+<button type="button" title="{{sendTip}}" onClick="{{flipSend}}" style="{{sendStyle}}">{{sendLabel}}</button>
+<button type="button" title="The chat work is sent to: click for the next chat of this session" onClick="{{nextChat}}" style="color: #E8E8ED; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 4px 10px; white-space: nowrap; font-weight: 600">{{chatName}} ▾</button>
+<span style="{{commentsStyle}}">✎ {{commentsLabel}}</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"session": {"editor": null}, "controls": {"editor": null}, "$preview": {"width": 1580, "height": 200}}'>
+const COLORS = { Stories: '#4F8EF7', UX: '#C77DFF', 'Clean Engineering': '#5BD08A', DDD: '#F2C14E', BDD: '#FF6A6A' };
+const PANE_KINDS = ['board', 'story-ui', 'kg', 'files', 'content', 'mockup', 'explorer', 'editor', 'classes'];
+// the session a panel shows when the page hands it none, as an artboard on its own
+const EXAMPLE_SESSION = { stages: { Discovery: false, Specification: true, Implementation: false, Hardening: false }, practices: { Stories: true }, practiceOn: { Stories: true }, panes: [], chat: 0, comments: { open: 0 }, ui: {} };
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.props.session || EXAMPLE_SESSION;
+    const c = this.props.controls || {};
+    const colors = COLORS;
+    const chip = 'border-radius: 4px; padding: 3px 10px; ';
+    const parent = s.panes.find(p => p.on && p.parent);
+    const ui = s.ui || {};
+    const TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#E5531A', grey: '#9B9BA8', orange: '#E5531A' };
+    const tone = name => TONE[name] || TONE.grey;
+    // A failure's colours as the chat bar's BRAND gives them (harness/chat-ui/pane/hooks/shared/brand.ts): red raised, yellow
+    // sent or fixing, green fixed; blue, AI blue, where the chat's fix is in and waits on a reload or a reinstall. The wash is
+    // what lights behind the icon on a pulse's beat.
+    const FIX_TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#4FC3F7' };
+    const FIX_WASH = { red: '#2F1414', yellow: '#2B2110', green: '#12261A', blue: '#10242E' };
+    const fixTone = name => FIX_TONE[name] || tone(name);
+    const pill = (on, color) => 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (on ? 'color: #0B0B0B; background: ' + color + '; border: 1px solid ' + color + '; font-weight: 600;' : 'color: ' + color + '; background: transparent; border: 1px solid #2A2A2A;');
+    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 600;' : b.disabled ? 'color: #9B9BA8; opacity: 0.5; background: transparent; border: 1px solid #2A2A2A;' : 'color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A;') + (b.pressed ? ' outline: 2px solid #E5531A;' : '') });
+    const status = ui.status || {};
+    const failure = status.failure;
+    const version = ui.version || {};
+    const health = ui.health || {};
+    const git = ui.git;
+    const APP_PANES = { Board: ['board'], 'Story UI': ['story-ui'], Graph: ['kg'], KG: ['kg'], Files: ['files', 'content'] };
+    const statusItems = (status.apps || ['Board', 'Story UI', 'KG', 'Files']).map(a => (typeof a === 'string' ? { label: a, tone: 'green' } : a));
+    const appHealth = {};
+    statusItems.forEach(a => { const [base, ...rest] = a.label.split(' · '); (APP_PANES[base] || []).forEach(k => { appHealth[k] = { tone: a.tone || 'green', note: rest.join(' · '), tip: a.tip || base + (a.tone === 'red' ? ' did not open' : ' is running') }; }); });
+    const PUSH_WHEN = ['manually', 'every turn', 'on acceptance', 'on session close'];
+    return {
+      stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map(name => ({
+        name, pick: () => c.stage(name),
+        style: 'border: 0; border-radius: 999px; padding: 4px 10px; font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; font-weight: 500; line-height: 1; ' + (s.stages[name] ? 'color: #0B0B0B; background: #E5531A; font-weight: 600;' : 'color: #9B9BA8; background: transparent;'),
+      })),
+      practices: Object.keys(s.practices).map(name => ({
+        name, toggle: () => c.togglePractice(name), flip: () => c.flipPractice(name),
+        mark: !s.practices[name] ? '–' : s.practiceOn[name] ? '◉' : '○',
+        tip: !s.practices[name] ? 'disabled: double-click to enable' : (s.practiceOn[name] ? 'on' : 'off') + ': click to turn ' + (s.practiceOn[name] ? 'off' : 'on') + ', double-click to disable',
+        dotStyle: 'display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; ' + (s.practices[name] && s.practiceOn[name] ? 'background: ' + colors[name] + ';' : 'border: 1px solid ' + (s.practices[name] ? colors[name] : '#2A2A2A') + ';'),
+        style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; ' + (!s.practices[name] ? 'color: #9B9BA8; opacity: 0.5; text-decoration: line-through;' : s.practiceOn[name] ? 'color: #E8E8ED;' : 'color: #9B9BA8;'),
+      })),
+      // the pane bar keeps one fixed order, whatever panes are on and however they are arranged
+      toggles: PANE_KINDS.map(k => s.panes.find(p => p.kind === k)).map(p => {
+        const app = appHealth[p.kind];
+        return {
+          title: p.name || p.title, toggle: () => c.turn(p.kind),
+          tip: (p.on ? 'Open: click to close' : 'Closed: click to open') + (app ? '. ' + app.tip : ''),
+          note: app && app.note ? ' ' + app.note : '',
+          noteStyle: 'margin-left: 4px; font-size: 11px; color: ' + (app ? tone(app.tone) : '#9B9BA8') + ';',
+          dotStyle: app ? 'display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 7px; vertical-align: 2px; background: ' + tone(app.tone) + ';' : 'display: none;',
+          style: 'border: 0; border-radius: 0; padding: 7px 10px 6px; background: transparent; white-space: nowrap; border-bottom: 2px solid ' + (p.on ? '#E5531A' : 'transparent') + '; color: ' + (p.on ? '#E8E8ED' : '#9B9BA8') + ';' + (p.on ? ' font-weight: 600;' : ''),
+        };
+      }),
+      // Board.set_sends_fixes_directly: work goes into the chat box for the person to send, or straight to the chat
+      sendLabel: s.sendsDirectly ? '⇢ direct to chat' : '✎ through you',
+      sendTip: s.sendsDirectly ? 'Work goes straight to the chat: click to put it in the chat box for you to send instead' : 'Work goes into the chat box for you to send: click to send it straight to the chat',
+      sendStyle: 'border-radius: 4px; padding: 4px 10px; white-space: nowrap; ' + (s.sendsDirectly ? 'color: #22C55E; background: transparent; border: 1px solid #22C55E; font-weight: 600;' : 'color: #9B9BA8; background: transparent; border: 1px solid #2A2A2A;'),
+      // the chats of the session, as chats.list gives them
+      chatName: ui.chatName || ['graph-fixes', 'story-editor-and-practice-editing-tools', 'cdd-main-desktop'][s.chat],
+      nextChat: () => c.nextChat(),
+      flipSend: () => c.flipSend(),
+      // One sync button for each pane on: a click turns its following on or off (a click on the parent makes it
+      // follow again); a double-click makes it the parent, or stops it being the parent
+      commentsLabel: s.comments && s.comments.open ? s.comments.open + ' comments not sent' : 'No comments',
+      commentsStyle: 'white-space: nowrap; font-size: 12px; ' + (s.comments && s.comments.open ? 'color: #F59E0B; font-weight: 600;' : 'color: #9B9BA8;'),
+      hasParent: !!parent,
+      syncAll: () => c.syncAll(),
+      // The status row: an icon for each app, and the failure icon in the colour of how far its fix has come
+      statusOthers: statusItems.filter(a => !APP_PANES[a.label.split(' · ')[0]]).map(a => ({ label: a.label, tip: a.tip || a.label, style: pill(false, tone(a.tone || 'green')) + ' font-size: 12px;' })),
+      hasFailureIcon: !!failure,
+      // The icon alone, ▲ in the colour of how far the failure's fix has come, as the chat bar draws it: no count and no words;
+      // the words show only in the card hovering it reveals (drawn open where a step reads the tooltip); a new failure's
+      // pulse lights its colour's wash behind it on every other beat; underlined while the failure dashboard is open.
+      failureIconTip: failure ? (failure.tip || failure.text || '') : '',
+      failureIconStyle: failure ? 'background: transparent; border: 0; border-radius: 4px; padding: 0 5px; font-size: 16px; line-height: 22px; color: ' + fixTone(failure.tone || 'red') + ';'
+        + (failure.pressed || ui.failuresOpen ? ' text-decoration: underline; text-underline-offset: 3px;' : '')
+        + (failure.pulse ? ' --gp-wash: ' + FIX_WASH[failure.tone || 'red'] + '; animation: gpFailPulse 0.8s linear infinite;' : '') : '',
+      failureTipStyle: 'position: absolute; top: 100%; right: 0; margin-top: 4px; z-index: 5; width: max-content; max-width: 360px; white-space: normal; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 4px; padding: 4px 8px; color: #E8E8ED; font-size: 12px; text-align: left;' + (failure && failure.hover ? ' display: block;' : ''),
+      toggleFailures: () => c.toggleFailures(),
+      versionLabel: 'cdd ' + (version.text || 'v1.2.0'),
+      versionTip: version.tip || 'CDD v1.2.0 is the latest release.',
+      versionStyle: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; font-size: 12px; background: transparent; border: 1px solid ' + (version.tone && version.tone !== 'green' ? tone(version.tone) : '#2A2A2A') + '; color: ' + (version.tone && version.tone !== 'green' ? tone(version.tone) : '#9B9BA8') + ';',
+      // the CDD server's health: the word CDD in the colour of its state, and a sentence on hover
+      healthLabel: 'CDD', repoLabel: s.repo || 'abd-cdd', sessionLabel: s.session === null ? 'main' : (s.session || 'graph-fixes'),
+      healthTip: health.tip || (!health.text || health.text === 'server healthy' ? 'The CDD server is running.' : 'The CDD server: ' + health.text + '.'),
+      healthStyle: 'font-size: 13px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; cursor: default; color: ' + tone(health.tone || 'green') + ';',
+      hasFidelities: !!ui.fidelities,
+      hasFormats: !!(ui.formats && ui.formats.length), formats: (ui.formats || []).map(f => ({ name: f.name, mark: f.mark || '', tip: f.tip || '', style: pill(!!f.on, '#E5531A') + ' font-size: 11px;' })),
+      fidelities: (ui.fidelities || []).map(f => ({ name: f.name, mark: f.on ? '◉' : '○', style: pill(!!f.on, colors[f.practice] || '#E8E8ED') + ' font-size: 11px;' })),
+      hasGit: !!git,
+      gitBranch: git ? git.branch || 'graph-fixes' : '',
+      // The session's change count is the Files app's This session filter (Δ with its count), not the panel's: the git row
+      // keeps only a state such as a merge in progress.
+      gitChanges: git ? git.changes || '' : '',
+      gitChangesStyle: git && git.changes ? 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: #F59E0B;' : 'display: none;',
+      gitMessage: git ? git.message || 'Commit message…' : '',
+      gitMessageColor: git && git.message ? '#E8E8ED' : '#9B9BA8',
+      gitButtons: git ? (git.buttons || ['Push', 'Push to main', 'Pull']).map(b => button(typeof b === 'string' ? { label: b, pressed: git.pressed === b } : b)) : [],
+      pushChoices: git ? PUSH_WHEN.map(w => ({ label: w, style: pill((git.when || 'manually') === w, '#E5531A') + ' font-size: 11px;' })) : [],
+      promptText: ui.prompt || 'Ask the ' + ['graph-fixes', 'story-editor-and-practice-editing-tools', 'cdd-main-desktop'][s.chat] + ' chat…',
+      promptStyle: 'flex-grow: 1; background: #0B0B0B; border: 1px solid ' + (ui.prompt ? '#9B9BA8' : '#2A2A2A') + '; border-radius: 4px; padding: 6px 12px; color: ' + (ui.prompt ? '#E8E8ED' : '#9B9BA8') + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
+    };
+  }
+}
+</script>
+</body>
+</html>

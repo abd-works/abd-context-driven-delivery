@@ -33,85 +33,9 @@ button{font:inherit;cursor:pointer}
 <div style="width: 100%; height: 100%; min-height: 820px; box-sizing: border-box; background: #0B0B0B; color: #E8E8ED; font-family: 'Inter', system-ui, sans-serif; font-size: 13px; line-height: 1.4; display: flex; flex-direction: row; gap: 10px; padding: 10px; overflow: hidden">
 <!-- MainView: the panel and the panes, narrowing while cards are open beside them -->
 <div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<dc-import name="GuidancePanelView" session="{{session}}" controls="{{controls}}" hint-size="100%,200px"></dc-import>
 
-<!-- GuidancePanelView: where you are and what is wrong, the panes you can open, and the chat -->
-<div style="background: #111113; border: 1px solid #2A2A2A; border-radius: 4px; display: flex; flex-direction: column">
-<div style="display: flex; align-items: center; gap: 16px; padding: 8px 12px; flex-wrap: wrap">
-<span style="display: flex; align-items: baseline; gap: 6px; font-size: 15px">
-<button type="button" title="Repository" style="color: #9B9BA8; background: transparent; border: 0; padding: 0; font-size: 15px">{{repoLabel}}</button>
-<span style="color: #9B9BA8">/</span>
-<button type="button" title="Session" style="color: #E8E8ED; background: transparent; border: 0; padding: 0; font-size: 15px; font-weight: 600">{{sessionLabel}} ▾</button>
-</span>
-<span role="tablist" aria-label="Stages" style="display: flex; gap: 2px; background: #111113; border: 1px solid #2A2A2A; border-radius: 999px; padding: 2px">
-<sc-for list="{{stages}}" as="stage" hint-placeholder-count="4">
-<button type="button" role="tab" onClick="{{stage.pick}}" style="{{stage.style}}">{{stage.name}}</button>
-</sc-for>
-</span>
-<span style="flex-grow: 1"></span>
-<span style="display: flex; align-items: center; gap: 10px" aria-label="status row">
-<sc-for list="{{statusOthers}}" as="app" hint-placeholder-count="0">
-<button type="button" title="{{app.tip}}" style="{{app.style}}">{{app.label}}</button>
-</sc-for>
-<span title="{{healthTip}}" style="{{healthStyle}}">{{healthLabel}}</span>
-<button type="button" title="{{versionTip}}" style="{{versionStyle}}">{{versionLabel}}</button>
-<sc-if value="{{hasFailureIcon}}" hint-placeholder-val="{{false}}">
-<span class="gp-fail" style="position: relative; display: inline-flex"><button type="button" aria-label="Failures" onClick="{{toggleFailures}}" style="{{failureIconStyle}}">▲</button><span class="gp-fail-tip" role="tooltip" style="{{failureTipStyle}}">{{failureIconTip}}</span></span>
-</sc-if>
-</span>
-</div>
-<sc-if value="{{hasFormats}}" hint-placeholder-val="{{false}}">
-<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px">
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8; margin-right: 4px">Formats</span>
-<sc-for list="{{formats}}" as="format" hint-placeholder-count="4">
-<button type="button" title="{{format.tip}}" style="{{format.style}}">{{format.mark}} {{format.name}}</button>
-</sc-for>
-</div>
-</sc-if>
-<sc-if value="{{hasFidelities}}" hint-placeholder-val="{{false}}">
-<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 12px 8px">
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8; margin-right: 4px">Fidelities</span>
-<sc-for list="{{fidelities}}" as="fidelity" hint-placeholder-count="4">
-<button type="button" style="{{fidelity.style}}">{{fidelity.mark}} {{fidelity.name}}</button>
-</sc-for>
-</div>
-</sc-if>
-<sc-if value="{{hasGit}}" hint-placeholder-val="{{false}}">
-<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 12px 8px">
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8">Branch</span><span style="font-weight: 600">{{gitBranch}}</span>
-<span style="{{gitChangesStyle}}">{{gitChanges}}</span>
-<span style="flex-grow: 1; min-width: 160px; background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 4px; padding: 4px 10px; color: {{gitMessageColor}}">{{gitMessage}}</span>
-<sc-for list="{{gitButtons}}" as="button" hint-placeholder-count="3">
-<button type="button" style="{{button.style}}">{{button.label}}</button>
-</sc-for>
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8">Push</span>
-<sc-for list="{{pushChoices}}" as="choice" hint-placeholder-count="4">
-<button type="button" style="{{choice.style}}">{{choice.label}}</button>
-</sc-for>
-</div>
-</sc-if>
-<div style="display: flex; align-items: stretch; gap: 2px; padding: 0 8px; border-top: 1px solid #2A2A2A; border-bottom: 1px solid #2A2A2A; flex-wrap: wrap">
-<sc-for list="{{toggles}}" as="toggle" hint-placeholder-count="6">
-<button type="button" onClick="{{toggle.toggle}}" title="{{toggle.tip}}" style="{{toggle.style}}"><span style="{{toggle.dotStyle}}"></span>{{toggle.title}}<span style="{{toggle.noteStyle}}">{{toggle.note}}</span></button>
-</sc-for>
-<span style="flex-grow: 1"></span>
-<span style="display: flex; align-items: center; gap: 4px" aria-label="Practices">
-<sc-for list="{{practices}}" as="practice" hint-placeholder-count="5">
-<button type="button" onClick="{{practice.flip}}" onDoubleClick="{{practice.toggle}}" title="{{practice.tip}}" style="{{practice.style}}"><span style="{{practice.dotStyle}}"></span>{{practice.name}}</button>
-</sc-for>
-</span>
-<sc-if value="{{hasParent}}" hint-placeholder-val="{{true}}">
-<button type="button" onClick="{{syncAll}}" title="Make every following pane show what the parent selected" style="align-self: center; margin-left: 8px; color: #E5531A; background: transparent; border: 1px solid #E5531A; border-radius: 4px; padding: 3px 10px; font-weight: 600">⇄ Sync all</button>
-</sc-if>
-</div>
-<div style="display: flex; align-items: center; gap: 8px; padding: 8px 12px">
-<span style="{{promptStyle}}">{{promptText}}</span>
-<button type="button" title="{{sendTip}}" onClick="{{flipSend}}" style="{{sendStyle}}">{{sendLabel}}</button>
-<button type="button" title="The chat work is sent to: click for the next chat of this session" onClick="{{nextChat}}" style="color: #E8E8ED; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 4px 10px; white-space: nowrap; font-weight: 600">{{chatName}} ▾</button>
-<span style="{{commentsStyle}}">✎ {{commentsLabel}}</span>
-</div>
-</div>
-
-<!-- PanesView: every pane on, left to right -->
+<!-- PanesView: every pane on, left to right, each drawn by PaneView, with a splitter between two panes beside each other -->
 <div style="flex-grow: 1; display: flex; gap: 0; min-height: 600px">
 <sc-if value="{{noPane}}" hint-placeholder-val="{{false}}">
 <div style="flex-grow: 1; display: flex; align-items: center; justify-content: center; color: #9B9BA8; border: 1px dashed #2A2A2A; border-radius: 4px">No pane is open. Open one from the pane bar above.</div>
@@ -120,100 +44,8 @@ button{font:inherit;cursor:pointer}
 <div style="{{column.style}}">
 <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; min-height: 0">
 <sc-for list="{{column.panes}}" as="pane" hint-placeholder-count="1">
-<div style="{{pane.style}}">
-<div style="{{pane.titleStyle}}">
-<span style="{{pane.dotStyle}}"></span>
-<span style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{pane.title}}</span>
-<span style="{{pane.roleStyle}}">{{pane.role}}</span>
-<span style="flex-grow: 1"></span>
-<button type="button" onClick="{{pane.syncFlip}}" onDoubleClick="{{pane.syncParent}}" title="{{pane.syncTip}}" style="{{pane.syncStyle}}">{{pane.syncMark}}</button>
-<button type="button" title="Stack on the pane before it, or put it back beside the others" onClick="{{pane.stack}}" style="{{pane.buttonStyle}}">⧉</button>
-<button type="button" title="Move left" onClick="{{pane.left}}" style="{{pane.buttonStyle}}">◀</button>
-<button type="button" title="Move right" onClick="{{pane.right}}" style="{{pane.buttonStyle}}">▶</button>
-<button type="button" title="Turn off" onClick="{{pane.close}}" style="{{pane.buttonStyle}}">✕</button>
-</div>
-<div style="flex-grow: 1; padding: 8px; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: hidden">
-<sc-if value="{{pane.hasApp}}" hint-placeholder-val="{{false}}">
-<span style="font-size: 12px; color: #9B9BA8">{{pane.app}}</span>
-</sc-if>
-<sc-if value="{{pane.hasFilter}}" hint-placeholder-val="{{false}}">
-<span style="display: flex; gap: 4px; flex-wrap: wrap"><sc-for list="{{pane.filter}}" as="chip" hint-placeholder-count="2"><span style="{{chip.style}}">{{chip.text}}</span></sc-for></span>
-</sc-if>
-<sc-if value="{{pane.hasError}}" hint-placeholder-val="{{false}}">
-<span style="color: #EF4444; font-size: 12px; background: rgba(239,68,68,0.08); border-left: 3px solid #EF4444; border-radius: 4px; padding: 6px 10px">▲ {{pane.error}}</span>
-</sc-if>
-<sc-if value="{{pane.isRows}}" hint-placeholder-val="{{true}}">
-<sc-for list="{{pane.lines}}" as="line" hint-placeholder-count="4">
-<div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
+<dc-import name="PaneView" pane="{{pane}}" session="{{session}}" controls="{{controls}}" hint-size="100%,100%"></dc-import>
 </sc-for>
-</sc-if>
-<sc-if value="{{pane.isBoard}}" hint-placeholder-val="{{false}}">
-<div style="{{pane.boardStyle}}">
-<sc-for list="{{pane.columns}}" as="column" hint-placeholder-count="4">
-<div style="background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 4px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0">
-<span style="font-size: 12px; font-weight: 600; color: #9B9BA8; padding: 2px 2px 4px">{{column.name}}</span>
-<sc-for list="{{column.tickets}}" as="ticket" hint-placeholder-count="2">
-<div style="{{ticket.style}}"><span style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ticket.title}}</span>
-<span style="display: flex; gap: 3px; flex-wrap: wrap"><sc-for list="{{ticket.dots}}" as="dot" hint-placeholder-count="2"><span style="{{dot.style}}">{{dot.text}}</span></sc-for></span></div>
-</sc-for>
-</div>
-</sc-for>
-</div>
-</sc-if>
-<sc-if value="{{pane.isMap}}" hint-placeholder-val="{{false}}">
-<div style="display: flex; gap: 6px; overflow: hidden; min-height: 0">
-<sc-for list="{{pane.epics}}" as="epic" hint-placeholder-count="2">
-<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 0">
-<span style="{{epic.style}}">{{epic.name}}</span>
-<sc-for list="{{epic.stories}}" as="story" hint-placeholder-count="3">
-<span style="{{story.style}}">{{story.name}}</span>
-</sc-for>
-</div>
-</sc-for>
-</div>
-</sc-if>
-<sc-if value="{{pane.isContent}}" hint-placeholder-val="{{false}}">
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #9B9BA8; border-bottom: 1px solid #2A2A2A; padding-bottom: 3px">{{pane.path}}</span>
-<sc-for list="{{pane.fileLines}}" as="line" hint-placeholder-count="5">
-<div style="display: flex; gap: 6px; align-items: flex-start">
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #9B9BA8; width: 28px; text-align: right; flex-shrink: 0">{{line.n}}</span>
-<span title="{{line.changeTitle}}" style="{{line.changeStyle}}"></span>
-<span title="{{line.gutterTitle}}" style="{{line.gutterStyle}}">{{line.gutter}}</span>
-<span style="{{line.style}}">{{line.text}}<span style="{{line.labelStyle}}">{{line.label}}</span></span>
-<sc-for list="{{line.callouts}}" as="callout" hint-placeholder-count="0"><span style="{{callout.style}}">{{callout.text}}</span></sc-for>
-</div>
-<sc-for list="{{line.hoverBlocks}}" as="hover" hint-placeholder-count="0">
-<div style="margin-left: 40px; align-self: flex-start; background: #1B1B20; border: 1px solid #9B9BA8; border-radius: 4px; padding: 4px 8px">
-<sc-for list="{{hover.rows}}" as="row" hint-placeholder-count="0"><div style="{{row.style}}">{{row.text}}</div></sc-for>
-</div>
-</sc-for>
-<sc-for list="{{line.openBlocks}}" as="block" hint-placeholder-count="0">
-<div title="{{block.title}}" style="margin-left: 46px; border-left: 2px solid #E5531A; background: rgba(229,83,26,0.07); overflow: hidden">
-<sc-for list="{{block.rows}}" as="row" hint-placeholder-count="0"><div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; white-space: pre; padding: 0 4px 0 14px; color: #E8E8ED; overflow: hidden; text-overflow: ellipsis">{{row}}</div></sc-for>
-</div>
-</sc-for>
-</sc-for>
-</sc-if>
-<sc-if value="{{pane.isMockup}}" hint-placeholder-val="{{false}}">
-<span style="font-weight: 600">{{pane.screen}}</span>
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px">
-<sc-for list="{{pane.regions}}" as="region" hint-placeholder-count="2">
-<div style="border: 1px dashed #2A2A2A; border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 2px; min-width: 0">
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 9px; color: #9B9BA8">{{region.name}}</span>
-<sc-for list="{{region.items}}" as="item" hint-placeholder-count="2"><span style="{{item.style}}">{{item.text}}</span></sc-for>
-</div>
-</sc-for>
-</div>
-</sc-if>
-<span style="flex-grow: 1"></span>
-<sc-if value="{{pane.hasNote}}" hint-placeholder-val="{{false}}">
-<span style="{{pane.noteStyle}}">{{pane.note}}</span>
-</sc-if>
-<span style="{{pane.changedStyle}}">{{pane.changed}}</span>
-</div>
-</div>
-</sc-for>
-</div>
 </div>
 <sc-if value="{{column.hasSplitter}}" hint-placeholder-val="{{true}}">
 <div title="Splitter: drag, or use its arrows, to change the widths of the panes on each side" style="width: 12px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
@@ -228,75 +60,9 @@ button{font:inherit;cursor:pointer}
 </sc-for>
 </div>
 </div>
-<!-- CardsView: what the panel opened, in a column beside the main view, which narrows to make room: the failure dashboard, the health panel, a dialog, a picker -->
+<!-- CardsColumnView: what the panel opened, in a column beside the main view -->
 <sc-if value="{{hasCards}}" hint-placeholder-val="{{false}}">
-<div style="flex: 0 0 360px; width: 360px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto">
-<!-- FailureDashboardView: what pressing the failure icon opens, one column like the validation report, the newest failure on
-     top; each row its fix stage's glyph and colour, the failure's whole words, where it happened, the stage the chat reports
-     its fix at, the root cause once found, the context it failed in, and Send while nobody sent it to the chat -->
-<sc-if value="{{hasDashboard}}" hint-placeholder-val="{{false}}">
-<div role="dialog" aria-label="Failures" style="background: #111113; border: 1px solid #2A2A2A; border-radius: 4px; display: flex; flex-direction: column; flex: 0 0 auto">
-<div style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #2A2A2A">
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8">Failures</span>
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #9B9BA8">{{dashboardCount}}</span>
-<span style="flex-grow: 1"></span>
-<span style="display: flex; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px"><sc-for list="{{dashboardTally}}" as="tally" hint-placeholder-count="2"><span title="{{tally.tip}}" style="{{tally.style}}">{{tally.text}}</span></sc-for></span>
-<button type="button" aria-label="Close" onClick="{{toggleFailures}}" style="color: #9B9BA8; background: transparent; border: 0; padding: 0 2px">✕</button>
-</div>
-<sc-for list="{{dashboardRows}}" as="row" hint-placeholder-count="2">
-<div style="{{row.style}}">
-<span title="{{row.stage}}" style="{{row.iconStyle}}">{{row.icon}}</span>
-<div style="display: flex; flex-direction: column; gap: 3px; min-width: 0; flex-grow: 1">
-<span style="{{row.textStyle}}">{{row.text}}</span>
-<span style="{{row.whereStyle}}">{{row.where}}</span>
-<span style="{{row.stageStyle}}">{{row.stage}}</span>
-<sc-for list="{{row.lines}}" as="line" hint-placeholder-count="1"><span style="{{line.style}}">{{line.text}}</span></sc-for>
-<sc-if value="{{row.hasButtons}}" hint-placeholder-val="{{false}}">
-<div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px"><sc-for list="{{row.buttons}}" as="button" hint-placeholder-count="1"><button type="button" style="{{button.style}}">{{button.label}}</button></sc-for></div>
-</sc-if>
-</div>
-</div>
-</sc-for>
-<sc-if value="{{dashboardHasButtons}}" hint-placeholder-val="{{false}}">
-<div style="display: flex; gap: 6px; justify-content: flex-end; padding: 8px 12px; border-top: 1px solid #2A2A2A"><sc-for list="{{dashboardButtons}}" as="button" hint-placeholder-count="1"><button type="button" style="{{button.style}}">{{button.label}}</button></sc-for></div>
-</sc-if>
-</div>
-</sc-if>
-<sc-for list="{{cards}}" as="card" hint-placeholder-count="1">
-<div role="dialog" aria-label="{{card.title}}" style="{{card.style}}">
-<div style="display: flex; align-items: center; gap: 6px">
-<span style="{{card.titleStyle}}">{{card.title}}</span>
-<span style="flex-grow: 1"></span>
-<sc-if value="{{card.closable}}" hint-placeholder-val="{{true}}">
-<button type="button" aria-label="Close" style="color: #9B9BA8; background: transparent; border: 0; padding: 0 2px">✕</button>
-</sc-if>
-</div>
-<sc-for list="{{card.texts}}" as="text" hint-placeholder-count="1">
-<span style="{{text.style}}">{{text.text}}</span>
-</sc-for>
-<sc-for list="{{card.fields}}" as="field" hint-placeholder-count="0">
-<label style="display: flex; flex-direction: column; gap: 2px; color: #9B9BA8; font-size: 11px">{{field.label}}<span style="{{field.style}}">{{field.value}}</span></label>
-</sc-for>
-<sc-for list="{{card.rows}}" as="row" hint-placeholder-count="0">
-<div style="{{row.style}}">
-<span style="{{row.iconStyle}}">{{row.icon}}</span>
-<span style="display: flex; flex-direction: column; min-width: 0; flex-grow: 1"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{row.text}}</span><span style="color: #9B9BA8; font-size: 10px">{{row.sub}}</span></span>
-<sc-for list="{{row.buttons}}" as="button" hint-placeholder-count="0">
-<button type="button" style="{{button.style}}">{{button.label}}</button>
-</sc-for>
-</div>
-</sc-for>
-<sc-if value="{{card.hasError}}" hint-placeholder-val="{{false}}">
-<span style="color: #EF4444; font-size: 11px">{{card.error}}</span>
-</sc-if>
-<div style="display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap">
-<sc-for list="{{card.buttons}}" as="button" hint-placeholder-count="0">
-<button type="button" style="{{button.style}}">{{button.label}}</button>
-</sc-for>
-</div>
-</div>
-</sc-for>
-</div>
+<dc-import name="CardsColumnView" ui="{{ui}}" dashboard-open="{{dashboardOpen}}" controls="{{controls}}" hint-size="360px,100%"></dc-import>
 </sc-if>
 </div>
 </x-dc>
@@ -375,214 +141,6 @@ const ACTS = {
   'start-explorer-following': s => ({ panes: set(s.panes, 'explorer', { synced: true }) }),
   'sync-all': s => ({ panes: s.panes.map(p => Object.assign({}, p, { synced: p.on && !p.parent })) }),
 };
-// A scene draws what one step group of an Increment 3 scenario holds: the panes on, left to right, the parent and the
-// panes following it, and what each pane shows, line by line. A line is [text, depth, mark, chips]: mark is sel (selected),
-// new, gone, open (a node's lines opened in place), menu, ro (read-only), edit, comment, refused or plain.
-// In the abd.works tokens: orange is the selection and what a click acts on, amber a warning or a comment, red an error,
-// green what was added, accent-soft what changed; a plain line sets no background, so the row's hover shows.
-const LINE_LOOK = { '': 'color: #E8E8ED;', chg: 'color: #F2A07A;', bar: 'color: #E8E8ED; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 #F2A07A;', sel: 'color: #FFFFFF; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 #C64514;', new: 'color: #22C55E; background: rgba(34,197,94,0.10);', gone: 'color: #9B9BA8; text-decoration: line-through;', open: 'color: #E8E8ED; background: #1B1B20; box-shadow: inset 2px 0 0 #E5531A;', menu: "color: #9B9BA8; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;", ro: 'color: #9B9BA8; font-style: italic;', edit: 'color: #E8E8ED; border: 1px solid #2A2A2A;', comment: 'color: #E8E8ED; background: rgba(245,158,11,0.10);', refused: 'color: #EF4444; background: rgba(239,68,68,0.10);', hit: 'color: #E8E8ED; background: rgba(229,83,26,0.10);', dim: 'color: #9B9BA8; opacity: 0.5;', warn: 'color: #F59E0B; background: rgba(245,158,11,0.10);', err: 'color: #EF4444; background: rgba(239,68,68,0.10);' };
-// The mark the Knowledge Graph app draws before a node of each kind (harness/graph/app/labels/kind-mark.tsx), in place of a
-// chip naming the kind in words, so the mockup shows the icons the app shows.
-const KIND_MARKS = {
-  Class: '<rect x="3" y="3" width="10" height="10" rx="0.5"/><path d="M3 6.5h10"/>',
-  Operation: '<path stroke-linecap="round" d="M5 4.5 2.5 8 5 11.5M11 4.5 13.5 8 11 11.5"/>',
-  Epic: '<path d="M4 2.5v11"/><path d="M4 3.5h8L10.5 6 12 8.5H4"/>',
-  'Sub-epic': '<path d="M5.5 4v9"/><path d="M5.5 4.5h6.5L10.5 6.5 12 8.5H5.5"/>',
-  Story: '<rect x="3" y="2.5" width="10" height="11" rx="1"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"/>',
-  Scenario: '<g stroke-linecap="round"><circle cx="4" cy="12" r="1.6"/><circle cx="12" cy="4" r="1.6"/><path d="M5.3 10.8 10.7 5.2"/></g>',
-  Step: '<path stroke-linecap="round" d="M3 12.5h3.5V9h3.5V5.5H13"/>',
-  Background: '<rect x="5" y="2.5" width="8" height="8"/><path d="M3 5.5h8V13.5H3z"/>',
-};
-KIND_MARKS.Practice = '<path d="M8 2.5 13.2 5.5v5L8 13.5 2.8 10.5v-5z"/>';
-KIND_MARKS.File = '<path d="M5 2.5h4.2L12 5.3V13.5H5z"/><path d="M9.2 2.5V5.3H12"/>';
-KIND_MARKS.Rule = '<path d="M4 2.5h8v11.5L8 11.5 4 14z"/>';
-// a label the Graph app knows no mark for draws its plain circle
-KIND_MARKS.Node = '<circle cx="8" cy="8" r="4.5"/>';
-const KIND_OF_CHIP = { 'class': 'Class', '◆ class': 'Class', 'domain class': 'Class', 'operation': 'Operation', 'ƒ operation': 'Operation',
-  'epic': 'Epic', 'sub-epic': 'Sub-epic', 'story': 'Story', 'scenario': 'Scenario', 'step': 'Step', 'rule': 'Rule', 'field': 'Node', 'increment': 'Node' };
-// A line's first chip names its node's kind when it is one of these and the line is no filter list (whose chips are buttons).
-const nodeKindOf = chips => chips.length && KIND_OF_CHIP[chips[0]] && !chips.some(c => c.startsWith('None')) ? KIND_OF_CHIP[chips[0]] : '';
-const nodeKindSrc = (kind, stroke) => kind ? 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><g fill="none" stroke="' + (stroke || '#9B9BA8') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + KIND_MARKS[kind] + '</g></svg>') : '';
-// Each node kind's words as the canvas's story explorer sets them (screens/explorer.dc.html: sm-k0 epic, sm-k1 sub-epic,
-// sm-k2 story, sm-k3 scenario, sm-k4 step), with the Knowledge Graph app's practice roots and files as mono labels.
-const MONO = "font-family: 'JetBrains Mono', ui-monospace, monospace; ";
-const TREE_TEXT = {
-  Practice: MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #E8E8ED;',
-  File: MONO + 'font-size: 12px; color: #9B9BA8;',
-  Epic: MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #E5531A;',
-  'Sub-epic': MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;',
-  Story: 'font-size: 14px; line-height: 20px; font-weight: 600;',
-  Class: 'font-size: 14px; line-height: 20px; font-weight: 600;',
-  Scenario: 'font-size: 13px;', Operation: 'font-size: 13px;', Rule: 'font-size: 13px;', Node: 'font-size: 13px;',
-  Step: MONO + 'font-size: 12px; line-height: 18px; color: #9B9BA8;',
-  '': 'font-size: 13px;',
-};
-// marks whose colour says what happened to the line, so the kind's own colour gives way to it
-const TOLD_MARKS = ['chg', 'new', 'gone', 'ro', 'refused', 'dim', 'warn', 'err'];
-// The mark the Knowledge Graph app draws for a line with no kind chip: a practice's root, or a file of it
-function treeKindOf(paneKind, l, bare) {
-  const kind = nodeKindOf(l.chips);
-  if (kind || paneKind !== 'kg') return kind;
-  if (l.depth === 0 && l.practice && !l.chips.length) return 'Practice';
-  return /\.(md|py|ts|tsx|js|json|drawio|whiteboard|html)$/.test(bare) ? 'File' : '';
-}
-// A chip as the panes draw it: a practice filter chip names its colour and whether it is filled, as data, and the colour
-// draws it; a pressed chip is on; a comment is ✎; a violation is ▲. The rest are the line's relationships, in mono.
-function treeChip(c) {
-  const pressed = / \(pressed\)$/.test(c);
-  const text = c.replace(/ \(pressed\)$/, '');
-  const practice = text.match(/^(.*?) (#[0-9A-Fa-f]{6}) (filled|outline)$/);
-  const base = 'flex-shrink: 0; font-size: 10px; border-radius: 4px; padding: 0 6px; line-height: 16px; ';
-  if (practice) return { text: practice[1], style: base + 'font-weight: 600; color: ' + practice[2] + '; border: 1px solid ' + (pressed ? '#E5531A' : practice[3] === 'filled' ? practice[2] : '#2A2A2A') + ';' + (pressed ? ' background: rgba(229,83,26,0.16);' : '') };
-  if (pressed) return { text, style: base + 'font-weight: 600; color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A;' };
-  if (text.startsWith('✎')) return { text, style: base + 'color: #0B0B0B; background: #F59E0B;' };
-  if (text.startsWith('▲') || /▲$/.test(text)) return { text, style: base + MONO + 'color: #F59E0B; border: 1px solid rgba(245,158,11,0.5);' };
-  return { text, style: base + MONO + 'color: #9B9BA8; border: 1px solid #2A2A2A;' };
-}
-// A tree line as the story explorer draws its rows: an orange › before a node with children, turned down when open; the
-// kind's mark in muted grey (orange on an epic, a selected line, and in its practice's colour on a practice's root); the
-// words set by the node's kind; the selected line shaded orange with a dark orange bar at its left.
-// A line of the File Explorer as the Files app draws its folder tree (harness/files_app/app/files/files-page-view.tsx,
-// files.css): a folder is ▾ or ▸ in grey, 📂 or 📁 and its name, mono and a little bold; a file is 🗎 in grey and its
-// name in mono; each level one step in, with a thin line down its left; the open file framed in orange (the app's select blue is not an abd.works colour) on the
-// surface; a changed file or folder orange and bold. Folders, then files, as the session lists them: no chips.
-const FILE_NAME = /[^./]\.[A-Za-z0-9]+$/;
-function isFileTreeLine(paneKind, l) {
-  if (paneKind !== 'files' || (l.chips && l.chips.length)) return false;
-  const bare = l.text.replace(/^[▾▸]\s+/, '');
-  return !!l.published || FILE_NAME.test(bare) || /^[▾▸]\s/.test(l.text);
-}
-function fileTreeRow(l) {
-  const open = /^▾\s/.test(l.text), bare = l.text.replace(/^[▾▸]\s+/, '');
-  const folder = !l.published && !FILE_NAME.test(bare);
-  const isOpen = l.mark === 'sel', changed = l.mark === 'chg' || l.mark === 'new';
-  const look = isOpen ? 'border: 1px solid #E5531A; background: #111113; color: #E8E8ED;'
-    : changed ? 'border: 1px solid transparent; color: #E5531A; font-weight: 600;'
-    : 'border: 1px solid transparent; ' + (LINE_LOOK[l.mark] || LINE_LOOK['']);
-  return {
-    text: bare,
-    chev: folder ? (open ? '▾' : '▸') : '',
-    chevStyle: folder ? 'flex-shrink: 0; color: #9B9BA8;' : 'display: none;',
-    dotStyle: 'display: none;',
-    kind: '', kindSrc: '', kindStyle: 'display: none;',
-    glyph: folder ? (open ? '📂' : '📁') : '🗎',
-    glyphStyle: 'flex-shrink: 0; font-size: 13px;' + (folder ? '' : ' color: #9B9BA8;'),
-    textStyle: 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + MONO + 'font-size: 13px;' + (folder ? ' font-weight: ' + (changed ? 600 : 500) + ';' : '')
-      + (l.published && l.note && l.note.startsWith('↗') ? ' color: #E5531A;' : '') + (l.missing || (l.published && !(l.note || '').startsWith('↗')) ? ' font-style: italic;' : ''),
-    style: 'display: flex; gap: 4px; align-items: center; box-sizing: border-box; min-width: 0; padding: 2px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; overflow: hidden; '
-      + (l.depth ? 'margin-left: ' + (7 + 16 * (l.depth - 1)) + 'px; padding-left: 8px; box-shadow: inset 1px 0 0 #2A2A2A; border-top-left-radius: 0; border-bottom-left-radius: 0; ' : '') + look,
-    // what the Files app writes after a name, in grey: ↗ whiteboard on a published board, not published yet, not there
-    chips: l.note ? [{ text: l.note, style: 'flex-shrink: 0; ' + MONO + 'font-size: 13px; color: #9B9BA8;' }] : [],
-  };
-}
-// The toggles the Files app puts along the top of its page, drawn as it draws them (files-page-view.tsx, files.css): the
-// practices as pills in their colour, filled while on and an outline while off; the formats as mono buttons, the chosen
-// ones orange; the listing choices as plain buttons. No label: the app names the group only for a screen reader.
-function fileBarRow(l, colors) {
-  const pressedRing = ' outline: 2px solid #E5531A; outline-offset: 1px;';
-  const toggle = c => {
-    const pressed = / \(pressed\)$/.test(c), text = c.replace(/ \(pressed\)$/, '');
-    const practice = text.match(/^[●○] (.*?) (#[0-9A-Fa-f]{6}) (filled|outline)$/);
-    if (practice) {
-      const colour = colors[practice[1]] || practice[2], on = practice[3] === 'filled';
-      return { text: practice[1], style: "flex-shrink: 0; font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid " + colour + ';'
-        + (on ? ' background: ' + colour + '; color: #fff;' : ' background: transparent; color: ' + colour + '; opacity: 0.7;') + (pressed ? pressedRing : '') };
-    }
-    const chosen = /^✓\s*/.test(text);
-    const label = text.replace(/^✓\s*/, '').replace(/ selected$/, '');
-    // The scope toggles (All files, the session's files, This session with its count) and the stage toggles (discovery,
-    // specification, implementation, hardening) are orange when off, as the Files app's scope-toggle and stage-toggle are.
-    const scopeOrStage = /^(All files|▤|Δ|⌕|⚙|⛨)/.test(label);
-    return { text: label, style: 'flex-shrink: 0; ' + (label === 'All files' ? "font-family: 'Inter', system-ui, sans-serif; " : MONO) + 'font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 4px; border: 1px solid '
-      + (chosen ? '#E5531A; background: #E5531A; color: #fff;' : '#2A2A2A; background: #111113; color: ' + (scopeOrStage ? '#E5531A;' : '#E8E8ED;')) + (pressed ? pressedRing : '') };
-  };
-  return {
-    text: '', chev: '', chevStyle: 'display: none;', dotStyle: 'display: none;', kind: '', kindSrc: '', kindStyle: 'display: none;',
-    glyph: '', glyphStyle: 'display: none;', textStyle: 'display: none;',
-    style: 'display: flex; flex-wrap: wrap; gap: 8px; align-items: center; box-sizing: border-box; min-width: 0; padding: 4px 8px; border-radius: 4px;' + (l.mark === 'hit' ? ' background: rgba(229,83,26,0.10);' : ''),
-    chips: l.chips.map(toggle),
-  };
-}
-// The Story Explorer pane draws its rows as the canvas's own story explorer does (screens/explorer.dc.html): an orange ›
-// before a node with children, turned down when open; the kind's icon before each name (epic, sub-epic, story, Background,
-// scenario); the epic in orange mono caps, the sub-epic in mono caps; stories and scenarios semibold; steps in mono, set in
-// under their scenario with no icon, an And or But one level further in; each level 16px in; the selection shaded orange
-// with the 10px dark orange bar; a changed node in the change colour (accent-soft), with no label. A row's kind is its kind chip when it has one, else what
-// its place in the tree says: a row over steps is a scenario, over scenarios a story, over stories an epic, and a top row
-// is an epic unless it is one of the demo's stories.
-const STEP_WORD = /^(Given|When|Then|And|But)\b/;
-const DEMO_STORIES = ['Add Book To Cart', 'Remove Book From Cart', 'Place Order', 'Check Out', 'Toggle Formats', 'Toggle Stages', 'Gift Wrap A Book', 'Add Gift Wrap To Cart'];
-const EXPLORER_LABELS = /^(changed|\d+ scenarios?|story map card|selected|story|scenario|step|epic|sub-epic)$/;
-function explorerKind(all, i) {
-  const l = all[i], bare = l.text.replace(/^[▾▸]\s+/, '');
-  const chipKind = nodeKindOf(l.chips);
-  if (chipKind) return chipKind;
-  if (l.mark === 'menu' || /[{}]/.test(l.text) || /^Path:/.test(l.text)) return '';
-  if (l.practice && bare.toLowerCase() === l.practice.toLowerCase()) return 'Practice';
-  if (STEP_WORD.test(bare)) return 'Step';
-  if (/^Background\b/.test(bare)) return 'Background';
-  if (/^Increment\b/.test(bare)) return 'Epic';
-  const kids = [];
-  for (let j = i + 1; j < all.length && all[j].depth > l.depth; j++) if (all[j].mark !== 'menu') kids.push(all[j]);
-  const child = kids.filter(k => k.depth === l.depth + 1), grand = kids.filter(k => k.depth === l.depth + 2);
-  const stepText = k => STEP_WORD.test(k.text.replace(/^[▾▸]\s+/, ''));
-  if (child.some(stepText)) return 'Scenario';
-  if (grand.some(stepText)) return 'Story';
-  if (grand.length) return l.depth === 0 ? 'Epic' : 'Sub-epic';
-  let parent = -1;
-  for (let j = i - 1; j >= 0; j--) if (all[j].depth < l.depth) { parent = j; break; }
-  if (parent >= 0) {
-    const up = explorerKind(all, parent);
-    if (up === 'Story') return 'Scenario';
-    if (up === 'Epic' || up === 'Sub-epic') return DEMO_STORIES.includes(bare) || (!child.length && !/^▸\s/.test(l.text)) ? 'Story' : 'Sub-epic';
-    if (up === 'Scenario') return 'Step';
-    return up === 'Practice' ? 'Epic' : '';
-  }
-  return DEMO_STORIES.includes(bare) ? 'Story' : 'Epic';
-}
-const EXPLORER_TEXT = TREE_TEXT;
-function explorerRow(all, i) {
-  const l = all[i];
-  const open = /^▾\s/.test(l.text), closed = /^▸\s/.test(l.text);
-  const bare = open || closed ? l.text.replace(/^[▾▸]\s+/, '') : l.text;
-  const kind = explorerKind(all, i);
-  const selected = l.mark === 'sel';
-  const step = kind === 'Step', continued = step && /^(And|But)\b/.test(bare);
-  const stroke = l.mark === 'chg' ? '#F2A07A' : kind === 'Epic' || selected ? '#E5531A' : '#9B9BA8';
-  return {
-    text: bare,
-    chev: open || closed ? '›' : '',
-    chevStyle: step ? 'display: none;' : 'display: inline-block; width: 10px; flex-shrink: 0; text-align: center; color: #E5531A; font-weight: 700; transition: transform 150ms ease;' + (open ? ' transform: rotate(90deg);' : ''),
-    dotStyle: 'display: none;',
-    kind: step ? '' : kind, kindSrc: step ? '' : nodeKindSrc(kind, stroke), kindStyle: kind && !step ? 'width: 14px; height: 14px; flex-shrink: 0;' : 'display: none;',
-    textStyle: 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (EXPLORER_TEXT[kind] || EXPLORER_TEXT['']) + (TOLD_MARKS.includes(l.mark) ? ' color: inherit;' : '') + (selected ? ' font-weight: 600;' : ''),
-    style: 'display: flex; gap: 8px; align-items: center; box-sizing: border-box; width: 100%; min-width: 0; padding: 5px 8px 5px ' + Math.max(selected ? 14 : 0, 8 + (step ? 16 * (l.depth - 1) + 56 : 16 * l.depth) + (continued ? 16 : 0)) + "px; border-radius: 4px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 20px; cursor: pointer; white-space: nowrap; overflow: hidden; "
-       + (LINE_LOOK[l.mark] || LINE_LOOK['']) + (kind === 'Sub-epic' && !l.mark ? ' background: #1A1A1E;' : ''),
-    glyph: '', glyphStyle: 'display: none;',
-    chips: (nodeKindOf(l.chips) ? l.chips.slice(1) : l.chips).filter(c => !EXPLORER_LABELS.test(c)).map(treeChip),
-  };
-}
-function treeRow(paneKind, l, colors, all, i) {
-  if (paneKind === 'files' && l.bar) return fileBarRow(l, colors);
-  if (isFileTreeLine(paneKind, l)) return fileTreeRow(l);
-  if (paneKind === 'explorer' && all && l.mark !== 'menu') return explorerRow(all, i);
-  const open = /^▾\s/.test(l.text), closed = /^▸\s/.test(l.text);
-  const bare = open || closed ? l.text.replace(/^[▾▸]\s+/, '') : l.text;
-  const kind = treeKindOf(paneKind, l, bare);
-  const selected = l.mark === 'sel';
-  const stroke = kind === 'Practice' ? (colors[l.practice] || '#9B9BA8') : kind === 'Epic' || selected ? '#E5531A' : '#9B9BA8';
-  return {
-    text: bare,
-    chev: open || closed ? '›' : '',
-    chevStyle: 'display: inline-block; width: 10px; flex-shrink: 0; text-align: center; color: #E5531A; font-weight: 700; transition: transform 150ms ease;' + (open ? ' transform: rotate(90deg);' : ''),
-    dotStyle: 'display: none;',
-    kind: kind === 'Node' ? (l.chips[0] || '') : kind, kindSrc: nodeKindSrc(kind, stroke), kindStyle: kind ? 'width: 14px; height: 14px; flex-shrink: 0;' : 'display: none;',
-    textStyle: 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (TREE_TEXT[kind] || TREE_TEXT['']) + (TOLD_MARKS.includes(l.mark) ? ' color: inherit;' : '') + (selected ? ' font-weight: 600;' : ''),
-    style: 'display: flex; gap: 8px; align-items: center; box-sizing: border-box; width: 100%; min-width: 0; padding: 5px 8px 5px ' + Math.max(selected ? 14 : 0, 8 + 16 * l.depth) + "px; border-radius: 4px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 20px; cursor: pointer; white-space: nowrap; overflow: hidden; " + (LINE_LOOK[l.mark] || LINE_LOOK['']) + (kind === 'Sub-epic' && !l.mark ? ' background: #1A1A1E;' : ''),
-    glyph: '', glyphStyle: 'display: none;',
-    chips: (nodeKindOf(l.chips) ? l.chips.slice(1) : l.chips).map(treeChip),
-  };
-}
 const L = (text, depth, mark, chips) => ({ text, depth: depth || 0, mark: mark || '', chips: chips || [] });
 const unstar = text => String(text || '').replace(/\*/g, '');
 const SCENES = {
@@ -890,264 +448,49 @@ class Component extends DCLogic {
   }
   renderVals() {
     const s = this.state;
-    const colors = { Stories: '#4F8EF7', UX: '#C77DFF', 'Clean Engineering': '#5BD08A', DDD: '#F2C14E', BDD: '#FF6A6A' };
-    const paneColor = p => p.practices.length ? colors[p.practices[0]] : '#9B9BA8';
-    const chip = 'border-radius: 4px; padding: 3px 10px; ';
-    const btn = 'color: #9B9BA8; background: transparent; border: 0; border-radius: 4px; padding: 0 5px; font-size: 12px;';
+    const ui = s.ui || {};
     const visible = s.panes.filter(p => p.on && !p.stackedOn);
     const total = visible.reduce((t, p) => t + p.width, 0) || 1;
-    const parent = s.panes.find(p => p.on && p.parent);
-    const followers = parent ? s.panes.filter(p => p.on && p.synced && !p.parent) : [];
-    const openRoot = s.session === null ? 'abd-cdd · main, the repository root' : (s.session || 'graph-fixes') + ' · the open session';
-    const shows = (p, follows) => !!((p.view && (p.view.rows || p.view.columns || p.view.epics || p.view.lines || p.view.regions || p.view.error)) || (p.lines && p.lines.length) || (p.parent ? s.selection : follows ? s.followerShows : ''));
-    const paneVals = p => {
-      const follows = p.synced && parent && !p.parent;
-      return {
-        title: p.title,
-        app: p.app || '', hasApp: !!p.app,
-        role: p.parent ? 'parent' + (followers.length ? ' of ' + followers.map(f => f.title).join(', ') : '') : follows ? 'follows ' + parent.title : '',
-        roleStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (p.parent ? 'color: #E8E8ED; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;' : 'color: #9B9BA8;'),
-        syncMark: p.parent ? '◆' : p.synced ? '⇄' : '○',
-        syncFlip: () => (p.parent ? this.update(p.kind, { parent: false, synced: true }, p.title + ' follows again') : this.update(p.kind, { synced: !p.synced }, p.title + ' sync ' + (p.synced ? 'off' : 'on'))),
-        syncParent: () => this.makeParent(p.kind),
-        syncTip: (p.parent ? 'Parent' : p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to ' + (p.parent ? 'stop it being the parent' : 'make it the parent'),
-        syncStyle: 'border-radius: 4px; padding: 0 6px; font-size: 12px; background: transparent; ' + (p.parent ? 'color: #E8E8ED; border: 1px solid #9B9BA8;' : p.synced ? 'color: #22C55E; border: 1px solid #2A2A2A;' : 'color: #9B9BA8; border: 1px solid #2A2A2A;'),
-        style: 'flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; background: #111113; border-radius: 4px; ' + (p.parent ? 'border: 1px solid #9B9BA8;' : 'border: 1px solid #2A2A2A;'),
-        titleStyle: 'flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid #2A2A2A; cursor: grab;' + (p.parent ? ' background: #1B1B20;' : ''),
-        dotStyle: 'width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: ' + paneColor(p) + ';',
-        buttonStyle: btn,
-        stack: () => this.stack(p.kind),
-        left: () => this.move(p.kind, -1),
-        right: () => this.move(p.kind, 1),
-        close: () => this.turn(p.kind),
-        // What the scenario's row holds and nothing else: the parent what was selected, a follower what it shows
-        ...appView(p, follows),
-        lines: (p.view && p.view.rows ? p.view.rows.map(r => Object.assign(L(r.text, r.depth, r.mark, r.chips), { practice: r.practice, bar: r.bar, note: r.note, published: r.published, missing: r.missing })) : p.lines || [p.parent ? s.selection : follows ? s.followerShows : ''].filter(Boolean).map(text => L(text, 0, p.parent ? 'sel' : ''))).concat(shows(p, follows) ? [] : [L('▾ ' + openRoot, 0, 'sel')]).map((l, i, all) => treeRow(p.kind, l, colors, all, i)),
-        hasNote: !!p.note, note: p.note || '',
-        noteStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: #9B9BA8;',
-        changed: p.told ? 'told once: ' + p.told + ' · read again' : 'not told of a change',
-        changedStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: ' + (p.told ? '#22C55E' : '#9B9BA8') + ';',
-      };
-    };
-    const ui = s.ui || {};
-    const TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#E5531A', grey: '#9B9BA8', orange: '#E5531A' };
-    const tone = name => TONE[name] || TONE.grey;
-    // A failure's colours as the chat bar's BRAND gives them (harness/chat-ui/pane/hooks/shared/brand.ts): red raised, yellow
-    // sent or fixing, green fixed; blue, AI blue, where the chat's fix is in and waits on a reload or a reinstall. The wash is
-    // what lights behind the icon on a pulse's beat.
-    const FIX_TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#4FC3F7' };
-    const FIX_WASH = { red: '#2F1414', yellow: '#2B2110', green: '#12261A', blue: '#10242E' };
-    const fixTone = name => FIX_TONE[name] || tone(name);
-    const pill = (on, color) => 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (on ? 'color: #0B0B0B; background: ' + color + '; border: 1px solid ' + color + '; font-weight: 600;' : 'color: ' + color + '; background: transparent; border: 1px solid #2A2A2A;');
-    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 600;' : b.disabled ? 'color: #9B9BA8; opacity: 0.5; background: transparent; border: 1px solid #2A2A2A;' : 'color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A;') + (b.pressed ? ' outline: 2px solid #E5531A;' : '') });
-    // Each pane draws its app from the scene's view: rows for the trees, columns for the board, epics for the Story UI, a file for the Content Viewer, regions for the mockup
-    function appView(p, follows) {
-      const v = p.view || {};
-      const kind = v.kind || (p.kind === 'board' && v.columns ? 'board' : p.kind === 'story-ui' && v.epics ? 'map' : p.kind === 'content' && v.lines ? 'content' : p.kind === 'mockup' && v.regions ? 'mockup' : 'rows');
-      const mark = m => LINE_LOOK[m] || LINE_LOOK[''];
-      return {
-        hasError: !!v.error, error: v.error || '',
-        isRows: kind === 'rows', isBoard: kind === 'board', isMap: kind === 'map', isContent: kind === 'content', isMockup: kind === 'mockup',
-        hasFilter: !!(p.filter && p.filter.length),
-        filter: (p.filter || []).map(f => ({ text: f, style: 'font-size: 11px; border-radius: 4px; padding: 1px 6px; color: #E8E8ED; background: #1B1B20;' })),
-        boardStyle: 'display: grid; grid-template-columns: repeat(' + Math.max(1, (v.columns || []).length) + ', minmax(0, 1fr)); gap: 4px; min-height: 0',
-        columns: (v.columns || []).map(c => ({ name: c.name, tickets: (c.tickets || []).map(k => ({ title: k.title,
-          style: 'border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 2px; ' + (k.sel ? 'background: rgba(229,83,26,0.16); border: 1px solid #E5531A;' : 'background: #1B1B20; border: 1px solid #2A2A2A;') + (k.mark ? mark(k.mark) : ''),
-          dots: (k.dots || []).map(d => ({ text: d.text, style: 'font-size: 9px; border-radius: 4px; padding: 0 4px; color: #0B0B0B; background: ' + (colors[d.practice] || tone(d.tone)) + ';' })) })) })),
-        epics: (v.epics || []).map(e => ({ name: e.name, style: 'font-weight: 700; font-size: 11px; padding: 3px 6px; border-radius: 4px; background: #1B1B20; border: 1px solid ' + (e.sel ? '#E5531A' : '#2A2A2A') + ';',
-          stories: (e.stories || []).map(st => ({ name: st.name, style: 'font-size: 11px; padding: 3px 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(245,158,11,0.16); color: #E8E8ED; border-left: 3px solid #F59E0B; ' + (st.sel ? 'outline: 2px solid #E5531A;' : '') + (st.mark === 'gone' ? 'opacity: 0.35; text-decoration: line-through;' : st.mark === 'new' ? 'outline: 2px solid #22C55E;' : st.mark === 'chg' ? 'outline: 2px solid #F2A07A; border-left: 4px solid #F2A07A;' : '') , changed: !!st.changed})) })),
-        path: v.path || '',
-        fileLines: (v.lines || []).map(l => ({ n: l.n, text: l.text, style: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: pre; overflow: hidden; text-overflow: ellipsis; flex-grow: 1; border-radius: 2px; padding: 0 4px; ' + mark(l.mark),
-          // A changed line as the Files app's source view marks it (harness/files_app/app/files/file-marks.ts, files.css):
-          // a 3px bar between the line number and the text, the change colour (accent-soft, where the app uses its select blue) for a changed line, green for an added one, a red
-          // rule where lines were removed; hovering the bar shows what changed it and the lines it replaced.
-          changeStyle: 'width: 3px; margin-left: 3px; flex-shrink: 0; align-self: stretch; cursor: default; '
-            + (l.mark === 'changed' ? 'background: #F2A07A;' : l.mark === 'added' ? 'background: #22C55E;' : l.mark === 'removed' ? 'border-top: 3px solid #EF4444;' : ''),
-          changeTitle: l.mark === 'changed' ? 'Changed by the chat' + (l.replaced ? '\n\nReplaced:\n\n' + l.replaced.join('\n') : '') : l.mark === 'added' ? 'Added by the chat' : l.mark === 'removed' ? 'Removed by the chat' : '',
-          hoverBlocks: l.hover ? [{ rows: l.hover.map((t, i) => ({ text: t || ' ', style: i === 0 ? "font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #E8E8ED;" : "font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; white-space: pre; color: #E8E8ED;" + (t === 'Replaced:' ? " font-family: 'Inter', system-ui, sans-serif; color: #9B9BA8;" : '') })) }] : [],
-          // A line's callouts as the Files app's source view draws them (harness/graph/app/source/source-callouts.ts): a ▸ beside
-          // the line and, while closed, an italic label after it naming what they open; opened, a ▾ and the lines each holds,
-          // shaded once under the line, its file and lines in its tooltip. A ✎ marks a comment, as before.
-          gutter: (l.open && l.open.length) ? '▾' : (l.reaches || []).length ? '▸' : '',
-          gutterTitle: [...(l.open || []).map(o => o.title + ': ' + o.path + (o.from ? ' lines ' + o.from + ' to ' + o.to : '')), ...(l.reaches || [])].join('\n'),
-          gutterStyle: 'width: 10px; flex-shrink: 0; text-align: center; font-size: 11px; color: #E5531A; cursor: pointer;',
-          label: (l.open && l.open.length) || !(l.reaches || []).length ? '' : '  ▸ ' + l.reaches.join(', '),
-          labelStyle: 'color: #9B9BA8; font-style: italic; cursor: pointer;',
-          openBlocks: (l.open || []).map(o => ({ title: o.title + ': ' + o.path + (o.from ? ' lines ' + o.from + ' to ' + o.to : ''), rows: o.lines || [] })),
-          callouts: (l.callouts || []).map(c => ({ text: c, style: 'flex-shrink: 0; font-size: 10px; border-radius: 4px; padding: 0 6px; ' + (String(c).startsWith('✎') ? 'color: #0B0B0B; background: #F59E0B;' : 'color: #9B9BA8; border: 1px solid #E5531A;') })) })),
-        screen: v.screen || '',
-        regions: (v.regions || []).map(r => ({ name: r.name, items: (r.items || []).map(i => ({ text: i.text || i, style: 'font-size: 11px; ' + mark(i.mark) })) })),
-      };
-    }
-    const cardTexts = c => (c.texts || []).map(x => typeof x === 'string' ? { text: x, style: 'color: #E8E8ED;' } : { text: x.text, style: 'color: ' + (x.tone ? tone(x.tone) : '#E8E8ED') + ';' + (x.mono ? ' font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: pre-wrap;' : '') + (x.small ? ' color: #9B9BA8; font-size: 11px;' : '') });
-    const cards = (ui.cards || []).map(c => ({
-      title: c.title, closable: c.closable !== false,
-      style: 'background: #111113; border: 1px solid #2A2A2A; border-left: 3px solid ' + (c.tone ? tone(c.tone) : '#2A2A2A') + '; border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto;',
-      titleStyle: 'font-weight: 600; font-size: 13px; color: ' + (c.tone ? tone(c.tone) : '#E8E8ED') + ';',
-      texts: cardTexts(c),
-      fields: (c.fields || []).map(f => ({ label: f.label, value: f.value || f.placeholder || '', style: 'background: #0B0B0B; border: 1px solid ' + (f.error ? '#EF4444' : '#2A2A2A') + '; border-radius: 4px; padding: 3px 8px; color: ' + (f.value ? '#E8E8ED' : '#9B9BA8') + ';' })),
-      rows: (c.rows || []).map(r => ({ text: r.text, sub: r.sub || '', icon: r.icon || '', iconStyle: 'width: 16px; text-align: center; flex-shrink: 0; color: ' + tone(r.tone) + ';',
-        style: 'display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 4px; ' + (r.sel ? 'background: rgba(229,83,26,0.16);' : r.tone ? 'border-left: 0; background: transparent;' : ''),
-        buttons: (r.buttons || []).map(button) })),
-      hasError: !!c.error, error: c.error || '',
-      buttons: (c.buttons || []).map(button),
-    }));
-    const status = ui.status || {};
-    const failure = status.failure;
-    // The failure dashboard the failure icon opens: ui.failures, the newest first, open while the scene says
-    // (ui.failuresOpen) and flipped by a press on the icon. Each row's look follows the stage the chat reports its fix at,
-    // in the chat bar's words (failure-client.ts FIX_STAGES_SAID) and the error list's glyphs.
-    const FIX_STAGES = {
-      raised: { tone: 'red', icon: '▲', said: 'Not sent to the chat' },
-      sending: { tone: 'red', icon: '▲', said: 'Sending the fix to Claude…' },
-      sent: { tone: 'yellow', icon: '⋯', said: 'Sent to the chat' },
-      fixing: { tone: 'yellow', icon: '⋯', said: 'The chat is fixing this.' },
-      fixed: { tone: 'green', icon: '✓', said: 'Fixed by the chat.' },
-      reload: { tone: 'blue', icon: '↻', said: 'Fixed by the chat: reload the page to get the fix.' },
-      reinstall: { tone: 'blue', icon: '⬇', said: 'Fixed by the chat: reinstall CDD to get the fix.' },
-    };
-    // A stage named in an outline's words, such as 'sent to the chat, fixing' or 'not sent to the chat', as its key
-    const stageOf = said => FIX_STAGES[said] ? said : /reinstall/.test(said) ? 'reinstall' : /reload/.test(said) ? 'reload'
-      : /fixed/.test(said) ? 'fixed' : /fixing/.test(said) ? 'fixing' : /^sent|[^t] sent/.test(said || '') ? 'sent' : 'raised';
     const failures = ui.failures || [];
     const dashboardOpen = failures.length > 0 && (!!ui.failuresOpen !== !!s.failuresOpen);
-    const dashboardRows = failures.map(f => {
-      const st = FIX_STAGES[stageOf(f.stage)], colour = fixTone(st.tone);
-      const buttons = (f.buttons || (stageOf(f.stage) === 'raised' ? [{ label: 'Send', primary: true }] : [])).map(button);
-      return {
-        icon: st.icon, text: f.text, where: f.where || '', stage: f.said || st.said,
-        style: 'display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px 8px 9px; border-bottom: 1px solid #2A2A2A; border-left: 3px solid ' + colour + ';'
-          + (f.sel ? ' background: rgba(229,83,26,0.16);' : f.new ? ' background: ' + FIX_WASH[st.tone] + ';' : ''),
-        iconStyle: 'width: 16px; flex-shrink: 0; text-align: center; font-size: 14px; line-height: 18px; color: ' + colour + ';',
-        textStyle: 'color: ' + colour + '; font-weight: 600; white-space: normal; overflow-wrap: anywhere;',
-        whereStyle: f.where ? "font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #9B9BA8;" : 'display: none;',
-        stageStyle: 'font-size: 12px; color: ' + colour + ';',
-        lines: [
-          f.root_cause ? { text: 'Root cause: ' + f.root_cause, style: 'font-size: 12px; color: ' + colour + '; white-space: normal;' } : null,
-          f.note ? { text: f.note, style: 'font-size: 12px; color: #9B9BA8; white-space: normal;' } : null,
-          f.context ? { text: 'Context: ' + f.context, style: 'font-size: 12px; color: #9B9BA8; white-space: normal;' } : null,
-          f.detail ? { text: f.detail, style: "font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #E8E8ED; white-space: pre-wrap;" } : null,
-        ].filter(Boolean),
-        hasButtons: buttons.length > 0, buttons,
-      };
-    });
-    const tallied = ['red', 'yellow', 'green', 'blue'].map(c => ({ c, n: failures.filter(f => FIX_STAGES[stageOf(f.stage)].tone === c).length })).filter(x => x.n);
-    const version = ui.version || {};
-    const health = ui.health || {};
-    const git = ui.git;
-    const APP_PANES = { Board: ['board'], 'Story UI': ['story-ui'], Graph: ['kg'], KG: ['kg'], Files: ['files', 'content'] };
-    const statusItems = (status.apps || ['Board', 'Story UI', 'KG', 'Files']).map(a => (typeof a === 'string' ? { label: a, tone: 'green' } : a));
-    const appHealth = {};
-    statusItems.forEach(a => { const [base, ...rest] = a.label.split(' · '); (APP_PANES[base] || []).forEach(k => { appHealth[k] = { tone: a.tone || 'green', note: rest.join(' · '), tip: a.tip || base + (a.tone === 'red' ? ' did not open' : ' is running') }; }); });
-    const PUSH_WHEN = ['manually', 'every turn', 'on acceptance', 'on session close'];
     const columns = visible.map((p, i) => {
       const next = visible[i + 1];
       return {
         style: 'flex: ' + (p.width / total).toFixed(3) + ' 1 0; min-width: 0; display: flex; flex-direction: row; min-height: 0;',
-        panes: [{ ...paneVals(p), stackedBelow: s.panes.filter(o => o.on && o.stackedOn === p.kind).map(paneVals) }],
+        panes: [p, ...s.panes.filter(o => o.on && o.stackedOn === p.kind)],
         hasSplitter: !!next,
         widthLabel: Math.round(100 * p.width / total) + '% · ' + Math.round(100 * (next ? next.width : 0) / total) + '%',
         widen: () => next && this.resize(p.kind, next.kind, 0.05),
         narrow: () => next && this.resize(p.kind, next.kind, -0.05),
       };
-    }).map(c => {
-      const own = c.panes[0];
-      const all = [own, ...own.stackedBelow];
-      return { ...c, panes: all };
     });
     return {
-      version: s.version,
-      notice: s.notice || 'a filter, a selection or an edit to the graph tells each pane once; it reads again',
-      stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map(name => ({
-        name, pick: () => this.changed({ stages: { ...s.stages, [name]: !s.stages[name] } }, 'the filter changed'),
-        style: 'border: 0; border-radius: 999px; padding: 4px 10px; font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; font-weight: 500; line-height: 1; ' + (s.stages[name] ? 'color: #0B0B0B; background: #E5531A; font-weight: 600;' : 'color: #9B9BA8; background: transparent;'),
-      })),
-      practices: Object.keys(s.practices).map(name => ({
-        name, toggle: () => this.togglePractice(name), flip: () => this.flipPractice(name),
-        mark: !s.practices[name] ? '–' : s.practiceOn[name] ? '◉' : '○',
-        tip: !s.practices[name] ? 'disabled: double-click to enable' : (s.practiceOn[name] ? 'on' : 'off') + ': click to turn ' + (s.practiceOn[name] ? 'off' : 'on') + ', double-click to disable',
-        dotStyle: 'display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; ' + (s.practices[name] && s.practiceOn[name] ? 'background: ' + colors[name] + ';' : 'border: 1px solid ' + (s.practices[name] ? colors[name] : '#2A2A2A') + ';'),
-        style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; ' + (!s.practices[name] ? 'color: #9B9BA8; opacity: 0.5; text-decoration: line-through;' : s.practiceOn[name] ? 'color: #E8E8ED;' : 'color: #9B9BA8;'),
-      })),
-      // the pane bar keeps one fixed order, whatever panes are on and however they are arranged
-      toggles: PANE_KINDS.map(k => s.panes.find(p => p.kind === k)).map(p => {
-        const app = appHealth[p.kind];
-        return {
-          title: p.name || p.title, toggle: () => this.turn(p.kind),
-          tip: (p.on ? 'Open: click to close' : 'Closed: click to open') + (app ? '. ' + app.tip : ''),
-          note: app && app.note ? ' ' + app.note : '',
-          noteStyle: 'margin-left: 4px; font-size: 11px; color: ' + (app ? tone(app.tone) : '#9B9BA8') + ';',
-          dotStyle: app ? 'display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 7px; vertical-align: 2px; background: ' + tone(app.tone) + ';' : 'display: none;',
-          style: 'border: 0; border-radius: 0; padding: 7px 10px 6px; background: transparent; white-space: nowrap; border-bottom: 2px solid ' + (p.on ? '#E5531A' : 'transparent') + '; color: ' + (p.on ? '#E8E8ED' : '#9B9BA8') + ';' + (p.on ? ' font-weight: 600;' : ''),
-        };
-      }),
-      // Board.set_sends_fixes_directly: work goes into the chat box for the person to send, or straight to the chat
-      sendLabel: s.sendsDirectly ? '⇢ direct to chat' : '✎ through you',
-      sendTip: s.sendsDirectly ? 'Work goes straight to the chat: click to put it in the chat box for you to send instead' : 'Work goes into the chat box for you to send: click to send it straight to the chat',
-      sendStyle: 'border-radius: 4px; padding: 4px 10px; white-space: nowrap; ' + (s.sendsDirectly ? 'color: #22C55E; background: transparent; border: 1px solid #22C55E; font-weight: 600;' : 'color: #9B9BA8; background: transparent; border: 1px solid #2A2A2A;'),
-      // the chats of the session, as chats.list gives them
-      chatName: ui.chatName || ['graph-fixes', 'story-editor-and-practice-editing-tools', 'cdd-main-desktop'][s.chat],
-      nextChat: () => this.setState({ chat: (this.state.chat + 1) % 3 }),
-      flipSend: () => this.setState({ sendsDirectly: !this.state.sendsDirectly }),
-      // One sync button for each pane on: a click turns its following on or off (a click on the parent makes it
-      // follow again); a double-click makes it the parent, or stops it being the parent
-      syncs: s.panes.filter(p => p.on).map(p => ({
-        title: p.title, mark: p.parent ? '◆' : p.synced ? '⇄' : '○',
-        flip: () => (p.parent
-          ? this.update(p.kind, { parent: false, synced: true }, p.title + ' follows again')
-          : this.update(p.kind, { synced: !p.synced }, p.title + ' sync ' + (p.synced ? 'off' : 'on'))),
-        parent: () => this.makeParent(p.kind),
-        tip: (p.parent ? 'Parent' : p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to ' + (p.parent ? 'stop it being the parent' : 'make it the parent'),
-        style: chip + (p.parent ? 'color: #E8E8ED; background: #1B1B20; border: 1px solid #9B9BA8; font-weight: 700;' : p.synced ? 'color: #22C55E; background: transparent; border: 1px solid #22C55E;' : 'color: #9B9BA8; background: transparent; border: 1px solid #2A2A2A;'),
-      })),
-      commentsLabel: s.comments && s.comments.open ? s.comments.open + ' comments not sent' : 'No comments',
-      commentsStyle: 'white-space: nowrap; font-size: 12px; ' + (s.comments && s.comments.open ? 'color: #F59E0B; font-weight: 600;' : 'color: #9B9BA8;'),
-      hasParent: !!parent,
-      syncAll: () => this.syncAll(),
-      // The status row: an icon for each app, and the failure icon in the colour of how far its fix has come
-      statusOthers: statusItems.filter(a => !APP_PANES[a.label.split(' · ')[0]]).map(a => ({ label: a.label, tip: a.tip || a.label, style: pill(false, tone(a.tone || 'green')) + ' font-size: 12px;' })),
-      hasFailureIcon: !!failure,
-      // The icon alone, ▲ in the colour of how far the failure's fix has come, as the chat bar draws it: no count and no words;
-      // the words show only in the card hovering it reveals (drawn open where a step reads the tooltip); a new failure's
-      // pulse lights its colour's wash behind it on every other beat; underlined while the failure dashboard is open.
-      failureIconTip: failure ? (failure.tip || failure.text || '') : '',
-      failureIconStyle: failure ? 'background: transparent; border: 0; border-radius: 4px; padding: 0 5px; font-size: 16px; line-height: 22px; color: ' + fixTone(failure.tone || 'red') + ';'
-        + (failure.pressed || ui.failuresOpen ? ' text-decoration: underline; text-underline-offset: 3px;' : '')
-        + (failure.pulse ? ' --gp-wash: ' + FIX_WASH[failure.tone || 'red'] + '; animation: gpFailPulse 0.8s linear infinite;' : '') : '',
-      failureTipStyle: 'position: absolute; top: 100%; right: 0; margin-top: 4px; z-index: 5; width: max-content; max-width: 360px; white-space: normal; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 4px; padding: 4px 8px; color: #E8E8ED; font-size: 12px; text-align: left;' + (failure && failure.hover ? ' display: block;' : ''),
-      toggleFailures: () => this.setState({ failuresOpen: !this.state.failuresOpen }),
-      versionLabel: 'cdd ' + (version.text || 'v1.2.0'),
-      versionTip: version.tip || 'CDD v1.2.0 is the latest release.',
-      versionStyle: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; font-size: 12px; background: transparent; border: 1px solid ' + (version.tone && version.tone !== 'green' ? tone(version.tone) : '#2A2A2A') + '; color: ' + (version.tone && version.tone !== 'green' ? tone(version.tone) : '#9B9BA8') + ';',
-      // the CDD server's health: the word CDD in the colour of its state, and a sentence on hover
-      healthLabel: 'CDD', repoLabel: s.repo || 'abd-cdd', sessionLabel: s.session === null ? 'main' : (s.session || 'graph-fixes'),
-      healthTip: health.tip || (!health.text || health.text === 'server healthy' ? 'The CDD server is running.' : 'The CDD server: ' + health.text + '.'),
-      healthStyle: 'font-size: 13px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; cursor: default; color: ' + tone(health.tone || 'green') + ';',
-      hasFidelities: !!ui.fidelities,
-      hasFormats: !!(ui.formats && ui.formats.length), formats: (ui.formats || []).map(f => ({ name: f.name, mark: f.mark || '', tip: f.tip || '', style: pill(!!f.on, '#E5531A') + ' font-size: 11px;' })),
-      fidelities: (ui.fidelities || []).map(f => ({ name: f.name, mark: f.on ? '◉' : '○', style: pill(!!f.on, colors[f.practice] || '#E8E8ED') + ' font-size: 11px;' })),
-      hasGit: !!git,
-      gitBranch: git ? git.branch || 'graph-fixes' : '',
-      // The session's change count is the Files app's This session filter (Δ with its count), not the panel's: the git row
-      // keeps only a state such as a merge in progress.
-      gitChanges: git ? git.changes || '' : '',
-      gitChangesStyle: git && git.changes ? 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: #F59E0B;' : 'display: none;',
-      gitMessage: git ? git.message || 'Commit message…' : '',
-      gitMessageColor: git && git.message ? '#E8E8ED' : '#9B9BA8',
-      gitButtons: git ? (git.buttons || ['Push', 'Push to main', 'Pull']).map(b => button(typeof b === 'string' ? { label: b, pressed: git.pressed === b } : b)) : [],
-      pushChoices: git ? PUSH_WHEN.map(w => ({ label: w, style: pill((git.when || 'manually') === w, '#E5531A') + ' font-size: 11px;' })) : [],
-      hasCards: cards.length > 0 || dashboardOpen,
-      hasDashboard: dashboardOpen,
-      dashboardCount: failures.length === 1 ? '1 failure' : failures.length + ' failures',
-      dashboardTally: tallied.map(x => ({ text: { red: '▲', yellow: '⋯', green: '✓', blue: '↻' }[x.c] + ' ' + x.n, tip: x.n + ' ' + { red: 'not sent', yellow: 'with the chat', green: 'fixed', blue: 'waiting on a reload or a reinstall' }[x.c], style: 'color: ' + fixTone(x.c) + ';' })),
-      dashboardRows,
-      dashboardHasButtons: !!(ui.failuresButtons && ui.failuresButtons.length), dashboardButtons: (ui.failuresButtons || []).map(button),
-      cards,
-      promptText: ui.prompt || 'Ask the ' + ['graph-fixes', 'story-editor-and-practice-editing-tools', 'cdd-main-desktop'][s.chat] + ' chat…',
-      promptStyle: 'flex-grow: 1; background: #0B0B0B; border: 1px solid ' + (ui.prompt ? '#9B9BA8' : '#2A2A2A') + '; border-radius: 4px; padding: 6px 12px; color: ' + (ui.prompt ? '#E8E8ED' : '#9B9BA8') + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
+      session: Object.assign({}, s, { ui: Object.assign({}, ui, { failuresOpen: dashboardOpen }) }),
+      controls: this.controls(),
+      ui,
+      dashboardOpen,
+      hasCards: (ui.cards || []).length > 0 || dashboardOpen,
       noPane: visible.length === 0,
       columns,
     };
+  }
+  // What the views' controls do to the session: each view calls these and holds no state of its own
+  controls() {
+    if (!this.handlers) this.handlers = {
+      turn: kind => this.turn(kind),
+      update: (kind, change, note) => this.update(kind, change, note),
+      makeParent: kind => this.makeParent(kind),
+      stack: kind => this.stack(kind),
+      move: (kind, step) => this.move(kind, step),
+      syncAll: () => this.syncAll(),
+      stage: name => this.changed({ stages: { ...this.state.stages, [name]: !this.state.stages[name] } }, 'the filter changed'),
+      togglePractice: name => this.togglePractice(name),
+      flipPractice: name => this.flipPractice(name),
+      nextChat: () => this.setState({ chat: (this.state.chat + 1) % 3 }),
+      flipSend: () => this.setState({ sendsDirectly: !this.state.sendsDirectly }),
+      toggleFailures: () => this.setState({ failuresOpen: !this.state.failuresOpen }),
+    };
+    return this.handlers;
   }
 }
 </script>

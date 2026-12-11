@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design canvas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<!-- DesignCanvasView: the UX design canvas in a pane, the screen it shows and its regions -->
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0">
+<span style="font-weight: 600">{{screen}}</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{regions}}" as="region" hint-placeholder-count="2">
+<div style="border: 1px dashed #2A2A2A; border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 9px; color: #9B9BA8">{{region.name}}</span>
+<sc-for list="{{region.items}}" as="item" hint-placeholder-count="2"><span style="{{item.style}}">{{item.text}}</span></sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view": {"editor": null}, "$preview": {"width": 480, "height": 320}}'>
+const LINE_LOOK = { '': 'color: #E8E8ED;', chg: 'color: #F2A07A;', bar: 'color: #E8E8ED; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 #F2A07A;', sel: 'color: #FFFFFF; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 #C64514;', new: 'color: #22C55E; background: rgba(34,197,94,0.10);', gone: 'color: #9B9BA8; text-decoration: line-through;', open: 'color: #E8E8ED; background: #1B1B20; box-shadow: inset 2px 0 0 #E5531A;', menu: "color: #9B9BA8; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;", ro: 'color: #9B9BA8; font-style: italic;', edit: 'color: #E8E8ED; border: 1px solid #2A2A2A;', comment: 'color: #E8E8ED; background: rgba(245,158,11,0.10);', refused: 'color: #EF4444; background: rgba(239,68,68,0.10);', hit: 'color: #E8E8ED; background: rgba(229,83,26,0.10);', dim: 'color: #9B9BA8; opacity: 0.5;', warn: 'color: #F59E0B; background: rgba(245,158,11,0.10);', err: 'color: #EF4444; background: rgba(239,68,68,0.10);' };
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.view || {};
+    return {
+      screen: v.screen || '',
+      regions: (v.regions || []).map(r => ({ name: r.name, items: (r.items || []).map(i => ({ text: i.text || i, style: 'font-size: 11px; ' + (LINE_LOOK[i.mark] || LINE_LOOK['']) })) }))
+    };
+  }
+}
+</script>
+</body>
+</html>
