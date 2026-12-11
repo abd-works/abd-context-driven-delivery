@@ -1287,6 +1287,32 @@ for (const [key, question] of [['decision-copy-a-0', 'Merge to main now?'], ['de
   })
 }
 
+// Card ce34a8e0f9ae: a waiting decision drew its web addresses as plain text, which could not be clicked, selected or copied.
+const LINKING = [
+  { id: 'a', text: '[decision required] Is the report at https://example.com/report.html, after the merge, right?' },
+  { id: 'b', text: 'Draw the canvas', steps: [{ text: '[human review] Walk Add one book at https://claude.ai/design/p/abc?file=explorer.dc.html.', state: 'pending' }] },
+] as Prompt[]
+
+test('a waiting decision draws each web address in its question as a link to it, the sentence around it as text', async ($, on) => {
+  seedQueue(on, true, '', LINKING)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const links = (await ui.findAll({ type: 'Link' })).map(link => link.props.href)
+  const question = await ui.find({ type: 'Text', text: 'Is the report at' })
+  await ui.unmount()
+
+  expect([links, question?.text.includes(', after the merge, right?')]).toEqual([['https://example.com/report.html', 'https://claude.ai/design/p/abc?file=explorer.dc.html'], true])
+})
+
+test("a waiting decision that links to a design canvas says how to reach the step's story there", async ($, on) => {
+  seedQueue(on, true, '', LINKING)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const told = await ui.findAll({ type: 'Text', text: 'switch it to play mode' })
+  const underCanvasLink = JSON.stringify(await ui.find({ type: 'Box', key: 'question-decision-b-1' })).includes('switch it to play mode')
+  await ui.unmount()
+
+  expect([told.length, underCanvasLink]).toEqual([1, true])
+})
+
 // Card 9b57004e070d: each waiting decision is answered from the band, the answer going to the lead.
 test("the answer press under a waiting decision opens a text box on a line of its own under it, as wide as the chat", async ($, on) => {
   await pressedQueue($, on, DECIDING.map(prompt => structuredClone(prompt)), ['decision-answer-b-2'])
