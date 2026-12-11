@@ -146,6 +146,28 @@ with description("a session's violation history") as self:
                     equal([("keep-classes-single-responsibility", _GRAPH, "Graph", _FIRST, self.session.checkout.current_commit[:7])])
                 )
 
+        # Card 2f5349326f11: a session that validates on every edit keeps tens of megabytes of history, which each record
+        # read and parsed whole to find the last run of its fidelity.
+        with context("with a later run of the same fidelity recorded after it"):
+            with before.each:
+                from space.session.validation import violation_history
+
+                self.parsed = []
+                read = violation_history.HistoryLine.read
+
+                def counted(record):
+                    self.parsed.append(record["event"])
+                    return read(record)
+
+                violation_history.HistoryLine.read = staticmethod(counted)
+                try:
+                    self.session.recorded(_SECOND, [])
+                finally:
+                    violation_history.HistoryLine.read = staticmethod(read)
+
+            with it("should read none of the lines it read when it recorded the first run"):
+                expect(self.parsed).to(equal([]))
+
         # An edit above a hit moves it down the file without fixing it.
         with context("with a later run that finds the hit on the same node at another line"):
             with before.each:

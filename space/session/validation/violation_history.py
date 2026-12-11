@@ -194,6 +194,87 @@ class JudgedLine(HistoryLine):
         return {**self.hit.record, "verdict": self.verdict, "reason": self.reason, "matched": self.matched}
 
 
+class HistoryTail:
+    """What a record asks of a history, read once from its start and then only from where the last read ended: the last
+    run of each fidelity, the hits it found, and the runs whose judgment is folded in. A record read and parsed the whole
+    history, tens of megabytes for a session that validates on every edit, to find the last run of one fidelity (card
+    2f5349326f11)."""
+
+    def __init__(self) -> None:
+        self._read_to = 0
+        self._last_runs: dict[str, RunLine] = {}
+        self._found: dict[str, list[FoundLine]] = {}
+        self._judged: set[str] = set()
+
+    def read_on(self, file: Path) -> HistoryTail:
+        """This tail with the lines written to file since it last read it; read again from the start when the file is
+        shorter than what it read, as a rebuild writes it again."""
+        size = file.stat().st_size if file.is_file() else 0
+        if size < self._read_to:
+            self.__init__()
+        if size == self._read_to:
+            return self
+        with file.open("rb") as history:
+            history.seek(self._read_to)
+            written = history.read(size - self._read_to)
+        ended = written.rfind(b"\n") + 1
+        self._read_to += ended
+        for text in written[:ended].decode("utf-8").splitlines():
+            if text.strip():
+                self._take(HistoryLine.read(json.loads(text)))
+        return self
+
+    def appended(self, file: Path, lines: list[HistoryLine], before: int) -> None:
+        """Take lines, just appended to file at before, its size then, without reading them back, when this tail had
+        read the file up to there; else they are read with the rest next time."""
+        if before != self._read_to:
+            return
+        for line in lines:
+            self._take(line)
+        self._read_to = file.stat().st_size
+
+    def _take(self, line: HistoryLine) -> None:
+        if isinstance(line, RunLine):
+            replaced = self._last_runs.get(line.stamp.fidelity)
+            if replaced is not None and replaced.run not in {run.run for run in self._last_runs.values() if run is not replaced}:
+                self._found.pop(replaced.run, None)
+            self._last_runs[line.stamp.fidelity] = line
+            self._found[line.run] = []
+        elif isinstance(line, FoundLine):
+            if line.run in self._found:
+                self._found[line.run].append(line)
+        elif isinstance(line, JudgedLine):
+            self._judged.add(line.run)
+
+    def lines_for(self, fidelity: str) -> list[HistoryLine]:
+        """The lines a record of a run of fidelity reads: the last run of the fidelity, the hits it found, and a judged
+        line of it when its judgment is folded in."""
+        last = self._last_runs.get(fidelity)
+        if last is None:
+            return []
+        judged = [JudgedLine(last.stamp)] if last.run in self._judged else []
+        return [last, *self._found.get(last.run, []), *judged]
+
+
+class HistoryTails:
+    """The tail of each history file read in this process, by its path."""
+
+    def __init__(self) -> None:
+        self._tails: dict[Path, HistoryTail] = {}
+
+    def read(self, file: Path) -> HistoryTail:
+        return self._tail(file).read_on(file)
+
+    def appended(self, file: Path, lines: list[HistoryLine], before: int) -> None:
+        self._tail(file).appended(file, lines, before)
+
+    def _tail(self, file: Path) -> HistoryTail:
+        return self._tails.setdefault(Path(file).resolve(), HistoryTail())
+
+
+HISTORY_TAILS = HistoryTails()
+
+
 class ViolationHistory:
     """A session's ``violation-history.jsonl``: one JSON line for each validate run, each graph hit it found, each
     finding its judge wrote or hit it called noise, and each hit a later run of the same fidelity no longer finds. It
@@ -241,7 +322,7 @@ class ViolationHistory:
         its judge has surely appended by now, then the run, each hit it found, and each hit of that previous run it no
         longer finds."""
         with RECORDING:
-            lines = self.lines
+            lines = HISTORY_TAILS.read(self._file).lines_for(run.stamp.fidelity)
             previous = self._last_run(lines, run.stamp.fidelity)
             found = [FoundLine(run.stamp, HistoryHit.of(hit), hit.message) for hit in hits]
             fixed = self._fixed(run, found, previous, self._found_in(lines, previous)) if previous is not None else []
@@ -300,5 +381,7 @@ class ViolationHistory:
         if not lines:
             return
         self._file.parent.mkdir(parents=True, exist_ok=True)
+        before = self._file.stat().st_size if self._file.is_file() else 0
         with self._file.open("a", encoding="utf-8") as history:
             history.writelines(json.dumps(line.record, ensure_ascii=False) + "\n" for line in lines)
+        HISTORY_TAILS.appended(self._file, lines, before)
