@@ -714,6 +714,18 @@ with description("a story map edited through its tools") as self:
         with it("should refuse to open a map the session does not write"):
             expect(lambda: self.project.call("story-map.open_in_session")).to(raise_error(StoryNodeNotFound, contain("no story map where the session writes")))
 
+    # Card 602c21c704a5: queue-fixes called scenario.new_step with the story map's file, which holds no scenario, and
+    # was told only that the map holds no such node.
+    with context("whose scenario a tool names by the story map's file, though its scenarios file holds it"):
+        with before.all:
+            project, _, _, story = _scenario_project()
+            self.project = project
+            self.scenario = story["scenarios"][0]["read_path"]
+
+        with it("should refuse, naming the scenarios file to name the scenario by"):
+            expect(lambda: self.project.call("scenario.new_step", file=MAP_FILE, read_path=self.scenario, step_type="then", text="the board shows it")).to(
+                raise_error(StoryNodeNotFound, contain(f"name it by {SCENARIO_FILE}")))
+
     with context("opened on story-map.md"):
         with before.all:
             self.project = self.read_only.project

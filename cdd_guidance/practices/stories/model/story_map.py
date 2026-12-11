@@ -156,12 +156,16 @@ def _slice_before(change: NodeChange, format: str) -> DrawnBefore | None:
 
 
 class StoryNodeNotFound(LookupError):
-    """A tool call named a node its story map does not hold, or a node of another kind than the tool acts on."""
+    """A tool call named a node its story map does not hold, or a node of another kind than the tool acts on; held_in
+    names each file of the project the knowledge graph holds a node of that kind at that path from, such as the
+    scenarios file a scenario is written in when a tool named it by the story map, which holds no scenario."""
 
-    def __init__(self, node: str, kind: type) -> None:
-        super().__init__(f"no {kind.__name__} {node!r} on its story map")
+    def __init__(self, node: str, kind: type, held_in: "List[str] | None" = None) -> None:
+        held = ", ".join(held_in or [])
+        super().__init__(f"no {kind.__name__} {node!r} on its story map" + (f"; {held} holds it: name it by {held}" if held else ""))
         self.node = node
         self.kind = kind
+        self.held_in = list(held_in or [])
 
 
 @hosted_only
@@ -259,10 +263,16 @@ class StoryNode(PersistentNode, ABC):
     @classmethod
     @tool_subject
     def load(cls, file: str, read_path: str, *, call: ToolCall) -> "StoryNode":
-        """The node at read_path on the story map read from file now."""
-        found = StoryMap.load(file, call=call).part_with(read_path)
+        """The node at read_path on the story map read from file now. A file that holds no such node is refused naming
+        the files that do (*StoryNodeNotFound* ``held_in``): a scenario, its steps and its examples are written in its
+        scenarios file, never on the story map that holds its story."""
+        shown = StoryMap.load(file, call=call)
+        try:
+            found = shown.part_with(read_path)
+        except StoryNodeNotFound:
+            found = None
         if not isinstance(found, cls):
-            raise StoryNodeNotFound(read_path, cls)
+            raise StoryNodeNotFound(read_path, cls, shown.opened.files_holding(read_path, cls))
         return found
 
     @property

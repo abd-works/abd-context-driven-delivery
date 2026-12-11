@@ -155,18 +155,19 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         headings = [(place, lambda node=node, place=place: part.rendered_on(node, place, "rename", renamed)) for node in nodes for place in self._practice.reading.headings_of(node) if self._holds_own_lines(place.file)]
         return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None, headings))
 
-    def save_actor_changed(self, story: StoryNode) -> StoryMap:
-        """Save the actor change of story, made on the map last shown, by rendering its heading on the story map
-        pointing from its first actor (*StoryNode* ``rendered_on``), every other line left as it was, and having the
-        knowledge graph read the map again; answer the map as it then holds it. Refused (``_refused_off_own_lines``) when
-        the story is not written on its own lines of an outline story map."""
+    def save_heading_changed(self, story: StoryNode, operation: str, arguments: dict[str, str]) -> StoryMap:
+        """Save a change of story's heading made on the map last shown, the actor it points from (``change_actor``) or
+        its kind (``change_kind``), by rendering its heading on the story map with operation's edit (*StoryNode*
+        ``rendered_on``), every other line left as it was, and having the knowledge graph read the map again; answer
+        the map as it then holds it. Refused (``_refused_off_own_lines``) when the story is not written on its own lines
+        of an outline story map."""
         root = Path(self._practice.reading.in_graph.source_root)
         nodes = [node for node in self._nodes_on_own_lines(story) if is_story_map_file(root / node.source.file)]
         if not nodes:
             self._refused_off_own_lines()
         with self._taking_turns:
             self._refuse_changed_by_hand()
-            wrote = [story.rendered_on(node, None, "change_actor", {"actor": " ".join(story.actors[:1])}) for node in nodes]
+            wrote = [story.rendered_on(node, None, operation, arguments) for node in nodes]
             self._session.session_graph.read_again(sorted({(root / node.source.file).resolve() for node in nodes}))
         if not all(wrote):
             self._refused_off_own_lines()
@@ -267,6 +268,12 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             held = heading_lines(node, texts, place).heading_held_in(part.description_text)
             if held is not None:
                 raise StoryMapEditRefused(part, "edit_description", f"its description holds the heading '{held}', which {(place or node.source).file} would read as more than its description; write it as text, or as a heading below the node's own")
+
+    def files_holding(self, read_path: str, kind: type[StoryNode]) -> list[str]:
+        """Each file but this one, named from the project, that the knowledge graph read a node of kind at read_path
+        from: the file a tool names that node by."""
+        return sorted({node.source.file for node in self._practice.reading.in_graph.nodes_at_path(read_path)
+                       if node.source is not None and kind.loads_type(node.type) and node.source.file != self._file_in_graph})
 
     def _map_holding(self, part: StoryNode) -> OpenedStoryMap | None:
         """The story map the knowledge graph read part from, opened in the session; none when it read part from no
@@ -1342,7 +1349,7 @@ class UnopenedStoryMap:
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
-    def save_actor_changed(self, story: StoryNode) -> StoryMap:
+    def save_heading_changed(self, story: StoryNode, operation: str, arguments: dict[str, str]) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
