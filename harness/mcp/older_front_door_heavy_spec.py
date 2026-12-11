@@ -80,11 +80,13 @@ def _pinged_on(spec, session: str) -> int:
 
 
 def _door_renewed(spec) -> None:
-    """Wait for the front door to answer from a new process."""
+    """Wait for the front door to answer from a new process and to forward to a new server. The new door starts out
+    forwarding to the server the old one kept, which asked for the restart, and is told to swap a moment later, so a
+    door read as soon as it answers still names the old server."""
     deadline = time.monotonic() + _RENEWED_SECONDS
     while time.monotonic() < deadline:
         status = spec.server.daemon.front_door.status()
-        if status is not None and status.pid != spec.door_before.pid:
+        if status is not None and status.pid != spec.door_before.pid and status.back is not None and status.back.pid != spec.door_before.back.pid:
             return
         time.sleep(_POLL_SECONDS)
 
