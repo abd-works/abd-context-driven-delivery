@@ -159,6 +159,8 @@ const openCards = atom({ plugin: 'prompt-queue', key: 'openCards' } as const, {}
  * card's is (item.set_decision_open). */
 const openDecisions = atom({ plugin: 'prompt-queue', key: 'openDecisions' } as const, {} as Record<string, boolean>)
 const outstandingOpen = atom({ plugin: 'prompt-queue', key: 'outstandingOpen' } as const, {} as Record<string, boolean>)
+/** The line the band's corner toolbar acts on, as last chosen: 'card:<id>' or 'step:<id>:<number>'; empty before any. */
+const toolbarLine = atom({ plugin: 'prompt-queue', key: 'toolbarLine' } as const, '')
 
 /** The cards the person selected to send to another chat, done or not. */
 const selected = atom({ plugin: 'prompt-queue', key: 'selected' } as const, [] as string[])
@@ -202,6 +204,8 @@ export type QueueState = {
   isDecisionsShown: boolean
   // The decisions opened in the Outstanding decisions box, by decisionKey: folded there until pressed there.
   outstandingOpen: Record<string, boolean>
+  /** The line the band's corner toolbar acts on, 'card:<id>' or 'step:<id>:<number>'; empty before one is chosen. */
+  toolbarLine: string
   /** The tiers the full-run form has on, while it is open; null while it is closed. */
   fullRunTiers: string[] | null
   /** The other chats to send the selected cards to, while the list to pick from is open; null while it is closed. */
@@ -220,10 +224,11 @@ export type ChatChoice = { id: string; name: string }
 export async function currentQueue($: EngineInterface): Promise<QueueState> {
   // Every value is read at once, and the queue only once: each read is a call to the engine that copies what it holds,
   // and the queue is the size of every card's text, so reading it again for each field it gives made a draw slow.
-  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened, outstandingOpened] = await Promise.all([
+  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened, outstandingOpened, chosenLine] = await Promise.all([
     heldQueue($), read($, isExpanded), read($, isPlaying), read($, editing), read($, openSteps), read($, shownDoneSteps),
     read($, expandedAgents), read($, tasks), read($, robotAgents), read($, notice), read($, selected), read($, answeredDecisions),
     read($, isDecisionsShown), read($, fullRunTiers), read($, chatChoices), read($, openCards), read($, openDecisions), read($, outstandingOpen),
+    read($, toolbarLine),
   ])
   const prompts = withCardsOpened(held.prompts, cardsOpened)
   return {
@@ -246,6 +251,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     waitingDecisions: withDecisionsOpened(notAnswered(held.waiting_decisions ?? [], answered), decisionsOpened),
     isDecisionsShown: decisionsShown,
     outstandingOpen: outstandingOpened,
+    toolbarLine: chosenLine,
     fullRunTiers: tiers,
     chatChoices: choices,
   }
@@ -1632,6 +1638,12 @@ export async function toggleDecisionOpen($: EngineInterface, decision: WaitingDe
   const listed = new Set(((await heldQueue($)).waiting_decisions ?? []).map(waiting => decisionKey(waiting.item, waiting.step)))
   await update($, openDecisions, opened => ({ ...keptFor(opened, other => listed.has(other)), [key]: isOpen }))
   OPEN_SAVES.save(`decision:${key}`, isOpen, wanted => itemSetDecisionOpen($, decision.item, decision.step, wanted), thrown => showCallFailure($, thrown))
+}
+
+/** The line the band's corner toolbar acts on from now, chosen by a press on it; the band's alone, with no call to the
+ * cdd server, so it stays on that line however the pointer moves until another line is chosen. */
+export async function chooseToolbarLine($: EngineInterface, line: string): Promise<void> {
+  await update($, toolbarLine, () => line)
 }
 
 /** A press on a decision's title in the Outstanding decisions box: it opens or folds there alone, leaving the same

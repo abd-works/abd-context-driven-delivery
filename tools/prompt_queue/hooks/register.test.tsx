@@ -2,6 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { INSTRUCTIONS_FILE } from './queue/queue-instructions'
 import { QUEUE_INSTRUCTIONS_COPY } from './queue/queue-instructions.test.fixture'
 import { LOOK, robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
+import { storyPathRuns } from './queue/queue-view'
 
 const BAND = {
   plugin: 'prompt-queue',
@@ -461,7 +462,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
   })
 
   test(`the open queue stacks a card for each queued task, on ${surface}`, async ($, on) => {
-    seedQueue(on, true)
+    chooseLineOf(seedQueue(on, true), 'remove-b')
 
     const ui = await $.ui.mount({ ...BAND, surface })
 
@@ -1159,12 +1160,36 @@ test('+ keeps the draft in the prompt box when the model cannot place it', async
 })
 
 /** The open queue with prompts, pressing the given keys in turn, each on a fresh mount as the next render draws it. */
+/** The line whose corner toolbar holds the button of the given key: its card's, or its step's by number, the step
+ * pointer's arrows standing on the step not done first, or on the card once every step is done; '' for a key no
+ * toolbar holds. */
+function toolbarLineOf(key: string, prompts: Prompt[]): string {
+  const step = /^(?:send-now-step|up-step|down-step|remove-step)-(\w+)-(\d+)$/.exec(key)
+  if (step) return `step:${step[1]}:${step[2]}`
+  const stepPointer = /^step-pointer-(?:up|down)-(\w+)$/.exec(key)
+  if (stepPointer) {
+    const steps = prompts.find(prompt => prompt.id === stepPointer[1])?.steps ?? []
+    const pointer = steps.findIndex(one => one.state !== 'done')
+    return pointer === -1 ? `card:${stepPointer[1]}` : `step:${stepPointer[1]}:${pointer + 1}`
+  }
+  const card = /^(?:select|send-now|up|down|remove|split|pointer-up|pointer-down)-([\w-]+)$/.exec(key)
+  return card ? `card:${card[1]}` : ''
+}
+
+/** Chooses, as a press on its title or step mark does, the line whose corner toolbar holds the given key, so the band
+ * draws that toolbar; a key no toolbar holds leaves the choice as it was. */
+function chooseLineOf(seeded: { stored: Record<string, { value: unknown; version: number }>; prompts: Prompt[] }, key: string): void {
+  const line = toolbarLineOf(key, seeded.prompts)
+  if (line !== '') seeded.stored.toolbarLine = { value: line, version: (seeded.stored.toolbarLine?.version ?? 0) + 1 }
+}
+
 async function pressedQueue($: TestEngine, on: TestOn, prompts: Prompt[], keys: string[], isSubAgentMode = false) {
   const seeded = seedQueue(on, true, '', prompts)
   seeded.stored.openCards = { value: Object.fromEntries(prompts.map(prompt => prompt.id).map(id => [id, true])), version: 1 }
   seeded.stored.isDecisionsShown = { value: true, version: 1 }
   if (isSubAgentMode) seeded.setSubAgentMode(true)
   for (const key of keys) {
+    chooseLineOf(seeded, key)
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
     await ui.press({ key })
     await ui.unmount()
@@ -1172,13 +1197,18 @@ async function pressedQueue($: TestEngine, on: TestOn, prompts: Prompt[], keys: 
   return seeded
 }
 
-test("the queue's pointer stands on the left of the next card to do, and on no other", async ($, on) => {
-  seedQueue(on, true, '', ONE_DONE)
+test("the queue's pointer stands on the next card to do, and on no other", async ($, on) => {
+  const seeded = seedQueue(on, true, '', ONE_DONE)
+  const arrows: boolean[] = []
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  for (const card of ['b', 'a']) {
+    chooseLineOf(seeded, `pointer-up-${card}`)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    arrows.push(Boolean(await ui.find({ type: 'Button', key: `pointer-up-${card}` })))
+    await ui.unmount()
+  }
 
-  expect([Boolean(await ui.find({ type: 'Button', key: 'pointer-up-b' })), Boolean(await ui.find({ type: 'Button', key: 'pointer-up-a' }))]).toEqual([true, false])
-  await ui.unmount()
+  expect(arrows).toEqual([true, false])
 })
 
 test("▲ on the pointer opens the done card above it again, so it runs again", async ($, on) => {
@@ -1225,13 +1255,14 @@ test('with every card done, the last card is the current one, and its ▲ opens 
 
 // The card worked next is marked by its title in the band's orange, and carries the pointer's ▲; every title is bold.
 test('with every card done, the last card carries the pointer, its title orange and bold as every title is', async ($, on) => {
-  seedQueue(on, true, '', QUEUED.map(prompt => ({ ...prompt, is_done: true })))
+  chooseLineOf(seedQueue(on, true, '', QUEUED.map(prompt => ({ ...prompt, is_done: true }))), 'pointer-up-b')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const row = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-b' }))
+  const corner = JSON.stringify(await ui.find({ type: 'Box', key: 'corner-toolbar' }))
   await ui.unmount()
 
-  expect([row.includes('"pointer-up-b"'), row.includes('#E5531A'), row.includes('"bold":true')]).toEqual([true, true, true])
+  expect([corner.includes('"pointer-up-b"'), row.includes('#E5531A'), row.includes('"bold":true')]).toEqual([true, true, true])
 })
 
 const STEPPED = [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'done' }, { text: 'Write them', state: 'in_progress' }] }] as Prompt[]
@@ -1790,7 +1821,8 @@ test("in sub-agent mode each robot's queue has its own pointer", async ($, on) =
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
-  expect([Boolean(await ui.find({ type: 'Button', key: 'pointer-down-a' })), Boolean(await ui.find({ type: 'Button', key: 'pointer-down-b' }))]).toEqual([true, true])
+  // The card each robot works next has its title in the band's orange.
+  expect([JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-a' })).includes('#E5531A'), JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-b' })).includes('#E5531A')]).toEqual([true, true])
   await ui.unmount()
 })
 
@@ -2073,8 +2105,8 @@ test("a card with steps shows how many are done, and opens them under it", async
   expect(progress).toBeDefined()
   expect((await ui.find({ type: 'Box', key: 'card-controls-a' }))?.text).toContain('1/2')
   expect((await ui.find({ type: 'Box', key: 'card-controls-b' }))?.text).toContain('+')
-  expect((await ui.find({ type: 'Box', key: 'step-row-a-1' }))?.text.replace(/\s+/g, '').includes('✓Readtheepic')).toBe(true)
-  expect((await ui.find({ type: 'Box', key: 'step-row-a-2' }))?.text.replace(/\s+/g, '').includes('●Writethestories')).toBe(true)
+  expect((await ui.find({ type: 'Box', key: 'step-row-a-1' }))?.text.replace(/\s+/g, '').replace('Chooseforthetoolbar', '').includes('✓Readtheepic')).toBe(true)
+  expect((await ui.find({ type: 'Box', key: 'step-row-a-2' }))?.text.replace(/\s+/g, '').replace('Chooseforthetoolbar', '').includes('●Writethestories')).toBe(true)
   await ui.unmount()
 })
 
@@ -2161,6 +2193,7 @@ test('send now on a card moves its prompt to the top and sends it to the chat at
     return { text: e.text }
   })
 
+  chooseLineOf(seeded, 'send-now-b')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'send-now-b' })
   await unawaitedWorkSettled()
@@ -2180,6 +2213,7 @@ test("send now on a step sends that step of its prompt to the chat at once", asy
     return { text: e.text }
   })
 
+  chooseLineOf(seeded, 'send-now-step-a-2')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'send-now-step-a-2' })
   await unawaitedWorkSettled()
@@ -2224,35 +2258,51 @@ test("the cancel button beside a step's text box leaves the step's text unchange
   expect(seeded.prompts[0]!.steps!.map(step => step.text)).toEqual(['Read the epic', 'Write them'])
 })
 
-// The person: the pointer's ▼ covered the start of the title and the card's buttons floated over its right part; then
-// one toolbar at the left pushed the title right, and one in the line pushed the words around. It floats, a column at
-// the band's right edge.
-test("a card's one toolbar, the pointer's arrows and its own buttons, floats in one column at the band's right edge, hidden until the pointer is over its line, moving none of its words", async ($, on) => {
-  seedQueue(on, true)
+// The person: the pointer's ▼ covered the start of the title, one toolbar at the left pushed the title right, and one in
+// the line pushed the words around. The band has one toolbar, fixed in its top-right corner, for the line pressed last.
+test("the band's one toolbar stands in its top-right corner, laid out apart from the lines, holding the chosen card's buttons after a few words of its title", async ($, on) => {
+  chooseLineOf(seedQueue(on, true), 'send-now-a')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const row = await ui.find({ type: 'Box', key: 'card-row-a' })
+  const band = await ui.find({ type: 'Box', key: 'prompt-queue' })
+  const corner = await ui.find({ type: 'Box', key: 'corner-toolbar' })
+  const row = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-a' }))
   await ui.unmount()
-  type Node = { type: string; key?: string; props: Record<string, unknown>; children?: unknown[] }
-  const parts = (row!.children as Node[]).filter(child => typeof child === 'object' && child !== null)
-  const bar = parts.at(-1)!
-  const tools = JSON.stringify(bar)
+  type Node = { props: Record<string, unknown>; children?: unknown[] }
+  const placed = (band!.children as Node[]).filter(child => typeof child === 'object' && child !== null).at(-1)!
+  const tools = JSON.stringify(corner)
 
-  const column = (bar.children as Node[])[0]!
-
-  // The toolbar floats at the band's right edge, its buttons in one column, laid out apart from the line: shown, it
-  // moves none of the line's words.
-  expect([tools.includes('"send-now-a"'), tools.includes('"pointer-down-a"'), bar.props.position, bar.props.right, column.props.flexDirection, column.props.display, row!.props.position])
-    .toEqual([true, true, 'absolute', 0, 'column', 'none', 'relative'])
+  expect([placed.props.position, placed.props.top, corner?.props.flexDirection, corner?.props.backgroundColor, tools.includes('"send-now-a"'), tools.includes('"pointer-down-a"'), tools.includes('Write the scenarios'), row.includes('"send-now-a"')])
+    .toEqual(['absolute', 0, 'row', '#1C1C1E', true, true, true, false])
 })
 
-test("a card's buttons sit on a solid dark bar, so they read over the prompt's text", async ($, on) => {
-  seedQueue(on, true)
+test("a press on a card's title chooses it for the corner toolbar, which stays on it until another line is chosen", async ($, on) => {
+  const seeded = seedQueue(on, true, '', [{ ...QUEUED[0]!, steps: [{ text: 'Read the epic', state: 'in_progress' }] }, QUEUED[1]!])
+  seeded.stored.openCards = { value: { a: true }, version: 1 }
+  const held: string[] = []
+
+  for (const key of ['card-title-b', '', 'step-mark-a-1']) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    if (key !== '') await ui.press({ key })
+    await ui.unmount()
+    held.push(String(seeded.stored.toolbarLine?.value))
+  }
+
+  expect(held).toEqual(['card:b', 'card:b', 'step:a:1'])
+})
+
+test("the chosen line stays tinted, and no toolbar shows before a line is chosen", async ($, on) => {
+  const seeded = seedQueue(on, true)
+  const before = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const none = await before.find({ type: 'Box', key: 'corner-toolbar' })
+  await before.unmount()
+  chooseLineOf(seeded, 'remove-a')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-
-  expect((await ui.find({ type: 'Box', key: 'card-a' }))?.children.some(child => JSON.stringify(child).includes('"backgroundColor":"#1C1C1E"'))).toBe(true)
+  const [chosen, other] = [await ui.find({ type: 'Box', key: 'card-row-a' }), await ui.find({ type: 'Box', key: 'card-row-b' })]
   await ui.unmount()
+
+  expect([none, chosen?.props.backgroundColor !== undefined, other?.props.backgroundColor]).toEqual([undefined, true, undefined])
 })
 
 test('the open queue and each card fill the width of the chat box', async ($, on) => {
@@ -2483,10 +2533,11 @@ const WITH_STEPS = [
 ] as Prompt[]
 
 /** The queue drawn again after a press, with prompt a's steps open, as its next render draws it. */
-async function stepsOpenAfter($: Parameters<Parameters<typeof test>[1]>[0], press: string) {
+async function stepsOpenAfter($: Parameters<Parameters<typeof test>[1]>[0], seeded: Parameters<typeof chooseLineOf>[0], press: string) {
   const opening = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await opening.press({ key: 'card-title-a' })
   await opening.unmount()
+  chooseLineOf(seeded, press)
   const pressing = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await pressing.press({ key: press })
   await pressing.unmount()
@@ -2555,7 +2606,7 @@ test("a message sent after + on a card goes to the chat, and adds no task", asyn
 
 test('the open queue counts the older done cards the cdd server left out of its answer, and draws the latest', async ($, on) => {
   const done = Array.from({ length: 12 }, (_, place) => ({ id: `done-${place}`, text: `Done card ${place}`, is_done: true, steps: [{ text: 'A step', state: 'done' as const }] }))
-  seedQueue(on, true, '', [...done, { id: 'a', text: 'Write the scenarios' }])
+  chooseLineOf(seedQueue(on, true, '', [...done, { id: 'a', text: 'Write the scenarios' }]), 'remove-done-2')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const list = await ui.find({ type: 'Box', key: 'queue-list' })
@@ -2606,7 +2657,7 @@ test('steps set all done on a card leave the prompt being worked as it was, so n
 test('✕ on a step takes it off its prompt', async ($, on) => {
   const seeded = seedQueue(on, true, '', WITH_STEPS.map(prompt => ({ ...prompt })))
 
-  await stepsOpenAfter($, 'remove-step-a-2')
+  await stepsOpenAfter($, seeded, 'remove-step-a-2')
 
   expect(seeded.prompts[0]!.steps!.map(step => step.text)).toEqual(['Read the epic', 'Validate them'])
 })
@@ -2614,7 +2665,7 @@ test('✕ on a step takes it off its prompt', async ($, on) => {
 test("↑ on a step moves it one place up among its prompt's steps", async ($, on) => {
   const seeded = seedQueue(on, true, '', WITH_STEPS.map(prompt => ({ ...prompt })))
 
-  await stepsOpenAfter($, 'up-step-a-3')
+  await stepsOpenAfter($, seeded, 'up-step-a-3')
 
   expect(seeded.prompts[0]!.steps!.map(step => step.text)).toEqual(['Read the epic', 'Validate them', 'Write the stories'])
 })
@@ -2622,7 +2673,7 @@ test("↑ on a step moves it one place up among its prompt's steps", async ($, o
 test("↓ on a step moves it one place down among its prompt's steps", async ($, on) => {
   const seeded = seedQueue(on, true, '', WITH_STEPS.map(prompt => ({ ...prompt })))
 
-  await stepsOpenAfter($, 'down-step-a-1')
+  await stepsOpenAfter($, seeded, 'down-step-a-1')
 
   expect(seeded.prompts[0]!.steps!.map(step => step.text)).toEqual(['Write the stories', 'Read the epic', 'Validate them'])
 })
@@ -2879,6 +2930,7 @@ function robotsHeld(seeded: ReturnType<typeof groupedQueue>) {
 test("removing a robot's last card forgets that robot, its sub-agent, its card and its open queue", async ($, on) => {
   const seeded = runningRobots(on)
 
+  chooseLineOf(seeded, 'remove-a')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'remove-a' })
   await ui.unmount()
@@ -2930,6 +2982,7 @@ test('removing a card keeps a robot another card still names', async ($, on) => 
   const seeded = runningRobots(on)
   seeded.prompts[1]!.robot = 'Sparky'
 
+  chooseLineOf(seeded, 'remove-a')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'remove-a' })
   await ui.unmount()
@@ -3116,6 +3169,7 @@ async function changeRobotCard($: TestEngine, on: TestOn, press: string, draft =
   })
   on('prompt.read', () => ({ value: { text: draft, cursor: draft.length } }))
   on('prompt.fill', () => ({ isFilled: true }))
+  chooseLineOf(seeded, press)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: press })
   await ui.unmount()
@@ -3556,15 +3610,22 @@ test("the agent's own queue.show call, answered in brief, has the band read the 
   expect((seeded.stored.queue?.value as { prompts: Prompt[] }).prompts[0]!.is_done).toBe(true)
 })
 
-test("the pointer's ▼ stands in the toolbar of the pointer's card, whichever card the agent last touched, so it moves with the pointer", async ($, on) => {
-  seedQueue(on, true, '', QUEUED, false, null, 'b')
+test("the pointer's ▼ stands in the corner toolbar of the pointer's card, whichever card the agent last touched, so it moves with the pointer", async ($, on) => {
+  const seeded = seedQueue(on, true, '', QUEUED, false, null, 'b')
+  const arrows: boolean[] = []
+  for (const card of ['a', 'b']) {
+    chooseLineOf(seeded, `pointer-down-${card}`)
+    const each = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    arrows.push(Boolean(await each.find({ type: 'Button', key: `pointer-down-${card}` })))
+    await each.unmount()
+  }
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const pointed = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-a' }))
   const below = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-b' }))
   await ui.unmount()
 
-  expect([pointed.includes('"pointer-down-a"'), pointed.includes('#E5531A'), below.includes('"pointer-down-b"'), below.includes('#E5531A')]).toEqual([true, true, false, false])
+  expect([arrows[0], pointed.includes('#E5531A'), arrows[1], below.includes('#E5531A')]).toEqual([true, true, false, false])
 })
 
 test('a set_steps call the server refused leaves the prompt being worked as it was', async ($, on) => {
@@ -3657,14 +3718,14 @@ test('sending the queue to sub-agents keeps their cards, so each can mark its ow
   expect(seeded.prompts.map(prompt => prompt.text)).toEqual(['Write the scenarios', 'Run the unit tier'])
 })
 
-test("a robot's card has the same buttons as a card in the single queue, shown on hover", async ($, on) => {
-  groupedQueue(on)
+test("a robot's card has the same buttons as a card in the single queue, in the corner toolbar once chosen", async ($, on) => {
+  chooseLineOf(groupedQueue(on), 'send-now-a')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const column = JSON.stringify(await ui.find({ type: 'Box', key: 'agent-column-1' }))
+  const band = JSON.stringify(await ui.find({ type: 'Box', key: 'corner-toolbar' })) + JSON.stringify(await ui.find({ type: 'Box', key: 'agent-column-1' }))
   await ui.unmount()
 
-  expect(['"send-now-a"', '"card-title-a"', '"up-a"', '"down-a"', '"remove-a"'].every(key => column.includes(key))).toBe(true)
+  expect(['"send-now-a"', '"card-title-a"', '"up-a"', '"down-a"', '"remove-a"'].every(key => band.includes(key))).toBe(true)
 })
 
 // The person: robot, card and decision read as three levels, each indented under the one above.
@@ -4692,8 +4753,9 @@ test('a card shows no mark until it is selected', async ($, on) => {
 
 /** The queue as drawn after each of keys is pressed in turn, each press on the queue as its next render draws it: a press
  * changes the stored state, and only the next render shows what it changed. */
-async function queueAfterPresses($: TestEngine, keys: string[]) {
+async function queueAfterPresses($: TestEngine, seeded: Parameters<typeof chooseLineOf>[0], keys: string[]) {
   for (const key of keys) {
+    chooseLineOf(seeded, key)
     const pressing = await $.ui.mount({ ...BAND, surface: 'desktop' })
     await pressing.press({ key })
     await pressing.unmount()
@@ -4702,27 +4764,27 @@ async function queueAfterPresses($: TestEngine, keys: string[]) {
 }
 
 test('selecting a card marks it and shows send to chat', async ($, on) => {
-  seedQueue(on, true)
+  const seeded = seedQueue(on, true)
 
-  const ui = await queueAfterPresses($, ['select-a'])
+  const ui = await queueAfterPresses($, seeded, ['select-a'])
 
   expect([(await ui.find({ type: 'Box', key: 'selected-a' })) !== undefined, (await ui.find({ type: 'Button', key: 'queue-send-to-chat' })) !== undefined]).toEqual([true, true])
   await ui.unmount()
 })
 
 test('selecting a selected card again leaves it unselected', async ($, on) => {
-  seedQueue(on, true)
+  const seeded = seedQueue(on, true)
 
-  const ui = await queueAfterPresses($, ['select-a', 'select-a'])
+  const ui = await queueAfterPresses($, seeded, ['select-a', 'select-a'])
 
   expect(await ui.find({ type: 'Box', key: 'selected-a' })).toBeUndefined()
   await ui.unmount()
 })
 
 test('send to chat lists the other chats to pick from, not this one', async ($, on) => {
-  seedQueue(on, true)
+  const seeded = seedQueue(on, true)
 
-  const ui = await queueAfterPresses($, ['select-a', 'queue-send-to-chat'])
+  const ui = await queueAfterPresses($, seeded, ['select-a', 'queue-send-to-chat'])
 
   expect([(await ui.find({ type: 'Button', key: 'send-to-chat-chat-2' })) !== undefined, await ui.find({ type: 'Button', key: `send-to-chat-${CHAT}` })]).toEqual([true, undefined])
   await ui.unmount()
@@ -4731,7 +4793,7 @@ test('send to chat lists the other chats to pick from, not this one', async ($, 
 test('picking a chat sends the selected cards, done or not, to it through the cdd server', async ($, on) => {
   const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', is_done: true }, { id: 'b', text: 'Run the unit tier' }, { id: 'c', text: 'Report the defect' }])
 
-  const ui = await queueAfterPresses($, ['select-c', 'select-a', 'queue-send-to-chat', 'send-to-chat-chat-2'])
+  const ui = await queueAfterPresses($, seeded, ['select-c', 'select-a', 'queue-send-to-chat', 'send-to-chat-chat-2'])
 
   expect(seeded.sends).toEqual([{ prompts: ['a', 'c'], to_chat: 'chat-2' }])
   await ui.unmount()
@@ -4740,7 +4802,7 @@ test('picking a chat sends the selected cards, done or not, to it through the cd
 test('the sent cards leave this queue, and the selection and the chat list close', async ($, on) => {
   const seeded = seedQueue(on, true)
 
-  const ui = await queueAfterPresses($, ['select-a', 'queue-send-to-chat', 'send-to-chat-chat-2'])
+  const ui = await queueAfterPresses($, seeded, ['select-a', 'queue-send-to-chat', 'send-to-chat-chat-2'])
 
   expect([seeded.prompts.map(prompt => prompt.id), await ui.find({ type: 'Button', key: 'queue-send-to-chat' }), await ui.find({ type: 'Button', key: 'send-to-chat-chat-2' })]).toEqual([['b'], undefined, undefined])
   await ui.unmount()
@@ -4750,7 +4812,7 @@ test('a send the cdd server refuses keeps the cards and the selection', async ($
   const seeded = seedQueue(on, true)
   seeded.refuse('queue.send_to_chat')
 
-  const ui = await queueAfterPresses($, ['select-a', 'queue-send-to-chat', 'send-to-chat-chat-2'])
+  const ui = await queueAfterPresses($, seeded, ['select-a', 'queue-send-to-chat', 'send-to-chat-chat-2'])
 
   expect([seeded.prompts.length, (await ui.find({ type: 'Box', key: 'selected-a' })) !== undefined]).toEqual([2, true])
   await ui.unmount()
@@ -4760,6 +4822,7 @@ test('a send the cdd server refuses keeps the cards and the selection', async ($
 test('↓ on a card moves it below the next card on the server', async ($, on) => {
   const seeded = seedQueue(on, true, '', [...QUEUED, { id: 'c', text: 'Commit and push' }])
 
+  chooseLineOf(seeded, 'down-a')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'down-a' })
   await ui.unmount()
@@ -4772,6 +4835,7 @@ test('↑ on a card moves it on screen before the cdd server answers', async ($,
   // The server's answer of the queue never comes back readable, so what the band shows is its own move alone.
   seeded.garble('queue.show_whole')
 
+  chooseLineOf(seeded, 'up-c')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'up-c' })
   await ui.unmount()
@@ -4783,6 +4847,7 @@ test('a move the cdd server refuses puts the cards back as the server holds them
   const seeded = seedQueue(on, true, '', [...QUEUED, { id: 'c', text: 'Commit and push' }])
   seeded.refuse('item.move')
 
+  chooseLineOf(seeded, 'up-c')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'up-c' })
   await ui.unmount()
@@ -4795,6 +4860,7 @@ test("↑ on a card in a robot's queue moves it above that robot's previous card
   const queued = [...QUEUED, { id: 'c', text: 'Commit and push' }]
   const seeded = groupedQueue(on, [{ prompts: ['Write the scenarios', 'Commit and push'], name: 'Sparky' }, { prompts: ['Run the unit tier'], name: 'Bolt' }], queued)
 
+  chooseLineOf(seeded, 'up-c')
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'up-c' })
   await ui.unmount()
@@ -5328,3 +5394,16 @@ test('Robot instructions that the cdd server cannot answer show what failed', as
 
   expect(area).toContain('robot-brief.show_whole failed')
 })
+
+// The person: in "Stories › Fill cart › Add book." only "Stories › Fill" took the path's colour, as a word in lower case
+// ended the path. A segment after a › is any run of words, up to the next › or the end of the path.
+const PATHS: [string, { text: string; isPath: boolean }[]][] = [
+  ['look at Stories › Fill cart › Add book.', [{ text: 'look at ', isPath: false }, { text: 'Stories › Fill cart › Add book', isPath: true }, { text: '.', isPath: false }]],
+  ['Sell Books › Fill Cart › add one book: click it', [{ text: 'Sell Books › Fill Cart › add one book', isPath: true }, { text: ': click it', isPath: false }]],
+  ['open "Sell Books › Fill Cart › Add the customer\u2019s book" in the explorer', [{ text: 'open "', isPath: false }, { text: 'Sell Books › Fill Cart › Add the customer\u2019s book', isPath: true }, { text: '" in the explorer', isPath: false }]],
+]
+for (const [words, runs] of PATHS) {
+  test(`a story path is cut out of words whole, every segment in any case: ${words}`, () => {
+    expect(storyPathRuns(words)).toEqual(runs)
+  })
+}
