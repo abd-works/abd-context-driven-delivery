@@ -55,6 +55,7 @@ if TYPE_CHECKING:
     from harness.graph.graph_manifest import GraphManifest
     from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.graph.rule_reach import RuleReach
+    from harness.graph.violation import Violation
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
 class GraphFailure(Exception):
@@ -628,6 +629,12 @@ class Node:
         if self._rules is None:
             self._rules = GraphRulesCollection.from_node(self)
         return self._rules
+
+    @property
+    def violations(self) -> list[Violation]:
+        """Every violation found on this node, rule by rule; none while its rules were never made, since no rule found
+        anything on it then, so a save of a large graph makes no rules only to find them empty (card 60058fc5eccd)."""
+        return self._rules.violations if self._rules is not None else []
 
     def forget_found(self, slugs: set[str]) -> None:
         """Forget every violation the rules of slugs found on this node, so their checks find each again. A node whose

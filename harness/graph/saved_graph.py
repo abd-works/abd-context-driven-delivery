@@ -252,7 +252,7 @@ class SavedPractice:
             practice.reading.in_graph.root.facts,
             [SavedNode.from_node(node) for node in nodes],
             [edge.saved for edge in edges],
-            [violation for node in nodes for violation in node.rules.violations],
+            [violation for node in nodes for violation in node.violations],
         )
 
     @classmethod
@@ -544,13 +544,28 @@ class SavedFiles:
         # Whether a node, or a node above it, is written in one of the files besides its own, by the node's id: one save
         # asks it of every node, edge and folder, and each node below asks it again of every node above.
         self._written_in_named: dict[int, bool] = {}
+        # Whether each node is read from or written in one of the files, by the node's id, and whether each file is one
+        # of them, by its name: a save asks both of every end of every edge, hundreds of thousands on a large graph
+        # (card 60058fc5eccd).
+        self._read_named: dict[int, bool] = {}
+        self._file_named: dict[str, bool] = {}
 
     def reads(self, node: Node) -> bool:
         """Whether node was read from one of the files, or it or a node above it is written in one of them besides its
         own file (``Node.places``), as a scenario its markdown writes, with its steps, is written again in a story test."""
         if self._named is None:
             return True
-        return self._names((node.source.file or "").replace("\\", "/")) or self._written_in_files(node)
+        known = self._read_named.get(id(node))
+        if known is None:
+            known = self._read_named[id(node)] = self._names_file(node.source.file or "") or self._written_in_files(node)
+        return known
+
+    def _names_file(self, file: str) -> bool:
+        """Whether file, as a node names it, is one of the files or under one of the folders, worked out once a file."""
+        known = self._file_named.get(file)
+        if known is None:
+            known = self._file_named[file] = self._names(file.replace("\\", "/"))
+        return known
 
     def _written_in_files(self, node: Node) -> bool:
         """Whether node or a node above it is written in one of the files besides its own file, worked out once for each
@@ -572,20 +587,23 @@ class SavedFiles:
         kept, so a graph opened from the save holds none until asked again."""
         if _on_demand(node):
             return False
-        return self.reads(node) or any(violation.runs_over_all for violation in node.rules.violations)
+        return self.reads(node) or any(violation.runs_over_all for violation in node.violations)
 
     def keeps(self, edge: Edge[Node]) -> bool:
         """Whether edge joins two nodes read from the files, or one of them to its practice's root, and neither is loaded
         only when asked for."""
-        ends = (edge.parent, edge.child)
-        if any(_on_demand(end) for end in ends):
+        parent, child = edge.parent, edge.child
+        if _on_demand(parent) or _on_demand(child):
             return False
-        return all(self.reads(end) or end.type == "Practice" for end in ends) and any(self.reads(end) for end in ends)
+        if self._named is None:
+            return True
+        return all(self.reads(end) or end.type == "Practice" for end in (parent, child)) and (self.reads(parent) or self.reads(child))
 
     def folders_beside(self, graph: Graph) -> list[str]:
         """The folders, two levels deep, of the files graph holds a node of besides these files."""
         held = (node for practice in graph.practices.opened.values() for node in practice.reading.in_graph.nodes())
-        beside = {PurePosixPath(node.source.file.replace("\\", "/")).parent for node in held if node.source.file not in ("", ".") and not self.reads(node)}
+        files = {node.source.file for node in held if node.source.file not in ("", ".") and not self.reads(node)}
+        beside = {PurePosixPath(file.replace("\\", "/")).parent for file in files}
         return sorted({"/".join(folder.parts[:2]) or "." for folder in beside})
 
 
@@ -720,14 +738,18 @@ class PracticeChanges:
         node changed, the changes drop every edge it kept and hold all of them again in the order after holds them, and
         a story renamed between two others stays between them."""
         nodes = RecordChanges({node.node_id: node for node in before.nodes}, {node.node_id: node for node in after.nodes})
-        edges = RecordChanges({edge.key: edge for edge in before.edges}, {edge.key: edge for edge in after.edges})
-        changed = {edge.key for edge in edges.changed}
-        reordered = EdgeOrder(before.edges).reordered_in(after.edges) - changed
+        # Each edge's key worked out once: a large graph holds hundreds of thousands of edges, and making each key again
+        # at every step took seconds of a one-file check (card 60058fc5eccd).
+        keyed_before = [(edge.key, edge) for edge in before.edges]
+        keyed_after = [(edge.key, edge) for edge in after.edges]
+        edges = RecordChanges(dict(keyed_before), dict(keyed_after))
+        changed = {key for key, edge in keyed_after if edges.is_changed(key)}
+        reordered = EdgeOrder([key for key, _ in keyed_before]).reordered_in([key for key, _ in keyed_after]) - changed
         return cls.from_fields(
             nodes.gone,
             nodes.changed,
-            [*edges.gone, *edges.replaced, *[edge.key for edge in after.edges if edge.key in reordered]],
-            [edge for edge in after.edges if edge.key in reordered or edge.key in changed],
+            [*edges.gone, *edges.replaced, *[key for key, _ in keyed_after if key in reordered]],
+            [edge for key, edge in keyed_after if key in reordered or key in changed],
             after.violations_changed_since(before, nodes),
             after.root_facts if after.root_facts != before.root_facts else None,
         )
@@ -779,32 +801,37 @@ class RecordChanges:
     def replaced(self) -> list[Any]:
         return [key for key, item in self.after.items() if key in self._before and self._before[key] != item.record]
 
+    def is_changed(self, key: Any) -> bool:
+        """Whether the record at key is new or different."""
+        return self._before.get(key) != self.after[key].record
+
 
 class EdgeOrder:
     """The order a build holds a practice's edges in under each parent, kind by kind: what a reader such as the story
     map reads an epic's stories in. A refresh that only moves a node, such as a story dragged before another, changes
     no edge, only their order, so a graph taking the changes must be told the edges whose order changed."""
 
-    def __init__(self, edges: list[Edge[str]]) -> None:
-        self._order = self._grouped(edges)
+    def __init__(self, keys: list[tuple[str, str, str]]) -> None:
+        """The order of the edges of keys, each edge's key, in the order the build holds them."""
+        self._order = self._grouped(keys)
 
-    def reordered_in(self, edges: list[Edge[str]]) -> set[tuple[str, str, str]]:
-        """The keys of every edge of edges under a parent whose edges of one kind sit in another order than a graph
+    def reordered_in(self, keys: list[tuple[str, str, str]]) -> set[tuple[str, str, str]]:
+        """The keys of every edge of keys under a parent whose edges of one kind sit in another order than a graph
         holding this order would hold them once it took the changes: the edges it keeps, in this order, then the new
         ones after them, as it records them."""
         reordered: set[tuple[str, str, str]] = set()
-        for group, keys in self._grouped(edges).items():
+        for group, grouped in self._grouped(keys).items():
             held = self._order.get(group, [])
-            wanted, kept = set(keys), set(held)
-            if keys != [key for key in held if key in wanted] + [key for key in keys if key not in kept]:
-                reordered.update(keys)
+            wanted, kept = set(grouped), set(held)
+            if grouped != [key for key in held if key in wanted] + [key for key in grouped if key not in kept]:
+                reordered.update(grouped)
         return reordered
 
     @staticmethod
-    def _grouped(edges: list[Edge[str]]) -> dict[tuple[str, str], list[tuple[str, str, str]]]:
+    def _grouped(keys: list[tuple[str, str, str]]) -> dict[tuple[str, str], list[tuple[str, str, str]]]:
         grouped: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
-        for edge in edges:
-            grouped.setdefault((edge.key[0], edge.key[1]), []).append(edge.key)
+        for key in keys:
+            grouped.setdefault((key[0], key[1]), []).append(key)
         return grouped
 
 
