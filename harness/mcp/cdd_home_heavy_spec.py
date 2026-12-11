@@ -1,7 +1,10 @@
-"""The mods a cdd home publishes for every chat, published by several real processes at the same moment, as installs
-from the main checkout and a ticket's worktree do."""
+"""The mods a cdd home publishes for every chat: published by several real processes at the same moment, as installs
+from the main checkout and a ticket's worktree do, and published again from a checkout that has changed since, which
+copies the mods' files for real twice in one example."""
 import json
+import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -14,7 +17,9 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
+from harness.git.folder_deletion import FolderDeletion
 from harness.mcp.cdd_home import CddHome
+from harness.mcp.cdd_home_checkout_examples import BOARD_MOD, QUEUE_MOD, checkout_with_board_mod
 
 # One install's publishing in a process of its own, repeated so the processes overlap however they start.
 _PUBLISH_IN_ITS_OWN_PROCESS = (
@@ -25,6 +30,22 @@ _PUBLISH_IN_ITS_OWN_PROCESS = (
 )
 _PUBLISHERS = 4
 _PUBLISH_SECONDS = 120
+
+
+def _board_version(home: CddHome) -> str:
+    return json.loads((home.marketplace.folder / "cdd-board" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+
+
+def _read_only_folders(*mods: Path) -> None:
+    """Give every folder of each mod Windows' read-only flag, as the main checkout's folders carry it."""
+    for mod in mods:
+        for folder in [mod, *(path for path in mod.rglob("*") if path.is_dir())]:
+            os.chmod(folder, stat.S_IREAD)
+
+
+def _writable_folders(mod: Path) -> None:
+    for folder in [mod, *(path for path in mod.rglob("*") if path.is_dir())]:
+        os.chmod(folder, stat.S_IWRITE | stat.S_IREAD)
 
 
 def _start_publishing(home: CddHome) -> subprocess.Popen:
@@ -42,7 +63,7 @@ with description("a cdd home's Claude Code plugins") as self:
         (self.home.folder / "runtime.json").write_text(json.dumps(runtime), encoding="utf-8")
 
     with after.each:
-        shutil.rmtree(self.root, ignore_errors=True)
+        FolderDeletion(self.root).delete()
 
     with context("with several installs publishing the mods at the same moment"):
         with before.each:
@@ -56,3 +77,51 @@ with description("a cdd home's Claude Code plugins") as self:
         with it("should leave the board mod whole in the marketplace"):
             manifest = self.home.marketplace.folder / "cdd-board" / ".claude-plugin" / "plugin.json"
             expect(json.loads(manifest.read_text(encoding="utf-8"))["name"]).to(equal("cdd-board"))
+
+    # Publishing a mod again copies its files for real, two publishes in one example, which is more than a unit example's
+    # budget on Windows; the unit spec of the same subject publishes once.
+    with context("that serves a checkout"):
+        with before.each:
+            self.checkout = checkout_with_board_mod(self.root)
+            self.home.marketplace.publish_cdd_plugin({"type": "http"})
+            self.home.serve_from(self.checkout)
+            self.board = self.home.marketplace.folder / "cdd-board"
+
+        # Claude Code keeps a plugin it has seen at the same version, so a changed mod needs a new one.
+        with context("whose board mod has since changed"):
+            with before.each:
+                self.first_version = _board_version(self.home)
+                (self.checkout / BOARD_MOD / "hooks" / "register.ts").write_text("export default { folder: true }\n", encoding="utf-8")
+                self.home.serve_from(self.checkout)
+
+            with it("should publish the changed mod"):
+                expect((self.board / "hooks" / "register.ts").read_text(encoding="utf-8")).to(equal("export default { folder: true }\n"))
+
+            with it("should give it a new version"):
+                expect(_board_version(self.home)).not_to(equal(self.first_version))
+
+    # The main checkout's folders carry Windows' read-only flag, which the copy publishing a mod keeps, and a plain
+    # removal cannot delete such a folder (card 52198710329b).
+    with context("that serves a checkout whose mod folders carry the read-only flag, as the main checkout's do"):
+        with before.each:
+            self.checkout = checkout_with_board_mod(self.root)
+            _read_only_folders(self.checkout / BOARD_MOD, self.checkout / QUEUE_MOD)
+            self.home.serve_from(self.checkout)
+
+        with context("and whose board mod has since lost a folder"):
+            with before.each:
+                _writable_folders(self.checkout / BOARD_MOD)
+                shutil.rmtree(self.checkout / BOARD_MOD / "types")
+                self.home.serve_from(self.checkout)
+
+            with it("should publish the board mod again without that folder"):
+                expect((self.home.marketplace.folder / "cdd-board" / "types").exists()).to(equal(False))
+
+        with context("and whose prompt queue mod has since lost its manifest"):
+            with before.each:
+                _writable_folders(self.checkout / QUEUE_MOD)
+                (self.checkout / QUEUE_MOD / ".claude-plugin" / "plugin.json").unlink()
+                self.home.serve_from(self.checkout)
+
+            with it("should take away the whole folder an earlier commit published"):
+                expect((self.home.marketplace.folder / "prompt-queue").exists()).to(equal(False))
