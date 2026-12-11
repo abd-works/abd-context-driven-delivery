@@ -174,3 +174,7 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **Analyst's decision:** the brand copy keeps its own variable names, because 44 templates use them, but its colours now match css/brand.css. --info #3B82F6 was removed.
     - **Lead's decision:** "every pane off" gets a region for the empty frame it draws, rather than a rule exception. Sent to Mockup with the colour and duplicate-name findings.
     - **Reading df1f8e4d6e28 done** (39408af9c): a lost-edge example now fails when the unlinked_files & held part of RelinkedFiles is removed. 75 pass.
+64. **Network outage** (ENOTFOUND) stopped Reading, Graph and Mockup mid-card. The lead resumed each from its uncommitted changes.
+    **Reading 29abf656bc6d done** (ba3d34472). graph_reading 77 pass; 114 in the related rule specs.
+    - **A real bug found:** a file that once failed to parse stayed listed as unparseable on its folder for good, even after it was fixed and refreshed. CodeFolders.forget_unreadable now drops the entries for files this read decides again, or that are gone.
+    - **Still to run:** graph_incremental_heavy, after Graph's card.
