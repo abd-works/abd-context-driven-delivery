@@ -107,6 +107,13 @@ def paired_ux_map_json(states: dict, shown_scenario: str = "") -> str:
     return JsonUxMap.create().copy_of(ux_map).save()
 
 
+def answered_by_a_given_json() -> str:
+    """The UX map whose one interaction pairs the first scenario's When with its Given (step 1), which answers no When,
+    so its pair is no When→Then pair."""
+    whole = paired_ux_map_json({"Add the first line": {"lines": 1}})
+    return whole.replace("add-the-first-line/step-3", "add-the-first-line/step-1")
+
+
 class CanvasExample:
     """The story map, the UX map, and the canvas, with files set over the defaults (a file set to None is left out),
     read by a live load of the UX practice beside Stories."""

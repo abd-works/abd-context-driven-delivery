@@ -68,6 +68,9 @@ EXAMPLE_PAIRS = {
     "every-scenario-has-a-state": canvas.CanvasPair(
         BY_SLUG["every-scenario-has-a-state"], {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}})},
         {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}, "Add one more line": {"lines": 2}})}).check,
+    "interaction-carries-a-whole-pair": canvas.CanvasPair(
+        BY_SLUG["interaction-carries-a-whole-pair"], {canvas.UX_MAP: canvas.answered_by_a_given_json()},
+        {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}})}).check,
     "every-scenario-of-a-shown-story-reaches-a-screen": canvas.CanvasPair(
         BY_SLUG["every-scenario-of-a-shown-story-reaches-a-screen"],
         {canvas.UX_MAP: canvas.paired_ux_map_json({}, shown_scenario="Add the first line")}, {canvas.UX_MAP: canvas.paired_ux_map_json({})}).check,
