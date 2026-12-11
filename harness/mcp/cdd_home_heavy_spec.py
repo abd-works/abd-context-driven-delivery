@@ -36,16 +36,21 @@ def _board_version(home: CddHome) -> str:
     return json.loads((home.marketplace.folder / "cdd-board" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
 
 
-def _read_only_folders(*mods: Path) -> None:
-    """Give every folder of each mod Windows' read-only flag, as the main checkout's folders carry it."""
+def _read_only(*mods: Path) -> None:
+    """Give every folder and file of each mod Windows' read-only flag: the main checkout's folders carry it, and a file
+    that carries it cannot be deleted until the flag is cleared."""
     for mod in mods:
-        for folder in [mod, *(path for path in mod.rglob("*") if path.is_dir())]:
-            os.chmod(folder, stat.S_IREAD)
+        for path in [mod, *mod.rglob("*")]:
+            os.chmod(path, stat.S_IREAD)
 
 
-def _writable_folders(mod: Path) -> None:
-    for folder in [mod, *(path for path in mod.rglob("*") if path.is_dir())]:
-        os.chmod(folder, stat.S_IWRITE | stat.S_IREAD)
+def _writable(mod: Path) -> None:
+    for path in [mod, *mod.rglob("*")]:
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+
+
+def _is_read_only(path: Path) -> bool:
+    return not os.stat(path).st_mode & stat.S_IWRITE
 
 
 def _start_publishing(home: CddHome) -> subprocess.Popen:
@@ -100,28 +105,42 @@ with description("a cdd home's Claude Code plugins") as self:
             with it("should give it a new version"):
                 expect(_board_version(self.home)).not_to(equal(self.first_version))
 
-    # The main checkout's folders carry Windows' read-only flag, which the copy publishing a mod keeps, and a plain
-    # removal cannot delete such a folder (card 52198710329b).
-    with context("that serves a checkout whose mod folders carry the read-only flag, as the main checkout's do"):
+    # The main checkout's folders carry Windows' read-only flag, and a checkout's files can carry it too; the copy
+    # publishing a mod keeps the flag, and a plain removal can delete neither such a folder nor such a file (cards
+    # 52198710329b, 66d16d4e3202).
+    with context("that serves a checkout whose mod folders and files carry the read-only flag"):
         with before.each:
             self.checkout = checkout_with_board_mod(self.root)
-            _read_only_folders(self.checkout / BOARD_MOD, self.checkout / QUEUE_MOD)
+            _read_only(self.checkout / BOARD_MOD, self.checkout / QUEUE_MOD)
             self.home.serve_from(self.checkout)
+
+        # A published file that kept the flag could not be written over: the manifest's version is written after the copy.
+        with it("should publish files the lane can write over"):
+            expect(_is_read_only(self.home.marketplace.folder / "cdd-board" / ".claude-plugin" / "plugin.json")).to(equal(False))
 
         with context("and whose board mod has since lost a folder"):
             with before.each:
-                _writable_folders(self.checkout / BOARD_MOD)
+                _writable(self.checkout / BOARD_MOD)
                 shutil.rmtree(self.checkout / BOARD_MOD / "types")
+                # A publish that copied the checkout's flags onto the files left them read-only in the lane.
+                _read_only(self.home.marketplace.folder / "cdd-board")
                 self.home.serve_from(self.checkout)
 
             with it("should publish the board mod again without that folder"):
                 expect((self.home.marketplace.folder / "cdd-board" / "types").exists()).to(equal(False))
 
+            with it("should leave none of the files the earlier copy published in that folder"):
+                expect((self.home.marketplace.folder / "cdd-board" / "types" / "index.d.ts").exists()).to(equal(False))
+
         with context("and whose prompt queue mod has since lost its manifest"):
             with before.each:
-                _writable_folders(self.checkout / QUEUE_MOD)
+                _writable(self.checkout / QUEUE_MOD)
                 (self.checkout / QUEUE_MOD / ".claude-plugin" / "plugin.json").unlink()
+                _read_only(self.home.marketplace.folder / "prompt-queue")
                 self.home.serve_from(self.checkout)
 
             with it("should take away the whole folder an earlier commit published"):
                 expect((self.home.marketplace.folder / "prompt-queue").exists()).to(equal(False))
+
+            with it("should leave none of the files the earlier commit published"):
+                expect((self.home.marketplace.folder / "prompt-queue" / "hooks" / "register.tsx").exists()).to(equal(False))

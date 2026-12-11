@@ -136,13 +136,15 @@ class PublishedPlugin:
         # A file the running app holds open can survive the delete on Windows, so the copy writes over what is left. The
         # folders copied from the checkout carry its read-only flag, which a plain removal cannot delete.
         FolderDeletion(self.folder).delete_unheld()
+        # Files are copied without the checkout's flags: a published file that kept a read-only flag could not be
+        # written over, neither by the manifest's version below nor by the next publish.
         for part in MOD_PARTS:
             if (mod.folder / part).is_dir():
-                shutil.copytree(mod.folder / part, self.folder / part, ignore=shutil.ignore_patterns("*.test.*"), dirs_exist_ok=True)
+                shutil.copytree(mod.folder / part, self.folder / part, ignore=shutil.ignore_patterns("*.test.*"), copy_function=shutil.copyfile, dirs_exist_ok=True)
         for target, source in mod.extras.items():
             if source.is_file():
                 (self.folder / target).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(source, self.folder / target)
+                shutil.copyfile(source, self.folder / target)
         manifest = self.manifest
         # The source is hashed, not the copy: with the board folder watched, Claude Code writes type files into the copy
         # while it is read, and a file it renames away mid-read failed the install.
