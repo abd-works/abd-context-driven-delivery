@@ -66,8 +66,6 @@ import {
   FULL_RUN_SVG,
   IconButtonView,
   PENCIL_SVG,
-  TipView,
-  TipLabelView,
   LOOK,
   PAUSE_SVG,
   PLAY_SVG,
@@ -179,29 +177,29 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, queueState: Q
 /** On while the queue is on: the icon says what a press does next. */
 function powerIcon(state: DrawnQueue): Icon {
   return state.isOn
-    ? { key: 'queue-power', svg: POWER_SVG, glyph: '⏻', tip: 'Stop', isOn: true }
-    : { key: 'queue-power', svg: POWER_SVG, glyph: '⏻', tip: 'Start' }
+    ? { key: 'queue-power', svg: POWER_SVG, glyph: '⏻', alt: 'Stop', isOn: true }
+    : { key: 'queue-power', svg: POWER_SVG, glyph: '⏻', alt: 'Start' }
 }
 
 function stackIcon(state: DrawnQueue): Icon {
-  const tip = state.isExpanded ? 'Collapse' : 'Open'
-  return { key: 'queue-stack', svg: stackSvgOf(state.queue.size), glyph: `≡${state.queue.size}`, tip, isOn: state.isExpanded }
+  const alt = state.isExpanded ? 'Collapse' : 'Open'
+  return { key: 'queue-stack', svg: stackSvgOf(state.queue.size), glyph: `≡${state.queue.size}`, alt, isOn: state.isExpanded }
 }
 
 /** Play while paused, pause while playing: the icon shows what a press does next. */
 function playIcon(state: DrawnQueue): Icon {
   return state.isPlaying
-    ? { key: 'queue-play', svg: PAUSE_SVG, glyph: '‖', tip: 'Pause', isOn: true }
-    : { key: 'queue-play', svg: PLAY_SVG, glyph: '▶', tip: 'Play' }
+    ? { key: 'queue-play', svg: PAUSE_SVG, glyph: '‖', alt: 'Pause', isOn: true }
+    : { key: 'queue-play', svg: PLAY_SVG, glyph: '▶', alt: 'Play' }
 }
 
 function subAgentsIcon(state: DrawnQueue): Icon {
-  return { key: 'queue-sub-agents', svg: SUB_AGENTS_SVG, glyph: '⑂', tip: 'Robots', isOn: state.isSubAgentMode }
+  return { key: 'queue-sub-agents', svg: SUB_AGENTS_SVG, glyph: '⑂', alt: 'Robots', isOn: state.isSubAgentMode }
 }
 
 function sendToChatIcon(state: DrawnQueue): Icon {
   const count = state.selected.length
-  return { key: 'queue-send-to-chat', svg: SEND_TO_CHAT_SVG, glyph: `⇢${count}`, tip: 'Send', isOn: state.chatChoices !== null }
+  return { key: 'queue-send-to-chat', svg: SEND_TO_CHAT_SVG, glyph: `⇢${count}`, alt: 'Send', isOn: state.chatChoices !== null }
 }
 
 /** The chats the selected cards may go to, one button each by the name the app shows for it; picking one sends them. */
@@ -219,19 +217,14 @@ function ChatChoicesView($: EngineInterface, e: AbovePromptEvent, state: DrawnQu
 
 function fullRunIcon(state: DrawnQueue): Icon {
   const isFormOpen = state.fullRunTiers !== null
-  const tip = isFormOpen ? 'Close the full-run form' : 'Choose suites for a full test run'
-  return { key: 'queue-full-run', svg: FULL_RUN_SVG, glyph: '☰', tip, isOn: isFormOpen }
+  const alt = isFormOpen ? 'Close the full-run form' : 'Choose suites for a full test run'
+  return { key: 'queue-full-run', svg: FULL_RUN_SVG, glyph: '☰', alt, isOn: isFormOpen }
 }
 
-/** What pressing a tier's toggle does, in words: Include the unit tests in the run while it is off, Leave the unit tests
- * out of the run while it is on. */
-function fullRunTierTipOf(tier: string, isOn: boolean): string {
-  return isOn ? `Leave the ${tier} tests out of the run` : `Include the ${tier} tests in the run`
-}
 
 /** The full-run form: a toggle for each tier, on until pressed off, and Ask, which asks the lead for the tiers on; with
- * every tier off there is nothing to ask, so Ask is not shown. Each tip says what its control does, such as Include the
- * unit tests in the run, as the person found Include, Exclude and Ask alone unclear. */
+ * every tier off there is nothing to ask, so Ask is not shown. No control carries a tip (the person, 2026-12-11: "kill
+ * tooltips"). */
 function FullRunFormView($: EngineInterface, e: AbovePromptEvent, tiers: string[]) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
@@ -239,16 +232,15 @@ function FullRunFormView($: EngineInterface, e: AbovePromptEvent, tiers: string[
   return (
     <Box key="full-run-form" flexDirection="row" flexWrap="wrap" gap={1} alignItems="center">
       <Text color={LOOK.muted}>Full run of:</Text>
-      {FULL_RUN_TIERS.map(tier => TipView(elements, `full-run-tier-${tier}`, fullRunTierTipOf(tier, tiers.includes(tier)),
-        <Button key={`full-run-tier-${tier}`} label={`${tiers.includes(tier) ? '☑' : '☐'} ${tier}`} onPress={() => toggleFullRunTier($, tier)} />))}
-      {tiers.length > 0 && TipView(elements, 'full-run-ask', 'Ask the lead to run the ticked suites',
-        <Button key="full-run-ask" label="Ask the lead" onPress={() => askFullRun($)} />)}
+      {FULL_RUN_TIERS.map(tier =>
+        <Button key={`full-run-tier-${tier}`} label={`${tiers.includes(tier) ? '☑' : '☐'} ${tier}`} onPress={() => toggleFullRunTier($, tier)} />)}
+      {tiers.length > 0 && <Button key="full-run-ask" label="Ask the lead" onPress={() => askFullRun($)} />}
     </Box>
   )
 }
 
-const ADD_ICON: Icon = { key: 'queue-add', svg: ADD_SVG, glyph: '+', tip: 'Add' }
-const FLUSH_ICON: Icon = { key: 'queue-flush', svg: FLUSH_SVG, glyph: '⇣', tip: 'Flush' }
+const ADD_ICON: Icon = { key: 'queue-add', svg: ADD_SVG, glyph: '+', alt: 'Add' }
+const FLUSH_ICON: Icon = { key: 'queue-flush', svg: FLUSH_SVG, glyph: '⇣', alt: 'Flush' }
 
 /**
  * The open queue, one line per task, each drawn as the chat's own rounded buttons are, the session name's among them,
@@ -384,21 +376,18 @@ function CardActionsView($: EngineInterface, e: AbovePromptEvent, prompt: Queued
   const { Box, Text } = elements
   return (
     <Box key={`card-actions-${prompt.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" gap={2} width="100%">
-      {QuietButtonView(elements, `select-${prompt.id}`, isSelected ? '☑ Selected' : '☐ Select', isSelected ? 'Unselect' : 'Select to send to another chat', () => toggleSelected($, prompt.id))}
-      {role === 'current' && QuietButtonView(elements, `pointer-down-${prompt.id}`, '▼ Done, next card', CARD_POINTER_TIPS.down, pointer.down)}
-      {role === 'before' && QuietButtonView(elements, `pointer-up-${prompt.id}`, '↺ Work again', CARD_POINTER_TIPS.up, pointer.up)}
-      {hasInterruptionsToDo(prompt) && QuietButtonView(elements, `split-${prompt.id}`, '⑂ Split', 'Split its interruptions into cards', () => splitGoal($, prompt))}
+      {QuietButtonView(elements, `select-${prompt.id}`, isSelected ? '☑ Selected' : '☐ Select', () => toggleSelected($, prompt.id))}
+      {role === 'current' && QuietButtonView(elements, `pointer-down-${prompt.id}`, '▼ Done, next card', pointer.down)}
+      {role === 'before' && QuietButtonView(elements, `pointer-up-${prompt.id}`, '↺ Work again', pointer.up)}
+      {hasInterruptionsToDo(prompt) && QuietButtonView(elements, `split-${prompt.id}`, '⑂ Split', () => splitGoal($, prompt))}
       {(prompt.attachments ?? []).length > 0 && <Text key={`attached-${prompt.id}`} dimColor>{`📎${prompt.attachments!.length}`}</Text>}
     </Box>
   )
 }
 
-/** What the pointer's moves say they do, on a card and on a step. */
-const CARD_POINTER_TIPS = { up: 'Open this card again', down: 'Mark done, go to the next card' }
-const STEP_POINTER_TIPS = { up: 'Work this step again', down: 'Mark done, go to the next step' }
 
 /** A card's step count in its lead, in a box of one width, so every title starts at one x: 3/4, dim, a press on it
- * opening or folding the card's steps, with a tip that says it in words; + to add a step while the card has none. */
+ * opening or folding the card's steps; + to add a step while the card has none. */
 function StepCountView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt) {
   const elements = $.ui.resolve(e)
   const { Box } = elements
@@ -406,8 +395,8 @@ function StepCountView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPr
   return (
     <Box key={`steps-box-${prompt.id}`} width={COUNT_COLUMNS} flexShrink={0}>
       {steps.length > 0
-        ? QuietButtonView(elements, `steps-${prompt.id}`, progressOf(steps), undefined, () => toggleCardOpen($, prompt))
-        : QuietButtonView(elements, `steps-${prompt.id}`, '+', 'Add a step', () => addStep($, prompt))}
+        ? QuietButtonView(elements, `steps-${prompt.id}`, progressOf(steps), () => toggleCardOpen($, prompt))
+        : QuietButtonView(elements, `steps-${prompt.id}`, '+', () => addStep($, prompt))}
     </Box>
   )
 }
@@ -451,27 +440,26 @@ function ControlsView($: EngineInterface, e: AbovePromptEvent, key: string, cont
 
 /** One glyph of a controls box, such as ✕ or ↵: dim, in a box of its own GLYPH_COLUMNS wide that the press lands on,
  * held in a plain Button as a pressed title is, so the desktop draws no native button around it, whose padding made ✕ and
- * ↵ fill an 8-cell controls box and pushed ↑ and ↓ out of sight. The pointer over it lights its box; its tip says what
- * it does. */
-function GlyphButtonView(elements: ReturnType<EngineInterface['ui']['resolve']>, key: string, glyph: string, tip: string, onPress: (press: { surface: RenderSurface }) => unknown) {
+ * ↵ fill an 8-cell controls box and pushed ↑ and ↓ out of sight. The pointer over it lights its box; words names what
+ * it does for a reader of the button, and no tip shows (the person, 2026-12-11: "kill tooltips"). */
+function GlyphButtonView(elements: ReturnType<EngineInterface['ui']['resolve']>, key: string, glyph: string, words: string, onPress: (press: { surface: RenderSurface }) => unknown) {
   const { Box, Button, Text } = elements
-  return TipView(elements, key, tip,
-    <Button key={key} plain label={tip} onPress={onPress}>
+  return (
+    <Button key={key} plain label={words} onPress={onPress}>
       <Box key={`${key}-glyph`} width={GLYPH_COLUMNS} flexShrink={0} justifyContent="center" hover={{ backgroundColor: GLYPH_HOVER_TINT }}>
         <Text dimColor>{glyph}</Text>
       </Box>
-    </Button>)
+    </Button>
+  )
 }
 
 /** The tint behind a controls glyph under the pointer: lighter than a line's own hover tint, which it stands on. */
 const GLYPH_HOVER_TINT = '#45454D'
 
-/** One control of a line: plain words, dim until the pointer is over its line, with its tip above it when it has one; a
- * count, such as a card's 1/2 or a robot's, has none, as the count says it. */
-function QuietButtonView(elements: ReturnType<EngineInterface['ui']['resolve']>, key: string, label: string, tip: string | undefined, onPress: (press: { surface: RenderSurface }) => unknown) {
+/** One control of a line: plain words, dim until the pointer is over its line, with no tip. */
+function QuietButtonView(elements: ReturnType<EngineInterface['ui']['resolve']>, key: string, label: string, onPress: (press: { surface: RenderSurface }) => unknown) {
   const { Button } = elements
-  const control = <Button key={key} plain dimColor hover={{ dimColor: false }} label={label} onPress={onPress} />
-  return tip ? TipView(elements, key, tip, control) : control
+  return <Button key={key} plain dimColor hover={{ dimColor: false }} label={label} onPress={onPress} />
 }
 
 /** A title as the band draws it: on one line, without a mark such as [decision required] or a number before it, and cut
@@ -552,7 +540,7 @@ function EditBoxView($: EngineInterface, e: AbovePromptEvent, edit: InPlaceEdit)
           rows={editRowsOf(edit.text)}
           onInput={text => typeEdit($, text)} onSubmit={text => saveEdit($, text)} />
       </Box>
-      {TipView(elements, 'queue-edit-cancel', 'Cancel', <Button key="queue-edit-cancel" label="✕" onPress={() => cancelEdit($)} />)}
+      <Button key="queue-edit-cancel" label="✕" onPress={() => cancelEdit($)} />
     </Box>
   )
 }
@@ -624,7 +612,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
           <Button key={`collapse-agent-${number}`} plain label={name} onPress={() => toggleAgentQueue($, place)}>{picture}</Button>
         </Box>
         <Box key={`agent-progress-box-${number}`} flexShrink={0}>
-          {QuietButtonView(elements, `agent-progress-${number}`, count, undefined, () => toggleAgentQueue($, place))}
+          {QuietButtonView(elements, `agent-progress-${number}`, count, () => toggleAgentQueue($, place))}
         </Box>
         <Box key={`agent-name-box-${number}`} flexShrink={0}>
           {PressedWordsView($, e, `agent-name-${number}`, name, <Text bold color={colour}>{name}</Text>, () => editRobotName($, name))}
@@ -637,7 +625,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
           reviewed.length > 0
             ? GlyphButtonView(elements, `accept-agent-${number}`, '✓', 'Accept all its reviews', () => acceptRobotReviews($, name, reviewed))
             : null,
-          IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: 'Clear its done cards' }, () => flushRobot($, name)),
+          IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', alt: 'Clear its done cards' }, () => flushRobot($, name)),
         ])}
       </Box>
       {(isEditingName || isEditingTopic) && (
@@ -943,7 +931,7 @@ function StepsView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, p
       <Box key={`add-step-line-${prompt.id}`} position="relative" flexDirection="row" alignItems="center" gap={1} width="100%">
         {isAddingStepTo(state.editing, prompt)
           ? EditBoxView($, e, state.editing!)
-          : QuietButtonView(elements, `add-step-${prompt.id}`, '+', 'Add a step', () => addStep($, prompt))}
+          : QuietButtonView(elements, `add-step-${prompt.id}`, '+', () => addStep($, prompt))}
       </Box>
     </Box>
   )
@@ -957,8 +945,7 @@ function DoneStepsLineView($: EngineInterface, e: AbovePromptEvent, prompt: Queu
 
   return (
     <Box key={`done-steps-row-${prompt.id}`} flexDirection="row" gap={1}>
-      {TipView(elements, `done-steps-${prompt.id}`, isShown ? 'Hide the done steps' : 'Show the done steps',
-        <Button key={`done-steps-${prompt.id}`} plain dimColor hover={{ dimColor: false }} label={label} onPress={() => toggleDoneSteps($, prompt.id)} />)}
+      <Button key={`done-steps-${prompt.id}`} plain dimColor hover={{ dimColor: false }} label={label} onPress={() => toggleDoneSteps($, prompt.id)} />
     </Box>
   )
 }
@@ -966,7 +953,7 @@ function DoneStepsLineView($: EngineInterface, e: AbovePromptEvent, prompt: Queu
 /** One task under its card: its mark and text, the CDD tool it names beside the text, and its controls box at the
  * line's right end, ✕ ↵ ↑ ↓, dim until the pointer is over them. A press on its text changes it. The mark of the step
  * the pointer stands on marks it done and goes on to the next; the mark of the done step just before it works that step
- * again; each says so in its tip. */
+ * again. */
 function StepView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, prompt: QueuedPrompt, step: PromptStep, index: number, role: PointerRole, onPointer: () => void) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
@@ -981,7 +968,7 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, pr
         ? EditBoxView($, e, state.editing!)
         : <Box position="relative" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" gap={1}>
             <Box flexShrink={0}>
-              {role !== null ? TipView(elements, markKey, role === 'current' ? STEP_POINTER_TIPS.down : STEP_POINTER_TIPS.up, mark) : mark}
+              {mark}
             </Box>
             <Box flexShrink={1} minWidth={0}>
               {PressedWordsView($, e, `step-text-${prompt.id}-${number}`, step.text,

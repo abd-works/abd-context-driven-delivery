@@ -2097,25 +2097,18 @@ test("the full-run button opens a short form of the unit, heavy and e2e tiers, e
   expect([['☑ unit', '☑ heavy', '☑ e2e'].every(words => form.includes(words)), Boolean(ask)]).toEqual([true, true])
 })
 
-// The person, 2026-12-11: the full-run form was unclear, its tips saying only Run, Include, Exclude and Ask.
-test("the full-run form's tips say what each control does", async ($, on) => {
+// The person, 2026-12-11: "kill tooltips". No control of the band shows a tip under the pointer: not the icons, not a
+// card's ✕ ↵ ↑ ↓, not the full-run form's toggles or Ask.
+test("no control of the band carries a tip", async ($, on) => {
   await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['queue-full-run', 'full-run-tier-unit'])
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const texts = await Promise.all(['queue-full-run-box', 'full-run-tier-unit-tip', 'full-run-tier-heavy-tip', 'full-run-ask-tip'].map(async key => (await ui.find({ type: 'Box', key }))?.text ?? ''))
+  const tipKeys = ['up-b-tip', 'down-a-tip', 'full-run-tier-unit-tip', 'full-run-tier-heavy-tip', 'full-run-ask-tip']
+  const tips = await Promise.all(tipKeys.map(key => ui.find({ type: 'Box', key })))
+  const fullRunBox = (await ui.find({ type: 'Box', key: 'queue-full-run-box' }))?.text ?? ''
+  const controls = await Promise.all(['up-b', 'down-a', 'full-run-tier-unit', 'full-run-ask'].map(key => ui.find({ key })))
   await ui.unmount()
 
-  expect([texts[0].includes('Close the full-run form'), texts[1].includes('Include the unit tests in the run'), texts[2].includes('Leave the heavy tests out of the run'), texts[3].includes('Ask the lead to run the ticked suites')])
-    .toEqual([true, true, true, true])
-})
-
-// Review of 85154588e11a, problem 7: the full-run icon's tip said it asked the lead, but pressing it only opens the form.
-test("the full-run icon's tip says it opens the form to choose suites while the form is closed", async ($, on) => {
-  await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), [])
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const tip = (await ui.find({ type: 'Box', key: 'queue-full-run-box' }))?.text ?? ''
-  await ui.unmount()
-
-  expect(tip).toContain('Choose suites for a full test run')
+  expect([tips.every(tip => tip === undefined), fullRunBox.includes('Close the full-run form'), controls.every(control => control !== undefined)]).toEqual([true, false, true])
 })
 
 test('Ask in the full-run form asks the lead for every tier and closes the form', async ($, on) => {
@@ -6235,7 +6228,7 @@ test('selecting a card changes its colours alone: every line is laid out as befo
   const seeded = openBand(on)
   // The button row gains send to chat once a card is selected; the lines are what must hold still.
   const linesOf = (drawn: unknown) => JSON.stringify(layoutOf(drawn), (name, value) => (value?.props?.key === 'queue-buttons' ? null : value))
-  const none = linesOf(await bandDrawn($, seeded, '')).replace('☐ Select', '☑ Selected').replace('Select to send to another chat', 'Unselect')
+  const none = linesOf(await bandDrawn($, seeded, '')).replace('☐ Select', '☑ Selected')
   const chosen = linesOf(await bandDrawn($, seeded, 'a'))
 
   expect(chosen).toEqual(none)

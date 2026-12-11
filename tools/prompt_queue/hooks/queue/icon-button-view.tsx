@@ -6,7 +6,7 @@ export const LOOK = { muted: '#9B9BA8', accent: '#E5531A', card: '#303030', plac
 /** About one line of text tall, in the desktop's pixels. */
 const ICON_PIXELS = 16
 
-export type Icon = { key: string; svg: (colour: string) => string; glyph: string; tip: string; isOn?: boolean }
+export type Icon = { key: string; svg: (colour: string) => string; glyph: string; alt: string; isOn?: boolean }
 
 /**
  * An image the person clicks; its words are the image's alt text. A Button holds only text, so a see-through
@@ -16,7 +16,7 @@ export function IconButtonView(elements: ElementTable, icon: Icon, onPress: () =
   const { Box, Button, Text } = elements
   const colour = icon.isOn ? LOOK.accent : LOOK.muted
   const image = 'Svg' in elements
-    ? <elements.Svg source={icon.svg(colour)} alt={icon.tip} width={ICON_PIXELS} height={ICON_PIXELS} />
+    ? <elements.Svg source={icon.svg(colour)} alt={icon.alt} width={ICON_PIXELS} height={ICON_PIXELS} />
     : <Text color={colour}>{icon.glyph}</Text>
 
   return (
@@ -25,22 +25,6 @@ export function IconButtonView(elements: ElementTable, icon: Icon, onPress: () =
       <Box position="absolute" top={0} left={0}>
         <Button key={icon.key} plain label=" " onPress={onPress} />
       </Box>
-      {TipLabelView(elements, icon.tip)}
-    </Box>
-  )
-}
-
-/**
- * A control with its tip, which shows just above it while the pointer is over it, as the board's own buttons show
- * theirs: a Button takes no tooltip, so the tip is a hidden Box in the control's own keyed Box, which the hover reveals.
- */
-export function TipView(elements: ElementTable, key: string, word: string, control: ReturnType<ElementTable['Button']>) {
-  const { Box } = elements
-
-  return (
-    <Box key={`${key}-tip`}>
-      {control}
-      {TipLabelView(elements, word)}
     </Box>
   )
 }

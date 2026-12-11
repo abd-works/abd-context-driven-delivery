@@ -1,7 +1,7 @@
 import type { EngineInterface, RenderInput } from 'claude-code'
 
 import { joinBrief, openBriefLevel, toggleRobotBrief, type BriefLevelClient, type RobotBriefClient } from './brief-client'
-import { IconButtonView, LOOK, TipLabelView, type Icon } from './icon-button-view'
+import { IconButtonView, LOOK, type Icon } from './icon-button-view'
 
 type AbovePromptEvent = RenderInput<'AbovePrompt'>
 
@@ -24,14 +24,14 @@ export function RobotBriefView($: EngineInterface, e: AbovePromptEvent, brief: R
   const elements = $.ui.resolve(e)
   const { Box, Text } = elements
   const icon: Icon = { key: 'robot-brief', svg: BRIEF_SVG, glyph: '✎', isOn: brief.isOpen,
-    tip: brief.isOpen ? 'Close' : 'Instructions' }
+    alt: brief.isOpen ? 'Close' : 'Instructions' }
 
   return (
     <Box key="robot-brief-area" flexDirection="row" gap={1} alignItems="center">
       {IconButtonView(elements, icon, () => toggleRobotBrief($))}
       {brief.isOpen && brief.levels.map(level => BriefLevelView($, e, level))}
       {brief.isOpen && IconButtonView(elements, { key: 'robot-brief-join', svg: JOIN_SVG, glyph: '↻',
-        tip: 'Refresh' }, () => joinBrief($))}
+        alt: 'Refresh' }, () => joinBrief($))}
       {brief.failure !== '' && <Text key="robot-brief-failure" color="#EF4444">{`Robot instructions: ${brief.failure}`}</Text>}
     </Box>
   )
@@ -47,7 +47,6 @@ function BriefLevelView($: EngineInterface, e: AbovePromptEvent, level: BriefLev
   return (
     <Box key={`robot-brief-level-${level.name}-box`}>
       <Button key={`robot-brief-level-${level.name}`} label={level.title} onPress={() => openBriefLevel($, level)} />
-      {TipLabelView(elements, 'Open')}
     </Box>
   )
 }
