@@ -551,7 +551,10 @@ class Node:
 
     def get_fact(self, key: str, default: FactValue = None) -> FactValue:
         """This node's fact, else the nearest ancestor's: a fact a whole file owns lives once, on the file's top node. A
-        node no practice holds yet has only the ancestors its parser gave it."""
+        node no practice holds yet has only the ancestors its parser gave it; a held node's ancestors are those its
+        practice's direct edges hang it under, read from the edges, never from the explorer tree, whose ``parent``
+        places the practice's whole tree first: a node write asks for facts this way, and rebuilt the tree each time
+        (#203)."""
         node, visited = self, set()
         while node is not None and id(node) not in visited:
             # Read once: a fact the parsed object keeps may be a property it works out each time it is read.
@@ -561,7 +564,7 @@ class Node:
             if key in node.data:
                 return node.data[key]
             visited.add(id(node))
-            node = node.parent or (node.graph.edges.direct_parent(node) if node.practice is not None else None)
+            node = node._parent if node.practice is None else (node.graph.edges.direct_parent(node) or node._parent)
         return default
 
     def keep_fact(self, key: str, fact: FactValue) -> None:

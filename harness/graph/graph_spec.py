@@ -1355,6 +1355,33 @@ with description("a practice's nodes"):
         with it("should rebuild the tree no more than once"):
             expect(len(self.rebuilds)).to(be_below(2))
 
+    # Issue 203: a node write asked a node for a fact its file's top node keeps (Node.get_fact, from the fidelities
+    # that write the node), and the walk up read Node.parent, which rebuilt the practice's whole explorer tree mid-write.
+    with context("asked for a fact a node above it keeps, while its explorer tree waits to be placed again"):
+        with before.each:
+            from harness.graph.graph import NodeTree
+
+            self.graph = Graph()
+            part = self.graph.practices.named("clean_engineering").reading.in_graph
+            cart = part.add_file("OoadClass", "cart.py", "Cart")
+            self.operation = part.add_file("Operation", "step0.py")
+            self.graph.edges.link("owns", cart, self.operation)
+            cart.data["audit_fact"] = "kept on the class"
+            self.graph.practices.rebuild_trees([part.root.practice])
+            self.rebuilds = []
+            rebuild = NodeTree.rebuild
+            NodeTree.rebuild = lambda tree: (self.rebuilds.append(tree), rebuild(tree))[1]
+            try:
+                self.fact = self.operation.get_fact("audit_fact")
+            finally:
+                NodeTree.rebuild = rebuild
+
+        with it("should answer the fact the node above it keeps"):
+            expect(self.fact).to(equal("kept on the class"))
+
+        with it("should rebuild no tree"):
+            expect(self.rebuilds).to(equal([]))
+
 
 with description("a graph given practices"):
     with before.each:
