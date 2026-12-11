@@ -164,3 +164,17 @@ with description("an edit made in a UX map's JSON document, beside a mockup's pa
 
         with it("should leave the page as it was"):
             expect((self.map.fixture.root / _PAGE_FILE).read_text(encoding="utf-8")).to(equal(self.page))
+
+    with context("with a screen removed that the graph no longer holds, its removal replayed from the log"):
+        with before.all:
+            from cdd_guidance.practices.ux.model.json.nodes import JsonScreen
+            from harness.agent_tools.tool_call import ToolCall
+
+            self.map = _MapWithPage()
+            screen = self.map.node("Screen", "Catalog")
+            removal = NodeChange("cdd_guidance.practices.ux.model.json.nodes.JsonScreen", screen.path, _MAP_FILE, "remove", {}, node_name=screen.name, practice="ux")
+            graph = self.map.fixture.practice.reading.graph
+            self.replayed = lambda format: JsonScreen.removal_replayed_in(graph, removal, format, ToolCall({}, self.map.fixture.root))
+
+        with it("should be written in the UX context's markdown, which holds no screen (issue #200)"):
+            expect(self.replayed("markdown")).to(be_true)
