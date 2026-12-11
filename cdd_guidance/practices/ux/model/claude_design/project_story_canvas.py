@@ -41,6 +41,7 @@ from cdd_guidance.practices.ux.model.claude_design.enum_props import EnumProps
 from cdd_guidance.practices.ux.model.claude_design.map_configuration import CanvasConfiguration
 from cdd_guidance.practices.ux.model.claude_design.screen_sources import FIXTURES, ScreenSources
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
+from cdd_guidance.practices.ux.model.claude_design.step_paths import StepPaths
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup, source_key
 from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen
@@ -176,6 +177,10 @@ class RenderedStoryCanvas:
     dropped: List[str] = field(default_factory=list)
     """Each page of the screens and context folders the render took out, by its path from the project folder, since it
     did not draw it again: the page of a screen taken off the UX map (``_pages_dropped``)."""
+    stale_keys: List[str] = field(default_factory=list)
+    """Each key of a copied page's step or Givens actions that the UX map no longer links, by its page
+    (``StepPaths.stale_in_pages``): a story renamed or moved since the page was keyed, whose actions the page no longer
+    runs until it is keyed by the new path."""
 
     @property
     def unshot(self) -> List[Screen]:
@@ -189,8 +194,8 @@ class RenderedStoryCanvas:
         """Every warning of the render, so whoever called it reads them from its result and not only from a log: each
         the screens gave as the walk rendered them, such as a story the fixtures bundle did not load, then each link of
         the UX map re-linked, kept stale or dropped, and each link left out because no format can write it, after what
-        writing ux.json back lost, which comes first."""
-        return [*self.links_lost, *self.walk.warnings, *self.links.warnings, *self.unwritten_links]
+        writing ux.json back lost, which comes first, and each key a copied page holds that the UX map no longer links."""
+        return [*self.links_lost, *self.walk.warnings, *self.links.warnings, *self.unwritten_links, *self.stale_keys]
 
     @property
     def changed(self) -> List[str]:
@@ -257,6 +262,10 @@ class RenderedStoryCanvas:
         if self.unwritten_links:
             lines.append(f"{len(self.unwritten_links)} link(s) of the UX map could not be written, so the canvas leaves them out:")
             lines += [f"  - {warning}" for warning in self.unwritten_links]
+        if self.stale_keys:
+            lines.append(f"{len(self.stale_keys)} key(s) of the copied pages' actions name a step or scenario the UX map no longer "
+                         "links, so the page runs none of their actions; key each by the path the UX map links now:")
+            lines += [f"  - {stale}" for stale in self.stale_keys]
         return lines
 
     def _difference_lines(self) -> List[str]:
@@ -326,7 +335,8 @@ class ProjectStoryCanvas:
         links_lost = self._links_lost()
         version = self._version_with_fixtures(story_paths)
         project = version.folder / "project"
-        kept = self._write_screens(screens, project, ux_map)
+        step_paths = StepPaths.from_map(ux_map)
+        kept = self._write_screens(screens, project, ux_map, step_paths)
         self._copy_screenshots(ux_map, project)
         canvas = self.drawn(ux_map, version)
         written = self._write_canvas_files(version, canvas)
@@ -337,7 +347,7 @@ class ProjectStoryCanvas:
         version.record_walk(report)
         version.record_sources(self._drawn_from(canvas))
         return RenderedStoryCanvas(version, written, report, Path(walk_file), ux_map, UxGraphSlice(self.graph).links_of(self._ux_file_in_graph),
-                                   self.ux_root, links_lost, canvas.screen_map.unwritten_links, dropped)
+                                   self.ux_root, links_lost, canvas.screen_map.unwritten_links, dropped, step_paths.stale_in_pages(kept))
 
     def _drawn_from(self, canvas: ClaudeDesignStoryMap) -> List[Path]:
         """The files canvas was drawn from, which the version records so it can say when one changed after: the UX map,
@@ -559,22 +569,24 @@ class ProjectStoryCanvas:
         if missing:
             raise ScreenNotOnUxMap(f"The UX map holds no screen for {', '.join(missing)}; add the screen to ux.json first.")
 
-    def _write_screens(self, screens: Mapping[str, StoryScreen], project: Path, ux_map: UxMap) -> List[Path]:
+    def _write_screens(self, screens: Mapping[str, StoryScreen], project: Path, ux_map: UxMap, step_paths: StepPaths) -> List[Path]:
         """Copy the files each screen's markup needs, once for each markup, with the brand's tokens line of each copied
-        page written from the theme's tokens file (``_brand``) and the options of each enum prop a ported component
-        declares written from what its screens hand it (``_enums_written``), then write each screen into the version
-        and name it as its UX-map screen's prototype (``_name_prototypes``); the files written."""
+        page written from the theme's tokens file (``_brand``), its step paths line from the UX map's interactions
+        (step_paths), and the options of each enum prop a ported component declares written from what its screens hand
+        it (``_enums_written``), then write each screen into the version and name it as its UX-map screen's prototype
+        (``_name_prototypes``); the files written."""
         if not screens:
             return []
         copied = []
         written: List[Path] = []
         brand = self._brand(ux_map)
+        script_lines = [line for line in (brand, step_paths) if line is not None]
         markups = [markup for screen in screens.values() for markup in (screen.markup, *([screen.beside.markup] if screen.beside else []))]
         for markup in markups:
             if markup not in copied:
                 copies = markup.copy_files(project)
-                if brand is not None:
-                    brand.write_into(copies)
+                for line in script_lines:
+                    line.write_into(copies)
                 written += copies
                 self._enums_written(markup, screens, project)
                 ScreenSources(project).record(markup.sources(), self.project_root, bundled=markup.bundled())

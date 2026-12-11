@@ -339,6 +339,32 @@ with description("a project's story canvas rendered in one call") as self:
             copied = (self.project / "screens" / "PanelView.dc.html").read_text(encoding="utf-8")
             expect(copied).to(contain('const BRAND = {"bg": "#0B0B0B", "text": "#E8E8ED", "light": {}, "practices": {'))
 
+    # Card d87e3172edec: GuidancePage keyed its step actions by an act name kept by hand, so a story renamed on the map
+    # never reached the page.
+    with context("when a ported view's script keys step actions by the paths of the Whens the UX map's interactions carry out"):
+        with before.each:
+            ace = "place-order/order-plan/customer-orders-the-ace-plan"
+            pair = {"when": f"[Order Plan › Customer orders the Ace plan › the Customer orders the Ace plan](#{ace}/step-2)",
+                    "thens": [f"[Order Plan › Customer orders the Ace plan › the order holds it](#{ace}/step-3)"]}
+            screen = {**UX_MAP["screens"][0], "interactions": [{"name": "order Ace", "pair": pair, "state": {"act": "order-ace"}}]}
+            write(self.root, "ux/ux.json", json.dumps({**UX_MAP, "screens": [screen]}, indent=2))
+            write(self.root, "ux/prototype/Flow.dc.html", '<x-dc><dc-import name="PanelView"></dc-import></x-dc>')
+            actions = {f"{ace}/step-2": [["reset"]], "place-order/old-story/gone/step-2": [["reset"]]}
+            write(self.root, "ux/prototype/flow/PanelView.dc.html",
+                  f"<x-dc></x-dc>\n<script>\nconst STEP_ACTIONS = {json.dumps(actions)};\nconst STEP_PATHS = {{}};\n</script>")
+            files = ScreenFiles(component=self.root / "ux/prototype/Flow.dc.html")
+            ported = StoryScreen(title="Order Plan", story="Order Plan", markup=PortedCanvasMarkup("Flow", files=files),
+                                 positions={"sc-ordace": [{"act": "order-ace"}]})
+            self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": ported})
+
+        with it("should write the view's copy the path of the When each act carries out"):
+            copied = (self.rendered.version.folder / "project" / "screens" / "PanelView.dc.html").read_text(encoding="utf-8")
+            expect(copied).to(contain('const STEP_PATHS = {"order-ace": "place-order/order-plan/customer-orders-the-ace-plan/step-2"};'))
+
+        with it("should warn of each step the view keys actions by that no interaction of the UX map carries out"):
+            expect(self.rendered.warnings).to(contain(
+                "PanelView.dc.html keys STEP_ACTIONS place-order/old-story/gone/step-2, which the UX map no longer links"))
+
     with context("when the canvas covers one scope"):
         with it("should say to publish it titled with the scope's name in front, ordering-ux-mockup.version-1"):
             canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",

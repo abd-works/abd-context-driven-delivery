@@ -16,7 +16,7 @@ _TABLE_KEY = re.compile(r"""^ {2}['"]?([A-Za-z0-9_-]+)['"]?\s*:""", re.M)
 class EnumProps:
     """The text of a ported component, whose props of ``"editor": "enum"`` take their options from the screens drawn
     with it: each value a screen's positions and step group states hand the prop, and, for a prop that names the
-    tables of the component that script its values (``"scripted_in": ["ACTS", "STEP_ACTIONS"]``), each key of those
+    tables of the component that script its values (``"scripted_in": ["ACTS", "STEP_PATHS"]``), each key of those
     tables in place of the options it declares; else the options it declares stay beside the values handed. Sorted,
     each once, so a scenario that names a new act, or a table that scripts one, is an option on the next render."""
 

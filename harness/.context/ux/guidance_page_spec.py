@@ -8,8 +8,12 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from expects import equal, expect, have_length
+from expects import be_empty, equal, expect, have_length
 from mamba import after, before, description, it
+
+import cdd_guidance.practices  # noqa: F401  (registers the practices with PRACTICE_CATALOGUE)
+from cdd_guidance.practices.ux.model.claude_design.step_paths import StepPaths
+from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 
 PAGE = Path(__file__).parent / "GuidancePage.dc.html"
 RESTRICT = "interact-with-generated-content-using-guidance-panel/work-in-a-session/restrict-actions-to-active-session/"
@@ -43,9 +47,9 @@ process.stdout.write(JSON.stringify(asked === 'acts' ? Component.scripted : aske
 """
 
 
-# every act the page scripts: its When effects, its step actions and its screens' own states; and every scenario whose
+# every act the page scripts: its When effects, the acts whose steps it keys actions by and its screens' own states; and every scenario whose
 # Givens it sets up, by the scenario's path
-SCRIPTED = ("\nComponent.scripted = Object.keys(ACTS).concat(Object.keys(STEP_ACTIONS), Object.keys(OPENS));"
+SCRIPTED = ("\nComponent.scripted = Object.keys(ACTS).concat(Object.keys(STEP_PATHS), Object.keys(OPENS));"
             "\nComponent.givenScenarios = Object.keys(GIVEN_ACTIONS).concat(Object.keys(GIVENS));\nmodule.exports = Component;\n")
 UX_MAP = Path(__file__).parent / "ux.json"
 # A link of the UX map to a scenario or one of its steps: the scenario's path, the step's place after it left out.
@@ -61,6 +65,17 @@ def _linked_scenarios(ux_map: Path) -> set:
     """The path of each scenario the UX map's screens link, by itself or by one of its steps: links the node tools keep
     on the scenario's path when a story or scenario is renamed or moved."""
     return set(_SCENARIO_LINK.findall(ux_map.read_text(encoding="utf-8")))
+
+
+def _step_paths() -> StepPaths:
+    """The paths of the Whens each act of the UX map's interactions carries out, as the render writes them."""
+    return StepPaths.from_map(JsonUxMap.create().parse(UX_MAP.read_text(encoding="utf-8")))
+
+
+def _paths_line(text: str) -> str:
+    """The line of the page's script that holds the paths of the steps its acts carry out; empty when it holds none."""
+    found = re.search(r"^const STEP_PATHS = .*;$", text, re.M)
+    return found.group(0) if found else ""
 
 
 def _act_options(text: str) -> list:
@@ -138,3 +153,9 @@ with description("the guidance page prototype's scripted states") as self:
     with it("should set up the Givens only of scenarios the UX map's screens link, each by its scenario's path"):
         linked = _linked_scenarios(UX_MAP)
         expect([path for path in self.runs.drawn("givens") if path not in linked]).to(have_length(0))
+
+    with it("should key each step's actions by the path of a When a screen of the UX map carries out"):
+        expect([stale for stale in _step_paths().stale_in(self.runs.text) if stale.startswith("STEP_ACTIONS")]).to(be_empty)
+
+    with it("should hold the paths of the steps its acts carry out as the UX map links them"):
+        expect(_paths_line(_step_paths().written_into(self.runs.text))).to(equal(_paths_line(self.runs.text)))
