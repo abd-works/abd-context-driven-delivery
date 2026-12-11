@@ -17,7 +17,7 @@ from cdd_guidance.practices.stories.rules.scenarios import (  # noqa: E402
     ExamplesTraceDomainModel,
     FlaggedWritesIntendedGwt,
     GivenNamesComplexStateRootFirst,
-    OutlineRequiresManyPermutations,
+    OutlineHoldsExamplesOfTheSameSteps,
 )
 from harness.graph.edge import EdgeType  # noqa: E402
 from harness.graph.graph import Graph, Node, Source  # noqa: E402
@@ -144,21 +144,21 @@ with description("a scenario on a story graph"):
         with it("should pass and-chaining"):
             expect(_scenario_hits(AndChaining(), self.context)).to(equal([]))
 
-    with context("that is an outline with two examples"):
+    with context("that is an outline with one example"):
         with before.each:
-            self.context = _loaded(_scenario([("When", "the customer pays"), ("Then", "the order is placed")], examples=2, outline=True))
+            self.context = _loaded(_scenario([("When", "the customer pays"), ("Then", "the order is placed")], examples=1, outline=True))
 
-        with it("should need more than two examples"):
-            expect(len(_scenario_hits(OutlineRequiresManyPermutations(), self.context))).to(equal(1))
+        with it("should be reported as one run of its steps, a scenario"):
+            expect(len(_scenario_hits(OutlineHoldsExamplesOfTheSameSteps(), self.context))).to(equal(1))
 
         with context("that is read back from graph.json"):
-            with it("should still need more than two examples"):
-                expect(len(_scenario_hits(OutlineRequiresManyPermutations(), _read_back(self.context)))).to(equal(1))
+            with it("should still be reported"):
+                expect(len(_scenario_hits(OutlineHoldsExamplesOfTheSameSteps(), _read_back(self.context)))).to(equal(1))
 
-    with context("that is an outline with three examples"):
-        with it("should pass"):
-            context_ = _loaded(_scenario([("When", "the customer pays"), ("Then", "the order is placed")], examples=3, outline=True))
-            expect(_scenario_hits(OutlineRequiresManyPermutations(), context_)).to(equal([]))
+    with context("that is an outline with two examples"):
+        with it("should pass, as two runs of the same steps are an outline whatever their number"):
+            context_ = _loaded(_scenario([("When", "the customer pays"), ("Then", "the order is placed")], examples=2, outline=True))
+            expect(_scenario_hits(OutlineHoldsExamplesOfTheSameSteps(), context_)).to(equal([]))
 
     with context("that is marked intended with no steps"):
         with before.each:

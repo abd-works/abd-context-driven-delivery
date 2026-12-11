@@ -99,7 +99,7 @@ scenario:
     - invokes is the union of invokes on these steps
   rules:
     - scenarios-shape
-    - outline-requires-many-permutations
+    - outline-holds-examples-of-the-same-steps
     - outline-examples-fill-every-placeholder
     - explore-full-interaction-surface
     - and-chaining

@@ -153,7 +153,7 @@ FILE_PAIRS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
         {"story-map.md": _map(("Take Orders", 2))},
         {"story-map.md": _map(("Take Orders", 2), ("Ship Orders", 2))},
     ),
-    "outline-requires-many-permutations": (_scenarios("Place Order", _outline(2)), _scenarios("Place Order", _outline(3))),
+    "outline-holds-examples-of-the-same-steps": (_scenarios("Place Order", _outline(1)), _scenarios("Place Order", _outline(2))),
     "outline-examples-fill-every-placeholder": (
         _scenarios("Place Order", _WITHDRAWN_IN_THE_OUTLINE), _scenarios("Place Order", _WITHDRAWN_APART),
     ),

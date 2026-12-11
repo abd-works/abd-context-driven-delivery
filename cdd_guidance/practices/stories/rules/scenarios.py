@@ -31,8 +31,8 @@ _GESTURE = re.compile(
     re.I,
 )
 
-# Two alternatives read better as separate steps or scenarios; an outline earns its table with more.
-_ALTERNATIVES_WITHOUT_AN_OUTLINE = 2
+# An outline runs its steps once for each example: one run is a Scenario, two or more an outline.
+_EXAMPLES_OF_AN_OUTLINE = 2
 # A Then longer than this that mentions a story is continuing a flow into another story, so it should name that story.
 
 # The parts of an aggregate a Given describes after naming the aggregate's root.
@@ -108,16 +108,19 @@ class WhenHoldsTheOperation(StepRule):
             return [Finding(node, f"When {text!r} should name the operation under test in plain language.")]
         return []
 
-class OutlineRequiresManyPermutations(PracticeGraphRule):
-    slug = "outline-requires-many-permutations"
+class OutlineHoldsExamplesOfTheSameSteps(PracticeGraphRule):
+    """An outline is its examples run through the same steps, however many there are; one with fewer than two examples
+    is one run of its steps, a Scenario."""
+
+    slug = "outline-holds-examples-of-the-same-steps"
     node_types = ("Scenario",)
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
         if not self._is_outline(node):
             return []
         examples = len(context.targets(node, "examples"))
-        if examples <= _ALTERNATIVES_WITHOUT_AN_OUTLINE:
-            return [Finding(node, f"Scenario outline {node.name!r} needs more than two example rows (found {examples}).")]
+        if examples < _EXAMPLES_OF_AN_OUTLINE:
+            return [Finding(node, f"Scenario outline {node.name!r} runs its steps {examples} time(s): an outline holds two or more examples of the same steps, so write one run as a Scenario.")]
         return []
 
     def _is_outline(self, node: Node) -> bool:
