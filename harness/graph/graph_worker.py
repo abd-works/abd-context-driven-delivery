@@ -66,6 +66,13 @@ def _registered(order: BuildOrder) -> None:
         import_registering_module(module)
 
 
+def _answered_at(result: str, text: str) -> None:
+    """Write text, the graph a build answers, at result, making its folder first: a temp folder clean-up may have
+    removed the graph's answers folder since the server named the file."""
+    Path(result).parent.mkdir(parents=True, exist_ok=True)
+    Path(result).write_text(text, encoding="utf-8")
+
+
 class KeptGraph:
     """The graph a kept worker built last, the saved graph it answered for it, and the answer file that names it."""
 
@@ -84,11 +91,11 @@ class KeptGraph:
             if order.task.step is BuildStep.REFRESH:
                 Path(changes_file).write_text(GraphChanges.between(self._built, built).text, encoding="utf-8")
             else:
-                Path(result).write_text(built.text, encoding="utf-8")
+                _answered_at(result, built.text)
         else:
             self._graph = Graph(order.held_practices())
             built = self._graph.build.carry_out(order)
-            Path(result).write_text(built.text, encoding="utf-8")
+            _answered_at(result, built.text)
             changes = order.changes(built)
             if changes is not None:
                 Path(changes_file).write_text(changes.text, encoding="utf-8")
@@ -128,7 +135,7 @@ def main(arguments: list[str]) -> None:
     # The build is this process's one call; whoever started the worker reads its progress lines.
     with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=ThrottledReporter(_report_line))):
         built = Graph(order.held_practices()).build.carry_out(order)
-    Path(arguments[1]).write_text(built.text, encoding="utf-8")
+    _answered_at(arguments[1], built.text)
     changes = order.changes(built)
     if changes is not None:
         Path(arguments[2]).write_text(changes.text, encoding="utf-8")

@@ -207,6 +207,8 @@ class BuildOrder:
 
     def __init__(self, document: BuildOrderDocument) -> None:
         self._document = document
+        # The text of the state file, once read (``state``).
+        self._state_text: str | None = None
 
     @classmethod
     def from_graph(cls, graph: Graph, task: BuildTask, before: SavedGraph | Path) -> BuildOrder:
@@ -293,12 +295,15 @@ class BuildOrder:
 
     @property
     def state(self) -> SavedGraph:
-        """The graph before the step: the one written into the order, else the one its state file holds, read anew
-        each time it is asked for, so a build that changes the graph it read leaves this one as it was."""
+        """The graph before the step: the one written into the order, else the one its state file holds, made anew
+        each time it is asked for, so a build that changes the graph it read leaves this one as it was. The file is
+        read once, the first time: the server may remove it once the graph has taken a newer answer."""
         embedded = self._document.get("state")
         if embedded is not None:
             return SavedGraph.from_document(embedded)
-        return SavedGraph.from_file(Path(self._document["state_file"]))
+        if self._state_text is None:
+            self._state_text = Path(self._document["state_file"]).read_text(encoding="utf-8")
+        return SavedGraph.from_text(self._state_text, self._document["state_file"])
 
     @property
     def state_file(self) -> str:
@@ -342,6 +347,8 @@ class HeldAnswer:
         # The answer whose graph the kept worker holds now: the last order it carried out, which another build may give
         # it before this graph takes the answer it holds, and none once an order failed, after which it holds no graph.
         self._worker_holds: Path | None = None
+        # The answers on disk the graph has replaced with newer ones, removed once no worker may be reading them.
+        self._replaced: list[Path] = []
 
     def worker_gave(self, file: Path | None) -> None:
         """Note that the kept worker now holds the graph it answered at file, the last order it carried out; none when
@@ -367,6 +374,14 @@ class HeldAnswer:
         """The changes counted so far."""
         return self._revision
 
+    def drop_replaced(self) -> None:
+        """Remove the answers the graph replaced, called by a build that holds the worker's turn, so no worker is
+        reading one; the answer the graph holds now is kept."""
+        for replaced in self._replaced:
+            if replaced != self._file:
+                replaced.unlink(missing_ok=True)
+        self._replaced = []
+
     def next_file(self) -> Path:
         """A file of this graph's for the next worker's answer."""
         if self._folder is None:
@@ -378,9 +393,11 @@ class HeldAnswer:
         return self._folder / f"answer-{self._count}.json"
 
     def keep(self, file: Path) -> None:
-        """The graph now holds what file says; the answer it held before is no longer needed."""
+        """The graph now holds what file says; the answer it held before is no longer needed, though a worker carrying
+        out another build's order may still be reading it, so it is removed only once a build next takes the worker's
+        turn (``drop_replaced``)."""
         if self._file is not None and self._file != file:
-            self._file.unlink(missing_ok=True)
+            self._replaced.append(self._file)
         self._file = file
         self._taken_at = self._revision
         self._edited_at = self._revision
@@ -469,6 +486,8 @@ class WorkerBuild:
         the worker its order before this one takes the answer, and it must not name an answer the worker no longer holds."""
         self._worker_turn.acquire()
         try:
+            if self._held is not None:
+                self._held.drop_replaced()
             with SERVER_TURN:
                 Path(files[0]).write_text(ordered().text, encoding="utf-8")
         except BaseException:

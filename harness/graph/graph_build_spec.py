@@ -208,6 +208,41 @@ def _answered_another(answer: HeldAnswer, exit_code: int) -> None:
         pass
 
 
+# Card 1e2693a5c20b: validate failed with FileNotFoundError on answer-11.json. A worker carried out an order from it,
+# and while it built, a build that had let the reads go took its own answer and removed the answer it replaced, the one
+# the worker was reading.
+with describe("an answer on disk that the graph replaces with a newer one"):
+    with before.each:
+        self.answer = HeldAnswer(_LiveWorker())
+        self.folder = Path(tempfile.mkdtemp())
+        self.replaced = self.folder / "answer-1.json"
+        self.replaced.write_text("{}", encoding="utf-8")
+        self.answer.keep(self.replaced)
+        self.answer.keep(self.folder / "answer-2.json")
+
+    with it("stays on disk while a worker carrying out an order from it may still read it"):
+        expect(self.replaced.is_file()).to(equal(True))
+
+    with context("once another build takes the worker's turn, so no worker reads it any more"):
+        with it("is removed"):
+            _answered_another(self.answer, 0)
+            expect(self.replaced.is_file()).to(equal(False))
+
+
+with describe("a worker's order that starts from an answer on disk"):
+    with before.each:
+        graph = Graph()
+        self.state_file = Path(tempfile.mkdtemp()) / "answer-1.json"
+        self.state_file.write_text(SavedGraph.from_graph(graph).text, encoding="utf-8")
+        self.order = BuildOrder.from_text(BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), self.state_file).text)
+
+    with context("whose answer is removed after the worker read it to build"):
+        with it("still answers what its build changed"):
+            built = self.order.state
+            self.state_file.unlink()
+            expect(self.order.changes(built).practices).to(equal({}))
+
+
 # Card 2fc3793687e8: graph.refresh failed with FileNotFoundError on answer-2.json while a story.move_before ran beside
 # it. A build that let the reads go had its worker answer, then waited for the reads; the call holding them gave the
 # worker its own order naming answer-2.json, a refresh's answer the worker held alone and no longer held.
