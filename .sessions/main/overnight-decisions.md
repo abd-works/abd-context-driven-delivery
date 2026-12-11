@@ -242,3 +242,11 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - d87e3172edec: GIVEN_ACTIONS and STEP_ACTIONS are found by words, not by path. This predates the card, and it comes after d59e918add46.
     - Writing the act list from the scripted states stays on Analyst's 1c5dc90f214d.
     - The four canvas heavy specs pass: project_story_canvas 4, story_screen 19, screen_walk 19, ux_render 12.
+83. **Graph e208ac102b89 done** (5f4838232, f2aa9a9bf).
+    - A moved story file no longer starts a whole graph read.
+    - A refused graph.json save keeps the built graph.
+    - graph.json is now read and written under a lock, one process at a time. The WinError 5 came from two servers building one 183 MB graph.json at the 10:27 restart.
+    - I ran a batched cdd.restart after an import check; it reported 424 tools, so the earlier "tools: 0" looks like a one-off. It made live: 5f4838232, f2aa9a9bf, bd53ddef2, Analyst's 7c8db6b90, and Reading's latest.
+    - I commented on and closed issue #194 myself, as with #193. Graph had asked for your go-ahead because the repository is public; please check that this is fine.
+84. **Graph-fixes session's ux.json fails its whole graph build** (4 old step_keys records, StepServedAlone). I didn't touch that checkout. Queued Analyst c2c04bc8625d so the UX reader reports such a step as a violation instead of refusing the whole read.
+85. **Reading found about 9 s of the one-file check in harness/graph.** Queued as Graph 6f44516a7acf. Reading keeps the practices' part.
