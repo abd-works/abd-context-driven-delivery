@@ -310,3 +310,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
 96. **The scope call failing is by design.** A node tool only reaches the calling chat's project (PersistentNode.load). Card a4bbd6153448 waits for a pml-web chat to make the call:
     ux-map.edit_field(file="ux/ux.json", read_path="pml-web screens (Leo's multi-line prototype)", field="scope", text=<your choice of epics>)
     Then that chat runs render.py and fixes the 2 stale links. I didn't open a pml-web chat while you sleep: the scope is your decision. Queued Graph 8c1064483884, so the error says the file is outside the project instead of "node not found".
+97. **Mockup cf3c0df94075 done** (d40448d70). Canvas version **1797004136-6d28** published.
+    - Every act now changes the page. The 16 unhandled acts are screens' own states; Mockup gave them handlers rather than removing them, since no node tool sets a screen's state. A screen's state opens its panes when the Givens set nothing.
+    - followStory tests the length of states.
+    - Effect: 152 Givens now open on their own screen's panes. Plays that never change screen fell from 166 to 158.
+    - Your review: 'none' as a Given means no act; as a When it means the Person opens the page, marking every open pane as read.
+    - Heavy specs held: screen_walk, story_screen, project_story_canvas.
