@@ -607,7 +607,9 @@ with description("Clean Engineering reading code into its graph"):
     # Cards 1f9a67ec31b2 and bea349e7e47c: a refresh makes again only the relationships the read found from a class's
     # fields; one a person wrote on the class's model stays as they wrote it. The till and its model sit in pos, apart
     # from the basket the refresh reads, so the refresh links the till again, since it names Basket, without reading
-    # pos's model again: only the read mark keeps the written aggregation from being dropped and read as an association.
+    # pos's model again. Two things keep the written aggregation as it is: it carries no read mark, so the refresh does
+    # not drop it (ClassNodes.link_types), and the fields read again make no relationship for a pair that already has
+    # one of any kind (FieldLinks), so no association is read back beside it.
     with context("with a relationship a person wrote on a class a refresh links again without reading its model"):
         with before.all:
             model = "# pos\n\n## Till <<Entity>>\n\n------\n+ << aggregation >> line: Line\n----\n"
@@ -626,7 +628,7 @@ with description("Clean Engineering reading code into its graph"):
             expect(self.fixture.practice.reading.relinked_files.files).to(contain("pos/till.py"))
 
         # Card 30f81e1f461f: exactly the written aggregation, so a relationship read again beside it fails the example.
-        with it("should keep only the relationship the person wrote"):
+        with it("should keep only the relationship the person wrote with Line"):
             expect(_relationship_marks_of_till(self.fixture.practice.reading, "Line")).to(equal([("aggregation", [])]))
 
         with it("should read again the relationship the till's other field gives it"):
@@ -672,10 +674,10 @@ with description("Clean Engineering reading code into its graph"):
         with it("should save only the composition the person wrote"):
             expect(self.written.saved).to(equal([("composition", [])]))
 
-        # Card 30f81e1f461f: not a3717d1e1's fix, which acts when the model is read. The refresh of the basket links the
-        # till again: it drops the till's relationships read from its fields, reads the fields again, and makes none for
-        # a pair a person wrote a relationship on, whatever its kind (FieldLinks), so no association comes back beside
-        # the composition.
+        # Card 30f81e1f461f: not ClassNodes._forget_read_of, which acts when the model is read. The refresh of the basket
+        # links the till again: it drops the till's relationships read from its fields, reads the fields again, and makes
+        # none for a pair a person wrote a relationship on, whatever its kind (FieldLinks), so no association comes back
+        # beside the composition.
         with it("should keep only the composition the person wrote through a refresh that links the till again"):
             expect(_relationship_marks_of_till(self.written.fixture.practice.reading, "Line")).to(equal([("composition", [])]))
 
