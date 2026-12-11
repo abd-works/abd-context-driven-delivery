@@ -969,11 +969,14 @@ test("the band losing the focus while a card's text box is open closes it and pu
     .toEqual([['Write the scenarios', 'Run the unit tier'], null, false])
 })
 
-/** The elements the focus ring landed on as the person acted on element after the band was drawn on surface: 'tab' moves
- * the ring alone, 'press first' presses then moves it, as a click whose press comes first, and 'focus first' moves it
- * then presses, as a click whose move comes first. */
-async function ringAfter($: TestEngine, on: TestOn, surface: 'desktop' | 'terminal', element: string, act: 'tab' | 'press first' | 'focus first') {
-  seedQueue(on, true)
+/** Where the focus ring went as the person acted on element after the band was drawn on surface: the elements the engine
+ * moved it onto, and the element the band moved it onto itself once BUTTON_HELD_MS had passed with no press, as after
+ * Tab ('tab' moves the ring alone; 'press first' presses then moves it, as a click whose press comes first; 'focus first'
+ * moves it then presses, as a click whose move comes first; 'enter after tab' moves it, waits, then presses, as Enter
+ * after Tab). The test kit answers no plugin's own $.ui.focus, so the move the band kept is read. */
+async function ringAfter($: TestEngine, on: TestOn, surface: 'desktop' | 'terminal', element: string, act: 'tab' | 'press first' | 'focus first' | 'enter after tab') {
+  const seeded = seedQueue(on, true)
+  const waits = heldClock(on)
   const moved: string[] = []
   on('ui.focus', (_, e) => {
     moved.push((e as { element?: string }).element ?? '')
@@ -981,60 +984,49 @@ async function ringAfter($: TestEngine, on: TestOn, surface: 'desktop' | 'termin
   })
   const ui = await $.ui.mount({ ...BAND, surface })
   const focus = () => $.ui.focus({ component: 'AbovePrompt', requestId: BAND.requestId, element, origin: { kind: 'person' } } as never)
+  const waited = async () => {
+    while (waits.length > 0) waits.shift()!.pass()
+    await unawaitedWorkSettled()
+  }
   if (act === 'press first') await ui.press({ key: element })
   await focus()
-  if (act === 'focus first') await ui.press({ key: element })
+  if (act === 'enter after tab') await waited()
+  if (act === 'focus first' || act === 'enter after tab') await ui.press({ key: element })
+  await waited()
   await ui.unmount()
-  return moved
+  const movedTo = (seeded.stored.ringMoves?.value as { movedTo?: { element: string } } | undefined)?.movedTo?.element
+  return { moved, movedTo }
 }
 
 // The person, 2026-12-10: the band scrolled "until I open another card, and then it happens again, until I click outside
 // the UI". The desktop scrolls the element holding the focus ring back into view as the band grows; a click leaves none.
 test('a click on the desktop whose press comes first leaves no focus ring on the card title', async ($, on) => {
-  expect(await ringAfter($, on, 'desktop', 'card-title-a', 'press first')).toEqual([])
+  expect(await ringAfter($, on, 'desktop', 'card-title-a', 'press first')).toEqual({ moved: [], movedTo: undefined })
 })
 
-test('a click on the desktop whose focus move comes first lets the move through, the press following it', async ($, on) => {
-  expect(await ringAfter($, on, 'desktop', 'card-title-a', 'focus first')).toEqual(['card-title-a'])
-})
-
-/** Where the band asked the engine to move the focus ring after the person's press on element, its last focus move having
- * been made movedAgo milliseconds before; none when it asked for no move. The test kit answers no plugin's own
- * $.ui.focus, so the request the band kept is read. */
-async function ringHandedAfter($: TestEngine, on: TestOn, element: string, movedAgo: number) {
-  const seeded = seedQueue(on, true)
-  on('ui.focus', () => ({}))
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await $.ui.focus({ component: 'AbovePrompt', requestId: BAND.requestId, element, origin: { kind: 'person' } } as never)
-  const moves = seeded.stored.ringMoves!
-  const focused = (moves.value as { focused: { element: string; at: number } }).focused
-  seeded.stored.ringMoves = { value: { ...(moves.value as object), focused: { ...focused, at: focused.at - movedAgo } }, version: moves.version + 1 }
-  await ui.press({ key: element })
-  await ui.unmount()
-  return (seeded.stored.ringMoves?.value as { handedTo?: { element: string } }).handedTo?.element
-}
-
-// Review of 36afeab51f4f, problem 6: the focus-first test never checked the press hands the ring on.
-test('a click whose focus move comes first hands the ring to the power button', async ($, on) => {
-  expect(await ringHandedAfter($, on, 'card-title-a', 0)).toBe('queue-power')
-})
-
-// Review of 36afeab51f4f, problem 5: Enter or Space a moment after Tab read as a click, and Tab could walk no further.
-test('Enter on an element the ring reached by Tab a while before leaves the ring there', async ($, on) => {
-  expect(await ringHandedAfter($, on, 'card-title-a', 400)).toBeUndefined()
+// The person, 2026-12-11: "the band always scrolls back to the last item clicked", slowly, over several redraws. On the
+// desktop a click's focus move comes before its press, so the ring stayed on the clicked element, or went to the power
+// button at the band's top, and every redraw while robots work scrolled the band back to it.
+test('a click on the desktop whose focus move comes first leaves the focus ring on no element of the band', async ($, on) => {
+  expect(await ringAfter($, on, 'desktop', 'card-title-a', 'focus first')).toEqual({ moved: [], movedTo: undefined })
 })
 
 // Review of 464bc569a503, problem 4: the click fix swallowed every focus move, so Tab could not walk the band.
-test('Tab on the desktop moves the focus ring onto the next element of the band', async ($, on) => {
-  expect(await ringAfter($, on, 'desktop', 'steps-a', 'tab')).toEqual(['steps-a'])
+test('Tab on the desktop moves the focus ring onto the next element of the band once no press has come with it', async ($, on) => {
+  expect(await ringAfter($, on, 'desktop', 'steps-a', 'tab')).toEqual({ moved: [], movedTo: 'steps-a' })
+})
+
+// Review of 36afeab51f4f, problem 5: Enter or Space after Tab read as a click, and Tab could walk no further.
+test('Enter on an element the ring reached by Tab leaves the ring there', async ($, on) => {
+  expect(await ringAfter($, on, 'desktop', 'card-title-a', 'enter after tab')).toEqual({ moved: [], movedTo: 'card-title-a' })
 })
 
 test('the text box open in place takes the focus ring on the desktop', async ($, on) => {
-  expect(await ringAfter($, on, 'desktop', EDIT_BOX, 'tab')).toEqual([EDIT_BOX])
+  expect(await ringAfter($, on, 'desktop', EDIT_BOX, 'tab')).toEqual({ moved: [EDIT_BOX], movedTo: undefined })
 })
 
 test('in the terminal the focus ring moves onto a card title, as the arrows walk the band', async ($, on) => {
-  expect(await ringAfter($, on, 'terminal', 'card-title-a', 'tab')).toEqual(['card-title-a'])
+  expect(await ringAfter($, on, 'terminal', 'card-title-a', 'tab')).toEqual({ moved: ['card-title-a'], movedTo: undefined })
 })
 
 test('a card being edited shows none of its hover buttons', async ($, on) => {

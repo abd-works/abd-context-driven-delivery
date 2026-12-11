@@ -106,8 +106,8 @@ declare module 'claude-code' {
       // claim the wait in one update and a wait marked before a reload is known as lost.
       agentsCheckDueAt: { at: number; chain: string }
       // The person's last focus move in the band and last press, each with its element and when, so a click's own move
-      // of the focus ring is told from Tab's on the desktop, and the band's last hand-off of the ring to the power button.
-      ringMoves: { focused?: { element: string; at: number }; pressed?: { element: string; at: number }; handedTo?: { element: string; at: number } }
+      // of the focus ring is told from Tab's on the desktop, and the band's last move of the ring after Tab.
+      ringMoves: { focused?: { element: string; at: number }; pressed?: { element: string; at: number }; movedTo?: { element: string; at: number } }
       // Which check on each sub-agent is the current one, so an older check ends quietly.
       robotChecks: Record<string, number>
       // The cards whose finished steps are shown rather than folded into one line.

@@ -150,10 +150,11 @@ export const register: Register = on => {
   // was typed in it; the focus leaving the band's elements, as the desktop app moves it when it takes Escape, cancels.
   on('ui.focus', { component: 'AbovePrompt' }, async ($, e, next) => {
     await leaveEdit($, e.element)
-    // On the desktop a click leaves no focus ring on a title, a mark or a glyph (focus-ring.ts); Tab walks the band.
+    // On the desktop a click leaves the focus ring on no element, as the desktop scrolls to the ring on every redraw
+    // (focus-ring.ts): the person's move is held back, and made by the band a moment later when no press came, as Tab's.
     if (drawnSurface === 'desktop' && e.origin.kind === 'person' && e.element !== undefined && e.element !== EDIT_BOX) {
-      if (await isClickFocus($, e.element)) return {}
-      await noteFocusMoved($, e.element)
+      if (!(await isClickFocus($, e.element))) await noteFocusMoved($, e.requestId, e.element)
+      return {}
     }
 
     return next(e)
@@ -174,7 +175,7 @@ export const register: Register = on => {
   on('ui.press', { component: 'AbovePrompt' }, async ($, e, next) => {
     BAND_PERF.pressStarted(e.element)
     // Noted before the handler runs, so a press waiting on the cdd server is still matched with its click's focus move.
-    if (e.surface === 'desktop') await noteClickPressed($, e.requestId, e.element)
+    if (e.surface === 'desktop') await noteClickPressed($, e.element)
     try {
       return await next(e)
     } finally {

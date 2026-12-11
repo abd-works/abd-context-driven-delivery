@@ -147,20 +147,24 @@ for (const key of ['card-title-c3', 'steps-c3', 'card-decision-c3-7-fold', 'outs
 }
 
 // Review of 36afeab51f4f, problem 4: the press was noted only once its handler returned, so a press waiting on the cdd
-// server longer than a click found its focus move too old, and the ring stayed on the title.
-test('a click whose press waits on the cdd server hands the ring on before the server answers', async ($, on) => {
+// server longer than a click was not matched with its click's focus move, and the ring stayed on the title.
+test('a click whose press waits on the cdd server leaves the focus ring on no element', async ($, on) => {
   const seeded = seedLongQueue(on)
+  const waits: (() => void)[] = []
+  on('clock.after', () => new Promise<{ value: undefined }>(resolve => waits.push(() => resolve({ value: undefined }))))
   on('ui.focus', () => ({}))
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await $.ui.focus({ component: 'AbovePrompt', requestId: BAND.requestId, element: 'card-title-c3', origin: { kind: 'person' } } as never)
   const pressing = ui.press({ key: 'card-title-c3' })
   for (let turn = 0; turn < 1000; turn++) await Promise.resolve()
-  const handedTo = (seeded.stored.ringMoves?.value as { handedTo?: { element: string } } | undefined)?.handedTo?.element
+  while (waits.length > 0) waits.shift()!()
+  for (let turn = 0; turn < 1000; turn++) await Promise.resolve()
+  const movedTo = (seeded.stored.ringMoves?.value as { movedTo?: { element: string } } | undefined)?.movedTo?.element
   await seeded.release()
   await pressing
   await ui.unmount()
 
-  expect(handedTo).toBe('queue-power')
+  expect(movedTo).toBeUndefined()
 })
 
 test('a check of the robots at work that finds them as they were draws nothing again', async ($, on) => {
