@@ -45,6 +45,13 @@ console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));
 """
 
 
+def _opened_from_outside(name: str, at: int) -> str:
+    """The start of _RUN's window as the canvas frame shows it once opened from a link at #name: its own address carries
+    the canvas page's #page- name, and its navigation entry the address it was opened at, at time at."""
+    return ("window: { location: { hash: '#page-7f9f63c84884' }, performance: { getEntriesByType() { return [{ name: "
+            f"'https://canvas.frame.example/_f/1/#{name}' }}]; }}, timeOrigin: {at} }},")
+
+
 def _story_map() -> StoryMap:
     story_map = StoryMap()
     epic = Epic("Choose Lines", 1)
@@ -282,6 +289,22 @@ with description("a story explorer that a screen moves") as self:
             run = _RUN.replace("hash: ''", "hash: '#story=" + _ADD_LINE + "&scenario=" + _TWO_ACTIONS + "&step=4'", 1)
             answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)["step"]).to(equal("When the Customer removes the Atlas line\nThen the cart holds only Ace"))
+
+        with it("should open at the step group of the step a plain-name link names by path, from the address the canvas frame above it was opened at"):
+            files = GraphCanvas.of(_two_actions_map(), _two_actions_ux_map()).files()
+            code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+            run = _RUN.replace("window: { location: { hash: '' },", _opened_from_outside("story~" + (_TWO_ACTIONS + "/step-4").replace("/", "~"), 1000), 1)
+            answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
+            expect(json.loads(answer.stdout)["step"]).to(equal("When the Customer removes the Atlas line\nThen the cart holds only Ace"))
+
+        with it("should open at a link clicked inside the canvas after the canvas was opened from outside"):
+            files = GraphCanvas.of(_two_actions_map(), _two_actions_ux_map()).files()
+            code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+            clicked = f"story={_ADD_LINE}&scenario={_TWO_ACTIONS}&step=1&at=5000"
+            run = _RUN.replace("window: { location: { hash: '' },", _opened_from_outside("story~" + (_TWO_ACTIONS + "/step-4").replace("/", "~"), 1000), 1).replace(
+                "localStorage: { getItem() { return null; } } }", "localStorage: { getItem() { return '" + clicked + "'; } } }", 1)
+            answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
+            expect(json.loads(answer.stdout)["step"].startswith("Given")).to(equal(True))
 
         with it("should not open a story the link names by its name"):
             files = GraphCanvas.of(_story_map(), _ux_map()).files()
