@@ -194,6 +194,17 @@ test("a new session named in Bolt's list is created, opened and made Bolt's sess
   await ui.unmount()
 })
 
+test("the new session named in Bolt's list is opened as created and becomes Bolt's session by its session.json", async ($, on) => {
+  const { called, stored } = leadChat(on)
+  await boardRead($, called)
+  const ui = await bandAsked($, stored, 'Bolt', 'session')
+
+  await $.ui.input({ plugin: 'cdd-board', key: 'new-session', text: 'Refund flow' })
+
+  expect([callOf(called, 'ticket.activate').ticket, callOf(called, 'bot.open_session')]).toEqual(['refund-flow', { chat: 'chat-1', bot: 'Bolt', session_file: 'C:/work/shop-refund-flow/.sessions/refund-flow/session.json' }])
+  await ui.unmount()
+})
+
 test("a Backlog item started in Bolt's list is started, opened and made Bolt's session", async ($, on) => {
   const { called, stored } = leadChat(on)
   await boardRead($, called)
