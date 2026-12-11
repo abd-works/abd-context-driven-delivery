@@ -71,7 +71,10 @@ with description("the check after an edit of one file, on this repository's grap
         self.run = _CheckOfOneFile()
 
     with after.all:
-        self.run.leave()
+        # A before.all that failed set no run; its own failure is the one to show, not a missing attribute here.
+        run = getattr(self, "run", None)
+        if run is not None:
+            run.leave()
 
     with it("should hold the repository's whole graph as the check starts"):
         expect(self.run.held).to(be_above(_NODES_OF_THE_REPOSITORY))
