@@ -96,6 +96,73 @@ with describe(Queue):
             self.queue.item(self.queue.prompts[0].id).add_interruption("The path in a decision is hard to see; colour it.", title="Colour the path")
             expect(self.queue.prompts[0].listed_steps[-1]["title"]).to(equal("Colour the path"))
 
+        # Card 4249e9da5ee9, 2026-12-10: titled with item.set_title, the done card read "(untitled)" after item-step.back
+        # on it. Every operation that rewrites a card keeps the title it was given.
+        with context("that the card is titled, then changed"):
+            with before.each:
+                self.titled = self.queue.prompts[0].id
+                self.queue.item(self.titled).set_steps([{"text": "Read the epic", "state": "done"}, {"text": "Write them", "state": "done"}, {"text": "[human review] Look at them.", "state": "pending"}])
+                self.queue.item(self.titled).set_title("Write the scenarios of the queue band")
+
+            def title_after(self, change):
+                change(self.queue.item(self.titled))
+                return next(prompt.title for prompt in Queue("chat-1", self.folder / "prompt-queue.json").prompts if prompt.id == self.titled)
+
+            # The cause, 2026-12-10: the dev lane's server ran graph-fixes code from before titles, whose record wrote
+            # only the keys it knew, so its write stripped the title the stable lane's server gave the card.
+            with it("writes back as it read them the keys of a card it does not keep itself, as a field a newer server added"):
+                held = self.queue._file.read()
+                held["prompts"][0]["shown_as"] = "the band's own field"
+                self.queue._file.write(held)
+                self.queue.item(self.titled).step(0).back()
+                expect(Queue("chat-1", self.folder / "prompt-queue.json")._file.read()["prompts"][0]["shown_as"]).to(equal("the band's own field"))
+
+            with it("keeps its title through a step back on the card once done"):
+                expect(self.title_after(lambda item: (item.done(), item.step(2).back()))).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through a step back with no number"):
+                expect(self.title_after(lambda item: item.step(0).back())).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through a step on"):
+                expect(self.title_after(lambda item: item.step(1).on())).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through opening it again once done"):
+                expect(self.title_after(lambda item: (item.done(), item.reopen()))).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through marking it done"):
+                expect(self.title_after(lambda item: item.done())).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through the person's answer to its decision"):
+                expect(self.title_after(lambda item: item.answer(3, "Yes, they read well"))).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through the person's tick of its review"):
+                expect(self.title_after(lambda item: item.step(3).review_done())).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through an edit of its text"):
+                expect(self.title_after(lambda item: item.edit("Write every scenario of the queue band"))).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through new steps"):
+                expect(self.title_after(lambda item: item.set_steps([{"text": "Read the epic", "state": "pending"}]))).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through a step added"):
+                expect(self.title_after(lambda item: item.add_step("Validate them"))).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through an interruption filed and split off it"):
+                expect(self.title_after(lambda item: (item.add_interruption("Colour the path", title="Colour the path"), item.split()))).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through a step removed"):
+                expect(self.title_after(lambda item: item.step(1).remove())).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through a move"):
+                expect(self.title_after(lambda item: item.move(1))).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through being given to a robot"):
+                expect(self.title_after(lambda item: item.assign("Sparky"))).to(equal("Write the scenarios of the queue band"))
+
+            with it("keeps its title through waiting on the person and then not"):
+                expect(self.title_after(lambda item: (item.wait_on_person(), item.stop_waiting()))).to(equal("Write the scenarios of the queue band"))
+
+
         with it("shows a card closed to its title until the person opens it"):
             expect(self.queue.prompts[0].is_open).to(equal(False))
 

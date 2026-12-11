@@ -623,6 +623,10 @@ class ItemSteps:
         return self._steps[number - 1]
 
 
+# The keys of a card that *Item* reads and writes itself; any other key a card holds it writes back as it read it.
+_ITEM_KEYS = frozenset({"id", "text", "steps", "attachments", "is_done", "robot", "waits_on_chat", "deleted_attachments", "title", "is_open", "open_decisions", "refers_to"})
+
+
 @noCatalog
 @identity("id")
 @agent_toolset
@@ -649,6 +653,9 @@ class Item:
         self._is_open: bool = record.get("is_open", False) is True
         self._open_decisions: list[int] = list(record.get("open_decisions", []))
         self._refers_to: DecisionReference | None = record.get("refers_to")
+        # The keys of the card this server does not keep itself, such as a field a newer server added: written back as
+        # they were read, so a server one lane behind never strips a card of what the other lane gave it.
+        self._kept_unread: dict = {key: value for key, value in record.items() if key not in _ITEM_KEYS}
 
     @classmethod
     def new(cls, text: str, steps: list[str] | None = None, robot: str = "", title: str = "") -> Item:
@@ -1100,8 +1107,9 @@ class Item:
     def record(self) -> dict:
         """What the queue's file keeps of it: id and text, and steps, attachments, is_done, robot and waits_on_chat only
         when it has them, the keys the stable and dev lanes' servers both read; and, once it has left the queue, the
-        files deleted with it, which only its copy in the queue archive keeps."""
-        kept: dict = {"id": self._id, "text": self._text}
+        files deleted with it, which only its copy in the queue archive keeps. Any key it read and does not keep itself is
+        written back as it was read."""
+        kept: dict = {**self._kept_unread, "id": self._id, "text": self._text}
         if self._has_steps:
             kept["steps"] = self.steps.listed
         if self._attachments is not None:
