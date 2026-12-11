@@ -37,19 +37,11 @@ class RelinkedFiles:
         if len(read_now) == len(in_graph.nodes()):
             return
         files = {node.source.file for node in read_now if node.source.file}
-        changed = self.changed_names = self._changed_names(read_now, in_graph.loading.forgotten_names)
+        changed = self.changed_names = changed_names(read_now, in_graph.loading.forgotten_names)
         held = {node.source.file for node in in_graph.nodes() if node.type in _LINKED_TYPES and node.source.file}
         text_of = reading.code_index.answers.text_of
         naming = {file for file in held - files if names_any(text_of(file), changed)}
         self._files = files | (in_graph.loading.unlinked_files & held) | naming
-
-    def _changed_names(self, read_now: list, forgotten: Counter) -> set[str]:
-        """Every class name read now or dropped, and each member name declared a different number of times now."""
-        before = Counter({key: count for key, count in forgotten.items() if key[0] in _LINKED_TYPES})
-        now = Counter((node.type, node.name) for node in read_now if node.type in _LINKED_TYPES)
-        classes = {name for kind, name in before.keys() | now.keys() if kind == _CLASS_TYPE}
-        members = {name for (kind, name) in before.keys() | now.keys() if kind != _CLASS_TYPE and before[(kind, name)] != now[(kind, name)]}
-        return classes | members
 
     def links(self, file: str | None) -> bool:
         """Whether the read links what the code of file reaches: every file on a whole read."""
@@ -65,6 +57,24 @@ class RelinkedFiles:
         """Whether the read links only some files, as a refresh does, so the nodes it links again keep the edges they
         had until it drops them."""
         return self._files is not None
+
+
+def changed_names(read_now: list, forgotten: Counter) -> set[str]:
+    """The names a refresh changed what a file's code can reach by: every class name read now or dropped, since a file
+    naming one may import or annotate the class's new node, and each name declared a different number of times now
+    (``names_declared_differently``)."""
+    classes = {node.name for node in read_now if node.type == _CLASS_TYPE} | {name for kind, name in forgotten if kind == _CLASS_TYPE}
+    return classes | names_declared_differently(read_now, forgotten)
+
+
+def names_declared_differently(read_now: list, forgotten: Counter) -> set[str]:
+    """Each class or member name the nodes read now declare a different number of times than the nodes the refresh
+    dropped did: a call there may reach a node of that name now, or another one now that one is gone. A name declared as
+    often as before reaches the same nodes it did; a call that reached a node the refresh dropped is in a file that lost
+    an edge, and linked again for that."""
+    before = Counter({key: count for key, count in forgotten.items() if key[0] in _LINKED_TYPES})
+    now = Counter((node.type, node.name) for node in read_now if node.type in _LINKED_TYPES)
+    return {name for (kind, name) in before.keys() | now.keys() if before[(kind, name)] != now[(kind, name)]}
 
 
 def names_any(text: str, names: set[str]) -> bool:

@@ -69,6 +69,14 @@ def _whole_read(project: BookshopWorkingCopy) -> dict:
     return graph_state(graph)
 
 
+def _story_tests_reaching(project: BookshopWorkingCopy, file: str) -> set[str]:
+    """The steps of each story test one of whose steps links to a node read from file: a refresh that drops that node
+    links each step of such a test again."""
+    steps = [node for kind in ("Given", "When", "Then") for node in project.stories.nodes(kind)]
+    tests = {step.source.file for step in steps for edge in project.graph.edges.from_parent("invokes", step) if (edge.child.source.file or "").replace("\\", "/") == file}
+    return {step.node_id for step in steps if step.source.file in tests}
+
+
 def _steps(project: BookshopWorkingCopy) -> int:
     """How many steps Stories holds."""
     return sum(len(project.stories.nodes(kind)) for kind in ("Given", "When", "Then"))
@@ -119,6 +127,21 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
         with it("should link again to the model fewer steps than Stories holds"):
             expect(len(set(self.counted.terms))).to(be_below(_steps(self.project)))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    # Card 74623e2c9bba (#187): a refresh of one code file linked again every step whose code named any class or member
+    # the file declares, such as a step reading another class's total, so a refresh of one file of a large repository
+    # linked nearly every step. A body changed with every name kept reaches no node it did not reach before.
+    with context("that changes the body of an operation steps invoke, keeping every name the file declares"):
+        with before.all:
+            self.reaching = _story_tests_reaching(self.project, _ORDER)
+            self.counted = _edited(self.project, _ORDER, '        self.status = "packed"\n', '        self.status = "packed"  # packed now\n')
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should link again only the steps of story tests whose steps reached the file's code"):
+            expect(set(self.counted.code) - self.reaching).to(equal(set()))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))
