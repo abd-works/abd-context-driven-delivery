@@ -467,6 +467,25 @@ with description("Clean Engineering reading code into its graph"):
         with it("should link the member to the class as read again"):
             expect([edge.child is self.line for edge in self.fixture.practice.reading.graph.edges.from_parent("hasType", self.till_line)]).to(equal([True]))
 
+    # Card df1f8e4d6e28: the till calls the cart's operation through what a factory answers, so its text names no class
+    # of the cart's file; only the edge it lost when the refresh read the cart's file again says to link it again.
+    with context("with a refresh of the file of an operation a member of another file calls without naming its class"):
+        with before.all:
+            self.fixture = practice_from_files({
+                "shop/cart.py": "class Cart:\n    def total(self) -> int:\n        return 1\n",
+                "shop/factory.py": "from shop.cart import Cart\n\n\ndef make() -> Cart:\n    return Cart()\n",
+                "shop/till.py": "from shop.factory import make\n\n\nclass Till:\n    def pay(self) -> int:\n        return make().total()\n",
+            })
+            (self.fixture.root / "shop/cart.py").write_text("class Cart:\n    def total(self) -> int:\n        return 1  # read again\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            in_graph = self.fixture.practice.reading.in_graph
+            self.total = next(node for node in in_graph.nodes("Operation") if node.name == "total")
+            self.pay = next(node for node in in_graph.nodes("Operation") if node.name == "pay")
+
+        with it("should link the member to the operation as read again"):
+            invoked = [edge.child for edge in self.fixture.practice.reading.graph.edges.from_parent("invokes", self.pay)]
+            expect([node is self.total for node in invoked if node.name == "total"]).to(equal([True]))
+
 
     # Hardening regression run (graph_build_heavy_spec): OoadClass's property named properties took the place of the
     # group its class's properties sit under, so it was its own parent and a save walking up from it never ended.
