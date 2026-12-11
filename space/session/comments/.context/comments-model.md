@@ -60,7 +60,6 @@ A session's comments, kept in its work folder's `comments.json` so they stay whe
 	// handed to the chat as work, naming the session: a card titled by the comment on the chat's prompt queue while the queue is on, else a fill in the chat's prompt for the person to send, as before; a chat that is not connected refuses it and the comment stays not sent; a comment on lines its file no longer holds is refused before anything is handed over
 	-> [Chat](../../../../harness/chat/.context/chat-model.md#chat).hand_work
 	---<<raises>>--> ChatNotConnectedError
-	---<<raises>>--> ChatNotConnectedError
 	---<<raises>>--> LinesCommentNoLongerOnItsLinesError
 + fix(path: str, chat: str, rule: str = "", cross_file: bool = False): Comments
 + send_open(chat: str): Comments
@@ -149,14 +148,16 @@ The *NodeComment* is a comment on a node or an edge of the knowledge graph, in a
 ------
 + anchor: str
 	// data field: its path, written as practice, then each node and edge
+// Finding Its Node
 + path: SelectionPath
 	// data field
-+ format: str
-	// data field: the format the comment was made in, such as markdown, drawio or knowledge graph
 + node: Node
 	// the node the path ends at, as the graph holds it now
 	-> [Graph](../../../../harness/graph/.context/graph-model.md#graph).node
 	---<<raises>>--> NodeCommentNamesNothing
+// Its Node's Details
++ format: str
+	// data field: the format the comment was made in, such as markdown, drawio or knowledge graph
 + prompt: str
 	// the comment, then the node's practice, level, name, fidelity and format, its file and lines now, and its path written id:<path>, which the card it becomes is found by on every pane that shows the node
 

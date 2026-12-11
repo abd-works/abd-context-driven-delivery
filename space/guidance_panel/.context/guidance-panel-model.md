@@ -83,11 +83,14 @@ The *GuidancePanel* is the view model of the panel's pane. It is made with the g
 
 The *GuidancePanelView* draws the GuidancePanel as its own pane across the top of the page: the repositories, the session, the git buttons, the guidance selection, the panes' switches, the chat, the apps and the version, then the failures under them. It draws one view for each object at the top of the panel and lays them out; every view below those is drawn by the view of the object that holds it.
 
-+ GuidancePanelView(panel: GuidancePanel)
++ GuidancePanelView(panel: GuidancePanel, rightPanel: RightPanel)
 ------
 + << association >> panel: GuidancePanel
++ << association >> rightPanel: RightPanel
 ----
 + render(): Element
+	-> RightPanel.openErrors
+	-> RightPanel.openQueuedCards
 	-> ReposView.render
 	-> SessionsView.render
 	-> SessionView.render
@@ -119,26 +122,27 @@ The *RightPanel* is the view model of the one column at the right of the Guidanc
 
 + RightPanel(queue: QueueClientGenerated, violations: AppClientGenerated, panel: GuidancePanel)
 ------
-+ shown: string
-	// none, report, errors or queued-cards
-+ node: string
-	// the path of the node whose cards it lists; empty lists every card
-+ isAnswering: boolean
-	// false once a read of what it shows failed, until a read answers again
 + << association >> queue: QueueClientGenerated
 + << association >> violations: AppClientGenerated
 + << association >> panel: GuidancePanel
-----
+// What It Shows
++ shown: string
+	// none, report, errors or queued-cards; one at a time
++ node: string
+	// the path of the node whose cards it lists; empty lists every card
 + openReport(practice: string, fidelity: string): void
 	// the RulesCollectionView's count opens it here, no longer in a window of its own
 	-> AppClientGenerated.address
 + openErrors(): void
-	// the error icon opens it here; the failures stay the GuidancePanel's
+	// the panel's error icon opens it here; the failures stay the GuidancePanel's
 + openQueuedCards(node: string): void
 	// empty node opens every card, as the panel's queue button does; a node's stage counts open only the cards about it
 	-> QueueClientGenerated.showWhole
 	-> QueueClientGenerated.cardsAbout
 + close(): void
+// Keeping Up To Date
++ isAnswering: boolean
+	// false once a read of what it shows failed, until a read answers again; never the old cards shown as current
 + changed(): void
 	-> QueueClientGenerated.showWhole
 	-> QueueClientGenerated.cardsAbout
@@ -168,9 +172,15 @@ The *QueuedCardsView* draws the chat's queued cards in the right panel as the qu
 ------
 + << association >> queue: QueueClientGenerated
 + node: string
-----
 + render(): Element
+	// each robot with its cards, or one list, each card with its title, steps and waiting decisions; with none waiting, that the chat has none
+// Reviews
++ accept(item: string, step: number): void
+	// a review already accepted in the band is refused, and the step then shows as done
 	-> ItemStepClientGenerated.reviewDone
+// Decisions
++ answer(item: string, step: number, answer: string): void
+	// an answer of only spaces is refused, and the question stays waiting
 	-> ItemClientGenerated.answerFromPanel
 
 ## StoryExplorerPane
