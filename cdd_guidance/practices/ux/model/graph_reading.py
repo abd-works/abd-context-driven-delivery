@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Iterator
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.documents_read import DocumentsRead
-from harness.graph.edge import NAMED_ON_FACT, EdgeFacts
+from harness.graph.edge import NAMED_ON_FACT, EdgeFacts, EdgeType
 from harness.graph.graph import Node
 from harness.graph.location import Location
 from harness.graph.model_node import schema_sync_paused
@@ -217,6 +217,10 @@ class UxReading(PracticeReading):
         """Link interaction to the When→Then pair it now writes, in place of the steps it linked before: its
         ``whenStep`` and ``thenSteps`` edges and each step's ``pairedOn`` back, as a read of its file links them."""
         _InteractionPairLinks(self).relinked(interaction)
+
+    def pair_unlinked(self, interaction: Node) -> None:
+        """Drop interaction's links to its When→Then pair, and each step's ``pairedOn`` it, as it is taken out."""
+        _InteractionPairLinks(self).unlinked(interaction)
 
 
     def _restore_slices(self, slices: list[tuple[str, str]]) -> None:
@@ -485,13 +489,24 @@ class UxPartsAsRead:
             # Placed by the graph below, at the line of its file that names it, not where its parse put it.
             node.source = None
         held.remove(part)
-        next(children for children in parent._child_lists if children.kind == held.kind).append(part)
+        self._held_under(part, parent, held.kind)
         # Each node of part was held before its edge to parent was recorded, so the path it was held at is forgotten.
         self._reading.graph.paths.placed(part)
         map_node = self._reading.in_graph.nodes_at_path(self._map.local_name)
         holder = next((node for node in map_node if node.source is not None and node.source.file == self._file.relative), parent)
         self._reading.placed_again(self._file.relative, self._file.text, holder)
         self._linked(part)
+
+    def _held_under(self, part: UxNode, parent: Node, kind: str) -> None:
+        """Hold part under parent in its list of kind: a model node's own list records the edge as it is appended, while
+        a node the graph restored from its saved copy holds its parts only by its edges, so part joins the practice and
+        its edge from parent is recorded."""
+        listed = next((children for children in getattr(parent, "_child_lists", []) if children.kind == kind), None)
+        if listed is not None:
+            listed.append(part)
+            return
+        part.join(self._reading.practice)
+        self._reading.graph.edges.record(EdgeType.from_kind(kind), parent, part)
 
     def _linked(self, part: UxNode) -> None:
         """Join each node of part to each screen of the graph it refers to, under the relationship the schema names."""
@@ -705,15 +720,19 @@ class _InteractionPairLinks(_ServedStoryLinks):
 
     def relinked(self, interaction: Node) -> None:
         """interaction's step edges, and each step's ``pairedOn`` it, dropped, then linked again to the pair it writes."""
+        self.unlinked(interaction)
+        written = interaction.get_fact("step_pair") or {}
+        if written and self._story_tree is not None:
+            self._link_pair(interaction, StepPair.from_record(written))
+
+    def unlinked(self, interaction: Node) -> None:
+        """interaction's step edges, and each step's ``pairedOn`` it, dropped."""
         ux_edges = self._reading.in_graph.edge_index
         steps = [edge.child for kind in (WHEN_STEP, THEN_STEPS) for edge in ux_edges.from_parent(kind, interaction)]
         ux_edges.drop(lambda edge: edge.kind in (WHEN_STEP, THEN_STEPS) and edge.parent is interaction)
         # Each step keeps its pairedOn edge on its own practice's edges.
         for practice in {id(step.practice): step.practice for step in steps}.values():
             self._graph.practices.part_of(practice).edge_index.drop(lambda edge: edge.kind == PAIRED_ON and edge.child is interaction)
-        written = interaction.get_fact("step_pair") or {}
-        if written and self._story_tree is not None:
-            self._link_pair(interaction, StepPair.from_record(written))
 
     def steps_of(self, where: str, pair: StepPair) -> list[Node]:
         """The When then each Then pair links, each followed by its path; *NoStepPair*, naming where, when a link reaches

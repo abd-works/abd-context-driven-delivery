@@ -169,6 +169,7 @@ class JsonRecordNode:
             "put_before": lambda: self._held_put_before(record, arguments["path"], arguments["before"]),
             "put_in": lambda: self._part_put_in_record(record, read.records_read, dict(arguments)),
             "set_interaction_pair": lambda: self._interaction_pair_written(record, arguments),
+            "take_interaction_out": lambda: self._held_taken_out(record, arguments["interaction"]),
         }
         if operation not in edits or record is None:
             raise OwnLinesNotWritten(self, operation)
@@ -233,6 +234,12 @@ class JsonRecordNode:
             moved.fact_given(interaction, "step_pair", arguments["step_pair"])
             moved.fact_given(interaction, "state", arguments["state"])
             interaction.practice.reading.pair_linked(interaction)
+            return
+        if operation == "take_interaction_out":
+            interaction = self.interaction_named(arguments["interaction"])
+            interaction.practice.reading.pair_unlinked(interaction)
+            moved.removed(interaction.path)
+            self._placed_again(self._map_holding(self._graph_node))
             return
         super().span_taken(moved, operation, arguments)
 
@@ -313,14 +320,28 @@ class JsonRecordNode:
         path = f"{node.path}/{Name(name).kebab}"
         if any(each.source is not None and each.source.file == self.change_file for each in in_graph.nodes_at_path(path)):
             raise OwnLinesNotWritten(self, f"new {node_type}")
+        file = Path(in_graph.source_root) / node.source.file
+        before = list(self.persisted_on.file_texts.of(file))
         if not self._span_rendered(self.lines_format, None, "put_in", {"type": node_type, "name": name, **fields}):
             raise OwnLinesNotWritten(self, f"new {node_type}")
+        try:
+            self._taken_in(node, path, node_type)
+        except Exception:
+            # The graph did not take the new part, so its lines come out again: a part written but never taken is
+            # written twice by the next try, under one name.
+            self.persisted_on.file_texts.write(file, before)
+            raise
+        return self
+
+    def _taken_in(self, node: Node, path: str, node_type: str) -> None:
+        """Have the graph take the part just written at path under node, at the line that names it, and place every
+        node of the map again; refused when the file names no part there (*OwnLinesNotWritten*)."""
+        in_graph = node.practice.reading.in_graph
         parts = node.practice.reading.parts_as_read(node.source.file)
         line = parts.line_of(path) if parts is not None else 0
         if not line or MovedInGraph(in_graph, node.source.file).added_at(line, node) is None:
             raise OwnLinesNotWritten(self, f"new {node_type}")
         self._placed_again(self._map_holding(node))
-        return self
 
     def _placed_again(self, holder: Node) -> None:
         """Place each node under holder, and each reference it makes, at the line of its file that now names it

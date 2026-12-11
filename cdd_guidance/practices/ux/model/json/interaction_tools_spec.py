@@ -53,7 +53,7 @@ _MAP_WRITTEN = JsonUxMap().parse(json.dumps(_MAP)).save()
 class _Shop:
     """The shop's story map, scenarios and UX map in a folder of their own, read into one graph by Stories and UX."""
 
-    def __init__(self) -> None:
+    def __init__(self, reopened: bool = False) -> None:
         self._folder = tempfile.TemporaryDirectory()
         self.root = Path(self._folder.name).resolve()
         for relative, text in {**_FILES, _MAP_FILE: _MAP_WRITTEN}.items():
@@ -62,6 +62,11 @@ class _Shop:
         self.text_before = self.text
         self.graph = Graph()
         self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in ("ux", "stories")}, force=True)
+        if reopened:
+            # A restarted server opens the graph from its save, which holds each node as a plain node of the graph.
+            self.graph.save_json()
+            self.graph = Graph()
+            self.graph.reads.open_saved(self.root)
         self.ux = self.graph.practices.named("ux").reading.in_graph
 
     @property
@@ -70,6 +75,12 @@ class _Shop:
 
     def node(self, node_type: str, name: str):
         return next(node for node in self.ux.nodes(node_type) if node.name == name)
+
+    def tool_node(self, kind, name: str):
+        """The node of kind a tool call loads for the graph's node called name, as ``PersistentNode.load`` does: standing
+        on the plain node a graph opened from its save holds."""
+        node = self.node(kind.__name__, name)
+        return node if isinstance(node, kind) else kind.from_graph_node(node, self.graph.practices.named("ux"), _MAP_FILE)
 
     def written(self, *holders: str) -> list[dict]:
         """The interactions the file writes on the record at the path of names, from its first screen down."""
@@ -96,6 +107,10 @@ def _set_pair(holder, interaction: str, when: str, thens: list[str], state: dict
     inspect.unwrap(type(holder).set_interaction_pair)(holder, interaction, when, thens, state)
 
 
+def _remove(holder, interaction: str) -> None:
+    inspect.unwrap(type(holder).remove_interaction)(holder, interaction)
+
+
 with description("an interaction given its When→Then pair through a node tool"):
     with context("added to a control"):
         with before.all:
@@ -116,6 +131,22 @@ with description("an interaction given its When→Then pair through a node tool"
 
         with it("should write the interaction in the screen's record, keeping no state"):
             expect(self.shop.written()).to(equal([{"name": "pick a book", "pair": {"when": _PICKS, "thens": [_SHOWN]}}]))
+
+        with it("should link it to its pair"):
+            expect(self.shop.paired("pick a book")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+
+    with context("added to a screen of a graph opened again from its save"):
+        with before.all:
+            self.shop = _Shop(reopened=True)
+            _new_interaction(self.shop.tool_node(Screen, "Book List"), "pick a book", _PICKS, [_SHOWN])
+
+        with it("should write the interaction in the screen's record once"):
+            expect(self.shop.written()).to(equal([{"name": "pick a book", "pair": {"when": _PICKS, "thens": [_SHOWN]}}]))
+
+        with it("should hold it under the screen on the graph"):
+            screen = self.shop.node("Screen", "Book List")
+            held = [edge.child.name for edge in self.shop.graph.edges.from_parent("interactions", screen)]
+            expect(held).to(equal(["pick a book"]))
 
         with it("should link it to its pair"):
             expect(self.shop.paired("pick a book")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
@@ -164,3 +195,49 @@ with description("an interaction given its When→Then pair through a node tool"
         with it("should drop the state when none is given"):
             _set_pair(self.control, "open the list", _PICKS, [_SHOWN])
             expect(self.shop.node("Interaction", "open the list").state).to(be_none)
+
+    with context("an interaction taken out"):
+        with before.all:
+            self.shop = _Shop()
+            self.control = self.shop.node("Control", "Open")
+            _new_interaction(self.control, "open the list", _OPENS, [_LISTED, _SORTED], {"page": "list"})
+            self.steps = [edge.child for kind in ("whenStep", "thenSteps") for edge in self.shop.graph.edges.from_parent(kind, self.shop.node("Interaction", "open the list"))]
+            _remove(self.control, "open the list")
+
+        with it("should take it out of the control's record"):
+            expect(self.shop.written("Books", "Open")).to(equal([]))
+
+        with it("should take it off the graph"):
+            expect([node.name for node in self.shop.ux.nodes("Interaction")]).to(equal([]))
+
+        with it("should leave its steps paired on nothing"):
+            expect([edge for step in self.steps for edge in self.shop.graph.edges.from_parent("pairedOn", step)]).to(equal([]))
+
+        with it("should refuse an interaction the control does not carry out"):
+            expect(lambda: _remove(self.control, "open the list")).to(raise_error(InteractionNotFound))
+
+    with context("added where the graph does not take it"):
+        with before.all:
+            from cdd_guidance.practices.ux.model.graph_reading import UxPartsAsRead
+
+            self.shop = _Shop()
+            taken = UxPartsAsRead.recorded
+
+            def refused(parts, part, parent):
+                raise AttributeError("the graph took no part")
+
+            UxPartsAsRead.recorded = refused
+            try:
+                self.failed = None
+                try:
+                    _new_interaction(self.shop.node("Control", "Open"), "open the list", _OPENS, [_LISTED, _SORTED])
+                except AttributeError as failure:
+                    self.failed = failure
+            finally:
+                UxPartsAsRead.recorded = taken
+
+        with it("should raise what stopped it"):
+            expect(str(self.failed)).to(equal("the graph took no part"))
+
+        with it("should leave the file as it was, so a second try writes it once"):
+            expect(self.shop.text).to(equal(self.shop.text_before))

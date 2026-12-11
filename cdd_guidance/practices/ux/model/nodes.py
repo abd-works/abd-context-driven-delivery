@@ -238,6 +238,14 @@ class ServesStories(UxNode):
         return self.rendered("set_interaction_pair", interaction=found.local_name, step_pair=pair.as_record(),
                              state=dict(state) if state else None)
 
+    def interaction_taken_out(self, interaction: str) -> "ServesStories":
+        """Take this node's interaction (its name or its path's last part) out of its file and off the knowledge graph,
+        with its links to its When→Then pair; answer this node. *InteractionNotFound* for an interaction it does not
+        carry out. Where two interactions of this node share the name, as a write that failed half way left them, the
+        first is taken out."""
+        found = self.interaction_named(interaction)
+        return self.rendered("take_interaction_out", interaction=found.local_name)
+
     def interaction_named(self, interaction: str) -> Node:
         """The interaction called interaction, by its name or its path's last part, of this node as the knowledge graph
         holds it; *InteractionNotFound* for none."""
@@ -340,6 +348,15 @@ class Control(ServesStories):
         had; answer the control. A pair that is no When→Then pair, or a link that reaches no step, is refused before any
         line is written (*NoStepPair*)."""
         return self.interaction_pair_set(interaction, when, thens, state)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_interaction(self, interaction: str) -> Control:
+        """Take this control's interaction, by its name, out of its record and off the knowledge graph, with its
+        links to its When→Then pair; answer the control. Where two of its interactions share the name, the first is
+        taken out (*InteractionNotFound* for none)."""
+        return self.interaction_taken_out(interaction)
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -538,6 +555,15 @@ class Screen(ServesStories):
         had; answer the screen. A pair that is no When→Then pair, or a link that reaches no step, is refused before any
         line is written (*NoStepPair*)."""
         return self.interaction_pair_set(interaction, when, thens, state)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_interaction(self, interaction: str) -> Screen:
+        """Take this screen's interaction, by its name, out of its record and off the knowledge graph, with its
+        links to its When→Then pair; answer the screen. Where two of its interactions share the name, the first is
+        taken out (*InteractionNotFound* for none)."""
+        return self.interaction_taken_out(interaction)
 
     @mcp
     @agent_tool
