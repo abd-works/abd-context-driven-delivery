@@ -101,9 +101,10 @@ declare module 'claude-code' {
       // with, kept from a launch and a check every few seconds, so the band draws a robot working without asking the
       // engine while it draws.
       agentsAtWork: { id: string; description: string }[]
-      // When the check of the sub-agents at work waiting on the clock is due, in milliseconds since 1970; 0 while none
-      // waits. Kept with the session rather than in the module, so a wait lost with a reload holds nothing up for long.
-      agentsCheckDueAt: number
+      // The check of the sub-agents at work waiting on the clock: when it is due, in milliseconds since 1970, and the
+      // chain that waits, named by the band's load; no chain while none waits. Kept with the session, so two launches
+      // claim the wait in one update and a wait marked before a reload is known as lost.
+      agentsCheckDueAt: { at: number; chain: string }
       // The person's last focus move in the band and last press, each with its element and when, so a click's own move
       // of the focus ring is told from Tab's on the desktop.
       ringMoves: { focused?: { element: string; at: number }; pressed?: { element: string; at: number } }

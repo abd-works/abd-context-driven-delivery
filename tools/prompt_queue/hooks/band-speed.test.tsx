@@ -149,7 +149,11 @@ for (const key of ['card-title-c3', 'steps-c3', 'card-decision-c3-7-fold', 'outs
 test('a check of the robots at work that finds them as they were draws nothing again', async ($, on) => {
   const seeded = seedLongQueue(on)
   seeded.stored.agentsAtWork = { value: [{ id: 's1', description: 'Bolt: card c3' }], version: 1 }
-  on('agent.list', () => ({ value: [{ id: 's1', status: 'running', description: 'Bolt: card c3', type: 'strategic-robot', cwd: 'C:/work' }] }) as never)
+  const asked: string[] = []
+  on('agent.list', () => {
+    asked.push('agent.list')
+    return { value: [{ id: 's1', status: 'running', description: 'Bolt: card c3', type: 'strategic-robot', cwd: 'C:/work' }] } as never
+  })
   const waits: (() => void)[] = []
   on('clock.after', () => new Promise<{ value: undefined }>(resolve => waits.push(() => resolve({ value: undefined }))))
   on('command.register', () => ({ value: undefined }) as never)
@@ -168,5 +172,6 @@ test('a check of the robots at work that finds them as they were draws nothing a
   const redraws = seeded.writes.filter(written => drawn.has(written) && written !== 'queue')
   await ui.unmount()
 
-  expect(redraws).toEqual([])
+  // The check did run: it asked the engine once, and found the robots as they were.
+  expect([asked, redraws]).toEqual([['agent.list'], []])
 })

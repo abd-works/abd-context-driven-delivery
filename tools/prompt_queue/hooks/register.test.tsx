@@ -413,7 +413,9 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     return { value: stored[key] ?? { value: undefined, version: 0 } }
   })
   on('state.set', (_, e) => {
-    const { key, value } = e as { key: string; value: unknown }
+    const { key, value, ifVersion } = e as { key: string; value: unknown; ifVersion?: number }
+    // A write made against a version since written is missed, as the engine's store misses it: update reads again.
+    if (ifVersion !== undefined && ifVersion !== (stored[key]?.version ?? 0)) return { value: { isSet: false, version: stored[key]?.version ?? 0 } }
     const version = (stored[key]?.version ?? 0) + 1
     stored[key] = { value, version }
     return { value: { isSet: true, version } }
@@ -3727,6 +3729,95 @@ test('a check with nothing launched or finished meanwhile keeps what the engine 
   const listed = [{ id: 's1', description: 'Bolt: card b' }]
 
   expect(agentsAtWorkAfter(listed, [{ id: 's3', description: 'Old: gone' }], new Map())).toEqual(listed)
+})
+
+/** A queue in sub-agent mode whose robots launch sub-agents s1, s2, ... in turn, each launch through the Agent tool. */
+function launchingQueue($: TestEngine, on: TestOn) {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  let launched = 0
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: `s${++launched}` }))
+  on('tool.call', async (_, e) => {
+    const call = e as unknown as { tool_use_id: string; description: string; prompt: string }
+    const spawned = await $.agent.spawn({ tool_use_id: call.tool_use_id, description: call.description, prompt: call.prompt } as never)
+    const agentId = (spawned as { agentId: string }).agentId
+    return { result: { status: 'async_launched', agentId }, text: `Async agent launched successfully. agentId: ${agentId}` } as never
+  })
+  const launch = (robot: 'Bolt' | 'Sparky') => $.tool.call({
+    tool: 'Agent', description: `${robot}: its card`, prompt: robot === 'Bolt' ? 'Card [b]: Run the unit tier' : 'Card [a]: Write the scenarios', run_in_background: true,
+  } as never)
+  return { seeded, launch }
+}
+
+// Review of 36afeab51f4f, problem 1: the chat's start ran a check beside one already waiting on the engine, the second
+// took over the record of launches, and the first wrote over a launch made meanwhile.
+test('a launch while two checks wait on the engine stays at work once both have answered', async ($, on) => {
+  const { seeded, launch } = launchingQueue($, on)
+  const answers: (() => void)[] = []
+  on('agent.list', () => new Promise(resolve => answers.push(() => resolve({ value: [listedAgent('s1', 'running', 'Bolt: its card')] } as never))) as never)
+  const waits = heldClock(on)
+  chatStartAnswers(on)
+  await launch('Bolt')
+  waits.find(wait => wait.ms === AGENTS_CHECK_MS)?.pass()
+  await unawaitedWorkSettled()
+  const starting = $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  const answersAsked = async (count: number) => {
+    for (let turn = 0; turn < 20 && answers.length < count; turn++) await unawaitedWorkSettled()
+  }
+  // The chat's start asks the engine first for the robots gone with a restart, then checks the sub-agents at work.
+  await answersAsked(2)
+  answers[1]?.()
+  await answersAsked(3)
+  await launch('Sparky')
+  answers[2]?.()
+  await unawaitedWorkSettled()
+  answers[0]?.()
+  await starting
+  await unawaitedWorkSettled()
+
+  expect([answers.length, (seeded.stored.agentsAtWork?.value as { id: string }[]).map(agent => agent.id).sort()]).toEqual([3, ['s1', 's2']])
+})
+
+// Review of 36afeab51f4f, problem 2: two launches at once each read no check waiting and each started a chain.
+test('two robots launched at once start one chain of checks', async ($, on) => {
+  const { launch } = launchingQueue($, on)
+  on('agent.list', () => ({ value: [] }) as never)
+  const waits = heldClock(on)
+  await Promise.all([launch('Bolt'), launch('Sparky')])
+
+  expect(waits.filter(wait => wait.ms === AGENTS_CHECK_MS).length).toBe(1)
+})
+
+// Review of 36afeab51f4f, problem 2: a check that fired past its deadline cleared the newer chain's mark and started a
+// second chain beside it.
+test("a check that fires long past its time leaves the chain started in its place the only one", async ($, on) => {
+  const { seeded, launch } = launchingQueue($, on)
+  on('agent.list', () => ({ value: [listedAgent('s1', 'running', 'Bolt: its card'), listedAgent('s2', 'running', 'Sparky: its card')] }) as never)
+  const waits = heldClock(on)
+  await launch('Bolt')
+  const due = seeded.stored.agentsCheckDueAt!
+  seeded.stored.agentsCheckDueAt = { value: { ...(due.value as object), at: Date.now() - 3_000 }, version: due.version + 1 }
+  await launch('Sparky')
+  waits.filter(wait => wait.ms === AGENTS_CHECK_MS)[0]?.pass()
+  await unawaitedWorkSettled()
+
+  expect(waits.filter(wait => wait.ms === AGENTS_CHECK_MS).length).toBe(2)
+})
+
+// Review of 36afeab51f4f, problem 3: a reload within a few seconds of the last check found its due time still ahead,
+// scheduled nothing, and the reloaded band never checked again.
+test("the chat's start after a reload checks again, though the wait marked before the reload is not yet due", async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  seeded.stored.agentsCheckDueAt = { value: { at: Date.now() + 3_000, chain: 'a band loaded before' }, version: 1 }
+  on('agent.list', () => ({ value: [listedAgent('s1', 'running', 'Sparky: card 1')] }) as never)
+  const waits = heldClock(on)
+  chatStartAnswers(on)
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  await unawaitedWorkSettled()
+
+  expect(waits.filter(wait => wait.ms === AGENTS_CHECK_MS).length).toBe(1)
 })
 
 // Review of 464bc569a503, problem 3: a clock that refused stopped the launch's own bookkeeping, and the chat's start

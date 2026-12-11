@@ -59,7 +59,11 @@ const robotLaunches = atom({ plugin: 'prompt-queue', key: 'robotLaunches' } as c
 /** The sub-agents in a turn now, so a robot that stopped is told from one still working. */
 const workingAgents = atom({ plugin: 'prompt-queue', key: 'workingAgents' } as const, [] as string[])
 const agentsAtWork = atom({ plugin: 'prompt-queue', key: 'agentsAtWork' } as const, [] as AgentAtWork[])
-const agentsCheckDueAt = atom({ plugin: 'prompt-queue', key: 'agentsCheckDueAt' } as const, 0)
+/** The check of the sub-agents at work waiting on the clock: when it is due, in milliseconds since 1970, and the chain
+ * that waits, named by the band's load and its number there; no chain while none waits. */
+type CheckWaiting = { at: number; chain: string }
+const NO_CHECK_WAITING: CheckWaiting = { at: 0, chain: '' }
+const agentsCheckDueAt = atom({ plugin: 'prompt-queue', key: 'agentsCheckDueAt' } as const, NO_CHECK_WAITING as CheckWaiting)
 /** Which check on each sub-agent is the current one: each turn it starts or ends moves it on, so an older check ends quietly. */
 const robotChecks = atom({ plugin: 'prompt-queue', key: 'robotChecks' } as const, {} as Record<string, number>)
 /** Whether the main chat is in a turn, so play sends at once only when nothing is running. */
@@ -222,9 +226,16 @@ const AT_WORK: ReadonlySet<string> = new Set(['pending', 'running', 'waiting'])
 const AGENTS_CHECK_MS = 5_000
 /** How long past its time a waiting check may be late before another is started in its place, as one lost with a reload. */
 const AGENTS_CHECK_LATE_MS = 2_000
-/** The launches and finishes recorded while a check waits on the engine's list, by sub-agent id: the list was read before
- * them, so they stand over what it says. Absent while no check reads. */
-let changedWhileReading: Map<string, 'launched' | 'finished'> | undefined
+/** This load of the band, apart from every load before it: a wait one of them marked went with its clock. */
+const BAND_LOAD = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+/** How many chains of checks this load of the band has tried to start, numbering each. */
+let chainsStarted = 0
+/** A launch or a finish recorded while a check waits on the engine's list. */
+type AgentChange = 'launched' | 'finished'
+/** The record of launches and finishes of each check waiting on the engine's list now, by sub-agent id: each list was
+ * read before them, so they stand over what it says. A check started beside another, as the chat's start runs one while
+ * a clock's check waits, keeps its own record, and every launch and finish goes into each. */
+const changesWhileReading = new Set<Map<string, AgentChange>>()
 
 /** Ask the engine which sub-agents are at work and keep them in agentsAtWork, writing only when that changed: every
  * write draws the band again, and asking the engine while drawing drew the band again each time any sub-agent moved,
@@ -232,8 +243,8 @@ let changedWhileReading: Map<string, 'launched' | 'finished'> | undefined
  * stands over its list, which was read before it. Checks again every AGENTS_CHECK_MS while any is at work, and after a
  * read that failed, so a robot whose sub-agent ended is never left orange. */
 export async function checkAgentsAtWork($: EngineInterface): Promise<void> {
-  const changed = new Map<string, 'launched' | 'finished'>()
-  changedWhileReading = changed
+  const changed = new Map<string, AgentChange>()
+  changesWhileReading.add(changed)
   try {
     const atWork = await agentsAtWorkListed($)
     if (atWork === undefined) {
@@ -245,13 +256,13 @@ export async function checkAgentsAtWork($: EngineInterface): Promise<void> {
     if (JSON.stringify(keptOf(kept)) !== JSON.stringify(kept)) await update($, agentsAtWork, keptOf)
     if (keptOf(await read($, agentsAtWork)).length > 0) await scheduleAgentsCheck($)
   } finally {
-    if (changedWhileReading === changed) changedWhileReading = undefined
+    changesWhileReading.delete(changed)
   }
 }
 
 /** The sub-agents at work once a check's read lands: what the engine listed, less the sub-agents launched or finished
  * since it was asked, and those launched since as the band holds them now. */
-export function agentsAtWorkAfter(listed: AgentAtWork[], now: AgentAtWork[], changed: ReadonlyMap<string, 'launched' | 'finished'>): AgentAtWork[] {
+export function agentsAtWorkAfter(listed: AgentAtWork[], now: AgentAtWork[], changed: ReadonlyMap<string, AgentChange>): AgentAtWork[] {
   return [...listed.filter(agent => !changed.has(agent.id)), ...now.filter(agent => changed.get(agent.id) === 'launched')]
 }
 
@@ -265,33 +276,47 @@ async function agentsAtWorkListed($: EngineInterface): Promise<AgentAtWork[] | u
   }
 }
 
-/** Check the sub-agents at work after AGENTS_CHECK_MS, unless a check already waits (agentsCheckDueAt), so launches,
- * finishes and the chat's start keep one chain of checks; only that wait ending clears it. A clock that refuses leaves
- * no wait marked, so the next launch or finish asks again, and never stops what scheduled it. */
+/** Check the sub-agents at work after AGENTS_CHECK_MS, unless a check of this band's already waits, so launches, finishes
+ * and the chat's start keep one chain of checks. The wait is claimed in one update of agentsCheckDueAt, so two launches
+ * at once claim it once, and only the chain that claimed it clears it as its check comes due. A wait is lost, and
+ * claimed again, once it is AGENTS_CHECK_LATE_MS past its time or was marked by a band loaded before this one, whose
+ * clock went with the reload. A clock that refuses clears the claim, so the next launch or finish asks again, and never
+ * stops what scheduled it. */
 async function scheduleAgentsCheck($: EngineInterface): Promise<void> {
   const now = Date.now()
-  if ((await read($, agentsCheckDueAt)) + AGENTS_CHECK_LATE_MS > now) return
-  await update($, agentsCheckDueAt, () => now + AGENTS_CHECK_MS)
+  const chain = `${BAND_LOAD}:${++chainsStarted}`
+  let isClaimed = false
+  await update($, agentsCheckDueAt, waiting => {
+    isClaimed = !isCheckWaiting(waiting, now)
+    return isClaimed ? { at: now + AGENTS_CHECK_MS, chain } : waiting
+  })
+  if (!isClaimed) return
+  const release = () => update($, agentsCheckDueAt, waiting => (waiting.chain === chain ? NO_CHECK_WAITING : waiting))
   try {
     $.clock.after(AGENTS_CHECK_MS, async () => {
-      await update($, agentsCheckDueAt, () => 0)
+      await release()
       await checkAgentsAtWork($)
     })
   } catch {
-    await update($, agentsCheckDueAt, () => 0)
+    await release()
   }
+}
+
+/** Whether waiting is a check this band's clock will still run: marked by this band, and not long past its time. */
+function isCheckWaiting(waiting: CheckWaiting, now: number): boolean {
+  return waiting.chain.startsWith(`${BAND_LOAD}:`) && waiting.at + AGENTS_CHECK_LATE_MS > now
 }
 
 /** A robot's sub-agent was just started: it is at work from now, drawn so at once, and checked until it ends. */
 async function noteAgentAtWork($: EngineInterface, agentId: string, description: string): Promise<void> {
-  changedWhileReading?.set(agentId, 'launched')
+  for (const changed of changesWhileReading) changed.set(agentId, 'launched')
   await update($, agentsAtWork, atWork => [...atWork.filter(agent => agent.id !== agentId), { id: agentId, description }])
   await scheduleAgentsCheck($)
 }
 
 /** A robot's sub-agent ended its run: it is no longer at work, whatever a check reading now was told before. */
 async function noteAgentFinished($: EngineInterface, agentId: string): Promise<void> {
-  changedWhileReading?.set(agentId, 'finished')
+  for (const changed of changesWhileReading) changed.set(agentId, 'finished')
   await update($, agentsAtWork, atWork => atWork.filter(agent => agent.id !== agentId))
 }
 
