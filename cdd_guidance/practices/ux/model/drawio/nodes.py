@@ -434,7 +434,7 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
     # The facts of a node the format does not hold, so an edit of one alone passes it (``PersistentNode.edit_left_out_by``):
     # a screen's description, image and prototype, and a control's interactions and bound field, as the fidelity's
     # ``leaves_out`` says.
-    facts_left_out = ("interactions", "description", "image", "prototype", "view", "bound_field", "bound_property")
+    facts_left_out = ("interactions", "description", "image", "prototype", "view", "theme", "theme_tokens", "bound_field", "bound_property")
     not_a_map_failures = (UnreadableDrawio,)
 
     def reads_file(self, file: Path, text: str) -> bool:

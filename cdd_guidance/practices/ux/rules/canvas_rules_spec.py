@@ -15,6 +15,7 @@ import cdd_guidance.practices  # noqa: F401,E402
 from cdd_guidance.practices.ux.rules import canvas_rule_examples as canvas  # noqa: E402
 from cdd_guidance.practices.ux.rules.canvas_rules import EveryScenarioHasAState, EveryScenarioOfAShownStoryReachesAScreen  # noqa: E402
 from cdd_guidance.practices.ux.rules.screen_rules import ScreenIsACombinationOfViews  # noqa: E402
+from cdd_guidance.practices.ux.rules.canvas_source_rules import ColoursFromTheTheme, colours_in  # noqa: E402
 
 _BOTH_KEPT = {"Add the first line": {"lines": 1}, "Add one more line": {"lines": 2}}
 
@@ -111,3 +112,37 @@ with description("a screen checked against the screen-is-a-combination-of-views 
         with it("should name the region and the view it links"):
             found = _combined({"Cart": {"Lines": "views/GoneView.dc.html"}})
             expect(found[0]).to(contain("Region 'Lines' of screen 'Cart' links the view 'views/GoneView.dc.html', which names no file"))
+
+
+# Card b5f1327aa861, fix-plan step 12 (c): the page "completely ignores the abd-branding design system". The UX map names
+# its theme's design tokens (theme_tokens), and each screen's colours are checked against them; no tokens, no check.
+def _coloured(screen: str, ux_map: str | None = None, tokens: str | None = canvas.TOKENS_TEXT) -> list[str]:
+    written = {canvas.UX_MAP: ux_map or canvas.themed_ux_map_json(), canvas.THEME_TOKENS: tokens, canvas.SCREEN_ARTBOARD: screen}
+    return canvas.CanvasExample(written).violations(ColoursFromTheTheme())
+
+
+with description("the colours a stylesheet or a screen's markup writes"):
+    with it("should read one colour however it is written"):
+        expect(colours_in("color: #e5531a; border: 1px solid #E5531A; background: rgba(229, 83, 26, 0.5); fill: #fff")).to(
+            equal(["E5531A", "FFFFFF"]))
+
+
+with description("a canvas checked against the colours-from-the-theme rule"):
+    with context("whose UX map names no theme tokens"):
+        with it("should pass, holding the screens to no colours"):
+            expect(_coloured(canvas.STRAY_COLOURED_SCREEN, ux_map=canvas.ux_map_json())).to(equal([]))
+
+    with context("whose screen draws with a colour the tokens hold, written another way"):
+        with it("should pass"):
+            expect(_coloured(canvas.TOKEN_COLOURED_SCREEN)).to(equal([]))
+
+    with context("whose screen draws with a colour the tokens do not hold"):
+        with it("should name the screen's artboard and the colour"):
+            expect(_coloured(canvas.STRAY_COLOURED_SCREEN)).to(equal([
+                "screens/cart.dc.html draws with colours the theme's tokens (brand.css) do not hold: #6BCB77; draw it with the "
+                "tokens' colours, through their variables."]))
+
+    with context("whose UX map names tokens that are no file"):
+        with it("should say no screen's colours are checked"):
+            found = _coloured(canvas.STRAY_COLOURED_SCREEN, tokens=None)
+            expect(found[0]).to(contain("theme_tokens names 'brand.css', which is no file in the map's folder"))

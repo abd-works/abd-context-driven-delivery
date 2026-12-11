@@ -43,7 +43,8 @@ class UxMap(UxNode, FormatAdapter):
     context. Its tools add a screen to it, each written in the map's own file as the format writes it."""
 
     _semantic_type_name = "UxMap"
-    graph_facts = ("scope", "position_settings", "theme", "prototype_screen", "production_views")
+    graph_facts = ("scope", "position_settings", "theme", "theme_tokens", "prototype_screen", "production_views")
+    editable_fields = ("theme", "theme_tokens")
 
     screen_type: type[Screen] = Screen
     region_type: type[Region] = Region
@@ -81,6 +82,16 @@ class UxMap(UxNode, FormatAdapter):
         answer the map (``part_put_in``)."""
         return self.part_put_in("Screen", name, layout=layout)
 
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_field(self, field: str, text: str) -> UxMap:
+        """Write text as the map's field in its file, and answer the map (``UxNode.field_edited``): its theme, the one
+        theme of the design system every screen is drawn in, or its theme_tokens, the path from the map's folder of the
+        stylesheet that holds that theme's design tokens, such as the brand's, whose colours a screen draws with
+        (``colours-from-the-theme``)."""
+        return self.field_edited(field, text)
+
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
         """The class a format writes its maps as: the format's adapter class itself, such as the JSON document's."""
@@ -105,6 +116,9 @@ class UxMap(UxNode, FormatAdapter):
         # component file, the files it needs and the bound objects it takes, from the project's root); and the bundle of
         # the product's production views a screen mounts (``Screen.view``). Empty for a map that names none.
         self.theme: str = ""
+        # The stylesheet that holds the theme's design tokens, by its path from the map's folder; empty for a map that
+        # names none, which then holds its screens to no colours.
+        self.theme_tokens: str = ""
         self.prototype_screen: dict = {}
         self.production_views: dict = {}
         self._story_references = ReferencePaths()
@@ -151,6 +165,7 @@ class UxMap(UxNode, FormatAdapter):
         self.scope = source.scope
         self.position_settings = list(source.position_settings)
         self.theme = source.theme
+        self.theme_tokens = source.theme_tokens
         self.prototype_screen = dict(source.prototype_screen)
         self.production_views = dict(source.production_views)
         self.story_references = source.story_references.as_list()
@@ -323,12 +338,13 @@ class UxMap(UxNode, FormatAdapter):
                     control.append_interaction(self._interaction_copy(interaction, screens))
 
     def _take_fields_lacked(self, held: "UxMap") -> None:
-        """Each fact of the map's own held holds that this map lacks: its name, scope, position settings, theme,
-        prototype screen, production views, references, notes and invariants."""
+        """Each fact of the map's own held holds that this map lacks: its name, scope, position settings, theme, theme
+        tokens, prototype screen, production views, references, notes and invariants."""
         self.name = held.name if self.name == UNNAMED else self.name
         self.scope = self.scope or held.scope
         self.position_settings = self.position_settings or list(held.position_settings)
         self.theme = self.theme or held.theme
+        self.theme_tokens = self.theme_tokens or held.theme_tokens
         self.prototype_screen = self.prototype_screen or dict(held.prototype_screen)
         self.production_views = self.production_views or dict(held.production_views)
         self.story_references = self.story_references.as_list() or held.story_references.as_list()

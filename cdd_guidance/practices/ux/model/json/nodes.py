@@ -660,6 +660,7 @@ class JsonUxMap(JsonRecordNode, UxMap):
             self.scope = document.get("scope", "")
             self.position_settings = list(document.get("position_settings", []))
             self.theme = document.get("theme", "")
+            self.theme_tokens = document.get("theme_tokens", "")
             self.prototype_screen = dict(document.get("prototype_screen") or {})
             self.production_views = dict(document.get("production_views") or {})
             self.story_references = document.get("story_references", [])
@@ -714,6 +715,7 @@ class JsonUxMap(JsonRecordNode, UxMap):
             "context": _named({"notes": list(self.context.notes), "invariants": list(self.context.invariants)}, self.context),
             "position_settings": list(self.position_settings),
             "theme": self.theme,
+            **({"theme_tokens": self.theme_tokens} if self.theme_tokens else {}),
             "prototype_screen": dict(self.prototype_screen),
             "production_views": dict(self.production_views),
             "screens": [screen.as_record() for screen in self.screens],

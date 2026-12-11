@@ -127,6 +127,23 @@ def viewed_ux_map_json(screens: dict) -> str:
     return JsonUxMap.create().copy_of(ux_map).save()
 
 
+# The theme's design tokens, in a stylesheet beside the UX map, and a screen drawn with one of their colours or with
+# one they do not hold.
+THEME_TOKENS = "ux/brand.css"
+TOKENS_TEXT = ":root {\n  --accent: #E5531A;\n  --text: #111113;\n}\n"
+TOKEN_COLOURED_SCREEN = artboard('<div class="cart" style="color: #e5531a"><dc-import name="shop" lines="{{shown.lines}}"></dc-import></div>',
+                                 "class Component extends DCLogic {\n  renderVals() { return { shown: { lines: 0 } }; }\n}")
+STRAY_COLOURED_SCREEN = artboard('<div class="cart" style="color: #6BCB77"><dc-import name="shop" lines="{{shown.lines}}"></dc-import></div>',
+                                 "class Component extends DCLogic {\n  renderVals() { return { shown: { lines: 0 } }; }\n}")
+
+
+def themed_ux_map_json(tokens: str = "brand.css") -> str:
+    """The UX map, naming tokens, from the map's folder, as the stylesheet of its theme's design tokens."""
+    document = json.loads(ux_map_json())
+    document["theme_tokens"] = tokens
+    return json.dumps(document, indent=2) + "\n"
+
+
 def answered_by_a_given_json() -> str:
     """The UX map whose one interaction pairs the first scenario's When with its Given (step 1), which answers no When,
     so its pair is no When→Then pair."""

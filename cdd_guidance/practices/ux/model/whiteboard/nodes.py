@@ -220,7 +220,7 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
     # a screen's layout, description, image and prototype, and a control's label and interactions, as the fidelity's
     # ``leaves_out`` says, the order of screens, regions and controls, since the board keeps each element where it
     # was placed, and the stories and scenarios a screen shows, which the board draws no callout for.
-    facts_left_out = ("interactions", "description", "image", "prototype", "view", "layout", "label", "order", "shown")
+    facts_left_out = ("interactions", "description", "image", "prototype", "view", "theme", "theme_tokens", "layout", "label", "order", "shown")
     first_left = 80
     first_top = 120
 

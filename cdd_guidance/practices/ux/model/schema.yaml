@@ -9,6 +9,7 @@ map:
   object_references?: [string]
   position_settings?: [string]
   theme?: string
+  theme_tokens?: string
   prototype_screen?: string
   production_views?: string
   contentTypes?: [contentType]
@@ -21,12 +22,14 @@ map:
     - story_references are paths to story JavaScript
     - object_references are paths to object-model JavaScript
     - prototype_screen and production_views are the story canvas's settings for the screens it draws, each a mapping
+    - theme is the one theme of the design system every screen is drawn in; theme_tokens is the path, from the map's folder, of the stylesheet holding that theme's design tokens, whose colours every screen draws with
   rules:
     - in-scope-epics-only
     - story-domain-js-imported
     - scenario-listed-once
     - screen-files-from-production
     - positions-hold-no-data
+    - colours-from-the-theme
 
 screen:
   fidelity: ia

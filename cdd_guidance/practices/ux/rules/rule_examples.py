@@ -80,6 +80,10 @@ EXAMPLE_PAIRS = {
                                                                           "Cart Totals": {"Lines": "views/LinesView.dc.html", "Sum": "views/TotalView.dc.html"}})},
         {**canvas.VIEW_FILES, canvas.UX_MAP: canvas.viewed_ux_map_json({"Cart": {"Lines": "views/LinesView.dc.html", "Total": "views/TotalView.dc.html"},
                                                                           "Cart Totals": {"Total": "views/TotalView.dc.html"}})}).check,
+    "colours-from-the-theme": canvas.CanvasPair(
+        BY_SLUG["colours-from-the-theme"],
+        {canvas.UX_MAP: canvas.themed_ux_map_json(), canvas.THEME_TOKENS: canvas.TOKENS_TEXT, canvas.SCREEN_ARTBOARD: canvas.STRAY_COLOURED_SCREEN},
+        {canvas.UX_MAP: canvas.themed_ux_map_json(), canvas.THEME_TOKENS: canvas.TOKENS_TEXT, canvas.SCREEN_ARTBOARD: canvas.TOKEN_COLOURED_SCREEN}).check,
     "scenario-listed-once": canvas.CanvasPair(
         BY_SLUG["scenario-listed-once"], {canvas.EXPLORER_PAGE: canvas.explorer_page(*canvas.SCENARIOS, canvas.SCENARIOS[0])}, {}).check,
     "screen-files-from-production": canvas.CanvasPair(

@@ -41,7 +41,7 @@ _PLACE = ("file", "line", "end_line")
 _BACK = {"shows": "shownOn", "showsScenarios": "shownOn", "domainTerms": "domainTerms",
          WHEN_STEP: PAIRED_ON, THEN_STEPS: PAIRED_ON}
 # The facts a map keeps of what the story canvas draws its screens with (``UxMap.theme``).
-_CANVAS_FACTS = ("theme", "prototype_screen", "production_views")
+_CANVAS_FACTS = ("theme", "theme_tokens", "prototype_screen", "production_views")
 
 
 def is_graph_slice(document: Any) -> bool:
@@ -225,7 +225,7 @@ class FollowedMap:
         ux_map.scope = node.get_fact("scope") or ""
         ux_map.position_settings = list(node.get_fact("position_settings") or [])
         for name in _CANVAS_FACTS:
-            setattr(ux_map, name, node.get_fact(name) or ({} if name != "theme" else ""))
+            setattr(ux_map, name, node.get_fact(name) or ({} if name not in ("theme", "theme_tokens") else ""))
         for context in self._children("context", node):
             ux_map.context.notes = list(context.get_fact("notes") or [])
             ux_map.context.invariants = list(context.get_fact("invariants") or [])

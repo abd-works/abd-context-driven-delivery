@@ -165,3 +165,61 @@ def _is_position(value, setting: Optional[dict], mounted: bool = False) -> bool:
         return value in ((setting or {}).get("options") or [])
     return False
 
+
+
+# A colour written in a stylesheet or a screen's markup: a hex colour of three, four, six or eight digits, or an rgb()
+# or rgba() of three numbers.
+_HEX_COLOUR = re.compile(r"#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b")
+_RGB_COLOUR = re.compile(r"rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})")
+# The most colours one finding names for one artboard, so a screen drawn with no tokens at all stays readable.
+_COLOURS_NAMED = 8
+
+
+def colours_in(text: str) -> list[str]:
+    """Each colour text writes, in the order it first writes it, as six upper-case hex digits: a short hex colour
+    spelled out, an alpha left aside, and an rgb() or rgba() written in hex, so one colour reads as one however it is
+    written."""
+    found: dict[str, None] = {}
+    for match in _HEX_COLOUR.finditer(text):
+        digits = match.group(1)
+        if len(digits) in (3, 4):
+            digits = "".join(digit * 2 for digit in digits[:3])
+        found[digits[:6].upper()] = None
+    for match in _RGB_COLOUR.finditer(text):
+        found["".join(f"{min(int(part), 255):02X}" for part in match.groups())] = None
+    return list(found)
+
+
+class ColoursFromTheTheme(PracticeGraphRule):
+    """Every colour a canvas screen draws with is one of its theme's design tokens: the UX map names the stylesheet
+    that holds them (its ``theme_tokens``, by its path from the map's folder), such as the brand's, and each screen's
+    artboard and each view it draws is read for the colours it writes, which are reported by artboard when the tokens
+    hold none of them. A map that names no tokens holds its screens to no colours, since a greybox is drawn in the
+    product's own; one whose tokens name no file is reported, as it checks nothing."""
+
+    slug = "colours-from-the-theme"
+    node_types = ("UxMap",)
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        named = node.get_fact("theme_tokens") or ""
+        source = node.source
+        if not named or source is None or not source.root or not source.file:
+            return []
+        tokens_file = Path(source.root, source.file).parent / named
+        if not tokens_file.is_file():
+            return [Finding(node, f"The UX map's theme_tokens names {named!r}, which is no file in the map's folder, so no screen's "
+                                  f"colours are checked; name the stylesheet that holds the theme's design tokens.")]
+        tokens = set(colours_in(tokens_file.read_text(encoding="utf-8", errors="replace")))
+        canvas = ported_canvas(node)
+        if canvas is None:
+            return []
+        findings = []
+        for path in sorted((canvas.project / SCREENS).glob("*.dc.html")) if (canvas.project / SCREENS).is_dir() else []:
+            if path.name == EXPLORER:
+                continue
+            stray = [colour for colour in colours_in(path.read_text(encoding="utf-8", errors="replace")) if colour not in tokens]
+            if stray:
+                shown = ", ".join(f"#{colour}" for colour in stray[:_COLOURS_NAMED]) + (f" and {len(stray) - _COLOURS_NAMED} more" if len(stray) > _COLOURS_NAMED else "")
+                findings.append(Finding(node, f"{SCREENS}/{path.name} draws with colours the theme's tokens ({named}) do not hold: {shown}; "
+                                              f"draw it with the tokens' colours, through their variables."))
+        return findings

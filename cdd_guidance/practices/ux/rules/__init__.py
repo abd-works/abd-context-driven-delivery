@@ -7,7 +7,7 @@ from cdd_guidance.practices.ux.rules.canvas_rules import (
     ScreenFollowsScenario,
     ScreenIsAPrototype,
 )
-from cdd_guidance.practices.ux.rules.canvas_source_rules import PositionsHoldNoData, ScreenFilesFromProduction
+from cdd_guidance.practices.ux.rules.canvas_source_rules import ColoursFromTheTheme, PositionsHoldNoData, ScreenFilesFromProduction
 from cdd_guidance.practices.ux.rules.screen_rules import (
     InteractionCarriesAWholePair,
     ScreenIsACombinationOfViews,
@@ -27,6 +27,7 @@ RULES: tuple = (
     PositionsHoldNoData(),
     InteractionCarriesAWholePair(),
     ScreenIsACombinationOfViews(),
+    ColoursFromTheTheme(),
 )
 BY_SLUG = {rule.slug: rule for rule in RULES}
 
