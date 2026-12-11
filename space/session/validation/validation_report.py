@@ -9,7 +9,7 @@ import stat
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from harness.graph.location import Location
 from harness.graph.saved_graph import GRAPH_FILE_NAME
@@ -43,6 +43,9 @@ UNFINISHED_TEXT = (
     "cut off before it finished, such as by its cdd server restarting. Validate again to get its result.\n"
 )
 _UNFINISHED_START = UNFINISHED_HEADING.encode("utf-8")
+# How long after a file was written its time is trusted to show the next write: a file changed more recently may change
+# again within the same moment its time can show, so what was kept for it is read again.
+SETTLE_SECONDS = 2
 LINKED_LINE = re.compile(r"#L(?P<line>\d+)$")
 SUBJECT = re.compile(r"^(?P<subject>\w+ `[^`]+`): (?P<message>.*)$")
 
@@ -110,8 +113,9 @@ class ValidationReport:
         """Whether Validate wrote its result into the report. A report Validate claimed and never wrote its result into,
         because the validate is still running or was cut off, is not finished: it says so, or is empty, as Validate
         once claimed its reports. Only the start of the file is read, since a report can be large."""
-        if not self._file.is_file():
-            return False
+        return REPORT_READINGS.answer(self._file, "is_finished", self._read_is_finished)
+
+    def _read_is_finished(self) -> bool:
         with self._file.open("rb") as report:
             start = report.read(len(_UNFINISHED_START))
         return bool(start) and start != _UNFINISHED_START
@@ -120,7 +124,10 @@ class ValidationReport:
     def has_result(self) -> bool:
         """Validate saves a report before the agent judges it, so one with no judgment and no saved graph has no result
         yet; nor has one Validate never finished."""
-        return self.is_finished and (self.saved_graph.is_file() or JUDGMENT_SECTION.search(self.text) is not None)
+        return self.is_finished and (self.saved_graph.is_file() or REPORT_READINGS.answer(self._file, "is_judged", self._read_is_judged))
+
+    def _read_is_judged(self) -> bool:
+        return JUDGMENT_SECTION.search(self.text) is not None
 
     @property
     def judgment(self) -> ReportJudgment:
@@ -157,9 +164,6 @@ class ReportsFolderListings:
     removing a file changes the folder's modified time, so a kept listing is used only while that time is unchanged and
     old enough that a report written in the same moment cannot share it."""
 
-    # A folder changed this recently may change again within the same moment its time can show, so it is listed again.
-    SETTLE_SECONDS = 2
-
     def __init__(self) -> None:
         self._kept: dict[Path, tuple[int, list[str]]] = {}
 
@@ -172,18 +176,49 @@ class ReportsFolderListings:
         if not stat.S_ISDIR(status.st_mode):
             return []
         kept = self._kept.get(folder)
-        if kept and kept[0] == status.st_mtime_ns and not self._is_recent(status.st_mtime_ns):
+        if kept and kept[0] == status.st_mtime_ns and _is_settled(status.st_mtime_ns):
             return kept[1]
         with os.scandir(folder) as entries:
             names = sorted(entry.name for entry in entries if entry.name.endswith(".md"))
         self._kept[folder] = (status.st_mtime_ns, names)
         return names
 
-    def _is_recent(self, modified_ns: int) -> bool:
-        return time.time_ns() - modified_ns < self.SETTLE_SECONDS * 1_000_000_000
-
 
 REPORTS_FOLDER_LISTINGS = ReportsFolderListings()
+
+
+class ReportReadings:
+    """What each report's file says that every fidelity of every ticket asks on each board reading: whether Validate
+    finished it, and whether the agent's judgment is in it. A session validated for weeks holds hundreds of reports, and
+    opening them on every reading held the server's one interpreter past a minute (#189), so each answer is kept for its
+    file until the file's last-written time or size changes, and read again while the file is too recent for its time
+    to show a second write."""
+
+    def __init__(self) -> None:
+        self._kept: dict[tuple[Path, str], tuple[tuple[int, int], bool]] = {}
+
+    def answer(self, file: Path, question: str, read: Callable[[], bool]) -> bool:
+        """What read answers about file, asked as question, from what was kept while file is unchanged; false when file
+        is not there, as a report Validate never claimed is neither finished nor judged."""
+        try:
+            status = file.stat()
+        except FileNotFoundError:
+            return False
+        version = (status.st_mtime_ns, status.st_size)
+        kept = self._kept.get((file, question))
+        if kept is not None and kept[0] == version and _is_settled(status.st_mtime_ns):
+            return kept[1]
+        answer = read()
+        self._kept[(file, question)] = (version, answer)
+        return answer
+
+
+REPORT_READINGS = ReportReadings()
+
+
+def _is_settled(modified_ns: int) -> bool:
+    """Whether a file or folder written at modified_ns was written long enough ago for its time to show the next write."""
+    return time.time_ns() - modified_ns >= SETTLE_SECONDS * 1_000_000_000
 
 
 class ValidationReports:

@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from harness.installation.json_file import JsonFile, JsonFileUnreadable
+from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileUnreadable
 from harness.installation.repository_toolsets import RepositoryToolsets
 from harness.installation.toolset_import_check import ToolsetImportCheck
 from harness.git.checkout import Checkout
@@ -63,8 +63,9 @@ class CddHome:
     def __init__(self, folder: Path | str | None = None) -> None:
         named = folder or os.environ.get(CDD_HOME_ENV) or Path.home() / ".cdd"
         self.folder = Path(named).resolve()
-        # Which checkout the server runs, in which mode, on which Python.
-        self._runtime_file = JsonFile(self.folder / "runtime.json", RuntimeRecordUnreadable)
+        # Which checkout the server runs, in which mode, on which Python: held once read, and read again only once the
+        # file's time or size changes, since the stable lane asks the dev lane's on every call (#189).
+        self._runtime_file = HeldJsonFile(JsonFile(self.folder / "runtime.json", RuntimeRecordUnreadable))
         # Where the running server publishes its address and pid, for tools that look for it without calling it.
         self.state_file = JsonFile(self.folder / "server.json", ServerStateUnreadable)
         # The Claude Code marketplace this home publishes: the cdd plugin and the mods of the code the server runs.

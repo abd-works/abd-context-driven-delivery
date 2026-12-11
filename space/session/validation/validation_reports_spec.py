@@ -42,6 +42,22 @@ def _settled(folder: Path) -> None:
     os.utime(folder, (settled, settled))
 
 
+def _all_settled(folder: Path) -> None:
+    """Set the time of the folder and every report and saved graph in it back, as files nobody has written to for a
+    while are."""
+    for file in folder.iterdir():
+        settled = file.stat().st_mtime - SETTLED_SECONDS
+        os.utime(file, (settled, settled))
+    _settled(folder)
+
+
+def _opened_by(read) -> set[str]:
+    """The names of the files read opened."""
+    opened.clear()
+    _while_patched(Path, "open", _opening(Path.open), read)
+    return set(opened)
+
+
 def _counted(name: str, real):
     """real, counting each call in counts[name]."""
     def counting(*args, **kwargs):
@@ -117,6 +133,28 @@ with description("a session's validation reports folder holding many reports") a
         with it("should open only the report files back to that one"):
             _while_patched(Path, "open", _opening(Path.open), lambda: ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model")))
             expect(len(opened)).to(equal(3))
+
+    # Every fidelity of every ticket asks for its latest report on each board reading, so a report is read again only
+    # once its file changes (#189).
+    with context("that nothing has changed in since a fidelity's latest report was found"):
+        with before.each:
+            for number in (REPORTS_PER_FIDELITY + 1, REPORTS_PER_FIDELITY + 2):
+                _report(self.folder, "ddd-model", number).with_suffix(".json").unlink()
+            _all_settled(self.folder)
+            ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model"))
+
+        with it("should open no report file to find it again"):
+            expect(_opened_by(lambda: ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model")))).to(equal(set()))
+
+        with context("that its newest report has since been given its result"):
+            with before.each:
+                newest = self.folder / f"ddd-model-20261204T{REPORTS_PER_FIDELITY + 2:06d}.md"
+                newest.write_text("# Graph rule validation\n\nwith its result\n", encoding="utf-8")
+                newest.with_suffix(".json").write_text("{}", encoding="utf-8")
+
+            with it("should find that report"):
+                latest = ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model"))
+                expect(latest.file.name).to(equal(f"ddd-model-20261204T{REPORTS_PER_FIDELITY + 2:06d}.md"))
 
     with context("whose fidelity's newest report was claimed and never finished"):
         with it("should answer that report, so the board says its validate did not finish"):
