@@ -26,6 +26,7 @@ from mcp import McpError, types
 
 from harness.mcp.mcp_address import PROJECT_HEADER
 from harness.mcp.spec_support import SpecServer
+from harness.process.claude_chat_process import claude_config_folder
 from space.work_state import WorkState
 
 _LINGER_SECONDS = 1
@@ -328,6 +329,29 @@ with description("the cdd server") as self:
 
         with it("should accept the connection"):
             expect(self.answer.status_code).to(equal(200))
+
+    # Card 894aaa51aa95: a desktop chat waiting in one of the app's spare folders, before the person opens it in a project,
+    # sends that spare folder on every call its chat bar makes. The server refuses each, naming the chat and the folder,
+    # so the chat bar stops calling and the server's log says which chat it was.
+    with context("that a chat bar names a desktop spare folder as its chat's folder"):
+        with before.each:
+            hello = {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "spec", "version": "0"}}
+            accept = {"Accept": "application/json, text/event-stream"}
+            opened = httpx.post(self.server.url, json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": hello}, headers=accept)
+            session = {**accept, "mcp-session-id": opened.headers.get("mcp-session-id", "")}
+            self.spare = str(claude_config_folder() / "spares" / "spare-HeAvYs")
+            arguments = {"chat_folder": self.spare, "conversation_id": "chat-in-a-spare-folder"}
+            check_in = {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "sessions.current", "arguments": arguments}}
+            self.answer = httpx.post(self.server.url, json=check_in, headers=session).text
+
+        with it("should refuse the call as naming no project"):
+            expect(self.answer).to(contain("ProjectNotNamed"))
+
+        with it("should name the chat that called"):
+            expect(self.answer).to(contain("the chat chat-in-a-spare-folder"))
+
+        with it("should name the spare folder the chat bar sent"):
+            expect(self.answer).to(contain("a spare folder the desktop app keeps a chat in"))
 
     # A repin stops the server's process and starts a new one, which never opened the chat's session. Claude Code keeps
     # sending that session's id; answered 404, it kept the cdd plugin connected with no tools (issue #147).

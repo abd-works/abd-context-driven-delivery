@@ -597,16 +597,34 @@ class NoLaneToRestart(RuntimeError):
 
 
 class ProjectNotNamed(Exception):
-    """A tool call arrived from a chat whose folder the server cannot find, so it cannot tell which project it is for."""
+    """A tool call arrived from a chat whose folder the server cannot find, so it cannot tell which project it is for.
+    It names the chat and the folder the call's arguments sent, so the server's log says which chat keeps calling: a
+    desktop chat still waiting in one of the app's spare folders, before the person opens it in a project, sends that
+    spare folder on every call its chat bar and queue band make."""
 
-    def __init__(self, tool: str) -> None:
+    def __init__(self, tool: str, chat_id: str = "", sent_folder: str = "") -> None:
         super().__init__(
-            f"{tool} was called from a chat whose folder the server cannot find: the Claude Code process holding its "
-            f"connection records none, nor does its transcript, and no {PROJECT_HEADER} header names one. Open the "
-            "chat in a project folder and call again; a client that is not a Claude Code chat names its project in the "
-            f"{PROJECT_HEADER} header."
+            f"{tool} was called from {_chat_named(chat_id)}{_folder_sent(sent_folder)}, whose folder the server cannot "
+            "find: the Claude Code process holding its connection records none, nor does its transcript, and no "
+            f"{PROJECT_HEADER} header names one. Open the chat in a project folder and call again; a client that is not "
+            f"a Claude Code chat names its project in the {PROJECT_HEADER} header."
         )
         self.tool = tool
+        self.chat_id = chat_id
+        self.sent_folder = sent_folder
+
+
+def _chat_named(chat_id: str) -> str:
+    return f"the chat {chat_id}" if chat_id else "a chat that names no id"
+
+
+def _folder_sent(sent_folder: str) -> str:
+    """What the call's arguments said of the chat's folder: a desktop spare folder, which is no project, or none."""
+    if not sent_folder:
+        return ""
+    if is_desktop_spare(Path(sent_folder)):
+        return f", which sent {sent_folder}, a spare folder the desktop app keeps a chat in before it opens in a project"
+    return f", which sent {sent_folder}"
 
 
 class ProjectIsClaudeSettings(Exception):
@@ -721,9 +739,10 @@ class ChatRequest:
         named = self._headers.get(PROJECT_HEADER)
         if tool in (BUILTIN_PING_TOOL, BUILTIN_RESTART_TOOL):
             return Path(named) if named else None
-        project = self._held_project(arguments or {})
+        sent = arguments or {}
+        project = self._held_project(sent)
         if project is None:
-            raise ProjectNotNamed(tool)
+            raise ProjectNotNamed(tool, self._chat_id_of(sent), str(sent.get(CHAT_FOLDER_ARGUMENT) or "").strip())
         if project.resolve() == self._claude_settings:
             raise ProjectIsClaudeSettings(tool, project)
         return project
@@ -1136,7 +1155,9 @@ class ChatProtocol:
 
     async def _answer_chat(self, name: str, arguments: dict[str, object] | None) -> types.CallToolResult:
         """Answer one call a chat sent. A failure is logged and raised as *_ChatCallFailed*, which the protocol answers
-        as an error result naming it, so the client shows a failed call rather than the tool's output."""
+        as an error result naming it, so the client shows a failed call rather than the tool's output. A call refused
+        because the chat names no project it can work on is logged as one line naming the chat and what it sent, not a
+        traceback: the refusal is the server's answer, not a fault in it."""
         types = self._mcp_types()
         try:
             call = self._call_from_chat(name, arguments)
@@ -1144,6 +1165,9 @@ class ChatProtocol:
             if isinstance(value, _StillRunning):
                 return types.CallToolResult(content=self.content_blocks(value.message), structuredContent=value.structured)
             return types.CallToolResult(content=self.content_blocks(value))
+        except (ProjectNotNamed, ProjectIsClaudeSettings) as refused:
+            logger.warning("MCP tool %s refused: %s", name, refused)
+            raise _ChatCallFailed(refused) from refused
         except Exception as failure:
             logger.exception("MCP tool %s failed", name)
             raise _ChatCallFailed(failure) from failure

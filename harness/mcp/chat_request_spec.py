@@ -4,12 +4,13 @@ headers."""
 import tempfile
 from pathlib import Path
 
-from expects import be_none, equal, expect, raise_error
+from expects import be_none, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from harness.mcp.front_door import CHAT_SESSION_HEADER
 from harness.mcp.mcp_address import PROJECT_HEADER, VIEW_HEADER
 from harness.mcp.mcp_server import BUILTIN_PING_TOOL, ChatProjects, ChatRequest, ProjectIsClaudeSettings, ProjectNotNamed
+from harness.process.claude_chat_process import claude_config_folder
 
 _SETTINGS = Path(tempfile.gettempdir()) / "claude-settings"
 _CHAT = "chat-8cc00724"
@@ -48,6 +49,20 @@ with description("a chat's request to the cdd server") as self:
 
         with it("should let the ping through"):
             expect(self.request.project_for(BUILTIN_PING_TOOL)).to(be_none)
+
+    # Card 894aaa51aa95: a desktop chat waiting in one of the app's spare folders polled the server hundreds of times an
+    # hour, and the log said nothing of which chat it was.
+    with context("whose chat bar names a desktop spare folder as the folder its chat works in"):
+        with before.each:
+            self.spare = str(claude_config_folder() / "spares" / "spare-AbCdEf")
+            self.check_in = lambda: ChatRequest({}, None, _SETTINGS, ChatProjects()).project_for(
+                "chat.check_in", {"chat_folder": self.spare, "conversation_id": _CHAT})
+
+        with it("should refuse the call, naming the chat that called"):
+            expect(self.check_in).to(raise_error(ProjectNotNamed, contain(f"the chat {_CHAT}")))
+
+        with it("should name the spare folder its chat bar sent as no project"):
+            expect(self.check_in).to(raise_error(ProjectNotNamed, contain(f"sent {self.spare}, a spare folder the desktop app keeps a chat in")))
 
     with context("that names Claude Code's own settings folder as its project"):
         with it("should refuse it"):
