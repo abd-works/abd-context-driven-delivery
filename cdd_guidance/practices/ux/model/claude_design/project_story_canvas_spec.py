@@ -323,6 +323,22 @@ with description("a project's story canvas rendered in one call") as self:
             copied = (self.project / "screens" / "Flow.dc.html").read_text(encoding="utf-8")
             expect(copied).to(contain('"act": {"editor": "enum", "options": ["order", "plans"]}'))
 
+    # Card 57990e958372: each view kept its own copy of the brand's colours, so a change to the tokens file reached none.
+    with context("when the UX map names its theme's tokens file and a ported view's script holds a tokens line"):
+        with before.each:
+            write(self.root, "ux/brand.css", "html[data-theme=\"engineering\"] { --bg: #0B0B0B; --text: #E8E8ED; }")
+            write(self.root, "ux/ux.json", json.dumps({**UX_MAP, "theme": "engineering", "theme_tokens": "brand.css"}, indent=2))
+            write(self.root, "ux/prototype/Flow.dc.html", '<x-dc><dc-import name="PanelView"></dc-import></x-dc>')
+            write(self.root, "ux/prototype/flow/PanelView.dc.html", "<x-dc></x-dc>\n<script>\nconst BRAND = {};\n</script>")
+            files = ScreenFiles(component=self.root / "ux/prototype/Flow.dc.html")
+            ported = StoryScreen(title="Order Plan", story="Order Plan", markup=PortedCanvasMarkup("Flow", files=files),
+                                 positions={"sc-ordace": [{"page": "plans"}]})
+            self.project = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": ported}).version.folder / "project"
+
+        with it("should write the view's copy its tokens line from the theme's tokens file"):
+            copied = (self.project / "screens" / "PanelView.dc.html").read_text(encoding="utf-8")
+            expect(copied).to(contain('const BRAND = {"bg": "#0B0B0B", "text": "#E8E8ED", "light": {}, "practices": {'))
+
     with context("when the canvas covers one scope"):
         with it("should say to publish it titled with the scope's name in front, ordering-ux-mockup.version-1"):
             canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",

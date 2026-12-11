@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
 from cdd_guidance.practices.stories.model.story_map import Scenario, Story, StoryMap
+from cdd_guidance.practices.ux.model.claude_design.brand_tokens import BrandTokens
 from cdd_guidance.practices.ux.model.claude_design.canvas_file import CanvasFile
 from cdd_guidance.practices.ux.model.claude_design.enum_props import EnumProps
 from cdd_guidance.practices.ux.model.claude_design.map_configuration import CanvasConfiguration
@@ -559,17 +560,22 @@ class ProjectStoryCanvas:
             raise ScreenNotOnUxMap(f"The UX map holds no screen for {', '.join(missing)}; add the screen to ux.json first.")
 
     def _write_screens(self, screens: Mapping[str, StoryScreen], project: Path, ux_map: UxMap) -> List[Path]:
-        """Copy the files each screen's markup needs, once for each markup, with the options of each enum prop a ported
-        component declares written from what its screens hand it (``_enums_written``), then write each screen into the
-        version and name it as its UX-map screen's prototype (``_name_prototypes``); the files written."""
+        """Copy the files each screen's markup needs, once for each markup, with the brand's tokens line of each copied
+        page written from the theme's tokens file (``_brand``) and the options of each enum prop a ported component
+        declares written from what its screens hand it (``_enums_written``), then write each screen into the version
+        and name it as its UX-map screen's prototype (``_name_prototypes``); the files written."""
         if not screens:
             return []
         copied = []
         written: List[Path] = []
+        brand = self._brand(ux_map)
         markups = [markup for screen in screens.values() for markup in (screen.markup, *([screen.beside.markup] if screen.beside else []))]
         for markup in markups:
             if markup not in copied:
-                written += markup.copy_files(project)
+                copies = markup.copy_files(project)
+                if brand is not None:
+                    brand.write_into(copies)
+                written += copies
                 self._enums_written(markup, screens, project)
                 ScreenSources(project).record(markup.sources(), self.project_root, bundled=markup.bundled())
                 copied.append(markup)
@@ -578,6 +584,15 @@ class ProjectStoryCanvas:
             written.append(CanvasFile(folder / f"{slug}.dc.html").write_text(screen.html))
         self._name_prototypes(screens, ux_map)
         return written
+
+    def _brand(self, ux_map: UxMap) -> Optional[BrandTokens]:
+        """The brand's named colours each copied page's tokens line is written from: the tokens file the UX map names
+        (its ``theme_tokens``, from the map's folder) and the practices' colours; none when the map names no tokens file
+        or names one that is not there, which the ``colours-from-the-theme`` rule reports."""
+        stylesheet = self.ux_root / ux_map.theme_tokens if ux_map.theme_tokens else None
+        if stylesheet is None or not stylesheet.is_file():
+            return None
+        return BrandTokens.from_theme(stylesheet)
 
     @staticmethod
     def _enums_written(markup: object, screens: Mapping[str, StoryScreen], project: Path) -> None:

@@ -3,10 +3,11 @@ tokens file and the practices' own colours, and the canvas source files drawn on
 
 import re
 import sys
+import tempfile
 from pathlib import Path
 
-from expects import be_empty, equal, expect, have_key
-from mamba import before, description, it
+from expects import be_empty, contain, equal, expect, have_key
+from mamba import after, before, context, description, it
 
 _REPO = Path(__file__).resolve().parents[5]
 if str(_REPO) not in sys.path:
@@ -16,7 +17,6 @@ import cdd_guidance.practices  # noqa: F401  (registers the practices with PRACT
 from cdd_guidance.practices.ux.model.claude_design import look
 from cdd_guidance.practices.ux.model.claude_design.brand_tokens import BrandTokens
 from cdd_guidance.practices.ux.rules.canvas_source_rules import colours_in
-from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
 _UX = _REPO / "harness" / ".context" / "ux"
 _TOKENS_FILE = _REPO / "cdd_guidance" / "practices" / "ux" / "specifications" / "abd-works" / "abd-works-brand.css"
@@ -29,10 +29,6 @@ html[data-theme="engineering"] { --bg: #0B0B0B; --text: #E8E8ED; }
 _HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
 
 
-def _practice_colours() -> dict:
-    return {practice.SHORT_NAME: practice.COLOUR for practice in (*PRACTICE_CATALOGUE.practice_classes, *PRACTICE_CATALOGUE.supplement_classes)}
-
-
 def _script(path: Path) -> str:
     text = path.read_text(encoding="utf-8")
     start = text.rfind("<script type=\"text/x-dc\" data-dc-script")
@@ -40,7 +36,8 @@ def _script(path: Path) -> str:
 
 
 def _brand_colours() -> set:
-    return set(colours_in(_TOKENS_FILE.read_text(encoding="utf-8"))) | {colour for colour in colours_in(" ".join(_practice_colours().values()))}
+    practices = BrandTokens.from_theme(_TOKENS_FILE).practices
+    return set(colours_in(_TOKENS_FILE.read_text(encoding="utf-8"))) | set(colours_in(" ".join(practices.values())))
 
 
 with description("the brand's named colours a view of the guidance page draws with"):
@@ -65,10 +62,41 @@ with description("the brand's named colours a view of the guidance page draws wi
     with it("should write its line over the tokens line a script holds"):
         expect(self.tokens.written_into("a\nconst BRAND = {};\nb")).to(equal(f"a\n{self.tokens.line()}\nb"))
 
+    with it("should hold the colour of each practice CDD ships when made from the theme's tokens file"):
+        expect(BrandTokens.from_theme(_TOKENS_FILE).practices).to(have_key("Clean Engineering"))
+
+    with context("with a view, and a folder holding another, copied into a canvas version"):
+        with before.each:
+            self.folder = tempfile.TemporaryDirectory()
+            project = Path(self.folder.name)
+            self.view = project / "screens" / "GuidancePage.dc.html"
+            self.nested = project / "screens" / "guidance-page" / "PaneView.dc.html"
+            self.plain = project / "screens" / "guidance-page" / "Plain.dc.html"
+            for path, text in ((self.view, "<script>\nconst BRAND = {};\n</script>"), (self.nested, "const BRAND = {\"bg\": \"#000000\"};"),
+                               (self.plain, "<p>no tokens</p>")):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+            self.written = self.tokens.write_into([self.view, project / "screens" / "guidance-page"])
+
+        with after.each:
+            self.folder.cleanup()
+
+        with it("should write its line into a copied view"):
+            expect(self.view.read_text(encoding="utf-8")).to(contain(self.tokens.line()))
+
+        with it("should write its line into each view of a copied folder"):
+            expect(self.nested.read_text(encoding="utf-8")).to(equal(self.tokens.line()))
+
+        with it("should leave a copied file whose script holds no tokens line as it was"):
+            expect(self.plain.read_text(encoding="utf-8")).to(equal("<p>no tokens</p>"))
+
+        with it("should answer the files it wrote"):
+            expect(sorted(self.written)).to(equal(sorted([self.view, self.nested])))
+
 
 with description("the canvas source files of the guidance page"):
     with before.each:
-        self.line = BrandTokens.from_files(_TOKENS_FILE, _practice_colours()).line()
+        self.line = BrandTokens.from_theme(_TOKENS_FILE).line()
 
     with it("should give every view the tokens line the theme's tokens and the practices' colours write"):
         stale = [path.name for path in _VIEWS if self.line not in _script(path)]

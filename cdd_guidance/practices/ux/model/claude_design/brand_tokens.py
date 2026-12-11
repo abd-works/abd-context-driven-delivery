@@ -6,7 +6,10 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Mapping
+from typing import List, Mapping, Sequence
+
+from cdd_guidance.practices.ux.model.claude_design.canvas_file import CanvasFile
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
 # A colour variable of the tokens file, `--accent-soft: #F2A07A;`: its name and its hex. A variable whose value is no
 # hex colour, such as a spacing or an rgba(), names no colour a script draws with.
@@ -34,9 +37,11 @@ class BrandTokens:
         self.practices = {_PAGE_NAMES.get(name, name): colour.upper() for name, colour in practice_colours.items() if colour}
 
     @classmethod
-    def from_files(cls, stylesheet: Path, practice_colours: Mapping[str, str]) -> "BrandTokens":
-        """The tokens of the tokens file at stylesheet and the practices' colours, by each practice's short name."""
-        return cls(stylesheet.read_text(encoding="utf-8"), practice_colours)
+    def from_theme(cls, stylesheet: Path) -> "BrandTokens":
+        """The tokens of the theme's tokens file at stylesheet, and the colour of each practice and supplement CDD
+        ships, by its short name."""
+        shipped = (*PRACTICE_CATALOGUE.practice_classes, *PRACTICE_CATALOGUE.supplement_classes)
+        return cls(stylesheet.read_text(encoding="utf-8"), {practice.SHORT_NAME: practice.COLOUR for practice in shipped})
 
     def line(self) -> str:
         """The script line that holds the tokens: ``const BRAND = {...};``."""
@@ -45,6 +50,22 @@ class BrandTokens:
     def written_into(self, text: str) -> str:
         """text with its tokens line written from these tokens; text as it is when its script holds no tokens line."""
         return _TOKENS_LINE.sub(lambda _: self.line(), text, count=1)
+
+    def write_into(self, copies: Sequence[Path]) -> List[Path]:
+        """Write the tokens line into each canvas page of copies, a page itself or the pages a copied folder holds,
+        whose script holds one, so a version's copy of a view draws with the brand as the tokens file holds it now;
+        the pages it wrote. A page with no tokens line, or one already current, is left as it is."""
+        pages = [page for copy in copies for page in ([copy] if copy.is_file() else sorted(copy.rglob("*.dc.html")))]
+        return [CanvasFile(page).write_text(text) for page, text in self._rewritten(pages)]
+
+    def _rewritten(self, pages: Sequence[Path]):
+        for page in pages:
+            if not page.name.endswith(".dc.html"):
+                continue
+            held = page.read_text(encoding="utf-8")
+            written = self.written_into(held)
+            if written != held:
+                yield page, written
 
     @staticmethod
     def _camel(name: str) -> str:
