@@ -97,6 +97,10 @@ declare module 'claude-code' {
       robotLaunches: Record<string, { robot: string; agentBefore?: string; cardBefore?: string }>
       // The sub-agents in a turn now, so a robot that stopped is told from one still working.
       workingAgents: string[]
+      // The sub-agents the engine lists at work (pending, running or waiting), with the description they were started
+      // with, kept from a launch and a check every few seconds, so the band draws a robot working without asking the
+      // engine while it draws.
+      agentsAtWork: { id: string; description: string }[]
       // Which check on each sub-agent is the current one, so an older check ends quietly.
       robotChecks: Record<string, number>
       // The cards whose finished steps are shown rather than folded into one line.

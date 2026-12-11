@@ -3498,7 +3498,13 @@ async function sparkyWithListed($: TestEngine, on: TestOn, agents: Record<string
   const seeded = groupedQueue(on)
   seeded.stored.robotAgents = { value: agents, version: 1 }
   seeded.stored.workingAgents = { value: [], version: 1 }
-  on('agent.list', () => ({ value: listed.map(agent => ({ type: 'strategic-robot', ...agent })) }) as never)
+  on('agent.list', () => ({ value: listed.map(agent => ({ type: 'strategic-robot', cwd: 'C:/work', ...agent })) }) as never)
+  // The chat starting asks the engine which sub-agents are at work, as a reload does.
+  on('command.register', () => ({ value: undefined }) as never)
+  on('session.start', (_, e) => ({ cwd: (e as { cwd: string }).cwd }))
+  on('fs.exists', () => ({ value: false }))
+  on('process.run', (() => ({ value: { exitCode: 0, stdout: '', stderr: '' } })) as never)
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const sparky = await ui.find({ type: 'Text', text: 'Sparky' })
   const sparkyRobot = JSON.stringify(await ui.find({ type: 'Box', key: 'robot-box-1' }))
@@ -3521,8 +3527,11 @@ test('a robot whose sub-agent the engine lists as completed is grey', async ($, 
   expect(await sparkyWithListed($, on, { Sparky: 's1' }, [{ id: 's1', status: 'completed', description: 'Sparky: card 1' }])).toEqual([IDLE_GREY, false])
 })
 
-test('a robot whose sub-agent was killed is grey', async ($, on) => {
-  expect(await sparkyWithListed($, on, { Sparky: 's1' }, [{ id: 's1', status: 'killed', description: 'Sparky: card 1' }])).toEqual([IDLE_GREY, false])
+// A killed sub-agent at the chat's start is a gone robot: its cards go back to no robot, and nothing of it is orange.
+test('a robot whose sub-agent was killed is not orange', async ($, on) => {
+  const [colour, isOrange] = await sparkyWithListed($, on, { Sparky: 's1' }, [{ id: 's1', status: 'killed', description: 'Sparky: card 1' }])
+
+  expect([colour === LOOK.accent, isOrange]).toEqual([false, false])
 })
 
 test('a robot whose launch the band did not see is orange while a running sub-agent carries its name in its description', async ($, on) => {
@@ -3534,13 +3543,38 @@ test('a running sub-agent named for another robot leaves this robot grey', async
 })
 
 test('an Agent call that launched a robot draws it orange at once, before its sub-agent starts a turn', async ($, on) => {
-  on('agent.list', () => ({ value: [{ id: 's1', status: 'running', description: 'Bolt: run the tests', type: 'strategic-robot' }] }) as never)
   await agentCalled($, on, { result: { status: 'async_launched', agentId: 's1' }, text: 'Async agent launched successfully. agentId: s1' })
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const bolt = await ui.find({ type: 'Text', text: 'Bolt' })
   await ui.unmount()
 
   expect(bolt?.props.color).toEqual(LOOK.accent)
+})
+
+test("a robot's sub-agent ending its turn draws it grey again", async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  seeded.stored.agentsAtWork = { value: [{ id: 's1', description: 'Sparky: card 1' }], version: 1 }
+  on('turn.complete', () => ({ text: 'Done.' }))
+  await $.turn.complete({ ...FINISHED_TURN, agentId: 's1' } as never)
+
+  expect(seeded.stored.agentsAtWork?.value).toEqual([])
+})
+
+// Asking the engine for its sub-agents while drawing drew the band again each time a sub-agent moved, ten times a second
+// with robots at work, so every press waited seconds behind the draws. The band draws from its own state alone.
+test('drawing the band never asks the engine for its sub-agents', async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  let asked = 0
+  on('agent.list', () => {
+    asked += 1
+    return { value: [] } as never
+  })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.unmount()
+
+  expect(asked).toBe(0)
 })
 
 /** The tip on Sparky's picture and on its name, its sub-agent s1 in a turn when isRunning, and Sparky's first card. */

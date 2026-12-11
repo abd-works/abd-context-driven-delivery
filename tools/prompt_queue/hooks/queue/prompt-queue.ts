@@ -58,6 +58,7 @@ const stoppedRobots = atom({ plugin: 'prompt-queue', key: 'stoppedRobots' } as c
 const robotLaunches = atom({ plugin: 'prompt-queue', key: 'robotLaunches' } as const, {} as Record<string, RobotLaunch>)
 /** The sub-agents in a turn now, so a robot that stopped is told from one still working. */
 const workingAgents = atom({ plugin: 'prompt-queue', key: 'workingAgents' } as const, [] as string[])
+const agentsAtWork = atom({ plugin: 'prompt-queue', key: 'agentsAtWork' } as const, [] as AgentAtWork[])
 /** Which check on each sub-agent is the current one: each turn it starts or ends moves it on, so an older check ends quietly. */
 const robotChecks = atom({ plugin: 'prompt-queue', key: 'robotChecks' } as const, {} as Record<string, number>)
 /** Whether the main chat is in a turn, so play sends at once only when nothing is running. */
@@ -210,25 +211,52 @@ export type QueueState = {
   chatChoices: ChatChoice[] | null
 }
 
-/** The sub-agents of this session as the engine lists them now, with where each loop stands; none where the engine
- * answers no list, as a test that stands for no host. */
-async function liveAgentsOf($: EngineInterface): Promise<AgentInfo[]> {
-  try {
-    return await $.agent.list()
-  } catch {
-    return []
-  }
-}
+/** A sub-agent the engine lists at work, by its id, with the description it was started with. */
+type AgentAtWork = { id: string; description: string }
 
 /** Where a sub-agent's loop stands while it is at work: started and not yet answered, running, or waiting on a
  * permission; idle, completed, failed and killed are not at work. */
 const AT_WORK: ReadonlySet<string> = new Set(['pending', 'running', 'waiting'])
+/** How often the band asks the engine which sub-agents are at work, while any is. */
+const AGENTS_CHECK_MS = 5_000
+/** Whether a check of the sub-agents at work is already waiting on the clock, so launches and turns start only one. */
+let isAgentsCheckDue = false
+
+/** Ask the engine which sub-agents are at work and keep them in agentsAtWork, writing only when that changed: every
+ * write draws the band again, and asking the engine while drawing drew the band again each time any sub-agent moved,
+ * many times a second, so presses waited behind the draws. Checks again every AGENTS_CHECK_MS while any is at work. */
+export async function checkAgentsAtWork($: EngineInterface): Promise<void> {
+  isAgentsCheckDue = false
+  let listed: AgentInfo[]
+  try {
+    listed = await $.agent.list()
+  } catch {
+    return
+  }
+  const atWork = listed.filter(agent => AT_WORK.has(agent.status)).map(agent => ({ id: agent.id, description: agent.description }))
+  if (JSON.stringify(atWork) !== JSON.stringify(await read($, agentsAtWork))) {
+    await update($, agentsAtWork, () => atWork)
+  }
+  if (atWork.length > 0) scheduleAgentsCheck($)
+}
+
+/** Check the sub-agents at work after AGENTS_CHECK_MS, unless a check already waits. */
+function scheduleAgentsCheck($: EngineInterface): void {
+  if (isAgentsCheckDue) return
+  isAgentsCheckDue = true
+  $.clock.after(AGENTS_CHECK_MS, () => void checkAgentsAtWork($))
+}
+
+/** A robot's sub-agent was just started: it is at work from now, drawn so at once, and checked until it ends. */
+async function noteAgentAtWork($: EngineInterface, agentId: string, description: string): Promise<void> {
+  await update($, agentsAtWork, atWork => [...atWork.filter(agent => agent.id !== agentId), { id: agentId, description }])
+  scheduleAgentsCheck($)
+}
 
 /** The robots, of names, whose sub-agent is at work now: its loop is in a turn (turn.start without its turn.complete,
- * kept in workingAgents), or the engine lists it at work, found by the id robotAgents holds for the robot or by the
+ * kept in workingAgents), or it is in agentsAtWork, found by the id robotAgents holds for the robot or by the
  * description the hand-out gave it, "<robot>: ...", so a robot whose launch the band did not see still shows working. */
-function runningRobotsOf(names: string[], robots: Record<string, string>, inTurn: string[], live: AgentInfo[]): string[] {
-  const atWork = live.filter(agent => AT_WORK.has(agent.status))
+function runningRobotsOf(names: string[], robots: Record<string, string>, inTurn: string[], atWork: AgentAtWork[]): string[] {
   const isRunning = (robot: string) => {
     const agentId = robots[robot]
     if (agentId !== undefined && (inTurn.includes(agentId) || atWork.some(agent => agent.id === agentId))) return true
@@ -249,11 +277,11 @@ export type ChatChoice = { id: string; name: string }
 export async function currentQueue($: EngineInterface): Promise<QueueState> {
   // Every value is read at once, and the queue only once: each read is a call to the engine that copies what it holds,
   // and the queue is the size of every card's text, so reading it again for each field it gives made a draw slow.
-  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened, outstandingOpened, inTurn, live] = await Promise.all([
+  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened, outstandingOpened, inTurn, atWork] = await Promise.all([
     heldQueue($), read($, isExpanded), read($, isPlaying), read($, editing), read($, openSteps), read($, shownDoneSteps),
     read($, expandedAgents), read($, tasks), read($, robotAgents), read($, notice), read($, selected), read($, answeredDecisions),
     read($, isDecisionsShown), read($, fullRunTiers), read($, chatChoices), read($, openCards), read($, openDecisions), read($, outstandingOpen),
-    read($, workingAgents), liveAgentsOf($),
+    read($, workingAgents), read($, agentsAtWork),
   ])
   const prompts = withCardsOpened(held.prompts, cardsOpened)
   const robotTasks = robotsOf(prompts, described)
@@ -271,7 +299,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     tasks: robotTasks,
     themes: held.themes ?? {},
     kinds: held.kinds ?? {},
-    workingRobots: runningRobotsOf([...robotTasks.map(agentNameOf), ...Object.keys(robots)], robots, inTurn, live),
+    workingRobots: runningRobotsOf([...robotTasks.map(agentNameOf), ...Object.keys(robots)], robots, inTurn, atWork),
     notice: shownNotice,
     selected: selectedOn(prompts, chosen),
     waitingDecisions: withDecisionsOpened(notAnswered(held.waiting_decisions ?? [], answered), decisionsOpened),
@@ -946,6 +974,7 @@ export async function startAgentTurn($: EngineInterface, agentId: string): Promi
  * and every ten minutes after while the card stays not done, rather than trust a report that work is still running. */
 export async function finishAgentTurn($: EngineInterface, agentId: string, isAborted = false): Promise<void> {
   await update($, workingAgents, working => working.filter(id => id !== agentId))
+  await update($, agentsAtWork, atWork => atWork.filter(agent => agent.id !== agentId))
   if (isAborted) {
     await noteRobotStopped($, agentId)
   }
@@ -1896,6 +1925,7 @@ export async function startRobotAgent($: EngineInterface, spawn: AgentSpawnInput
     const launch = { robot, agentBefore: (await read($, robotAgents))[robot], cardBefore: (await read($, sentCards))[robot] }
     await update($, robotLaunches, launches => ({ ...launches, [spawn.tool_use_id]: launch }))
     await update($, robotAgents, agents => ({ ...agents, [robot]: agentId }))
+    await noteAgentAtWork($, agentId, `${robot}: ${spawn.description.replace(NAMED_DESCRIPTION, '')}`)
     await noteRobotWorking($, robot)
     await noteCardHanded($, robot, spawn.prompt)
     await keepRobotKind($, robot, spawn)

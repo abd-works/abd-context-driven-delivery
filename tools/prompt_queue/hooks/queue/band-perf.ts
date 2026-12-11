@@ -29,7 +29,13 @@ class BandTimings {
   private press: Press | undefined
   private lines: string[] = []
   private draws = 0
+  private writes: Record<string, number> = {}
   isWriteDue = false
+
+  /** A state write: counted by its value until the next draw, which names the writes that drew it again. */
+  wrote(key: string): void {
+    this.writes[key] = (this.writes[key] ?? 0) + 1
+  }
 
   /** A press the engine raised on element: its time starts now, and the marks and draws after it are counted as its. */
   pressStarted(element: string): void {
@@ -66,7 +72,9 @@ class BandTimings {
     const isAfterPress = press !== undefined && Date.now() - press.at <= PRESS_WINDOW_MS
     if (isAfterPress) press.draws += 1
     const since = isAfterPress ? ` | ${press.element} +${Date.now() - press.at}ms draw ${press.draws}` : ''
-    return `draw ${this.draws} ${timings.map(timing => `${timing.name}=${timing.ms}ms`).join(' ')} elements=${elementsIn(tree)}${since}`
+    const writes = Object.entries(this.writes).map(([key, count]) => (count > 1 ? `${key}x${count}` : key)).join(',')
+    this.writes = {}
+    return `draw ${this.draws} ${timings.map(timing => `${timing.name}=${timing.ms}ms`).join(' ')} elements=${elementsIn(tree)} after=${writes || 'none'}${since}`
   }
 
   /** Keep line, the newest KEPT_LINES only; answers whether the log is to be written, once for a burst of lines. */

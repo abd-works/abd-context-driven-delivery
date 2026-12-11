@@ -27,6 +27,7 @@ import {
   isEditing,
   leaveEdit,
   EDIT_BOX,
+  checkAgentsAtWork,
   cancelEdit,
 } from './queue/prompt-queue'
 import { QueueView } from './queue/queue-view'
@@ -55,6 +56,8 @@ export const register: Register = on => {
     await forgetGivenRules($)
     // A restart ends every robot this chat started: say which are gone, with their cards and uncommitted changes.
     await reportUnreachableRobots($)
+    // The robots still at work after a reload are drawn working, from the engine's list, until each ends.
+    await checkAgentsAtWork($)
 
     return next(e)
   })
@@ -176,7 +179,10 @@ export const register: Register = on => {
   })
 
   // Each state write a press makes is timed too, by the value it writes, as every write draws the band again.
-  on('state.set', async ($, e, next) => BAND_PERF.timed(`set ${e.key}`, () => next(e)))
+  on('state.set', async ($, e, next) => {
+    BAND_PERF.wrote(e.key)
+    return BAND_PERF.timed(`set ${e.key}`, () => next(e))
+  })
 
   // The queue's box goes first in the band, so it sits above the chat bar rather than among its rows.
   on('ui.render', { component: 'AbovePromptList' }, ($, e, next) => {
