@@ -1836,12 +1836,13 @@ with description("a session's guidance selection") as self:
                 self.session.toggle_guidance("format", "code")
                 expect(Sessions(self.repo).current().guidance_selection().command("generate")).not_to(contain("python"))
 
-    # Reported 2026-12-07 (issue #146): with every practice switched off the chat bar covers every fidelity, and pressing
-    # the code chip off was refused because the UX mockup writes only html. Every press of a chip switches it, and each
-    # fidelity whose formats cannot follow keeps them.
-    with context("that has every practice switched off and the code chip pressed on and off"):
+    # Reported 2026-12-07 (issue #146): with every stage and practice switched off the chat bar covers every fidelity, and
+    # pressing the code chip off was refused because the UX mockup writes only html. Every press of a chip switches it, and
+    # each fidelity whose formats cannot follow keeps them. The stages are switched off here, not left unchosen: a process
+    # that loads the board shows the stage the session's ticket stands in until stages are chosen (card e5301884d7eb).
+    with context("that has every stage and practice switched off and the code chip pressed on and off"):
         with before.each:
-            self.session.guidance.select(None, [], None)
+            self.session.guidance.select([], [], None)
             self.session.toggle_guidance("format", "code")
             self.selected = self.session.toggle_guidance("format", "code")
 
