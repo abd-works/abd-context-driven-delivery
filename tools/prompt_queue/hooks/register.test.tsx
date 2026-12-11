@@ -3,6 +3,7 @@ import { INSTRUCTIONS_FILE } from './queue/queue-instructions'
 import { QUEUE_INSTRUCTIONS_COPY } from './queue/queue-instructions.test.fixture'
 import { IDLE_GREY, LOOK, robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
 import { shownTitleOf, storyPathRuns, titleOf } from './queue/queue-view'
+import { nodeLinkName } from './queue/decision-links'
 
 const BAND = {
   plugin: 'prompt-queue',
@@ -1688,8 +1689,8 @@ test('a waiting decision draws each web address in its question as a link to it,
 test("a waiting decision that links to a design canvas says how to reach the step's story there", async ($, on) => {
   seedQueue(on, true, '', LINKING)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const told = await ui.findAll({ type: 'Text', text: 'switch it to play mode' })
-  const underCanvasLink = JSON.stringify(await ui.find({ type: 'Box', key: 'card-decision-b-1-question' })).includes('switch it to play mode')
+  const told = await ui.findAll({ type: 'Text', text: "open the step's story there" })
+  const underCanvasLink = JSON.stringify(await ui.find({ type: 'Box', key: 'card-decision-b-1-question' })).includes("open the step's story there")
   await ui.unmount()
 
   expect([told.length, underCanvasLink]).toEqual([1, true])
@@ -1700,15 +1701,37 @@ const CANVAS_STEP = [
   { id: 'c', text: 'Check the step', open_decisions: [1], steps: [{ text: '[human review] Walk id:sell-books/fill-cart/add-book-to-cart/add-one-book/step-3 on https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc.', state: 'pending' }] },
 ] as Prompt[]
 
-test("a waiting decision that names a step by its path links its design canvas to the story explorer at that step", async ($, on) => {
+// Claude Design passes the canvas an address of at most 128 characters, so #story~<path> (162 characters for the Toggle
+// Pane step) never reached the explorer: the link names the node by its key, the FNV-1a hash of its path in base 36.
+test("a waiting decision that names a step by its path links its design canvas to the story explorer at that step's key", async ($, on) => {
   seedQueue(on, true, '', CANVAS_STEP)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const links = (await ui.findAll({ type: 'Link' })).map(link => link.props.href)
-  const told = await ui.findAll({ type: 'Text', text: "which opens at the step's story" })
   await ui.unmount()
 
-  expect([links, told.length]).toEqual([['https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc#story~sell-books~fill-cart~add-book-to-cart~add-one-book~step-3'], 1])
+  expect(links).toEqual(['https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc#node~2ev752cqc7388'])
 })
+
+test('a design canvas link that names its node says nothing more under the question, as the canvas opens at the node', async ($, on) => {
+  seedQueue(on, true, '', CANVAS_STEP)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const told = await ui.findAll({ type: 'Text', text: 'story explorer' })
+  const playMode = await ui.findAll({ type: 'Text', text: 'play mode' })
+  await ui.unmount()
+
+  expect([told.length, playMode.length]).toEqual([0, 0])
+})
+
+// The same paths and keys as NodeLink(path).name in story_canvas.py, its Python twin, checks.
+for (const [path, name] of [
+  ['a', 'node~2o0ongoiv4rrg'],
+  ['sell-books/fill-cart/add-book-to-cart/add-one-book/step-3', 'node~2ev752cqc7388'],
+  ['épicé/ü', 'node~2yfkf6ap6l0of'],
+] as const) {
+  test(`a node's link name for the path ${path} is ${name}, as the Python twin gives it`, () => {
+    expect(nodeLinkName(path)).toBe(name)
+  })
+}
 
 // Card 9b57004e070d: each waiting decision is answered from the band, the answer going to the lead.
 test("the answer press under a waiting decision opens a text box on a line of its own under it, as wide as the chat", async ($, on) => {

@@ -849,8 +849,7 @@ export function storyPathRuns(words: string): { text: string; isPath: boolean }[
 }
 
 /** A waiting decision's question as its parts, each web address in it a link the person opens; under a question that
- * links to a design canvas, how to reach the step's story there: play mode and the story explorer, which the link opens at
- * the node the question names by its path. */
+ * links to a design canvas and names no node by its path, how to reach the step's story in its story explorer. */
 function QuestionView($: EngineInterface, e: AbovePromptEvent, key: string, parts: QuestionPart[]) {
   const { Box, Link, Text } = $.ui.resolve(e)
   const howTo = canvasHowTo(parts)
