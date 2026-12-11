@@ -79,6 +79,27 @@ class InteractionNamesAreUnique(PracticeGraphRule):
                               "is meant.") for same in named.values() if len(same) > 1]
 
 
+class StepsReachAScreenThroughPairs(PracticeGraphRule):
+    """A scenario's steps reach a screen or a control only through the When→Then pair an interaction carries out. An
+    old record that still links steps on their own (``step_keys``, ``step_states``, ``story_steps``,
+    ``item_story_steps``) is read, so the rest of the map reads, and reported here by its field, with how many steps it
+    holds, until each step is paired and the field taken out."""
+
+    slug = "steps-reach-a-screen-through-pairs"
+    node_types = ("Screen", "Control")
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        tool = "screen" if node.type == "Screen" else "control"
+        findings = []
+        for field, steps in (node.get_fact("steps_served_alone") or {}).items():
+            count = len(steps) if isinstance(steps, (list, dict)) else 1
+            findings.append(Finding(node, f"{node.type} {node.name!r} still serves {count} step{'' if count == 1 else 's'} on its own in "
+                                          f"{field}, which no tool writes now: a step reaches a screen only in the When→Then pair an "
+                                          f"interaction carries out, so add each When and its Thens as an interaction "
+                                          f"({tool}.new_interaction), then have the person take {field} out of the file."))
+        return findings
+
+
 class ScreenIsACombinationOfViews(PracticeGraphRule):
     """A screen is one unique combination of views: the view components its regions draw, each region linking its
     view by its path from the UX map's folder (the region's ``view``). It reports a screen whose regions draw the same

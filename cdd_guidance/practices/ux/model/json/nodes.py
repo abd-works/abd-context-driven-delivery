@@ -41,7 +41,6 @@ from cdd_guidance.practices.ux.model.nodes import (
     screen_reference,
     when_path_of,
 )
-from cdd_guidance.practices.ux.model.story_link import StepServedAlone
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from harness.graph.graph import Node
 from harness.guidance.practice_formats import Written
@@ -415,19 +414,18 @@ class JsonServesStories(ServesStories):
     scenarios (``story_keys``, ``scenario_keys``), each a markdown link, and each When→Then pair carried out on it
     (``interactions``, each with its ``pair``, and the ``state`` and row ``examples`` the screen keeps while it runs).
     A record that still links a step on its own (``step_keys``, ``step_states``, ``story_steps``,
-    ``item_story_steps``) is refused (*StepServedAlone*), naming the field, so it is written again as pairs."""
+    ``item_story_steps``) is read, not refused, so the rest of the map reads: each such field is kept as it was written
+    (``steps_served_alone``), which ``steps-reach-a-screen-through-pairs`` reports, and written back unchanged."""
 
     def read_served(self, record: dict[str, Any]) -> None:
-        for field in _LONE_STEP_FIELDS:
-            if record.get(field):
-                raise StepServedAlone("step", f"{field} of {record.get('name', '')}")
+        self.steps_served_alone = {field: record[field] for field in _LONE_STEP_FIELDS if record.get(field)}
         for story in record.get("story_keys", []):
             self.show_story(story)
         for scenario in record.get("scenario_keys", []):
             self.show_scenario(scenario)
 
     def served_record(self) -> dict[str, Any]:
-        return {"story_keys": self.story_keys, "scenario_keys": self.scenario_keys}
+        return {"story_keys": self.story_keys, "scenario_keys": self.scenario_keys, **self.steps_served_alone}
 
     def read_interactions(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
         """Each interaction the record writes: its destination the screen it names, its When→Then pair the steps it

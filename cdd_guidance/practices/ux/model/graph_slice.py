@@ -308,7 +308,8 @@ class FollowedMap:
         return ordered if len(ordered) == len(steps) else steps
 
     def _show(self, served: ServesStories, node: Node) -> None:
-        """Serve the stories and scenarios node's edges show."""
+        """Serve the stories and scenarios node's edges show, keeping each step it still serves on its own."""
+        served.steps_served_alone = dict(node.get_fact("steps_served_alone") or {})
         for edge in self.graph.edges.from_parent("shows", node):
             served.show_story(edge.child)
         for edge in self.graph.edges.from_parent("showsScenarios", node):

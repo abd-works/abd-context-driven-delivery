@@ -415,11 +415,20 @@ with description("a UX map read into the graph") as self:
             found = BY_SLUG["interaction-carries-a-whole-pair"].check(shop.node("Interaction", "paired", _UNPAIRED_FILE), None)
             expect([finding.message for finding in found]).to(contain(contain("a Customer is no Then that answers")))
 
+    # Card c2c04bc8625d: the refused read failed every call into a checkout whose ux.json still held step_keys.
     with context("from a project whose screen still links a step on its own"):
-        with it("should refuse the read, since a step reaches a screen only in an interaction's When→Then pair"):
-            alone = {"name": "Alone", "screens": [{"name": "Shelf", "step_keys": [_STEP_LINK], "regions": []}]}
-            expect(lambda: Bookshop(("ux", "stories"), {_UNPAIRED_FILE: json.dumps(alone, indent=2) + "\n"})).to(
-                raise_error(StepServedAlone, contain("step_keys")))
+        with before.all:
+            alone = {"name": "Alone", "screens": [{"name": "Shelf", "step_keys": [_STEP_LINK], "regions": []}, {"name": "Counter", "regions": []}]}
+            self.alone = Bookshop(("ux", "stories"), {_UNPAIRED_FILE: json.dumps(alone, indent=2) + "\n"})
+
+        with it("should read every screen of the map"):
+            expect(self.alone.names("Screen", _UNPAIRED_FILE)).to(equal(["Shelf", "Counter"]))
+
+        with it("should report the lone step against steps-reach-a-screen-through-pairs, naming the field"):
+            expect(self.alone.hits("steps-reach-a-screen-through-pairs")).to(equal([
+                "Screen 'Shelf' still serves 1 step on its own in step_keys, which no tool writes now: a step reaches a screen only "
+                "in the When→Then pair an interaction carries out, so add each When and its Thens as an interaction "
+                "(screen.new_interaction), then have the person take step_keys out of the file."]))
 
     with context("from a project whose map keeps a screen's state while its interaction's pair runs"):
         with before.all:

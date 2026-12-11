@@ -134,8 +134,15 @@ with description("a UX map written as JSON"):
             data["screens"][0]["step_keys"] = [_OPENS_LIST]
             self.lone = json.dumps(data)
 
-        with it("should refuse the lone step, naming the field, so it is written again as a pair"):
-            expect(lambda: JsonUxMap.create().parse(self.lone)).to(raise_error(StepServedAlone, contain("step_keys")))
+        # Card c2c04bc8625d: refusing the read failed the whole graph build of a project whose ux.json still held them.
+        with it("should read the rest of the map"):
+            expect([screen.name for screen in JsonUxMap.create().parse(self.lone).screens]).to(equal([screen.name for screen in self.source.screens]))
+
+        with it("should keep the lone step on the screen, by its field, for the UX rules to report"):
+            expect(JsonUxMap.create().parse(self.lone).screens[0].steps_served_alone).to(equal({"step_keys": [_OPENS_LIST]}))
+
+        with it("should write the lone step back as it was, so nothing is lost before it is paired"):
+            expect(json.loads(JsonUxMap.create().parse(self.lone).save())["screens"][0]["step_keys"]).to(equal([_OPENS_LIST]))
 
     with context("whose interaction names a When with no Then"):
         with before.each:

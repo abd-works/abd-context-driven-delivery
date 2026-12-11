@@ -88,6 +88,9 @@ EXAMPLE_PAIRS = {
     "interaction-names-are-unique": canvas.CanvasPair(
         BY_SLUG["interaction-names-are-unique"], {canvas.UX_MAP: canvas.same_named_interactions_json()},
         {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}, "Add one more line": {"lines": 2}})}).check,
+    "steps-reach-a-screen-through-pairs": canvas.CanvasPair(
+        BY_SLUG["steps-reach-a-screen-through-pairs"], {canvas.UX_MAP: canvas.step_served_alone_json()},
+        {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}})}).check,
     "colours-from-the-theme": canvas.CanvasPair(
         BY_SLUG["colours-from-the-theme"],
         {canvas.UX_MAP: canvas.themed_ux_map_json(), canvas.THEME_TOKENS: canvas.TOKENS_TEXT, canvas.SCREEN_ARTBOARD: canvas.STRAY_COLOURED_SCREEN},

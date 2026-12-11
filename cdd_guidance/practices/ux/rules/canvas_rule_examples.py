@@ -164,6 +164,13 @@ def same_named_interactions_json() -> str:
     return both.replace('"name": "Add one more line, the line added"', '"name": "Add the first line, the line added"')
 
 
+def step_served_alone_json() -> str:
+    """The UX map whose Cart screen still links the first scenario's When on its own, in an old record's step_keys."""
+    document = json.loads(paired_ux_map_json({"Add the first line": {"lines": 1}}))
+    document["screens"][0]["step_keys"] = [f"[Add Line To Cart › Add the first line › the line added](#{_ADD_LINE}/add-the-first-line/step-2)"]
+    return json.dumps(document, indent=2) + "\n"
+
+
 class CanvasExample:
     """The story map, the UX map, and the canvas, with files set over the defaults (a file set to None is left out),
     read by a live load of the UX practice beside Stories."""

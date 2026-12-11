@@ -74,6 +74,7 @@ screen:
     - screen-story-budget
     - screen-names-use-domain-terms
     - interaction-names-are-unique
+    - steps-reach-a-screen-through-pairs
     - ia-named-regions-only
     - system-stories-group-with-visible-trigger
     - in-scope-epics-only
@@ -125,6 +126,7 @@ control:
   rules:
     - controls-match-interaction-decisions
     - interaction-names-are-unique
+    - steps-reach-a-screen-through-pairs
     - brand-is-opt-in
     - stub-catalogue-honest
 

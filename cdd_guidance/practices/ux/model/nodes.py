@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable, List, Mapping, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.name import Name
@@ -218,6 +218,10 @@ class ServesStories(UxNode):
         self.unwritten_links: List[str] = []
         # What it serves, in the notation every text format lists it in.
         self.served = Served(self)
+        # Each field of an old record that still links steps on their own (``step_keys``), as the record wrote it: read
+        # rather than refused, so the rest of the map reads, kept for ``steps-reach-a-screen-through-pairs`` to report and
+        # written back as it was until its steps are paired.
+        self.steps_served_alone: Dict[str, Any] = {}
 
     def fact_edited(self, change: Any) -> str:
         """The one fact change edits: its interactions, for each tool that adds, pairs or takes out one; else as every
@@ -395,7 +399,7 @@ class Control(ServesStories):
     heading whose term is the property's name), and the stories, scenarios, and steps it serves. Each is set on the control once it is made."""
 
     _semantic_type_name = "Control"
-    graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys")
+    graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys", "steps_served_alone")
     editable_fields = ("control_type", "label", "bound_field", "bound_property")
 
     @classmethod
@@ -589,7 +593,7 @@ class Screen(ServesStories):
 
     _semantic_type_name = "Screen"
     graph_facts = ("slug", "layout", "description", "story_keys", "scenario_keys", "state",
-                   "domain_terms", "image", "prototype", "view")
+                   "domain_terms", "image", "prototype", "view", "steps_served_alone")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         """A screen called name; its slug, layout, description, and the screen it is the chrome of are set on it once
