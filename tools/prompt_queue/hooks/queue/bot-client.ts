@@ -32,6 +32,11 @@ export async function botFlush($: EngineInterface, bot: string): Promise<Answere
   return changeTool($, 'bot.flush', { bot })
 }
 
+/** The person's Accept all on the bot's line: every review waiting on its cards is approved, as bot.accept_reviews does. */
+export async function botAcceptReviews($: EngineInterface, bot: string): Promise<Answered> {
+  return changeTool($, 'bot.accept_reviews', { bot })
+}
+
 export async function botRemove($: EngineInterface, bot: string): Promise<Answered> {
   return changeTool($, 'bot.remove', { bot })
 }

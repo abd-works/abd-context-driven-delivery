@@ -6,12 +6,12 @@ import { titleCutFrom } from './titles'
 import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
-import { botFlush, botNew, botRecordRun, botRename, botSetKind, botSetTheme } from './bot-client'
+import { botAcceptReviews, botFlush, botNew, botRecordRun, botRename, botSetKind, botSetTheme } from './bot-client'
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { robotBriefJoin } from './brief-client'
 import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerOutcome } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
-import { QueueCallFailed, SERVERS, chatsList, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
+import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
@@ -946,6 +946,30 @@ export async function flushQueue($: EngineInterface): Promise<void> {
 export async function flushRobot($: EngineInterface, robot: string): Promise<void> {
   if (await changeQueue($, () => botFlush($, robot))) {
     await forgetRobotsNoCardNames($)
+  }
+}
+
+/** Accept all on a robot's line: the cdd server approves every review waiting on its cards, as bot.accept_reviews
+ * does, and each card that waited on the person goes on as after the person's tick. A decision a card asks itself
+ * still waits for an answer. */
+export async function acceptRobotReviews($: EngineInterface, robot: string, cards: QueuedPrompt[]): Promise<void> {
+  if (await changeQueue($, () => botAcceptReviews($, robot))) await goOnAfterAccepting($, cards)
+}
+
+/** Accept all on the Outstanding decisions heading: every review waiting on the queue is approved, as
+ * queue.accept_reviews does, and each robot whose card waited goes on as after the person's tick. */
+export async function acceptAllReviews($: EngineInterface, cards: QueuedPrompt[]): Promise<void> {
+  if (await changeQueue($, () => queueAcceptReviews($))) await goOnAfterAccepting($, cards)
+}
+
+/** Each robot of the cards accepted goes on once, as after a tick on one of its cards. */
+async function goOnAfterAccepting($: EngineInterface, cards: QueuedPrompt[]): Promise<void> {
+  const robots = new Set<string>()
+  for (const card of cards) {
+    const robot = (card.robot ?? '').toLowerCase()
+    if (robots.has(robot)) continue
+    robots.add(robot)
+    await goOnAfterTick($, card)
   }
 }
 

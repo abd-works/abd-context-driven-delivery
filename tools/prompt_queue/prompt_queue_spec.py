@@ -881,6 +881,42 @@ with describe(Queue):
         with it("approves a plain ok"):
             expect(self.queue.item(self.goal).answer(2, "ok")["outcome"]).to(equal("approved"))
 
+        # Card f79fec4addf4: the person accepts every review waiting at once, of one robot or of the whole queue.
+        with context("that the person accepts all reviews"):
+            with before.each:
+                self.queue.item(self.goal).assign("Bolt")
+                self.other = self.queue.prompts[1].id
+                self.queue.item(self.other).assign("Sparky")
+                self.queue.item(self.other).set_steps([{"text": "Run it", "state": "done"}, {"text": "[human review] Look at the report", "state": "pending"}])
+                self.asking = self.queue.new_item("[decision required] Merge to main now?", title="Merge to main")["id"]
+                self.queue.item(self.asking).assign("Bolt")
+
+            with context("of one robot"):
+                with before.each:
+                    self.accepted = self.queue.bot("Bolt").accept_reviews()
+
+                with it("answers how many reviews it accepted"):
+                    expect(self.accepted).to(equal({"ok": True, "accepted": 1}))
+
+                with it("approves the robot's review, recording the acceptance with the date"):
+                    expect(self.queue.item(self.goal).listed_steps[1]).to(equal({"text": f'[human review] Look at the story map — answered {self.today}: "Accepted"', "state": "done"}))
+
+                with it("leaves another robot's review waiting"):
+                    expect([decision["item"] for decision in self.queue.waiting_decisions]).to(contain(self.other))
+
+                with it("leaves a decision the card asks itself for the person to answer"):
+                    expect([decision["item"] for decision in self.queue.waiting_decisions]).to(contain(self.asking))
+
+            with context("of the whole queue"):
+                with before.each:
+                    self.accepted = self.queue.accept_reviews()
+
+                with it("approves every robot's review"):
+                    expect(self.accepted).to(equal({"ok": True, "accepted": 2}))
+
+                with it("leaves only the decisions cards ask themselves"):
+                    expect([decision["item"] for decision in self.queue.waiting_decisions]).to(equal([self.asking]))
+
         with it("refuses an answer to a step that asks nothing, changing nothing"):
             expect(lambda: self.queue.item(self.goal).answer(1, "Yes")).to(raise_error(DecisionNotWaiting))
             expect(self.queue.prompts[0].listed_steps[0]["text"]).to(equal("Write the stories"))

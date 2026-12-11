@@ -3,6 +3,8 @@ import type { EngineInterface, RenderChildren, RenderInput, RenderSurface } from
 import {
   flushQueue,
   flushRobot,
+  acceptRobotReviews,
+  acceptAllReviews,
   editPrompt,
   movePrompt,
   removePrompt,
@@ -602,6 +604,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
   const progress = robotStateOf(items, state.workingRobots.includes(name))
   const standing = robotStandingOf(progress, state.waitingDecisions.some(decision => items.some(item => item.id === decision.item)))
   const colour = STANDING_COLOURS[standing]
+  const reviewed = reviewedCardsOf(state, items)
   const picture = 'Svg' in elements
     ? <elements.Svg key={`robot-${number}`} source={robotOfKindSvgOf(kind, place, standing)} alt={`${name}, a ${kind ? `${kind} ` : ''}robot`} width={ROBOT_PIXELS} height={ROBOT_PIXELS} />
     : <Text key={`robot-${number}`} color={colour}>🤖</Text>
@@ -631,6 +634,9 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
             <Text wrap="truncate-end" dimColor>{shownTopicOf(topic) || 'add a topic'}</Text>, () => editTopic($, name, theme))}
         </Box>
         {ControlsView($, e, `agent-controls-${number}`, [
+          reviewed.length > 0
+            ? GlyphButtonView(elements, `accept-agent-${number}`, '✓', 'Accept all its reviews', () => acceptRobotReviews($, name, reviewed))
+            : null,
           IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: 'Clear its done cards' }, () => flushRobot($, name)),
         ])}
       </Box>
@@ -700,8 +706,10 @@ const OUTSTANDING_RIGHT_SPACE = 1
  * colour, holding its heading, ▸ Outstanding decisions (3), and, once opened, each decision under the heading in its
  * text column, as under its card. Folded, the box holds the heading alone. A decision opened here opens here alone. */
 function OutstandingDecisionsView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue) {
-  const { Box, Button, Text } = $.ui.resolve(e)
+  const elements = $.ui.resolve(e)
+  const { Box, Button, Text } = elements
   const count = state.waitingDecisions.length
+  const reviewed = reviewedCardsOf(state, state.queue.prompts)
   const label = `Outstanding decisions (${count})`
 
   return (
@@ -713,12 +721,25 @@ function OutstandingDecisionsView($: EngineInterface, e: AbovePromptEvent, state
           <Text bold>Outstanding decisions</Text>
           <Text dimColor>{` (${count})`}</Text>
         </Button>
+        {reviewed.length > 0 && (
+          <Box key="outstanding-accept-box" flexGrow={1} flexDirection="row" justifyContent="flex-end">
+            <Button key="outstanding-accept-all" plain label="Accept all reviews" onPress={() => acceptAllReviews($, reviewed)}>
+              <Text color={LOOK.human}>✓ Accept all</Text>
+            </Button>
+          </Box>
+        )}
       </Box>
       {state.isDecisionsShown && (
         IndentView($, e, 'outstanding-decisions-list', state.waitingDecisions.map(decision => DecisionView($, e, state, decision, 'outstanding')))
       )}
     </Box>
   )
+}
+
+/** The cards among cards with a review waiting on the person, a [human review] or [review summary] step, which Accept
+ * all approves; a card asking a decision itself is the person's to answer, so it is left out. */
+function reviewedCardsOf(state: DrawnQueue, cards: QueuedPrompt[]): QueuedPrompt[] {
+  return cards.filter(card => state.waitingDecisions.some(decision => decision.item === card.id && decision.step > 0))
 }
 
 /** One decision waiting on the person, drawn the same under its card and in Outstanding decisions (scope keeps their

@@ -101,6 +101,11 @@ export async function queueSwitchSubAgentModeOff($: EngineInterface): Promise<An
   return changeTool($, 'queue.switch_sub_agent_mode_off')
 }
 
+/** The person's Accept all at the top of the band: every review waiting on the queue is approved, as queue.accept_reviews does. */
+export async function queueAcceptReviews($: EngineInterface): Promise<Answered> {
+  return changeTool($, 'queue.accept_reviews')
+}
+
 export async function queueFlush($: EngineInterface): Promise<Answered> {
   return changeTool($, 'queue.flush')
 }

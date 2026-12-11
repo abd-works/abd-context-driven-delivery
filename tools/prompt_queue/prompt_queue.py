@@ -288,6 +288,10 @@ class PersonsAnswer:
         return f' — answered {on}: "{self._words}"'
 
 
+# The answer the person's Accept all records on each review it approves.
+ACCEPTED = PersonsAnswer("Accepted")
+
+
 class PromptStep(TypedDict):
     """One step of an item, as the queue's file and set_steps hold it: its text, where it stands, and, for a step given
     one, such as an interruption filed with a title or a [human review] step with its question in one line, its title,
@@ -1103,6 +1107,15 @@ class Item:
         self._review_step(step)
         return SENT_BACK
 
+    def _accept_reviews(self, on: str) -> int:
+        """Approve each review waiting on the person, one at a time, as approving one can reach the next, and answer how
+        many it approved; a decision it asks itself, at step 0, stays."""
+        accepted = 0
+        while reviews := [decision["step"] for decision in self.waiting_decisions if decision["step"]]:
+            self._answer(reviews[0], ACCEPTED, on)
+            accepted += 1
+        return accepted
+
     def decision_at(self, step: int) -> WaitingDecision:
         """The decision waiting on the person at step, 0 for the item's own; one that no longer waits is refused."""
         found = next((decision for decision in self.waiting_decisions if decision["step"] == step), None)
@@ -1409,6 +1422,12 @@ class Bot:
     def clear(self) -> dict:
         """For the lead only, never a person's button: take every item of this bot off the queue, done or not, keeping a copy of each in the chat's queue archive and deleting the files attached to them; every other item stays. The bot keeps its theme, so it stays ready for new items; bot.remove takes the bot off. To take off only its finished items, call bot.flush. Answers only that it worked."""
         return self._queue.take_off_items(self._holds)
+
+    @mcp
+    @agent_tool
+    def accept_reviews(self) -> dict:
+        """The person's Accept all on this bot's line in the queue band, never the agent's: approve every review waiting on the person on this bot's cards, each [human review] or [review summary] step reached, as an approving item.answer does, recorded as "Accepted" with today's date, so each card goes on to its next step. A card asking a decision itself ([decision required]) still waits for the person's answer. Answers how many reviews it accepted."""
+        return self._queue.accept_reviews_of(self._holds)
 
     @mcp
     @agent_tool
@@ -1947,6 +1966,22 @@ class Queue:
     def flush(self) -> dict:
         """Take the done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, and leave the work still to do, every done item whose reviewer's [review summary] still waits on the person's tick, and every bot's theme. With no item done, nothing is taken off: every open item stays, so a flush never takes off work a bot may be doing. Answers only that it worked."""
         return self.take_off_items(lambda item: item.is_finished)
+
+    @mcp
+    @agent_tool
+    def accept_reviews(self) -> dict:
+        """The person's Accept all at the top of the queue band, never the agent's: approve every review waiting on the person on every card, each [human review] or [review summary] step reached, as an approving item.answer does, recorded as "Accepted" with today's date, so each card goes on to its next step. A card asking a decision itself ([decision required]) still waits for the person's answer. Answers how many reviews it accepted."""
+        return self.accept_reviews_of(lambda item: True)
+
+    def accept_reviews_of(self, picked: Callable[[Item], bool]) -> dict:
+        """Approve every review waiting on the cards picked chooses, holding the queue's file from its read to its write,
+        and answer how many it approved."""
+        on = datetime.now().date().isoformat()
+        with self._file.held():
+            held = self.prompts
+            accepted = sum(item._accept_reviews(on) for item in held if picked(item))
+            self._keep(held)
+        return _ok(accepted=accepted)
 
     def take_off_items(self, taken: Callable[[Item], bool]) -> dict:
         """Take the items taken picks off the queue into its archive, deleting their files, holding the queue's file from

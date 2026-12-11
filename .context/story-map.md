@@ -3117,6 +3117,10 @@ Built (2026-12-08, card dad31d39f135): a step whose text starts with [human revi
 
 ### (S) Agent --> Title Card When Queued
 
+### (S) Person --> Accept All Reviews
+
+Built (2026-12-11, card f79fec4addf4, the person: "accept all - per bot and at top --> accepts all reviews"), not seen: Accept all on a robot's line approves every review waiting on that robot's cards (`bot.accept_reviews`), and Accept all on the Outstanding decisions heading approves every review on the queue (`queue.accept_reviews`). Each [human review] or [review summary] step reached is approved as an approving `item.answer` does, recorded as "Accepted" with the date, and each robot goes on as after the person's tick; a card asking a decision itself ([decision required]) still waits for the person's answer.
+
 ## (E) [Track Working Prompt From Chat](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md)
 
 The prompt being worked follows the chat: it takes the agent's task list, a prompt the person sends straight to the chat goes on the queue as the one being worked, and a message the person sends while a goal is worked is filed under that goal, titled by what it asks, or split off again. Grouped on 2026-11-24 from Nest Prompt Steps In Queue, which had grown to eleven stories.

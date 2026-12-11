@@ -825,6 +825,7 @@
   "story.user.e294169809",
   "story.user.066c74bac5",
   "story.user.c9403145cd",
+  "story.user.d8b12d2fad",
   "subepic.0.40278b9790",
   "story.system.c8e4421d4b",
   "story.system.096941d1ed",
@@ -9640,7 +9641,7 @@
    "size": "body",
    "x": 110718.0,
    "y": 120.0,
-   "w": 4308.0,
+   "w": 4396.0,
    "h": 60.0
   },
   "epic.f38c2cbace~2": {
@@ -9648,9 +9649,9 @@
    "color": "purple",
    "kind": "rounded",
    "size": "body",
-   "x": 115026.0,
+   "x": 115114.0,
    "y": 120.0,
-   "w": 4308.0,
+   "w": 4396.0,
    "h": 60.0
   },
   "subepic.0.8083b325ed": {
@@ -9936,7 +9937,7 @@
    "size": "body",
    "x": 114590.0,
    "y": 195.0,
-   "w": 1224.0,
+   "w": 1400.0,
    "h": 60.0
   },
   "story.user.013ca488a4": {
@@ -10016,13 +10017,24 @@
    "w": 152.0,
    "h": 152.0
   },
+  "story.user.d8b12d2fad": {
+   "type": "shape",
+   "color": "yellow",
+   "text": "*Person*\nAccept All Reviews",
+   "kind": "rounded",
+   "size": "small",
+   "x": 115834.0,
+   "y": 407.0,
+   "w": 152.0,
+   "h": 152.0
+  },
   "subepic.0.40278b9790": {
    "type": "shape",
    "color": "green",
    "text": "Track Working Prompt From Chat",
    "kind": "rounded",
    "size": "body",
-   "x": 115822.0,
+   "x": 115998.0,
    "y": 195.0,
    "w": 1048.0,
    "h": 60.0
@@ -10033,7 +10045,7 @@
    "text": "*Prompt Queue*\nCopy Task List Onto Working Prompt",
    "kind": "rounded",
    "size": "small",
-   "x": 115834.0,
+   "x": 116010.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10044,7 +10056,7 @@
    "text": "*Prompt Queue*\nQueue Sent Prompt As Running",
    "kind": "rounded",
    "size": "small",
-   "x": 116010.0,
+   "x": 116186.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10055,7 +10067,7 @@
    "text": "*Prompt Queue*\nAdd Interruption To Working Prompt",
    "kind": "rounded",
    "size": "small",
-   "x": 116186.0,
+   "x": 116362.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10066,7 +10078,7 @@
    "text": "*Prompt Queue*\nTitle Goal From Sent Message",
    "kind": "rounded",
    "size": "small",
-   "x": 116362.0,
+   "x": 116538.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10077,7 +10089,7 @@
    "text": "*Person*\nSplit Goal Of Interruptions",
    "kind": "rounded",
    "size": "small",
-   "x": 116538.0,
+   "x": 116714.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10088,7 +10100,7 @@
    "text": "*Prompt Queue*\nGive Queue Rules Once Per Chat",
    "kind": "rounded",
    "size": "small",
-   "x": 116714.0,
+   "x": 116890.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10099,7 +10111,7 @@
    "text": "Share Queue Among Robots",
    "kind": "rounded",
    "size": "body",
-   "x": 116878.0,
+   "x": 117054.0,
    "y": 195.0,
    "w": 1224.0,
    "h": 60.0
@@ -10110,7 +10122,7 @@
    "text": "*Person*\nGroup Queue Into Robots",
    "kind": "rounded",
    "size": "small",
-   "x": 116890.0,
+   "x": 117066.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10121,7 +10133,7 @@
    "text": "*Cdd Server*\nAssign Queued Prompt To Robot",
    "kind": "rounded",
    "size": "small",
-   "x": 117066.0,
+   "x": 117242.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10132,7 +10144,7 @@
    "text": "*Person*\nSend Queued Prompts To Sub-Agents",
    "kind": "rounded",
    "size": "small",
-   "x": 117242.0,
+   "x": 117418.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10143,7 +10155,7 @@
    "text": "*Person*\nKeep Sub-Agent Mode As Set",
    "kind": "rounded",
    "size": "small",
-   "x": 117418.0,
+   "x": 117594.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10154,7 +10166,7 @@
    "text": "*Person*\nRename Robot",
    "kind": "rounded",
    "size": "small",
-   "x": 117594.0,
+   "x": 117770.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10165,7 +10177,7 @@
    "text": "*Person*\nCollapse Robot Queue",
    "kind": "rounded",
    "size": "small",
-   "x": 117770.0,
+   "x": 117946.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10176,7 +10188,7 @@
    "text": "*Person*\nSend Queued Prompts To Another Chat",
    "kind": "rounded",
    "size": "small",
-   "x": 117946.0,
+   "x": 118122.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10187,7 +10199,7 @@
    "text": "Guide Robots Through Cards",
    "kind": "rounded",
    "size": "body",
-   "x": 118110.0,
+   "x": 118286.0,
    "y": 195.0,
    "w": 344.0,
    "h": 60.0
@@ -10198,7 +10210,7 @@
    "text": "*Robot*\nReport Failing Test In Another Robot's Area",
    "kind": "rounded",
    "size": "small",
-   "x": 118122.0,
+   "x": 118298.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10209,7 +10221,7 @@
    "text": "*Robot*\nStart Robot From Brief File",
    "kind": "rounded",
    "size": "small",
-   "x": 118298.0,
+   "x": 118474.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10220,7 +10232,7 @@
    "text": "Build Queue In One Call",
    "kind": "rounded",
    "size": "body",
-   "x": 118462.0,
+   "x": 118638.0,
    "y": 195.0,
    "w": 872.0,
    "h": 60.0
@@ -10231,7 +10243,7 @@
    "text": "*Agent*\nAdd Item With Its Steps",
    "kind": "rounded",
    "size": "small",
-   "x": 118474.0,
+   "x": 118650.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10242,7 +10254,7 @@
    "text": "*Agent*\nCreate Bot With Its Items",
    "kind": "rounded",
    "size": "small",
-   "x": 118650.0,
+   "x": 118826.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10253,7 +10265,7 @@
    "text": "*Agent*\nSave Queue To File",
    "kind": "rounded",
    "size": "small",
-   "x": 118826.0,
+   "x": 119002.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10264,7 +10276,7 @@
    "text": "*Agent*\nLoad Queue From File",
    "kind": "rounded",
    "size": "small",
-   "x": 119002.0,
+   "x": 119178.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10275,7 +10287,7 @@
    "text": "*Cdd Server*\nAnswer Queue Change With Success Only",
    "kind": "rounded",
    "size": "small",
-   "x": 119178.0,
+   "x": 119354.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10286,7 +10298,7 @@
    "text": "Draw Practice Models On Claude Whiteboard",
    "kind": "rounded",
    "size": "body",
-   "x": 119352.0,
+   "x": 119528.0,
    "y": 120.0,
    "w": 3688.0,
    "h": 60.0
@@ -10297,7 +10309,7 @@
    "text": "Lay Out Shared Whiteboard Elements",
    "kind": "rounded",
    "size": "body",
-   "x": 119352.0,
+   "x": 119528.0,
    "y": 195.0,
    "w": 872.0,
    "h": 60.0
@@ -10308,7 +10320,7 @@
    "text": "*Whiteboard Node*\nPlace Element From Diagram Geometry",
    "kind": "rounded",
    "size": "small",
-   "x": 119364.0,
+   "x": 119540.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10319,7 +10331,7 @@
    "text": "*Whiteboard Node*\nWrite Node As Board Element",
    "kind": "rounded",
    "size": "small",
-   "x": 119540.0,
+   "x": 119716.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10330,7 +10342,7 @@
    "text": "*Whiteboard*\nOrder Board Elements Back To Front",
    "kind": "rounded",
    "size": "small",
-   "x": 119716.0,
+   "x": 119892.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10341,7 +10353,7 @@
    "text": "*Whiteboard*\nJoin Elements With Arrows",
    "kind": "rounded",
    "size": "small",
-   "x": 119892.0,
+   "x": 120068.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10352,7 +10364,7 @@
    "text": "*Whiteboard*\nKeep Element Ids Across Renders",
    "kind": "rounded",
    "size": "small",
-   "x": 120068.0,
+   "x": 120244.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10363,7 +10375,7 @@
    "text": "Render Practice Models To Whiteboard",
    "kind": "rounded",
    "size": "body",
-   "x": 120232.0,
+   "x": 120408.0,
    "y": 195.0,
    "w": 872.0,
    "h": 60.0
@@ -10374,7 +10386,7 @@
    "text": "*Agent*\nLay Out Story Map On Whiteboard",
    "kind": "rounded",
    "size": "small",
-   "x": 120244.0,
+   "x": 120420.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10385,7 +10397,7 @@
    "text": "*Agent*\nDraw Module Dependencies On Whiteboard",
    "kind": "rounded",
    "size": "small",
-   "x": 120420.0,
+   "x": 120596.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10396,7 +10408,7 @@
    "text": "*Agent*\nShow Class Members And Relationships On Whiteboard",
    "kind": "rounded",
    "size": "small",
-   "x": 120596.0,
+   "x": 120772.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10407,7 +10419,7 @@
    "text": "*Agent*\nGroup Aggregates In Bounded Context Sections",
    "kind": "rounded",
    "size": "small",
-   "x": 120772.0,
+   "x": 120948.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10418,7 +10430,7 @@
    "text": "*Agent*\nConnect Screens By Navigation Moves",
    "kind": "rounded",
    "size": "small",
-   "x": 120948.0,
+   "x": 121124.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10429,7 +10441,7 @@
    "text": "Publish Board To Claude",
    "kind": "rounded",
    "size": "body",
-   "x": 121112.0,
+   "x": 121288.0,
    "y": 195.0,
    "w": 696.0,
    "h": 60.0
@@ -10440,7 +10452,7 @@
    "text": "*Agent*\nCreate Whiteboard Artifact For Fidelity File",
    "kind": "rounded",
    "size": "small",
-   "x": 121124.0,
+   "x": 121300.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10451,7 +10463,7 @@
    "text": "*Agent*\nWrite Board Elements To Artifact Store",
    "kind": "rounded",
    "size": "small",
-   "x": 121300.0,
+   "x": 121476.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10462,7 +10474,7 @@
    "text": "*Agent*\nUpdate Changed Elements On Existing Board",
    "kind": "rounded",
    "size": "small",
-   "x": 121476.0,
+   "x": 121652.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10473,7 +10485,7 @@
    "text": "*Agent*\nLink Board From Fidelity Outputs",
    "kind": "rounded",
    "size": "small",
-   "x": 121652.0,
+   "x": 121828.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10484,7 +10496,7 @@
    "text": "Load Whiteboard Into Practice Model",
    "kind": "rounded",
    "size": "body",
-   "x": 121816.0,
+   "x": 121992.0,
    "y": 195.0,
    "w": 696.0,
    "h": 60.0
@@ -10495,7 +10507,7 @@
    "text": "*Agent*\nRead Board Into Whiteboard File",
    "kind": "rounded",
    "size": "small",
-   "x": 121828.0,
+   "x": 122004.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10506,7 +10518,7 @@
    "text": "*Whiteboard Story Model*\nParse Story Map From Board",
    "kind": "rounded",
    "size": "small",
-   "x": 122004.0,
+   "x": 122180.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10517,7 +10529,7 @@
    "text": "*Whiteboard Class Model*\nParse Classes And Modules From Board",
    "kind": "rounded",
    "size": "small",
-   "x": 122180.0,
+   "x": 122356.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10528,7 +10540,7 @@
    "text": "*Knowledge Graph*\nLoad Whiteboard File Into Graph",
    "kind": "rounded",
    "size": "small",
-   "x": 122356.0,
+   "x": 122532.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10539,7 +10551,7 @@
    "text": "Choose Whiteboard Format In Channels",
    "kind": "rounded",
    "size": "body",
-   "x": 122520.0,
+   "x": 122696.0,
    "y": 195.0,
    "w": 520.0,
    "h": 60.0
@@ -10550,7 +10562,7 @@
    "text": "*Agent*\nGenerate Fidelity Into Whiteboard",
    "kind": "rounded",
    "size": "small",
-   "x": 122532.0,
+   "x": 122708.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10561,7 +10573,7 @@
    "text": "*Story Channel*\nRound Trip Story Map Through Whiteboard",
    "kind": "rounded",
    "size": "small",
-   "x": 122708.0,
+   "x": 122884.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10572,7 +10584,7 @@
    "text": "*Agent*\nScan Whiteboard Layout Rules",
    "kind": "rounded",
    "size": "small",
-   "x": 122884.0,
+   "x": 123060.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10583,7 +10595,7 @@
    "text": "Review End-To-End Screens",
    "kind": "rounded",
    "size": "body",
-   "x": 123058.0,
+   "x": 123234.0,
    "y": 120.0,
    "w": 3688.0,
    "h": 60.0
@@ -10594,7 +10606,7 @@
    "text": "Walk Scenarios By Hand",
    "kind": "rounded",
    "size": "body",
-   "x": 123058.0,
+   "x": 123234.0,
    "y": 195.0,
    "w": 696.0,
    "h": 60.0
@@ -10605,7 +10617,7 @@
    "text": "*Agent*\nScreenshot Each Step Of A Walk",
    "kind": "rounded",
    "size": "small",
-   "x": 123070.0,
+   "x": 123246.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10616,7 +10628,7 @@
    "text": "*Agent*\nJudge A Step's Screen Against Its Step Text",
    "kind": "rounded",
    "size": "small",
-   "x": 123246.0,
+   "x": 123422.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10627,7 +10639,7 @@
    "text": "*Agent*\nWrite The Walk Report",
    "kind": "rounded",
    "size": "small",
-   "x": 123422.0,
+   "x": 123598.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10638,7 +10650,7 @@
    "text": "*Person*\nAccept A Walk As The Reference",
    "kind": "rounded",
    "size": "small",
-   "x": 123598.0,
+   "x": 123774.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10649,7 +10661,7 @@
    "text": "Capture End-To-End Steps",
    "kind": "rounded",
    "size": "body",
-   "x": 123762.0,
+   "x": 123938.0,
    "y": 195.0,
    "w": 696.0,
    "h": 60.0
@@ -10660,7 +10672,7 @@
    "text": "*Story Test*\nScreenshot Each Step Of An E2E Run",
    "kind": "rounded",
    "size": "small",
-   "x": 123774.0,
+   "x": 123950.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10671,7 +10683,7 @@
    "text": "*Agent*\nCompare An E2E Run With The Accepted Walk",
    "kind": "rounded",
    "size": "small",
-   "x": 123950.0,
+   "x": 124126.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10682,7 +10694,7 @@
    "text": "*Agent*\nWalk A Disputed Step Again",
    "kind": "rounded",
    "size": "small",
-   "x": 124126.0,
+   "x": 124302.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10693,7 +10705,7 @@
    "text": "*Person*\nAccept An E2E Run As The First Baseline",
    "kind": "rounded",
    "size": "small",
-   "x": 124302.0,
+   "x": 124478.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10704,7 +10716,7 @@
    "text": "Review E2E Runs For Regressions",
    "kind": "rounded",
    "size": "body",
-   "x": 124466.0,
+   "x": 124642.0,
    "y": 195.0,
    "w": 1048.0,
    "h": 60.0
@@ -10715,7 +10727,7 @@
    "text": "*E2E Review*\nChoose The Baseline Run",
    "kind": "rounded",
    "size": "small",
-   "x": 124478.0,
+   "x": 124654.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10726,7 +10738,7 @@
    "text": "*E2E Review*\nList Changed Step Pairs By Pixels",
    "kind": "rounded",
    "size": "small",
-   "x": 124654.0,
+   "x": 124830.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10737,7 +10749,7 @@
    "text": "*Agent*\nJudge A Changed Step Pair",
    "kind": "rounded",
    "size": "small",
-   "x": 124830.0,
+   "x": 125006.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10748,7 +10760,7 @@
    "text": "*Agent*\nAdd A Failing Test For A Missed Change",
    "kind": "rounded",
    "size": "small",
-   "x": 125006.0,
+   "x": 125182.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10759,7 +10771,7 @@
    "text": "*Person*\nAccept A Reviewed Run As The Baseline",
    "kind": "rounded",
    "size": "small",
-   "x": 125182.0,
+   "x": 125358.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10770,7 +10782,7 @@
    "text": "*CDD Server*\nReview The Daily E2E Run",
    "kind": "rounded",
    "size": "small",
-   "x": 125358.0,
+   "x": 125534.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10781,7 +10793,7 @@
    "text": "Run Test Tiers One At A Time",
    "kind": "rounded",
    "size": "body",
-   "x": 125522.0,
+   "x": 125698.0,
    "y": 195.0,
    "w": 344.0,
    "h": 60.0
@@ -10792,7 +10804,7 @@
    "text": "*Person*\nRun Test Tier",
    "kind": "rounded",
    "size": "small",
-   "x": 125534.0,
+   "x": 125710.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10803,7 +10815,7 @@
    "text": "*Test Runner*\nRecord Test Run",
    "kind": "rounded",
    "size": "small",
-   "x": 125710.0,
+   "x": 125886.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10814,7 +10826,7 @@
    "text": "Read E2E Reports",
    "kind": "rounded",
    "size": "body",
-   "x": 125874.0,
+   "x": 126050.0,
    "y": 195.0,
    "w": 872.0,
    "h": 60.0
@@ -10825,7 +10837,7 @@
    "text": "*Person*\nOpen A Sub-Epic's Step Report",
    "kind": "rounded",
    "size": "small",
-   "x": 125886.0,
+   "x": 126062.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10836,7 +10848,7 @@
    "text": "*Person*\nFilter A Report To Changed Or Missed Steps",
    "kind": "rounded",
    "size": "small",
-   "x": 126062.0,
+   "x": 126238.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10847,7 +10859,7 @@
    "text": "*Person*\nOpen The E2E Story Map Report",
    "kind": "rounded",
    "size": "small",
-   "x": 126238.0,
+   "x": 126414.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10858,7 +10870,7 @@
    "text": "*Person*\nRead Earlier E2E Runs",
    "kind": "rounded",
    "size": "small",
-   "x": 126414.0,
+   "x": 126590.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
@@ -10869,7 +10881,7 @@
    "text": "*Chat Bar*\nShow The Latest E2E Review In Server Health",
    "kind": "rounded",
    "size": "small",
-   "x": 126590.0,
+   "x": 126766.0,
    "y": 407.0,
    "w": 152.0,
    "h": 152.0
