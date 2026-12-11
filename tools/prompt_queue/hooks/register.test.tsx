@@ -108,6 +108,8 @@ function promptQueueTools(prompts: Prompt[]) {
   const sends: { prompts: string[]; to_chat: string }[] = []
   // Each robot's theme, by its name, as bot.new and bot.set_theme keep it.
   const themes: Record<string, string> = {}
+  // The robots the person paused, as bot.pause and bot.start keep them.
+  const paused: string[] = []
   // The robots' instructions at each level, as their files hold them.
   const brief = BRIEF_LEVELS.map(level => ({ ...level }))
   // Session per robot, as the queue keeps it: whether it is on, each robot's session, the close choices for robots, and
@@ -128,6 +130,7 @@ function promptQueueTools(prompts: Prompt[]) {
     handed_off_cards: [...handedOff],
     ...(switched.isSubAgentMode === undefined ? {} : { is_sub_agent_mode: switched.isSubAgentMode }),
     themes: { ...themes },
+    paused_robots: [...paused],
     done_left_out: shown().leftOut,
     waiting_decisions: prompts.flatMap(waitingDecisionsOf),
     ...(sessionPerRobot.isOn ? { is_session_per_robot: true, robot_sessions: { ...sessionPerRobot.sessions }, closing_sessions: [...sessionPerRobot.closing] } : {}),
@@ -175,7 +178,7 @@ function promptQueueTools(prompts: Prompt[]) {
     'queue.hand_out': args => {
       const handed = Object.fromEntries(Object.entries(args.handed as Record<string, string>).map(([robot, card]) => [robot.toLowerCase(), card]))
       const unassigned = prompts.filter(prompt => !prompt.is_done && !prompt.robot).map(({ id, text }) => ({ id, text }))
-      const bots = [...new Set(prompts.flatMap(prompt => (prompt.robot && prompt.robot !== 'lead' ? [prompt.robot] : [])))]
+      const bots = [...new Set(prompts.flatMap(prompt => (prompt.robot && prompt.robot !== 'lead' && !paused.includes(prompt.robot) ? [prompt.robot] : [])))]
       const next = (bot: string) => prompts.find(prompt => prompt.robot === bot && answered(prompt).is_waiting)
       const lead = next('lead')
       const working = bots.filter(bot => next(bot) !== undefined && next(bot)!.id === handed[bot.toLowerCase()])
@@ -259,6 +262,15 @@ function promptQueueTools(prompts: Prompt[]) {
     // As Bot.flush: this bot's done cards come off; its open cards and every other card stay.
     'bot.flush': args => {
       prompts.splice(0, prompts.length, ...prompts.filter(prompt => !(prompt.is_done && prompt.robot?.toLowerCase() === String(args.bot).toLowerCase())))
+      return ok
+    },
+    // As Bot.pause and Bot.start: the bot is kept paused, handed no card, or is no longer paused.
+    'bot.pause': args => {
+      if (!paused.includes(String(args.bot))) paused.push(String(args.bot))
+      return ok
+    },
+    'bot.start': args => {
+      paused.splice(0, paused.length, ...paused.filter(bot => bot !== args.bot))
       return ok
     },
     // As Bot.accept_reviews: every review waiting on this bot's cards is approved; other robots' reviews stay.
@@ -3437,6 +3449,84 @@ test('a robot line with no review waiting shows no Accept all', async ($, on) =>
   await ui.unmount()
 })
 
+// (S) Person --> Start And Pause Robot. Asked 2026-12-11 (card 227abb888015): "start and pause per bot button and
+// action - so we can pause a bot until we want it to start".
+/** Sparky and Bolt, each with a sub-agent and the card it was handed, Sparky's sub-agent in a turn as working says,
+ * playing, after pressing each of presses, each on the band drawn afresh; with what this chat was asked and Sparky's
+ * line as the band then draws it. */
+async function pauseLinePressed($: TestEngine, on: TestOn, presses: string[], working: string[] = ['agent-1']) {
+  const seeded = runningRobots(on)
+  seeded.stored.workingAgents = { value: working, version: 1 }
+  seeded.stored.isPlaying = { value: true, version: 1 }
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  for (const press of presses) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await ui.press({ key: press })
+    await ui.unmount()
+    await unawaitedWorkSettled()
+  }
+  const redrawn = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const drawn = { start: await redrawn.find({ type: 'Button', key: 'start-agent-1' }), pause: await redrawn.find({ type: 'Button', key: 'pause-agent-1' }), paused: await redrawn.find({ type: 'Box', key: 'agent-paused-1' }) }
+  await redrawn.unmount()
+  return { seeded, asked: asked.join('\n'), drawn }
+}
+
+test("pause on a robot's line calls bot.pause on the cdd server, naming the robot", async ($, on) => {
+  const { seeded } = await pauseLinePressed($, on, ['pause-agent-1'])
+
+  expect(seeded.calls.filter(call => call.tool === 'bot.pause').map(call => call.args.bot)).toEqual(['Sparky'])
+})
+
+test("a paused robot's line shows it paused, with start in place of pause", async ($, on) => {
+  const { drawn } = await pauseLinePressed($, on, ['pause-agent-1'])
+
+  expect([drawn.paused?.text, Boolean(drawn.start), Boolean(drawn.pause)]).toEqual(['paused', true, false])
+})
+
+test("pausing a robot whose sub-agent is in a turn asks this chat to tell it to stop once the step it is on is done", async ($, on) => {
+  const { asked } = await pauseLinePressed($, on, ['pause-agent-1'])
+
+  expect([asked.includes('SendMessage to agent-1'), asked.includes('finish the step you are on'), asked.includes('[a]')]).toEqual([true, true, true])
+})
+
+test('pausing a robot whose sub-agent is idle asks this chat nothing, since a message would start it working', async ($, on) => {
+  const { asked } = await pauseLinePressed($, on, ['pause-agent-1'], [])
+
+  expect(asked).toEqual('')
+})
+
+test("start on a paused robot's line calls bot.start and hands it its card again, though it was handed that card before", async ($, on) => {
+  const { seeded, asked } = await pauseLinePressed($, on, ['pause-agent-1', 'start-agent-1'], [])
+
+  expect([seeded.calls.filter(call => call.tool === 'bot.start').map(call => call.args.bot), asked.includes('card [a]: Write the scenarios')]).toEqual([['Sparky'], true])
+})
+
+test('a paused robot is handed no card while another robot is handed its own', async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.isPlaying = { value: true, version: 1 }
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  on('turn.complete', () => ({ text: 'Done.' }))
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'pause-agent-1' })
+  await ui.unmount()
+  await unawaitedWorkSettled()
+  await $.turn.complete(FINISHED_TURN)
+  await unawaitedWorkSettled()
+  const handOut = asked.find(text => text.includes('card ['))
+
+  expect([handOut?.includes('Write the scenarios'), handOut?.includes('Run the unit tier')]).toEqual([false, true])
+})
+
 test('removing a card keeps a robot another card still names', async ($, on) => {
   const seeded = runningRobots(on)
   seeded.prompts[1]!.robot = 'Sparky'
@@ -5267,6 +5357,19 @@ const SPARKY_WAITING_ON_CHAT = ROBOT_CARDS.map(card => (card.robot === 'Sparky' 
 
 test("a robot whose card waits on another chat is not checked on", async ($, on) => {
   const { asked, waits } = await robotStopped($, on, SPARKY_WAITING_ON_CHAT)
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(asked).toEqual([])
+})
+
+test('a robot the person paused is not checked on when its check falls due', async ($, on) => {
+  const { asked, waits } = await robotStopped($, on)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'pause-agent-1' })
+  await ui.unmount()
+  await unawaitedWorkSettled()
 
   waits[0]!.pass()
   await unawaitedWorkSettled()

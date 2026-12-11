@@ -50,3 +50,13 @@ export async function botRemove($: EngineInterface, bot: string): Promise<Answer
 export async function botRecordRun($: EngineInterface, bot: string, card: string, tokens: number, seconds: number): Promise<Answered> {
   return changeTool($, 'bot.record_run', { bot, card, tokens, seconds })
 }
+
+/** The person's pause on the bot's line: it is handed no card and checked on by nobody until the person starts it. */
+export async function botPause($: EngineInterface, bot: string): Promise<Answered> {
+  return changeTool($, 'bot.pause', { bot })
+}
+
+/** The person's start on a paused bot's line: the next hand-out hands it its card at the step that card stands at. */
+export async function botStart($: EngineInterface, bot: string): Promise<Answered> {
+  return changeTool($, 'bot.start', { bot })
+}

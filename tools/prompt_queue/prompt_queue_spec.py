@@ -589,7 +589,7 @@ with describe(Queue):
 
         with it("passes over a bot still working the card it was handed, counting it as working"):
             first = self.queue.prompts[0].id
-            expect(self.queue.hand_out({"bolt": first})).to(equal({"unassigned": [], "working": ["Bolt"], "cards": [], "lead": None, "without_session": []}))
+            expect(self.queue.hand_out({"bolt": first})).to(equal({"unassigned": [], "working": ["Bolt"], "cards": [], "lead": None, "without_session": [], "paused": []}))
 
         with it("hands a bot whose handed card is done its next card"):
             first = self.queue.prompts[0].id
@@ -1124,7 +1124,7 @@ with describe(Queue):
                 self.queue.item(self.goal).assign("lead")
 
             with it("hands the lead nothing while it still holds that card, naming the lead as working"):
-                expect(self.queue.hand_out({"lead": self.goal})).to(equal({"unassigned": [], "working": ["lead"], "cards": [], "lead": None, "without_session": []}))
+                expect(self.queue.hand_out({"lead": self.goal})).to(equal({"unassigned": [], "working": ["lead"], "cards": [], "lead": None, "without_session": [], "paused": []}))
 
             with it("hands the lead its next card once that card is done"):
                 made = self.queue.new_item("Reinstall", title="Reinstall")["id"]

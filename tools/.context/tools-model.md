@@ -147,6 +147,8 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 + themes: dict[str, str]
 + kinds: dict[str, str]
 	// each bot's kind, strategic or tactical, by its name, kept beside the themes; the band draws a strategic robot with its own detailed robots
++ paused_robots: list[str]
+	// the bots the person paused, by their names as the queue spells them, kept in the queue's file so a reload or a chat restart finds them paused; the band shows each paused, checks on none of them, and starts no sub-agent for their cards
 + is_on: bool
 + is_sub_agent_mode: bool
 	// on for a chat that never chose
@@ -220,7 +222,7 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 + take_up_handoff(handoff: Handoff): int
 	// registered through OpenSessions.on_session_opened: once per handoff, loads the queue it kept exactly (bots, themes, cards, steps, states, is_on) when it holds a card not done, archiving the queue replaced; answers the cards not done loaded, 0 when none, and the handoff's next steps are queued instead
 + hand_out(handed: dict[str, str]): dict
-	// what the lead hands out in sub-agent mode: {unassigned, working, cards, lead, without_session}; with session per robot on, a robot with a card waiting but no session is not started and is listed in without_session, and each card handed carries its robot's session, session_file, branch and worktree, the folder the robot's sub-agent starts in; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over; lead is the first card of the bot lead that waits, which no robot is handed, handed once as a robot's card is: while handed names it for lead and it is still the lead's card to work, lead is none and working names lead, counted against none of the 4
+	// what the lead hands out in sub-agent mode: {unassigned, working, cards, lead, without_session, paused}; a paused bot (Bot.is_paused) is handed nothing and counted against none of the 4, its cards left where they stand, and is listed in paused; with session per robot on, a robot with a card waiting but no session is not started and is listed in without_session, and each card handed carries its robot's session, session_file, branch and worktree, the folder the robot's sub-agent starts in; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over; lead is the first card of the bot lead that waits, which no robot is handed, handed once as a robot's card is: while handed names it for lead and it is still the lead's card to work, lead is none and working names lead, counted against none of the 4
 + ask_full_run(tiers: list[str]): dict
 	// the person's full-run request from the band: queues a card on the bot lead asking for the whole of each tier named (unit, heavy, e2e, in that order), {"ok": true, "id": ...}; no tier, or a tier none of those, raises FullRunTiersUnknown
 + send_to_chat(items: list[str], to_chat: str): dict
@@ -244,6 +246,10 @@ The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_
 + rename_bot(robot: str, name: str): dict
 	// moves the robot's items, its theme and its kind in one write of the queue's file; a name another bot has, or the lead's, raises RobotNameTaken
 + remove_bot(robot: str): dict
++ pause_robot(robot: str): dict
+	// keeps robot among paused_robots, once, as the queue spells it
++ start_robot(robot: str): dict
+	// takes robot off paused_robots; a robot not paused stays as it was
 + keep_robot_run(robot: str, card: str, tokens: int, seconds: int): dict
 	// one line in robot-runs.jsonl beside the queue, its outcome Item.run_outcome, or handed off for a card a handoff took
 + robot_runs(): dict
@@ -335,6 +341,14 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 	-> Queue.accept_reviews_of
 + is_working(handed: str): bool
 	// whether the card it was last handed is still its next_item
++ is_paused: bool
+	// whether the person paused it (Queue.paused_robots, no regard to case): it is handed no card until the person starts it again
++ pause(): dict
+	// the pause button on its line in the band: it is handed no card and checked on by nobody, its cards left where they stand; the band asks the lead to tell its running sub-agent to stop once the step it is on is done
+	-> Queue.pause_robot
++ start(): dict
+	// the start button on its line in the band: the next hand-out hands it its card to work at the step that card stands at
+	-> Queue.start_robot
 + record_run(card: str, tokens: int, seconds: int): dict
 	// one line in robot-runs.jsonl, its outcome read from the card; a card that went with the chat's handoff is kept as handed off, not refused
 	-> Queue.keep_robot_run

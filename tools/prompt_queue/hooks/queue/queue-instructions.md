@@ -166,6 +166,10 @@ start it with the Agent tool in the background, subagent_type "strategic-robot",
 
 it works in its own session {session}, on the branch {branch}, in the worktree {worktree}, where its sub-agent starts: tell it to edit, test and commit there and never in your checkout, and to pass session="{session file}" to every CDD tool that takes a session, so the roots set for that session apply
 
+## Pause a robot
+
+The person paused {robot}. Tell {robot} with SendMessage to {agent}: finish the step you are on and tick it, report what you changed, then end your turn without starting another step; you are handed card [{card}] again, at the step it stands at, when the person starts you. Then carry on.
+
 ## Tell a robot of a change
 
 The person changed {robot}'s card [{card}]: {change}. Tell {robot} with SendMessage to {agent}, in those words, then carry on.

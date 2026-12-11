@@ -44,8 +44,9 @@ export type WaitingDecision = { item: string; step: number; question: string; ti
 /** waiting_decisions: every decision waiting on the person, in queue order, which the band lists in one place. */
 /** is_message_note_due: whether a message the person sends is noted with the queue's goals, as Queue.is_message_note_due answers it. */
 /** handed_off_cards: the ids of the cards the chat's latest handoff took off the queue, whose robots the band stops. */
+/** paused_robots: the robots the person paused, by their names as the queue spells them, as Queue.paused_robots answers it. */
 /** robots_asking: what each robot waits on the person for, "decision required" or "please review", by its name, as Queue.robots_asking answers it. */
-export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: string } | null; is_on?: boolean; is_message_note_due?: boolean; handed_off_cards?: string[]; is_sub_agent_mode?: boolean; themes?: Record<string, string>; kinds?: Record<string, string>; done_left_out?: number; waiting_decisions?: WaitingDecision[]; robots_asking?: Record<string, string>; is_session_per_robot?: boolean; robot_sessions?: Record<string, RobotSessionJson>; closing_sessions?: ClosingSessionJson[] }
+export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: string } | null; is_on?: boolean; is_message_note_due?: boolean; handed_off_cards?: string[]; is_sub_agent_mode?: boolean; themes?: Record<string, string>; kinds?: Record<string, string>; paused_robots?: string[]; done_left_out?: number; waiting_decisions?: WaitingDecision[]; robots_asking?: Record<string, string>; is_session_per_robot?: boolean; robot_sessions?: Record<string, RobotSessionJson>; closing_sessions?: ClosingSessionJson[] }
 
 /** A robot's session, as the queue keeps it (RobotSession): the ticket's session name, its session.json, the branch it
  * works on and its own worktree, where the robot's sub-agent starts. */

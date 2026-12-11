@@ -6,7 +6,7 @@ import { titleCutFrom } from './titles'
 import type { ClosingSessionJson, RobotSessionJson, InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, RobotSessionAskJson, SubAgentTask, WaitingDecision } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
-import { botAcceptReviews, botFlush, botLeaveSession, botNew, botRecordRun, botRename, botSetKind, botSetTheme } from './bot-client'
+import { botAcceptReviews, botFlush, botPause, botStart, botLeaveSession, botNew, botRecordRun, botRename, botSetKind, botSetTheme } from './bot-client'
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { robotBriefJoin } from './brief-client'
 import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerOutcome } from './item-client'
@@ -209,6 +209,9 @@ export type QueueState = {
   /** Each robot's kind, strategic or tactical, by its name as the queue spells it: a strategic robot is drawn with its
    * own detailed robot, any other with today's. */
   kinds: Record<string, string>
+  /** The robots the person paused, by their names as the queue spells them: each is shown paused, handed no card and
+   * checked on by nobody until the person starts it. */
+  pausedRobots: string[]
   /** The robots whose sub-agent is in a turn now, a live run: only these are drawn working; a robot with cards under
    * way and no sub-agent running is idle, since nothing moves its cards. */
   workingRobots: string[]
@@ -380,6 +383,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     tasks: robotTasks,
     themes: held.themes ?? {},
     kinds: held.kinds ?? {},
+    pausedRobots: held.paused_robots ?? [],
     workingRobots: runningRobotsOf([...robotTasks.map(agentNameOf), ...Object.keys(robots)], robots, inTurn, atWork),
     notice: shownNotice,
     selected: selectedOn(prompts, chosen),
@@ -1021,6 +1025,29 @@ export async function acceptRobotReviews($: EngineInterface, robot: string, card
   if (await changeQueue($, () => botAcceptReviews($, robot))) await goOnAfterAccepting($, cards)
 }
 
+/** Pause on a robot's line: the cdd server keeps it paused (bot.pause), so it is handed no card and nobody is asked to
+ * check on it; its sub-agent, while in a turn, is told through this chat to stop once the step it is on is done. An idle
+ * sub-agent is told nothing, since a message would start it working again. */
+export async function pauseRobot($: EngineInterface, robot: string): Promise<void> {
+  if (!(await changeQueue($, () => botPause($, robot)))) return
+  const agentId = (await read($, robotAgents))[robot]
+  const card = (await read($, sentCards))[robot]
+  if (!agentId || !card || !(await read($, workingAgents)).includes(agentId)) return
+  const text = (await queueInstructions($)).of('Pause a robot', { robot, agent: agentId, card })
+  $.prompt.submit({ text, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, `Telling ${robot} that the person paused it`))
+}
+
+/** Start on a paused robot's line: the cdd server takes its pause off (bot.start) and the card it was last handed is
+ * forgotten, so the next hand-out hands it its card again at the step that card stands at; playing, with this chat in
+ * no turn, that hand-out runs now. */
+export async function startRobot($: EngineInterface, robot: string): Promise<void> {
+  if (!(await changeQueue($, () => botStart($, robot)))) return
+  await update($, sentCards, ({ [robot]: _, ...others }) => others)
+  await noteRobotWorking($, robot)
+  if (!(await read($, isPlaying)) || !(await isSubAgentModeOn($)) || (await read($, isTurnRunning))) return
+  await sendNext($)
+}
+
 /** Accept all on the Outstanding decisions heading: every review waiting on the queue is approved, as
  * queue.accept_reviews does, and each robot whose card waited goes on as after the person's tick. */
 export async function acceptAllReviews($: EngineInterface, cards: QueuedPrompt[]): Promise<void> {
@@ -1294,8 +1321,16 @@ async function stoppedRobotOf($: EngineInterface, agentId: string): Promise<{ ro
     return undefined
   }
   await refreshQueue($)
+  if (isPausedIn(await heldQueue($), robot)) {
+    return undefined
+  }
   const cards = (await heldQueue($)).prompts.filter(prompt => isSameRobot(prompt.robot, robot) && !prompt.is_done)
   return cards.length > 0 ? { robot, cards } : undefined
+}
+
+/** Whether the person paused robot, as the queue held names it. */
+function isPausedIn(held: QueueJson, robot: string): boolean {
+  return (held.paused_robots ?? []).some(paused => isSameRobot(paused, robot))
 }
 
 /** This chat started, or started again after a restart, a plugin reload or an /mcp reconnect: a restart ends every
@@ -1316,8 +1351,8 @@ export async function reportUnreachableRobots($: EngineInterface): Promise<void>
     if (agent !== undefined && !UNREACHABLE_STATUSES.includes(agent.status)) {
       continue
     }
-    // A robot the person stopped is not meant to work: its cards stay its own, and only its ended sub-agent is forgotten.
-    if (stopped.includes(robot)) {
+    // A robot the person stopped or paused is not meant to work: its cards stay its own, and only its ended sub-agent is forgotten.
+    if (stopped.includes(robot) || isPausedIn(await heldQueue($), robot)) {
       await forgetRobotAgent($, robot)
       continue
     }

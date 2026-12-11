@@ -4,6 +4,8 @@ import {
   flushQueue,
   flushRobot,
   acceptRobotReviews,
+  pauseRobot,
+  startRobot,
   acceptAllReviews,
   editPrompt,
   movePrompt,
@@ -611,6 +613,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
   const topic = topicOf(theme)
   const isEditingTopic = state.editing?.target === 'topic' && state.editing.robot === name
   const isEditingName = state.editing?.target === 'robot' && state.editing.robot === name
+  const isPaused = state.pausedRobots.some(paused => paused.trim().toLowerCase() === name.trim().toLowerCase())
 
   // The picture, the count, the name and the topic are each a Button holding what it draws, so a press lands on that
   // alone. The name's and the topic's boxes open on a line of their own under the robot's line, as wide as the chat: on
@@ -627,6 +630,8 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
         <Box key={`agent-name-box-${number}`} flexShrink={0}>
           {PressedWordsView($, e, `agent-name-${number}`, name, <Text bold color={colour}>{name}</Text>, () => editRobotName($, name))}
         </Box>
+        {isPaused && <Box key={`agent-paused-box-${number}`} flexShrink={0}>{GlyphButtonView(elements, `start-agent-${number}`, '▶', 'Start it', () => startRobot($, name))}</Box>}
+        {isPaused && <Box key={`agent-paused-${number}`} flexShrink={0}><Text color={LOOK.human}>paused</Text></Box>}
         {state.isSessionPerRobot && <Box key={`agent-session-box-${number}`} flexShrink={0}>{RobotSessionView(elements, number, ofRobotNamed(state.robotSessions, name))}</Box>}
         <Box key={`agent-theme-box-${number}`} flexGrow={1} flexShrink={1} minWidth={0}>
           {PressedWordsView($, e, `agent-theme-${number}`, topic || 'add a topic',
@@ -636,6 +641,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
           reviewed.length > 0
             ? GlyphButtonView(elements, `accept-agent-${number}`, '✓', 'Accept all its reviews', () => acceptRobotReviews($, name, reviewed))
             : null,
+          isPaused ? null : GlyphButtonView(elements, `pause-agent-${number}`, '⏸', 'Pause it', () => pauseRobot($, name)),
           IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', alt: 'Clear its done cards' }, () => flushRobot($, name)),
           state.isSessionPerRobot ? GlyphButtonView(elements, `session-agent-${number}`, '+', 'Give it a session', () => askRobotSession($, name)) : null,
         ])}
