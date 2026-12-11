@@ -128,39 +128,59 @@ setTimeout(() => console.log(JSON.stringify({ loaded, plan: screen.state.plan })
             expect(shown["values"]).to(equal(["redrawn@b.co", "pw12", "4", "2", "7"]))
 
 
-# Runs a screen inside the story explorer on an outline row, on a stand-in page whose screen frame holds the fixture bar
-# (its scenario list naming every row) and the view's plan cards, each a heading of its own; the view draws the cards
-# only after its first redraw, as a view that asks the canvas routes for them does. Prints the text of each element the
-# screen scrolled into view.
-SHOWN_ROW = """
-const scrolled = [];
-const element = (text, inBar) => ({ children: [], textContent: text, closest: (selector) => (inBar && selector === '[data-canvas-control]' ? {} : null),
-  scrollIntoView() { scrolled.push(text); } });
-const bar = [element('See the plan catalog: Atlas', true), element('See the plan catalog: Data Freedom', true)];
-const cards = [element('Atlas'), element('Seamless Global Connectivity'), element('Data Freedom'), element('Go Unlimited in Bermuda')];
+# Runs a screen inside the story explorer on a stand-in page: its frame holds the fixture bar (its scenario list naming
+# every row), the view's plan cards, each a heading of its own, and a scroll container the cards sit in, scrolled by
+# its scrollTop; the view draws the cards only after its first redraw, as a view that asks the canvas routes for them
+# does. The fixtures load each row's own Givens, here a cart holding the row's plan. CALLS is the props the explorer
+# hands the screen, one after another, each followed by a redraw. Prints each load's row, the state each load left,
+# every scrollTop the container was given, and whether anything called scrollIntoView.
+EXPLORED_ROWS = """
+const scrolledTo = []; let panned = false; const loads = [];
+const container = { parentElement: null, clientHeight: 400, scrollHeight: 1600, get scrollTop() { return this.top || 0; },
+  set scrollTop(value) { this.top = value; scrolledTo.push(value); }, getBoundingClientRect: () => ({ top: 100, height: 400 }) };
+const element = (text, top, inBar) => ({ children: [], textContent: text, parentElement: inBar ? null : container,
+  closest: (selector) => (inBar && selector === '[data-canvas-control]' ? {} : null),
+  getBoundingClientRect: () => ({ top: top - (container.top || 0), height: 40 }), scrollIntoView() { panned = true; } });
+const bar = [element('See the plan catalog: Atlas', 0, true), element('See the plan catalog: Data Freedom', 0, true)];
+const cards = [element('Atlas', 120), element('Data Freedom Plus', 700), element('Data Freedom', 1100), element('Essentials', 1400)];
 let drawn = false;
 let screenId = null;
+globalThis.window = { getComputedStyle: (one) => ({ overflowY: one === container ? 'auto' : 'visible' }) };
 globalThis.document = { querySelector: (selector) => (selector === '[data-screen-id="' + screenId + '"]'
   ? { querySelectorAll: () => { const all = bar.concat(drawn ? cards : []); drawn = true; return all; } } : null) };
-globalThis.CanvasFixtures = { actions: () => 0, load: () => Promise.resolve({}), bindings: () => ({}), examples: {}, scenarios: () => [], pasteFor: () => null };
+globalThis.CanvasFixtures = { actions: () => 0, load: (story, scenario, actions, row) => { loads.push(row); return Promise.resolve({ cart: ['Atlas', 'Ace', 'Data Freedom'][row] || 'none' }); },
+  bindings: () => ({}), examples: {}, scenarios: () => [], pasteFor: () => null };
 class DCLogic { constructor() { this.props = {}; this.state = null; } setState(next, done) { this.state = Object.assign({}, this.state || {}, next); if (done) done(); } forceUpdate() {} }
 const Component = new Function('DCLogic', SCRIPT + '; return Component;')(DCLogic);
 const screen = new Component();
-screen.props = { story: 'Display Plans', storyId: 'st-displa', scenario: 'See the plan catalog: Data Freedom', scenarioId: 'sc-catalo', row: ROW, example: EXAMPLE, step: '', stepIndex: 0 };
+screen.fromFixture = (repositories) => ({ plan: repositories.cart });
 screenId = screen.screenId();
-screen.loadFromFixture();
-setTimeout(() => console.log(JSON.stringify(scrolled)), 1500);
+const states = [];
+const calls = CALLS;
+const next = (at) => {
+  if (at >= calls.length) { console.log(JSON.stringify({ loads, states, scrolledTo, panned })); return; }
+  const previous = screen.props;
+  screen.props = Object.assign({ story: 'Display Plans', storyId: 'st-displa', scenarioId: 'sc-catalo', step: '', stepIndex: 0 }, calls[at]);
+  if (at === 0) screen.loadFromFixture(); else screen.componentDidUpdate(previous);
+  setTimeout(() => { states.push(screen.state && screen.state.plan); next(at + 1); }, 400);
+};
+next(0);
 """
 
 
-def shown_row(script, row, example):
-    code = SHOWN_ROW.replace("SCRIPT", repr(script)).replace("ROW", str(row)).replace("EXAMPLE", json.dumps(example))
+def explored_rows(script, *calls):
+    code = EXPLORED_ROWS.replace("SCRIPT", repr(script)).replace("CALLS", json.dumps(list(calls)))
     node = subprocess.run([shutil.which("node") or "node", "-e", code], capture_output=True, text=True, check=True)
     return json.loads(node.stdout)
 
 
-# Canvas comment 324ce68b (version 7): clicking an outline's example row in the story explorer should show that row's
-# plan on the screen beside it.
+def _row(row, name, example=None, step_index=0):
+    return {"row": row, "scenario": name, "example": example if example is not None else {}, "stepIndex": step_index}
+
+
+# Canvas comment 324ce68b (version 7): clicking an outline's example row in the story explorer should show that row on
+# the screen beside it; the review of card 9fcf39d19d9c asked for the row's own state, a scroll that moves only the
+# screen, once per row, to the whole name.
 with description("a fixture-driven screen inside the story explorer, on an outline row") as self:
     with before.all:
         self.script = re.search(r"data-dc-script[^>]*>(.*)</script>", FixtureScreen(
@@ -168,8 +188,26 @@ with description("a fixture-driven screen inside the story explorer, on an outli
             source=ScenarioSource("Display Plans", "st-displa", "See the plan catalog", "/plans"),
             own_methods="fromFixture(repositories) { return {}; }\n", vals="plan: st.plan").html, re.S).group(1)
 
-    with it("should scroll the part of the screen the row names into view once the view draws it, never the bar's scenario list"):
-        expect(shown_row(self.script, 2, {"example": "Data Freedom", "plan": "Data Freedom"})).to(equal(["Data Freedom"]))
+    with it("should load each picked row's own fixture, so the screen draws each row's own state"):
+        shown = explored_rows(self.script, _row(0, "See the plan catalog: Atlas", {"example": "Atlas"}), _row(2, "See the plan catalog: Data Freedom", {"example": "Data Freedom"}))
+        expect((shown["loads"], shown["states"])).to(equal(([0, 2], ["Atlas", "Data Freedom"])))
+
+    with it("should scroll the screen's own scroll container to the part the row names, centring it, and pan nothing else"):
+        shown = explored_rows(self.script, _row(2, "See the plan catalog: Data Freedom", {"example": "Data Freedom"}))
+        expect((shown["scrolledTo"], shown["panned"])).to(equal(([820], False)))
+
+    with it("should match the row's whole name, not a longer name that starts with it"):
+        shown = explored_rows(self.script, _row(2, "See the plan catalog: Data Freedom", {"example": "Data Freedom"}))
+        expect(shown["scrolledTo"]).to(equal([820]))
+
+    with it("should name the row by the scenario's name after its ': ' when its values give no example"):
+        shown = explored_rows(self.script, _row(3, "See the plan catalog: Essentials"))
+        expect(shown["scrolledTo"]).to(equal([1120]))
+
+    with it("should not scroll again when the reader moves to another step of the same row"):
+        shown = explored_rows(self.script, _row(2, "See the plan catalog: Data Freedom", {"example": "Data Freedom"}),
+                              _row(2, "See the plan catalog: Data Freedom", {"example": "Data Freedom"}, step_index=1))
+        expect(shown["scrolledTo"]).to(equal([820]))
 
     with it("should scroll nothing for a scenario that is no outline"):
-        expect(shown_row(self.script, -1, {})).to(equal([]))
+        expect(explored_rows(self.script, _row(-1, "See the plan catalog"))["scrolledTo"]).to(equal([]))

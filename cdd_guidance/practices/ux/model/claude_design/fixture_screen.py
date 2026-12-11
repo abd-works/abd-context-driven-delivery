@@ -67,9 +67,11 @@ class ScenarioNotLoaded:
 # paste(field) mapping one pasted field into state. The fixture is loaded through as many of the scenario's actions (its
 # Whens) as the step group follows (stepIndex: 0 before the first action, n after the n-th), so a Then shows what the
 # action left in the real domain; bindings are what the scenario's steps bound by name, such as a cart never stored.
-# On an outline's row, once its state is drawn, showRow scrolls the part of the screen the row names (its example column,
-# such as a plan's name) into view, outside the fixture bar, trying again while the view draws, so a reader who picks
-# the row sees its own subject, not the screen's top.
+# On an outline's row, once its state is drawn, showRow centres the part of the screen whose whole text is the row's
+# name (its example column, such as a plan's name, or the scenario's name after its ': ') in the scroll container that
+# holds it, outside the fixture bar, trying again while the view draws: the reader who picks a row sees its own subject,
+# and neither the canvas nor the explorer pans, as scrollIntoView would make them. It scrolls once per row, so moving
+# through the row's steps leaves the screen where the reader put it.
 # Once a step group's state is drawn, replayEntries types the screen's filled fields back in when the Customer acts on
 # that group (stepKind 'when'): it writes only what the field shows, through the field's native value setter and with no
 # input event, so neither React nor the domain sees it, and it ends on exactly the value React drew. A redraw that
@@ -141,20 +143,35 @@ return name.indexOf(': ') >= 0 ? name.slice(name.indexOf(': ') + 2).trim() : '';
 rowElement(label) {
 const frame = typeof document !== 'undefined' ? document.querySelector('[data-screen-id="' + this.screenId() + '"]') : null;
 if (!frame) return null;
-const own = Array.prototype.slice.call(frame.querySelectorAll('*')).filter((one) => !(one.closest && one.closest('[__CANVAS_CONTROL__]')));
-const leaves = own.filter((one) => !one.children || !one.children.length);
-const said = (one) => String(one.textContent || '').trim();
-return leaves.find((one) => said(one) === label) || leaves.find((one) => said(one).indexOf(label) >= 0) || null;
+const said = (one) => String(one.textContent || '').replace(/\s+/g, ' ').trim();
+return Array.prototype.slice.call(frame.querySelectorAll('*'))
+.filter((one) => !(one.closest && one.closest('[__CANVAS_CONTROL__]')) && (!one.children || !one.children.length))
+.find((one) => said(one) === label) || null;
+}
+scrollContainer(found) {
+for (let above = found.parentElement; above; above = above.parentElement) {
+const overflow = typeof window !== 'undefined' && window.getComputedStyle ? window.getComputedStyle(above).overflowY : '';
+if ((overflow === 'auto' || overflow === 'scroll') && above.scrollHeight > above.clientHeight) return above;
+}
+return null;
 }
 showRow(choice) {
-if (!choice || !(Number(choice.row) >= 0)) return;
+if (!choice || !(Number(choice.row) >= 0)) { this.rowShown = null; return; }
+const row = choice.id + '/' + choice.row;
+if (this.rowShown === row) return;
+this.rowShown = row;
 const label = this.exampleLabel(choice);
 if (!label) return;
 let tries = 0;
 const look = () => {
+if (this.rowShown !== row) return;
 const found = this.rowElement(label);
-if (found) { if (found.scrollIntoView) found.scrollIntoView({ block: 'center', inline: 'nearest' }); return; }
-if (tries++ < __TRIES__) setTimeout(look, __WAIT__);
+if (!found) { if (tries++ < __TRIES__) setTimeout(look, __WAIT__); return; }
+const container = this.scrollContainer(found);
+if (!container) return;
+const shown = found.getBoundingClientRect();
+const within = container.getBoundingClientRect();
+container.scrollTop = Math.max(0, container.scrollTop + (shown.top - within.top) - (within.height - shown.height) / 2);
 };
 look();
 }
