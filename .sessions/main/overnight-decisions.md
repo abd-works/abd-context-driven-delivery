@@ -83,3 +83,12 @@ Decisions the lead and the robots made while the person slept, each to be checke
 44. **Graph [e0f2a0c3ad2f] (#187, #192) done for the graph's part** in 21503f2b1, live at the next restart. A refresh no longer makes rules for nodes it doesn't check. A build whose answer folder is gone is sent again with its graph written in, and #192 is closed. A one-file check still takes ~75 s: the TDD overlay 22 s, Stories StoryLinks 12 s, Clean Engineering reading 12 s plus code-use rules 9 s.
     **Decided by lead:** those are each practice's own reading code, so I started a new robot, Reading, with three cards (d66cdab2e077, 74623e2c9bba, 3010252d6928) to make each read only what the refreshed file reaches.
     Graph also removed 1034 tmp* folders made in the last two hours. Some may have belonged to running specs, so a spec failing ~08:10 on a missing temp folder was likely this. Graph now removes only its own prefixes.
+45. **Server [52198710329b] reviewed:** sound, but its new tests don't prove the read-only fix, since only folders were marked read-only. Two fix cards are queued for Server: 66d16d4e3202, and f1a3de7c3cf2 for a partly withdrawn plugin and the slow full delete. Graph [c80f44153dd9] done in 9f5b3f347: UX nodes are placed under json/html, and map_file_suffixes is renamed document_suffixes. Its heavy specs pass, every_node_tool 5/5 and real_size_map_edits 8/8.
+46. **Mockup published the rebuilt canvas**: version 1796976711-0412, https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc. It has 21 screens, each one combination of views, and GuidancePage mounts 12 view components in the abd.works colours. Mockup is walking it in the browser now. Still open per validate:
+    - screen-story-budget 5;
+    - every-scenario-has-a-state 14 (was 22);
+    - interaction-carries-a-whole-pair 7 (was 26);
+    - screen-files-from-production 13;
+    - positions-hold-no-data 34;
+    - colours-from-the-theme 42 (the per-practice colours).
+    Analyst's recheck (f45df4f13aaf) starts once a robot frees: Mockup, Graph, Server and Reading are running, the most at once.
