@@ -91,6 +91,31 @@ const isSideTaskRunning = atom({ plugin: 'prompt-queue', key: 'isSideTaskRunning
 const openSteps = atom({ plugin: 'prompt-queue', key: 'openSteps' } as const, [] as string[])
 /** The cards whose finished steps are shown rather than folded into one line. */
 const shownDoneSteps = atom({ plugin: 'prompt-queue', key: 'shownDoneSteps' } as const, [] as string[])
+/** The decisions the person answered or ticked in the band, as '<card>:<step>', taken off the band the moment Enter or ✓ is
+ * pressed, before the cdd server answers: a decision still drawn after it was answered left the person unable to tell
+ * what they had looked at. Each is forgotten once the server no longer lists it. */
+const answeredDecisions = atom({ plugin: 'prompt-queue', key: 'answeredDecisions' } as const, [] as string[])
+
+function decisionKey(item: string, step: number): string {
+  return `${item}:${step}`
+}
+
+/** Take a decision off the band at once, before any call to the cdd server. */
+async function hideDecision($: EngineInterface, item: string, step: number): Promise<void> {
+  const key = decisionKey(item, step)
+  await update($, answeredDecisions, hidden => (hidden.includes(key) ? hidden : [...hidden, key]))
+}
+
+/** The server's waiting decisions without those the person already answered; a hidden one the server no longer lists
+ * is forgotten, so a later decision on the same step shows again. */
+async function decisionsNotAnswered($: EngineInterface, waiting: WaitingDecision[]): Promise<WaitingDecision[]> {
+  const hidden = await read($, answeredDecisions)
+  if (hidden.length === 0) return waiting
+  const listed = new Set(waiting.map(decision => decisionKey(decision.item, decision.step)))
+  const still = hidden.filter(key => listed.has(key))
+  if (still.length !== hidden.length) await update($, answeredDecisions, () => still)
+  return waiting.filter(decision => !still.includes(decisionKey(decision.item, decision.step)))
+}
 /** The cards the person selected to send to another chat, done or not. */
 const selected = atom({ plugin: 'prompt-queue', key: 'selected' } as const, [] as string[])
 /** The chats the person may send the selected cards to, while the list to pick from is open; null while it is closed. */
@@ -162,7 +187,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     startedRobots: Object.keys(await read($, robotAgents)),
     notice: await read($, notice),
     selected: selectedOn((await heldQueue($)).prompts, await read($, selected)),
-    waitingDecisions: (await heldQueue($)).waiting_decisions ?? [],
+    waitingDecisions: await decisionsNotAnswered($, (await heldQueue($)).waiting_decisions ?? []),
     robotsAsking: (await heldQueue($)).robots_asking ?? {},
     fullRunTiers: await read($, fullRunTiers),
     chatChoices: await read($, chatChoices),
@@ -573,6 +598,7 @@ async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> 
   const held = await heldQueue($)
   const decision = (held.waiting_decisions ?? []).find(waiting => waiting.item === edit.item && waiting.step === edit.step)
   if (answer === '' || !decision) return
+  await hideDecision($, decision.item, decision.step)
   const handled = await changeQueue($, () => itemAnswer($, decision.item, decision.step, answer))
   if (!handled) return
   const words = await queueInstructions($)
@@ -1883,6 +1909,7 @@ export async function moveStepPointerDown($: EngineInterface, prompt: QueuedProm
 
 /** ✓ beside a human step: the person has looked or decided, so it is done and the agent goes on. */
 export async function reviewStepDone($: EngineInterface, prompt: QueuedPrompt, index: number): Promise<void> {
+  await hideDecision($, prompt.id, index + 1)
   await changeStepsBy($, prompt, () => itemStepReviewDone($, prompt.id, index + 1))
   await goOnAfterTick($, prompt)
 }
