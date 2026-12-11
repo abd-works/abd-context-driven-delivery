@@ -226,6 +226,19 @@ describe('List This Session Or All Session Files', () => {
     expect(page.fileBar.entries.map(each => each.path)).toEqual([STORY_MAP])
   })
 
+  // Mockup saw All files say the branch changed none of the files while the session's 8,203 files were on their way (2026-12-11).
+  it('should be reading every file in All files until the session answers', () => {
+    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?workpath-folder=main'))
+    page.store.change(() => ({ scope: 'everything', everyFile: null }))
+    expect(page.fileBar.isReadingEveryFile).toBe(true)
+  })
+
+  it('should stop reading every file in All files once the session answers', () => {
+    const page = new FilesPage(new FakeFilesServer(), new FilesLink('?workpath-folder=main'))
+    page.store.change(() => ({ scope: 'everything', everyFile: [entry(STORY_MAP)] }))
+    expect(page.fileBar.isReadingEveryFile).toBe(false)
+  })
+
   it('should keep a published design canvas in This session, which opens at its link', () => {
     const canvas = { path: 'design-canvas/version-1/project/canvas.json', exists: true, is_changed: false, link: 'https://claude.ai/artifact/canvas', published_kind: 'design canvas' } as FileEntryData
     const page = new FilesPage(new FakeFilesServer(), new FilesLink('?files=checkout-flow&fidelity=ux-front-end-code'))

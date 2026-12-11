@@ -124,6 +124,12 @@ export class FileBar {
     return scope === 'session' ? entries.filter(entry => entry.is_session_work || entry.link) : entries
   }
 
+  // All files is pressed and the session has not yet answered its files, so the bar is still reading them.
+  get isReadingEveryFile(): boolean {
+    const { scope, everyFile } = this.store.state
+    return scope === 'everything' && everyFile === null
+  }
+
   // The files and folders a person added to the session's practices as roots, as the session answers them.
   get addedRoots(): string[] {
     return [...new Set(this.store.state.practices.flatMap(practice => practice.added_roots))].sort()
