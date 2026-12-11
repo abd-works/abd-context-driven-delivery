@@ -551,6 +551,39 @@ with description("Clean Engineering reading code into its graph"):
             expect([node is self.total for node in invoked if node.name == "total"]).to(equal([True]))
 
 
+    # Card 9a4a99728aad: each refresh read the text of every code file the graph holds again from disk, to ask whether
+    # it names what the refresh changed, and each spec's text again for the classes it imports, about 1 s of a check of
+    # one file; a file is read again only when it changed since. A file in the folder of the file refreshed is still
+    # read, for the text its documentation was kept from (*KeptDocumentation*), so the file left is in another folder.
+    with context("with a refresh of one file, beside a file of another folder and a spec it leaves as they were"):
+        with before.all:
+            from pathlib import Path
+
+            from cdd_guidance.practices.source_code import script_imports
+
+            self.fixture = practice_from_files({
+                "shop/cart.py": "class Line:\n    pass\n",
+                "till/till.py": _till_of("Line"),
+                "till/till_spec.py": "from till.till import Till\n\n\nclass FakeTill(Till):\n    pass\n",
+            })
+            (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass\n\n\nclass Tray:\n    pass\n", encoding="utf-8")
+            self.read: list[str] = []
+            self.imports_read: list[str] = []
+            kept_read, kept_imports = Path.read_text, script_imports.ScriptImports.class_references
+            Path.read_text = lambda path, *args, **kwargs: (self.read.append(path.name), kept_read(path, *args, **kwargs))[1]
+            script_imports.ScriptImports.class_references = lambda imports, file, *args, **kwargs: (self.imports_read.append(Path(file).name), kept_imports(imports, file, *args, **kwargs))[1]
+            try:
+                self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            finally:
+                Path.read_text, script_imports.ScriptImports.class_references = kept_read, kept_imports
+
+        with it("should not read the file it left again"):
+            expect("till.py" in self.read).to(equal(False))
+
+        with it("should not read the classes the spec imports again"):
+            expect("till_spec.py" in self.imports_read).to(equal(False))
+
+
     # Hardening regression run (graph_build_heavy_spec): OoadClass's property named properties took the place of the
     # group its class's properties sit under, so it was its own parent and a save walking up from it never ended.
     with context("with a class whose property is named as the group its properties sit under"):

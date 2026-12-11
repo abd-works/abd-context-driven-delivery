@@ -769,12 +769,11 @@ class MemberAnswers:
     def text_of(self, relative: str) -> str:
         """The text of the file at relative, read once, to work out the types its declarations answer: a byte that is
         not UTF-8 is read as a replacement character, since the read of the code reports such a file (``source-parses``);
-        empty for a file gone since, or no file named."""
+        empty for a file gone since, or no file named. The index keeps each file's text from one read to the next, so a
+        file is read from disk again only when it changed since (*KeptCodeFiles*)."""
         if relative not in self._texts:
-            try:
-                self._texts[relative] = (Path(self._index.source_root) / relative).read_text(encoding="utf-8", errors="replace")
-            except (OSError, TypeError):
-                self._texts[relative] = ""
+            kept = self._index.kept_files.file(Path(self._index.source_root) / relative) if relative else None
+            self._texts[relative] = kept.text if kept is not None else ""
         return self._texts[relative]
 
 

@@ -48,6 +48,8 @@ class SecondRegistries:
     def __init__(self, in_graph: "PracticeNodes", classes: "ProductionClasses") -> None:
         self._test_code = in_graph.practice.reading.test_code
         self._root = Path(in_graph.source_root) if in_graph.source_root else None
+        # The code files' texts, as the code index keeps them from one read to the next.
+        self._kept_files = in_graph.practice.reading.code_index.kept_files if self._root is not None else None
         self._folders = folders_of(in_graph)
         self._class_names = {each.name for each in classes}
 
@@ -81,10 +83,10 @@ class SecondRegistries:
         return found
 
     def _text_of(self, file: str) -> str:
-        """The file's text, which the read has already decoded; empty for a graph with no source root, or a file gone
-        from it since the graph was saved."""
-        path = self._root / file if self._root is not None else None
-        return path.read_text(encoding="utf-8") if path is not None and path.is_file() else ""
+        """The file's text, as the code index keeps it, read again only when the file changed since; empty for a graph
+        with no source root, or a file gone from it since the graph was saved."""
+        kept = self._kept_files.file(self._root / file) if self._kept_files is not None else None
+        return kept.text if kept is not None else ""
 
 
 def _collections_in(text: str, python: bool) -> tuple[tuple[str, frozenset[str]], ...]:

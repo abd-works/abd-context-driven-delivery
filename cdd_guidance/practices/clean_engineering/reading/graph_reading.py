@@ -39,10 +39,12 @@ from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
 from cdd_guidance.practices.source_code import ClassReference, HoldsProjectTestCode, ScriptImports
+from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 
@@ -269,6 +271,18 @@ class CodeIndex:
         self._extended_by: dict[int, list[Node]] | None = None
         # What each member answers where the code writes no type hint for it, read once per index.
         self.answers = MemberAnswers(self)
+        # The code files' texts and the classes a file's text imports, kept from one read to the next: a refresh asks
+        # them of every file the graph holds, and a file is read again only when it changed since.
+        self._kept_files: KeptCodeFiles | None = None
+        self._kept_imports = KeptReads(self._imports_read)
+
+    @property
+    def kept_files(self) -> KeptCodeFiles:
+        """The code files under the source root as they are now, each read again only when it changed since."""
+        root = Path(self.source_root)
+        if self._kept_files is None or self._kept_files.root != root:
+            self._kept_files = KeptCodeFiles(root)
+        return self._kept_files
 
     def forget(self) -> None:
         """Drop the index, so the next question after a read indexes what the read added."""
@@ -332,7 +346,10 @@ class CodeIndex:
         text = self.answers.text_of(relative)
         if not text:
             return []
-        root = Path(self.source_root)
+        return list(self._kept_imports(text, relative, self.source_root))
+
+    def _imports_read(self, text: str, relative: str, source_root: str) -> list[ClassReference]:
+        root = Path(source_root)
         return ScriptImports(text).class_references(root / relative, root)
 
     def has_imports(self, relative: str) -> bool:
