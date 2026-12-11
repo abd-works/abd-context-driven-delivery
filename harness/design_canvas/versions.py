@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import re
 import shutil
+import time
 from pathlib import Path
 from typing import List, Optional, Protocol, Sequence
 
@@ -38,6 +39,11 @@ _PUBLISHED_FILES = "published_files"
 _WALK_RECORD = "walk.json"
 _MISSES = "misses"
 _WALKED_FILES = "walked_files"
+# What a render recorded beside a version's folder of the files it drew from: when it rendered, and each file's
+# content, by its hash, with the time the file was last changed, as the render drew it.
+_SOURCES_RECORD = "sources.json"
+_RENDERED_AT = "rendered_at"
+_SOURCES = "sources"
 # The setting in versions.json that keeps one canvas every render updates in place, instead of a new version each time.
 KEEP_ONE = "keep_one"
 # The name of the canvas of the whole repository, the UX practice's mockup; a canvas scoped to an increment, a feature,
@@ -46,6 +52,17 @@ CANVAS_NAME = "ux-mockup"
 # The folder of a version that holds the canvas's files exactly as it is published, and the canvas's own map in it.
 PROJECT_FOLDER = "project"
 CANVAS_FILE = "canvas.json"
+
+
+def _source_stamp(file: Path) -> dict:
+    """file's content, by its hash, and the time it was last changed, in UTC; empty for a file that is not there."""
+    if not file.is_file():
+        return {}
+    return {"sha256": hashlib.sha256(file.read_bytes()).hexdigest(), "modified": _utc(file.stat().st_mtime)}
+
+
+def _utc(seconds: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(seconds))
 
 
 def ported_project(map_file: Path, top: Path) -> Optional[Path]:
@@ -106,6 +123,18 @@ class StaleWalk(Exception):
         self.version = version
 
 
+class StaleSources(Exception):
+    """A version was about to be recorded as published while a file it was rendered from had changed since: it shows
+    what those files said before, so a person reviewing it reviews work that is no longer there."""
+
+    def __init__(self, version: str, rendered_at: str, stale: Sequence[str]) -> None:
+        super().__init__(
+            f"{version} is not recorded as published: it was rendered at {rendered_at} from files that changed after, so it "
+            f"shows what they said before: {', '.join(stale)}. Render the canvas again, then publish.")
+        self.version = version
+        self.stale = list(stale)
+
+
 class CanvasVersion:
     """One version of a canvas: its folder, which holds ``project/`` exactly as the canvas publishes it, its number
     (none for a version kept as a release), the link it was published at, and the canvas's name, which its title
@@ -146,12 +175,38 @@ class CanvasVersion:
         file it walked, so publishing reads the version's own walk and not only the one it is handed."""
         JsonFile(self.folder / _WALK_RECORD).write({_MISSES: list(walk.misses), _WALKED_FILES: self.file_hashes()})
 
+    def record_sources(self, files: Sequence[Path]) -> None:
+        """Keep beside the version (``sources.json``) when it was rendered and each file it was drawn from, such as the
+        UX map and each scenarios file, by its content's hash and the time it was last changed, so the version can say
+        when one of them changed after (``stale_sources``)."""
+        sources = {Path(file).resolve().as_posix(): _source_stamp(Path(file)) for file in files}
+        JsonFile(self.folder / _SOURCES_RECORD).write({_RENDERED_AT: _utc(time.time()), _SOURCES: sources})
+
+    @property
+    def rendered_at(self) -> Optional[str]:
+        """When the version was last rendered, in UTC; none when no render recorded its sources."""
+        record = JsonFile(self.folder / _SOURCES_RECORD)
+        return str(record.read().get(_RENDERED_AT)) if record.exists() else None
+
+    def stale_sources(self) -> List[str]:
+        """Each file the version was rendered from whose content changed since, or that is gone, by its whole path;
+        none when every one is as the render drew it, or no render recorded them."""
+        record = JsonFile(self.folder / _SOURCES_RECORD)
+        if not record.exists():
+            return []
+        recorded = record.read().get(_SOURCES, {})
+        return [path for path, stamp in recorded.items() if _source_stamp(Path(path)).get("sha256") != stamp.get("sha256")]
+
     def publish_at(self, url: str, walk: WalkedScreens, accepted_misses: Sequence[str] = ()) -> None:
         """Keep url as the link the version was published at, once walk, and the walk recorded for the version
         (``record_walk``), find every value the steps name on its screens. A value left out is refused
         (*UnshownStepValues*) unless accepted_misses names it, because a screen that ignores its scenario shows the
         reader a story the scenario does not tell; the accepted ones are kept beside the link. A recorded walk of
-        files that have changed since is refused too (*StaleWalk*): it cannot vouch for the files published."""
+        files that have changed since is refused too (*StaleWalk*): it cannot vouch for the files published; and so is
+        a version a file it was rendered from changed after (*StaleSources*), since it shows work no longer there."""
+        stale = self.stale_sources()
+        if stale:
+            raise StaleSources(self.folder.name, self.rendered_at or "", stale)
         misses = list(dict.fromkeys([*self._recorded_misses(), *walk.misses]))
         accepted = set(accepted_misses)
         unaccepted = [miss for miss in misses if miss not in accepted]

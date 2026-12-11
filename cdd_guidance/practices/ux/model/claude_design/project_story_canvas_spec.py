@@ -245,6 +245,29 @@ with description("a project's story canvas rendered in one call") as self:
             expect(self.rendered.walk_file).to(equal(self.rendered.version.folder / "walk.md"))
             expect(self.rendered.walk_file.is_file()).to(be_true)
 
+        with it("should say nothing of stale sources while the files it was drawn from are as it drew them"):
+            expect(self.rendered.summary()).not_to(contain("Stale"))
+
+        with context("whose scenarios file changed after the render"):
+            with before.each:
+                self.scenario_file = self.root / "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
+                write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", SCENARIOS + "\n")
+
+            with after.each:
+                write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", SCENARIOS)
+
+            with it("should say first that the version is stale, naming the scenarios file"):
+                expect(self.rendered.summary().splitlines()[:2]).to(equal([
+                    f"Stale: 1 file(s) this version was drawn from changed after it was rendered at {self.rendered.version.rendered_at}; "
+                    "render the canvas again before publishing or reviewing it:",
+                    f"  - {self.scenario_file.resolve().as_posix()}",
+                ]))
+
+        with context("whose UX map changed after the render"):
+            with it("should name the UX map as stale"):
+                write(self.root, "ux/ux.json", json.dumps(UX_MAP))
+                expect(self.rendered.version.stale_sources()).to(equal([(self.root / "ux" / "ux.json").resolve().as_posix()]))
+
     with context("when a screen is ported from another canvas that names the files it needs"):
         with before.each:
             write(self.root, "ux/prototype/Main.dc.html", '<head><script src="./vendor/react.js"></script>\n<script src="domain.js"></script></head>')

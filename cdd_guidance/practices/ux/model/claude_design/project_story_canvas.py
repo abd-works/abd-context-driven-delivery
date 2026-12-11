@@ -173,13 +173,22 @@ class RenderedStoryCanvas:
         return self.version.changed_files()
 
     def summary(self) -> str:
-        """The render in a few lines: first, what writing ux.json back lost, so links leaving the UX map are never
+        """The render in a few lines: first, each file it was drawn from that changed since, then what writing ux.json back lost, so links leaving the UX map are never
         missed; where it went, the walk's misses and the warnings its screens gave, and how to publish it: a version published
         before gets exactly the files that changed since, after its live canvas.json is read for people's edits; a new
         one is published whole under the version's own title (``CanvasVersion.title``, such as
         ``ux-mockup.version-7``)."""
-        return "\n".join([*self._lost_lines(), *self._walk_lines(), *self._unshot_lines(), *self._warning_lines(),
+        return "\n".join([*self._stale_lines(), *self._lost_lines(), *self._walk_lines(), *self._unshot_lines(), *self._warning_lines(),
                           *self._difference_lines(), *self._publish_lines()])
+
+    def _stale_lines(self) -> List[str]:
+        """Each file the version was drawn from that changed after the render, first, since the version then shows
+        work that is no longer there, and publishing it is refused (*StaleSources*)."""
+        stale = self.version.stale_sources()
+        if not stale:
+            return []
+        return [f"Stale: {len(stale)} file(s) this version was drawn from changed after it was rendered at {self.version.rendered_at}; "
+                "render the canvas again before publishing or reviewing it:", *(f"  - {path}" for path in stale)]
 
     def _lost_lines(self) -> List[str]:
         """What writing ux.json back lost, first, so links leaving the UX map are never missed."""
@@ -294,8 +303,15 @@ class ProjectStoryCanvas:
         report = self.walk_type(version).walk(story_map, beside)
         walk_file = report.write(version.folder / WALK_FILE)
         version.record_walk(report)
+        version.record_sources(self._drawn_from(canvas))
         return RenderedStoryCanvas(version, written, report, Path(walk_file), ux_map, UxGraphSlice(self.graph).links_of(self._ux_file_in_graph),
                                    self.ux_root, links_lost, canvas.screen_map.unwritten_links)
+
+    def _drawn_from(self, canvas: ClaudeDesignStoryMap) -> List[Path]:
+        """The files canvas was drawn from, which the version records so it can say when one changed after: the UX map,
+        as the render wrote it back, and each scenarios file a story or scenario of the canvas is written in."""
+        scenario_files = {Path(place.rsplit(":", 1)[0]) for place in canvas.sources.values()}
+        return [self._ux_map_file, *sorted(scenario_files)]
 
     def _scoped_graph(self, ux_map: UxMap) -> StoryCanvasGraph:
         """The story map of the graph drawn only in the increment or epics the UX map's scope links; stops with
