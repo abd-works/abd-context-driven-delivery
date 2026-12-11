@@ -99,6 +99,14 @@ declare module 'claude-code' {
       robotChecks: Record<string, number>
       // The cards whose finished steps are shown rather than folded into one line.
       shownDoneSteps: string[]
+      // The decisions the person answered or ticked in the band, as '<card>:<step>', hidden before the server answers.
+      answeredDecisions: string[]
+      // Whether the Outstanding decisions section is open to each decision.
+      isDecisionsShown: boolean
+      // Each card the person opened or closed in the band, by its id, drawn from here at once and saved after the press.
+      openCards: Record<string, boolean>
+      // Each decision the person opened or closed in the band, by '<card>:<step>', drawn from here at once.
+      openDecisions: Record<string, boolean>
       isAwaitingDecision: boolean
       decisionWait: number
       // The cdd server that answered the queue's last call, asked first next time; empty before any answered.

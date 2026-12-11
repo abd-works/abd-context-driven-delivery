@@ -54,7 +54,7 @@ export async function callCddServer($: EngineInterface, tool: string, args: Reco
   for (const server of answered ? [answered, ...SERVERS.filter(other => other !== answered)] : SERVERS) {
     try {
       const result = await $.mcp.call(server, tool, args)
-      await update($, answeringServer, () => server)
+      if (server !== answered) await update($, answeringServer, () => server)
       return result
     } catch (unreached) {
       failure = unreached

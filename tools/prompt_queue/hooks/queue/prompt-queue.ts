@@ -146,11 +146,19 @@ async function decisionCallTried<T>(call: () => Promise<T>): Promise<DecisionTak
 
 /** The server's waiting decisions without those the person already answered. Drawing only reads: the keys the server
  * no longer lists are dropped the next time a decision is hidden, since state written while the band draws is refused. */
-async function decisionsNotAnswered($: EngineInterface, waiting: WaitingDecision[]): Promise<WaitingDecision[]> {
-  const hidden = await read($, answeredDecisions)
+function notAnswered(waiting: WaitingDecision[], hidden: string[]): WaitingDecision[] {
   if (hidden.length === 0) return waiting
   return waiting.filter(decision => !hidden.includes(decisionKey(decision.item, decision.step)))
 }
+
+/** Each card the person opened or closed in the band, by its id, as last pressed. The band draws a press from here at
+ * once and saves it to the cdd server after the press (item.set_open): a press that waited on the server, then read
+ * the whole queue again and drew it twice, took seconds on a long queue. */
+const openCards = atom({ plugin: 'prompt-queue', key: 'openCards' } as const, {} as Record<string, boolean>)
+/** Each decision the person opened or closed in the band, by '<card>:<step>', as last pressed, drawn and saved as a
+ * card's is (item.set_decision_open). */
+const openDecisions = atom({ plugin: 'prompt-queue', key: 'openDecisions' } as const, {} as Record<string, boolean>)
+
 /** The cards the person selected to send to another chat, done or not. */
 const selected = atom({ plugin: 'prompt-queue', key: 'selected' } as const, [] as string[])
 /** The chats the person may send the selected cards to, while the list to pick from is open; null while it is closed. */
@@ -210,29 +218,52 @@ function selectedOn(prompts: QueuedPrompt[], chosen: string[]): string[] {
 export type ChatChoice = { id: string; name: string }
 
 export async function currentQueue($: EngineInterface): Promise<QueueState> {
+  // Every value is read at once, and the queue only once: each read is a call to the engine that copies what it holds,
+  // and the queue is the size of every card's text, so reading it again for each field it gives made a draw slow.
+  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened] = await Promise.all([
+    heldQueue($), read($, isExpanded), read($, isPlaying), read($, editing), read($, openSteps), read($, shownDoneSteps),
+    read($, expandedAgents), read($, tasks), read($, robotAgents), read($, notice), read($, selected), read($, answeredDecisions),
+    read($, isDecisionsShown), read($, fullRunTiers), read($, chatChoices), read($, openCards), read($, openDecisions),
+  ])
+  const prompts = withCardsOpened(held.prompts, cardsOpened)
   return {
-    queue: new PromptQueue((await heldQueue($)).prompts),
-    doneLeftOut: (await heldQueue($)).done_left_out ?? 0,
-    isOn: await isQueueOn($),
-    isExpanded: await read($, isExpanded),
-    isSubAgentMode: await isSubAgentModeOn($),
-    isPlaying: await read($, isPlaying),
-    editing: await read($, editing),
-    openSteps: await read($, openSteps),
-    shownDoneSteps: await read($, shownDoneSteps),
-    expandedAgents: await read($, expandedAgents),
-    tasks: robotsOf((await heldQueue($)).prompts, await read($, tasks)),
-    themes: (await heldQueue($)).themes ?? {},
-    kinds: (await heldQueue($)).kinds ?? {},
-    startedRobots: Object.keys(await read($, robotAgents)),
-    notice: await read($, notice),
-    selected: selectedOn((await heldQueue($)).prompts, await read($, selected)),
-    waitingDecisions: await decisionsNotAnswered($, (await heldQueue($)).waiting_decisions ?? []),
-    robotsAsking: (await heldQueue($)).robots_asking ?? {},
-    isDecisionsShown: await read($, isDecisionsShown),
-    fullRunTiers: await read($, fullRunTiers),
-    chatChoices: await read($, chatChoices),
+    queue: new PromptQueue(prompts),
+    doneLeftOut: held.done_left_out ?? 0,
+    isOn: held.is_on === true,
+    isExpanded: expanded,
+    isSubAgentMode: held.is_sub_agent_mode !== false,
+    isPlaying: playing,
+    editing: edit,
+    openSteps: open,
+    shownDoneSteps: doneShown,
+    expandedAgents: agentsOpen,
+    tasks: robotsOf(prompts, described),
+    themes: held.themes ?? {},
+    kinds: held.kinds ?? {},
+    startedRobots: Object.keys(robots),
+    notice: shownNotice,
+    selected: selectedOn(prompts, chosen),
+    waitingDecisions: withDecisionsOpened(notAnswered(held.waiting_decisions ?? [], answered), decisionsOpened),
+    robotsAsking: held.robots_asking ?? {},
+    isDecisionsShown: decisionsShown,
+    fullRunTiers: tiers,
+    chatChoices: choices,
   }
+}
+
+/** The cards with each one the person opened or closed in the band as they left it, whatever the server last said. */
+function withCardsOpened(prompts: QueuedPrompt[], opened: Record<string, boolean>): QueuedPrompt[] {
+  if (Object.keys(opened).length === 0) return prompts
+  return prompts.map(prompt => (prompt.id in opened && opened[prompt.id] !== Boolean(prompt.is_open) ? { ...prompt, is_open: opened[prompt.id] } : prompt))
+}
+
+/** The decisions with each one the person opened or closed in the band as they left it. */
+function withDecisionsOpened(decisions: WaitingDecision[], opened: Record<string, boolean>): WaitingDecision[] {
+  if (Object.keys(opened).length === 0) return decisions
+  return decisions.map(decision => {
+    const key = decisionKey(decision.item, decision.step)
+    return key in opened && opened[key] !== Boolean(decision.is_open) ? { ...decision, is_open: opened[key] } : decision
+  })
 }
 
 /** Whether the person switched this chat's queue on, as the cdd server last answered: a chat's queue is off until
@@ -286,8 +317,15 @@ async function drawQueue($: EngineInterface): Promise<void> {
   if (!isQueue(shown)) {
     throw new QueueCallFailed('queue.show_whole', `queue.show_whole answered something that is not a queue: ${JSON.stringify(shown).slice(0, 200)}`)
   }
+  await keepQueue($, shown)
+  if ((await read($, notice)) !== '') await update($, notice, () => '')
+}
+
+/** Store a queue the cdd server answered, for the band to draw, only when it differs from the queue held: every store
+ * draws the band again, and the server answers the same queue after most calls the agent and the robots make. */
+async function keepQueue($: EngineInterface, shown: QueueJson): Promise<void> {
+  if (JSON.stringify(await heldQueue($)) === JSON.stringify(shown)) return
   await update($, queue, () => shown)
-  await update($, notice, () => '')
 }
 
 /** A call of the queue's tools that failed, shown with the tool it called and the servers it tried. */
@@ -1575,22 +1613,64 @@ export async function toggleOutstandingDecisions($: EngineInterface): Promise<vo
   await update($, isDecisionsShown, isShown => !isShown)
 }
 
-/** A press on a card's title: it opens to its whole text, or closes to its title. The band draws it at once from the
- * queue it holds, and the cdd server keeps it, so it stays as the person left it. */
+/** A press on a card's title: it opens to its whole text, or closes to its title. The band draws it at once from its own
+ * openCards, with no call to the cdd server before it shows; the server keeps it after the press (item.set_open), so it
+ * stays as the person left it. */
 export async function toggleCardOpen($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
   const isOpen = !prompt.is_open
-  await update($, queue, held => ({ ...held, prompts: held.prompts.map(card => (card.id === prompt.id ? { ...card, is_open: isOpen } : card)) }))
-  void changeQueue($, () => itemSetOpen($, prompt.id, isOpen))
+  const listed = new Set((await heldQueue($)).prompts.map(card => card.id))
+  await update($, openCards, opened => ({ ...keptFor(opened, key => listed.has(key)), [prompt.id]: isOpen }))
+  OPEN_SAVES.save(`card:${prompt.id}`, isOpen, wanted => itemSetOpen($, prompt.id, wanted), thrown => showCallFailure($, thrown))
 }
 
 /** A press on a decision's title, under its card or in Outstanding decisions: it opens to its whole question and its
- * answer box, or closes to its title, in both places at once; the cdd server keeps it. */
+ * answer box, or closes to its title, in both places at once, drawn from openDecisions at once and kept by the cdd server
+ * after the press (item.set_decision_open). */
 export async function toggleDecisionOpen($: EngineInterface, decision: WaitingDecision): Promise<void> {
   const isOpen = !decision.is_open
-  const isThis = (waiting: WaitingDecision) => waiting.item === decision.item && waiting.step === decision.step
-  await update($, queue, held => ({ ...held, waiting_decisions: (held.waiting_decisions ?? []).map(waiting => (isThis(waiting) ? { ...waiting, is_open: isOpen } : waiting)) }))
-  void changeQueue($, () => itemSetDecisionOpen($, decision.item, decision.step, isOpen))
+  const key = decisionKey(decision.item, decision.step)
+  const listed = new Set(((await heldQueue($)).waiting_decisions ?? []).map(waiting => decisionKey(waiting.item, waiting.step)))
+  await update($, openDecisions, opened => ({ ...keptFor(opened, other => listed.has(other)), [key]: isOpen }))
+  OPEN_SAVES.save(`decision:${key}`, isOpen, wanted => itemSetDecisionOpen($, decision.item, decision.step, wanted), thrown => showCallFailure($, thrown))
 }
+
+/** opened without the entries whose key no longer names a card or decision on the queue. */
+function keptFor(opened: Record<string, boolean>, isListed: (key: string) => boolean): Record<string, boolean> {
+  return Object.fromEntries(Object.entries(opened).filter(([key]) => isListed(key)))
+}
+
+/** The saves of open and closed to the cdd server, one call at a time for each card or decision: presses that come while
+ * its call is under way leave only the last one to send, so a run of presses ends with the server holding what the
+ * band shows, without a call for each press. No save reads the queue again: the band already shows it. */
+class OpenSaves {
+  private readonly wanted = new Map<string, boolean>()
+  private readonly underWay = new Set<string>()
+
+  save(key: string, isOpen: boolean, call: (isOpen: boolean) => Promise<Answered>, failed: (thrown: unknown) => Promise<void>): void {
+    this.wanted.set(key, isOpen)
+    if (this.underWay.has(key)) return
+    this.underWay.add(key)
+    void this.sendFor(key, call, failed)
+  }
+
+  private async sendFor(key: string, call: (isOpen: boolean) => Promise<Answered>, failed: (thrown: unknown) => Promise<void>): Promise<void> {
+    try {
+      while (this.wanted.has(key)) {
+        const isOpen = this.wanted.get(key)!
+        this.wanted.delete(key)
+        try {
+          await call(isOpen)
+        } catch (thrown) {
+          await failed(thrown)
+        }
+      }
+    } finally {
+      this.underWay.delete(key)
+    }
+  }
+}
+
+const OPEN_SAVES = new OpenSaves()
 
 /** The folded line of a card's finished steps: they show, or fold into the line again. */
 export async function toggleDoneSteps($: EngineInterface, id: string): Promise<void> {
@@ -2054,7 +2134,7 @@ export async function followQueueAnswer($: EngineInterface, ran: unknown): Promi
   if (held.chat !== '' && answered.chat !== held.chat) {
     return
   }
-  await update($, queue, () => answered)
+  await keepQueue($, answered)
 }
 
 function parseQueueAnswer(text: string): QueueJson | undefined {
