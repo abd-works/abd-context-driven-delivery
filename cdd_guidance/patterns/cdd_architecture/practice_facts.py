@@ -35,9 +35,14 @@ class PracticeFile(FactFile):
     @property
     def node_type(self) -> str:
         """ArchPractice for a practice's module; none for any other file."""
+        return "ArchPractice" if self.is_module and (_PRACTICE_CLASS.search(self._source.text) or self.base_module) else ""
+
+    @property
+    def is_module(self) -> bool:
+        """Whether the file sits where a practice's module sits, `<...>/practices/{practice}/{practice}.py`, which its
+        path alone says."""
         path = self._path
-        is_module = path.suffix == ".py" and path.parent.name == path.stem and path.parent.parent.name == "practices"
-        return "ArchPractice" if is_module and (_PRACTICE_CLASS.search(self._source.text) or self.base_module) else ""
+        return path.suffix == ".py" and path.parent.name == path.stem and path.parent.parent.name == "practices"
 
     @property
     def folder(self) -> PurePosixPath:
