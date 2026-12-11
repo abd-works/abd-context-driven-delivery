@@ -133,7 +133,7 @@ const ACTS = {
     const kind = kindOf(unstar(row.pane)) || 'files';
     const shown = unstar(row.content);
     const fields = kind === 'board' ? { view: shopBoard([{ name: 'Discovery', tickets: [BILLING_LOCKED] }, { name: 'Specification', tickets: [CHECKOUT_ACTIVE] }]), note: shown, title: unstar(row.pane) }
-      : Object.assign(worktreeShown(kind, unstar(row.pane), 'checkout-flow', 'C:\\dev\\shop-checkout-flow'), kind === 'explorer' ? { lines: [L(shown, 0, 'sel')] } : kind === 'story-ui' ? { note: shown } : { view: { rows: [{ text: shown, depth: 0, mark: 'sel' }] } });
+      : Object.assign(worktreeShown(kind, unstar(row.pane), 'checkout-flow', 'C:\\dev\\shop-checkout-flow'), kind === 'explorer' ? { lines: [L(shown, 0, 'sel')] } : kind === 'story-ui' ? { note: shown } : showing(kind, shown, true));
     return apply(s, [V.layout([[kind, 1]]), s2 => ({ panes: set(s2.panes, kind, fields) })]);
   },
   'ra-switch-to-billing-report': s => apply(s, [s2 => ({ session: 'billing-report' }), showWorktree('billing-report', 'C:\\dev\\shop-billing-report')]),
@@ -256,7 +256,7 @@ const shopBoard = columns => ({ project: 'shop', columns });
 const WORKTREE_PANES = [['files', 'File Explorer'], ['content', 'Content Viewer'], ['kg', 'Knowledge Graph app'], ['story-ui', 'Story UI'], ['explorer', 'Story Explorer']];
 const worktreeShown = (kind, title, session, folder) => {
   const text = (kind === 'files' ? 'the files of ' : kind === 'content' ? 'the files of ' : kind === 'kg' ? 'the graph of ' : kind === 'story-ui' ? 'the story map in ' : 'the stories and scenarios in ') + session + (folder ? ' · ' + folder : '');
-  return Object.assign({ title: title + ' — ' + (folder || session), app: '' }, kind === 'explorer' ? { view: null, lines: [L(text, 0, 'sel')] } : kind === 'story-ui' ? { view: null, note: text } : { view: { rows: [{ text, depth: 0, mark: 'sel' }] }, lines: null });
+  return Object.assign({ title: title + ' — ' + (folder || session), app: '' }, kind === 'explorer' ? { view: null, lines: [L(text, 0, 'sel')] } : kind === 'story-ui' ? { view: null, note: text } : showing(kind, text, true));
 };
 const worktreeLayout = withBoard => V.layout((withBoard ? [['board', 0.25]] : []).concat(WORKTREE_PANES.map(p => [p[0], withBoard ? 0.15 : 0.2])));
 const showWorktree = (session, folder) => s => ({ panes: WORKTREE_PANES.reduce((panes, p) => set(panes, p[0], worktreeShown(p[0], p[1], session, folder)), s.panes) });
