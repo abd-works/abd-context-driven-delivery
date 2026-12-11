@@ -3,6 +3,7 @@ imported under the name the cdd server gave it when it started, so an overlay re
 found, and the worker says so and what fixes it, instead of failing on a bare missing module."""
 
 import contextlib
+import gc
 import io
 import json
 import shutil
@@ -124,3 +125,48 @@ def _kept_worker_serving_an_order_whose_answer_is_gone() -> str:
 with description("a kept graph worker given an order whose answer is gone"):
     with it("should say the answer is gone, so the server sends the order again with its graph written in"):
         expect(_kept_worker_serving_an_order_whose_answer_is_gone()).to(contain(f"{KEPT_WORKER_DONE}{ANSWER_GONE_EXIT}"))
+
+
+def _kept_worker_watched_collecting() -> tuple[list[str], bool]:
+    """Have a kept worker serve one order, its build watched; what happened in order: whether garbage collection was on
+    as the build ran ("collection on in the build" or "collection off in the build"), each line it printed, and each
+    collection it ran; and whether collection is on once the worker stops."""
+    happened: list[str] = []
+
+    class _Printed(io.StringIO):
+        def write(self, text: str) -> int:
+            if text.rstrip("\n"):
+                happened.append(f"printed {text.rstrip(chr(10))}")
+            return len(text)
+
+    def watched_build(_kept, _order_file, _result, _changes_file) -> None:
+        happened.append(f"collection {'on' if gc.isenabled() else 'off'} in the build")
+
+    def watched_collect(*_arguments) -> int:
+        happened.append("collected")
+        return 0
+
+    carry_out, collect, stdin = KeptGraph.carry_out, gc.collect, sys.stdin
+    KeptGraph.carry_out, gc.collect = watched_build, watched_collect
+    sys.stdin = io.StringIO(json.dumps(["order.json", "answer-1.json", "changes.json", "errors.txt"]) + "\n")
+    try:
+        with contextlib.redirect_stdout(_Printed()):
+            _serve_kept()
+        on_after = gc.isenabled()
+    finally:
+        KeptGraph.carry_out, gc.collect, sys.stdin = carry_out, collect, stdin
+        gc.enable()
+    return happened, on_after
+
+
+# Card 60058fc5eccd: py-spy on the kept worker checking one file found garbage collection taking half of the save and the
+# comparison of a large graph, each pass over the hundreds of thousands of objects the graph holds.
+with description("a kept graph worker serving an order"):
+    with it("should collect no garbage while it carries the order out"):
+        expect(_kept_worker_watched_collecting()[0][0]).to(equal("collection off in the build"))
+
+    with it("should collect the order's garbage once it has said it is done, while the server reads the answer"):
+        expect(_kept_worker_watched_collecting()[0][1:]).to(equal([f"printed {KEPT_WORKER_DONE}0", "collected"]))
+
+    with it("should turn collection on again once it stops serving orders"):
+        expect(_kept_worker_watched_collecting()[1]).to(equal(True))

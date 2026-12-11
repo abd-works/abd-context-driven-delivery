@@ -13,6 +13,7 @@ and a refresh then writes only CHANGES, never the whole graph (#129)."""
 
 from __future__ import annotations
 
+import gc
 import importlib
 import json
 import sys
@@ -111,8 +112,40 @@ def _failure_written_at(errors: str, failure: str) -> None:
         _report_line(f"could not write the order's failure to {errors} ({refused}); the failure: {failure}")
 
 
+class CollectedBetweenOrders:
+    """While a kept worker serves orders (``with CollectedBetweenOrders() as collection:``), Python's garbage collector
+    runs only when the worker asks (``collect``), once it has said an order is done, never while it carries one out. A
+    build allocates millions of objects, and each automatic collection walks the hundreds of thousands the graph keeps:
+    py-spy on a one-file check found it taking half of the save and the comparison (card 60058fc5eccd). Collected after
+    the done line, the garbage goes while the server reads the answer, and nobody waits on it. The collector is turned
+    on again as it was when the worker stops."""
+
+    def __init__(self) -> None:
+        self._was_on = gc.isenabled()
+
+    def __enter__(self) -> CollectedBetweenOrders:
+        self._was_on = gc.isenabled()
+        gc.disable()
+        return self
+
+    def __exit__(self, *_exception: object) -> None:
+        if self._was_on:
+            gc.enable()
+
+    @staticmethod
+    def collect() -> None:
+        """Collect the garbage of the order just answered, cycles and all, such as the nodes a refresh replaced."""
+        gc.collect()
+
+
 def _serve_kept() -> None:
-    """Carry out one order a line from stdin until it closes, keeping the graph built between orders."""
+    """Carry out one order a line from stdin until it closes, keeping the graph built between orders, and collecting
+    garbage only between them (*CollectedBetweenOrders*)."""
+    with CollectedBetweenOrders() as collection:
+        _serve_orders(collection)
+
+
+def _serve_orders(collection: CollectedBetweenOrders) -> None:
     kept = KeptGraph()
     for line in sys.stdin:
         if not line.strip():
@@ -131,6 +164,7 @@ def _serve_kept() -> None:
             kept = KeptGraph()
             code = 1
         print(f"{KEPT_WORKER_DONE}{code}", flush=True)
+        collection.collect()
 
 
 def main(arguments: list[str]) -> None:
