@@ -88,9 +88,11 @@ region:
   sequential_order: number
   belongsTo: screen
   area?: string
+  view?: string
   controls?: [control]
   where:
     - area is the layout area this region fills
+    - view is the path, from the UX map's folder, of the view component the region draws; a screen's set of views is what makes it one screen
     - controls appear from mockup onward
   rules:
 

@@ -8,7 +8,12 @@ from cdd_guidance.practices.ux.rules.canvas_rules import (
     ScreenIsAPrototype,
 )
 from cdd_guidance.practices.ux.rules.canvas_source_rules import PositionsHoldNoData, ScreenFilesFromProduction
-from cdd_guidance.practices.ux.rules.screen_rules import InteractionCarriesAWholePair, ScreenNamesUseDomainTerms, ScreenStoryBudget
+from cdd_guidance.practices.ux.rules.screen_rules import (
+    InteractionCarriesAWholePair,
+    ScreenIsACombinationOfViews,
+    ScreenNamesUseDomainTerms,
+    ScreenStoryBudget,
+)
 
 RULES: tuple = (
     ScreenStoryBudget(),
@@ -21,6 +26,7 @@ RULES: tuple = (
     ScreenFilesFromProduction(),
     PositionsHoldNoData(),
     InteractionCarriesAWholePair(),
+    ScreenIsACombinationOfViews(),
 )
 BY_SLUG = {rule.slug: rule for rule in RULES}
 

@@ -263,6 +263,7 @@ class FollowedMap:
         for order, region_node in enumerate(self._children("regions", node)):
             region = self._made(ux_map.region_type, region_node, order)
             region.area = region_node.get_fact("area") or ""
+            region.view = region_node.get_fact("view") or ""
             for control_order, control_node in enumerate(self._children("controls", region_node)):
                 region.append_control(self._control(control_node, control_order, ux_map))
             screen.append_region(region)

@@ -14,6 +14,7 @@ if str(_REPO) not in sys.path:
 import cdd_guidance.practices  # noqa: F401,E402
 from cdd_guidance.practices.ux.rules import canvas_rule_examples as canvas  # noqa: E402
 from cdd_guidance.practices.ux.rules.canvas_rules import EveryScenarioHasAState, EveryScenarioOfAShownStoryReachesAScreen  # noqa: E402
+from cdd_guidance.practices.ux.rules.screen_rules import ScreenIsACombinationOfViews  # noqa: E402
 
 _BOTH_KEPT = {"Add the first line": {"lines": 1}, "Add one more line": {"lines": 2}}
 
@@ -71,3 +72,42 @@ with description("a screen checked against the every-scenario-of-a-shown-story-r
             found = _reached(shown_scenario="Add the first line")
             expect(found).to(have_len(1))
             expect(found[0]).to(contain("Add Line To Cart › Add one more line"))
+
+
+# Card b5f1327aa861, fix-plan step 12 (a): the guidance page was split into a screen for each story and step, though "a
+# screen is not a page, it is a unique combination of views". Each region links its view component by its path, and
+# screens are compared by the views linked, never by the regions' names.
+def _combined(screens: dict, files: dict | None = None) -> list[str]:
+    written = {**canvas.VIEW_FILES, canvas.UX_MAP: canvas.viewed_ux_map_json(screens), **(files or {})}
+    return canvas.CanvasExample(written).violations(ScreenIsACombinationOfViews())
+
+
+_LINES = "views/LinesView.dc.html"
+_TOTAL = "views/TotalView.dc.html"
+
+
+with description("a screen checked against the screen-is-a-combination-of-views rule"):
+    with context("on a map no region of which links a view, as at the ia fidelity"):
+        with it("should pass"):
+            expect(_combined({"Cart": {"Lines": ""}, "Cart Totals": {"Lines": ""}})).to(equal([]))
+
+    with context("whose regions draw the same views as an earlier screen's, under other region names"):
+        with it("should name the earlier screen it repeats"):
+            found = _combined({"Cart": {"Lines": _LINES, "Total": _TOTAL}, "Cart Totals": {"Rows": _LINES, "Sum": _TOTAL}})
+            expect(found).to(equal([f"Screen 'Cart Totals' draws the same views as screen 'Cart' ({_LINES}, {_TOTAL}): it is that screen at "
+                                    "another step, so keep its steps as states on the interactions of that screen and take this screen out."]))
+
+    with context("whose regions bear an earlier screen's region names but draw other views"):
+        with it("should pass, as screens are compared by their views"):
+            expect(_combined({"Cart": {"Lines": _LINES, "Total": _TOTAL}, "Cart Totals": {"Lines": _LINES, "Total": _LINES}})).to(equal([]))
+
+    with context("with a region that links no view on a map whose other regions link theirs"):
+        with it("should name the region"):
+            found = _combined({"Cart": {"Lines": _LINES, "Total": ""}})
+            expect(found).to(equal(["Screen 'Cart' has regions that link no view: Total; link each one's view component by its path from "
+                                    "the UX map's folder (region.edit_field view)."]))
+
+    with context("with a region whose view names no file"):
+        with it("should name the region and the view it links"):
+            found = _combined({"Cart": {"Lines": "views/GoneView.dc.html"}})
+            expect(found[0]).to(contain("Region 'Lines' of screen 'Cart' links the view 'views/GoneView.dc.html', which names no file"))

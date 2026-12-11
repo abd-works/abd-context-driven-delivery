@@ -54,7 +54,7 @@ globs: "**/*-sketch.md"
 
 Whenever you name screens, attach stories, or import domain terms on the UX surface, or change later UI work that forces that vocabulary to move. Follow these rules.
 
-- **`screen-is-a-combination-of-views`** — A screen is one unique combination of views (the panes or regions shown together), not a page and not a story. The same views at another step are a state of that screen, kept on the interaction that carries that step's When→Then pair, never a new screen; only a different set of views is another screen. A tab that swaps the views shown is another screen and shares chrome via `chrome_of`. An outline whose examples show different sets of views puts each example's interaction on the screen of that example's set, keeping its state for that example; a set no screen has yet gets a screen. Splitting one set of views into a screen per story or step draws copies of one page that drift apart and no longer act like the app.
+- **`screen-is-a-combination-of-views`** — A screen is one unique combination of views (the panes or regions shown together), not a page and not a story. The same views at another step are a state of that screen, kept on the interaction that carries that step's When→Then pair, never a new screen; only a different set of views is another screen. A tab that swaps the views shown is another screen and shares chrome via `chrome_of`. An outline whose examples show different sets of views puts each example's interaction on the screen of that example's set, keeping its state for that example; a set no screen has yet gets a screen. Splitting one set of views into a screen per story or step draws copies of one page that drift apart and no longer act like the app. Each region links the view component it draws by its path from the UX map's folder (its `view`, set with `region.edit_field`), so screens are compared by the views they link, never by the regions' names, which two different views can share.
 - **`story-is-a-user-goal`** — A story is a meaningful goal the user reaches, not a screen or a page; each user-facing When→Then pair in its scenarios is one interaction on a screen. Its scenarios move one screen through its states, one interaction at a time, or across screens only where the set of views changes. Mapping a story or a step to a screen of its own splits the app along the story map instead of along what the user sees.
 - **`build-as-the-app-is-built`** — At mockup and after, build the prototype the way the product is built and the way the canvas works: one page put together from its views, each view drawn by its own component, the page's state set by the story explorer's steps. A copy of the page per story, or a hand-drawn scene per step, shows nothing about how the real app behaves.
 - **`screen-story-budget`** — ~4 user stories per screen; more signals missed decomposition. {{decided.screen_story_budget}}
@@ -80,8 +80,8 @@ outputs:
   json: ["{epic}/ux-map.json", "ux/ux.json"]
 example: "model/_examples/trip/ordering-ux-map.json"
 leaves_out:
-  drawio: "the map's name, scope, notes, invariants and references; a screen's description, image and prototype; a control's states, interactions, bound field and story steps, so a Story Demo control reads back as a plain control. They stay in ux-map.json"
-  whiteboard: "a screen's layout, and the map's scope, notes, invariants and references; a screen's description, image and prototype; a control's label, states, interactions and story steps; content types and navigation components. They stay in ux-map.json"
+  drawio: "the map's name, scope, notes, invariants and references; a screen's description, image and prototype; a region's view; a control's states, interactions, bound field and story steps, so a Story Demo control reads back as a plain control. They stay in ux-map.json"
+  whiteboard: "a screen's layout, and the map's scope, notes, invariants and references; a screen's description, image and prototype; a region's view; a control's label, states, interactions and story steps; content types and navigation components. They stay in ux-map.json"
   markdown: "everything but the map's scope, notes and invariants. ux-context.md is the map's context, and the screens stay in ux-map.json and the drawing"
 ```
 
@@ -156,8 +156,8 @@ outputs:
   claude_design: "design-canvas/{version}/project/canvas.json"
 example: "model/_examples/trip/ordering-ux-map.json"
 leaves_out:
-  drawio: "the map's name, scope, notes, invariants and references; a screen's description, image and prototype; a control's states, interactions, bound field and story steps, so a Story Demo control reads back as a plain control. They stay in the mockup's HTML"
-  whiteboard: "a screen's layout, and the map's scope, notes, invariants and references; a screen's description, image and prototype; a control's label, states, interactions and story steps; content types and navigation components. They stay in the mockup's HTML"
+  drawio: "the map's name, scope, notes, invariants and references; a screen's description, image and prototype; a region's view; a control's states, interactions, bound field and story steps, so a Story Demo control reads back as a plain control. They stay in the mockup's HTML"
+  whiteboard: "a screen's layout, and the map's scope, notes, invariants and references; a screen's description, image and prototype; a region's view; a control's label, states, interactions and story steps; content types and navigation components. They stay in the mockup's HTML"
 ```
 
 #### Overview

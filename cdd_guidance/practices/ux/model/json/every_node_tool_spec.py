@@ -13,7 +13,7 @@ from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import CALLS, 
 
 with description("every node tool of a UX map, called from a chat while every format the session offers is active") as self:
     with before.all:
-        self.runs = {tool: ToolRun(tool, arguments) for tool, arguments in CALLS}
+        self.runs = {f"{tool} {arguments.get('field', '')}".strip(): ToolRun(tool, arguments) for tool, arguments in CALLS}
 
     with it("should raise nothing"):
         expect({tool: run.raised for tool, run in self.runs.items() if run.raised}).to(equal({}))

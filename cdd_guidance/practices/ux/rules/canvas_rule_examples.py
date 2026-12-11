@@ -12,7 +12,7 @@ from harness.annotations.name import Name
 
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import Interaction, Screen
+from cdd_guidance.practices.ux.model.nodes import Interaction, Region, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.ux import Ux
 
@@ -104,6 +104,26 @@ def paired_ux_map_json(states: dict, shown_scenario: str = "") -> str:
         screen.append_interaction(interaction)
     ux_map = UxMap.create(name="shop")
     ux_map.append_screen(screen)
+    return JsonUxMap.create().copy_of(ux_map).save()
+
+
+# The view components a screen's regions draw, kept in a folder beside the UX map as the guidance page's are.
+LINES_VIEW = "ux/views/LinesView.dc.html"
+TOTAL_VIEW = "ux/views/TotalView.dc.html"
+VIEW_FILES = {LINES_VIEW: "<x-dc><div>view</div></x-dc>\n", TOTAL_VIEW: "<x-dc><div>view</div></x-dc>\n"}
+
+
+def viewed_ux_map_json(screens: dict) -> str:
+    """The UX map with a screen for each name in screens, each with a region for each of its region names, linking the
+    view its value names by its path from the UX map's folder (an empty one links none)."""
+    ux_map = UxMap.create(name="shop")
+    for order, (name, regions) in enumerate(screens.items(), start=1):
+        screen = Screen(name, order)
+        for region_order, (region_name, view) in enumerate(regions.items(), start=1):
+            region = Region(region_name, region_order)
+            region.view = view
+            screen.append_region(region)
+        ux_map.append_screen(screen)
     return JsonUxMap.create().copy_of(ux_map).save()
 
 

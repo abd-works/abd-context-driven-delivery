@@ -512,18 +512,21 @@ class JsonStoryDemoControl(StoryDemoControl, JsonControl):
 
 
 class JsonRegion(JsonRecordNode, Region):
-    """A region as the JSON document writes it: its name, its area, and each control's record."""
+    """A region as the JSON document writes it: its name, its area, the view it draws when it names one, and each
+    control's record."""
 
     @classmethod
     def from_record(cls, record: dict[str, Any], index: int, ux_map: "JsonUxMap") -> "JsonRegion":
         region = cls(record.get("name", f"Region {index}"), index)
         region.area = record.get("area", "")
+        region.view = record.get("view", "")
         for control_index, control in enumerate(record.get("controls", [])):
             region.append_control(ux_map.control_type.from_record(control, control_index, ux_map))
         return region
 
     def as_record(self) -> dict[str, Any]:
-        return _named({"area": self.area, "controls": [control.as_record() for control in self.controls]}, self)
+        drawn = {"view": self.view} if self.view else {}
+        return _named({"area": self.area, **drawn, "controls": [control.as_record() for control in self.controls]}, self)
 
 
 class JsonScreen(JsonRecordNode, Screen, JsonServesStories):

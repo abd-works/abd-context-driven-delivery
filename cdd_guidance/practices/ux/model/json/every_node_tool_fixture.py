@@ -99,6 +99,7 @@ CALLS = (
     ("screen.remove", _at(DETAILS)),
     ("region.rename", {**_at(BOOKS), "name": "Shelf"}),
     ("region.edit_field", {**_at(BOOKS), "field": "area", "text": "main"}),
+    ("region.edit_field", {**_at(BOOKS), "field": "view", "text": "views/BooksView.dc.html"}),
     ("region.new_control", {**_at(BOOKS), "name": "Search", "control_type": "input"}),
     ("region.move_before", {**_at(f"{LIST}/filters"), "other": _at(BOOKS)}),
     ("region.remove", _at(f"{LIST}/filters")),

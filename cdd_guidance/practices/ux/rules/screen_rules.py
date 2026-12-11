@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.practice_rule import PracticeGraphRule
@@ -51,3 +52,65 @@ class InteractionCarriesAWholePair(PracticeGraphRule):
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
         broken = node.get_fact("step_pair_broken") or ""
         return [Finding(node, broken)] if broken else []
+
+
+class ScreenIsACombinationOfViews(PracticeGraphRule):
+    """A screen is one unique combination of views: the view components its regions draw, each region linking its
+    view by its path from the UX map's folder (the region's ``view``). It reports a screen whose regions draw the same
+    set of views as an earlier screen of its map, which is that screen at another step, kept as a state of it on the
+    interaction carrying that step's pair; a region whose view names no file; and, once the map links any region's view,
+    a region that links none. Screens are compared by the views their regions link, never by the regions' names: two
+    panes of one name can draw different views, and two of different names one view."""
+
+    slug = "screen-is-a-combination-of-views"
+    node_types = ("Screen",)
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        ux_map = next(iter(context.targets(node, "belongsTo")), None)
+        if ux_map is None or not any(region.get_fact("view") for screen in self._screens(ux_map, context) for region in self._regions(screen, context)):
+            return []
+        findings = [Finding(node, line) for line in [*self._unlinked(node, context), *self._linking_nothing(node, context)]]
+        twin = self._earlier_with_same_views(node, ux_map, context)
+        if twin is not None:
+            findings.append(Finding(node, f"Screen {node.name!r} draws the same views as screen {twin.name!r} "
+                                          f"({', '.join(sorted(self._views(node, context)))}): it is that screen at another step, "
+                                          "so keep its steps as states on the interactions of that screen and take this screen out."))
+        return findings
+
+    def _unlinked(self, node: Node, context: RuleCheckContext) -> list[str]:
+        unlinked = [region.name for region in self._regions(node, context) if not region.get_fact("view")]
+        if not unlinked:
+            return []
+        return [f"Screen {node.name!r} has regions that link no view: {', '.join(unlinked)}; link each one's view component by "
+                "its path from the UX map's folder (region.edit_field view)."]
+
+    def _linking_nothing(self, node: Node, context: RuleCheckContext) -> list[str]:
+        source = node.source
+        if source is None or not source.root or not source.file:
+            return []
+        folder = Path(source.root, source.file).parent
+        return [f"Region {region.name!r} of screen {node.name!r} links the view {region.get_fact('view')!r}, which names no file "
+                f"in the UX map's folder, {folder.as_posix()}." for region in self._regions(node, context)
+                if region.get_fact("view") and not (folder / region.get_fact("view")).is_file()]
+
+    def _earlier_with_same_views(self, node: Node, ux_map: Node, context: RuleCheckContext) -> Node | None:
+        views = self._views(node, context)
+        if not views or len(views) < len(self._regions(node, context)):
+            return None
+        for screen in self._screens(ux_map, context):
+            if screen is node:
+                return None
+            if self._views(screen, context) == views:
+                return screen
+        return None
+
+    def _views(self, screen: Node, context: RuleCheckContext) -> frozenset[str]:
+        return frozenset(region.get_fact("view") for region in self._regions(screen, context) if region.get_fact("view"))
+
+    @staticmethod
+    def _screens(ux_map: Node, context: RuleCheckContext) -> list[Node]:
+        return [screen for screen in context.targets(ux_map, "screens")]
+
+    @staticmethod
+    def _regions(screen: Node, context: RuleCheckContext) -> list[Node]:
+        return context.targets(screen, "regions")

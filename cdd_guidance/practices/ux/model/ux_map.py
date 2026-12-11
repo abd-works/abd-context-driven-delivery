@@ -185,6 +185,7 @@ class UxMap(UxNode, FormatAdapter):
     def _region_copy(self, region: Region, screens: ScreenCopies) -> Region:
         copy = self.region_type(region.name, region.sequential_order)
         copy.area = region.area
+        copy.view = region.view
         for control in region.controls:
             copy.append_control(self._control_copy(control, screens))
         return copy
@@ -372,6 +373,7 @@ class UxMap(UxNode, FormatAdapter):
                 mine.append_region(self._region_copy(region, screens))
                 continue
             own[id(region)].area = own[id(region)].area or region.area
+            own[id(region)].view = own[id(region)].view or region.view
             for control in (control for control in region.controls if id(control) in only_theirs):
                 own[id(region)].append_control(self._control_copy(control, screens))
 

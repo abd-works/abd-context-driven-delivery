@@ -527,11 +527,14 @@ class StoryDemoControl(Control):
 
 @agent_toolset
 class Region(UxNode):
-    """A named area of a screen, which the layout area it fills (*area*) places, holding the controls shown there."""
+    """A named area of a screen, which the layout area it fills (*area*) places, holding the controls shown there, and
+    drawing the view component *view* names by its path from the UX map's folder, such as
+    ``guidance-page/BoardView.dc.html``: the views a screen's regions draw are what make it one screen
+    (``screen-is-a-combination-of-views``)."""
 
     _semantic_type_name = "Region"
-    graph_facts = ("area",)
-    editable_fields = ("area",)
+    graph_facts = ("area", "view")
+    editable_fields = ("area", "view")
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
@@ -542,7 +545,8 @@ class Region(UxNode):
     @agent_tool
     @persisted
     def edit_field(self, field: str, text: str) -> Region:
-        """Write text as the region's area in its record, and answer the region (``UxNode.field_edited``)."""
+        """Write text as the region's field, its area or its view (the path of the view component it draws, from the UX
+        map's folder), in its record, and answer the region (``UxNode.field_edited``)."""
         return self.field_edited(field, text)
 
     @mcp
@@ -571,6 +575,7 @@ class Region(UxNode):
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
         self.area = ""
+        self.view = ""
         self.controls = ModelChildren(self, "controls")
 
     def append_control(self, control: Control) -> None:
