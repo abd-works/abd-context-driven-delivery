@@ -482,9 +482,10 @@ class ItemSteps:
 
     @property
     def decision_steps_not_done(self) -> list[tuple[int, str]]:
-        """Each [human review] step the person has not ticked: its number, from 1, and its question, its text after the
-        mark. A [review summary] step asks nothing, so it is left out."""
-        return [(number, step["text"][len(HUMAN_STEP_MARK):].strip()) for number, step in enumerate(self._steps, start=1) if step["text"].startswith(HUMAN_STEP_MARK) and step["state"] != "done"]
+        """Each human step the person has not ticked, a [human review] question or a reviewer's [review summary]: its
+        number, from 1, and its words after the mark. A summary is listed with the questions, so everything a robot waits
+        on the person for shows among the decisions waiting and is ticked or answered the same way."""
+        return [(number, _after_mark(step["text"])) for number, step in enumerate(self._steps, start=1) if step["text"].startswith(HUMAN_STEP_MARKS) and step["state"] != "done"]
 
     @property
     def is_at_human_step(self) -> bool:
@@ -564,7 +565,7 @@ class ItemSteps:
         self._go_on(number - 1 if number else self.pointer)
 
     def asks(self, number: int) -> bool:
-        """Whether step number is a [human review] step the person has not ticked, so it asks them a decision."""
+        """Whether step number is a human step the person has not ticked, so it waits on their tick or answer."""
         return any(asking == number for asking, _ in self.decision_steps_not_done)
 
     def keep_answer(self, number: int, answer: PersonsAnswer, on: str) -> None:
@@ -572,10 +573,10 @@ class ItemSteps:
         self._step(number)["text"] += answer.recorded(on)
 
     def send_back(self, number: int, answer: PersonsAnswer, on: str, card: str) -> None:
-        """The person answered [human review] step number with further work on the date on: it becomes a [sent back]
-        step keeping their words and naming card, the card opened for that work; the person's tick then closes it."""
+        """The person answered human step number with further work on the date on: it becomes a [sent back] step keeping
+        their words and naming card, the card opened for that work; the person's tick then closes it."""
         step = self._step(number)
-        step["text"] = f"{SENT_BACK_MARK} {step['text'][len(HUMAN_STEP_MARK):].strip()}{answer.recorded(on)} → card [{card}]"
+        step["text"] = f"{SENT_BACK_MARK} {_after_mark(step['text'])}{answer.recorded(on)} → card [{card}]"
 
     def record_answer(self, question: str, answer: PersonsAnswer, on: str) -> None:
         """The person answered the card's own question on the date on: a done step keeping the question and their words
@@ -764,9 +765,9 @@ class Item:
 
     @property
     def waiting_decisions(self) -> list[WaitingDecision]:
-        """The decisions it waits on the person for, while it is open: each [human review] step not ticked, with its
-        question; with none, itself when its text starts with [decision required], its question the text after the
-        mark, unless it waits at a human step, whose own question, or none for a [review summary], is what it asks."""
+        """The decisions it waits on the person for, while it is open: each human step not ticked, a [human review]
+        question or a [review summary], with its words; with none, itself when its text starts with [decision
+        required], its question the text after the mark, unless it waits at a human step."""
         if self.is_done:
             return []
         steps = [self._decision(number, question) for number, question in self.steps.decision_steps_not_done]
@@ -2165,6 +2166,12 @@ class Queue:
         the queue's file holds. Its caller holds the file from the read prompts were made from, so no other caller's change
         comes between that read and this write."""
         self._file.write({**self._file.read(), "prompts": [prompt.record for prompt in prompts], **(beside or {})})
+
+
+def _after_mark(text: str) -> str:
+    """A human step's words after its mark, [human review] or [review summary]."""
+    mark = next((mark for mark in HUMAN_STEP_MARKS if text.startswith(mark)), "")
+    return text[len(mark):].strip()
 
 
 def _chat_folder(chat: str) -> Path:

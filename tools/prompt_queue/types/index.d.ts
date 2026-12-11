@@ -50,7 +50,9 @@ export type RobotBriefJson = { levels: BriefLevelJson[] }
 
 /** The text box the band opens in place: what it edits (a card, one of its steps by number from 1, a new task for a
  * card, a robot's topic, or a robot's name), and the text typed into it so far. */
-export type InPlaceEdit = { target: 'card' | 'step' | 'new-step' | 'topic' | 'robot' | 'answer'; item: string; step: number; robot: string; text: string }
+/** place: for an answer, where its box opened, under its card or in Outstanding decisions: a decision shows in both, and
+ * its box opens only where the person pressed, since two boxes of one key stopped the whole band drawing. */
+export type InPlaceEdit = { target: 'card' | 'step' | 'new-step' | 'topic' | 'robot' | 'answer'; item: string; step: number; robot: string; text: string; place?: string }
 
 /** One task a sub-agent runs: the queued prompts the model grouped together. */
 /** name: what the person called the sub-agent; until then it goes by a fun name for its place. */

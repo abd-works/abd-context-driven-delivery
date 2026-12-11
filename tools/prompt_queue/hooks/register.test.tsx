@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { INSTRUCTIONS_FILE } from './queue/queue-instructions'
 import { QUEUE_INSTRUCTIONS_COPY } from './queue/queue-instructions.test.fixture'
-import { robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
+import { LOOK, robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
 
 const BAND = {
   plugin: 'prompt-queue',
@@ -72,11 +72,11 @@ function answered(prompt: Prompt) {
 }
 
 /** The decisions a card waits on the person for, as Queue.waiting_decisions answers them: each human step not ticked on
- * an open card, with its question; with none, the card itself when it asks a decision. Each has its question as its
- * title and is open when the card lists its step among open_decisions, as item.set_decision_open keeps it. */
+ * an open card, with its question; with none, the card itself when it asks a decision. Each has its question's first
+ * sentence as its title and is open when the card lists its step among open_decisions, as item.set_decision_open keeps it. */
 function waitingDecisionsOf(prompt: Prompt) {
   if (prompt.is_done) return []
-  const decision = (step: number, question: string) => ({ item: prompt.id, step, question, title: question, is_open: (prompt.open_decisions ?? []).includes(step) })
+  const decision = (step: number, question: string) => ({ item: prompt.id, step, question, title: question.split(/(?<=[.?!])\s/)[0]!, is_open: (prompt.open_decisions ?? []).includes(step) })
   const steps = (prompt.steps ?? []).flatMap((step, place) => step.text.startsWith('[human review]') && step.state !== 'done'
     ? [decision(place + 1, step.text.slice('[human review]'.length).trim())] : [])
   if (steps.length || !prompt.text.startsWith('[decision required]')) return steps
@@ -1304,7 +1304,7 @@ test('the open queue lists every decision waiting, with its card and its questio
   const listed = JSON.stringify(await ui.find({ type: 'Box', key: 'outstanding-decisions' }))
   await ui.unmount()
 
-  expect(['2 outstanding decisions', '1. Merge to main now?', '2. Look at the story map'].map(words => listed.includes(words))).toEqual([true, true, true])
+  expect(['Outstanding decisions (2)', '1. Merge to main now?', '2. Look at the story map'].map(words => listed.includes(words))).toEqual([true, true, true])
 })
 
 test('✓ on a human step in the list of waiting decisions ticks it done and takes it off the list', async ($, on) => {
@@ -1357,7 +1357,51 @@ test('every decision sits in the Outstanding decisions section, closed to one li
   const shown = JSON.stringify(await open.find({ type: 'Box', key: 'outstanding-decisions' }))
   await open.unmount()
 
-  expect([shut.includes('2 outstanding decisions'), shut.includes('Look at the story map'), shown.includes('2. Look at the story map')]).toEqual([true, false, true])
+  expect([shut.includes('Outstanding decisions (2)'), shut.includes('Look at the story map'), shown.includes('2. Look at the story map')]).toEqual([true, false, true])
+})
+
+// The person: the section's heading and the decisions under it looked the same, ▾ ◆ and one indent for both.
+test("the Outstanding decisions heading is a bar of its own with no ◆, its decisions indented under it, each marked ◆", async ($, on) => {
+  const seeded = seedQueue(on, true, '', DECIDING)
+  seeded.stored.isDecisionsShown = { value: true, version: 1 }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const heading = await ui.find({ type: 'Box', key: 'outstanding-decisions-heading' })
+  const list = await ui.find({ type: 'Box', key: 'outstanding-decisions-list' })
+  const marks = (await ui.findAll({ type: 'Text', text: '◆' })).length
+  await ui.unmount()
+
+  expect([heading?.text.includes('◆'), heading?.props.borderStyle, (list?.props.paddingLeft ?? 0) > 0, JSON.stringify(list).includes('◆'), marks >= 2]).toEqual([false, 'round', true, true, true])
+})
+
+// The person: an opened decision repeated its title as the first sentence of its text.
+const TITLED_DECISION = [
+  { id: 'd', text: 'Draw the band', open_decisions: [1], steps: [{ text: '[human review] Can you read the band at a glance now? Reload the plugins, then look above the prompt.', state: 'pending' }] },
+] as Prompt[]
+
+test("an opened decision shows its title once, then the rest of its question under it", async ($, on) => {
+  seedQueue(on, true, '', TITLED_DECISION)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const titles = (await ui.findAll({ type: 'Text', text: 'Can you read the band at a glance now?' })).length
+  const question = (await ui.find({ type: 'Box', key: 'card-decision-d-1-question' }))?.text ?? ''
+  await ui.unmount()
+
+  expect([titles, question.includes('Reload the plugins'), question.includes('Can you read')]).toEqual([1, true, false])
+})
+
+// A decision open both under its card and in Outstanding decisions drew two answer boxes of one key once answered, and
+// the band refused the whole draw, showing nothing.
+test("an answer box opens only where its decision was pressed, though the decision is open in both places", async ($, on) => {
+  const seeded = seedQueue(on, true, '', DECIDING)
+  seeded.stored.isDecisionsShown = { value: true, version: 1 }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'decision-answer-outstanding-b-2' })
+  await ui.unmount()
+  const answering = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const inOutstanding = JSON.stringify(await answering.find({ type: 'Box', key: 'decision-answer-line-outstanding-b-2' })).includes(EDIT_BOX)
+  const underCard = JSON.stringify(await answering.find({ type: 'Box', key: 'decision-answer-line-card-b-2' })).includes(EDIT_BOX)
+  await answering.unmount()
+
+  expect([inOutstanding, underCard]).toEqual([true, false])
 })
 
 test("any answer but an approval opens a new card for the further work, right after the card, naming the decision", async ($, on) => {
@@ -1390,10 +1434,10 @@ test('a waiting decision draws each web address in its question as a link to it,
   seedQueue(on, true, '', LINKING)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const links = (await ui.findAll({ type: 'Link' })).map(link => link.props.href)
-  const question = await ui.find({ type: 'Text', text: 'Is the report at' })
+  const question = await ui.find({ type: 'Box', key: 'card-decision-a-0' })
   await ui.unmount()
 
-  expect([links, question?.text.includes(', after the merge, right?')]).toEqual([['https://example.com/report.html', 'https://claude.ai/design/p/abc?file=explorer.dc.html'], true])
+  expect([links, question?.text.includes('Is the report at') && question.text.includes(', after the merge, right?')]).toEqual([['https://example.com/report.html', 'https://claude.ai/design/p/abc?file=explorer.dc.html'], true])
 })
 
 test("a waiting decision that links to a design canvas says how to reach the step's story there", async ($, on) => {
@@ -1408,7 +1452,7 @@ test("a waiting decision that links to a design canvas says how to reach the ste
 
 // Card f7f29db9fedf: a canvas link in a decision opened the canvas on its first page, with no way to reach the step's story.
 const CANVAS_STEP = [
-  { id: 'c', text: 'Check the step', steps: [{ text: '[human review] Walk id:sell-books/fill-cart/add-book-to-cart/add-one-book/step-3 on https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc.', state: 'pending' }] },
+  { id: 'c', text: 'Check the step', open_decisions: [1], steps: [{ text: '[human review] Walk id:sell-books/fill-cart/add-book-to-cart/add-one-book/step-3 on https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc.', state: 'pending' }] },
 ] as Prompt[]
 
 test("a waiting decision that names a step by its path links its design canvas to the story explorer at that step", async ($, on) => {
@@ -1492,10 +1536,10 @@ test("an approval tells the lead the step is ticked", async ($, on) => {
   expect(submitted[0]?.includes('the step is ticked')).toBe(true)
 })
 
-test("an answer asking for more work tells the lead the step is now a [sent back] step", async ($, on) => {
+test("an answer asking for more work tells the lead the further work is a new card that refers to the decision", async ($, on) => {
   const { submitted } = await answerSent($, on, 'decision-answer-card-b-2', 'Move the legend left')
 
-  expect(submitted[0]?.includes('the step is now a [sent back] step')).toBe(true)
+  expect(submitted[0]?.includes('the further work it asks is a new card')).toBe(true)
 })
 
 test("a lead's prompt no longer says a [human review] step stays the person's to tick", async ($, on) => {
@@ -1913,7 +1957,7 @@ test("a card's progress comes before its text, so a long prompt cannot push it p
   const row = JSON.stringify((await ui.find({ type: 'Box', key: 'card-row-a' }))?.children)
 
   expect(row.indexOf('"steps-a"')).toBeGreaterThan(-1)
-  expect(row.indexOf('"steps-a"')).toBeLessThan(row.indexOf('"card-text-a"'))
+  expect(row.indexOf('"steps-a"')).toBeLessThan(row.indexOf('"card-title-a"'))
   await ui.unmount()
 })
 
@@ -2062,8 +2106,8 @@ test('a done prompt keeps its card, drawn dim, so the person sees it finish', as
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
-  expect((await ui.find({ type: 'Button', key: 'card-text-a' }))?.props.dimColor).toBe(true)
-  expect((await ui.find({ type: 'Button', key: 'card-text-b' }))?.props.dimColor).toBe(false)
+  expect((await ui.find({ type: 'Button', key: 'card-title-a' }))?.props.dimColor).toBe(true)
+  expect((await ui.find({ type: 'Button', key: 'card-title-b' }))?.props.dimColor).toBe(false)
   await ui.unmount()
 })
 
@@ -3449,7 +3493,17 @@ test("a robot's card has the same buttons as a card in the single queue, shown o
   const column = JSON.stringify(await ui.find({ type: 'Box', key: 'agent-column-1' }))
   await ui.unmount()
 
-  expect(['"send-now-a"', '"card-text-a"', '"up-a"', '"down-a"', '"remove-a"'].every(key => column.includes(key))).toBe(true)
+  expect(['"send-now-a"', '"card-title-a"', '"up-a"', '"down-a"', '"remove-a"'].every(key => column.includes(key))).toBe(true)
+})
+
+// The person: robot, card and decision read as three levels, each indented under the one above.
+test("an open robot's cards are indented under the robot, and each card's decisions under the card", async ($, on) => {
+  groupedQueue(on)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const column = await ui.find({ type: 'Box', key: 'agent-column-1' })
+  await ui.unmount()
+
+  expect((column?.props.paddingLeft ?? 0) > 0).toBe(true)
 })
 
 test("an open robot's queue sits under its own line at the band's full width, pushing the robots below it down", async ($, on) => {
@@ -3473,7 +3527,7 @@ test("work a robot finishes stays in that robot's queue, dimmed", async ($, on) 
   seeded.stored.queue = { value: { chat: CHAT, is_on: true, prompts: (seeded.prompts.map(prompt => ({ ...prompt }))).map(answered) }, version: 2 }
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const card = await ui.find({ type: 'Button', key: 'card-text-a' })
+  const card = await ui.find({ type: 'Button', key: 'card-title-a' })
 
   expect(JSON.stringify(await ui.find({ type: 'Box', key: 'agent-column-1' }))).toContain('"card-row-a"')
   expect(card?.props.dimColor).toBe(true)
@@ -3936,29 +3990,35 @@ test("a closed robot shows how many of its items are done beside it, such as 1/2
   await ui.unmount()
 })
 
-/** A closed robot's line, Sparky holding two cards, with what the cdd server answers that the robot waits on the person
- * for, by its name as robots_asking spells it. */
-async function closedRobotLine($: TestEngine, on: TestOn, robotsAsking: Record<string, string>): Promise<string> {
+/** A closed robot's line while the cdd server lists waiting the decisions given, which robotsAsking may say otherwise:
+ * the line's words, the colour of its name, and the robot drawn for it. */
+async function closedRobotLine($: TestEngine, on: TestOn, waiting: { item: string; step: number; question: string; title: string; is_open: boolean }[], robotsAsking: Record<string, string> = {}) {
   const seeded = groupedQueue(on, [{ description: 'Write the story map', prompts: ['Write the scenarios', 'Run the unit tier'], name: 'Sparky' }])
   seeded.stored.expandedAgents = { value: [], version: 1 }
-  seeded.stored.queue = { value: { chat: CHAT, is_on: true, prompts: ([{ ...QUEUED[0], is_done: true, robot: 'Sparky' }, { ...QUEUED[1], robot: 'Sparky' }]).map(answered), robots_asking: robotsAsking }, version: 2 }
+  seeded.stored.queue = { value: { chat: CHAT, is_on: true, prompts: ([{ ...QUEUED[0], is_done: true, robot: 'Sparky' }, { ...QUEUED[1], robot: 'Sparky' }]).map(answered), waiting_decisions: waiting, robots_asking: robotsAsking }, version: 2 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const line = (await ui.find({ type: 'Box', key: 'agent-robot-1' }))?.text ?? ''
+  const name = await ui.find({ type: 'Text', text: 'Sparky' })
+  const robot = JSON.stringify(await ui.find({ type: 'Box', key: 'robot-box-1' }))
   await ui.unmount()
-  return line
+  return { line, nameColour: name?.props.color, robot }
 }
 
-test("a closed robot whose card waits on a question says 'decision required' in place of its count", async ($, on) => {
-  const line = await closedRobotLine($, on, { sparky: 'decision required' })
-  expect([line.includes('decision required'), line.includes('1/2')]).toEqual([true, false])
+// The person: a robot's line says nothing of what it waits on; its name and its robot turn yellow, the person's colour,
+// exactly while one of its cards has a decision listed at the top of the band, a question or a review summary alike.
+for (const [kind, question] of [['question', 'Look at the story map'], ['review summary', 'No problems found']]) {
+  test(`a closed robot whose card has a ${kind} waiting turns its name and its robot yellow, and its line says nothing more`, async ($, on) => {
+    const { line, nameColour, robot } = await closedRobotLine($, on, [{ item: 'b', step: 1, question, title: question, is_open: false }], { Sparky: kind === 'question' ? 'decision required' : 'please review' })
+    expect([line.includes('decision required') || line.includes('please review'), line.includes('1/2'), nameColour, robot.includes(LOOK.human)]).toEqual([false, true, LOOK.human, true])
+  })
+}
+
+test('a closed robot with no decision waiting stays out of the yellow, whatever else the server says it waits for', async ($, on) => {
+  const { nameColour, robot } = await closedRobotLine($, on, [], { Sparky: 'please review' })
+  expect([nameColour === LOOK.human, robot.includes(LOOK.human)]).toEqual([false, false])
 })
 
-test("a closed robot whose card waits only on a review summary's tick says 'please review' in place of its count", async ($, on) => {
-  const line = await closedRobotLine($, on, { Sparky: 'please review' })
-  expect([line.includes('please review'), line.includes('1/2')]).toEqual([true, false])
-})
-
-test("a press on a closed robot's 'decision required' opens its queue, as its count does", async ($, on) => {
+test("a press on a closed robot's count opens its queue while its card waits on the person", async ($, on) => {
   const seeded = groupedQueue(on, [{ description: 'Write the story map', prompts: ['Write the scenarios', 'Run the unit tier'], name: 'Sparky' }])
   seeded.stored.expandedAgents = { value: [], version: 1 }
   seeded.stored.queue = { value: { chat: CHAT, is_on: true, prompts: ([{ ...QUEUED[0], robot: 'Sparky' }, { ...QUEUED[1], robot: 'Sparky' }]).map(answered), robots_asking: { Sparky: 'decision required' } }, version: 2 }

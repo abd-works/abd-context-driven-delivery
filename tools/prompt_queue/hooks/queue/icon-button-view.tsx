@@ -149,9 +149,10 @@ const ROBOT_ANTENNAS = [
   '<path d="M8.5 1L7 3h2l-1.5 2" stroke="ORANGE"/>',
 ]
 
-/** The robot on top of a sub-agent's column: Claude orange, with its own shade, eyes and antenna for its place. */
-export function robotSvgOf(place: number): string {
-  const orange = ROBOT_ORANGES[place % ROBOT_ORANGES.length]!
+/** The robot on top of a sub-agent's column: Claude orange, with its own shade, eyes and antenna for its place; yellow,
+ * the person's colour, while it asks the person for a decision or a review. */
+export function robotSvgOf(place: number, isAsking = false): string {
+  const orange = isAsking ? LOOK.human : ROBOT_ORANGES[place % ROBOT_ORANGES.length]!
   const eyes = ROBOT_EYES[place % ROBOT_EYES.length]!
   const antenna = ROBOT_ANTENNAS[place % ROBOT_ANTENNAS.length]!.replaceAll('ORANGE', orange)
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" stroke-width="1.2" stroke-linecap="round">'
@@ -169,6 +170,8 @@ const STRATEGIC_PAINTS = [
   { body: '#F0883E', edge: '#C2410C', light: '#FED7AA' },
   { body: '#EA580C', edge: '#7C2D12', light: '#FB923C' },
 ]
+/** A strategic robot's colours while it asks the person for a decision or a review: yellow, the person's colour. */
+const ASKING_PAINT = { body: LOOK.human, edge: '#A16207', light: '#FDE68A' }
 /** The glow of a strategic robot's chest, one for each robot in turn: teal, sky, amber. */
 const STRATEGIC_GLOWS = ['#5DCAA5', '#7DD3FC', '#FDE68A']
 /** The dark of a strategic robot's visor and chest panel. */
@@ -218,8 +221,8 @@ export const STRATEGIC_LOOKS = STRATEGIC_HEADS.length * STRATEGIC_EYES.length
 /** The robot on top of a strategic robot's column: drawn in more detail than a tactical one, in a 32-unit box, with a
  * visor, ears or armour, and a chest panel or a glowing core; its head, eyes, antenna, chest and colours change with its
  * place, so each of the first twelve strategic robots looks different from the others. */
-export function strategicRobotSvgOf(place: number): string {
-  const paint = STRATEGIC_PAINTS[place % STRATEGIC_PAINTS.length]!
+export function strategicRobotSvgOf(place: number, isAsking = false): string {
+  const paint = isAsking ? ASKING_PAINT : STRATEGIC_PAINTS[place % STRATEGIC_PAINTS.length]!
   const glow = STRATEGIC_GLOWS[place % STRATEGIC_GLOWS.length]!
   const antenna = STRATEGIC_ANTENNAS[Math.floor(place / STRATEGIC_EYES.length) % STRATEGIC_ANTENNAS.length]!
   const parts = antenna + STRATEGIC_HEADS[place % STRATEGIC_HEADS.length]! + STRATEGIC_EYES[place % STRATEGIC_EYES.length]!
@@ -230,7 +233,7 @@ export function strategicRobotSvgOf(place: number): string {
 }
 
 /** The robot drawn for a robot of kind at its place: a strategic robot's own detailed set, else today's plain set,
- * which a tactical robot and one nobody gave a kind are drawn with. */
-export function robotOfKindSvgOf(kind: RobotKind, place: number): string {
-  return kind === 'strategic' ? strategicRobotSvgOf(place) : robotSvgOf(place)
+ * which a tactical robot and one nobody gave a kind are drawn with; yellow while it asks the person. */
+export function robotOfKindSvgOf(kind: RobotKind, place: number, isAsking = false): string {
+  return kind === 'strategic' ? strategicRobotSvgOf(place, isAsking) : robotSvgOf(place, isAsking)
 }

@@ -197,9 +197,6 @@ export type QueueState = {
   selected: string[]
   /** Every decision waiting on the person, as the cdd server answers them, which the band lists in one place. */
   waitingDecisions: WaitingDecision[]
-  /** What each robot waits on the person for, "decision required" or "please review", by its name as the queue spells
-   * it, as the cdd server decides it: a collapsed robot's line shows it in place of its count. */
-  robotsAsking: Record<string, string>
   /** Whether the Outstanding decisions section is open to each decision. */
   isDecisionsShown: boolean
   /** The tiers the full-run form has on, while it is open; null while it is closed. */
@@ -244,7 +241,6 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     notice: shownNotice,
     selected: selectedOn(prompts, chosen),
     waitingDecisions: withDecisionsOpened(notAnswered(held.waiting_decisions ?? [], answered), decisionsOpened),
-    robotsAsking: held.robots_asking ?? {},
     isDecisionsShown: decisionsShown,
     fullRunTiers: tiers,
     chatChoices: choices,
@@ -600,8 +596,8 @@ export async function editRobotName($: EngineInterface, robot: string): Promise<
 }
 
 /** The answer box under a waiting decision: an empty text box opens on a line of its own under its question. */
-export async function answerDecision($: EngineInterface, decision: WaitingDecision): Promise<void> {
-  await openEdit($, { target: 'answer', item: decision.item, step: decision.step, robot: '', text: '' })
+export async function answerDecision($: EngineInterface, decision: WaitingDecision, place: string): Promise<void> {
+  await openEdit($, { target: 'answer', item: decision.item, step: decision.step, robot: '', text: '', place })
 }
 
 /** Open the one text box in place, closing any other without saving it. The box is drawn autoFocus, so it holds the

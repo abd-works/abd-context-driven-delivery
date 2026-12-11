@@ -33,21 +33,46 @@ export function canvasStoryLink(canvas: string, path: string): string {
   return `${canvas.split('#')[0]}#story~${path.split('/').join('~')}`
 }
 
-/** question cut into its words and the addresses it names, in order; when it names a node by its path, each design
- * canvas link opens the canvas's story explorer at that node. */
-export function questionParts(question: string): QuestionPart[] {
+/** question cut into its words and the addresses it names, in order, leaving out its words before from, such as the
+ * title the band already shows above it, but never an address; when it names a node by its path, each design canvas
+ * link opens the canvas's story explorer at that node. */
+export function questionParts(question: string, from = 0): QuestionPart[] {
   const parts: QuestionPart[] = []
-  let from = 0
+  let at = 0
   for (const found of question.matchAll(WEB_ADDRESS)) {
     const href = found[0].replace(SENTENCE_MARKS, '')
-    const at = found.index ?? 0
-    if (at > from) parts.push({ words: question.slice(from, at) })
+    const start = found.index ?? 0
+    pushWords(parts, question, Math.max(at, from), start)
     parts.push({ href })
-    from = at + href.length
+    at = start + href.length
   }
-  if (from < question.length) parts.push({ words: question.slice(from) })
+  pushWords(parts, question, Math.max(at, from), question.length)
   const story = NODE_PATH.exec(question)?.[1]
   return story ? parts.map(part => (isDesignCanvasLink(part) && 'href' in part ? { href: canvasStoryLink(part.href, story), story } : part)) : parts
+}
+
+/** The question's words from start to end as a run of parts, when there are any; the first run loses its leading spaces. */
+function pushWords(parts: QuestionPart[], question: string, start: number, end: number): void {
+  const words = parts.length === 0 ? question.slice(start, end).trimStart() : question.slice(start, end)
+  if (end > start && words !== '') parts.push({ words })
+}
+
+/** Where a question's words go on past its title, when the question starts with it, spaces aside, so an opened decision
+ * shows the title once; 0 when it does not start with its title. */
+export function titleEndIn(question: string, title: string): number {
+  const wanted = title.replace(/\s+/g, '')
+  let at = 0
+  let matched = 0
+  while (at < question.length && matched < wanted.length) {
+    if (/\s/.test(question[at]!)) {
+      at++
+      continue
+    }
+    if (question[at] !== wanted[matched]) return 0
+    at++
+    matched++
+  }
+  return wanted !== '' && matched === wanted.length ? at : 0
 }
 
 /** Whether part is a link to a Claude Design canvas. */
