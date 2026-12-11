@@ -600,7 +600,10 @@ async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> 
   if (answer === '' || !decision) return
   await hideDecision($, decision.item, decision.step)
   const handled = await changeQueue($, () => itemAnswer($, decision.item, decision.step, answer))
-  if (!handled) return
+  if (!handled) {
+    await update($, answeredDecisions, hidden => hidden.filter(key => key !== decisionKey(decision.item, decision.step)))
+    return
+  }
   const words = await queueInstructions($)
   const step = decision.step > 0 ? ` step ${decision.step}` : ''
   const filled = { card: decision.item, step, question: decision.question, answer, outcome: words.of(ANSWER_OUTCOME_SECTIONS[handled.outcome]) }
