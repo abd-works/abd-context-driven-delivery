@@ -619,15 +619,22 @@ const unindented = (line) => line.replace(/^\s+/, '');
 // row of a group picks that group, the When→Then pair whose state the screen keeps while it runs.
 const stepRows = (sc, g, ci, level) => {
 const box = g === st.g && ci === st.c;
-const last = sc.t.reduce((count, tp) => count + tp.a.length, 0);
+const values = box ? valuesOf(g, ci) : null;
+// A line the outline row on show leaves empty, such as an And whose only placeholder the row gives no value, is left
+// out, so no blank line stands in the scenario; its place still counts, so each Then a test ran stays under its step.
+const empty = (line) => Boolean(values) && filled(line, values).trim().replace(/^(Given|When|Then|And|But)\b/, '').trim() === '';
+let last = 0;
+let counted = 0;
+sc.t.forEach((tp) => tp.x.split('\n').forEach((line) => { counted += 1; if (sc.b || !empty(line)) last = counted; }));
 let place = 0;
 sc.t.forEach((tp, ti) => tp.x.split('\n').forEach((line, k) => {
 place += 1;
+if (!sc.b && empty(line)) return;
 const path = tp.a[k];
 const and = continues(path);
 const shape = 'sm-row sm-k4' + (and ? ' sm-and' : '') + (k === 0 && ti > 0 ? ' sm-pair' : '');
 const row = sc.b ? { label: unindented(line), cls: shape + ' sm-given', pick: () => {} }
-: { label: unindented(box ? filled(line, valuesOf(g, ci)) : line), cls: shape + (box ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (place === last ? ' sm-box-bottom' : '') : ''), checks: this.checksOf(sc, place), pick: () => go(g, ci, ti, box ? st.x : null) };
+: { label: unindented(box ? filled(line, values) : line), cls: shape + (box ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (place === last ? ' sm-box-bottom' : '') : ''), checks: this.checksOf(sc, place), pick: () => go(g, ci, ti, box ? st.x : null) };
 rows.push(stepRow(Object.assign(row, { anchor: ids(path), level: level + (and ? 1 : 0), indent: indent(level - 1), mark: '', markCls: 'sm-nomark' }), (tp.l || [])[k], (tp.z || [])[k], 'r' + g + '-' + ci + '-' + ti + '-' + k, { kind: 'step', g: g, c: ci, t: ti }));
 }));
 };

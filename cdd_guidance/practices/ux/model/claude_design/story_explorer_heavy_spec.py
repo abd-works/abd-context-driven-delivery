@@ -197,9 +197,12 @@ def _outline_map() -> StoryMap:
     outline = Scenario("Enter Invalid credentials", 1)
     outline.steps.append(Step("the Customer has entered {example}", StepType.GIVEN, 1))
     outline.steps.append(Step("the Customer registers the credentials", StepType.WHEN, 2))
-    outline.steps.append(Step("the {message} message is shown", StepType.THEN, 3))
-    outline.examples["missing email"] = {"message": "++email required++"}
-    outline.examples["password missing letters"] = {"message": "password rule"}
+    then = Step("the {message} message is shown", StepType.THEN, 3)
+    then.keyword = "Then"
+    then.continue_with("And", "{hint}")
+    outline.steps.append(then)
+    outline.examples["missing email"] = {"message": "++email required++", "hint": ""}
+    outline.examples["password missing letters"] = {"message": "password rule", "hint": "the password rule is shown under the field"}
     story.scenarios.append(outline)
     epic.stories.append(story)
     story_map.epics.append(epic)
@@ -212,7 +215,7 @@ def _outline_steps(*calls: list, rows: bool = True) -> dict:
     listed = _rows_of(_INVALID, "Enter Invalid credentials: missing email", "Enter Invalid credentials: password missing letters") if rows else "[]"
     run = _RUN.replace("const explorer = new Component();", f"globalThis.CanvasFixtures = {{ scenarios: () => {listed} }};\nconst explorer = new Component();").replace(
         "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
-        "console.log(JSON.stringify({ steps: shown.rows.filter((row) => /^(Given|Then)/.test(row.label || '')).map((row) => row.label), step: shown.stepText, example: shown.example }));")
+        "console.log(JSON.stringify({ steps: shown.rows.filter((row) => /^(Given|Then)/.test(row.label || '')).map((row) => row.label), every: shown.rows.filter((row) => / sm-k4/.test(row.cls)).map((row) => [row.label, / sm-box-bottom/.test(row.cls)]), step: shown.stepText, example: shown.example }));")
     files = GraphCanvas.of(_outline_map(), UxMap.create()).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
     answer = subprocess.run(["node", "-e", run, json.dumps(list(calls))], input=code, capture_output=True, text=True, check=True)
@@ -439,7 +442,15 @@ with description("a story explorer that a screen moves") as self:
             expect({"steps": shown["steps"], "step": shown["step"]}).to(equal({"steps": ["Given the Customer has entered password missing letters", "Then the password rule message is shown"], "step": "Given the Customer has entered password missing letters"}))
 
         with it("should hand the screen the picked row's values, as its Examples table gives them, so the screen starts from them"):
-            expect(_outline_steps([_CREDENTIALS, _INVALID, 1])["example"]).to(equal({"example": "password missing letters", "message": "password rule"}))
+            expect(_outline_steps([_CREDENTIALS, _INVALID, 1])["example"]).to(equal({"example": "password missing letters", "message": "password rule", "hint": "the password rule is shown under the field"}))
+
+        with it("should show a step line the picked row fills"):
+            expect(_outline_steps([_CREDENTIALS, _INVALID, 1])["every"][-1]).to(equal(["And the password rule is shown under the field", True]))
+
+        # Canvas comments 80ab5649 and 81f34b1d (version 7): an And whose placeholder the row leaves empty read as a
+        # blank line under the Then.
+        with it("should leave out a step line the picked row leaves empty, closing the scenario's box on the line before it"):
+            expect(_outline_steps([_CREDENTIALS, _INVALID, 0])["every"][-1]).to(equal(["Then the email required message is shown", True]))
 
     with context("whose outline has no row to pick"):
         with it("should hand the screen no values"):
@@ -482,7 +493,7 @@ with description("a story explorer whose steps link domain terms to their classe
             expect(self.shown["style"]).to(equal("height: 240px"))
 
         with it("should show the class's language and its model in the box apart"):
-            box = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.language.map((part) => part.text).join(''), box.sections[0].members[0].parts.map((part) => part.text).join('')];")
+            box = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.language.map((line) => line.parts.map((part) => part.text).join('')).join(''), box.sections[0].members[0].parts.map((part) => part.text).join('')];")
             expect(box).to(equal(["A cart holds the lines a Customer picks.", "+ add(line)"]))
 
         with it("should draw the class a member's own type edge names as a term naming that class's box"):
