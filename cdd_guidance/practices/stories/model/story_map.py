@@ -95,6 +95,8 @@ def _as_own_class(part: "StoryNode", part_class: type) -> "StoryNode":
 
 # The row placeholder an outline's name may end with, in markdown or in code: ``: ${example}``, ``: ${row.example}``.
 _ROW_PLACEHOLDER = re.compile(r":?\s*\$\{[^}]*\}\s*$")
+# A row placeholder anywhere in an outline's name: ``{column}`` and ``<column>`` in markdown, ``${row.column}`` in code.
+_PLACEHOLDER_WITHIN = re.compile(r"\$?\{[^}]*\}|<[^>]*>")
 
 
 @dataclass(frozen=True)
@@ -2739,8 +2741,15 @@ def same_story(own: "Story", written_again: "Story", file: str) -> bool:
 def _same_scenario(own: "Scenario", written_again: "Scenario") -> bool:
     """Whether written_again, a story test's scenario, writes own again: it has own's name under the same story, its
     local name in the story's path (``Node.local_name``), however either writes its words' case, and an outline's
-    name without the row placeholder either writes after it (``: ${example}``)."""
-    return scenario_local_name(own.name) == scenario_local_name(written_again.name)
+    name without the row placeholder either writes after it (``: ${example}``) or within it, where markdown names the
+    column (``Leave {selection} unchanged``) and code the row (``Leave ${row.example} unchanged``)."""
+    return _without_placeholders(own.name) == _without_placeholders(written_again.name)
+
+
+def _without_placeholders(written: str) -> str:
+    """The local name of a scenario written as written (*scenario_local_name*), with every placeholder of a row within
+    it left out too, ``{column}``, ``${row.column}`` or ``<column>``, as markdown and code each name the row their way."""
+    return scenario_local_name(_PLACEHOLDER_WITHIN.sub(" ", written))
 
 
 def scenario_local_name(written: str) -> str:
