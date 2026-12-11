@@ -273,3 +273,7 @@ Decisions the lead and the robots made while the person slept, each to be checke
 90. **Review of c2c04bc8625d: 5 problems.** The JSON reading works and the rule is honest. Format trips and copies drop the old field, the drawio and whiteboard readers still refuse a lone step, and specs and docs lag.
     - Fix card queued for Analyst after eaf2eba72906.
     - Analyst's two heavy specs pass: templates_and_rules 25, format_trip 9.
+91. **Reading 9a4a99728aad done** (1d0234e0f, 6a9f11df7, 799698a11, eed782022). Checking one file now takes 27.2 s with Reading's commits alone (from 28.7 s).
+    - What remains in harness/graph is Graph's 6f44516a7acf.
+    - Reading left out seven practice items, each 0.5 to 1 s and each a redesign rather than a cache. They are listed in Reading's report. I queued no cards for them: whether to pursue them is your call once 6f44516a7acf lands and the new time is known.
+    - KeptDocumentation still compares sibling texts on purpose; kept as designed.
