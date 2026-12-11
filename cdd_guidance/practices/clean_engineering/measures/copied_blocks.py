@@ -90,9 +90,35 @@ class CopiedBlocks:
         return tuple(line.text for line in lines[start : start + FEWEST_LINES])
 
     def _code_lines(self, path: Path) -> list[CodeLine]:
+        return KEPT_LINES.of(path)
+
+
+class KeptLines:
+    """Each code file's lines of code, kept by the file's path with its modification time and size, so a measure after
+    one file changed reads and splits that file alone: every refresh read each production file of this repository again
+    to compare them (card 2f5349326f11)."""
+
+    def __init__(self) -> None:
+        self._kept: dict[Path, tuple[tuple[int, int], list[CodeLine]]] = {}
+
+    def of(self, path: Path) -> list[CodeLine]:
         """The file's lines of code: not blank, and not only a comment. A character that is not UTF-8 is read as a
         replacement, since a block is compared as text and the file's own reader reports a file it cannot read."""
+        status = path.stat()
+        stamp = (status.st_mtime_ns, status.st_size)
+        kept = self._kept.get(path)
+        if kept is not None and kept[0] == stamp:
+            return kept[1]
         text = path.read_text(encoding="utf-8", errors="replace")
         openers = _COMMENT_OPENERS.get(path.suffix, _BRACE_COMMENT_OPENERS)
         stripped = ((number, line.strip()) for number, line in enumerate(text.splitlines(), start=1))
-        return [CodeLine(number, line, len(_TOKEN.findall(line))) for number, line in stripped if line and not line.startswith(openers)]
+        lines = [CodeLine(number, line, len(_TOKEN.findall(line))) for number, line in stripped if line and not line.startswith(openers)]
+        self._kept[path] = (stamp, lines)
+        return lines
+
+    def forget(self) -> None:
+        """Forget every file's lines, so each is read again when next measured."""
+        self._kept.clear()
+
+
+KEPT_LINES = KeptLines()
