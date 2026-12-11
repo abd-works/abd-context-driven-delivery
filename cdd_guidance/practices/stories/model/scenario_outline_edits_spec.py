@@ -69,20 +69,50 @@ NAMED_OUTLINE = (
     "| --- | --- | --- | --- |\n"
     "| the checkout | checkout-flow | .context/story-map.whiteboard | the story map's board |\n"
 )
+# The Examples tables a sub-epic keeps for every story under it, each under a heading of its group.
+SUB_EPIC_EXAMPLES = (
+    "## Examples\n"
+    "\n"
+    "### checkout-flow boards\n"
+    "\n"
+    "| board | file |\n"
+    "| --- | --- |\n"
+    "| ++story map board++ | .context/story-map.whiteboard |\n"
+    "\n"
+)
+# A shared story test of Open Any Board, whose scenario's step takes a value its examples module builds, as Render Practice
+# Graph In Practice Explorer's takes LISTED.
+EXAMPLES_MODULE = "boards/boards_examples.py"
+EXAMPLES_MODULE_TEXT = 'CHECKOUT_WHITEBOARD = ".context/story-map.whiteboard"\n'
+SHARED_STORY_TEST = "story_tests/show-boards/open-boards/open-any-board.story.shared.py"
+SHARED_STORY_TEST_TEXT = (
+    "from boards.boards_examples import CHECKOUT_WHITEBOARD\n"
+    "\n"
+    "shared_stories = SharedStories(\"Open Boards\")\n"
+    "\n"
+    "\n"
+    "@shared_stories.scenario(\"Open Any Board\", \"Open a whiteboard's board\")\n"
+    "def _(s):\n"
+    "    @s.given(\"the session checkout-flow holds `.context/story-map.whiteboard`\")\n"
+    "    def _(world):\n"
+    "        world.seed(CHECKOUT_WHITEBOARD)\n"
+)
 FIRST_ROW = {"project": "the CDD checkout", "session": "checkout-flow", "whiteboard": ".context/story-map.whiteboard", "board": "the story map's board"}
 SECOND_ROW = {"project": "++another project++", "session": "design-review", "whiteboard": "design/.context/story-map.whiteboard", "board": "design-review's board"}
 
 
 class BoardsProject:
-    """A throwaway project holding the board map and Open Any Board's scenarios, whose story map tools run on a
-    ProjectToolsets, as the Story UI's server reaches them."""
+    """A throwaway project holding the board map and Open Any Board's scenarios, and any other files given, whose story
+    map tools run on a ProjectToolsets, as the Story UI's server reaches them."""
 
-    def __init__(self, scenarios: str = SCENARIOS) -> None:
+    def __init__(self, scenarios: str = SCENARIOS, files: dict | None = None) -> None:
         self.root = ThrowawayProject().root
         (self.root / ".git").mkdir()
         self.write(".sessions/boards/session.json", json.dumps({"name": "boards"}))
         self.write(MAP_FILE, BOARD_MAP)
         self.write(SCENARIOS_FILE, scenarios)
+        for file, text in (files or {}).items():
+            self.write(file, text)
         self.server = ProjectToolsets(project=self.root)
         self.server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
         self.call("sessions.switch", name="boards", create=True)
@@ -227,3 +257,28 @@ with description("A scenario folded into a Scenario Outline through its node too
 
         with it("should leave the file as it was"):
             expect(self.project.text()).to(equal(SCENARIOS))
+
+    # Card 03e19af94b06, outline tools case C: the scenario's story test takes a value its examples module builds, an
+    # example the scenario holds that is no row of an outline's own table, and its sub-epic keeps Examples tables.
+    with context("whose story test takes a value its examples module builds, made an outline in a file whose sub-epic keeps Examples tables, then given its first row with a name"):
+        with before.all:
+            self.project = BoardsProject(SCENARIOS.replace("## Story: Open Any Board\n", SUB_EPIC_EXAMPLES + "## Story: Open Any Board\n"), {EXAMPLES_MODULE: EXAMPLES_MODULE_TEXT, SHARED_STORY_TEST: SHARED_STORY_TEST_TEXT})
+            self.project.call("scenario.make_outline", file=SCENARIOS_FILE, read_path=SCENARIO)
+            self.adding = _failure(lambda: self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, name="this checkout", cells={"project": "the CDD checkout", "graph": "the CDD checkout's graph"}))
+
+        with it("should take the row, refusing nothing"):
+            expect(self.adding).to(equal(None))
+
+        with it("should write the outline's own Examples table with the row's columns, its name in the example column"):
+            expect(self.project.text()).to(contain(
+                "*Then* the story map's board opens\n"
+                "\n"
+                "##### Examples\n"
+                "\n"
+                "| example | project | graph |\n"
+                "| --- | --- | --- |\n"
+                "| this checkout | the CDD checkout | the CDD checkout's graph |\n"
+            ))
+
+        with it("should leave the sub-epic's Examples table as it was"):
+            expect(self.project.text()).to(contain(SUB_EPIC_EXAMPLES))

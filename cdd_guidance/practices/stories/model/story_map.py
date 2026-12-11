@@ -618,6 +618,10 @@ class CodeHeld(StoryNode, CodeReadWith):
             self.body = getattr(source, "body", CodeBody())
 
 
+# The fact an example a code story test takes from its examples module records with (``Example.is_fixture``).
+FIXTURE_FACT = "fixture"
+
+
 @language_adapter(language="typescript")
 @agent_toolset
 class Example(StoryNode):
@@ -634,6 +638,9 @@ class Example(StoryNode):
     graph_facts = (*StoryNode.graph_facts, "row", "outline_row", "named_by_its_place")
     # The columns an example's row may name it by, in the order a table is read for its name.
     naming_columns = ("example", "name", "scenario")
+    # Whether it is a fixture a code story test takes from its examples module, which every scenario naming it shares:
+    # never a row of an outline's own Examples table, which a new row's columns are taken from (card 03e19af94b06).
+    is_fixture = False
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:
@@ -1454,7 +1461,7 @@ class Scenario(CodeHeld):
         under the table's columns once it has rows, its name in the column that names each row, else by its place."""
         columns = self._example_columns()
         if not columns:
-            return ({"example": name, **cells} if name else cells), name or "example-1"
+            return ({"example": name, **cells} if name else cells), name or f"example-{len(self._own_rows()) + 1}"
         unknown = [column for column in cells if column not in columns]
         if unknown:
             raise StoryMapEditRefused(self, "new_example", f"the Examples table of {self.name} has no column {', '.join(unknown)}; its columns are {', '.join(columns)}")
@@ -1463,16 +1470,21 @@ class Scenario(CodeHeld):
         if naming is None:
             if name:
                 raise StoryMapEditRefused(self, "new_example", f"the Examples table of {self.name} names its rows by their place, so a row takes no name")
-            return row, f"example-{len(self.examples) + 1}"
+            return row, f"example-{len(self._own_rows()) + 1}"
         row[naming] = name or row[naming]
         if not row[naming]:
             raise StoryMapEditRefused(self, "new_example", f"the Examples table of {self.name} names each row in its {naming} column: give the row a name")
         return row, row[naming]
 
+    def _own_rows(self) -> List["Example"]:
+        """The rows of its own Examples table: every example it holds but a fixture a code story test takes from its
+        examples module (``Example.is_fixture``), whose fields are no columns of the table."""
+        return [example for example in self.examples.values() if not example.is_fixture]
+
     def _example_columns(self) -> List[str]:
-        """The columns of its Examples table, as its first row writes them, the heading of a group left out; none when it
-        has no row."""
-        first = next(iter(self.examples.values()), None)
+        """The columns of its own Examples table, as its first row writes them, the heading of a group left out; none
+        when it has no row of its own."""
+        first = next(iter(self._own_rows()), None)
         if first is None:
             return []
         if isinstance(first.value, str):

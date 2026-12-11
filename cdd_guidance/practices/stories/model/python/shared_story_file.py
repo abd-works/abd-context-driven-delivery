@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.source_code import PYTHON, CodeBody
 from cdd_guidance.practices.stories.model.story_file import StoryFile
-from cdd_guidance.practices.stories.model.story_map import Example, ExampleValue, Scenario, StepType, Story
+from cdd_guidance.practices.stories.model.story_map import FIXTURE_FACT, Example, ExampleValue, Scenario, StepType, Story
 from cdd_guidance.practices.stories.model.story_map_files import source_at
 
 if TYPE_CHECKING:
@@ -41,13 +41,15 @@ class FixtureExample(Example):
     """An example a shared story file takes from its examples module: its fixture's fields as its value, and the facts
     the statements that use it give, which it records with in place of the facts a story file's own example reads."""
 
+    is_fixture = True
+
     def __init__(self, name: str, fixture: Fixture, facts: dict | None = None) -> None:
         super().__init__(name, fixture.cells)
         self.fixture_facts = dict(facts or {})
         self._fixture = fixture
 
     def recorded_facts(self, recording: "StoryRecording", file: str) -> dict:
-        return dict(self.fixture_facts)
+        return {**self.fixture_facts, FIXTURE_FACT: True}
 
     @property
     def declaration(self) -> tuple | None:

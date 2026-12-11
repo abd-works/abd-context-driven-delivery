@@ -123,6 +123,11 @@ with description("a Python shared story file"):
         with it("should give an example the members read off it"):
             expect(self.scenario.examples["CHECKOUT_FLOW"].fixture_facts["source_reads"]).to(equal(["name"]))
 
+        # Card 03e19af94b06: a fixture is shared from the examples module, so a scenario made an outline later gets a
+        # table of its own rather than a fixture's fields for its columns.
+        with it("should mark each fixture the scenario takes as a fixture, no row of the scenario's own Examples table"):
+            expect([name for name, example in self.scenario.examples.items() if example.is_fixture]).to(equal(["CHECKOUT_FLOW", "CHECKOUT_FLOW_TEXT"]))
+
     with description("rendered to markdown"):
         # Rendered once; the examples only read the markdown.
         with before.all:

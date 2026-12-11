@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, TypeVar
 
 from cdd_guidance.practices.source_code.call_graph import CallGraph
 from cdd_guidance.practices.stories.model.example_links import written_by
-from cdd_guidance.practices.stories.model.story_map import Background, Example, Scenario, Step, StepType, Story, StoryNode
+from cdd_guidance.practices.stories.model.story_map import FIXTURE_FACT, Background, Example, Scenario, Step, StepType, Story, StoryNode
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -94,7 +94,9 @@ class GraphStoryParts:
         row = dict(node.facts.get("row") or {})
         if node.facts.get("named_by_its_place"):
             row.pop("example", None)
-        return self.made(Example(node.name, row), node)
+        example = self.made(Example(node.name, row), node)
+        example.is_fixture = bool(node.facts.get(FIXTURE_FACT))
+        return example
 
 
 def _text_as_written(step: "Node", words: str) -> str:
