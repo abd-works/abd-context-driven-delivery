@@ -32,6 +32,12 @@ with description("a screen checked against the screen-story-budget rule"):
         with it("should be within the budget"):
             expect(ScreenExample("Catalog", 4).violations(ScreenStoryBudget())).to(equal([]))
 
+    # Card e2fc71b7fec8: a screen is one combination of views, which every story using those views shows, so how many
+    # stories it shows no longer says it was not broken down.
+    with context("that shows five stories through a region that links its view"):
+        with it("should be within the budget"):
+            expect(ScreenExample("Catalog", 5, view="views/CatalogView.dc.html").violations(ScreenStoryBudget())).to(equal([]))
+
 
 with description("a screen checked against the screen-names-use-domain-terms rule"):
     with context("that is named with a generic label"):

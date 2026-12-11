@@ -15,13 +15,17 @@ if TYPE_CHECKING:
 
 class ScreenStoryBudget(PracticeGraphRule):
     """A screen shows about four stories. It counts its ``shows`` edges: the stories on the graph the screen shows,
-    each recorded with the story's ``shownOn`` edge to the screen. Scenarios and steps it shows are not counted."""
+    each recorded with the story's ``shownOn`` edge to the screen. Scenarios and steps it shows are not counted. A
+    screen whose regions link the views they draw is one combination of views, which every story using those views
+    shows however many there are, so it is not counted (``screen-is-a-combination-of-views``)."""
 
     slug = "screen-story-budget"
     node_types = ("Screen",)
     soft_max = 4
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        if any(region.get_fact("view") for region in context.targets(node, "regions")):
+            return []
         count = len(context.targets(node, "shows"))
         if count <= self.soft_max:
             return []

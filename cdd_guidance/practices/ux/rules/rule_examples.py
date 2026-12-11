@@ -8,7 +8,7 @@ from harness.graph.rule_context import RuleCheckContext
 from harness.graph.rule_fixture import SchemaRuleRun
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap
-from cdd_guidance.practices.ux.model.nodes import Screen
+from cdd_guidance.practices.ux.model.nodes import Region, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.rules import BY_SLUG
 from cdd_guidance.practices.ux.rules import canvas_rule_examples as canvas
@@ -17,9 +17,10 @@ _STORIES = ("Browse Catalog", "Search Catalog", "Filter Catalog", "Compare Produ
 
 
 class ScreenExample:
-    """A story map and a UX map on one graph; the screen lists the first ``shown`` stories."""
+    """A story map and a UX map on one graph; the screen lists the first ``shown`` stories, and draws them in one region
+    linking view, by its path from the map's folder, when one is given."""
 
-    def __init__(self, screen_name: str, shown: int) -> None:
+    def __init__(self, screen_name: str, shown: int, view: str = "") -> None:
         self.graph = Graph()
         story_map = StoryMap(self.graph)
         epic = Epic("Shop Online", 1)
@@ -28,6 +29,10 @@ class ScreenExample:
         story_map.epics.append(epic)
         ux_map = UxMap.create(self.graph)
         self.screen = Screen(screen_name, 0)
+        if view:
+            region = Region("content", 1)
+            region.view = view
+            self.screen.append_region(region)
         ux_map.append_screen(self.screen)
         for story in epic.stories[:shown]:
             self.screen.show_story(story)
