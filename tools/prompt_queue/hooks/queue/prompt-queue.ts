@@ -103,18 +103,16 @@ function decisionKey(item: string, step: number): string {
 /** Take a decision off the band at once, before any call to the cdd server. */
 async function hideDecision($: EngineInterface, item: string, step: number): Promise<void> {
   const key = decisionKey(item, step)
-  await update($, answeredDecisions, hidden => (hidden.includes(key) ? hidden : [...hidden, key]))
+  const listed = new Set(((await heldQueue($)).waiting_decisions ?? []).map(decision => decisionKey(decision.item, decision.step)))
+  await update($, answeredDecisions, hidden => [...hidden.filter(other => other !== key && listed.has(other)), key])
 }
 
-/** The server's waiting decisions without those the person already answered; a hidden one the server no longer lists
- * is forgotten, so a later decision on the same step shows again. */
+/** The server's waiting decisions without those the person already answered. Drawing only reads: the keys the server
+ * no longer lists are dropped the next time a decision is hidden, since state written while the band draws is refused. */
 async function decisionsNotAnswered($: EngineInterface, waiting: WaitingDecision[]): Promise<WaitingDecision[]> {
   const hidden = await read($, answeredDecisions)
   if (hidden.length === 0) return waiting
-  const listed = new Set(waiting.map(decision => decisionKey(decision.item, decision.step)))
-  const still = hidden.filter(key => listed.has(key))
-  if (still.length !== hidden.length) await update($, answeredDecisions, () => still)
-  return waiting.filter(decision => !still.includes(decisionKey(decision.item, decision.step)))
+  return waiting.filter(decision => !hidden.includes(decisionKey(decision.item, decision.step)))
 }
 /** The cards the person selected to send to another chat, done or not. */
 const selected = atom({ plugin: 'prompt-queue', key: 'selected' } as const, [] as string[])
