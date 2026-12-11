@@ -1331,6 +1331,16 @@ test('a card shows only its title until the person presses it open, and stays op
   expect([isTextShownClosed, isTextShownOpen, seeded.prompts[0]!.is_open]).toEqual([false, true, true])
 })
 
+// The person: an opened card's text wrapped in a narrow column far to the right, with an ellipsis floating beside it.
+test("an opened card's text starts at its steps' left edge, as wide as the band, its press cut off at its edge", async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'a', text: 'Run the heavy tier. Then fix what fails.', title: 'Run the heavy tier', is_open: true }])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const text = await ui.find({ type: 'Box', key: 'card-whole-text-a' })
+  await ui.unmount()
+
+  expect([text?.props.paddingLeft ?? 0, text?.props.width, text?.props.overflow]).toEqual([0, '100%', 'hidden'])
+})
+
 test("a card's decision shows as its one-line title right under the card, its answer box only once opened", async ($, on) => {
   const seeded = seedQueue(on, true, '', [{ id: 'b', text: 'Write the scenarios', steps: [{ text: '[human review] Look at the story map', state: 'pending' }] }])
   seeded.stored.openSteps = { value: [], version: 1 }
@@ -1360,17 +1370,29 @@ test('every decision sits in the Outstanding decisions section, closed to one li
   expect([shut.includes('Outstanding decisions (2)'), shut.includes('Look at the story map'), shown.includes('2. Look at the story map')]).toEqual([true, false, true])
 })
 
-// The person: the section's heading and the decisions under it looked the same, ▾ ◆ and one indent for both.
-test("the Outstanding decisions heading is a bar of its own with no ◆, its decisions indented under it, each marked ◆", async ($, on) => {
+// The person: the section's heading and the decisions under it looked the same, ▾ ◆ and one indent for both, and the
+// heading's box left its decisions outside it.
+test("Outstanding decisions is one box, its heading with no ◆ at the top and its decisions indented under it, each marked ◆", async ($, on) => {
   const seeded = seedQueue(on, true, '', DECIDING)
   seeded.stored.isDecisionsShown = { value: true, version: 1 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const section = await ui.find({ type: 'Box', key: 'outstanding-decisions' })
   const heading = await ui.find({ type: 'Box', key: 'outstanding-decisions-heading' })
   const list = await ui.find({ type: 'Box', key: 'outstanding-decisions-list' })
-  const marks = (await ui.findAll({ type: 'Text', text: '◆' })).length
   await ui.unmount()
 
-  expect([heading?.text.includes('◆'), heading?.props.borderStyle, (list?.props.paddingLeft ?? 0) > 0, JSON.stringify(list).includes('◆'), marks >= 2]).toEqual([false, 'round', true, true, true])
+  const inside = JSON.stringify(section)
+  expect([section?.props.borderStyle, heading?.text, inside.includes('"outstanding-decisions-list"'), (list?.props.paddingLeft ?? 0) > 0, JSON.stringify(list).includes('◆')])
+    .toEqual(['round', '▾ Outstanding decisions (2)', true, true, true])
+})
+
+test("folded, the Outstanding decisions box holds its heading alone", async ($, on) => {
+  seedQueue(on, true, '', DECIDING)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const section = await ui.find({ type: 'Box', key: 'outstanding-decisions' })
+  await ui.unmount()
+
+  expect(section?.text).toEqual('▸ Outstanding decisions (2)')
 })
 
 // The person: an opened decision repeated its title as the first sentence of its text.

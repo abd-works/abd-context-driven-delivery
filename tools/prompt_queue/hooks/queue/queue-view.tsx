@@ -365,12 +365,14 @@ export function titleOf(prompt: QueuedPrompt): string {
 /** The most columns a title takes, as the cdd server cuts them (TITLE_COLUMNS in prompt_queue.py). */
 const TITLE_COLUMNS = 80
 
-/** An open card's whole text under its title, indented to the title's text; a press on it edits the card. */
+/** An open card's whole text under its title, from the same left edge as its steps and as wide as the band, its press
+ * cut off at the text's own edge; a press on it edits the card. Indented to the title's text, it wrapped in a narrow
+ * column, and the press's blank label showed an ellipsis beside it. */
 function CardTextView($: EngineInterface, e: AbovePromptEvent, state: QueueState, prompt: QueuedPrompt) {
   const { Box, Text } = $.ui.resolve(e)
   if (state.editing?.target === 'card' && state.editing.item === prompt.id) return null
   return (
-    <Box key={`card-whole-text-${prompt.id}`} position="relative" flexDirection="row" width="100%" paddingLeft={TASK_BUTTON_COLUMNS + 2}>
+    <Box key={`card-whole-text-${prompt.id}`} position="relative" overflow="hidden" flexDirection="row" width="100%">
       <Box flexGrow={1} flexShrink={1} minWidth={0}>
         <Text wrap="wrap" dimColor={Boolean(prompt.is_done)}>{prompt.text}</Text>
       </Box>
@@ -591,22 +593,25 @@ const NOT_STARTED = 'not started'
 /** About two lines tall, in the desktop's pixels: a robot stands out over its column. */
 const ROBOT_PIXELS = 28
 
-/** Every decision waiting on the person, in one section at the top of the band, its heading a bar of its own, ▸
- * Outstanding decisions (3), with no ◆, that opens to each decision as a robot's section opens to its cards; each
- * decision there is indented under the heading, marked ◆ as under its card, with its card's number before its title. */
+/** Every decision waiting on the person, in one section at the top of the band: one box holding its heading, ▸
+ * Outstanding decisions (3), with no ◆, and, once opened as a robot's section opens to its cards, each decision indented
+ * under the heading inside the same box, marked ◆ as under its card, with its card's number before its title. Folded,
+ * the box holds the heading alone. */
 function OutstandingDecisionsView($: EngineInterface, e: AbovePromptEvent, state: QueueState) {
-  const { Box, Text } = $.ui.resolve(e)
+  const { Box, Button, Text } = $.ui.resolve(e)
   const prompts = state.queue.prompts
   const label = `${state.isDecisionsShown ? '▾' : '▸'} Outstanding decisions (${state.waitingDecisions.length})`
 
   return (
-    <Box key="outstanding-decisions" flexDirection="column" width="100%" rowGap="sm">
-      <Box key="outstanding-decisions-heading" flexDirection="row" width="100%" paddingX={1} backgroundColor={LOOK.raised} borderStyle="round" borderColor={LOOK.human}>
-        {ClippedPressView($, e, 'outstanding-decisions-line', 'outstanding-decisions-fold',
-          <Text bold color={LOOK.human}>{label}</Text>, () => toggleOutstandingDecisions($))}
+    <Box key="outstanding-decisions" flexDirection="column" width="100%" rowGap="sm" paddingX={1}
+      backgroundColor={LOOK.raised} borderStyle="round" borderColor={LOOK.human}>
+      <Box key="outstanding-decisions-heading" flexDirection="row" width="100%">
+        <Button key="outstanding-decisions-fold" plain label={label} onPress={() => toggleOutstandingDecisions($)}>
+          <Text bold color={LOOK.human}>{label}</Text>
+        </Button>
       </Box>
       {state.isDecisionsShown && (
-        <Box key="outstanding-decisions-list" flexDirection="column" width="100%" paddingLeft={NESTED_INDENT}>
+        <Box key="outstanding-decisions-list" flexDirection="column" width="100%" rowGap="sm" paddingLeft={NESTED_INDENT}>
           {state.waitingDecisions.map(decision => {
             const place = prompts.findIndex(prompt => prompt.id === decision.item)
             return DecisionView($, e, state, decision, 'outstanding', place === -1 ? '' : `${place + 1}. `)
