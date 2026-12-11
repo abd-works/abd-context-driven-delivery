@@ -271,3 +271,24 @@ with description("a story map whose opening prose names its epics, read into the
 
     with it("should place each epic at its own heading, in the order the map writes them"):
         expect(sorted(self.epics, key=lambda epic: epic[1])).to(equal([("Take Orders", 5), ("Sell Books", 7), ("Return Books", 9)]))
+
+
+# Card 9a4a99728aad: asking which files a refresh of one file reads walked each scenario's ancestors for the story test
+# that writes it, and the first step up placed every practice's explorer tree, about 4 s of a check of one file on this
+# repository's graph. A scenario keeps that story test as its own fact, so nothing above it is read.
+with description("the files a refresh of one file reads Stories with, the explorer trees still to be placed") as self:
+    with before.all:
+        self.fixture, self.read = _read("Place Order", "Cancel Order")
+        graph = self.fixture.practice.reading.graph
+        tree = self.read.root.tree
+        self.placed = []
+        rebuilt = tree.rebuild
+        tree.rebuild = lambda *arguments, **named: (self.placed.append(True), rebuilt(*arguments, **named))[1]
+        graph.practices.rebuild_trees()
+        self.files = self.fixture.practice.reading.read_with([self.fixture.root / _SCENARIOS_FILE])
+
+    with it("should name the scenarios file among the files read"):
+        expect((self.fixture.root / _SCENARIOS_FILE).resolve() in self.files).to(equal(True))
+
+    with it("should place no explorer tree"):
+        expect(self.placed).to(equal([]))

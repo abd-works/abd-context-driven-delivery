@@ -223,5 +223,6 @@ class StoriesReadAgain:
 def _files_of(node: "Node") -> set[str]:
     """The files node was read from: its own and, for a scenario markdown and code both write, the story test."""
     own = {node.source.file} if node.source is not None and node.source.file else set()
-    code = node.get_fact(CODE_FILE_FACT) if node.type == "Scenario" else ""
+    # The scenario keeps its story test as its own fact: asking its ancestors would place every explorer tree.
+    code = node.get_fact(CODE_FILE_FACT) if node.type == "Scenario" and node.has_fact(CODE_FILE_FACT) else ""
     return own | ({code} if code else set())
