@@ -113,37 +113,44 @@ test('a press on another element leaves the held move to come', async () => {
   expect(focused).toEqual(['card-title-a'])
 })
 
-// Review of 0e1f63a4a6d0, problem 2: Tab, Tab within BUTTON_HELD_MS from no ring held the second and moved once. The
-// engine's ring is still on the container, so the second Tab names the same element; it lands at once.
-test('a second Tab onto the element held back lands at once', async () => {
-  const { engine } = fakeEngine()
-  const band = newBand()
-  const landed: string[] = []
-  await personMoves(engine, band, 'card-marker-a', landed)
-  await personMoves(engine, band, 'card-marker-a', landed)
-
-  expect(landed).toEqual(['card-marker-a'])
-})
-
-test('a second Tab onto the element held back leaves no move for the band to make', async () => {
+// Review of 0e1f63a4a6d0, problem 2: Tab, Tab within BUTTON_HELD_MS from no ring cancelled the first and moved once.
+// The engine's ring is still on the container after a held Tab, so the second Tab names the same element; neither is
+// lost, and with no press the band moves the ring there.
+test('two quick Tabs from no ring have the band move the ring onto their element once no press has come', async () => {
   const { engine, focused, advance } = fakeEngine()
   const band = newBand()
   await personMoves(engine, band, 'card-marker-a', [])
   await personMoves(engine, band, 'card-marker-a', [])
   await advance(BUTTON_HELD_MS)
 
-  expect(focused).toEqual([])
+  expect(focused).toEqual(['card-marker-a'])
 })
 
-test('a Tab after a second Tab onto the element held back lands at once, the ring now on an element', async () => {
-  const { engine } = fakeEngine()
+test('a Tab after two quick Tabs, once the band moved the ring, lands at once', async () => {
+  const { engine, focused, advance } = fakeEngine()
   const band = newBand()
   const landed: string[] = []
   await personMoves(engine, band, 'card-marker-a', landed)
   await personMoves(engine, band, 'card-marker-a', landed)
+  await advance(BUTTON_HELD_MS)
+  await ringMovedTo({ component: 'AbovePrompt', requestId: band, element: focused[0], origin: { kind: 'plugin', name: 'prompt-queue' } } as UiFocusInput, async () => ({}))
   await personMoves(engine, band, 'steps-a', landed)
 
-  expect(landed).toEqual(['card-marker-a', 'steps-a'])
+  expect(landed).toEqual(['steps-a'])
+})
+
+// Review of f8f11684f, problem 1: a second move onto the held element landed at once, so Tab and then a click on the
+// element it reached, within BUTTON_HELD_MS, left the ring where the person clicked.
+test('Tab and then a click on the element it reached, within BUTTON_HELD_MS, leaves the ring on no element', async () => {
+  const { engine, focused, advance } = fakeEngine()
+  const band = newBand()
+  const landed: string[] = []
+  await personMoves(engine, band, 'card-marker-a', landed)
+  await personMoves(engine, band, 'card-marker-a', landed)
+  BAND_RINGS.of(band).pressedOn('card-marker-a')
+  await advance(BUTTON_HELD_MS)
+
+  expect({ landed, focused }).toEqual({ landed: [], focused: [] })
 })
 
 // Review of 85154588e11a, problem 3: a Tab and then a click within BUTTON_HELD_MS pulled the ring back to where Tab sent it.

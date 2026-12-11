@@ -12,8 +12,11 @@ import type { EngineInterface, Timer, UiFocusInput, UiFocusResult } from 'claude
  * So while the ring is on no element, the person's move onto one is kept from landing: a click's focus move comes before
  * its press, and nothing else tells it from Tab. The band moves the ring there itself once BUTTON_HELD_MS has passed with
  * no press on that element, as after the first Tab into the band; a press, the person's move onto another element, or the
- * band closing cancels it. A second move onto the same element before any press is a second Tab, as the engine's ring
- * is still on the container: it lands at once, without waiting again. Once the ring is on an element, by Tab, the text
+ * band closing cancels it. A second move onto the same element is held back the same way, since it may be a click on
+ * the element the first Tab reached as well as a second Tab: a press then cancels both, and with no press the band moves
+ * the ring there. The engine's ring is still on the container after a held Tab, so a second Tab names the same element,
+ * and two quick Tabs from no ring end on the first element: nothing tells the band which element the second would have
+ * reached. Once the ring is on an element, by Tab, the text
  * box open in place or a plugin, every move lands at once, so Tab walks the band without waiting, and a click moves the
  * ring onto the clicked element, where the person is, rather than leaving it where Tab put it. A move off the band's
  * elements, as a click outside the band or Escape makes, leaves the ring on no element again, and so does the band
@@ -64,12 +67,11 @@ export class BandRing {
   }
 
   /** How to answer the person's move onto element (undefined: off the band's elements): it lands while the ring is on
-   * an element, and while it is on none a second move onto the element held back lands too, as it is a second Tab; a
-   * click's move, its press come first, is kept from landing, and any other is held back. */
+   * an element; while it is on none, a move whose element was pressed just before is kept from landing, and any other is
+   * held back until it is known not to be a click's. */
   personMoved(element: string | undefined): RingAnswer {
-    const heldBefore = this.held
     this.stopHeldMove()
-    if (element === undefined || this.ringOn !== undefined || heldBefore?.element === element) return 'land'
+    if (element === undefined || this.ringOn !== undefined) return 'land'
     return this.isPressedJustNow(element) ? 'keep' : 'hold'
   }
 

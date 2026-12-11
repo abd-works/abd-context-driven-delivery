@@ -1016,10 +1016,10 @@ test('quick Tabs on the desktop each move the focus ring on one element', async 
     .toEqual(['steps-a', 'card-title-a', 'remove-a'])
 })
 
-// Review of 0e1f63a4a6d0, problem 2: a second Tab within BUTTON_HELD_MS of the first, with the ring on no element, waited
-// again. The engine's ring is still on the band's container, so the second Tab names the same element, and lands at once.
-test('a second Tab on the desktop onto the element the first Tab is held back from lands at once', async ($, on) => {
-  expect(await ringAfter($, on, 'desktop', [{ focus: 'card-marker-a' }, { focus: 'card-marker-a' }])).toEqual(['card-marker-a'])
+// Review of f8f11684f, problem 1: Tab and then a click on the element it reached, within BUTTON_HELD_MS, left the ring
+// where the person clicked.
+test('Tab and then a click on the desktop on the element it reached leaves no focus ring', async ($, on) => {
+  expect(await ringAfter($, on, 'desktop', [{ focus: 'card-marker-a' }, { focus: 'card-marker-a' }, { press: 'card-marker-a' }, 'time passes'])).toEqual([])
 })
 
 // The person, 2026-12-11: "the band always scrolls back to the last item clicked". A click with the ring on no element
