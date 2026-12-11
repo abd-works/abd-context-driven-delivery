@@ -30,7 +30,8 @@ body{margin:0}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"view": {"editor": null}, "$preview": {"width": 640, "height": 320}}'>
-const COLORS = { Stories: '#4F8EF7', UX: '#C77DFF', 'Clean Engineering': '#5BD08A', DDD: '#F2C14E', BDD: '#FF6A6A' };
+// each practice's own colour, as the practice declares it (its COLOUR) and the Files app, the board and the chat bar draw it
+const COLORS = { Stories: '#6BCB77', UX: '#E84393', 'Clean Engineering': '#4FC3F7', DDD: '#6C5CE7', BDD: '#00B894' };
 const TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#E5531A', grey: '#9B9BA8', orange: '#E5531A' };
 const tone = name => TONE[name] || TONE.grey;
 class Component extends DCLogic {

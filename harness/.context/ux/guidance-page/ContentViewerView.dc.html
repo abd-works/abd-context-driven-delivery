@@ -32,14 +32,14 @@ body{margin:0}
 </sc-for>
 <sc-for list="{{line.openBlocks}}" as="block" hint-placeholder-count="0">
 <div title="{{block.title}}" style="margin-left: 46px; border-left: 2px solid #E5531A; background: rgba(229,83,26,0.07); overflow: hidden">
-<sc-for list="{{block.rows}}" as="row" hint-placeholder-count="0"><div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; white-space: pre; padding: 0 4px 0 14px; color: #E8E8ED; overflow: hidden; text-overflow: ellipsis">{{row}}</div></sc-for>
+<sc-for list="{{block.rows}}" as="row" hint-placeholder-count="0"><div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; white-space: pre; padding: 0 4px 0 14px; color: #F4F4F5; overflow: hidden; text-overflow: ellipsis">{{row}}</div></sc-for>
 </div>
 </sc-for>
 </sc-for>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"view": {"editor": null}, "$preview": {"width": 640, "height": 400}}'>
-const LINE_LOOK = { '': 'color: #E8E8ED;', chg: 'color: #F2A07A;', bar: 'color: #E8E8ED; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 #F2A07A;', sel: 'color: #FFFFFF; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 #C64514;', new: 'color: #22C55E; background: rgba(34,197,94,0.10);', gone: 'color: #9B9BA8; text-decoration: line-through;', open: 'color: #E8E8ED; background: #1B1B20; box-shadow: inset 2px 0 0 #E5531A;', menu: "color: #9B9BA8; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;", ro: 'color: #9B9BA8; font-style: italic;', edit: 'color: #E8E8ED; border: 1px solid #2A2A2A;', comment: 'color: #E8E8ED; background: rgba(245,158,11,0.10);', refused: 'color: #EF4444; background: rgba(239,68,68,0.10);', hit: 'color: #E8E8ED; background: rgba(229,83,26,0.10);', dim: 'color: #9B9BA8; opacity: 0.5;', warn: 'color: #F59E0B; background: rgba(245,158,11,0.10);', err: 'color: #EF4444; background: rgba(239,68,68,0.10);' };
+const LINE_LOOK = { '': 'color: #F4F4F5;', chg: 'color: #F2A07A;', bar: 'color: #F4F4F5; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 #F2A07A;', sel: 'color: #FFFFFF; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 #C64514;', new: 'color: #22C55E; background: rgba(34,197,94,0.10);', gone: 'color: #9B9BA8; text-decoration: line-through;', open: 'color: #F4F4F5; background: #1B1B20; box-shadow: inset 2px 0 0 #E5531A;', menu: "color: #9B9BA8; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;", ro: 'color: #9B9BA8; font-style: italic;', edit: 'color: #F4F4F5; border: 1px solid #2A2A2A;', comment: 'color: #F4F4F5; background: rgba(245,158,11,0.10);', refused: 'color: #EF4444; background: rgba(239,68,68,0.10);', hit: 'color: #F4F4F5; background: rgba(229,83,26,0.10);', dim: 'color: #9B9BA8; opacity: 0.5;', warn: 'color: #F59E0B; background: rgba(245,158,11,0.10);', err: 'color: #EF4444; background: rgba(239,68,68,0.10);' };
 const mark = m => LINE_LOOK[m] || LINE_LOOK[''];
 class Component extends DCLogic {
   renderVals() {
@@ -53,7 +53,7 @@ class Component extends DCLogic {
           changeStyle: 'width: 3px; margin-left: 3px; flex-shrink: 0; align-self: stretch; cursor: default; '
             + (l.mark === 'changed' ? 'background: #F2A07A;' : l.mark === 'added' ? 'background: #22C55E;' : l.mark === 'removed' ? 'border-top: 3px solid #EF4444;' : ''),
           changeTitle: l.mark === 'changed' ? 'Changed by the chat' + (l.replaced ? '\n\nReplaced:\n\n' + l.replaced.join('\n') : '') : l.mark === 'added' ? 'Added by the chat' : l.mark === 'removed' ? 'Removed by the chat' : '',
-          hoverBlocks: l.hover ? [{ rows: l.hover.map((t, i) => ({ text: t || ' ', style: i === 0 ? "font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #E8E8ED;" : "font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; white-space: pre; color: #E8E8ED;" + (t === 'Replaced:' ? " font-family: 'Inter', system-ui, sans-serif; color: #9B9BA8;" : '') })) }] : [],
+          hoverBlocks: l.hover ? [{ rows: l.hover.map((t, i) => ({ text: t || ' ', style: i === 0 ? "font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: #F4F4F5;" : "font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; white-space: pre; color: #F4F4F5;" + (t === 'Replaced:' ? " font-family: 'Inter', system-ui, sans-serif; color: #9B9BA8;" : '') })) }] : [],
           // A line's callouts as the Files app's source view draws them (harness/graph/app/source/source-callouts.ts): a ▸ beside
           // the line and, while closed, an italic label after it naming what they open; opened, a ▾ and the lines each holds,
           // shaded once under the line, its file and lines in its tooltip. A ✎ marks a comment, as before.

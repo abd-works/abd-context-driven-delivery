@@ -35,7 +35,7 @@ class Component extends DCLogic {
     const v = this.props.view || {};
     return {
       epics: (v.epics || []).map(e => ({ name: e.name, style: 'font-weight: 700; font-size: 11px; padding: 3px 6px; border-radius: 4px; background: #1B1B20; border: 1px solid ' + (e.sel ? '#E5531A' : '#2A2A2A') + ';',
-          stories: (e.stories || []).map(st => ({ name: st.name, style: 'font-size: 11px; padding: 3px 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(245,158,11,0.16); color: #E8E8ED; border-left: 3px solid #F59E0B; ' + (st.sel ? 'outline: 2px solid #E5531A;' : '') + (st.mark === 'gone' ? 'opacity: 0.35; text-decoration: line-through;' : st.mark === 'new' ? 'outline: 2px solid #22C55E;' : st.mark === 'chg' ? 'outline: 2px solid #F2A07A; border-left: 4px solid #F2A07A;' : '') , changed: !!st.changed})) }))
+          stories: (e.stories || []).map(st => ({ name: st.name, style: 'font-size: 11px; padding: 3px 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(245,158,11,0.16); color: #F4F4F5; border-left: 3px solid #F59E0B; ' + (st.sel ? 'outline: 2px solid #E5531A;' : '') + (st.mark === 'gone' ? 'opacity: 0.35; text-decoration: line-through;' : st.mark === 'new' ? 'outline: 2px solid #22C55E;' : st.mark === 'chg' ? 'outline: 2px solid #F2A07A; border-left: 4px solid #F2A07A;' : '') , changed: !!st.changed})) }))
     };
   }
 }

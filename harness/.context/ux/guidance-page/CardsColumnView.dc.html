@@ -61,14 +61,14 @@ const tone = name => TONE[name] || TONE.grey;
 class Component extends DCLogic {
   renderVals() {
     const ui = this.props.ui || {};
-    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 600;' : b.disabled ? 'color: #9B9BA8; opacity: 0.5; background: transparent; border: 1px solid #2A2A2A;' : 'color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A;') + (b.pressed ? ' outline: 2px solid #E5531A;' : '') });
-    const cardTexts = c => (c.texts || []).map(x => typeof x === 'string' ? { text: x, style: 'color: #E8E8ED;' } : { text: x.text, style: 'color: ' + (x.tone ? tone(x.tone) : '#E8E8ED') + ';' + (x.mono ? ' font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: pre-wrap;' : '') + (x.small ? ' color: #9B9BA8; font-size: 11px;' : '') });
+    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 600;' : b.disabled ? 'color: #9B9BA8; opacity: 0.5; background: transparent; border: 1px solid #2A2A2A;' : 'color: #F4F4F5; background: #1B1B20; border: 1px solid #2A2A2A;') + (b.pressed ? ' outline: 2px solid #E5531A;' : '') });
+    const cardTexts = c => (c.texts || []).map(x => typeof x === 'string' ? { text: x, style: 'color: #F4F4F5;' } : { text: x.text, style: 'color: ' + (x.tone ? tone(x.tone) : '#F4F4F5') + ';' + (x.mono ? ' font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: pre-wrap;' : '') + (x.small ? ' color: #9B9BA8; font-size: 11px;' : '') });
     const cards = (ui.cards || []).map(c => ({
       title: c.title, closable: c.closable !== false,
       style: 'background: #111113; border: 1px solid #2A2A2A; border-left: 3px solid ' + (c.tone ? tone(c.tone) : '#2A2A2A') + '; border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto;',
-      titleStyle: 'font-weight: 600; font-size: 13px; color: ' + (c.tone ? tone(c.tone) : '#E8E8ED') + ';',
+      titleStyle: 'font-weight: 600; font-size: 13px; color: ' + (c.tone ? tone(c.tone) : '#F4F4F5') + ';',
       texts: cardTexts(c),
-      fields: (c.fields || []).map(f => ({ label: f.label, value: f.value || f.placeholder || '', style: 'background: #0B0B0B; border: 1px solid ' + (f.error ? '#EF4444' : '#2A2A2A') + '; border-radius: 4px; padding: 3px 8px; color: ' + (f.value ? '#E8E8ED' : '#9B9BA8') + ';' })),
+      fields: (c.fields || []).map(f => ({ label: f.label, value: f.value || f.placeholder || '', style: 'background: #0B0B0B; border: 1px solid ' + (f.error ? '#EF4444' : '#2A2A2A') + '; border-radius: 4px; padding: 3px 8px; color: ' + (f.value ? '#F4F4F5' : '#9B9BA8') + ';' })),
       rows: (c.rows || []).map(r => ({ text: r.text, sub: r.sub || '', icon: r.icon || '', iconStyle: 'width: 16px; text-align: center; flex-shrink: 0; color: ' + tone(r.tone) + ';',
         style: 'display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 4px; ' + (r.sel ? 'background: rgba(229,83,26,0.16);' : r.tone ? 'border-left: 0; background: transparent;' : ''),
         buttons: (r.buttons || []).map(button) })),

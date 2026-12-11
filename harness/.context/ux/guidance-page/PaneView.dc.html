@@ -56,7 +56,8 @@ body{margin:0}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"pane": {"editor": null}, "session": {"editor": null}, "controls": {"editor": null}, "$preview": {"width": 480, "height": 600}}'>
-const COLORS = { Stories: '#4F8EF7', UX: '#C77DFF', 'Clean Engineering': '#5BD08A', DDD: '#F2C14E', BDD: '#FF6A6A' };
+// each practice's own colour, as the practice declares it (its COLOUR) and the Files app, the board and the chat bar draw it
+const COLORS = { Stories: '#6BCB77', UX: '#E84393', 'Clean Engineering': '#4FC3F7', DDD: '#6C5CE7', BDD: '#00B894' };
 const L = (text, depth, mark, chips) => ({ text, depth: depth || 0, mark: mark || '', chips: chips || [] });
 // what a pane shows when the page hands it none, as an artboard on its own
 const EXAMPLE_PANE = { kind: 'kg', title: 'Knowledge Graph', practices: [], on: true, width: 1, lines: [] };
@@ -79,12 +80,12 @@ class Component extends DCLogic {
         title: p.title,
         app: p.app || '', hasApp: !!p.app,
         role: p.parent ? 'parent' + (followers.length ? ' of ' + followers.map(f => f.title).join(', ') : '') : follows ? 'follows ' + parent.title : '',
-        roleStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (p.parent ? 'color: #E8E8ED; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;' : 'color: #9B9BA8;'),
+        roleStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (p.parent ? 'color: #F4F4F5; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;' : 'color: #9B9BA8;'),
         syncMark: p.parent ? '◆' : p.synced ? '⇄' : '○',
         syncFlip: () => (p.parent ? c.update(p.kind, { parent: false, synced: true }, p.title + ' follows again') : c.update(p.kind, { synced: !p.synced }, p.title + ' sync ' + (p.synced ? 'off' : 'on'))),
         syncParent: () => c.makeParent(p.kind),
         syncTip: (p.parent ? 'Parent' : p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to ' + (p.parent ? 'stop it being the parent' : 'make it the parent'),
-        syncStyle: 'border-radius: 4px; padding: 0 6px; font-size: 12px; background: transparent; ' + (p.parent ? 'color: #E8E8ED; border: 1px solid #9B9BA8;' : p.synced ? 'color: #22C55E; border: 1px solid #2A2A2A;' : 'color: #9B9BA8; border: 1px solid #2A2A2A;'),
+        syncStyle: 'border-radius: 4px; padding: 0 6px; font-size: 12px; background: transparent; ' + (p.parent ? 'color: #F4F4F5; border: 1px solid #9B9BA8;' : p.synced ? 'color: #22C55E; border: 1px solid #2A2A2A;' : 'color: #9B9BA8; border: 1px solid #2A2A2A;'),
         style: 'flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; background: #111113; border-radius: 4px; ' + (p.parent ? 'border: 1px solid #9B9BA8;' : 'border: 1px solid #2A2A2A;'),
         titleStyle: 'flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid #2A2A2A; cursor: grab;' + (p.parent ? ' background: #1B1B20;' : ''),
         dotStyle: 'width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: ' + paneColor(p) + ';',
@@ -101,7 +102,7 @@ class Component extends DCLogic {
         isKnowledgeGraph: kind === 'rows' && (p.kind === 'kg' || p.kind === 'classes'),
         isLines: kind === 'rows' && !['files', 'explorer', 'editor', 'kg', 'classes'].includes(p.kind),
         hasFilter: !!(p.filter && p.filter.length),
-        filter: (p.filter || []).map(f => ({ text: f, style: 'font-size: 11px; border-radius: 4px; padding: 1px 6px; color: #E8E8ED; background: #1B1B20;' })),
+        filter: (p.filter || []).map(f => ({ text: f, style: 'font-size: 11px; border-radius: 4px; padding: 1px 6px; color: #F4F4F5; background: #1B1B20;' })),
         view: v, kind: p.kind,
         lines: (p.view && p.view.rows ? p.view.rows.map(r => Object.assign(L(r.text, r.depth, r.mark, r.chips), { practice: r.practice, bar: r.bar, note: r.note, published: r.published, missing: r.missing })) : p.lines || [p.parent ? s.selection : follows ? s.followerShows : p.kept || ''].filter(Boolean).map(text => L(text, 0, p.parent ? 'sel' : ''))).concat(shows(p, follows) ? [] : [L('▾ ' + openRoot, 0, 'sel')]),
         hasNote: !!p.note, note: p.note || '',
