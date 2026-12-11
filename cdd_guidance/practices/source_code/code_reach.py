@@ -4,7 +4,10 @@ asks whether code is used reads this one list: a test coverage rule counts what 
 code rule counts it as used. A project that names none reaches code only by calls and imports."""
 from __future__ import annotations
 
+import os
 import re
+import stat
+import weakref
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
@@ -86,6 +89,7 @@ class CodeReach:
         self._graph = graph
         self._ways = ways
         self._root = Path(graph.folder or ".")
+        self._kept = KeptCodeFiles.of(graph, self._root)
         self._texts: dict[str, list[str]] = {}
         self._registered: set[str] | None = None
         self._instructed: set[tuple[str, str]] | None = None
@@ -93,6 +97,13 @@ class CodeReach:
         self._property_owners: dict[int, dict[int, Node]] = {}
         # The classes that extend each class, by the class, for each practice whose classes are asked about.
         self._subclasses: dict[int, dict[int, list[Node]]] = {}
+        # What each class's place among the classes answers, by the class, worked out once: a refresh asks it of the
+        # class of each of tens of thousands of operations, a few thousand classes (#187).
+        self._chains: dict[int, list[Node]] = {}
+        self._extended_by: dict[int, list[Node]] = {}
+        self._outside_bases: dict[int, list[frozenset[str]]] = {}
+        self._registered_classes: dict[int, bool] = {}
+        self._decorator_called: dict[int, set[str]] = {}
 
     @classmethod
     def from_graph(cls, graph: Graph) -> CodeReach:
@@ -160,33 +171,38 @@ class CodeReach:
         and only when the project names instruction files."""
         if self._instructed is None:
             files = {path for pattern in self._ways.instruction_files for path in self._root.glob(pattern) if path.is_file()}
-            texts = [text for path in files if (text := _text_still_there(path)) is not None]
-            self._instructed = {
-                ((match.group(1) or match.group(3)).lower(), match.group(2) or match.group(4))
-                for text in texts for match in _INSTRUCTED_CALL.finditer(text)
-            }
+            self._instructed = {call for path in files if (kept := self._kept.file(path)) is not None for call in kept.instructed_calls}
         return self._instructed
 
     def _members_decorators_call_on(self, declared: Node | None) -> set[str]:
         """The members the frameworks of the decorators on the class, or on a class that extends it, call on it."""
         if declared is None:
             return set()
-        marked = [declared, *self._extending(declared)]
-        names = {name for each in marked for name in self._decorators_of(each)}
-        return {member for name in names for member in self._ways.decorator_members.get(name, frozenset())}
+        if id(declared) not in self._decorator_called:
+            marked = [declared, *self._extending(declared)]
+            names = {name for each in marked for name in self._decorators_of(each)}
+            self._decorator_called[id(declared)] = {member for name in names for member in self._ways.decorator_members.get(name, frozenset())}
+        return self._decorator_called[id(declared)]
 
     def _extending(self, declared: Node) -> list[Node]:
         """Every class the graph holds that extends declared, directly or through others."""
+        if id(declared) not in self._extended_by:
+            self._extended_by[id(declared)] = self._extending_found(declared)
+        return self._extended_by[id(declared)]
+
+    def _extending_found(self, declared: Node) -> list[Node]:
         subclasses = self._subclasses.get(id(declared.practice))
         if subclasses is None:
             subclasses = self._subclasses.setdefault(id(declared.practice), {})
             for edge in declared.practice.reading.in_graph.edge_index.of("baseClass"):
                 subclasses.setdefault(id(edge.child), []).append(edge.parent)
         found: list[Node] = []
+        seen: set[int] = set()
         waiting = [declared]
         while waiting:
             for child in subclasses.get(id(waiting.pop()), []):
-                if all(child is not known for known in found):
+                if id(child) not in seen:
+                    seen.add(id(child))
                     found.append(child)
                     waiting.append(child)
         return found
@@ -202,6 +218,11 @@ class CodeReach:
 
     def _is_registered(self, declared: Node) -> bool:
         """Whether a registry lists the class, or a framework finds it by a base it reaches, read or outside the code."""
+        if id(declared) not in self._registered_classes:
+            self._registered_classes[id(declared)] = self._is_registered_found(declared)
+        return self._registered_classes[id(declared)]
+
+    def _is_registered_found(self, declared: Node) -> bool:
         if declared.name in self._registered_names() or any(base.name in self._ways.scanned_bases for base in self._base_chain(declared)):
             return True
         return bool(self._outside_bases_named(declared))
@@ -222,6 +243,11 @@ class CodeReach:
     def _outside_bases_named(self, declared: Node) -> list[frozenset[str]]:
         """The members the config names for each base from outside the code read that the class or a base of it
         extends, by the base's name as the code writes it or its last part (``React.Component``, ``Component``)."""
+        if id(declared) not in self._outside_bases:
+            self._outside_bases[id(declared)] = self._outside_bases_found(declared)
+        return self._outside_bases[id(declared)]
+
+    def _outside_bases_found(self, declared: Node) -> list[frozenset[str]]:
         written = [str(base) for each in [declared, *self._base_chain(declared)] for base in each.get_fact("bases") or []]
         names = {name for base in written for name in (base, base.rsplit(".", 1)[-1])}
         return [members for base, members in self._ways.scanned_bases.items() if base in names and members]
@@ -256,6 +282,11 @@ class CodeReach:
 
     def _base_chain(self, declared: Node) -> list[Node]:
         """Every base class of declared the graph holds, nearest first."""
+        if id(declared) not in self._chains:
+            self._chains[id(declared)] = self._base_chain_found(declared)
+        return self._chains[id(declared)]
+
+    def _base_chain_found(self, declared: Node) -> list[Node]:
         chain: list[Node] = []
         waiting = [declared]
         while waiting:
@@ -269,10 +300,9 @@ class CodeReach:
         """Each name a registry call lists, in the project's code files; read once, and only when the project names a
         registry."""
         if self._registered is None:
-            calls = [re.compile(rf"(?<![\w.]){re.escape(registry)}\(([^()]*)\)") for registry in self._ways.registries]
-            files = scanned_files(self._root, _CODE_SUFFIXES) if calls else []
-            texts = [text for path in files if (text := _text_still_there(path)) is not None]
-            self._registered = {name for text in texts for call in calls for listed in call.findall(text) for name in _NAME.findall(listed)}
+            registries = tuple(self._ways.registries)
+            files = scanned_files(self._root, _CODE_SUFFIXES) if registries else []
+            self._registered = {name for path in files if (kept := self._kept.file(path)) is not None for name in kept.registered_names(registries)}
         return self._registered
 
     def _file_of(self, node: Node) -> str:
@@ -280,9 +310,90 @@ class CodeReach:
 
     def _lines_of(self, file: str) -> list[str]:
         if file not in self._texts:
-            path = self._root / file
-            self._texts[file] = (_text_still_there(path) or "").splitlines() if file and path.is_file() else []
+            kept = self._kept.file(self._root / file) if file else None
+            self._texts[file] = kept.lines if kept is not None else []
         return self._texts[file]
+
+
+class KeptFile:
+    """One file's text as CodeReach last read it, with its modification time and size then, and what each way reads
+    from it, worked out the first time a way asks."""
+
+    def __init__(self, stamp: tuple[int, int], text: str) -> None:
+        self.stamp = stamp
+        self._text = text
+        self._lines: list[str] | None = None
+        self._registered: dict[tuple[str, ...], frozenset[str]] = {}
+        self._instructed: frozenset[tuple[str, str]] | None = None
+
+    @property
+    def text(self) -> str:
+        return self._text
+
+    @property
+    def lines(self) -> list[str]:
+        if self._lines is None:
+            self._lines = self._text.splitlines()
+        return self._lines
+
+    def registered_names(self, registries: tuple[str, ...]) -> frozenset[str]:
+        """Each name a call of one of registries lists in the file."""
+        if registries not in self._registered:
+            calls = [re.compile(rf"(?<![\w.]){re.escape(registry)}\(([^()]*)\)") for registry in registries]
+            self._registered[registries] = frozenset(name for call in calls for listed in call.findall(self._text) for name in _NAME.findall(listed))
+        return self._registered[registries]
+
+    @property
+    def instructed_calls(self) -> frozenset[tuple[str, str]]:
+        """Each call the file names, as its receiver in lower case and its operation, as an instruction file names one."""
+        if self._instructed is None:
+            self._instructed = frozenset(
+                ((match.group(1) or match.group(3)).lower(), match.group(2) or match.group(4)) for match in _INSTRUCTED_CALL.finditer(self._text)
+            )
+        return self._instructed
+
+
+class KeptCodeFiles:
+    """The files CodeReach read for one graph, kept from one ask to the next: a refresh of one file asks the ways again
+    over the whole graph, and reading every code file of a large repository again for its decorators and registry calls
+    took seconds of every refresh whatever file changed (#187). A file is read again only when its modification time or
+    size changed since, so a refresh reads again only the files whose text changed."""
+
+    # The files kept for each graph, which go when the graph does.
+    _BY_GRAPH: weakref.WeakKeyDictionary[Graph, KeptCodeFiles] = weakref.WeakKeyDictionary()
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self._files: dict[Path, KeptFile] = {}
+
+    @classmethod
+    def of(cls, graph: Graph, root: Path) -> KeptCodeFiles:
+        """The files kept for graph's reads of the folder at root; new ones when the graph reads another folder now."""
+        kept = cls._BY_GRAPH.get(graph)
+        if kept is None or kept.root != root:
+            kept = cls._BY_GRAPH[graph] = cls(root)
+        return kept
+
+    def file(self, path: Path) -> KeptFile | None:
+        """The file at path as it is now, read again only when it changed since it was kept; none for a file that is not
+        there, or that another hand deleted since it was listed."""
+        try:
+            status = os.stat(path)
+        except OSError:
+            status = None
+        if status is None or not stat.S_ISREG(status.st_mode):
+            self._files.pop(path, None)
+            return None
+        stamp = (status.st_mtime_ns, status.st_size)
+        kept = self._files.get(path)
+        if kept is not None and kept.stamp == stamp:
+            return kept
+        text = _text_still_there(path)
+        if text is None:
+            self._files.pop(path, None)
+            return None
+        kept = self._files[path] = KeptFile(stamp, text)
+        return kept
 
 
 def _text_still_there(path: Path) -> str | None:

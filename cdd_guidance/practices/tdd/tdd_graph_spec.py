@@ -68,6 +68,29 @@ with description("a test file TDD checks in the graph") as self:
             with it("should keep the subject a fresh build gives it"):
                 expect(self.subject()).to(equal("a cart"))
 
+    # Card d66cdab2e077 (#187): a refresh of one file read every test file of the repository again for its tier, the
+    # resources it imports and the boundaries it stubs, whatever file changed; a test file is read again only when its
+    # text changed since.
+    with context("that is a BDD spec kept by a refresh of another spec whose text changed"):
+        with before.all:
+            fixture = RuleFixture(Bdd, {"widget_spec.py": _SPEC_OPENING_WITH_A_DEEPER_EXAMPLE.strip() + "\n", "gadget_spec.py": "with description(\"a gadget\"):\n    with it(\"should hum\"):\n        pass\n"})
+            (fixture.root / "gadget_spec.py").write_text("import subprocess\n\nwith description(\"a gadget\"):\n    with it(\"should hum\"):\n        pass\n", encoding="utf-8")
+            read: list[str] = []
+            kept = Path.read_text
+            Path.read_text = lambda path, *args, **kwargs: (read.append(path.name), kept(path, *args, **kwargs))[1]
+            try:
+                fixture.practice.reading.graph.refresh([str(fixture.root / "gadget_spec.py")])
+            finally:
+                Path.read_text = kept
+            self.read = read
+            self.gadget = next(spec for spec in fixture.practice.reading.in_graph.nodes("Spec") if spec.source.file == "gadget_spec.py")
+
+        with it("should not be read again"):
+            expect("widget_spec.py" in self.read).to(equal(False))
+
+        with it("should leave the spec that changed with what it imports now"):
+            expect([module for _file, _line, module in self.gadget.get_fact("real_resources")]).to(equal(["subprocess"]))
+
     with context("that is a Stories acceptance test"):
         with it("should be flagged for reaching a real socket, and pass once it uses a fake"):
             story_pair("unit-tier-fakes-every-boundary").check()

@@ -253,6 +253,37 @@ with description("the ways a project reaches code") as self:
             took = lambda count: _fastest(lambda: CodeReach.from_graph(self.tills[count][0]).operations(self.tills[count][1]))
             expect(took(_GROWN) / took(_QUARTER)).to(be_below(_ABOUT_FOUR_TIMES))
 
+    # A refresh of one file asks the ways again over the whole graph (#187, card d66cdab2e077): reading every code file
+    # of a large repository again for its decorators and registry calls took seconds of every refresh, whatever file
+    # changed, so what each file holds is kept from the last ask, and only a file whose text changed since is read again.
+    with context("that its config names, asked again after one file changed"):
+        with before.all:
+            fixture = RuleFixture(CleanEngineering, {**_FILES, ".context/config.json": json.dumps({"code_reach": _WAYS})})
+            reading = fixture.practice.reading
+
+            def ask():
+                reach = CodeReach.from_graph(reading.graph)
+                reach.operations([*reading.in_graph.nodes("Operation"), *reading.in_graph.nodes("Property")])
+                return reach.classes(reading.in_graph.nodes("OoadClass"))
+
+            ask()
+            (fixture.root / "practices.py").write_text(_PRACTICES + "\n\nCATALOGUE.register(Leftover)\n", encoding="utf-8")
+            read: list[str] = []
+            kept = code_reach._text_still_there
+            code_reach._text_still_there = lambda path: (read.append(Path(path).name), kept(path))[1]
+            try:
+                self.classes = sorted(node.name for node in ask())
+            finally:
+                code_reach._text_still_there = kept
+            self.read = sorted(set(read))
+            self.fixture = fixture
+
+        with it("should read again only the file that changed"):
+            expect(self.read).to(equal(["practices.py"]))
+
+        with it("should reach the class the changed file registers now"):
+            expect("Leftover" in self.classes).to(equal(True))
+
     # A graph that read no folder belongs to no project, so it reads no config, whatever folder the process runs in.
     with context("of a graph that read no folder"):
         with it("should name no way, so the graph's code is reached only by calls and imports"):

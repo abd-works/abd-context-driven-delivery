@@ -11,7 +11,7 @@ from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import names_any
-from cdd_guidance.practices.source_code.code_reach import CodeReach
+from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFiles
 from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.tdd.tiers import TEST_CODE_SUFFIXES, is_code_file, real_resources_in, stubs_in, tier_of
@@ -55,7 +55,7 @@ class TddOverlay(GraphOverlay):
         if not graph.folder:
             return
         root = Path(graph.folder)
-        texts: dict[str, str] = {}
+        texts = TestFileTexts(KeptCodeFiles.of(graph, root))
         for practice_class, node_type in self.TEST_FILE_NODES:
             practice = graph.practices.loaded(practice_class)
             if practice is None or practice.reading.in_graph is None:
@@ -63,7 +63,7 @@ class TddOverlay(GraphOverlay):
             for node in practice.reading.in_graph.nodes(node_type):
                 files = self._test_files_of(node)
                 if files:
-                    self._record(node, root, files, texts)
+                    self._record(node, files, texts)
         if texts:
             HeavyExamples(graph).record()
         clean = graph.practices.loaded(CleanEngineering)
@@ -71,9 +71,9 @@ class TddOverlay(GraphOverlay):
             return
         self._read_test_code(graph, clean, texts)
         if texts:
-            CodeUnderTest(graph, clean, texts, self._test_file_calls).record()
+            CodeUnderTest(graph, clean, texts.read, self._test_file_calls).record()
 
-    def _read_test_code(self, graph: Graph, clean: CleanEngineering, texts: dict[str, str]) -> None:
+    def _read_test_code(self, graph: Graph, clean: CleanEngineering, texts: TestFileTexts) -> None:
         """Add the text of each file of test code Clean Engineering's reading names under the graph's folder, which a
         graph that holds no BDD, such as a validate of the code, reads as no spec: without them every exception only a
         spec names would read as named by no test. A refresh of named files in a graph of the whole working copy reads
@@ -85,9 +85,8 @@ class TddOverlay(GraphOverlay):
         whole = LoadScope(scope.folder, under=scope.under) if scope.over_whole else scope
         for path in whole.source_files(root, set(TEST_CODE_SUFFIXES)):
             relative = path.relative_to(root).as_posix() if path.is_absolute() else path.as_posix()
-            file = root / relative
-            if relative not in texts and test_code.is_test_code(relative) and file.is_file():
-                texts[relative] = file.read_text(encoding="utf-8", errors="replace")
+            if relative not in texts and test_code.is_test_code(relative):
+                texts.add(relative)
 
     def _test_files_of(self, node: Node) -> list[str]:
         """The files of test code node is written in: its own file when it stands in one, as a spec or a story read
@@ -98,18 +97,45 @@ class TddOverlay(GraphOverlay):
             return [own]
         return list(dict.fromkeys(file for file, _line in node.get_fact(HEADED_IN_FACT, None) or [] if is_code_file(file)))
 
-    def _record(self, node: Node, root: Path, files: list[str], texts: dict[str, str]) -> None:
+    def _record(self, node: Node, files: list[str], texts: TestFileTexts) -> None:
         """The tier node's first file is in, and what the unit tests among files show: the real resources each imports,
         by its file and line, and the boundaries they stub. Each file's text is read once, however many stories it
         holds."""
         for file in files:
-            if file not in texts:
-                path = root / file
-                texts[file] = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+            texts.add(file, missing="")
+        read = texts.read
         unit = [file for file in files if tier_of(file) == "unit"]
         node.set_fact("tier", tier_of(files[0]))
-        node.set_fact("real_resources", [[file, line, module] for file in unit for line, module in real_resources_in(texts[file])])
-        node.set_fact("stubbed_boundaries", [stub for file in unit for stub in stubs_in(texts[file])])
+        node.set_fact("real_resources", [[file, line, module] for file in unit for line, module in real_resources_in(read[file])])
+        node.set_fact("stubbed_boundaries", [stub for file in unit for stub in stubs_in(read[file])])
+
+
+class TestFileTexts:
+    """The text of each test file one read of the overlay looks at, by its path from the graph's folder, taken from the
+    code files kept for the graph (*KeptCodeFiles*): a refresh of one file read every test file of the repository again
+    whatever file changed (#187), where now a test file is read again only when its text changed since."""
+
+    def __init__(self, kept: KeptCodeFiles) -> None:
+        self._kept = kept
+        # Each test file's text, by its path from the graph's folder.
+        self.read: dict[str, str] = {}
+
+    def __contains__(self, file: str) -> bool:
+        return file in self.read
+
+    def __bool__(self) -> bool:
+        return bool(self.read)
+
+    def add(self, file: str, missing: str | None = None) -> None:
+        """Take the text of the test file at file, unless it is taken already; a file that is not there is taken as
+        missing, or left out when missing is none."""
+        if file in self.read:
+            return
+        kept = self._kept.file(self._kept.root / file)
+        if kept is not None:
+            self.read[file] = kept.text
+        elif missing is not None:
+            self.read[file] = missing
 
 
 class HeavyExamples:
