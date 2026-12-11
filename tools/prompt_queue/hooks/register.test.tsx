@@ -3729,6 +3729,47 @@ test("the chat's start beside a check already waiting keeps one chain of checks"
   expect(waits.filter(wait => wait.ms === AGENTS_CHECK_MS).length).toBe(1)
 })
 
+/** The files a press on a card title and the draws after it wrote, and the clock waits they asked for, after a chat
+ * started with CDD_QUEUE_BAND_PERF set to perfSwitch. The chat starts again with it unset afterwards, as the timing log
+ * is switched once for the process. */
+async function timingLogAfterPress($: TestEngine, on: TestOn, perfSwitch: string | undefined) {
+  seedQueue(on, true)
+  const environment: { value: string | undefined } = { value: perfSwitch }
+  on('env.get', (_, e) => {
+    const name = (e as { name: string }).name
+    return { value: name === 'CDD_QUEUE_BAND_PERF' ? environment.value : name === 'USERPROFILE' ? 'C:\\Users\\me' : undefined } as never
+  })
+  const written: string[] = []
+  on('fs.write', (_, e) => {
+    written.push((e as { path: string }).path)
+    return { value: undefined } as never
+  })
+  const waits = heldClock(on)
+  chatStartAnswers(on)
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'card-title-a' })
+  await ui.unmount()
+  for (const wait of waits.filter(wait => wait.ms === 1_000)) wait.pass()
+  await unawaitedWorkSettled()
+  const logWaits = waits.filter(wait => wait.ms === 1_000).length
+  environment.value = undefined
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  return { written, logWaits }
+}
+
+// Review of 464bc569a503, problem 7: the timing log ran for everyone, timing each press and draw and writing a file.
+test('with the timing log switched off, a press and its draws time nothing and write no file', async ($, on) => {
+  expect(await timingLogAfterPress($, on, undefined)).toEqual({ written: [], logWaits: 0 })
+})
+
+test('with CDD_QUEUE_BAND_PERF=1, a press and its draws go into the timing log in the cdd folder', async ($, on) => {
+  // The engine hands fs.write the path in the system's own form.
+  const { written } = await timingLogAfterPress($, on, '1')
+
+  expect(written.map(path => path.split('\\').join('/'))).toEqual(['C:/Users/me/.cdd/queue-band-perf.log'])
+})
+
 /** The tip on Sparky's picture and on its name, its sub-agent s1 in a turn when isRunning, and Sparky's first card. */
 async function sparkyTips($: TestEngine, on: TestOn, isRunning: boolean, waiting: { item: string; step: number; question: string; title: string; is_open: boolean }[] = []) {
   const seeded = groupedQueue(on)

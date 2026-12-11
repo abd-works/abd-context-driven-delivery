@@ -32,7 +32,7 @@ import {
 } from './queue/prompt-queue'
 import { QueueView } from './queue/queue-view'
 import { currentRobotBrief } from './queue/brief-client'
-import { BAND_PERF, noteDrawn, notePressEnded } from './queue/band-perf'
+import { BAND_PERF, noteDrawn, notePressEnded, switchPerfLog } from './queue/band-perf'
 import { isClickFocus, noteClickPressed, noteFocusMoved } from './queue/focus-ring'
 import { PLAN_TOOL, PROMPT_QUEUE_TOOL, SET_STEPS_TOOL, WRAP_UP_TOOL } from './queue/plan-steps'
 
@@ -51,6 +51,8 @@ export const register: Register = on => {
       description: 'Queue a pasted list, one prompt per item; place a draft into the plan; or, with nothing given, turn this conversation into ordered prompts',
       argumentHint: '[a list to queue, or a draft to place into the plan]',
     })
+    // The band's timing log is on only when the chat's environment asks for it (band-perf.ts).
+    await switchPerfLog($)
     // The queue lives on the cdd server: the agent or a session starting in this chat may already have queued prompts.
     await refreshQueue($)
     // A chat started again may hold none of the queue's rules it was given before.
@@ -181,6 +183,7 @@ export const register: Register = on => {
 
   // Each state write a press makes is timed too, by the value it writes, as every write draws the band again.
   on('state.set', async ($, e, next) => {
+    if (!BAND_PERF.isOn) return next(e)
     BAND_PERF.wrote(e.key)
     return BAND_PERF.timed(`set ${e.key}`, () => next(e))
   })

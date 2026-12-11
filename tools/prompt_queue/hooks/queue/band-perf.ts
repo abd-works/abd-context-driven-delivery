@@ -7,7 +7,11 @@ import type { EngineInterface } from 'claude-code'
  * and how long after the press it finished. The test kit draws without the desktop's own work, so only this log shows
  * where a slow press spends its time. Kept in memory and written whole to queue-band-perf.log in the cdd folder of the
  * person's home, a second after the last line, as the engine gives a mod no way to append to a file.
+ *
+ * Off unless the chat starts with CDD_QUEUE_BAND_PERF=1 in its environment: switched off, no press, write or draw is
+ * timed and no file is written, so the band does no work for a log nobody reads.
  */
+
 
 /** The file the timings go to, under the person's home. */
 export const PERF_LOG = '.cdd/queue-band-perf.log'
@@ -31,14 +35,18 @@ class BandTimings {
   private draws = 0
   private writes: Record<string, number> = {}
   isWriteDue = false
+  /** Whether the timing log is on: set from CDD_QUEUE_BAND_PERF as the chat starts, and off until then. */
+  isOn = false
 
   /** A state write: counted by its value until the next draw, which names the writes that drew it again. */
   wrote(key: string): void {
+    if (!this.isOn) return
     this.writes[key] = (this.writes[key] ?? 0) + 1
   }
 
   /** A press the engine raised on element: its time starts now, and the marks and draws after it are counted as its. */
   pressStarted(element: string): void {
+    if (!this.isOn) return
     this.press = { element, at: Date.now(), marks: [], draws: 0 }
   }
 
@@ -57,6 +65,7 @@ class BandTimings {
 
   /** Time work as one mark of the press under way. */
   async timed<T>(name: string, work: () => Promise<T>): Promise<T> {
+    if (!this.isOn) return work()
     const at = Date.now()
     try {
       return await work()
@@ -96,14 +105,26 @@ class BandTimings {
 /** The band's timings. */
 export const BAND_PERF = new BandTimings()
 
+/** Switch the timing log on when the chat's environment sets CDD_QUEUE_BAND_PERF to 1, and off otherwise; the engine
+ * takes the variable's name only as written in the call. */
+export async function switchPerfLog($: EngineInterface): Promise<void> {
+  try {
+    BAND_PERF.isOn = (await $.env.get('CDD_QUEUE_BAND_PERF')) === '1'
+  } catch {
+    BAND_PERF.isOn = false
+  }
+}
+
 /** The press on element ended: its line goes into the log. */
 export function notePressEnded($: EngineInterface, element: string): void {
+  if (!BAND_PERF.isOn) return
   const line = BAND_PERF.pressLine(element)
   if (line !== undefined) keepLine($, line)
 }
 
 /** A draw finished: its line goes into the log. */
 export function noteDrawn($: EngineInterface, timings: Timing[], tree: unknown): void {
+  if (!BAND_PERF.isOn) return
   keepLine($, BAND_PERF.drawLine(timings, tree))
 }
 
