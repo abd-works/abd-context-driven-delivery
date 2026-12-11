@@ -35,7 +35,7 @@ ON_ITS_GIVENS = {
 DRIVER = """
 const Component = require('./page.js');
 const asked = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-process.stdout.write(JSON.stringify(asked === 'acts' ? Component.scripted : asked.map(props => {
+process.stdout.write(JSON.stringify(asked === 'acts' ? Component.scripted : asked === 'givens' ? Component.givenScenarios : asked.map(props => {
   const page = new Component(props);
   page.componentDidMount();
   return page.state;
@@ -43,13 +43,24 @@ process.stdout.write(JSON.stringify(asked === 'acts' ? Component.scripted : aske
 """
 
 
-# every act the page scripts: its When effects, its step actions and its screens' own states
-SCRIPTED = "\nComponent.scripted = Object.keys(ACTS).concat(Object.keys(STEP_ACTIONS), Object.keys(OPENS));\nmodule.exports = Component;\n"
+# every act the page scripts: its When effects, its step actions and its screens' own states; and every scenario whose
+# Givens it sets up, by the scenario's path
+SCRIPTED = ("\nComponent.scripted = Object.keys(ACTS).concat(Object.keys(STEP_ACTIONS), Object.keys(OPENS));"
+            "\nComponent.givenScenarios = Object.keys(GIVEN_ACTIONS).concat(Object.keys(GIVENS));\nmodule.exports = Component;\n")
+UX_MAP = Path(__file__).parent / "ux.json"
+# A link of the UX map to a scenario or one of its steps: the scenario's path, the step's place after it left out.
+_SCENARIO_LINK = re.compile(r"\]\(#([^)#]+?)(?:/step-[^)]*)?\)")
 
 
 def _script(text: str) -> str:
     start = text.index(">", text.rindex("<script type=\"text/x-dc\" data-dc-script")) + 1
     return text[start:text.index("</script>", start)]
+
+
+def _linked_scenarios(ux_map: Path) -> set:
+    """The path of each scenario the UX map's screens link, by itself or by one of its steps: links the node tools keep
+    on the scenario's path when a story or scenario is renamed or moved."""
+    return set(_SCENARIO_LINK.findall(ux_map.read_text(encoding="utf-8")))
 
 
 def _act_options(text: str) -> list:
@@ -123,3 +134,7 @@ with description("the guidance page prototype's scripted states") as self:
 
     with it("should tell every pane on once when the Person opens the page"):
         expect(_told(self.none_as_when)).to(equal([pane["kind"] for pane in self.seed["panes"] if pane["on"]]))
+
+    with it("should set up the Givens only of scenarios the UX map's screens link, each by its scenario's path"):
+        linked = _linked_scenarios(UX_MAP)
+        expect([path for path in self.runs.drawn("givens") if path not in linked]).to(have_length(0))
