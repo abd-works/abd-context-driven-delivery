@@ -1,4 +1,4 @@
-import type { Register } from 'claude-code'
+import type { Register, RenderSurface } from 'claude-code'
 
 import {
   currentQueue,
@@ -26,6 +26,7 @@ import {
   followRobotStop,
   isEditing,
   leaveEdit,
+  EDIT_BOX,
   cancelEdit,
 } from './queue/prompt-queue'
 import { QueueView } from './queue/queue-view'
@@ -37,6 +38,9 @@ import { PLAN_TOOL, PROMPT_QUEUE_TOOL, SET_STEPS_TOOL, WRAP_UP_TOOL } from './qu
 function isRefused(ran: unknown): boolean {
   return Boolean((ran as { result?: { isError?: boolean } } | undefined)?.result?.isError)
 }
+
+/** The surface the band was last drawn on: a focus move names none, and the desktop's alone scrolls to the ring. */
+let drawnSurface: RenderSurface | undefined
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -140,6 +144,12 @@ export const register: Register = on => {
   // was typed in it; the focus leaving the band's elements, as the desktop app moves it when it takes Escape, cancels.
   on('ui.focus', { component: 'AbovePrompt' }, async ($, e, next) => {
     await leaveEdit($, e.element)
+    // A click on the desktop leaves no focus ring on a title, a mark or a glyph: the desktop scrolls the element holding
+    // the ring back under the pointer each time the band grows, so the band jumped after every card it opened, until the
+    // window lost the focus. Only the text box open in place takes the ring there, as the person types in it.
+    if (drawnSurface === 'desktop' && e.origin.kind === 'person' && e.element !== undefined && e.element !== EDIT_BOX) {
+      return {}
+    }
 
     return next(e)
   })
@@ -177,6 +187,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    drawnSurface = e.surface
     if (e.props.hasSurvey) {
       return next(e)
     }

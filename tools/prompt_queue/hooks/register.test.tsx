@@ -959,6 +959,38 @@ test("the band losing the focus while a card's text box is open closes it and pu
     .toEqual([['Write the scenarios', 'Run the unit tier'], null, false])
 })
 
+/** Whether a click of the person's on element, after the band was drawn on surface, moved the focus ring onto it. */
+async function ringMovedByClick($: TestEngine, on: TestOn, surface: 'desktop' | 'terminal', element: string) {
+  seedQueue(on, true)
+  const moved: string[] = []
+  on('ui.focus', (_, e) => {
+    moved.push((e as { element?: string }).element ?? '')
+    return {}
+  })
+  const ui = await $.ui.mount({ ...BAND, surface })
+  await $.ui.focus({ component: 'AbovePrompt', requestId: BAND.requestId, element, origin: { kind: 'person' } } as never)
+  await ui.unmount()
+  return moved.includes(element)
+}
+
+// The person, 2026-12-10: the band scrolled "until I open another card, and then it happens again, until I click outside
+// the UI". The desktop scrolls the element holding the focus ring back into view as the band grows; a click leaves none.
+test('a click on the desktop leaves no focus ring on a card title', async ($, on) => {
+  expect(await ringMovedByClick($, on, 'desktop', 'card-title-a')).toBe(false)
+})
+
+test("a click on the desktop leaves no focus ring on a card's step count", async ($, on) => {
+  expect(await ringMovedByClick($, on, 'desktop', 'steps-a')).toBe(false)
+})
+
+test('the text box open in place takes the focus ring on the desktop', async ($, on) => {
+  expect(await ringMovedByClick($, on, 'desktop', EDIT_BOX)).toBe(true)
+})
+
+test('in the terminal the focus ring moves onto a card title, as the arrows walk the band', async ($, on) => {
+  expect(await ringMovedByClick($, on, 'terminal', 'card-title-a')).toBe(true)
+})
+
 test('a card being edited shows none of its hover buttons', async ($, on) => {
   seedQueue(on, true)
 
