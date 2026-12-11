@@ -1,0 +1,38 @@
+{
+  "chat": "a80651f3-a22e-4c65-a4be-e776b5fca1d7",
+  "taken_off": "2026-12-11T20:13:19.849746+00:00",
+  "prompts": [
+    {
+      "id": "9a4789a13f13",
+      "text": "DUMMY: Save a story map edit to every format within 1 s",
+      "steps": [
+        {
+          "text": "Spec: one node edit writes markdown and drawio",
+          "state": "done"
+        },
+        {
+          "text": "Write through PersistentNode",
+          "state": "done"
+        },
+        {
+          "text": "Time the write in the perf spec",
+          "state": "done"
+        },
+        {
+          "text": "Heavy spec: drawio save keeps the person's notes",
+          "state": "in_progress"
+        },
+        {
+          "text": "[human review] Open the drawio after a save: are your notes still on every cell?",
+          "state": "pending"
+        },
+        {
+          "text": "echo",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gizmo"
+    }
+  ]
+}
