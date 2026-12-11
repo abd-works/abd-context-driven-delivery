@@ -214,3 +214,8 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **Lead's decision:** commented on and closed #193 on GitHub, as the debug command that opened it asks.
     - **Queued for Graph as 66498bcf5fec:** the Errno 22 write failures in server.log.
     - Live only after the next cdd.restart.
+73. **Batched cdd.restart.** The import check passed. The restart answered is_restarted with "tools": 0 and no exceptions, and ping answers pong. Watch whether "tools": 0 is only a count quirk.
+    - **Now live:** Graph's speed-up for checking one file, the #193 batch fix (57d421a74), the change-log stereotype fix, Reading's path-and-reason change and its spec cards, Reading's Example-heading fix (c9671024b), and Analyst's UX rules.
+    - **Graph's batch heavy specs:** node_batch passes 16, drawn_removal_budget passes 4, graph_replay_restart passes 5.
+74. **Mockup's Switch Session gap.** One scenario's graph path didn't match the screen's link, because the test file sits outside its story's folder.
+    - **Lead's decision:** move the file with epic.move_story_tests, fixing the cause, instead of adding a screen-relink node tool.
