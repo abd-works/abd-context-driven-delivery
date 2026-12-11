@@ -137,6 +137,29 @@ class StoryFilesMovedInGraph:
         nodes.drop(ids)
 
 
+class StoryLinksMovedInGraph:
+    """*StoryLinksMovedInGraph* is the rewrite of the links a file of the knowledge graph writes to story files a move
+    took to another folder, such as the story map's link from each story to its scenarios file, made on what the graph
+    holds of that file: each node read from it writes the new targets, as a read of the file would give it, and the
+    file is not read again, since a story map read again reads every story file with it (card eadf8b9128b7)."""
+
+    def __init__(self, graph: Graph, file: Path, links: dict[str, str]) -> None:
+        self._graph = graph
+        self._file = file
+        self._links = links
+
+    def made(self) -> bool:
+        """Rewrite the links in each node read from the file, in each practice that read one; always taken."""
+        for practice in self._graph.practices.opened.values():
+            nodes = practice.reading.in_graph
+            if nodes is None or not nodes.source_root or not self._file.resolve().is_relative_to(Path(nodes.source_root).resolve()):
+                continue
+            name = self._file.resolve().relative_to(Path(nodes.source_root).resolve()).as_posix()
+            for node in [node for node in nodes.nodes() if node.source is not None and node.source.file == name]:
+                _links_rewritten_in(node, self._links)
+        return True
+
+
 def _under(file: str, folder: str) -> bool:
     """Whether file, a path from a practice's source root, is folder or lies under it."""
     return file == folder or file.startswith(f"{folder}/")

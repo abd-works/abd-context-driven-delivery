@@ -9,7 +9,7 @@ from pathlib import Path
 from expects import be_false, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.stories.model.story_folder_moved import StoryFolderMoved
+from cdd_guidance.practices.stories.model.story_folder_moved import StoryFolderMoved, links_to_moved_files
 
 # A scenarios file that links a model document above story_tests, a scenarios file of another sub-epic, and one beside it.
 SCENARIOS = (
@@ -74,3 +74,21 @@ with description("story files moved to the folder an epic's new path names"):
         with it("should import each module by a path reaching it from the new folder, one the move took beside it as it was"):
             expect((self.story_tests / "shop/basket/fill-cart/fill_cart_story.test.ts").read_text(encoding="utf-8")).to(equal(self.test.replace(
                 '"../../story-test"', '"../../../story-test"').replace('"../pay/pay-steps"', '"../../../sell/pay/pay-steps"')))
+
+    # Card eadf8b9128b7: the story map links each story to the file that writes its scenarios.
+    with context("linked to from the story map beside story_tests"):
+        with before.each:
+            self.map_folder = self.story_tests.parent / ".context"
+            moved = [(self.story_tests / "sell/fill-cart/fill_cart_story.test.md", self.story_tests / "shop/basket/fill-cart/fill_cart_story.test.md")]
+            self.text, self.rewritten = links_to_moved_files(
+                "### (S) Shopper --> [Add Book](../story_tests/sell/fill-cart/fill_cart_story.test.md#story-add-book)\n"
+                "### (S) Shopper --> [Pay By Card](../story_tests/sell/pay/pay_story.test.md#story-pay-by-card)\n", self.map_folder, moved)
+
+        with it("should lead each link to a moved file to its new place, its anchor kept"):
+            expect(self.text.splitlines()[0]).to(equal("### (S) Shopper --> [Add Book](../story_tests/shop/basket/fill-cart/fill_cart_story.test.md#story-add-book)"))
+
+        with it("should leave a link to a file the move left where it was"):
+            expect(self.text.splitlines()[1]).to(equal("### (S) Shopper --> [Pay By Card](../story_tests/sell/pay/pay_story.test.md#story-pay-by-card)"))
+
+        with it("should answer each target it rewrote, old to new"):
+            expect(self.rewritten).to(equal({"../story_tests/sell/fill-cart/fill_cart_story.test.md": "../story_tests/shop/basket/fill-cart/fill_cart_story.test.md"}))

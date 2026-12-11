@@ -24,8 +24,8 @@ from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryMovedInGraph
 from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
-from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph
-from cdd_guidance.practices.stories.model.story_folder_moved import SCRIPT_SUFFIXES, StoryFileInTheWay, StoryFolderMoved, relative_imports_moved
+from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph, StoryLinksMovedInGraph
+from cdd_guidance.practices.stories.model.story_folder_moved import SCRIPT_SUFFIXES, StoryFileInTheWay, StoryFolderMoved, links_to_moved_files, relative_imports_moved
 from cdd_guidance.practices.stories.model.story_section_moved import StorySectionMoved
 from cdd_guidance.practices.stories.model.story_section_moved_in_graph import StorySectionMovedInGraph
 from cdd_guidance.practices.stories.model.story_block_moved_in_graph import StoryBlockMovedInGraph
@@ -398,6 +398,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             moved = folder_moved.moved()
         except StoryFileInTheWay as in_the_way:
             raise StoryMapEditRefused(self._model, "save", str(in_the_way)) from in_the_way
+        # The map's links first, so a read of the moved files again finds each link of the map leading to a file there.
+        self._links_to_moved_files(moved)
         in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path), folder_moved.links_rewritten)
         held, read_again = in_graph.held, in_graph.read_again
         if held:
@@ -405,6 +407,19 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         if read_again:
             self._session.session_graph.read_again([place for pair in read_again for place in pair])
         return bool(moved)
+
+    def _links_to_moved_files(self, moved: list[tuple[Path, Path]]) -> None:
+        """Have each link this story map writes to a story file moved, each its old and new place, lead to its new place
+        (``links_to_moved_files``), written through the lines the knowledge graph keeps of the map, and have the graph
+        take the rewrite in place (*StoryLinksMovedInGraph*) rather than read the map again (card eadf8b9128b7)."""
+        if not moved or not is_story_map_file(self._path) or self.own_format != Format("markdown"):
+            return
+        texts = self._session.graph.file_texts
+        text, rewritten = links_to_moved_files("".join(texts.of(self._path)), self._path.parent, moved)
+        if not rewritten:
+            return
+        self._file_rewritten(self._path, text)
+        self._session.session_graph.changed_in_place([self._path], StoryLinksMovedInGraph(self._session.graph, self._path, rewritten).made)
 
     def story_sections_moved(self, story: StoryNode, old_path: str, new_path: str) -> bool:
         """Move story's section out of each markdown scenarios file it shares with the other stories of the sub-epic its

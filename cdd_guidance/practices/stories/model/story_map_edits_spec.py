@@ -561,6 +561,18 @@ def _scenario_files(project: "StoryMapProject", path: str) -> list[str]:
     return [node.source.file for node in stories.nodes_at_path(path)]
 
 
+def _map_nodes_naming(project: "StoryMapProject", text: str) -> list[str]:
+    """The path of each node of the session's knowledge graph read from the story map whose name, facts or what it
+    keeps of its read write text."""
+    graph = ToolCall({}, project.root).session.graph
+    named = []
+    for practice in graph.practices.opened.values():
+        for node in practice.reading.in_graph.nodes():
+            if node.source is not None and node.source.file == MAP_FILE and text in repr((node.name, node.data, {key: value for key, value in vars(node).items() if isinstance(value, (str, list, tuple, dict))})):
+                named.append(node.path)
+    return named
+
+
 def _files_held_under(project: "StoryMapProject", folder: str) -> list[str]:
     """Each file under folder, from the project, that a node of any practice in the session's knowledge graph is read
     from."""
@@ -2437,6 +2449,37 @@ with description("a story map edited through its tools") as self:
 
             with it("should hold the story's scenario at the path its new folder gives it (card d61f64bfe8b3)"):
                 expect(_scenario_files(self.project, "move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/open-story-ui-side-panel-from-chat-bar/press-opens-the-editor")).to(equal([SCENARIO_FILE]))
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+        # Card eadf8b9128b7: a story map links each story to the file that writes its scenarios, so a move of that file
+        # leaves the link on the old folder unless the move rewrites it.
+        with context("with a sub-epic whose story files a move left in the folder its old path names, the story map linking a story to its scenarios file there, brought to its path"):
+            with before.all:
+                left = SCENARIO_FILE.replace("move-work-forward-from-chat-bar/", "left-behind/")
+                linked = HAND_WRITTEN_MAP.replace("### (S) Person --> Open Story UI Side Panel From Chat Bar", f"### (S) Person --> [Open Story UI Side Panel From Chat Bar](../{left}#story-open-story-ui-side-panel-from-chat-bar)")
+                self.project = StoryMapProject.fresh(linked)
+                self.project.write(left, "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                sub_epic = self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                with _files_read_again() as self.read_again:
+                    self.answer = self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path="left-behind/integrate-practice-content-editor-apps-in-chat-bar")
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should answer the move with the story map, refusing nothing"):
+                expect(self.answer).not_to(have_key("error"))
+
+            with it("should link the story on the story map to its scenarios file in the folder its path names"):
+                expect(self.project.map.read_text(encoding="utf-8")).to(contain(f"[Open Story UI Side Panel From Chat Bar](../{SCENARIO_FILE}#story-open-story-ui-side-panel-from-chat-bar)"))
+
+            with it("should leave no link on the story map to the folder its old path names"):
+                expect(self.project.map.read_text(encoding="utf-8")).not_to(contain("left-behind/"))
+
+            with it("should leave the knowledge graph holding no node of the story map that links to the folder its old path names"):
+                expect(_map_nodes_naming(self.project, "left-behind/")).to(equal([]))
+
+            with it("should read the story map again for nothing"):
+                expect([file for files in self.read_again for file in files if file == MAP_FILE]).to(equal([]))
 
             with it("should fail in Python for nothing"):
                 expect(self.changes.failure_of("python")).to(equal(""))

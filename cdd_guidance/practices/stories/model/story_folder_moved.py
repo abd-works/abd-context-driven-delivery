@@ -59,6 +59,29 @@ def relative_imports_moved(text: str, old_folder: str, new_folder: str, old_base
     return RELATIVE_IMPORT.sub(imported_from_there, text)
 
 
+def links_to_moved_files(text: str, folder: Path, moved: list[tuple[Path, Path]]) -> tuple[str, dict[str, str]]:
+    """text, markdown written in folder, such as the story map beside story_tests, with each relative link to a file
+    moved, each its old and new place, both absolute, leading to its new place, its anchor kept; with each target
+    rewritten, old to new. A link to any other file stays as it is."""
+    places = {_from(folder, old): _from(folder, new) for old, new in moved}
+    rewritten: dict[str, str] = {}
+
+    def led_there(link: re.Match) -> str:
+        target = link.group("target")
+        there = places.get(posixpath.normpath(target))
+        if there is None:
+            return link.group(0)
+        rewritten[target] = there
+        return f"]({there}{link.group('anchor') or ''})"
+
+    return RELATIVE_LINK.sub(led_there, text), rewritten
+
+
+def _from(folder: Path, file: Path) -> str:
+    """file as a relative link written in folder writes it."""
+    return Path(os.path.relpath(file, folder)).as_posix()
+
+
 class StoryFileInTheWay(FileExistsError):
     """A story file is already at the place a move would put another, with other text: moving over it would lose it."""
 
