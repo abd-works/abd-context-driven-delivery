@@ -120,6 +120,7 @@ class ProjectTestCode:
         self._declares_tests: dict[str, bool] = {}
         # Whether each file is test code, by its path from the root, found once: a refresh asks it of every node.
         self._test_code: dict[str, bool] = {}
+        self._example_code: dict[str, bool] = {}
         # The root's real path, found once, and each absolute file's path from it, found once per path text: a page asks
         # every fidelity about every file under a session's root, and on Windows each real path asks the disk.
         self._real_root: Path | None = None
@@ -149,8 +150,12 @@ class ProjectTestCode:
         return self._test_code[path]
 
     def is_example_code(self, file: str | Path | None) -> bool:
-        """Test code, or example code or a test double, which production rules judge but no seam holds."""
-        return self.is_test_code(file) or TestFileName(self._relative(file)).is_example
+        """Test code, or example code or a test double, which production rules judge but no seam holds, found once for
+        each file: the production rules ask it of every node a refresh checks."""
+        path = self._relative(file)
+        if path not in self._example_code:
+            self._example_code[path] = self.is_test_code(path) or TestFileName(path).is_example
+        return self._example_code[path]
 
     def _relative(self, file: str | Path | None) -> str:
         """The file named from the project's root, with forward slashes; a path outside the root as it is given."""

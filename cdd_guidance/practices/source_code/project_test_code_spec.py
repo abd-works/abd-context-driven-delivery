@@ -90,3 +90,29 @@ with description("the test code of a project") as self:
 
         with it("should answer from what it found the first time, in a few milliseconds"):
             expect(self.seconds).to(be_below(_ASKED_SECONDS))
+
+    # Card 2f5349326f11: the production rules ask whether a file is example code of every node a refresh checks, a
+    # quarter of a million asks on this repository, each parsing the file's name again.
+    with context("asked whether one file is example code many times"):
+        with before.all:
+            from cdd_guidance.practices.source_code import test_files
+
+            test_code = ProjectTestCode.from_project(_project(_CONFIG))
+            parsed = []
+            named = test_files.TestFileName
+
+            class Counted(named):
+                def __init__(self, file):
+                    parsed.append(file)
+                    super().__init__(file)
+
+            test_files.TestFileName = Counted
+            try:
+                for _ in range(_ASKS):
+                    test_code.is_example_code("shop/orders/order_service.py")
+            finally:
+                test_files.TestFileName = named
+            self.parsed = parsed
+
+        with it("should parse the file's name only while answering the first ask"):
+            expect(len(self.parsed)).to(be_below(10))
