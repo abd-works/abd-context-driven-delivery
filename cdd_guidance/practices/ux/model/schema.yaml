@@ -53,7 +53,7 @@ screen:
   interactions?: [interaction]
   where:
     - about 4 stories
-    - a screen is one unique combination of views; the same views at another step are a state of it, never another screen
+    - a screen is one unique combination of views; the same views at another step are a state of it, kept on the interaction that carries that step's pair, never another screen
     - chromeOf shares chrome with the named screen
     - name uses a domain term
     - at ia, regions are named areas
