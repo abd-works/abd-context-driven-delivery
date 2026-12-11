@@ -1,0 +1,85 @@
+"""The temp folders a graph's worker builds write in (*GraphTempFolders*): each is named for the process that made it, and
+the first one a process makes removes those a process left behind when it ended without removing them, as a cdd server
+stopped from outside on a restart leaves its graph's answers folder and the folder of a build it was running (card
+4f5abe036fca: %TEMP% held 25 GB of them and a worker ran out of disk)."""
+
+import os
+import shutil
+import tempfile
+import time
+from pathlib import Path
+
+from expects import be_false, be_true, expect
+from mamba import after, before, context, description, it
+
+from harness.graph.graph_temp_folders import ANSWERS_PREFIX, BUILD_PREFIX, GraphTempFolders
+
+# No process runs with an id this large, so a folder named for it is one an ended process left behind.
+_ENDED_PROCESS = 999_999_999
+_HOURS_AGO = time.time() - 7 * 60 * 60
+
+
+def _folder(root: Path, name: str, touched: float | None = None) -> Path:
+    folder = root / name
+    folder.mkdir()
+    (folder / "answer-1.json").write_text("{}", encoding="utf-8")
+    if touched is not None:
+        os.utime(folder, (touched, touched))
+    return folder
+
+
+with description("the temp folders of a process's graph builds"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-graph-temp-folders-spec-"))
+        self.folders = GraphTempFolders(self.root)
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("that it makes"):
+        with it("should name an answers folder for the process"):
+            expect(self.folders.made(ANSWERS_PREFIX).name.startswith(f"{ANSWERS_PREFIX}{os.getpid()}-")).to(be_true)
+
+        with it("should name a build's folder for the process"):
+            build = self.folders.build_folder()
+            expect(Path(build.name).name.startswith(f"{BUILD_PREFIX}{os.getpid()}-")).to(be_true)
+            build.cleanup()
+
+        with it("should remove a build's folder when the build ends"):
+            build = self.folders.build_folder()
+            build.cleanup()
+            expect(Path(build.name).exists()).to(be_false)
+
+    with context("with folders other processes left"):
+        with before.each:
+            self.ended_answers = _folder(self.root, f"{ANSWERS_PREFIX}{_ENDED_PROCESS}-abc123")
+            self.ended_build = _folder(self.root, f"{BUILD_PREFIX}{_ENDED_PROCESS}-def456")
+            self.running = _folder(self.root, f"{ANSWERS_PREFIX}{os.getppid()}-ghi789")
+            self.unnamed_old = _folder(self.root, f"{ANSWERS_PREFIX}k2j4h6g8", touched=_HOURS_AGO)
+            self.unnamed_recent = _folder(self.root, f"{BUILD_PREFIX}m1n3b5v7")
+            self.other = _folder(self.root, "cdd-graph-canvas-x9y8z7", touched=_HOURS_AGO)
+            self.folders.made(ANSWERS_PREFIX)
+
+        with it("should remove the answers folder of a process that has ended"):
+            expect(self.ended_answers.exists()).to(be_false)
+
+        with it("should remove the build folder of a process that has ended"):
+            expect(self.ended_build.exists()).to(be_false)
+
+        with it("should keep the folder of a process still running"):
+            expect(self.running.exists()).to(be_true)
+
+        with it("should remove a folder that names no process and that nothing has written in for hours"):
+            expect(self.unnamed_old.exists()).to(be_false)
+
+        with it("should keep a folder that names no process but was written in lately"):
+            expect(self.unnamed_recent.exists()).to(be_true)
+
+        with it("should keep a folder of any other kind"):
+            expect(self.other.exists()).to(be_true)
+
+        with context("and folders left again since the first it made"):
+            with it("should leave them to the next process, sweeping once"):
+                again = _folder(self.root, f"{BUILD_PREFIX}{_ENDED_PROCESS}-qrs321")
+                self.folders.made(ANSWERS_PREFIX)
+                expect(again.exists()).to(be_true)

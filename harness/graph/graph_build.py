@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 import logging
 import shutil
-import tempfile
 import threading
 import traceback
 import weakref
@@ -30,6 +29,7 @@ from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.document_links import LINKS, DocumentLinks
 from harness.graph.file_lines import BuildReads
 from harness.graph.graph_manifest import GraphManifest
+from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
 from harness.graph.json_parts import JsonParts
 from harness.graph.load_scope import LoadScope
 from harness.graph.rule_reach import RuleReach
@@ -429,7 +429,7 @@ class HeldAnswer:
     def next_file(self) -> Path:
         """A file of this graph's for the next worker's answer."""
         if self._folder is None:
-            self._folder = Path(tempfile.mkdtemp(prefix="cdd-graph-answers-"))
+            self._folder = GRAPH_TEMP_FOLDERS.made(ANSWERS_PREFIX)
             weakref.finalize(self, shutil.rmtree, str(self._folder), True)
         # A temp folder clean-up can remove the folder while the server runs; make it again so the worker can write.
         self._folder.mkdir(parents=True, exist_ok=True)
@@ -526,7 +526,7 @@ class WorkerBuild:
         answer, and lets them go while it waits for another build's worker too (``_turn_taken``). It lets go of the worker
         before it waits for the reads, and a build holding the reads that waits for the worker never holds it, so
         neither ever waits on the other."""
-        with tempfile.TemporaryDirectory(prefix="cdd-graph-build-") as folder:
+        with GRAPH_TEMP_FOLDERS.build_folder() as folder:
             order_file, changes_file, errors_file = (Path(folder) / name for name in ("order.json", "changes.json", "errors.txt"))
             files = [str(order_file), str(answer), str(changes_file), str(errors_file)]
             exit_code = self._worker_answered(ordered, files, answer)
