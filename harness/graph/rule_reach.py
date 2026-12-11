@@ -7,6 +7,8 @@ import json
 from functools import cached_property
 from typing import TYPE_CHECKING
 
+from harness.graph.edge import CAME, WENT
+
 if TYPE_CHECKING:
     from harness.graph.edge import Edge
     from harness.graph.graph import Graph, Node
@@ -34,53 +36,53 @@ class RuleReach:
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
+        opened = list(graph.practices.opened.values())
         # Each open practice's nodes as they were.
-        self._held_before = {practice: practice.reading.in_graph.nodes() for practice in graph.practices.opened.values()}
+        self._held_before = {practice: practice.reading.in_graph.nodes() for practice in opened}
         self._records_before = {id(node): self._record(node) for nodes in self._held_before.values() for node in nodes}
-        # Each open practice's edges as they were.
-        self._edges_before_of = {practice: practice.reading.in_graph.edge_index.of() for practice in graph.practices.opened.values()}
-        self._edges_before = [edge for edges in self._edges_before_of.values() for edge in edges]
-        # Each edge's key as it was, by the edge's id: their nodes stay alive, so no node read now takes the id of one
-        # dropped. Each edge is keyed once as it was and once as it is now (``_keys_now``): keying it again for each
-        # question asked keyed 1.8 million edges a one-file refresh on this repository (card 2f5349326f11).
-        self._key_before_of = {id(edge): self._key(edge) for edge in self._edges_before}
-        self._keys_before = set(self._key_before_of.values())
+        # Each open practice's edges are compared through the log its edge index keeps from now until the refresh is
+        # checked, not by keying every edge before and after it (card 2f5349326f11).
+        for practice in opened:
+            practice.reading.in_graph.edge_index.keep_log()
         # What changed in each practice a check over the whole of it asked about.
         self._changed_in: dict[PracticeGuidance, _PracticeReach] = {}
 
     @cached_property
     def reached(self) -> set[int]:
         """The ids of the nodes the graph holds now that the change reaches."""
-        edges = self._edges()
         reached = {end for parent, _kind, child, _facts in self._changed_keys for end in (parent, child)}
         moved = self._moved
         reached |= moved.keys()
-        reached |= {id(edge.parent if id(edge.child) in moved else edge.child) for edge in edges if id(edge.parent) in moved or id(edge.child) in moved}
-        return reached | self._inheriting(moved, edges)
+        for node in moved.values():
+            reached |= {id(edge.parent if edge.child is node else edge.child) for edge in self._edges_touching(node)}
+        return reached | self._inheriting(moved)
 
     def changes(self, practice: PracticeGuidance) -> bool:
         """Whether the change reached what practice holds: a node of it came, went, or holds another place or other
         facts, or an edge it keeps came, went or changed its facts. A practice it did not reach holds what it held, so
-        its explorer tree, placed from its nodes and edges, stays as it was."""
+        its explorer tree, placed from its nodes and edges, stays as it was. The first ask ends every practice's log of
+        edges, which the refresh asks once it has read its files."""
+        changed_keys = self._changed_keys
         now = practice.reading.in_graph.nodes()
         if {id(node) for node in now} != {id(node) for node in self._held_before.get(practice, [])}:
             return True
         moved = self._moved
         if any(id(node) in moved for node in now):
             return True
-        changed = self._changed_keys
-        if any(self._key_before_of[id(edge)] in changed for edge in self._edges_before_of.get(practice, [])):
-            return True
-        return any(self._key_now(edge) in changed for edge in practice.reading.in_graph.edge_index.of())
+        return bool(changed_keys) and bool(self._changed_of.get(practice, True))
 
     def left(self, node: Node) -> bool:
         """Whether the change left node as it was: held before, in the same place, with the same facts."""
         return id(node) in self._records_before and id(node) not in self._moved
 
     def left_edge(self, edge: Edge) -> bool:
-        """Whether the change left edge as it was: held before, between the same nodes, with the same facts."""
-        key = self._key_now(edge)
-        return key in self._keys_before and key not in self._changed_keys
+        """Whether the change left edge as it was: held before, between the same nodes, with the same facts. An edge
+        its practice's log never names was there before and is there still."""
+        key = edge.compared_as()
+        if key in self._changed_keys:
+            return False
+        first = self._first_change.get(key)
+        return first is None or first == WENT
 
     def reaches(self, check: PracticeGraphRule, practice: PracticeGuidance) -> bool:
         """Whether the change reaches what check reads over the whole of practice: always for a check that declares no
@@ -109,24 +111,44 @@ class RuleReach:
 
     @cached_property
     def _changed_keys(self) -> set[EdgeKey]:
-        """The edges that went, came or changed their facts, as the reach compares them."""
-        return set(self._keys_now.values()) ^ self._keys_before
-
-    @cached_property
-    def _keys_now(self) -> dict[int, EdgeKey]:
-        """Each edge's key as it is now, once the refresh has read its files, by the edge's id."""
-        return {id(edge): self._key(edge) for edge in self._edges()}
-
-    def _key_now(self, edge: Edge) -> EdgeKey:
-        known = self._keys_now.get(id(edge))
-        return known if known is not None else self._key(edge)
+        """The edges that went, came or changed their facts, as the reach compares them: from each practice's log, an
+        edge whose first and last change are the same, since one that went and came back the same, as a link worked out
+        again finds it, is where it was; every edge of a practice no log kept for, as a whole read changes them all.
+        Each practice's changed keys are kept too (``_changed_of``), with the first change of each key logged."""
+        changed: set[EdgeKey] = set()
+        self._changed_of: dict[PracticeGuidance, set[EdgeKey]] = {}
+        self._first_change: dict[EdgeKey, str] = {}
+        self._logged_edges: list[Edge] = []
+        for practice in self._graph.practices.opened.values():
+            index = practice.reading.in_graph.edge_index
+            log = index.take_log()
+            if log is None:
+                edges = index.of()
+                own = {edge.compared_as() for edge in edges}
+                self._logged_edges.extend(edges)
+                self._first_change.update((key, CAME) for key in own)
+            else:
+                last: dict[EdgeKey, str] = {}
+                for change, key, edge in log:
+                    self._first_change.setdefault(key, change)
+                    last[key] = change
+                    self._logged_edges.append(edge)
+                own = {key for key, change in last.items() if self._first_change[key] == change}
+            self._changed_of[practice] = own
+            changed |= own
+        return changed
 
     @cached_property
     def _changed_edges(self) -> list[Edge]:
         """The edges that went, came or changed their facts, as they were and as they are now."""
         changed = self._changed_keys
-        before = [edge for edge in self._edges_before if self._key_before_of[id(edge)] in changed]
-        return before + [edge for edge in self._edges() if self._key_now(edge) in changed]
+        seen: set[int] = set()
+        found: list[Edge] = []
+        for edge in self._logged_edges:
+            if id(edge) not in seen and edge.compared_as() in changed:
+                seen.add(id(edge))
+                found.append(edge)
+        return found
 
     @cached_property
     def _moved(self) -> dict[int, Node]:
@@ -135,18 +157,26 @@ class RuleReach:
         nodes = [node for practice in self._graph.practices.opened.values() for node in practice.reading.in_graph.nodes()]
         return {id(node): node for node in nodes if self._records_before.get(id(node)) != self._record(node)}
 
-    def _inheriting(self, moved: dict[int, Node], edges: list[Edge]) -> set[int]:
+    def _edges_touching(self, node: Node) -> list[Edge]:
+        """Every edge, in any open practice, leaving or reaching node."""
+        found: list[Edge] = []
+        for practice in self._graph.practices.opened.values():
+            index = practice.reading.in_graph.edge_index
+            found.extend(index.leaving(node))
+            found.extend(index.reaching(node))
+        return found
+
+    def _inheriting(self, moved: dict[int, Node]) -> set[int]:
         """Each node a direct edge hangs below a moved node, however deep, that reads one of the facts that changed there
         from it, since it holds no fact of that name itself."""
-        children: dict[int, list[Node]] = {}
-        for edge in edges:
-            if edge.display == "direct":
-                children.setdefault(id(edge.parent), []).append(edge.child)
+        indexes = [practice.reading.in_graph.edge_index for practice in self._graph.practices.opened.values()]
         found: set[int] = set()
         waiting = [(node, self._changed_facts(node)) for node in moved.values()]
         while waiting:
             node, facts = waiting.pop()
-            for child in children.get(id(node), []):
+            if not facts:
+                continue
+            for child in (child for index in indexes for child in index.direct_children(node)):
                 inherited = {fact for fact in facts if not child.has_fact(fact)}
                 if inherited and id(child) not in found:
                     found.add(id(child))
@@ -161,29 +191,10 @@ class RuleReach:
         held, now = json.loads(before)[3], json.loads(self._record(node))[3]
         return {fact for fact in held.keys() | now.keys() if held.get(fact) != now.get(fact)}
 
-    def _edges(self) -> list[Edge]:
-        return [edge for practice in self._graph.practices.opened.values() for edge in practice.reading.in_graph.edge_index.of()]
-
-    def _key(self, edge: Edge) -> EdgeKey:
-        """What tells edge apart as the reach compares edges: its ends, its kind and its facts. The facts are a tuple of
-        each name with its values, since nearly every edge holds none and writing each edge's facts as text took seconds
-        on a large graph (card 60058fc5eccd); a fact holding a value no tuple can hold is compared as its text."""
-        return (id(edge.parent), edge.kind, id(edge.child), _facts_key(edge.facts) if edge.facts else ())
-
     def _record(self, node: Node) -> str:
         """What a rule reads of the node itself: its place and its facts, as text."""
         source = node.source
         return _RECORD_TEXT.encode([source.file, source.start_line, source.end_line, node.facts])
-
-
-def _facts_key(facts: dict) -> tuple:
-    """facts as a value that compares equal only to the same facts: each name, in order, with its values."""
-    try:
-        key = tuple(sorted((name, tuple(values)) for name, values in facts.items()))
-        hash(key)
-        return key
-    except TypeError:
-        return (json.dumps(facts, sort_keys=True, default=str),)
 
 
 class _PracticeReach:

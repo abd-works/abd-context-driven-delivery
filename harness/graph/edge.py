@@ -5,6 +5,8 @@ sit below all of them."""
 
 from __future__ import annotations
 
+import json
+
 from typing import TYPE_CHECKING, Callable, Generic, Iterable, NotRequired, TypedDict, TypeVar
 
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
@@ -94,6 +96,12 @@ class Edge(Generic[End]):
         edge_type = EdgeType(str(record["kind"]), int(record.get("order") or 0), str(record.get("display") or "direct"))
         return Edge(edge_type, str(record["parent"]), str(record["child"]), record.get("facts"))
 
+    def compared_as(self) -> tuple:
+        """What tells the edge apart when a refresh compares edges: its ends, its kind and its facts. The facts are a
+        tuple of each name with its values, since nearly every edge holds none and writing each edge's facts as text took
+        seconds on a large graph (card 60058fc5eccd); a fact holding a value no tuple can hold is compared as its text."""
+        return (id(self.parent), self.type.kind, id(self.child), _facts_key(self.facts) if self.facts else ())
+
     def keep_facts(self, facts: EdgeFacts) -> None:
         """Add each value of facts to the fact of its name, once and in the order they come: one class reaching another
         in two ways keeps both. A value is looked for among those kept by a set, not along the list, since a fact can
@@ -157,6 +165,21 @@ class Edge(Generic[End]):
 # The most nodes whose leaving edges changed that the explorer tree places again one by one; past it the whole tree is
 # placed again, which takes about as long.
 _TOUCHED_AT_MOST = 30_000
+# The most edge changes a refresh's log holds; past it every edge is compared, as a whole read changes them all.
+_LOGGED_AT_MOST = 1_000_000
+# The changes a log of edges holds: an edge that came, as recorded or with new facts, and one that went.
+CAME = "came"
+WENT = "went"
+
+
+def _facts_key(facts: dict) -> tuple:
+    """facts as a value that compares equal only to the same facts: each name, in order, with its values."""
+    try:
+        key = tuple(sorted((name, tuple(values)) for name, values in facts.items()))
+        hash(key)
+        return key
+    except TypeError:
+        return (json.dumps(facts, sort_keys=True, default=str),)
 
 
 class EdgeIndex:
@@ -182,6 +205,10 @@ class EdgeIndex:
         # by its id, so the tree places again only those nodes; none once so many were touched that placing the whole
         # tree again is as quick, as after a whole read, and so a graph that places no tree holds no dropped node.
         self._touched: dict[int, Node] | None = {}
+        # Each edge that came or went, or whose facts changed, while a refresh is checked (``keep_log``), as the change,
+        # the edge's key and the edge, in the order they came; none when no log is kept or it ran past its cap.
+        self._log: list[tuple[str, tuple, Edge]] | None = None
+        self._logging = False
 
     def of(self, kind: str | None = None) -> list[Edge]:
         """Every edge held, or only those of kind, in the order they were recorded."""
@@ -202,7 +229,9 @@ class EdgeIndex:
         if (id(parent), id(child)) in pairs:
             if facts:
                 held = next(edge for edge in self._from_parent[kind][id(parent)] if edge.child is child)
+                self._logged(WENT, held)
                 held.keep_facts(facts)
+                self._logged(CAME, held)
                 self._changed()
             return False
         self.types.setdefault(kind, edge_type)
@@ -212,12 +241,36 @@ class EdgeIndex:
         self._from_parent.setdefault(kind, {}).setdefault(id(parent), []).append(edge)
         self._to_child.setdefault(id(child), []).append(edge)
         self._touch(edge)
+        self._logged(CAME, edge)
         if edge.display == "direct":
             if self._direct_edges is not None:
                 self._direct_edges.setdefault(id(child), edge)
             self._placed(child)
         self._changed()
         return True
+
+    def keep_log(self) -> None:
+        """Start a log of each edge that comes or goes, or whose facts change, which a refresh's rule reach takes once
+        the refresh has read its files: keying every edge before and after a refresh to compare them took 2 s of a
+        one-file refresh on this repository (card 2f5349326f11). A log started again forgets what it held."""
+        self._log = []
+        self._logging = True
+
+    def take_log(self) -> list[tuple[str, tuple, Edge]] | None:
+        """The log kept since ``keep_log``, ending it; none when no log was kept, or the edges changed past what a log
+        holds, as when every edge went, so every edge is to be compared."""
+        log = self._log if self._logging else None
+        self._log = None
+        self._logging = False
+        return log
+
+    def _logged(self, change: str, edge: Edge) -> None:
+        log = self._log
+        if log is None:
+            return
+        log.append((change, edge.compared_as(), edge))
+        if len(log) > _LOGGED_AT_MOST:
+            self._log = None
 
     def take_touched(self) -> dict[int, Node] | None:
         """Each node whose leaving edges came, went or moved since this was last asked, by its id; none when so many did
@@ -287,6 +340,7 @@ class EdgeIndex:
         place it changed: for a direct edge its child and the siblings of its kind after it."""
         kind = edge.kind
         self._touch(edge)
+        self._logged(WENT, edge)
         self._pairs[kind].discard((id(edge.parent), id(edge.child)))
         siblings = self._from_parent[kind].get(id(edge.parent), [])
         at = next((index for index, held in enumerate(siblings) if held is edge), len(siblings))
@@ -346,6 +400,7 @@ class EdgeIndex:
         self._pairs[kind].add((id(parent), id(child)))
         self._to_child.setdefault(id(child), []).append(edge)
         self._touch(edge)
+        self._logged(CAME, edge)
         if edge.display == "direct":
             self._direct_edge_found_again(child)
             for node in {id(node): node for node in [*changed, *(held.child for held in siblings)]}.values():
@@ -410,6 +465,7 @@ class EdgeIndex:
         self._from_parent = {}
         self._to_child = {}
         self._direct_edges = None
-        # Every node's edges went, so the explorer tree is placed whole again.
+        # Every node's edges went, so the explorer tree is placed whole again, and a refresh compares every edge.
         self._touched = None
+        self._log = None
         self._placed(None)

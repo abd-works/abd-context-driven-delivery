@@ -142,3 +142,67 @@ with description("a graph held from its saved file, refreshed with one changed f
     with it("should make no rules on a node the change does not reach, whose type carries no rule it runs again"):
         unmade = [(node.type, node.name) for node in self.held.practice.reading.in_graph.nodes() if node._rules is None]
         expect(unmade).to(equal([("Parameter", "sku")]))
+
+
+def _reach_over_shop() -> tuple[RuleFixture, "RuleReach"]:
+    """The shop read whole, with a reach of a refresh started over it, which keeps each practice's log of edges."""
+    from harness.graph.rule_reach import RuleReach
+
+    held = practice_from_files(_SHOP)
+    return held, RuleReach(held.practice.reading.graph)
+
+
+def _edge_to(held: RuleFixture, name: str):
+    """The first edge of the shop reaching the node called name."""
+    index = held.practice.reading.in_graph.edge_index
+    return next(edge for edge in index.of() if edge.child.name == name)
+
+
+with description("the reach of a refresh, which compares edges by the log each practice's edges keep") as self:
+    with context("with an edge dropped and recorded again as it was, as a link worked out again finds it"):
+        with before.all:
+            self.held, self.reach = _reach_over_shop()
+            index = self.held.practice.reading.in_graph.edge_index
+            edge = _edge_to(self.held, "total")
+            index.drop_edges([edge])
+            index.record(edge.type, edge.parent, edge.child, edge.facts)
+            self.again = next(held for held in index.from_parent(edge.kind, edge.parent) if held.child is edge.child)
+
+        with it("should leave the edge as it was"):
+            expect(self.reach.left_edge(self.again)).to(equal(True))
+
+        with it("should not change the practice"):
+            expect(self.reach.changes(self.held.practice)).to(equal(False))
+
+    with context("with an edge dropped"):
+        with before.all:
+            self.held, self.reach = _reach_over_shop()
+            self.edge = _edge_to(self.held, "total")
+            self.held.practice.reading.in_graph.edge_index.drop_edges([self.edge])
+
+        with it("should change the practice"):
+            expect(self.reach.changes(self.held.practice)).to(equal(True))
+
+        with it("should reach both ends of the edge"):
+            expect(self.reach.reached).to(contain(id(self.edge.parent), id(self.edge.child)))
+
+    with context("with no edge changed"):
+        with before.all:
+            from harness.graph.edge import Edge
+
+            self.held, self.reach = _reach_over_shop()
+            compared = Edge.compared_as
+            self.keyed = []
+
+            def counted(edge):
+                self.keyed.append(edge)
+                return compared(edge)
+
+            Edge.compared_as = counted
+            try:
+                self.reach.changes(self.held.practice)
+            finally:
+                Edge.compared_as = compared
+
+        with it("should key no edge to compare it"):
+            expect(self.keyed).to(be_empty)
