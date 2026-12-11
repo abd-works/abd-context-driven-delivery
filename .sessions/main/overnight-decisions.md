@@ -298,3 +298,12 @@ Decisions the lead and the robots made while the person slept, each to be checke
         - 8 scenarios have no screen, and some acts are 'none'. Both are folded into those two cards.
     - Your review: Mockup's design choices. Locked actions are drawn as dots, with an orange "Activate". The two new scenes quote the scenario word for word.
     - Heavy specs (project_story_canvas, story_screen, screen_walk, ux_render) are held until Graph's profiling frees memory.
+95. **pml-web canvas render (card a4bbd6153448, Reading).**
+    - pml-web had leftover `<!-- id: -->` marks: 44 story test files, 50 in tests/.context/story-map.md, 1772 in ux/ux.json. I removed them with scripts/drop_identity_marks.py, which Reading extended in fd008d93b. Backups are in the lead's scratchpad. **pml-web's changes are uncommitted, for you.**
+    - Display Plans now places. Left-out screens now raise ScreenLeftOut with the reason, not a KeyError.
+    - Next blocker: pml-web's ux.json scope is empty, and the UxMapScopesNothing check rejects that. Reading made scope editable through ux-map.edit_field (55a9b984e), and I restarted.
+    - The edit_field call from this chat to pml-web's file says PersistentNodeNotFound, sent back to Reading. **Your decision:** the scope. Reading proposes all 7 epics; leave out Manage Credentials for onboarding only.
+    - 2 stale showsSteps links in pml-web need a choice of step, in pml-web's chat:
+        - enter-porting-number links a Then step of "Port the number — verification skipped";
+        - pay-and-subscribe links the When step of "The order is not finished".
+    - The board timeout from the chat bar was the busy server; nothing changed.
