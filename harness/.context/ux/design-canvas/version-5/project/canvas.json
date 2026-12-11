@@ -143,6 +143,10 @@
    "name": "Track changes in git"
   },
   {
+   "id": "screen-track-changes-in-git-2",
+   "name": "Track changes in git 2"
+  },
+  {
    "id": "screen-GuidancePage",
    "name": "Guidancepage"
   }
@@ -151,7 +155,7 @@
   "Main.dc.html": {
    "x": 0,
    "y": 0,
-   "w": 18328,
+   "w": 18488,
    "h": 490,
    "page": "story-map",
    "title": "Story map",
@@ -653,14 +657,6 @@
    "title": "Work fidelity outputs in chat bar",
    "is_interactive": true
   },
-  "context/work-fidelity-outputs-in-chat-bar.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-work-fidelity-outputs-in-chat-bar",
-   "title": "Stories"
-  },
   "screens/sync-session-branch-with-git.dc.html": {
    "x": 0,
    "y": 0,
@@ -695,6 +691,23 @@
    "page": "screen-track-changes-in-git",
    "title": "Stories"
   },
+  "screens/track-changes-in-git-2.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "page": "screen-track-changes-in-git-2",
+   "title": "Track changes in git 2",
+   "is_interactive": true
+  },
+  "context/track-changes-in-git-2.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-track-changes-in-git-2",
+   "title": "Stories"
+  },
   "screens/GuidancePage.dc.html": {
    "x": 0,
    "y": 0,
@@ -703,6 +716,14 @@
    "page": "screen-GuidancePage",
    "title": "Guidancepage",
    "is_interactive": true
+  },
+  "context/work-fidelity-outputs-in-chat-bar.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 560,
+   "h": 900,
+   "page": "screen-work-fidelity-outputs-in-chat-bar",
+   "title": "Stories"
   }
  },
  "order": [
@@ -765,12 +786,14 @@
   "screens/generate-ui-components.dc.html",
   "context/generate-ui-components.dc.html",
   "screens/work-fidelity-outputs-in-chat-bar.dc.html",
-  "context/work-fidelity-outputs-in-chat-bar.dc.html",
   "screens/sync-session-branch-with-git.dc.html",
   "context/sync-session-branch-with-git.dc.html",
   "screens/track-changes-in-git.dc.html",
   "context/track-changes-in-git.dc.html",
-  "screens/GuidancePage.dc.html"
+  "screens/track-changes-in-git-2.dc.html",
+  "context/track-changes-in-git-2.dc.html",
+  "screens/GuidancePage.dc.html",
+  "context/work-fidelity-outputs-in-chat-bar.dc.html"
  ],
  "notes": {},
  "designSystems": []

@@ -19,19 +19,18 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-sub" style="padding-left: 12px">Work Fidelity Outputs In Chat Bar</div>
-<div class="cx-sub" style="padding-left: 24px">Edit Story Map Files In Story UI</div>
-<div class="cx-story">Edit Descriptions And Increments On Story Map</div>
-<div class="cx-story">Edit Scenario Files Through Story Model</div>
-<div class="cx-story">Link Story To Its Acceptance Tests</div>
 <div class="cx-epic">Deliver Work With Context Guidance</div>
 <div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
 <div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
 <div class="cx-story">Record Action Changes In Its Commit</div>
 <div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
+<div class="cx-story">Choose Session Root And Practice Roots</div>
 <div class="cx-story">Select Session Branch And Worktree</div>
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
@@ -88,27 +87,29 @@
 <div class="cx-steps">Given the session of ticket checkout-flow holds .context/story-map.whiteboard, and the file keeps its board&#x27;s address
     And the diagram chip ◇ is selected
 When the file bar lists the Stories story map&#x27;s files
-Then the whiteboard is listed as story-map, marked as a whiteboard
-    And pressing it opens its board at its board&#x27;s address, in Claude&#x27;s artifact panel when a chat opened the page and in a browser tab when none did, never a drawing or the text of the file
-    And the board in Claude is a press away, at its board&#x27;s address, opening in Claude&#x27;s artifact panel
-Given the Files app is opened on another project, whose design-review session holds design/.context/story-map.whiteboard, and the file keeps its board&#x27;s address
+Then the File Explorer lists the file story-map.whiteboard in .context, as it lists any other file
+When the Person presses story-map.whiteboard
+Then the story map&#x27;s board opens in Claude&#x27;s artifact panel
+    But the text of story-map.whiteboard does not open</div>
+<div class="cx-scenario">Open another project&#x27;s whiteboard board in Claude</div>
+<div class="cx-steps">Given the Files app is opened on another project, whose design-review session holds design/.context/story-map.whiteboard, and the file keeps its board&#x27;s address
     And the diagram chip ◇ is selected
 When the file bar lists the Stories story map&#x27;s files
-Then the whiteboard is listed as story-map, marked as a whiteboard
-    And its board is at the address that project keeps, not one the CDD checkout keeps</div>
+Then the File Explorer lists the file design/.context/story-map.whiteboard
+When the Person presses story-map.whiteboard
+Then design-review&#x27;s board opens in Claude&#x27;s artifact panel, at the address that project keeps
+    But not a board the CDD checkout keeps</div>
 <div class="cx-scenario">A whiteboard not on a board yet</div>
 <div class="cx-steps">Given .context/story-map.whiteboard was never published, so no address is kept for it
-When the file bar lists it
-Then it is listed as a whiteboard not on a board in Claude yet</div>
-<div class="cx-scenario">A board address that is no Claude address is never sent to the chat</div>
-<div class="cx-steps">Given .context/story-map.whiteboard keeps, as its board&#x27;s address, text that is no address in Claude, such as another site, a script link, or an address followed by more lines, as a hand edit or a pulled branch can leave it
-When the Person presses the whiteboard in the Files app opened from a chat
-Then the chat is sent nothing, since the ask to open a board reaches it as the Person&#x27;s own message
-    And the whiteboard is listed as not on a board in Claude yet</div>
+When the file bar lists the Stories story map&#x27;s files
+Then the File Explorer lists story-map.md and story-map.drawio
+    But not story-map.whiteboard, since it has no board to open</div>
 <div class="cx-scenario">Open the board from every session file</div>
 <div class="cx-steps">Given the board&#x27;s address is kept for .context/story-map.whiteboard
 When the Files app lists every file under the session&#x27;s root
-Then the whiteboard file is listed with its board&#x27;s address, so it opens the board there too</div>
+Then the File Explorer lists the file story-map.whiteboard there too
+When the Person presses it
+Then the story map&#x27;s board opens in Claude&#x27;s artifact panel</div>
 <div class="cx-scenario">The story-map row&#x27;s editor widget opens the Story UI editor on the ticket&#x27;s stories</div>
 <div class="cx-steps">Given checkout-flow&#x27;s session names Open Story UI Side Panel From Chat Bar and Open Kanban Side Panel From Chat Bar
     And its Stories story map row shows .context/story-map.md
@@ -132,14 +133,15 @@ When the Person looks at search-orders on the board
 Then search-orders shows no practice rows and no editor widget</div>
 <div class="cx-scenario">The ticket&#x27;s graph widget opens the graph on the ticket&#x27;s practice roots</div>
 <div class="cx-steps">Given checkout-flow&#x27;s practice roots are harness/.context/stories, harness/.context/ux and harness/.context
+    And billing-report, another ticket on the same board, keeps its own story map under its practice roots billing/.context/stories and billing/.context
 When the Person opens the knowledge graph from checkout-flow&#x27;s graph widget
 Then the Graph app opens on checkout-flow&#x27;s practice roots: harness/.context/stories, harness/.context/ux and harness/.context
-    And no folder of billing-report is loaded</div>
+    And no folder of billing-report is loaded, so its story map is not on the graph</div>
 <div class="cx-scenario">Another ticket&#x27;s graph widget rescopes the open graph</div>
 <div class="cx-steps">Given the knowledge graph is open on checkout-flow&#x27;s practice roots
 When the Person opens the knowledge graph from billing-report&#x27;s graph widget
 Then the Graph app shows billing-report&#x27;s practice roots: billing/.context/stories and billing/.context
-    And no folder of checkout-flow is loaded</div>
+    And no folder of checkout-flow is loaded, so its story map is not on the graph</div>
 <div class="cx-scenario">The explorer plays the active ticket&#x27;s stories on their design canvas screens</div>
 <div class="cx-steps">Given checkout-flow is the active ticket
     And its story map shows Screen frames, with Activate Ticket on the CDD Kanban design canvas screen

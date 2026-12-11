@@ -19,19 +19,18 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-sub" style="padding-left: 12px">Work Fidelity Outputs In Chat Bar</div>
-<div class="cx-sub" style="padding-left: 24px">Edit Story Map Files In Story UI</div>
-<div class="cx-story">Edit Descriptions And Increments On Story Map</div>
-<div class="cx-story">Edit Scenario Files Through Story Model</div>
-<div class="cx-story">Link Story To Its Acceptance Tests</div>
 <div class="cx-epic">Deliver Work With Context Guidance</div>
 <div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
 <div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
 <div class="cx-story">Record Action Changes In Its Commit</div>
 <div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
+<div class="cx-story">Choose Session Root And Practice Roots</div>
 <div class="cx-story">Select Session Branch And Worktree</div>
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
@@ -102,39 +101,29 @@ When the Person turns Specification off in the guidance panel
 Then within a second none of the three panes shows a file, node or tile of a Specification fidelity</div>
 <div class="cx-story cx-on">Show Only Chosen Stages And Fidelities In Every Open UI</div>
 <div class="cx-scenario">The node filter starts collapsed behind one Filters toggle</div>
-<div class="cx-steps">Given the Person never opened the graph view&#x27;s filters in this browser
-When the Person switches the file bar to the graph view
-Then the graph view shows one closed Filters toggle above the practice trees
+<div class="cx-steps">Given the Person never opened the Knowledge Graph app&#x27;s filters in this browser
+When the Person opens the Knowledge Graph app
+Then the Knowledge Graph app shows one closed Filters toggle above the practice trees
     But not the node type, connector and rule lists or the Violations switch, so the trees get the space</div>
 <div class="cx-scenario">Pressing Filters opens the node filter, and the browser remembers it</div>
-<div class="cx-steps">Given the graph view shows its Filters toggle closed
+<div class="cx-steps">Given the Knowledge Graph app shows its Filters toggle closed
 When the Person presses Filters
 Then the node type, connector and rule lists and the Violations switch show above the trees
-    And the graph view opens with them shown the next time this browser opens it, until the Person presses Filters again</div>
+    And the Knowledge Graph app opens with them shown the next time this browser opens it, until the Person presses Filters again</div>
 <div class="cx-scenario">Choosing a node type keeps only those nodes</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph with Clean Engineering on
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Clean Engineering on
 When the Person filters the graph to operations
 Then the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread
     And the connectors and rules offered narrow to the ones operations carry</div>
 <div class="cx-scenario">Choosing a connector keeps the nodes on that edge</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph filtered to operations
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph filtered to operations
 When the Person filters the graph to the invokes connector
 Then the tree holds Ticket.delete and Board.reread
     But not Ticket.activate or Ticket.close, which invoke none of the operations listed</div>
-<div class="cx-scenario">A node filter narrows only the files listed</div>
-<div class="cx-steps">Given the Files app lists ticket.py but not board.py
-When the Person filters the graph to operations
-Then the Clean Engineering tree holds Ticket.activate, Ticket.close and Ticket.delete
-    But not Board.reread, whose file the list leaves out</div>
-<div class="cx-scenario">Changing the file list keeps the node filter</div>
-<div class="cx-steps">Given the graph is filtered to operations and the Files app lists ticket.py alone
-When the Person lists board.py too
-Then Board.reread joins the Clean Engineering tree
-    And the graph stays filtered to operations</div>
 <div class="cx-scenario">None clears a filter list</div>
 <div class="cx-steps">Given the graph is filtered to operations
 When the Person clears the node types with None
-Then the graph view holds every node of the files listed again</div>
+Then the Knowledge Graph app holds every node of the files listed again</div>
 <div class="cx-scenario">Offer the canvas format while UX is on</div>
 <div class="cx-steps">Given the session of ticket checkout-flow has UX on and its Specification stage selected
 When the Files app shows its format chips
@@ -144,8 +133,9 @@ Then the canvas chip ▦ is among them, standing for claude_design, because the 
     And the canvas chip ▦ is selected
 When the file bar shows its files in their folders
 Then the design canvas is listed by the title it is published under, such as ux-mockup.version-2, in the design-canvas folder, beside versions.json, not three folders down in version-2/project
-    And pressing it opens the design canvas at its link in a tab of its own, not the text of canvas.json
-Given the Files app is opened on another project, whose design-review session holds design/ux/design-canvas/version-1/project/canvas.json, published at its link in design/ux/design-canvas/versions.json
+    And pressing it opens the design canvas at its link in a tab of its own, not the text of canvas.json</div>
+<div class="cx-scenario">Show another project&#x27;s design canvas in its design-canvas folder</div>
+<div class="cx-steps">Given the Files app is opened on another project, whose design-review session holds design/ux/design-canvas/version-1/project/canvas.json, published at its link in design/ux/design-canvas/versions.json
 When the file bar lists design-review&#x27;s UX mockup and story map files
 Then the design canvas is listed by the title it is published under, ux-mockup.version-1, marked as a design canvas
     And pressing it opens the design canvas at the link that project keeps, not the text of canvas.json</div>
@@ -197,25 +187,25 @@ Then checkout-chat&#x27;s chat bar, waiting on session.guidance_selection_after,
 When the Person turns DDD off on the chat bar
 Then within a second, with no press in the Files app, the DDD toggle shows as an outline
     And the Files app no longer lists bounded-context-map.md</div>
-<div class="cx-scenario">A practice turned off leaves the graph view</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph with Stories and Clean Engineering on
+<div class="cx-scenario">A practice turned off leaves the Knowledge Graph app</div>
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Stories and Clean Engineering on
 When the Person turns Clean Engineering off
-Then the graph view holds only the Stories tree
+Then the Knowledge Graph app holds only the Stories tree
     And the file list, switched back, lists only story-map.md</div>
-<div class="cx-scenario">Every practice turned off leaves the graph view with no tree</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph
+<div class="cx-scenario">Every practice turned off leaves the Knowledge Graph app with no tree</div>
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph
 When the Person turns every practice off
-Then the graph view holds no tree, since no practice reads the files listed
+Then the Knowledge Graph app holds no tree, since no practice reads the files listed
     But shows no failure</div>
 <div class="cx-scenario">The Changed button keeps only the nodes of changed files</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph with Clean Engineering on
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Clean Engineering on
 When the Person narrows the files to those the branch changed
 Then the Clean Engineering tree holds Ticket and its operations
     But not Board, since board.py is unchanged on the branch</div>
 <div class="cx-scenario">The chat bar&#x27;s selected dots narrow the graph</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph with Stories and Clean Engineering on
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Stories and Clean Engineering on
 When the Person selects only the Stories dot on the chat bar
-Then the graph view holds only the Stories tree</div>
+Then the Knowledge Graph app holds only the Stories tree</div>
 <div class="cx-sub" style="padding-left: 12px">Filter All UIs By Practice And Pattern</div>
 <div class="cx-story">Toggle Practices And Patterns</div>
 <div class="cx-story">Show Only Chosen Practices And Patterns In Every Open UI</div>

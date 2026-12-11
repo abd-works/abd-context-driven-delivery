@@ -19,19 +19,18 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-sub" style="padding-left: 12px">Work Fidelity Outputs In Chat Bar</div>
-<div class="cx-sub" style="padding-left: 24px">Edit Story Map Files In Story UI</div>
-<div class="cx-story">Edit Descriptions And Increments On Story Map</div>
-<div class="cx-story">Edit Scenario Files Through Story Model</div>
-<div class="cx-story">Link Story To Its Acceptance Tests</div>
 <div class="cx-epic">Deliver Work With Context Guidance</div>
 <div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
 <div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
 <div class="cx-story">Record Action Changes In Its Commit</div>
 <div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
+<div class="cx-story">Choose Session Root And Practice Roots</div>
 <div class="cx-story">Select Session Branch And Worktree</div>
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
@@ -78,19 +77,19 @@
 <div class="cx-story cx-on">Display Error In Every UI</div>
 <div class="cx-scenario">A failed load shows the server&#x27;s reason, ready to copy for the chat</div>
 <div class="cx-steps">Given checkout-flow&#x27;s graph fails to load
-When the Person switches the file bar to the graph view
-Then the graph view shows the server&#x27;s reason and its traceback instead of loading forever
+When the Person opens the Knowledge Graph app
+Then the Knowledge Graph app shows the server&#x27;s reason and its traceback instead of loading forever
     And offers a copy of them for the chat</div>
 <div class="cx-story cx-on">List Every Error From Error Icon</div>
 <div class="cx-scenario">Expand the error icon to list every window&#x27;s errors</div>
 <div class="cx-steps">Given the session of ticket bookshop holds the error &quot;.context/thin-slice.md could not be shown&quot;, raised in the Content Viewer
     And it holds the error &quot;The Story UI did not open&quot;, raised in the Story UI
-    And it holds the error &quot;The graph view did not load&quot;, raised in the KG App
+    And it holds the error &quot;The Knowledge Graph app did not load&quot;, raised in the KG App
 When the Person expands the error icon
 Then the error list shows all three errors, each in the colour of its fix stage
     And it names the Content Viewer beside &quot;.context/thin-slice.md could not be shown&quot;
     And it names the Story UI beside &quot;The Story UI did not open&quot;
-    And it names the KG App beside &quot;The graph view did not load&quot;</div>
+    And it names the KG App beside &quot;The Knowledge Graph app did not load&quot;</div>
 <div class="cx-scenario">Each error in the list takes the colour of how far its fix has come</div>
 <div class="cx-steps">Given the session of ticket bookshop holds the error &quot;{error}&quot;, raised in the {window}
     And its fix stage is {fix stage}
@@ -136,7 +135,7 @@ When the Person dismisses it
 Then the failure band no longer shows it
     And reading the same file again does not bring it back</div>
 <div class="cx-scenario">Refuse a kind no failure has</div>
-<div class="cx-steps">Given the failure kinds are a file that cannot be shown, a missing link, a graph view, a render, a generate and the session&#x27;s roots
+<div class="cx-steps">Given the failure kinds are a file that cannot be shown, a missing link, the Knowledge Graph app, a render, a generate and the session&#x27;s roots
 When a failure is described with the kind weather
 Then the failure is refused, naming weather and the kinds there are
     But a failure described with no kind lists no causes, and its fix command still holds the failure and its context</div>

@@ -19,19 +19,18 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-sub" style="padding-left: 12px">Work Fidelity Outputs In Chat Bar</div>
-<div class="cx-sub" style="padding-left: 24px">Edit Story Map Files In Story UI</div>
-<div class="cx-story">Edit Descriptions And Increments On Story Map</div>
-<div class="cx-story">Edit Scenario Files Through Story Model</div>
-<div class="cx-story">Link Story To Its Acceptance Tests</div>
 <div class="cx-epic">Deliver Work With Context Guidance</div>
 <div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
 <div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
 <div class="cx-story">Record Action Changes In Its Commit</div>
 <div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
+<div class="cx-story">Choose Session Root And Practice Roots</div>
 <div class="cx-story">Select Session Branch And Worktree</div>
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
@@ -142,7 +141,16 @@ Then the add is refused, naming the step, the story type and the types a step al
 <div class="cx-steps">Given the Story Explorer shows the story Add Book To Cart with the scenario Add One Book
 When the Person adds the scenario Add Two Books and removes the scenario Add One Book
 Then the story holds Add Two Books and not Add One Book, in every pane and in its scenarios file</div>
-<div class="cx-story">Edit A Node&#x27;s Allowed Properties</div>
+<div class="cx-story cx-on">Edit A Node&#x27;s Allowed Properties</div>
+<div class="cx-scenario">A property the schema allows is saved through the practice&#x27;s operation</div>
+<div class="cx-steps">Given the Knowledge Graph shows the story Add Book To Cart
+When the Person changes its actor to Customer in the detail view
+Then the story&#x27;s actor is Customer in the graph, the story map and its scenarios file</div>
+<div class="cx-scenario">A property no operation changes shows read-only</div>
+<div class="cx-steps">Given the Knowledge Graph shows the story Add Book To Cart, whose kind no operation changes
+When the Person opens the story&#x27;s detail view
+Then the kind shows read-only
+    And the actor shows editable</div>
 <div class="cx-sub" style="padding-left: 12px">Decouple UIs</div>
 <div class="cx-story">Refactor File Explorer To Be Independent And Synchronized</div>
 <div class="cx-story">Refactor Content Viewer To Be Independent And Synchronized</div>

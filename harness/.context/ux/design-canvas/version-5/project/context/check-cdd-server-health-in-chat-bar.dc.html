@@ -22,56 +22,76 @@
 <div class="cx-steps">Given the chat bar holds the failure &quot;The Story UI did not open&quot; with the context &quot;Pressing the Story UI on the health panel&quot;
     But nobody has sent the failure to the chat to be fixed
 When the chat bar shows its status row
-Then the status row shows the failure icon in red beside the app icons</div>
+Then the status row shows the failure icon in red beside the app icons
+    And the dot before the Story UI in the pane bar shows red too</div>
 <div class="cx-scenario">Show a failure the chat is fixing as a yellow icon</div>
 <div class="cx-steps">Given the chat bar holds the failure &quot;The Story UI did not open&quot; with the context &quot;Pressing the Story UI on the health panel&quot;
     And the chat reports it is fixing the failure
 When the chat bar shows its status row
-Then the status row shows the failure icon in yellow</div>
+Then the status row shows the failure icon in yellow
+    And the dot before the Story UI in the pane bar shows yellow too</div>
+<div class="cx-scenario">Pulse the failure icon and change its colour when a new failure happens</div>
+<div class="cx-steps">Given the status row shows the failure icon in yellow while the chat fixes &quot;The Story UI did not open&quot;
+When the Person reads the board and it fails with the failure &quot;The board did not load&quot;
+Then the failure icon pulses
+    And it changes from yellow to red, counting 2 failures
+    And the dot before the Board in the pane bar shows red
+When the Person opens the failure from its failure icon
+Then the failure icon stops pulsing</div>
 <div class="cx-story cx-on">Open Failure From Its Icon</div>
-<div class="cx-scenario">Open the failure&#x27;s message from its icon</div>
+<div class="cx-scenario">Open the failure list from the failure icon</div>
 <div class="cx-steps">Given the chat bar holds the failure &quot;The Story UI did not open&quot; with the context &quot;Pressing the Story UI on the health panel&quot;
     But nobody has sent it to the chat to be fixed
-When the Person opens the failure from its failure icon
-Then the failure message shows above the bar, saying &quot;The Story UI did not open&quot; in red
-    And the context &quot;Pressing the Story UI on the health panel&quot; shows beneath it
-    And Fix and ✕ are offered</div>
-<div class="cx-scenario">Open the message of a failure the chat is fixing</div>
+When the Person opens the failure list from its failure icon
+Then the failure list opens to the right of the failure icon, one column holding one row
+    And the row says &quot;The Story UI did not open&quot; in red, with the context &quot;Pressing the Story UI on the health panel&quot; beneath it
+    And the row&#x27;s status says not sent, and the row offers Send</div>
+<div class="cx-scenario">A failure the chat is fixing shows its fix stage in its row</div>
 <div class="cx-steps">Given the chat bar holds the failure &quot;The Story UI did not open&quot;
     And the chat reports the fix stage fixing, with the root cause &quot;the Story UI&#x27;s start script names a port another app holds&quot;
-When the Person opens the failure from its failure icon
-Then the failure message says &quot;The Story UI did not open&quot; in yellow
-    And it says The chat is fixing this.
-    And it says Root cause: the Story UI&#x27;s start script names a port another app holds
-    But Fix is not offered again</div>
-<div class="cx-scenario">Close the failure&#x27;s message from its icon</div>
-<div class="cx-steps">Given the failure message of &quot;The Story UI did not open&quot; is open above the bar
-When the Person presses the failure icon again
-Then the failure message no longer shows
+When the Person opens the failure list from its failure icon
+Then the failure&#x27;s row in the failure list says &quot;The Story UI did not open&quot; in yellow
+    And the row&#x27;s status says The chat is fixing this.
+    And the row says Root cause: the Story UI&#x27;s start script names a port another app holds
+    But the row does not offer Send, since the failure was sent to the chat</div>
+<div class="cx-scenario">Close the failure list from its icon</div>
+<div class="cx-steps">Given the failure list is open to the right of the failure icon, holding &quot;The Story UI did not open&quot;
+When the Person closes the failure list from the failure icon
+Then the failure list no longer shows
     And the failure icon still shows in red</div>
-<div class="cx-scenario">A newer failure shows closed after an older one was opened</div>
-<div class="cx-steps">Given the Person opened the failure message of &quot;The Story UI did not open&quot;
+<div class="cx-scenario">A newer failure goes on top of the failure list</div>
+<div class="cx-steps">Given the chat bar holds the failure &quot;The Story UI did not open&quot;, not sent to the chat
 When the Person reads the board and it fails with the failure &quot;The board did not load&quot;, with the context &quot;Reading the board&quot;
-Then no failure message shows above the bar
-    And the failure icon shows &quot;The board did not load&quot; in red</div>
-<div class="cx-scenario">Open a new failure&#x27;s message while its icon pulses</div>
-<div class="cx-steps">Given the Person pressed Fix on &quot;The Story UI did not open&quot; and the chat did not take the prompt
+Then the failure icon shows red, its tooltip saying &quot;The board did not load&quot;
+    And no failure list opens until the Person opens it
+When the Person opens the failure list from its failure icon
+Then the top row of the failure list says &quot;The board did not load&quot; in red, with the context &quot;Reading the board&quot;
+    And the row below it says &quot;The Story UI did not open&quot;</div>
+<div class="cx-scenario">Open the failure list while its icon pulses</div>
+<div class="cx-steps">Given the Person sent &quot;The Story UI did not open&quot; to the chat from its row and the chat did not take the prompt
     And the failure icon pulses with the new failure &quot;The fix did not reach the chat&quot;
-When the Person opens the failure from its failure icon
-Then the failure message shows &quot;The fix did not reach the chat&quot; above the bar</div>
-<div class="cx-sub" style="padding-left: 12px">Work Fidelity Outputs In Chat Bar</div>
-<div class="cx-sub" style="padding-left: 24px">Edit Story Map Files In Story UI</div>
-<div class="cx-story">Edit Descriptions And Increments On Story Map</div>
-<div class="cx-story">Edit Scenario Files Through Story Model</div>
-<div class="cx-story">Link Story To Its Acceptance Tests</div>
+When the Person opens the failure list from its failure icon
+Then the top row of the failure list says &quot;The fix did not reach the chat&quot; in red
+    And the row below it says &quot;The Story UI did not open&quot;</div>
+<div class="cx-scenario">Send a failure to the chat from its row</div>
+<div class="cx-steps">Given the failure list is open, holding &quot;The Story UI did not open&quot; with the context &quot;Pressing the Story UI on the health panel&quot;
+    And its row&#x27;s status says not sent, and the row offers Send
+When the Person sends the failure to the chat from its row
+Then the chat is sent &quot;The Story UI did not open&quot; with its context, to be fixed
+    And the row&#x27;s status says sent to the chat, in yellow
+    But the row no longer offers Send</div>
 <div class="cx-epic">Deliver Work With Context Guidance</div>
 <div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
 <div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
 <div class="cx-story">Record Action Changes In Its Commit</div>
 <div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
+<div class="cx-story">Choose Session Root And Practice Roots</div>
 <div class="cx-story">Select Session Branch And Worktree</div>
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>

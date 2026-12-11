@@ -19,19 +19,18 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-sub" style="padding-left: 12px">Work Fidelity Outputs In Chat Bar</div>
-<div class="cx-sub" style="padding-left: 24px">Edit Story Map Files In Story UI</div>
-<div class="cx-story">Edit Descriptions And Increments On Story Map</div>
-<div class="cx-story">Edit Scenario Files Through Story Model</div>
-<div class="cx-story">Link Story To Its Acceptance Tests</div>
 <div class="cx-epic">Deliver Work With Context Guidance</div>
 <div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
 <div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
 <div class="cx-story">Record Action Changes In Its Commit</div>
 <div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
+<div class="cx-story">Choose Session Root And Practice Roots</div>
 <div class="cx-story">Select Session Branch And Worktree</div>
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
@@ -69,7 +68,7 @@
     And the Knowledge Graph app pane is on, showing the story Toggle Stages
     And the Story Explorer is on, showing the story Toggle Stages
     And the Knowledge Graph app is the parent
-    And the Story Explorer is synchronized with it
+    And the Story Explorer is synchronized with it, as the pane layout ‘graph leads the explorer’ holds
 When the Person stops syncing the Story Explorer pane with the parent, with the Story Explorer&#x27;s sync button in the sync row of the guidance panel
 Then the sync row of the guidance panel marks the Story Explorer as keeping what it shows, no longer following the Knowledge Graph app
 When the Person selects the story Toggle Formats in the Knowledge Graph app, the parent pane
@@ -81,7 +80,7 @@ Then the session&#x27;s selection holds Toggle Formats, and the Knowledge Graph 
     And the Knowledge Graph app pane is on, showing the story Toggle Formats
     And the Story Explorer is on, showing the story Toggle Stages
     And the Knowledge Graph app is the parent
-    And the Story Explorer is not synchronized
+    And the Story Explorer is not synchronized, as the pane layout ‘explorer not following’ holds
 When the Person syncs the Story Explorer pane with the parent, with the Story Explorer&#x27;s sync button in the sync row of the guidance panel
 Then the sync row of the guidance panel marks the Story Explorer as following the Knowledge Graph app
     And the Story Explorer shows Toggle Formats, the story the parent has selected</div>

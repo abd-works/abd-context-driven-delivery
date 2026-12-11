@@ -19,19 +19,53 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-sub" style="padding-left: 12px">Work Fidelity Outputs In Chat Bar</div>
-<div class="cx-sub" style="padding-left: 24px">Edit Story Map Files In Story UI</div>
-<div class="cx-story">Edit Descriptions And Increments On Story Map</div>
-<div class="cx-story">Edit Scenario Files Through Story Model</div>
-<div class="cx-story">Link Story To Its Acceptance Tests</div>
 <div class="cx-epic">Deliver Work With Context Guidance</div>
 <div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
 <div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
 <div class="cx-story">Record Action Changes In Its Commit</div>
 <div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
+<div class="cx-story cx-on">Choose Session Root And Practice Roots</div>
+<div class="cx-scenario">Choose the session&#x27;s root</div>
+<div class="cx-steps">Given the session pet-visits works on the whole repository shop
+    And the repository shop has src/billing and src/visits under src
+When the Person browses src for pet-visits&#x27; root in the guidance panel
+Then the roots dialog lists src/billing and src/visits
+When the Person chooses src/visits as pet-visits&#x27; root
+Then the roots dialog shows pet-visits&#x27; root as src/visits
+    And each practice&#x27;s root is its default under src/visits</div>
+<div class="cx-scenario">Choose one practice&#x27;s root and go back to its default</div>
+<div class="cx-steps">Given the session pet-visits works on src/visits
+    And its Stories practice writes under its default root
+When the Person chooses story_tests/visits as Stories&#x27; root in the guidance panel
+Then the roots dialog shows Stories&#x27; root as story_tests/visits, chosen
+    And every other practice stays on its default root
+When the Person puts Stories back on its default root
+Then the roots dialog shows Stories&#x27; root as its default again</div>
+<div class="cx-scenario">Open the roots dialog for a session whose roots are not set</div>
+<div class="cx-steps">Given the repository shop has the session gift-cards, whose root and practice roots are not set
+When the Person switches to gift-cards in the guidance panel
+Then the roots dialog opens on gift-cards, its root the whole repository and each practice on its default
+    But no pane shows gift-cards&#x27; files until the Person closes the dialog</div>
+<div class="cx-scenario">Have the session&#x27;s chat propose the roots, then confirm them</div>
+<div class="cx-steps">Given the session refund-order names the Refund aggregate
+    And its branch changed domain/orders/refund/refund.py and story_tests/manage-orders/refund-order/refund-order.story.shared.py
+When the Person asks the session&#x27;s chat to set up the roots from the guidance panel
+Then the chat shows DDD rooted at domain/orders/refund and Stories at story_tests/manage-orders/refund-order for the Person to confirm
+When the Person confirms them
+Then the roots dialog shows those roots, each chosen</div>
+<div class="cx-scenario">Refuse a file or an empty path as the folder a practice writes under</div>
+<div class="cx-steps">Given the session refund-order&#x27;s Stories practice is rooted at story_tests/manage-orders/refund-order
+When the Person chooses the file domain/orders/refund/refund.py as the folder Stories writes under
+Then the roots dialog refuses it, saying domain/orders/refund/refund.py is a file
+When the Person chooses an empty path as Stories&#x27; root
+Then the roots dialog refuses it, saying an empty path names no folder
+    And Stories stays rooted at story_tests/manage-orders/refund-order</div>
 <div class="cx-story">Select Session Branch And Worktree</div>
 <div class="cx-story">Switch Session</div>
 <div class="cx-story cx-on">Hand Off Session</div>

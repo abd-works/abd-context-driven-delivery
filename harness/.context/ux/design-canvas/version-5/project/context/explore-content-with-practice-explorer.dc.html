@@ -19,19 +19,18 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-sub" style="padding-left: 12px">Work Fidelity Outputs In Chat Bar</div>
-<div class="cx-sub" style="padding-left: 24px">Edit Story Map Files In Story UI</div>
-<div class="cx-story">Edit Descriptions And Increments On Story Map</div>
-<div class="cx-story">Edit Scenario Files Through Story Model</div>
-<div class="cx-story">Link Story To Its Acceptance Tests</div>
 <div class="cx-epic">Deliver Work With Context Guidance</div>
 <div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
 <div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
 <div class="cx-story">Record Action Changes In Its Commit</div>
 <div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
+<div class="cx-story">Choose Session Root And Practice Roots</div>
 <div class="cx-story">Select Session Branch And Worktree</div>
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
@@ -111,25 +110,26 @@
 <div class="cx-sub" style="padding-left: 12px">Explore Content With Practice Explorer</div>
 <div class="cx-story cx-on">Render Practice Graph In Practice Explorer</div>
 <div class="cx-scenario">Each practice tree starts collapsed</div>
-<div class="cx-steps">Given the Files app lists checkout-flow&#x27;s Stories and Clean Engineering files
-When the Person switches the file bar to the graph view
+<div class="cx-steps">Given checkout-flow&#x27;s session reads its Stories and Clean Engineering files
+When the Person opens the Knowledge Graph app
 Then the Stories and Clean Engineering practice trees show collapsed</div>
 <div class="cx-scenario">Opening a node shows one level of its children</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph with the Clean Engineering tree collapsed
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with the Clean Engineering tree collapsed
 When the Person opens Ticket
 Then Ticket shows its operations, such as Ticket.activate and Ticket.close, and its dependsOn group, for the Board it depends on
     But their own children stay hidden until they are opened</div>
 <div class="cx-scenario">Each node shows the mark of its kind</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph with Ticket opened
-When the Files app draws the Clean Engineering tree
-Then Ticket shows the Graph app&#x27;s class mark
-    And Ticket.activate and Ticket.close show its operation mark</div>
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Ticket opened
+When the Knowledge Graph app draws the Clean Engineering tree
+Then Ticket shows the Graph app&#x27;s class icon, a box with a line under its top, before its name
+    And Ticket.activate and Ticket.close show its operation icon, a pair of angle brackets, before their names
+    But no word naming a node&#x27;s kind, such as class or operation, beside any of them</div>
 <div class="cx-scenario">An operation lists the operations it invokes</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph with Ticket opened
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Ticket opened
 When the Person opens Ticket.delete
 Then Ticket.delete shows an invokes group holding Board.reread</div>
 <div class="cx-scenario">An operation lists its metrics, each with its value and its limit</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph with Ticket opened, in a project whose config has a code_measures section
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph with Ticket opened, in a project whose config has a code_measures section
 When the Person opens Ticket.delete and its metrics group
 Then the metrics group holds the lines of Ticket.delete, 5, with the limit 50
     And the parameters Ticket.delete takes, 1, with the limit 3</div>
@@ -138,65 +138,61 @@ Then the metrics group holds the lines of Ticket.delete, 5, with the limit 50
 When the Person selects Board.reread under Ticket.delete&#x27;s invokes
 Then board.py opens at Board.reread
     But ticket.py, which holds Ticket.delete, is no longer open</div>
-<div class="cx-scenario">The graph view shows the practice trees of the listed files</div>
-<div class="cx-steps">Given the Files app lists checkout-flow&#x27;s Stories and Clean Engineering files
-When the Person switches the file bar to the graph view
-Then the file bar shows the Stories and Clean Engineering practice trees, each collapsed
-    And the open file stays open in the source view
-Given the Files app is opened on another project and lists checkout-flow&#x27;s Stories and Clean Engineering files
-When the Person switches the file bar to the graph view
-Then the file bar shows the Stories and Clean Engineering practice trees
+<div class="cx-scenario">The Knowledge Graph app shows the practice trees the session reads</div>
+<div class="cx-steps">Given checkout-flow&#x27;s session reads its Stories and Clean Engineering files
+When the Person opens the Knowledge Graph app
+Then the Knowledge Graph app shows the Stories and Clean Engineering practice trees</div>
+<div class="cx-scenario">The Knowledge Graph app shows another project&#x27;s practice trees</div>
+<div class="cx-steps">Given the Knowledge Graph app is opened on another project, whose session reads checkout-flow&#x27;s Stories and Clean Engineering files
+When the Person opens the Knowledge Graph app
+Then the Knowledge Graph app shows the Stories and Clean Engineering practice trees
     And they are that project&#x27;s graph, whose class Ticket holds close and delete alone, not the CDD checkout&#x27;s Ticket</div>
-<div class="cx-scenario">Switching back shows the files again</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph
-When the Person switches the file bar back to the files
-Then the file bar lists checkout-flow&#x27;s files as a list or in folders, as it showed them before</div>
 <div class="cx-scenario">The Stories tree holds the project&#x27;s story map</div>
 <div class="cx-steps">Given the project&#x27;s .context holds checkout-flow&#x27;s story map
     And an old story map is left in harness/.context/stories, from before maps moved to the project&#x27;s .context
-When the Person switches the file bar to the graph view
+When the Person opens the Knowledge Graph app
 Then the Stories tree holds Delete Ticket, read from .context/story-map.md
     And holds none of the old story map&#x27;s epics</div>
 <div class="cx-scenario">The Stories tree holds a story listed only by its story test in code</div>
-<div class="cx-steps">Given the Files app lists only the code formats, so of checkout-flow&#x27;s Stories files only Delete Ticket&#x27;s and Restore Ticket&#x27;s story tests
-When the Person switches the file bar to the graph view
+<div class="cx-steps">Given the session&#x27;s format filter chooses only the code formats, so of checkout-flow&#x27;s Stories files the session reads only Delete Ticket&#x27;s and Restore Ticket&#x27;s story tests
+When the Person opens the Knowledge Graph app
 Then the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket, read from the folders the story test sits in under story_tests
     And Delete Ticket holds the scenario its story test holds
     And Restore Ticket, which has a story test but is not on the markdown map yet</div>
 <div class="cx-scenario">A story map listed with a code story test keeps every epic of the map</div>
 <div class="cx-steps">Given checkout-flow&#x27;s story map holds Manage Tickets and Plan Releases, with Plan Releases&#x27; story Cut Release
-    And the Files app lists the story map with Delete Ticket&#x27;s and Restore Ticket&#x27;s story tests
-When the Person switches the file bar to the graph view
+    And the session reads the story map with Delete Ticket&#x27;s and Restore Ticket&#x27;s story tests
+When the Person opens the Knowledge Graph app
 Then the Stories tree holds Manage Tickets and Plan Releases, with Cut Release, read from the story map
     And Delete Ticket is the story map&#x27;s story, holding the scenario its story test holds
     And Restore Ticket, which only its story test holds, sits under Manage Tickets and Remove Tickets, the folders its story test sits in</div>
 <div class="cx-scenario">A story map listed in markdown and drawio is read once, from its markdown</div>
-<div class="cx-steps">Given the Files app lists checkout-flow&#x27;s story map in markdown and in drawio
-When the Person switches the file bar to the graph view
+<div class="cx-steps">Given the session reads checkout-flow&#x27;s story map in markdown and in drawio
+When the Person opens the Knowledge Graph app
 Then the Stories tree holds each story once, read from the markdown: when one thing is written in several formats, code is read before markdown and markdown before a diagram</div>
 <div class="cx-scenario">The Stories tree holds a story&#x27;s scenarios listed in markdown</div>
-<div class="cx-steps">Given the Files app lists only the markdown formats: checkout-flow&#x27;s story map and Delete Ticket&#x27;s scenarios
-When the Person switches the file bar to the graph view
+<div class="cx-steps">Given the session&#x27;s format filter chooses only the markdown formats, and the session reads checkout-flow&#x27;s story map and Delete Ticket&#x27;s scenarios
+When the Person opens the Knowledge Graph app
 Then Delete Ticket holds its scenario and its steps from the scenarios file</div>
 <div class="cx-scenario">A story listed only by its story map holds its scenarios</div>
-<div class="cx-steps">Given the Files app lists only checkout-flow&#x27;s story map, .context/story-map.md
+<div class="cx-steps">Given the session reads only checkout-flow&#x27;s story map, .context/story-map.md
     But not Delete Ticket&#x27;s scenarios file under story_tests
-When the Person switches the file bar to the graph view
+When the Person opens the Knowledge Graph app
 Then Delete Ticket holds its scenario and its steps, read from its scenarios file</div>
 <div class="cx-scenario">A story map listed with only markdown chosen holds no scenario only code holds</div>
-<div class="cx-steps">Given the Files app chooses only the markdown formats and lists checkout-flow&#x27;s story map and Delete Ticket&#x27;s scenarios
-When the Person switches the file bar to the graph view
+<div class="cx-steps">Given the session&#x27;s format filter chooses only the markdown formats, and the session reads checkout-flow&#x27;s story map and Delete Ticket&#x27;s scenarios
+When the Person opens the Knowledge Graph app
 Then Delete Ticket holds the scenario its markdown holds
     And none of the scenarios only its story tests in code hold</div>
 <div class="cx-scenario">A story map listed with only the diagram chosen holds the map alone</div>
 <div class="cx-steps">Given checkout-flow&#x27;s story map is drawn in drawio beside its markdown
-    And the Files app chooses only the diagram formats and lists the story map&#x27;s drawio
-When the Person switches the file bar to the graph view
+    And the session&#x27;s format filter chooses only the diagram formats, and the session reads the story map&#x27;s drawio
+When the Person opens the Knowledge Graph app
 Then the Stories tree holds Manage Tickets, Remove Tickets and Delete Ticket
     And holds no scenario</div>
 <div class="cx-scenario">A story map listed with code chosen holds its scenarios and its story tests</div>
-<div class="cx-steps">Given the Files app chooses the markdown and code formats and lists checkout-flow&#x27;s story map, Delete Ticket&#x27;s scenarios and its story tests in code
-When the Person switches the file bar to the graph view
+<div class="cx-steps">Given the session&#x27;s format filter chooses the markdown and code formats, and the session reads checkout-flow&#x27;s story map, Delete Ticket&#x27;s scenarios and its story tests in code
+When the Person opens the Knowledge Graph app
 Then Delete Ticket holds the scenario its markdown holds and the scenarios only its story tests in code hold</div>
 <div class="cx-story cx-on">Link To Other Nodes In Open Practice Explorer</div>
 <div class="cx-scenario">Selecting a step opens its scenarios file at the step&#x27;s line</div>
@@ -239,7 +235,7 @@ When the Person selects CHECKOUT_TICKET in the Then&#x27;s observes group
 Then ticket_story_examples.py opens at line 5, where CHECKOUT_TICKET is defined
     But the shared story test, whose Then observes it, does not open</div>
 <div class="cx-scenario">A story test&#x27;s callouts sit on the step that invokes them</div>
-<div class="cx-steps">Given the Files app shows checkout-flow&#x27;s graph of Delete Ticket&#x27;s Python shared story test, whose docstring names the class Ticket
+<div class="cx-steps">Given the Knowledge Graph app shows checkout-flow&#x27;s graph of Delete Ticket&#x27;s Python shared story test, whose docstring names the class Ticket
 When the Person views the shared story test
 Then the line of the When that calls Ticket.delete carries a callout titled Ticket.delete, the operation it invokes
     But the Given&#x27;s line, calling only its seed, and the docstring&#x27;s line carry none</div>

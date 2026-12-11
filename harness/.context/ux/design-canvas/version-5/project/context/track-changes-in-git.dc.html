@@ -19,20 +19,20 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-sub" style="padding-left: 12px">Work Fidelity Outputs In Chat Bar</div>
-<div class="cx-sub" style="padding-left: 24px">Edit Story Map Files In Story UI</div>
-<div class="cx-story">Edit Descriptions And Increments On Story Map</div>
-<div class="cx-story">Edit Scenario Files Through Story Model</div>
-<div class="cx-story">Link Story To Its Acceptance Tests</div>
 <div class="cx-epic">Deliver Work With Context Guidance</div>
 <div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
 <div class="cx-story cx-on">Record Accepted Pass Changes In Its Commit</div>
 <div class="cx-scenario">Background</div>
 <div class="cx-steps">Given the sketch pass was made by the chat 95015c6b with the tools sketch.save_sketch and grill-context.write_grill_answer
-    And it changed .context/main-sketch.md lines 57 to 80 and .context/grill-answers.md lines 210 to 214, uncommitted</div>
+    And it changed .context/main-sketch.md lines 57 to 80 and .context/grill-answers.md lines 210 to 214, uncommitted
+Given the session checkout-flow changed src/order.py lines 12 to 14 and .context/story-map.md lines 40 to 52 since its last commit
+Given the session checkout-flow changed src/order.py lines 12 to 14 and the story Place Order in .context/story-map.md since its last commit
+Given the session checkout-flow changed src/order.py lines 12 to 14 since its last commit
+    And the panel&#x27;s Changes button shows 1</div>
 <div class="cx-scenario">The accepted pass is one commit carrying its change record</div>
 <div class="cx-steps">When the Person accepts the pass
-Then the branch has one new commit
+Then the two files no longer show as changed in any pane, and the panel&#x27;s Changes count drops by 2
+    And the branch has one new commit
     And its message ends with Cdd-Chat: 95015c6b, Cdd-Tool: sketch.save_sketch and Cdd-Tool: grill-context.write_grill_answer
     And with Cdd-Change: .context/main-sketch.md:L57-L80 and Cdd-Change: .context/grill-answers.md:L210-L214</div>
 <div class="cx-scenario">The content viewer marks nothing once the pass is committed</div>
@@ -67,9 +67,13 @@ Then the branch has the generate pass as one commit
     And the correction as the next, with Cdd-Correction: don&#x27;t add that story, split the one above instead and Cdd-Corrects naming the pass&#x27;s commit
     And either commit can be reverted on its own
     But no corrections.log is written</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
+<div class="cx-story">Choose Session Root And Practice Roots</div>
 <div class="cx-story">Select Session Branch And Worktree</div>
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
