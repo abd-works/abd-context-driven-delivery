@@ -19,6 +19,7 @@ See ``story_canvas.md`` beside this file, *Prototype screens*."""
 
 from __future__ import annotations
 
+import html
 import json
 import posixpath
 import re
@@ -37,6 +38,11 @@ FIXTURES_SCRIPT = '<script src="../fixtures/canvas-fixtures.js"></script>'
 def _attribute_name(setting: str) -> str:
     """A setting's name as an HTML attribute: ``cartOpen`` is ``cart-open``."""
     return re.sub(r"([A-Z])", lambda letter: "-" + letter.group(1).lower(), setting)
+
+
+class ComponentPropsUnreadable(ValueError):
+    """A ported component's file declares its props (``data-props``) in a way that cannot be read as one JSON object of
+    prop names, so the render cannot tell which position settings it takes."""
 
 
 class ScreenMarkup:
@@ -153,14 +159,24 @@ class PortedCanvasMarkup(ScreenMarkup):
         if component is None or not Path(component).is_file():
             return None
         declared = _DATA_PROPS.search(Path(component).read_text(encoding="utf-8"))
-        return set(json.loads(declared.group(1))) if declared else None
+        if not declared:
+            return None
+        try:
+            props = json.loads(html.unescape(declared.group("props")))
+        except json.JSONDecodeError as unreadable:
+            raise ComponentPropsUnreadable(f"{component} declares its props (data-props) in JSON that does not read ({unreadable}): "
+                                           f"mend it, then render again.") from unreadable
+        if not isinstance(props, dict):
+            raise ComponentPropsUnreadable(f"{component} declares its props (data-props) as {type(props).__name__}, not a JSON object "
+                                           f"of prop names: write them as one object, then render again.")
+        return set(props)
 
 
 # What every ported component is handed besides the bound objects it takes: the path of the scenario on show, and the
 # states the scenario's step groups reached, from its first group to the one on show.
 _SCENE = ("scenario", "states")
-# A component's declared props: the JSON of its script's data-props attribute.
-_DATA_PROPS = re.compile(r"data-props='([^']*)'")
+# A component's declared props: the JSON of its script's data-props attribute, in either quote, its entities unread.
+_DATA_PROPS = re.compile(r"""\bdata-props=(?P<quote>["'])(?P<props>.*?)(?P=quote)""", re.DOTALL)
 
 
 # The screen's own methods: what it takes from the fixture, the position for the step group on show, and the press that

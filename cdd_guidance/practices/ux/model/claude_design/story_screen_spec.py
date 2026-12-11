@@ -12,7 +12,7 @@ from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.ux.model.claude_design.screen_artboard import ScreenArtboard
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
-from cdd_guidance.practices.ux.model.claude_design.story_screen import AppPageMarkup, PortedCanvasMarkup, StoryScreen, WrittenMarkup
+from cdd_guidance.practices.ux.model.claude_design.story_screen import AppPageMarkup, ComponentPropsUnreadable, PortedCanvasMarkup, StoryScreen, WrittenMarkup
 
 
 APP_PAGE = """<!doctype html>
@@ -141,6 +141,28 @@ with description("a story's prototype screen") as self:
 
         with it("should hand it only the position settings it declares, so a setting the states now carry is dropped"):
             expect(self.declared_html).to(contain('<dc-import name="flow" cart="{{ cart }}" scenario="{{ scenario }}" states="{{ states }}" page="{{ position.page }}" hint-size="100%,100%"></dc-import>'))
+
+        with it("should read props declared in a double-quoted attribute, its quotes written as entities"):
+            component = self.folder / "Quoted.dc.html"
+            component.write_text('<script type="text/x-dc" data-dc-script data-props="{&quot;page&quot;:{&quot;editor&quot;:null}}"></script>', encoding="utf-8")
+            expect(PortedCanvasMarkup(component="flow", files=ScreenFiles(component=component)).declared_props()).to(equal({"page"}))
+
+        with it("should read props whose JSON holds an apostrophe, written as an entity"):
+            component = self.folder / "Apostrophe.dc.html"
+            component.write_text("""<script data-props='{"page":{"label":"the person&#39;s page"}}'></script>""", encoding="utf-8")
+            expect(PortedCanvasMarkup(component="flow", files=ScreenFiles(component=component)).declared_props()).to(equal({"page"}))
+
+        with it("should refuse props that are not a JSON object, naming the component's file"):
+            component = self.folder / "Listed.dc.html"
+            component.write_text("""<script data-props='["page"]'></script>""", encoding="utf-8")
+            expect(lambda: PortedCanvasMarkup(component="flow", files=ScreenFiles(component=component)).declared_props()).to(
+                raise_error(ComponentPropsUnreadable, contain(str(component))))
+
+        with it("should refuse props that are not JSON at all, naming the component's file"):
+            component = self.folder / "Broken.dc.html"
+            component.write_text("""<script data-props='{"page":'></script>""", encoding="utf-8")
+            expect(lambda: PortedCanvasMarkup(component="flow", files=ScreenFiles(component=component)).declared_props()).to(
+                raise_error(ComponentPropsUnreadable, contain(str(component))))
 
     with context("drawn in the canvas's theme"):
         with it("should hand the ported component the theme, over any it was given, and set it on the screen's frame"):
