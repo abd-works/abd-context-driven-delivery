@@ -63,7 +63,7 @@ class ScreenIsACombinationOfViews(PracticeGraphRule):
     view by its path from the UX map's folder (the region's ``view``). It reports a screen whose regions draw the same
     set of views as an earlier screen of its map, which is that screen at another step, kept as a state of it on the
     interaction carrying that step's pair; a region whose view names no file; and, once the map links any region's view,
-    a region that links none. Screens are compared by the views their regions link, never by the regions' names: two
+    a region that links none, and a screen with no regions, which draws no views to be compared by. Screens are compared by the views their regions link, never by the regions' names: two
     panes of one name can draw different views, and two of different names one view."""
 
     slug = "screen-is-a-combination-of-views"
@@ -82,6 +82,10 @@ class ScreenIsACombinationOfViews(PracticeGraphRule):
         return findings
 
     def _unlinked(self, node: Node, context: RuleCheckContext) -> list[str]:
+        if not self._regions(node, context):
+            return [f"Screen {node.name!r} has no regions, so it draws no views: add a region for each view it draws "
+                    "(screen.new_region) and link each one's view component by its path from the UX map's folder "
+                    "(region.edit_field view)."]
         unlinked = [region.name for region in self._regions(node, context) if not region.get_fact("view")]
         if not unlinked:
             return []

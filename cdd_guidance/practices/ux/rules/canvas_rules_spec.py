@@ -113,6 +113,14 @@ with description("a screen checked against the screen-is-a-combination-of-views 
             found = _combined({"Cart": {"Lines": "views/GoneView.dc.html"}})
             expect(found[0]).to(contain("Region 'Lines' of screen 'Cart' links the view 'views/GoneView.dc.html', which names no file"))
 
+    # Card e2fc71b7fec8: five screens of the canvas had no regions, so the rule had no views to compare them by.
+    with context("with no regions on a map whose other screens' regions link their views"):
+        with it("should ask for the regions that draw its views"):
+            found = _combined({"Cart": {"Lines": _LINES}, "Checkout": {}})
+            expect(found).to(equal(["Screen 'Checkout' has no regions, so it draws no views: add a region for each view it draws "
+                                    "(screen.new_region) and link each one's view component by its path from the UX map's folder "
+                                    "(region.edit_field view)."]))
+
 
 # Card b5f1327aa861, fix-plan step 12 (c): the page "completely ignores the abd-branding design system". The UX map names
 # its theme's design tokens (theme_tokens), and each screen's colours are checked against them; no tokens, no check.
