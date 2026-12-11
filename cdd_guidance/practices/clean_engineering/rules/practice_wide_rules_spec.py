@@ -199,8 +199,8 @@ with description("modules across the graph"):
             expect(len(_hits("source-parses", self.nested_package))).to(equal(1))
 
         with it("should report a file that does not parse in a folder that has no module card"):
-            expect([hit.split(":")[0] for hit in _hits("source-parses", self.no_module_card)]).to(
-                equal(["Source file src/order.py"])
+            expect(_hits("source-parses", self.no_module_card)).to(
+                equal(["Source file src/order.py: Python does not parse at line 1: invalid syntax; fix it so its classes can be checked."])
             )
 
         with it("should not report a file that only starts with a byte-order mark"):
