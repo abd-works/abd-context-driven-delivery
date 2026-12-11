@@ -6,10 +6,10 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from expects import be_true, contain, equal, expect, be_false
+from expects import be_false, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
+from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles, ScreenViewMissing
 
 COMPONENT = """<!doctype html><html><head>
 <script src="./vendor/react.js"></script>
@@ -149,3 +149,65 @@ with description("a ported screen's stylesheets, copied into a canvas version") 
 
     with it("should ask the component's own style blocks' width media queries of the frame too"):
         expect(self.component).to(contain("<style>.flow{padding:8px}@container canvas-screen (max-width: 600px){.flow{padding:0}}</style>"))
+
+
+PAGE = """<!doctype html><html><head><link rel="stylesheet" href="ds/bundle.css"></head>
+<body><x-dc><dc-import name="PanelView" session="{{session}}" hint-size="100%,200px"></dc-import>
+<dc-import name='PaneView' pane="{{pane}}"></dc-import></x-dc></body></html>
+"""
+PANEL_VIEW = """<x-dc><helmet><link rel="stylesheet" href="../ds/bundle.css"><style>.panel{width:100vw}</style></helmet>
+<dc-import name="ChipView" hint-size="80px,20px"></dc-import></x-dc>
+"""
+
+
+with description("the views a ported page mounts through dc-import, copied into a canvas version") as self:
+    with before.each:
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-screen-views-"))
+        self.page = write(self.root, "ux/GuidancePage.dc.html", PAGE)
+        write(self.root, "ux/ds/bundle.css", ":root{}")
+        write(self.root, "ux/guidance-page/PanelView.dc.html", PANEL_VIEW)
+        write(self.root, "ux/guidance-page/ChipView.dc.html", "<x-dc><span>chip</span></x-dc>")
+        write(self.root, "ux/PaneView.dc.html", '<x-dc><dc-import name="ChipView"></dc-import></x-dc>')
+        self.project = self.root / "ux" / "design-canvas" / "version-1" / "project"
+        self.files = ScreenFiles(component=self.page, needs={"ds": self.root / "ux" / "ds"})
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("copied with the page beside the screens"):
+        with before.each:
+            self.written = self.files.copy_into(self.project, "screens/GuidancePage.dc.html")
+
+        with it("should copy each view the page imports from the folder named for the page beside the screens, under the name it is imported by"):
+            expect((self.project / "screens" / "PanelView.dc.html").is_file()).to(be_true)
+
+        with it("should copy a view the page imports from the page's own folder when the page's folder holds none of that name"):
+            expect((self.project / "screens" / "PaneView.dc.html").is_file()).to(be_true)
+
+        with it("should copy each view a copied view imports, as deep as they go"):
+            expect((self.project / "screens" / "ChipView.dc.html").read_text(encoding="utf-8")).to(equal("<x-dc><span>chip</span></x-dc>"))
+
+        with it("should repoint a view's links to the files copied at the copies, from where the view now sits"):
+            view = (self.project / "screens" / "PanelView.dc.html").read_text(encoding="utf-8")
+            expect(view).to(contain('<link rel="stylesheet" href="../ds/bundle.css">'))
+
+        with it("should lay a view's own style blocks out by the screen's frame"):
+            view = (self.project / "screens" / "PanelView.dc.html").read_text(encoding="utf-8")
+            expect(view).to(contain(".panel{width:100cqw}"))
+
+        with it("should name every view it wrote"):
+            expect(self.project / "screens" / "PanelView.dc.html" in self.written).to(be_true)
+            expect(self.project / "screens" / "ChipView.dc.html" in self.written).to(be_true)
+
+    with context("asked where its copies come from"):
+        with it("should name each view's file by the path its copy takes beside the page"):
+            sources = self.files.sources("screens/GuidancePage.dc.html")
+            expect(sources["screens/PanelView.dc.html"]).to(equal(self.root / "ux" / "guidance-page" / "PanelView.dc.html"))
+            expect(sources["screens/PaneView.dc.html"]).to(equal(self.root / "ux" / "PaneView.dc.html"))
+            expect(sources["screens/ChipView.dc.html"]).to(equal(self.root / "ux" / "guidance-page" / "ChipView.dc.html"))
+
+    with context("when the page imports a view neither folder holds"):
+        with it("should stop, naming the view and where it was looked for"):
+            write(self.root, "ux/GuidancePage.dc.html", PAGE.replace("PanelView", "MissingView"))
+            expect(lambda: self.files.copy_into(self.project, "screens/GuidancePage.dc.html")).to(
+                raise_error(ScreenViewMissing, contain("MissingView")))

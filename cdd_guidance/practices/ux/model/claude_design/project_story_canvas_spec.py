@@ -263,6 +263,27 @@ with description("a project's story canvas rendered in one call") as self:
         with it("should copy the files it loads into the version"):
             expect((self.project / "domain.js").is_file()).to(be_true)
 
+    with context("when a ported screen mounts views of its own through dc-import"):
+        with before.each:
+            write(self.root, "ux/prototype/Flow.dc.html", '<x-dc><dc-import name="PanelView"></dc-import></x-dc>')
+            write(self.root, "ux/prototype/flow/PanelView.dc.html", "<x-dc><span>panel</span></x-dc>")
+            files = ScreenFiles(component=self.root / "ux/prototype/Flow.dc.html")
+            ported = StoryScreen(title="Order Plan", story="Order Plan", markup=PortedCanvasMarkup("Flow", files=files),
+                                 positions={"sc-ordace": [{"page": "plans"}]})
+            self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": ported})
+            self.project = self.rendered.version.folder / "project"
+
+        with it("should copy each view beside the screens"):
+            expect((self.project / "screens" / "PanelView.dc.html").read_text(encoding="utf-8")).to(equal("<x-dc><span>panel</span></x-dc>"))
+
+        with it("should record where each view's copy comes from in screen-sources.json"):
+            sources = json.loads((self.project / "screen-sources.json").read_text(encoding="utf-8"))
+            expect(sources["screens/PanelView.dc.html"]).to(equal({"from": "ux/prototype/flow/PanelView.dc.html", "kind": "copy"}))
+
+        with it("should place each view on the canvas in canvas.json"):
+            canvas = json.loads((self.project / "canvas.json").read_text(encoding="utf-8"))
+            expect(canvas["boards"]).to(have_key("screens/PanelView.dc.html"))
+
     with context("when the canvas covers one scope"):
         with it("should say to publish it titled with the scope's name in front, ordering-ux-mockup.version-1"):
             canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",
