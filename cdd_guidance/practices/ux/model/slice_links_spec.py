@@ -21,6 +21,7 @@ from mamba import after, before, description, it  # noqa: E402
 
 import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice  # noqa: E402
+from harness.graph.saved_graph import SAVED_SHAPE_VERSION  # noqa: E402
 from space.session.sessions import Sessions  # noqa: E402
 from space.session.spec_support.throwaway_project import ExampleHome  # noqa: E402
 
@@ -71,7 +72,7 @@ def _slice(story_id: str, when_ids: list[str], then_ids: list[str]) -> dict:
               "facts": {"slug": "book-shelf", "state": {"page": "shelf"}}},
              {"node_id": _INTERACTION_ID, "name": "open the list", "type": "Interaction", "practice": "ux", "stage": "",
               "facts": {"state": {"page": "list"}}}]
-    return {"version": 8, "overlays": [], "practices": {"ux": {"source_root": "", "root_facts": {}, "nodes": nodes, "edges": edges}}}
+    return {"version": SAVED_SHAPE_VERSION, "overlays": [], "practices": {"ux": {"source_root": "", "root_facts": {}, "nodes": nodes, "edges": edges}}}
 
 
 def _paired_steps(written: dict) -> list[str]:
