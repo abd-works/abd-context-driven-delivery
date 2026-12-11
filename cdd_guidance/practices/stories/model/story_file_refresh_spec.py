@@ -21,6 +21,12 @@ _DOMAIN_MODEL = ".context/domain-model.md"
 _UX_MAP = ".context/ux/ux.json"
 _FULFIL_ORDER = "story_tests/fulfil-order/"
 _CHECK_OUT = "story_tests/check-out/"
+_FILL_CART = "story_tests/fill-cart/"
+_CHANGE_QUANTITY = "story_tests/fill-cart/add-books/change_cart_line_quantity_story.test.md"
+_CHANGE_QUANTITY_RENAMED = "story_tests/fill-cart/add-books/change_cart_lines_story.test.md"
+# A scenarios file holding a story no story map holds.
+_UNMAPPED = "story_tests/fill-cart/add-books/wrap_gift_story.test.md"
+_UNMAPPED_TEXT = "## Story: Wrap Gift\n\n**Story type:** website\n\n### Scenario: Customer wraps a Book\n\n*When* the Customer wraps the Book\n"
 # A folder no file sits in, for an edit whose refresh reads no story file but the map again.
 _NO_FOLDER = "no-such-folder/"
 # Every story test in code, which Clean Engineering reads as code too.
@@ -58,22 +64,29 @@ def _story_tests_read_again(before: dict, after: dict) -> list[str]:
     )
 
 
-class _Refreshed:
-    """One edit of the Bookshop working copy, refreshed, with what the graph held before and after it and where the
-    refreshed graph differs from a whole read."""
+class _RefreshedAfter:
+    """One change of the Bookshop working copy's files, made by change and refreshed naming files, with what the graph
+    held before and after it and where the refreshed graph differs from a whole read."""
+
+    def __init__(self, project: BookshopWorkingCopy, change, files: list[str]) -> None:
+        self.stories_before = _held(project, "stories")
+        self.clean_before = _held(project, "clean_engineering")
+        change()
+        project.graph.refresh(files)
+        self.stories_after = _held(project, "stories")
+        self.clean_after = _held(project, "clean_engineering")
+        self.differences = state_differences(graph_state(project.graph), _whole_read(project))
+
+
+class _Refreshed(_RefreshedAfter):
+    """One edit of a file of the Bookshop working copy, refreshed; the refresh names the files in also with file, as an
+    edit of several practices' files does."""
 
     def __init__(self, project: BookshopWorkingCopy, file: str, old: str, new: str, also: tuple[str, ...] = ()) -> None:
         path = project.root / file
         text = path.read_text(encoding="utf-8")
         assert old in text, f"{file} no longer holds {old!r}"
-        self.stories_before = _held(project, "stories")
-        self.clean_before = _held(project, "clean_engineering")
-        path.write_text(text.replace(old, new), encoding="utf-8")
-        # The refresh names the files in also with file, as an edit of several practices' files does.
-        project.graph.refresh([file, *also])
-        self.stories_after = _held(project, "stories")
-        self.clean_after = _held(project, "clean_engineering")
-        self.differences = state_differences(graph_state(project.graph), _whole_read(project))
+        super().__init__(project, lambda: path.write_text(text.replace(old, new), encoding="utf-8"), [file, *also])
 
 
 # The Bookshop working copy is read whole once; each context edits it further, refreshes, and compares the refreshed
@@ -211,4 +224,39 @@ with description("a Bookshop working copy whose story files are refreshed after 
             expect(_story_tests_read_again(others, self.refreshed.clean_after)).to(equal([]))
 
         with it("should hold what a whole read of the same files holds"):
+            expect(self.refreshed.differences).to(equal({}))
+
+    # Card 89d8cee33bc1: a story file that is gone only gave up its nodes, so a file renamed, the refresh naming only its
+    # old place, was not read at its new place until something else read it.
+    with context("that renames a scenarios file in its folder, the refresh naming only its old place"):
+        with before.all:
+            old, new = self.project.root / _CHANGE_QUANTITY, self.project.root / _CHANGE_QUANTITY_RENAMED
+            self.refreshed = _RefreshedAfter(self.project, lambda: old.rename(new), [_CHANGE_QUANTITY])
+
+        with it("should keep the nodes of every other story as they were"):
+            expect(_kept_apart_from(self.refreshed.stories_before, self.refreshed.stories_after, _FILL_CART)).to(equal([]))
+
+        with it("should hold what a whole read of the same files holds, the file at its new place read"):
+            expect(self.refreshed.differences).to(equal({}))
+
+    # The story the map holds loses the file it was headed in, and with it what that file wrote of it, such as its notes
+    # and its domain terms, so every story file is read again, as a read of the map with its story files gives them.
+    with context("that deletes a scenarios file, no file taking its place"):
+        with before.all:
+            self.refreshed = _RefreshedAfter(self.project, (self.project.root / _ADD_BOOK).unlink, [_ADD_BOOK])
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.refreshed.differences).to(equal({}))
+
+    with context("that deletes a scenarios file holding a story the story map does not hold"):
+        with before.all:
+            path = self.project.root / _UNMAPPED
+            path.write_text(_UNMAPPED_TEXT, encoding="utf-8")
+            self.project.graph.refresh([_UNMAPPED])
+            self.refreshed = _RefreshedAfter(self.project, path.unlink, [_UNMAPPED])
+
+        with it("should keep the nodes of every other story as they were"):
+            expect(_kept_apart_from(self.refreshed.stories_before, self.refreshed.stories_after, _FILL_CART)).to(equal([]))
+
+        with it("should hold what a whole read of the same files holds, the story gone with its file"):
             expect(self.refreshed.differences).to(equal({}))

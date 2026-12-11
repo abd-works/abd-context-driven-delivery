@@ -41,11 +41,14 @@ class StoriesReadAgain:
     def files_with(self, files: list[Path]) -> list[Path] | None:
         """The files a refresh of files reads with them, when each is a story test or scenarios file that is there and
         every story it writes is one the story map holds: every file a part of those stories was read from, and of every
-        story written in one of those files too. None when the refresh reads every story file again: a story map, a thin
-        slice or a saved story graph among files, a file that is gone, a file that is neither a story test in code nor a
-        markdown file scenarios may be written in, such as a story test's server tier in TypeScript or a file of another
-        practice whose nodes Stories links to (a domain model, a UX map's JSON), a story the map does not hold, or a
-        story only a story test holds, whose node and epics that file itself gives."""
+        story written in one of those files too. A file that is gone gives up the nodes read from it, and the story files
+        in its folder no node was read from are read with it, as a rename there leaves its new place
+        (``_in_place_of_gone``). None when the refresh reads every story file again: a story map, a thin slice or a saved
+        story graph among files, a file that is neither a story test in code nor a markdown file scenarios may be written
+        in, such as a story test's server tier in TypeScript, a folder, or a file of another practice whose nodes Stories
+        links to (a domain model, a UX map's JSON), a story the map does not hold, a story only a story test holds, whose
+        node and epics that file itself gives, or a story the map holds that a gone file was headed in and no file read
+        writes now, whose notes and terms only that file gave."""
         maps = [path for path in files if is_story_map_file(path)]
         if maps and all(is_story_map_file(path) or Path(path).name in THIN_SLICING_FILES for path in files):
             return self._files_with_maps_and_slices(maps, files)
@@ -54,6 +57,7 @@ class StoriesReadAgain:
         story_files = self._reading.practice.story_files(self._root)
         if any(story_files.reader_of(path) is None and not may_hold_scenarios(path) for path in files):
             return None
+        files = [*files, *self._in_place_of_gone(files, story_files)]
         mapped = self._stories_on_a_map()
         there = [path for path in files if long_path(path).is_file()]
         named = self._story_names_in(there, story_files)
@@ -62,6 +66,8 @@ class StoriesReadAgain:
         parts = self._parts_by_story()
         written = {self._relative(path) for path in files}
         gone = written - {self._relative(path) for path in there}
+        if any(story.name not in named for story in self._headed_in(gone) if is_story_map_file(story.source.file or "")):
+            return None
         stories = {id(story): story for name in named for story in mapped[name]}
         stories.update((id(story), story) for story, held in parts.values() if held & written)
         stories.update((id(story), story) for story in self._headed_in(written))
@@ -69,6 +75,23 @@ class StoriesReadAgain:
         if any(node.type in _MAP_TYPES for node in self._in_graph.nodes() if node.source.file in read and node.source.file not in gone):
             return None
         return sorted(self._root / file for file in read)
+
+    def _in_place_of_gone(self, files: list[Path], story_files: "ProjectStoryFiles") -> list[Path]:
+        """The story files that may have taken the place of each of files that is gone: each story file in the gone
+        file's folder that no node of the practice was read from. A story file sits in its story's folder, so a file
+        renamed in it, the refresh naming only its old place, is read at its new place, its stories with it, and still
+        no whole read (card 89d8cee33bc1)."""
+        folders = sorted({Path(path).resolve().parent for path in files if not long_path(path).exists()})
+        if not folders:
+            return []
+        held = {node.source.file for node in self._in_graph.nodes() if node.source is not None}
+        return [
+            path
+            for folder in folders
+            if long_path(folder).is_dir()
+            for path in sorted(folder.iterdir())
+            if path.is_file() and (story_files.reader_of(path) is not None or may_hold_scenarios(path)) and self._relative(path) not in held
+        ]
 
     def _files_with_maps_and_slices(self, maps: list[Path], files: list[Path]) -> list[Path] | None:
         """The files a refresh of story maps and thin slices reads with them: what the maps read with them, and the thin
