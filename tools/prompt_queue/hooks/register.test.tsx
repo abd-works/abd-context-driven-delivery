@@ -128,6 +128,20 @@ function promptQueueTools(prompts: Prompt[]) {
     waiting_decisions: prompts.flatMap(waitingDecisionsOf),
   })
   const ok = { ok: true }
+  // As Queue.accept_reviews_of: each review reached on the cards picked chooses is approved, one at a time, recorded as
+  // "Accepted", and the step after it is worked; a card asking a decision itself still waits.
+  const acceptReviews = (picked: (prompt: Prompt) => boolean) => {
+    let accepted = 0
+    for (const prompt of prompts.filter(picked)) {
+      for (let review = waitingDecisionsOf(prompt).find(decision => decision.step > 0); review; review = waitingDecisionsOf(prompt).find(decision => decision.step > 0)) {
+        const steps = prompt.steps!
+        Object.assign(steps[review.step - 1]!, { text: `${steps[review.step - 1]!.text} — answered: "Accepted"`, state: 'done' })
+        if (steps[review.step]) steps[review.step]!.state = 'in_progress'
+        accepted += 1
+      }
+    }
+    return { ok: true, accepted }
+  }
   const at = (id: unknown) => prompts.findIndex(prompt => prompt.id === id)
   const itemOf = (args: Record<string, unknown>) => prompts[at(args.item)]!
   const stepsOf = (args: Record<string, unknown>) => itemOf(args).steps ?? []
@@ -228,6 +242,10 @@ function promptQueueTools(prompts: Prompt[]) {
       prompts.splice(0, prompts.length, ...prompts.filter(prompt => !(prompt.is_done && prompt.robot?.toLowerCase() === String(args.bot).toLowerCase())))
       return ok
     },
+    // As Bot.accept_reviews: every review waiting on this bot's cards is approved; other robots' reviews stay.
+    'bot.accept_reviews': args => acceptReviews(prompt => prompt.robot?.toLowerCase() === String(args.bot).toLowerCase()),
+    // As Queue.accept_reviews: every review waiting on the queue is approved.
+    'queue.accept_reviews': () => acceptReviews(() => true),
     'item.edit': args => {
       itemOf(args).text = String(args.text)
       return ok
@@ -1757,7 +1775,7 @@ test("Outstanding decisions is one box, its heading at the top and its decisions
 
   const inside = JSON.stringify(section)
   expect([section?.props.borderStyle, heading?.text.replace(/\s+/g, ' '), inside.includes('"outstanding-decisions-list"'), ((list?.children as { props: Record<string, unknown> }[])[0]!.props.width as number) > 0, JSON.stringify(list).includes('◆'), JSON.stringify(list).includes('#E5B81A')])
-    .toEqual(['round', '▾Outstanding decisions (2)', true, true, false, true])
+    .toEqual(['round', '▾Outstanding decisions (2)✓ Accept all', true, true, false, true])
 })
 
 /** The fewest columns a drawn element needs, as a terminal lays it out: a box of a fixed width takes that width, one
@@ -1799,13 +1817,13 @@ test('nothing in the Outstanding box is wider than its inner width, and its last
     .toEqual([undefined, true, true, true, true])
 })
 
-test("folded, the Outstanding decisions box holds its heading alone", async ($, on) => {
+test("folded, the Outstanding decisions box holds its heading alone, with Accept all while a review waits", async ($, on) => {
   seedQueue(on, true, '', DECIDING)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const section = await ui.find({ type: 'Box', key: 'outstanding-decisions' })
   await ui.unmount()
 
-  expect(section?.text).toEqual('▸Outstanding decisions (2)')
+  expect(section?.text).toEqual('▸Outstanding decisions (2)✓ Accept all')
 })
 
 // The person: an opened decision repeated its title as the first sentence of its text.
@@ -3334,6 +3352,64 @@ test('flushing a robot keeps that robot while an open card still names it', asyn
   const seeded = await robotLinePressed($, on, 'flush-agent-1')
 
   expect((seeded.stored.tasks!.value as { name: string }[]).map(task => task.name)).toEqual(['Sparky', 'Bolt'])
+})
+
+// (S) Person --> Accept All Reviews. Asked 2026-12-11 (card f79fec4addf4): "accept all - per bot and at top --> accepts
+// all reviews"; a card asking a decision itself stays the person's to answer.
+const REVIEWING_ROBOTS = [
+  { description: 'Write the story map', prompts: ['Write the scenarios'], name: 'Sparky' },
+  { description: 'Run the tests', prompts: ['Run the unit tier', '[decision required] Merge to main now?'], name: 'Bolt' },
+]
+const REVIEWS_WAITING = [
+  { id: 'a', text: 'Write the scenarios', steps: [{ text: 'Write the stories', state: 'done' }, { text: '[human review] Look at the story map', state: 'pending' }, { text: 'Render the map', state: 'pending' }] },
+  { id: 'b', text: 'Run the unit tier', steps: [{ text: 'Run it', state: 'done' }, { text: '[human review] Look at the report', state: 'pending' }] },
+  { id: 'd', text: '[decision required] Merge to main now?', title: 'Merge to main' },
+] as Prompt[]
+
+/** Sparky's and Bolt's cards each at a review and Bolt's card asking a decision itself, after pressing press. */
+async function acceptAllPressed($: TestEngine, on: TestOn, press: string) {
+  const seeded = groupedQueue(on, REVIEWING_ROBOTS, REVIEWS_WAITING)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: press })
+  await ui.unmount()
+  return seeded
+}
+
+/** The card and step of each decision still waiting on the person. */
+function decisionsLeft(seeded: { prompts: Prompt[] }) {
+  return seeded.prompts.flatMap(waitingDecisionsOf).map(decision => [decision.item, decision.step])
+}
+
+test("Accept all on a robot's line calls its one tool on the cdd server, naming the robot", async ($, on) => {
+  const seeded = await acceptAllPressed($, on, 'accept-agent-1')
+
+  expect(seeded.calls.filter(call => call.tool.endsWith('accept_reviews')).map(call => [call.tool, call.args.bot])).toEqual([['bot.accept_reviews', 'Sparky']])
+})
+
+test("Accept all on a robot's line approves its review, and its card goes on to the next step", async ($, on) => {
+  const seeded = await acceptAllPressed($, on, 'accept-agent-1')
+
+  expect(seeded.prompts[0]!.steps!.map(step => step.state)).toEqual(['done', 'done', 'in_progress'])
+})
+
+test("Accept all on a robot's line leaves another robot's review and a decision a card asks itself waiting", async ($, on) => {
+  const seeded = await acceptAllPressed($, on, 'accept-agent-1')
+
+  expect(decisionsLeft(seeded)).toEqual([['b', 2], ['d', 0]])
+})
+
+test('Accept all on the Outstanding decisions heading approves every review on the queue, leaving only the decision a card asks itself', async ($, on) => {
+  const seeded = await acceptAllPressed($, on, 'outstanding-accept-all')
+
+  expect([seeded.calls.filter(call => call.tool.endsWith('accept_reviews')).map(call => call.tool), decisionsLeft(seeded)]).toEqual([['queue.accept_reviews'], [['d', 0]]])
+})
+
+test('a robot line with no review waiting shows no Accept all', async ($, on) => {
+  groupedQueue(on, REVIEWING_ROBOTS, [REVIEWS_WAITING[0]!, { ...REVIEWS_WAITING[1]!, steps: [{ text: 'Run it', state: 'in_progress' }] }, REVIEWS_WAITING[2]!])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect([Boolean(await ui.find({ type: 'Button', key: 'accept-agent-1' })), Boolean(await ui.find({ type: 'Button', key: 'accept-agent-2' }))]).toEqual([true, false])
+  await ui.unmount()
 })
 
 test('removing a card keeps a robot another card still names', async ($, on) => {

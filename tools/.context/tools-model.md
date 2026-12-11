@@ -239,6 +239,11 @@ The items one chat has queued, in the order they will be done, kept in a file in
 	// one line in robot-runs.jsonl beside the queue, its outcome Item.run_outcome, or handed off for a card a handoff took
 + robot_runs(): dict
 	// each robot's runs added up: runs, tokens, seconds and how many ended each way; a line that is not a run raises RobotRunsUnreadable
++ accept_reviews(): dict
+	// the person's Accept all on the band's Outstanding decisions heading: every [human review] or [review summary] step reached on every card is approved, recorded as "Accepted" with today's date (ACCEPTED), and each card goes on to its next step; a card asking a decision itself ([decision required], step 0) still waits; answers {"ok": true, "accepted": n}
+	-> Queue.accept_reviews_of
++ accept_reviews_of(picked: Callable[[Item], bool]): dict
+	// approves every review waiting on the cards picked chooses, one at a time, since approving one can reach the next, holding the queue's file from its read to its write; queue.accept_reviews and bot.accept_reviews go through it, each item approving its own reviews as an approving item.answer does
 ---<<reads and writes through, holding it for each change>>--> JsonFile
 ---<<sends cards to another chat through>>--> Chat
 ---<<keeps the queue beside>>--> Handoff
@@ -310,6 +315,9 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 + clear(): dict
 	// the lead's MCP tool alone, never a button: takes off every item of it, done or not, archived; it keeps its theme
 	-> Queue.take_off_items
++ accept_reviews(): dict
+	// the person's Accept all on its line in the band: approves every review waiting on its cards, as queue.accept_reviews does for the whole queue; another robot's reviews and a decision its card asks itself still wait
+	-> Queue.accept_reviews_of
 + is_working(handed: str): bool
 	// whether the card it was last handed is still its next_item
 + record_run(card: str, tokens: int, seconds: int): dict
