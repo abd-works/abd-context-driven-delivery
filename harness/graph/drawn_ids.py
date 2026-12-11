@@ -43,16 +43,6 @@ _DRAWIO = "drawio"
 CellKey = tuple[str, ...]
 
 
-class CellDrawnWithoutPath(ValueError):
-    """An edit could not keep a drawing's cell where the person placed it: the render before the edit drew a cell its
-    adapter gave no node's path for, which the render after it draws under no id of its own, so nothing says which cell
-    it became."""
-
-    def __init__(self, format: Format, cell_id: str) -> None:
-        super().__init__(f"the {format.name} adapter drew the cell {cell_id!r} without saying which node it draws (DrawnPaths.drawn), so a rename cannot tell which cell it became")
-        self.cell_id = cell_id
-
-
 @dataclass(frozen=True)
 class DrawnKeys:
     """The ids one render gave its cells, in the order it wrote them, and the key of each it drew for nodes."""
@@ -209,20 +199,19 @@ class DrawnIds:
         """Each id the render before an edit gave (before) that the render after it gives as another (after), paired by
         the cell's key: each cell before is the cell after drawn for the same nodes, the keys before already written
         with a renamed node's path as it is now (``DrawnKeys.renamed``). An id both give stays, and one no cell after
-        is drawn for is a node gone. An id before that neither is, drawn for no node, cannot be paired and is refused
-        (*CellDrawnWithoutPath*), since keeping it by its place would give the person's cell to another node."""
+        is drawn for is a node gone. An id before drawn for no node is never paired by its place, which would give the
+        person's cell to another node (``unpaired``)."""
         now = {key: cell for cell, key in after.keys.items()}
+        return {cell: now[before.keys[cell]] for cell in before.ids if before.keys.get(cell) in now and now[before.keys[cell]] != cell}
+
+    def unpaired(self, before: DrawnKeys, after: DrawnKeys) -> list[str]:
+        """Each id the render before an edit gave a cell it drew for no node (before) that the render after it no longer
+        gives (after), the page's own cells left out: a cell the adapter drew and placed itself, such as a thin slice's
+        epic header drawn before headers said their epic, which the render after draws under another id, so the drawing
+        takes it off rather than keep it beside the one drawn now. A person's own cells are none of them, since no render
+        gives their ids (card de297ab137fd)."""
         drawn_after = set(after.ids)
-        keys: dict[str, str] = {}
-        for cell in before.ids:
-            key = before.keys.get(cell)
-            if key is None:
-                if cell not in drawn_after and cell not in _PAGE_CELLS:
-                    raise CellDrawnWithoutPath(self._format, cell)
-                continue
-            if key in now and now[key] != cell:
-                keys[cell] = now[key]
-        return keys
+        return [cell for cell in before.ids if cell not in before.keys and cell not in drawn_after and cell not in _PAGE_CELLS]
 
     def rekeyed(self, text: str, keys: dict[str, str]) -> str:
         """text, a drawing in the format, with each cell or element keyed by one of keys given its new id, and every

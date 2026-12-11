@@ -127,7 +127,8 @@ class DrawnAgain:
         """Draw a rename of the node at the path it had before (before), at now since, over the drawing from the model graph now holds of
         files, rendered alone: each cell of the drawing keyed by an id the render before the rename gave first
         given the id this render gives the cell drawn for the same nodes, with every cell that names it (*DrawnIds*
-        ``paired``), then the render written onto the drawing, each cell where the person placed it and what only the
+        ``paired``), each cell the render before drew for no node that this render no longer draws taken off (*DrawnIds*
+        ``unpaired``), then the render written onto the drawing, each cell where the person placed it and what only the
         drawing held kept (*KeptDocument*); whether the graph held a model of files to draw. The render is made onto no
         drawing, since an adapter reading the drawing as it was would find the old name on a cell and keep it as
         something only the drawing held."""
@@ -135,8 +136,9 @@ class DrawnAgain:
         if drawn is None:
             return False
         after, rendered = self._drawn_keys(formats, drawn)
-        ids = DrawnIds(self._format)
-        self._kept_onto(ids.rekeyed(self._held, ids.paired(before.drawn.renamed(before.path, now), after)), rendered)
+        ids, drawn_before = DrawnIds(self._format), before.drawn.renamed(before.path, now)
+        held = ids.taken_out(self._held, ids.unpaired(drawn_before, after))
+        self._kept_onto(ids.rekeyed(held, ids.paired(drawn_before, after)), rendered)
         return True
 
     def removed(self, formats: Any, graph: Any, files: list[Path], before: DrawnBefore) -> bool:

@@ -5,10 +5,10 @@ own cells, and taken off it for a node removed, every other line of the drawing 
 
 import json
 
-from expects import equal, expect, raise_error
+from expects import equal, expect, have_key
 from mamba import context, description, it
 
-from harness.graph.drawn_ids import CellDrawnWithoutPath, DrawnIds, DrawnKeys, DrawnPaths
+from harness.graph.drawn_ids import DrawnIds, DrawnKeys, DrawnPaths
 from harness.markdown.format import Format
 
 # Seed: a class diagram as its render draws it, Order's card holding a cell inside it, an arrow from Order to Line,
@@ -80,10 +80,19 @@ with description("the ids a render gives a drawing's cells"):
                 reordered = _RENAMED.replace(line, "").replace('  <UserObject label="Purchase"', line + '  <UserObject label="Purchase"')
                 expect(_paired(_DRAWING, _SAID, reordered, _SAID_RENAMED)).to(equal({"m--order": "m--purchase", "m--order/total": "m--purchase/total", "m--order-to-m--line": "m--purchase-to-m--line"}))
 
-            with it("should refuse a cell the render before drew for no node and the render after no longer draws"):
-                unsaid = {cell: key for cell, key in _SAID.items() if cell != "m--line"}
-                gone = _RENAMED.replace('  <mxCell id="m--line" value="Line" vertex="1" parent="1" />\n', "")
-                expect(lambda: _paired(_DRAWING.replace('"m--line"', '"m--line-old"'), unsaid, gone, _SAID_RENAMED)).to(raise_error(CellDrawnWithoutPath))
+            # Card de297ab137fd: a thin slice's epic header drawn before headers said their epic was refused, and every
+            # synch failed on the rename of that epic.
+            with context("whose render before drew a cell for no node that the render after no longer draws"):
+                with it("should not pair it with any cell"):
+                    unsaid = {cell: key for cell, key in _SAID.items() if cell != "m--line"}
+                    gone = _RENAMED.replace('  <mxCell id="m--line" value="Line" vertex="1" parent="1" />\n', "")
+                    expect(_paired(_DRAWING.replace('"m--line"', '"m--line-old"'), unsaid, gone, _SAID_RENAMED)).not_to(have_key("m--line-old"))
+
+                with it("should name it to be taken off the drawing"):
+                    unsaid = {cell: key for cell, key in _SAID.items() if cell != "m--line"}
+                    gone = _RENAMED.replace('  <mxCell id="m--line" value="Line" vertex="1" parent="1" />\n', "")
+                    before = _keyed(_DRAWING.replace('"m--line"', '"m--line-old"'), unsaid).renamed("m/order", "m/purchase")
+                    expect(DrawnIds(Format("drawio")).unpaired(before, _keyed(gone, _SAID_RENAMED))).to(equal(["m--line-old"]))
 
             with it("should give the drawing's cells their new ids, with every cell and arrow that names one, the rest as it was"):
                 keys = {"m--order": "m--purchase", "m--order/total": "m--purchase/total", "m--order-to-m--line": "m--purchase-to-m--line"}
