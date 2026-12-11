@@ -94,7 +94,7 @@ scenario:
   where:
     - steps match given+ (when then+)+
     - shownOn is the screen whose showsScenarios holds this scenario; with none, the scenario shows its story's screen
-    - outline when examples count > 2
+    - outline when two or more examples run through the same steps
     - examples cover every domain concept the steps name
     - invokes is the union of invokes on these steps
   rules:
