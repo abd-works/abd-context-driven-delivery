@@ -78,5 +78,7 @@ def names_declared_differently(read_now: list, forgotten: Counter) -> set[str]:
 
 
 def names_any(text: str, names: set[str]) -> bool:
-    """Whether text, written as code, uses one of names as a word."""
-    return bool(names) and not names.isdisjoint(_WORD.findall(text))
+    """Whether text, written as code, uses one of names as a word. Its words are read only when it holds one of names
+    at all, since every code file the graph holds is asked on each refresh and most hold none."""
+    held = {name for name in names if name in text}
+    return bool(held) and not held.isdisjoint(_WORD.findall(text))
