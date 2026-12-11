@@ -75,6 +75,9 @@ with description("a step that names its outline row's example values") as self:
         checked = _checked(self.stop, {"text": "Line 4415550108\nLoading the install details"})[0]
         expect((checked.found, checked.missing)).to(equal(([], ["smdp.sandbox.example", "LPA:1$smdp.sandbox.example$ESIM-4415550108"])))
 
+    with it("should hand the screen the row's values by column, as the story explorer does, so the screen draws the row it plays"):
+        expect(self.stop.props["example"]).to(equal({"address": "smdp.sandbox.example", "code": "LPA:1$smdp.sandbox.example$ESIM-4415550108"}))
+
     with it("should find each example value the screen shows"):
         checked = _checked(self.stop, {"text": "SM-DP+ smdp.sandbox.example\nActivation code LPA:1$smdp.sandbox.example$ESIM-4415550108"})[0]
         expect((checked.found, checked.missing)).to(equal((["smdp.sandbox.example", "LPA:1$smdp.sandbox.example$ESIM-4415550108"], [])))

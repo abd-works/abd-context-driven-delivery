@@ -256,9 +256,10 @@ class _Stop:
 
     @property
     def props(self) -> dict:
-        """The props the explorer hands the screen when the reader picks this step group."""
+        """The props the explorer hands the screen when the reader picks this step group, the row's values by column
+        among them (*example*), so the screen draws the outline row it plays as the explorer shows it."""
         return {"story": self.scenario.story, "storyId": self.scenario.story_path, "scenario": self.name,
-                "scenarioId": self.scenario.path, "row": self.row if self.scenario.rows else -1,
+                "scenarioId": self.scenario.path, "row": self.row if self.scenario.rows else -1, "example": dict(self.play.values or {}),
                 "step": "\n".join(self.lines), "stepIndex": self.index, "stepKind": self.scenario.kind_of(self.index)}
 
 
