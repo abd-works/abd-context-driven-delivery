@@ -9,8 +9,8 @@ section: body
 
 ### Domain terms
 
-- ++graph view++ — the Files app's file bar showing the practice trees of the session's graph, holding only the nodes of the files the file list would show.
-- ++practice tree++ — one practice's nodes in the graph view, nested as the Graph app nests them, each practice collapsed until opened.
+- ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's practice roots and narrowed by the session's filters, apart from the File Explorer.
+- ++practice tree++ — one practice's nodes in the Knowledge Graph app, nested as the Graph app nests them, each practice collapsed until opened.
 - ++relationship group++ — the nodes a node relates to by one kind of edge, such as the operations an operation invokes, shown as a child of the node.
 - ++overlay++ — a pattern such as LERN laid over the session's practices, adding its own nodes and rules; the session holds the overlays chosen (`ticket.choose_overlays`).
 - ++load step++ — the step the session's graph is on while it loads, as the Graph app shows it (`graph/query-progress.ts`).
@@ -20,7 +20,7 @@ section: body
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 
-> Evidence: every scenario here is Intended (requested 2026-11-15), except Expand Practice Tree In Files App, Show Graph Load Steps In Files App's load step scenario and Open Calls Across Files In Files App, Built on the file-manager branch on 2026-11-15, not walked, and held by `harness/files_app/app/files/files-graph.spec.ts` (the page) and `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers). Each brings in a Graph app story that is Observed in the Graph app (`.context/story-map.md`, Explore Graph In Graph App and Filter Graph In Graph App); the Files app has no graph view yet.
+> Evidence: every scenario here is Intended (requested 2026-11-15), except Expand Practice Tree In Files App, Show Graph Load Steps In Files App's load step scenario and Open Calls Across Files In Files App, Built on the file-manager branch on 2026-11-15, not walked, and held by `harness/files_app/app/files/files-graph.spec.ts` (the page) and `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers). Each brings in a Graph app story that is Observed in the Graph app (`.context/story-map.md`, Explore Graph In Graph App and Filter Graph In Graph App); the Files app has no Knowledge Graph app yet.
 
 ## Examples
 
@@ -58,7 +58,7 @@ section: body
 
 #### Scenario: A call to an operation in another file opens in place
 
-*Given* the Files app shows checkout-flow's graph and ticket.py is open  
+*Given* the Knowledge Graph app shows checkout-flow's graph and ticket.py is open  
 *When* the Person opens the call to Board.reread in Ticket.delete  
 *Then* the lines of Board.reread, from board.py, show in place below the call  
   *And* ticket.py stays open where it was
@@ -81,12 +81,6 @@ Requested 2026-11-16 by the person: "I can't find a single instance of code fold
 *Then* the call `self.close()` opens Ticket.close in place below it  
   *And* the call `reread_all(board)` opens the function reread_all in place below it
 
-##### Example: another project
-
-*Given* the Files app is opened on ++another project++ and shows that project's ticket.py, whose Ticket.delete calls `self.close()`, and that project's graph is read  
-*When* the Person views Ticket.delete  
-*Then* the call `self.close()` opens that project's Ticket.close in place below it, not the CDD checkout's
-
 #### Scenario: A call inside a folded method opens in place once the method is unfolded
 
 Requested 2026-11-16 by the person: "I can't find a single instance of code folding where it's supposed to happen". In harness/apps/app.py, opened from the graph, AppServer.restart's line `if not self.stop():` opened AppServer.stop 0 px tall: opening the file folds every block, the `if` block's own body stayed folded once restart was unfolded, and Monaco gives no height to a view zone whose next line a fold hides. The page and Monaco's view zones: `harness/graph/app/app.test.tsx`; the real editor is checked by hand in the Files app.
@@ -98,9 +92,15 @@ Requested 2026-11-16 by the person: "I can't find a single instance of code fold
 
 #### Scenario: Calls open in place only once the graph is read
 
-*Given* the Files app lists checkout-flow's files and the graph view was never shown  
+*Given* the Knowledge Graph app was never opened on checkout-flow  
 *When* the Person opens ticket.py  
 *Then* its calls show as written, with no fold to open them
+
+#### Scenario: A call in another project's file opens that project's method in place
+
+*Given* the Files app is opened on ++another project++ and shows that project's ticket.py, whose Ticket.delete calls `self.close()`, and that project's graph is read
+*When* the Person views Ticket.delete
+*Then* the call `self.close()` opens that project's Ticket.close in place below it, not the CDD checkout's
 
 ## Story: Expand A Class's Concepts In Files App
 
@@ -108,7 +108,7 @@ Requested 2026-11-16 by the person: "I can't find a single instance of code fold
 
 | Source | Note |
 |--------|------|
-| `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md` | the explorer tree opens a class to its concepts, each to its members; the Files app's graph view and the Graph app both read it from `harness/graph/explorer.py` |
+| `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md` | the explorer tree opens a class to its concepts, each to its members; the Files app's Knowledge Graph app and the Graph app both read it from `harness/graph/explorer.py` |
 | the person, 2026-12-02 | "the story editor, file viewer and knowledge graph ... all need to render concepts" |
 
 #### Scenario: A class opens to its concepts, each to the members that serve it
@@ -116,7 +116,7 @@ Requested 2026-11-16 by the person: "I can't find a single instance of code fold
 Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`). Changed in implementation, 2026-12-02: Clean Engineering reads a class card from a model document (`{folder}/.context/*-model.md`), so the bookshop's cards sit in `bookshop-model.md`, not in `cart.md` and `line.md`; and a class's properties sit under its properties group, as they did before concepts, so ++id++ shows there.
 
 *Given* the Files app lists the bookshop's model document `bookshop/.context/bookshop-model.md`, whose ++Cart++ writes ++id++ first, then ++lines++ and ++addLine++ under `// Lines` and ++total++ under `// Price`, and the graph is read
-*When* the Person opens ++Cart++ in the graph view's Clean Engineering tree
+*When* the Person opens ++Cart++ in the Knowledge Graph app's Clean Engineering tree
 *Then* ++Cart++ shows its members under no concept, ++id++ among its properties, then Lines, then Price
   *And* opening Lines shows ++lines++ and ++addLine++, and no member shows both under Lines and straight under ++Cart++
 
@@ -125,7 +125,7 @@ Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-grap
 Requested (2026-12-02, `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`).
 
 *Given* the Files app lists the bookshop's model document, whose Cart holds ++Line++, which writes no concept heading, and the graph is read
-*When* the Person opens ++Line++ in the graph view's Clean Engineering tree
+*When* the Person opens ++Line++ in the Knowledge Graph app's Clean Engineering tree
 *Then* ++Line++ shows its members straight under it, with no concept
 
 ## Story: Open Story Scenarios Across Files
@@ -303,12 +303,12 @@ Changed by the person's answer on 2026-11-20: a link to another file was left wh
 
 #### Scenario: Show the callouts the file view's filters select
 
-Answered by the person on 2026-11-20: which callouts show follows the file view's filters, the practices chosen and the graph's connectors. Changed the same day, in the third wave: the session decides it, by the filter that narrows the graph view's trees, and the page sends its filters with the read of the file and draws what comes back. What the session answers for each filter: Filter Callouts Like The Graph in `../switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md`. What the page sends, and that it reads its open files again when a filter changes: `harness/files_app/app/files/file-callouts.spec.ts`, `files-page.spec.ts`.
+Answered by the person on 2026-11-20: which callouts show follows the file view's filters, the practices chosen and the graph's connectors. Changed the same day, in the third wave: the session decides it, by the filter that narrows the Knowledge Graph app's trees, and the page sends its filters with the read of the file and draws what comes back. What the session answers for each filter: Filter Callouts Like The Graph in `../switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md`. What the page sends, and that it reads its open files again when a filter changes: `harness/files_app/app/files/file-callouts.spec.ts`, `files-page.spec.ts`.
 
 *Given* the Files app shows a scenario file whose Given links the domain model, a file of DDD, and observes an example
 *When* the Person turns DDD off
 *Then* the Given's line no longer carries the callout into the domain model, in the rendered view and the source view alike
-*When* the Person leaves *observes* out of the graph view's connectors
+*When* the Person leaves *observes* out of the Knowledge Graph app's connectors
 *Then* the Given's line no longer carries the example it observes
 
 #### Scenario: Follow a link in the source view
@@ -339,7 +339,7 @@ Requested by the person on 2026-11-16: "we are being too aggressive on the shadi
 
 #### Scenario: Label a call while it is closed
 
-*Given* the Files app shows *order.py*, whose line 13 calls *cart.is_empty()*, after the graph view read checkout-flow's members
+*Given* the Files app shows *order.py*, whose line 13 calls *cart.is_empty()*, after the Knowledge Graph app read checkout-flow's members
 *When* the Person views *order.py*
 *Then* line 13 ends with the label *▸ Cart.is_empty*, and nothing of *Cart.is_empty* shows under it
 

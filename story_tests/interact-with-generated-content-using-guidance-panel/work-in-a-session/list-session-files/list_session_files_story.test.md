@@ -71,13 +71,6 @@ Found on 2026-11-19 (exploratory testing, pixel-01): the files were listed once 
 *Then* the file bar lists *src/basket.py*
 *And* lists *src/order.py* no longer as a file to open
 
-##### Example: another project
-
-*Given* the [Files app](../../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++, its link naming design-review's stories-story-map
-*When* the Person lists All session files
-*Then* the file bar lists that project's *story-map.drawio* and *story-map.whiteboard* as the story map files on disk, not a file of the CDD checkout, since a diagram is drawn in draw.io and on a whiteboard
-*And* marks the story map files it does not hold, such as *thin-slice.whiteboard*, as not generated yet
-
 #### Scenario: List this session's own files in a folder with no git
 
 Reported (Nov 18 demo, 2026-11-18): in a plain folder This session listed nothing, since with no branch no file is ever changed; and the Files app opened without the sketch just written, since no fidelity declares it. The sketch holds a section for each practice, so it is every fidelity's.
@@ -86,12 +79,6 @@ Reported (Nov 18 demo, 2026-11-18): in a plain folder This session listed nothin
 *When* the Person lists This session
 *Then* the file bar lists *story-map.md*, the file the session's story map fidelity declares, and the session's sketch
 *And* leaves out *plain.txt*
-
-##### Example: a plain folder
-
-*Given* the Files app is opened on ++a plain folder++, its link naming plain-work's stories-story-map
-*When* the Person lists This session
-*Then* the file bar lists *.context/plain-work-sketch.md* and *.context/story-map.md*
 
 #### Scenario: List all session files in the formats selected
 
@@ -104,3 +91,16 @@ Reported (Nov 18 demo, 2026-11-18): in a plain folder This session listed nothin
 *Given* the Files app lists a design canvas published at its link, unchanged, and *cart.py*, unchanged
 *When* the Person lists This session
 *Then* the file bar lists the design canvas alone, which opens at its link
+
+#### Scenario: List the story map files of another project
+
+*Given* the [Files app](../../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++, its link naming design-review's stories-story-map
+*When* the Person lists All session files
+*Then* the file bar lists that project's *story-map.drawio* and *story-map.whiteboard* as the story map files on disk, not a file of the CDD checkout, since a diagram is drawn in draw.io and on a whiteboard  
+  *And* marks the story map files it does not hold, such as *thin-slice.whiteboard*, as not generated yet
+
+#### Scenario: List this session's files of the plain folder the page's link names
+
+*Given* the Files app is opened on ++a plain folder++, its link naming plain-work's stories-story-map
+*When* the Person lists This session
+*Then* the file bar lists *.context/plain-work-sketch.md* and *.context/story-map.md*

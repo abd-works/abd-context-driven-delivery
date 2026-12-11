@@ -7,13 +7,13 @@ section: body
 
 # Sub-epic: Explore Content With Practice Explorer
 
-Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md): the stories of what a node selected in the graph view opens in the file view. Their steps are in `switch-files-app-between-files-and-graph.story.shared.py`, replayed by that folder's domain and server specs.
+Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md): the stories of what a node selected in the Knowledge Graph app opens in the file view. Their steps are in `switch-files-app-between-files-and-graph.story.shared.py`, replayed by that folder's domain and server specs.
 
 ### Domain terms
 
 - ++Files app++ — the page beside the chat that lists the files a link names and shows the open ones in the source view (`harness/files_app/`).
-- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders, or the session's graph in the graph view.
-- ++graph view++ — the file bar showing the practice trees of the session's graph, holding only the nodes of the files the file list would show.
+- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders.
+- ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's practice roots and narrowed by the session's filters, apart from the File Explorer.
 - ++guidance selection++ — the stages, practices and format groups the session has selected, which the Files app's buttons and the chat bar's dots and chips show (`Session.guidance_selection`).
 - ++node++ — a class, operation, story or other element the session's graph reads from a file, with the lines it covers.
 
@@ -120,22 +120,16 @@ classExplorer.follow()
 
 #### Scenario: Selecting a node opens its file
 
-*Given* the Files app shows checkout-flow's graph  
+*Given* the Knowledge Graph app shows checkout-flow's graph  
   *But* no file is open  
 *When* the Person selects Ticket.activate  
 *Then* ticket.py opens in the source view at lines 460 to 465
-
-##### Example: another project
-
-*Given* the Files app is opened on ++another project++ and shows checkout-flow's graph, whose class Ticket defines delete  
-*When* the Person selects Ticket.delete  
-*Then* that project's ticket.py opens in the source view, not the CDD checkout's
 
 #### Scenario: Selecting a node whose file has moved says so
 
 Found on 2026-11-19 (exploratory testing, pixel-08): a node whose file was moved or deleted after the graph was read answered no lines, as a node read from no lines does, so the selection did nothing and the file of the node selected before stayed on show with no word that this node's source was gone. Acceptance test: `space/session/session_graph_spec.py`.
 
-*Given* the graph view shows the class Ticket, read from *ticket.py*, and *ticket.py* was moved on disk since the graph was read
+*Given* the Knowledge Graph app shows the class Ticket, read from *ticket.py*, and *ticket.py* was moved on disk since the graph was read
 *When* the Person selects Ticket
 *Then* the Files app says Ticket did not open because nothing is at *ticket.py*, naming the file
 *And* the node selected before stays selected, with its own file on show
@@ -144,13 +138,13 @@ Found on 2026-11-19 (exploratory testing, pixel-08): a node whose file was moved
 
 Round 3 of exploratory testing (r3-lens-07): a file a chat changed after the graph was read kept its nodes' old line numbers, so the lines of another member were marked in the new text and the selected one stayed folded. Acceptance test: `space/session/session_graph_spec.py`.
 
-*Given* the graph view shows Ticket.close, read from lines 5 to 6 of *ticket.py*, and two lines were added at the top of *ticket.py* since the graph was read
+*Given* the Knowledge Graph app shows Ticket.close, read from lines 5 to 6 of *ticket.py*, and two lines were added at the top of *ticket.py* since the graph was read
 *When* the Person selects Ticket.close
 *Then* *ticket.py* opens at lines 7 to 8, where Ticket.close is now
 
 #### Scenario: Selecting nodes in two files opens both files
 
-*Given* the Files app shows checkout-flow's graph, with Ticket.activate selected and ticket.py open  
+*Given* the Knowledge Graph app shows checkout-flow's graph, with Ticket.activate selected and ticket.py open  
 *When* the Person also selects Board.reread  
 *Then* ticket.py and board.py are both open in the source view
 
@@ -168,7 +162,7 @@ Requested by the person on 2026-11-16: each of several open files collapses and 
 
 #### Scenario: Selecting a folder's node opens every listed file below it
 
-*Given* the Files app shows checkout-flow's graph  
+*Given* the Knowledge Graph app shows checkout-flow's graph  
 *When* the Person selects the Clean Engineering root, which no file's lines hold  
 *Then* ticket.py opens in the source view  
   *And* board.py opens below it at lines 104 to 397, the lines Board covers
@@ -177,10 +171,16 @@ Requested by the person on 2026-11-16: each of several open files collapses and 
 
 Round 3 of exploratory testing (r3-lens-01): a package, a module or an aggregate is read from a folder, and the refusal for a file moved since the graph was read took the folder for a file that is gone, so every folder node failed to open. Acceptance test: `space/session/session_graph_spec.py`.
 
-*Given* the Files app shows checkout-flow's graph, whose package kanban is the folder holding ticket.py and board.py  
+*Given* the Knowledge Graph app shows checkout-flow's graph, whose package kanban is the folder holding ticket.py and board.py  
 *When* the Person selects the package kanban  
 *Then* ticket.py and board.py both open, each at the lines of the class it holds  
   *But* a package whose folder was moved since the graph was read is refused, naming the folder
+
+#### Scenario: Selecting a node of another project opens that project's file
+
+*Given* the Knowledge Graph app is opened on ++another project++ and shows checkout-flow's graph, whose class Ticket defines delete
+*When* the Person selects Ticket.delete
+*Then* that project's ticket.py opens in the source view, not the CDD checkout's
 
 ## Story: Keep Open Nodes On The Pane
 

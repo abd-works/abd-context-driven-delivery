@@ -157,14 +157,6 @@ Requested (the person, 2026-11-15): the app's browser pane opens no tab of its o
 *And* a ↗ link beside it opens *story-map.drawio* in the draw.io editor in a tab of its own, where the browser opens one
 *And* nothing is sent to the chat
 
-##### Example: another project
-
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++ and lists design-review's *story-map.drawio*
-*And* the draw.io viewer is already running from a folder of its own, which holds no *story-map.drawio*
-*When* the Person opens *story-map.drawio*
-*Then* the draw.io editor shows the cell *Place Order*, from the project the Files app is opened on
-*And* its page is named *Checkout Story Map*, not a blank *Page-1*
-
 #### Scenario: Say so when the draw.io viewer does not start
 
 Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays: when a call fails, the page shows the person what failed instead of an empty view.
@@ -174,6 +166,14 @@ Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays: 
 *When* the Person opens *story-map.drawio*
 *Then* the file view says *story-map.drawio did not open in the draw.io viewer*, with the reason
 *And* the chat that opened the Files app is told the same
+
+#### Scenario: Open another project's diagram from the project the Files app is opened on
+
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++ and lists design-review's *story-map.drawio*  
+  *And* the draw.io viewer is already running from a folder of its own, which holds no *story-map.drawio*
+*When* the Person opens *story-map.drawio*
+*Then* the draw.io editor shows the cell *Place Order*, from the project the Files app is opened on  
+  *And* its page is named *Checkout Story Map*, not a blank *Page-1*
 
 ## Story: Open File In File Browser
 
