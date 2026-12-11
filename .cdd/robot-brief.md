@@ -31,3 +31,8 @@ What every robot working in this repository (abd-context-driven-delivery, the CD
 - One node edit writes every format within one second: work on node edits carries a performance spec.
 - The server serves this checkout from disk; restarts, plugin reloads and repins are the lead's.
 - Leave `C:\dev\paradise-mobile\pml-web`, MERN and oss_portal alone.
+
+## Decisions for the person
+
+- Give every decision a real one-line title (`item-step.set_title`), never its first sentence cut short.
+- When a decision is about practice content (a story, scenario, step, screen, class or any other node), name the node's full path from its root, such as `Sell Books › Fill Cart › Add Book To Cart › Add one book`. The band colours that path, so the person sees at a glance where to look.
