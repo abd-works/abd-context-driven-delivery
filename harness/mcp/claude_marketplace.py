@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from harness.git.checkout import Checkout
+from harness.git.folder_deletion import FolderDeletion
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_lock import InstallLock
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
@@ -132,8 +133,9 @@ class PublishedPlugin:
 
     def publish_from(self, mod: PublishedMod) -> None:
         """Copy mod's parts and the files it carries besides into this plugin, then version it from the mod's files."""
-        # A file the running app holds open can survive the delete on Windows, so the copy writes over what is left.
-        shutil.rmtree(self.folder, ignore_errors=True)
+        # A file the running app holds open can survive the delete on Windows, so the copy writes over what is left. The
+        # folders copied from the checkout carry its read-only flag, which a plain removal cannot delete.
+        FolderDeletion(self.folder).delete_unheld()
         for part in MOD_PARTS:
             if (mod.folder / part).is_dir():
                 shutil.copytree(mod.folder / part, self.folder / part, ignore=shutil.ignore_patterns("*.test.*"), dirs_exist_ok=True)
@@ -251,7 +253,7 @@ class ClaudeMarketplace:
             return
         for folder in self.folder.iterdir():
             if folder.is_dir() and folder.name not in kept and self.plugin(folder.name).is_published:
-                shutil.rmtree(folder, ignore_errors=True)
+                FolderDeletion(folder).delete()
 
     def _write_install_command(self, plugin: PublishedPlugin, mod: PublishedMod, code: Path) -> None:
         """Give a mod that runs an install the command it runs, and the commit it was published from, which its health

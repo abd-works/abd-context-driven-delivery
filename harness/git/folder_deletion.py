@@ -37,6 +37,13 @@ class FolderDeletion:
             self._remove_with_powershell()
         return not self._folder.exists()
 
+    def delete_unheld(self) -> bool:
+        """Delete the folder and everything in it that no running program holds, clearing read-only flags first, without
+        taking it over: for a folder a running program may read, such as a published Claude Code plugin, which is
+        written again over whatever is left. Answer whether it is gone."""
+        self._remove_tree()
+        return not self._folder.exists()
+
     def delete_apart(self) -> None:
         """Delete the folder in a process of its own, which goes on after this one ends, so a caller that only clears
         space, such as a pin removing old builds, does not wait out a deletion of thousands of files."""
