@@ -75,12 +75,15 @@ function answered(prompt: Prompt) {
 }
 
 /** The decisions a card waits on the person for, as Queue.waiting_decisions answers them: each human step not ticked on
- * an open card, with its question; with none, the card itself when it asks a decision. Each has its question's first
- * sentence as its title and is open when the card lists its step among open_decisions, as item.set_decision_open keeps it. */
+ * an open card that the work has reached, every step of work before it done, with its question; with none, the card
+ * itself when it asks a decision. Each has its question's first sentence as its title and is open when the card lists
+ * its step among open_decisions, as item.set_decision_open keeps it. */
 function waitingDecisionsOf(prompt: Prompt) {
   if (prompt.is_done) return []
   const decision = (step: number, question: string, title: string) => ({ item: prompt.id, step, question, title, is_open: (prompt.open_decisions ?? []).includes(step) })
-  const steps = (prompt.steps ?? []).flatMap((step, place) => step.text.startsWith('[human review]') && step.state !== 'done'
+  const all = prompt.steps ?? []
+  const isReached = (place: number) => all.slice(0, place).every(step => step.state === 'done' || /^\[(human review|review summary)\]/.test(step.text))
+  const steps = all.flatMap((step, place) => step.text.startsWith('[human review]') && step.state !== 'done' && isReached(place)
     ? [decision(place + 1, step.text.slice('[human review]'.length).trim(), step.title ?? '')] : [])
   if (steps.length || !prompt.text.startsWith('[decision required]')) return steps
   return [decision(0, prompt.text.slice('[decision required]'.length).trim(), prompt.title ?? '')]
@@ -1357,8 +1360,19 @@ test("a card the person's tick of its last review step finished still shows its 
 
 const DECIDING = [
   { id: 'a', text: '[decision required] Merge to main now?', title: 'Merge to main now?', open_decisions: [0] },
-  { id: 'b', text: 'Write the scenarios', title: 'Write the scenarios', open_decisions: [2], steps: [{ text: 'Write the stories', state: 'in_progress' }, { text: '[human review] Look at the story map', title: 'Look at the story map', state: 'pending' }] },
+  { id: 'b', text: 'Write the scenarios', title: 'Write the scenarios', open_decisions: [2], steps: [{ text: 'Write the stories', state: 'done' }, { text: '[human review] Look at the story map', title: 'Look at the story map', state: 'pending' }] },
 ] as Prompt[]
+
+// Card 404fcfa01648: a review placed last on a card reached the person while its robot was still on its first step.
+test('a [human review] step behind work not done is drawn as a step to come, not as a decision', async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'b', text: 'Write the scenarios', is_open: true, steps: [{ text: 'Write the stories', state: 'in_progress' }, { text: '[human review] Look at the story map', state: 'pending' }] }] as Prompt[])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const step = JSON.stringify(await ui.find({ type: 'Box', key: 'step-row-b-2' }) ?? null)
+  const decisions = await ui.findAll({ type: 'Box', key: 'card-decision-b-2' })
+  await ui.unmount()
+
+  expect([step.includes('Look at the story map'), decisions.length]).toEqual([true, 0])
+})
 
 test('the open queue shows no list of waiting decisions while none waits', async ($, on) => {
   seedQueue(on, true)

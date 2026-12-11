@@ -709,11 +709,28 @@ with describe(Queue):
         with it("lists a card asking a decision with its question, and a human step not done with its question, in queue order"):
             first, second = (prompt.id for prompt in self.queue.prompts)
             self.queue.item(first).edit("[decision required] Merge to main now?")
-            self.queue.item(second).set_steps([{"text": "Write the stories", "state": "in_progress"}, {"text": "[human review] Look at the story map", "state": "pending"}])
+            self.queue.item(second).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[human review] Look at the story map", "state": "pending"}])
             expect(self.queue.waiting_decisions).to(equal([
                 {"item": first, "step": 0, "question": "Merge to main now?", "title": "", "is_open": False},
                 {"item": second, "step": 2, "question": "Look at the story map", "title": "", "is_open": False},
             ]))
+
+        # Card 404fcfa01648: a review placed last on a card reached the person while its robot was still on step 1.
+        with it("lists no [human review] step while work before it is not done"):
+            goal = self.queue.prompts[0].id
+            self.queue.item(goal).set_steps([{"text": "Write the stories", "state": "in_progress"}, {"text": "Render the map", "state": "pending"}, {"text": "[human review] Look at the story map", "state": "pending"}])
+            expect(self.queue.waiting_decisions).to(equal([]))
+
+        with it("lists the [human review] step once every step of work before it is done"):
+            goal = self.queue.prompts[0].id
+            self.queue.item(goal).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "Render the map", "state": "in_progress"}, {"text": "[human review] Look at the story map", "state": "pending"}])
+            self.queue.item(goal).step(2).done()
+            expect([decision["step"] for decision in self.queue.waiting_decisions]).to(equal([3]))
+
+        with it("lists a [review summary] at once, as a reviewer adds it once the work is done"):
+            goal = self.queue.prompts[0].id
+            self.queue.item(goal).set_steps([{"text": "Render the map", "state": "pending"}, {"text": "[review summary] No problems found", "state": "pending"}])
+            expect([decision["step"] for decision in self.queue.waiting_decisions]).to(equal([2]))
 
         with it("lists only the human step of a card asking a decision because it reached that step"):
             goal = self.queue.prompts[0].id
@@ -888,6 +905,14 @@ with describe(Queue):
             self.queue.item(self.first).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[review summary] No problems found", "state": "pending"}])
             waiting_on = {prompt.robot for prompt in self.queue.prompts for decision in self.queue.waiting_decisions if decision["item"] == prompt.id}
             expect(waiting_on).to(equal(set(self.queue.robots_asking)))
+
+        with it("says a robot whose card holds a question behind work not done needs nothing yet"):
+            self.queue.item(self.first).set_steps([{"text": "Write the stories", "state": "in_progress"}, {"text": "[human review] Look at the story map", "state": "pending"}])
+            expect(self.queue.robots_asking).to(equal({}))
+
+        with it("says a robot whose card holds a question behind a review summary needs a decision, as the work is done"):
+            self.queue.item(self.first).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[review summary] No problems found", "state": "pending"}, {"text": "[human review] Merge to main now?", "state": "pending"}])
+            expect(self.queue.robots_asking).to(equal({"Sparky": "decision required"}))
 
         with it("says a robot whose card waits at a question needs a decision"):
             self.queue.item(self.first).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[human review] Look at the story map", "state": "pending"}])

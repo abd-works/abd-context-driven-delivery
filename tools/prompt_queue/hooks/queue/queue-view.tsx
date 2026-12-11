@@ -891,7 +891,8 @@ function AnswerLineView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
 }
 
 /** A card's steps under it, in order: done ones ticked and dim, the one being worked marked and bold. A step marked
- * [human review] or [review summary] is no step here: it is the card's decision, drawn after the steps. Once three or
+ * [human review] or [review summary] is no step here once it is the card's decision, drawn after the steps; a question
+ * behind work not done is drawn here as a step to come, as it asks the person nothing yet. Once three or
  * more are finished, the finished ones, every step above the step pointer, fold into one line that shows them again. */
 function StepsView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, prompt: QueuedPrompt) {
   const elements = $.ui.resolve(e)
@@ -910,7 +911,7 @@ function StepsView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, p
   return (
     <Box key={`steps-of-${prompt.id}`} flexDirection="column" width="100%">
       {isFolding && DoneStepsLineView($, e, prompt, pointer, isDoneShown)}
-      {steps.map((step, index) => (isDecisionStep(step) || (isFolding && !isDoneShown && index < pointer) ? null : StepView($, e, state, prompt, step, index,
+      {steps.map((step, index) => (isDecisionStep(state, prompt, step, index) || (isFolding && !isDoneShown && index < pointer) ? null : StepView($, e, state, prompt, step, index,
         roleOf(index), roleOf(index) === 'current' ? down : up)))}
       <Box key={`add-step-line-${prompt.id}`} position="relative" flexDirection="row" alignItems="center" gap={1} width="100%">
         {isAddingStepTo(state.editing, prompt)
@@ -973,8 +974,11 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, pr
   )
 }
 
-/** Whether a step is the person's, marked [human review] or [review summary], done or not: the band draws it as its card's
- * decision while it waits, and as an answered decision once done, never among the card's steps. */
-function isDecisionStep(step: PromptStep): boolean {
-  return /^\s*\[(human review|review summary)\]/.test(step.text)
+/** Whether a step is the person's, marked [human review] or [review summary], and drawn as its card's decision: a summary
+ * always, as a reviewer adds it once the work is done; a question while the cdd server lists it among the decisions
+ * waiting, and as an answered decision once done. A question the work has not reached is drawn among the card's steps. */
+function isDecisionStep(state: DrawnQueue, prompt: QueuedPrompt, step: PromptStep, index: number): boolean {
+  if (/^\s*\[review summary\]/.test(step.text)) return true
+  if (!/^\s*\[human review\]/.test(step.text)) return false
+  return step.state === 'done' || state.waitingDecisions.some(decision => decision.item === prompt.id && decision.step === index + 1)
 }

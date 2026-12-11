@@ -463,21 +463,30 @@ class ItemSteps:
 
     @property
     def decision_steps_not_done(self) -> list[tuple[int, str]]:
-        """Each human step the person has not ticked, a [human review] question or a reviewer's [review summary]: its
-        number, from 1, and its words after the mark. A summary is listed with the questions, so everything a robot waits
-        on the person for shows among the decisions waiting and is ticked or answered the same way."""
-        return [(number, _after_mark(step["text"])) for number, step in enumerate(self._steps, start=1) if step["text"].startswith(HUMAN_STEP_MARKS) and step["state"] != "done"]
+        """Each human step the person has not ticked and the work has reached: a [human review] question once every
+        step of work before it is done, and a reviewer's [review summary] at once, as a reviewer adds it only after the
+        work: its number, from 1, and its words after the mark. A question behind work not done asks nothing yet, so the
+        person is never asked to review work that does not exist; a summary is listed with the questions, so everything
+        a robot waits on the person for shows among the decisions waiting and is ticked or answered the same way."""
+        return [(number, _after_mark(step["text"])) for number, step in enumerate(self._steps, start=1)
+                if step["state"] != "done" and (step["text"].startswith(REVIEW_SUMMARY_MARK) or self._is_question_reached(number))]
+
+    def _is_question_reached(self, number: int) -> bool:
+        """Whether step number is a [human review] question every step of work before it is done for; the person's own
+        steps before it, done or not, hold nothing back."""
+        return self._steps[number - 1]["text"].startswith(HUMAN_STEP_MARK) and all(
+            step["state"] == "done" or step["text"].startswith(HUMAN_STEP_MARKS) for step in self._steps[:number - 1])
+
+    @property
+    def is_question_reached(self) -> bool:
+        """Whether a [human review] question not ticked is reached by the work, so the work waits on the person's answer;
+        a question further on, behind work not done, asks nothing yet."""
+        return any(step["state"] != "done" and self._is_question_reached(number) for number, step in enumerate(self._steps, start=1))
 
     @property
     def is_at_human_step(self) -> bool:
         """Whether the pointer stands on a human step, so the work waits on the person."""
         return self.pointer + 1 in self.human_steps
-
-    @property
-    def is_at_question(self) -> bool:
-        """Whether the pointer stands on a [human review] step, so the work waits on the person's answer; a question
-        further on, which the work has not reached, asks nothing yet."""
-        return self.pointer < len(self._steps) and self._steps[self.pointer]["text"].startswith(HUMAN_STEP_MARK)
 
     @property
     def awaits_review_tick(self) -> bool:
@@ -781,11 +790,11 @@ class Item:
     @property
     def asks_person(self) -> str:
         """What it waits on the person for, while it is open: a decision (ASKS_DECISION) when its text starts with
-        [decision required] or its pointer stands on a [human review] question; a review (ASKS_REVIEW) when only a
+        [decision required] or the work has reached a [human review] question; a review (ASKS_REVIEW) when only a
         [review summary] is not ticked; empty when it waits on the person for nothing."""
         if self.is_done:
             return ""
-        if self._text.startswith(DECISION_MARK) or self.steps.is_at_question:
+        if self._text.startswith(DECISION_MARK) or self.steps.is_question_reached:
             return ASKS_DECISION
         return ASKS_REVIEW if self.steps.awaits_review_tick else ""
 
