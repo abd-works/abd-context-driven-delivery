@@ -33,6 +33,7 @@ import {
 import { QueueView } from './queue/queue-view'
 import { currentRobotBrief } from './queue/brief-client'
 import { BAND_PERF, noteDrawn, notePressEnded } from './queue/band-perf'
+import { isClickFocus, noteClickPressed, noteFocusMoved } from './queue/focus-ring'
 import { PLAN_TOOL, PROMPT_QUEUE_TOOL, SET_STEPS_TOOL, WRAP_UP_TOOL } from './queue/plan-steps'
 
 /** Whether a tool call's answer says the call failed, such as the server refusing a prompt it does not hold. */
@@ -147,11 +148,10 @@ export const register: Register = on => {
   // was typed in it; the focus leaving the band's elements, as the desktop app moves it when it takes Escape, cancels.
   on('ui.focus', { component: 'AbovePrompt' }, async ($, e, next) => {
     await leaveEdit($, e.element)
-    // A click on the desktop leaves no focus ring on a title, a mark or a glyph: the desktop scrolls the element holding
-    // the ring back under the pointer each time the band grows, so the band jumped after every card it opened, until the
-    // window lost the focus. Only the text box open in place takes the ring there, as the person types in it.
+    // On the desktop a click leaves no focus ring on a title, a mark or a glyph (focus-ring.ts); Tab walks the band.
     if (drawnSurface === 'desktop' && e.origin.kind === 'person' && e.element !== undefined && e.element !== EDIT_BOX) {
-      return {}
+      if (await isClickFocus($, e.element)) return {}
+      await noteFocusMoved($, e.element)
     }
 
     return next(e)
@@ -175,6 +175,7 @@ export const register: Register = on => {
       return await next(e)
     } finally {
       notePressEnded($, e.element)
+      if (e.surface === 'desktop') await noteClickPressed($, e.requestId, e.element)
     }
   })
 

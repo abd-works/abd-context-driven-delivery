@@ -104,6 +104,9 @@ declare module 'claude-code' {
       // When the check of the sub-agents at work waiting on the clock is due, in milliseconds since 1970; 0 while none
       // waits. Kept with the session rather than in the module, so a wait lost with a reload holds nothing up for long.
       agentsCheckDueAt: number
+      // The person's last focus move in the band and last press, each with its element and when, so a click's own move
+      // of the focus ring is told from Tab's on the desktop.
+      ringMoves: { focused?: { element: string; at: number }; pressed?: { element: string; at: number } }
       // Which check on each sub-agent is the current one, so an older check ends quietly.
       robotChecks: Record<string, number>
       // The cards whose finished steps are shown rather than folded into one line.
