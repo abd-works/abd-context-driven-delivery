@@ -994,9 +994,34 @@ test('a click on the desktop whose press comes first leaves no focus ring on the
   expect(await ringAfter($, on, 'desktop', 'card-title-a', 'press first')).toEqual([])
 })
 
-// The test kit's band holds no keys, so the ring's hand-off to the power button after such a click is seen on the desktop.
 test('a click on the desktop whose focus move comes first lets the move through, the press following it', async ($, on) => {
   expect(await ringAfter($, on, 'desktop', 'card-title-a', 'focus first')).toEqual(['card-title-a'])
+})
+
+/** Where the band asked the engine to move the focus ring after the person's press on element, its last focus move having
+ * been made movedAgo milliseconds before; none when it asked for no move. The test kit answers no plugin's own
+ * $.ui.focus, so the request the band kept is read. */
+async function ringHandedAfter($: TestEngine, on: TestOn, element: string, movedAgo: number) {
+  const seeded = seedQueue(on, true)
+  on('ui.focus', () => ({}))
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await $.ui.focus({ component: 'AbovePrompt', requestId: BAND.requestId, element, origin: { kind: 'person' } } as never)
+  const moves = seeded.stored.ringMoves!
+  const focused = (moves.value as { focused: { element: string; at: number } }).focused
+  seeded.stored.ringMoves = { value: { ...(moves.value as object), focused: { ...focused, at: focused.at - movedAgo } }, version: moves.version + 1 }
+  await ui.press({ key: element })
+  await ui.unmount()
+  return (seeded.stored.ringMoves?.value as { handedTo?: { element: string } }).handedTo?.element
+}
+
+// Review of 36afeab51f4f, problem 6: the focus-first test never checked the press hands the ring on.
+test('a click whose focus move comes first hands the ring to the power button', async ($, on) => {
+  expect(await ringHandedAfter($, on, 'card-title-a', 0)).toBe('queue-power')
+})
+
+// Review of 36afeab51f4f, problem 5: Enter or Space a moment after Tab read as a click, and Tab could walk no further.
+test('Enter on an element the ring reached by Tab a while before leaves the ring there', async ($, on) => {
+  expect(await ringHandedAfter($, on, 'card-title-a', 400)).toBeUndefined()
 })
 
 // Review of 464bc569a503, problem 4: the click fix swallowed every focus move, so Tab could not walk the band.

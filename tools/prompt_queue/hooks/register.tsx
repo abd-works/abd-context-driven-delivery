@@ -173,11 +173,12 @@ export const register: Register = on => {
   // Each press on the band is timed, from the engine raising it to its handler returning, into the band's timing log.
   on('ui.press', { component: 'AbovePrompt' }, async ($, e, next) => {
     BAND_PERF.pressStarted(e.element)
+    // Noted before the handler runs, so a press waiting on the cdd server is still matched with its click's focus move.
+    if (e.surface === 'desktop') await noteClickPressed($, e.requestId, e.element)
     try {
       return await next(e)
     } finally {
       notePressEnded($, e.element)
-      if (e.surface === 'desktop') await noteClickPressed($, e.requestId, e.element)
     }
   })
 
