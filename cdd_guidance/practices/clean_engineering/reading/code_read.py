@@ -657,10 +657,11 @@ class ClassJoins:
         held = self._in_graph.node(f"clean_engineering:OoadClass:{relative}:{described.name}")
         if held is None:
             return
-        owned = {id(edge.child) for kind in ("owns", "properties", "concepts") for edge in self._graph.edges.from_parent(kind, held)}
-        parameters = {id(edge.child) for node in self._in_graph.nodes() if id(node) in owned for edge in self._graph.edges.from_parent("hasParameter", node)}
-        dropped = self._in_graph.drop({id(held), *owned, *parameters})
-        self._in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
+        owned = [edge.child for kind in ("owns", "properties", "concepts") for edge in self._graph.edges.from_parent(kind, held)]
+        parameters = [edge.child for node in owned for edge in self._graph.edges.from_parent("hasParameter", node)]
+        dropped = [held, *owned, *parameters]
+        self._in_graph.drop(dropped)
+        self._in_graph.edge_index.drop_touching(dropped)
 
 
 class CodeFolders:

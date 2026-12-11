@@ -1361,14 +1361,22 @@ class PracticeNodes:
         if node in bucket:
             bucket.remove(node)
 
-    def drop(self, dropped: set[int]) -> set[int]:
-        """Drop the nodes whose ``id`` is in dropped; answer dropped."""
-        if dropped:
-            self.graph.build.changed()
-            self.graph.paths.held()
-            self._by_id = {node_id: node for node_id, node in self._by_id.items() if id(node) not in dropped}
-            self._by_type = {kind: [node for node in group if id(node) not in dropped] for kind, group in self._by_type.items()}
-        return dropped
+    def drop(self, nodes: Iterable[Node]) -> set[int]:
+        """Drop nodes, each found by its id and its type, reading no other node (#203); answer the ``id`` of each."""
+        dropped = {id(node): node for node in nodes}
+        if not dropped:
+            return set()
+        self.graph.build.changed()
+        self.graph.paths.held()
+        by_type: dict[str, set[int]] = {}
+        for node in dropped.values():
+            if self._by_id.get(node.node_id) is node:
+                del self._by_id[node.node_id]
+            by_type.setdefault(node.type, set()).add(id(node))
+        for kind, gone in by_type.items():
+            if kind in self._by_type:
+                self._by_type[kind] = [node for node in self._by_type[kind] if id(node) not in gone]
+        return set(dropped)
 
     def forget_all(self) -> None:
         """Forget the root, every node, and every relationship group."""
@@ -1453,7 +1461,7 @@ class PracticeLoading:
         # as one of two members of a name joins the other once its file is deleted.
         self.forgotten_names = Counter((node.type, node.name) for node in forgotten)
         self.unlinked_files = set()
-        return self._part.drop({id(node) for node in forgotten})
+        return self._part.drop(forgotten)
 
     def holds_any_of(self, files: Iterable[Path]) -> bool:
         """Whether the practice holds a node read from one of files, each absolute: a refresh of them would drop it."""
@@ -1674,7 +1682,7 @@ class PracticeRestore:
             named = set(changes.dropped_edges)
             part.edge_index.drop(lambda edge: (edge.kind, edge.parent.node_id, edge.child.node_id) in named)
         dropped = set(changes.dropped_nodes)
-        part.drop({id(node) for node in part.nodes() if node.node_id in dropped})
+        part.drop([node for node_id in dropped if (node := part.node(node_id)) is not None])
         for kept in changes.nodes:
             self._take(kept)
         if changes.root_facts is not None:

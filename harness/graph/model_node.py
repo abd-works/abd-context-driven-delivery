@@ -118,9 +118,8 @@ class _RecordedList(list):
         owner = self.owner
         if not isinstance(held, ModelNode) or owner.practice is None:
             return
-        kind = self.kind
-        owner.practice.reading.in_graph.edge_index.drop(lambda edge: (edge.parent is owner and edge.child is held and edge.kind == kind)
-            or (edge.parent is held and edge.child is owner and edge.kind == "belongsTo"))
+        index = owner.practice.reading.in_graph.edge_index
+        index.drop_edges([edge for edge in index.from_parent(self.kind, owner) if edge.child is held] + [edge for edge in index.from_parent("belongsTo", held) if edge.child is owner])
 
 
 class ModelChildren(_RecordedList):
@@ -330,7 +329,8 @@ class ModelNode(Node, metaclass=_SyncedOnceBuilt):
         members = {id(node) for node in subtree}
         carried = []
         for held in {id(node.practice): node.practice for node in subtree if node.practice is not None}.values():
-            carried.extend(held.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in members and id(edge.child) in members))
+            index = held.reading.in_graph.edge_index
+            carried.extend(index.drop_edges([edge for node in subtree for edge in index.leaving(node) if id(edge.child) in members]))
         with schema_sync_paused():
             for node in subtree:
                 node._move_to(practice)

@@ -114,10 +114,7 @@ class MovedInGraph:
     def _removed(self, node: Node) -> None:
         """Make the removal of node, read from this file, as ``removed`` makes it."""
         parent = self._nodes.edge_index.direct_parent(node)
-        dropped = {id(each) for each in self._read_here_under(node)}
-        for practice in self._nodes.graph.practices.opened.values():
-            practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
-        self._nodes.drop(dropped)
+        self._drop(self._read_here_under(node))
         self._file_dropped_when_empty()
         if parent is not None:
             self._count_children_of(parent)
@@ -129,9 +126,7 @@ class MovedInGraph:
         held = self._nodes.file_node(self._file)
         if held is None or self._nodes.edge_index.leaving(held):
             return
-        for practice in self._nodes.graph.practices.opened.values():
-            practice.reading.in_graph.edge_index.drop(lambda edge: edge.parent is held or edge.child is held)
-        self._nodes.drop({id(held)})
+        self._drop([held])
 
     def read_again(self, node: Node, parent: Node) -> bool:
         """Make an edit of node's own lines, read from this file, that changes what kind of node a read makes of them,
@@ -213,10 +208,10 @@ class MovedInGraph:
         self._count_children_of(parent)
         self._tree_placed_again()
 
-    def _drop(self, dropped: set[int]) -> None:
-        """Drop the nodes whose ids are in dropped from the graph, with every edge of any practice to or from one."""
+    def _drop(self, dropped: list[Node]) -> None:
+        """Drop dropped from the graph, with every edge of any practice to or from one, found by node (#203)."""
         for practice_opened in self._nodes.graph.practices.opened.values():
-            practice_opened.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
+            practice_opened.reading.in_graph.edge_index.drop_touching(dropped)
         self._nodes.drop(dropped)
 
     def kept_as_read(self, parents: list[Node]) -> None:

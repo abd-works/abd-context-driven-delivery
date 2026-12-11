@@ -45,11 +45,11 @@ class MovedStoryFiles:
     def drop_gone(self) -> None:
         """Drop every node under a moved node read from a file that is no longer there, with every edge joining one."""
         gone = {other.source.file for _, others, _, _ in self._moves for other in others if not self._there(other.source.file)}
-        dropped = {id(node) for node in self._nodes.nodes() if node.source is not None and node.source.file in gone}
+        dropped = [node for node in self._nodes.nodes() if node.source is not None and node.source.file in gone]
         if not dropped:
             return
         for practice in self._nodes.graph.practices.opened.values():
-            practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
+            practice.reading.in_graph.edge_index.drop_touching(dropped)
         self._nodes.drop(dropped)
 
     def to_read(self) -> list[Path]:

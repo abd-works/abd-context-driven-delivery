@@ -80,3 +80,99 @@ with description("a practice's edges leaving one node"):
     with context("that leaves no edge"):
         with it("should hold none"):
             expect(self.index.leaving(self.post)).to(equal([]))
+
+
+# Issue 203: a node write dropped and moved edges by walking every edge of every practice, and each drop or move forgot
+# the parent of every child and the path of every node, so the next lookup walked every edge again: one ooad-class
+# member write dropped edges ninety times.
+_MANY = 2000
+
+
+def _many_children() -> tuple[EdgeIndex, dict[str, _Node], list[object], list[object]]:
+    """An index of ten parents holding two thousand children between them, the places it forgot and the whole-index
+    reads it made, each kept from then on."""
+    placed: list[object] = []
+    index = EdgeIndex(lambda: None, placed.append)
+    kind = EdgeType("decomposedInto", 2, "direct")
+    nodes: dict[str, _Node] = {}
+    for at in range(_MANY):
+        parent = nodes.setdefault(f"epic-{at % 10}", _Node(f"epic-{at % 10}"))
+        index.record(kind, parent, nodes.setdefault(f"story-{at}", _Node(f"story-{at}")))
+    index.direct_parent(nodes["story-0"])
+    placed.clear()
+    reads: list[object] = []
+    every = index.of
+    index.of = lambda kind=None: (reads.append(kind), every(kind))[1]
+    return index, nodes, placed, reads
+
+
+with description("a practice's edges, many of them, with one node's edges dropped"):
+    with before.all:
+        self.index, self.nodes, self.placed, self.reads = _many_children()
+        self.dropped = self.index.drop_touching([self.nodes["story-5"]])
+        self.parent_after = self.index.direct_parent(self.nodes["story-15"])
+
+    with it("should drop only the edges touching the node"):
+        expect([(edge.parent.name, edge.child.name) for edge in self.dropped]).to(equal([("epic-5", "story-5")]))
+
+    with it("should keep its parent's other children in order"):
+        expect(_children(self.index, self.nodes["epic-5"])[:2]).to(equal(["story-15", "story-25"]))
+
+    with it("should keep every other node under its parent"):
+        expect(self.parent_after.name).to(equal("epic-5"))
+
+    with it("should forget the places of the node and its parent's children alone"):
+        expect(None in self.placed).to(be_false)
+
+    with it("should read no other edge"):
+        expect(self.reads).to(equal([]))
+
+
+with description("a practice's edges, many of them, with a node moved before another"):
+    with before.all:
+        self.index, self.nodes, self.placed, self.reads = _many_children()
+        self.index.move_before("decomposedInto", self.nodes["story-21"], self.nodes["story-12"])
+        self.parent_after = self.index.direct_parent(self.nodes["story-21"])
+
+    with it("should hang the node under the other's parent, just before it"):
+        expect(_children(self.index, self.nodes["epic-2"])[:3]).to(equal(["story-2", "story-21", "story-12"]))
+
+    with it("should take the node from its old parent"):
+        expect("story-21" in _children(self.index, self.nodes["epic-1"])).to(be_false)
+
+    with it("should know the node's new parent"):
+        expect(self.parent_after.name).to(equal("epic-2"))
+
+    with it("should forget the places of the two parents' children alone"):
+        expect(None in self.placed).to(be_false)
+
+    with it("should read no other edge"):
+        expect(self.reads).to(equal([]))
+
+
+with description("a practice's edges, many of them, with a node moved after every sibling under a parent"):
+    with before.all:
+        self.index, self.nodes, self.placed, self.reads = _many_children()
+        self.index.move_last_under("decomposedInto", self.nodes["story-3"], self.nodes["epic-4"])
+
+    with it("should put the node after the parent's last child"):
+        expect(_children(self.index, self.nodes["epic-4"])[-2:]).to(equal(["story-1994", "story-3"]))
+
+    with it("should forget the places of the two parents' children alone"):
+        expect(None in self.placed).to(be_false)
+
+    with it("should read no other edge"):
+        expect(self.reads).to(equal([]))
+
+
+with description("a practice's edges, many of them, with the edges a test names dropped"):
+    with before.all:
+        self.index, self.nodes, self.placed, self.reads = _many_children()
+        self.index.drop(lambda edge: edge.child is self.nodes["story-7"])
+
+    with it("should keep every other node under its parent without reading every edge again"):
+        self.reads.clear()
+        expect((self.index.direct_parent(self.nodes["story-17"]).name, self.reads)).to(equal(("epic-7", [])))
+
+    with it("should forget the places of the node's parent's children alone"):
+        expect(None in self.placed).to(be_false)

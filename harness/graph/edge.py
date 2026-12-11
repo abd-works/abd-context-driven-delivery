@@ -5,7 +5,7 @@ sit below all of them."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable, Generic, NotRequired, TypedDict, TypeVar
+from typing import TYPE_CHECKING, Callable, Generic, Iterable, NotRequired, TypedDict, TypeVar
 
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.installation.data_class import attribute_data, data_field
@@ -170,6 +170,8 @@ class EdgeIndex:
         self.types: dict[str, EdgeType] = {}
         self._pairs: dict[str, set[tuple[int, int]]] = {}
         self._from_parent: dict[str, dict[int, list[Edge]]] = {}
+        # The edges of every kind reaching each child, so an edit finds a node's edges without reading every edge.
+        self._to_child: dict[int, list[Edge]] = {}
         self._direct_edges: dict[int, Edge[Node]] | None = None
 
     def of(self, kind: str | None = None) -> list[Edge]:
@@ -199,6 +201,7 @@ class EdgeIndex:
         self._edges.setdefault(kind, []).append(edge)
         pairs.add((id(parent), id(child)))
         self._from_parent.setdefault(kind, {}).setdefault(id(parent), []).append(edge)
+        self._to_child.setdefault(id(child), []).append(edge)
         if edge.display == "direct":
             if self._direct_edges is not None:
                 self._direct_edges.setdefault(id(child), edge)
@@ -207,64 +210,122 @@ class EdgeIndex:
         return True
 
     def drop(self, dropped: Callable[[Edge], bool]) -> list[Edge]:
-        """Drop each edge that dropped says to; answer the edges dropped."""
+        """Drop each edge that dropped says to, reading every edge to ask it; answer the edges dropped. An edit that
+        drops the edges of nodes it holds drops them by node (``drop_touching``), reading no other edge."""
         self._changed()
-        removed: list[Edge] = []
-        for kind, edges in self._edges.items():
-            gone = [edge for edge in edges if dropped(edge)]
-            if gone:
-                removed.extend(gone)
-                ids = {id(edge) for edge in gone}
-                self._index(kind, [edge for edge in edges if id(edge) not in ids])
-        if removed:
-            self._direct_edges = None
-        if any(edge.display == "direct" for edge in removed):
-            self._placed(None)
+        removed = [edge for edges in self._edges.values() for edge in edges if dropped(edge)]
+        self._taken_out(removed)
         return removed
+
+    def drop_touching(self, nodes: Iterable[Node]) -> list[Edge]:
+        """Drop every edge leaving or reaching one of nodes, found by node, reading no other edge (#203); answer the
+        edges dropped, in the order they were recorded."""
+        ids = {id(node) for node in nodes}
+        found = {id(edge): edge for key in ids for edge in self._to_child.get(key, [])}
+        for by_parent in self._from_parent.values():
+            for key in ids:
+                found.update((id(edge), edge) for edge in by_parent.get(key, []))
+        return self.drop_edges(list(found.values()))
+
+    def drop_edges(self, edges: list[Edge]) -> list[Edge]:
+        """Drop edges, each one this index holds, as a caller found them by their nodes (``from_parent``, ``leaving``),
+        reading no other edge; answer them."""
+        self._changed()
+        self._taken_out(edges)
+        return edges
+
+    def _taken_out(self, removed: list[Edge]) -> None:
+        """Take removed out of every index, each child that lost its direct edge given its next one, and the places of
+        the nodes it changed forgotten: each child of a direct edge, and its siblings of that kind after it, whose
+        place among them it changed."""
+        gone_by_kind: dict[str, set[int]] = {}
+        for edge in removed:
+            gone_by_kind.setdefault(edge.kind, set()).add(id(edge))
+        for kind, gone in gone_by_kind.items():
+            self._edges[kind] = [edge for edge in self._edges[kind] if id(edge) not in gone]
+        moved_places: list[Node] = []
+        for edge in removed:
+            moved_places.extend(self._unindexed(edge))
+        for child in {id(edge.child): edge.child for edge in removed if edge.display == "direct"}.values():
+            self._direct_edge_found_again(child)
+        for node in {id(node): node for node in moved_places}.values():
+            self._placed(node)
+
+    def _unindexed(self, edge: Edge) -> list[Node]:
+        """Take edge, already off its kind's list, out of the pairs, the parent's and the child's edges; the nodes whose
+        place it changed: for a direct edge its child and the siblings of its kind after it."""
+        kind = edge.kind
+        self._pairs[kind].discard((id(edge.parent), id(edge.child)))
+        siblings = self._from_parent[kind].get(id(edge.parent), [])
+        at = next((index for index, held in enumerate(siblings) if held is edge), len(siblings))
+        after = [held.child for held in siblings[at + 1:]]
+        del siblings[at:at + 1]
+        if not siblings:
+            self._from_parent[kind].pop(id(edge.parent), None)
+        reaching = self._to_child.get(id(edge.child), [])
+        self._to_child[id(edge.child)] = [held for held in reaching if held is not edge]
+        return [edge.child, *after] if edge.display == "direct" else []
+
+    def _direct_edge_found_again(self, child: Node) -> None:
+        """Give child its first direct edge again, among those still reaching it, once one of its direct edges changed:
+        the first by its kind's place among the kinds, then by its place among its kind's edges."""
+        if self._direct_edges is None:
+            return
+        kinds = list(self._edges)
+        reaching = [edge for edge in self._to_child.get(id(child), []) if edge.display == "direct"]
+        if not reaching:
+            self._direct_edges.pop(id(child), None)
+            return
+        first = reaching[0] if len(reaching) == 1 else min(reaching, key=lambda edge: (kinds.index(edge.kind), self._edges[edge.kind].index(edge)))
+        self._direct_edges[id(child)] = first
 
     def move_before(self, kind: str, child: Node, other: Node) -> bool:
         """Move the edge of kind leading to child to just before the edge of kind leading to other, under other's
         parent, keeping its facts, as a node moved before another in its file is read; whether either edge was there."""
-        edges = self._edges.get(kind, [])
-        moved = next((edge for edge in edges if edge.child is child), None)
-        before = next((edge for edge in edges if edge.child is other), None)
+        moved, before = self._first_of_kind_to(kind, child), self._first_of_kind_to(kind, other)
         if moved is None or before is None or moved is before:
             return False
-        kept = [edge for edge in edges if edge is not moved]
-        kept.insert(kept.index(before), Edge(moved.type, before.parent, child, moved.facts))
-        self._index(kind, kept)
-        self._direct_edges = None
-        if moved.display == "direct":
-            self._placed(None)
-        self._changed()
+        self._moved(moved, before.parent, lambda edges: edges.index(before), lambda siblings: siblings.index(before))
         return True
 
     def move_last_under(self, kind: str, child: Node, parent: Node) -> bool:
         """Move the edge of kind leading to child to just after the last edge of kind leaving parent, under parent,
         keeping its facts, as a node moved after every sibling its edge kind holds is read; whether child's edge was
         there."""
-        edges = self._edges.get(kind, [])
-        moved = next((edge for edge in edges if edge.child is child), None)
+        moved = self._first_of_kind_to(kind, child)
         if moved is None:
             return False
-        kept = [edge for edge in edges if edge is not moved]
-        last = max((at for at, edge in enumerate(kept) if edge.parent is parent), default=len(kept) - 1)
-        kept.insert(last + 1, Edge(moved.type, parent, child, moved.facts))
-        self._index(kind, kept)
-        self._direct_edges = None
-        if moved.display == "direct":
-            self._placed(None)
-        self._changed()
+        last = next((edge for edge in reversed(self._from_parent[kind].get(id(parent), [])) if edge is not moved), None)
+        self._moved(moved, parent, lambda edges: len(edges) if last is None else edges.index(last) + 1, len)
         return True
 
-    def _index(self, kind: str, edges: list[Edge]) -> None:
-        """Hold exactly edges of kind, with the pairs they join and the edges leaving each parent."""
-        self._edges[kind] = edges
-        self._pairs[kind] = {(id(edge.parent), id(edge.child)) for edge in edges}
-        by_parent: dict[int, list[Edge]] = {}
-        for edge in edges:
-            by_parent.setdefault(id(edge.parent), []).append(edge)
-        self._from_parent[kind] = by_parent
+    def _moved(self, moved: Edge, parent: Node, at_in_kind: Callable[[list[Edge]], int], at_under_parent: Callable[[list[Edge]], int]) -> None:
+        """Put a new edge from parent to moved's child, keeping moved's facts, in moved's place: at at_in_kind among the
+        edges of its kind and at at_under_parent among parent's, once moved is taken out of both; the places of the
+        two parents' children forgotten."""
+        kind, child = moved.kind, moved.child
+        edge = Edge(moved.type, parent, child, moved.facts)
+        edges = self._edges[kind]
+        edges.remove(moved)
+        changed = self._unindexed(moved)
+        edges.insert(at_in_kind(edges), edge)
+        siblings = self._from_parent[kind].setdefault(id(parent), [])
+        siblings.insert(at_under_parent(siblings), edge)
+        self._pairs[kind].add((id(parent), id(child)))
+        self._to_child.setdefault(id(child), []).append(edge)
+        if edge.display == "direct":
+            self._direct_edge_found_again(child)
+            for node in {id(node): node for node in [*changed, *(held.child for held in siblings)]}.values():
+                self._placed(node)
+        self._changed()
+
+    def _first_of_kind_to(self, kind: str, child: Node) -> Edge | None:
+        """The first edge of kind reaching child, by its place among its kind's edges."""
+        reaching = [edge for edge in self._to_child.get(id(child), []) if edge.kind == kind]
+        if len(reaching) < 2:
+            return reaching[0] if reaching else None
+        edges = self._edges[kind]
+        return min(reaching, key=edges.index)
 
     def from_parent(self, kind: str, parent: Node) -> list[Edge]:
         """The edges of kind leaving parent, in the order they were recorded."""
@@ -310,5 +371,6 @@ class EdgeIndex:
         self._edges = {}
         self._pairs = {}
         self._from_parent = {}
+        self._to_child = {}
         self._direct_edges = None
         self._placed(None)

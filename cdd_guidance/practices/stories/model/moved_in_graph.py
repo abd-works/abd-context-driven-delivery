@@ -204,7 +204,7 @@ class StoryMovedInGraph(MovedInGraph):
         if at.node.name in others or at.step.recorded_name in others:
             return False
         written = self._written_elsewhere([at.node, *self._chained_onto(at.node)])
-        self._drop({id(each) for each in self._read_here_under(at.node)})
+        self._drop(self._read_here_under(at.node))
         recording = StoryRecording(at.read, practice, None)
         with at.read.batch_schema_sync():
             at.step.record(recording, self._file, at.scenario_node)
@@ -221,7 +221,7 @@ class StoryMovedInGraph(MovedInGraph):
         if at is None:
             return False
         written = self._written_elsewhere(self._chained_onto(at.node))
-        self._drop({id(each) for each in self._read_here_under(at.node) if each is not at.node})
+        self._drop([each for each in self._read_here_under(at.node) if each is not at.node])
         recording = StoryRecording(at.read, practice, None)
         with at.read.batch_schema_sync():
             for continuation in at.step.ands:
@@ -242,7 +242,7 @@ class StoryMovedInGraph(MovedInGraph):
         if found is None or len(found.steps) != len(order):
             return False
         written = {top.path: self._written_elsewhere([top, *(each for each in self._chained_onto(top) if each.path != left)]) for top in tops}
-        self._drop({id(each) for top in tops for each in self._read_here_under(top)})
+        self._drop([each for top in tops for each in self._read_here_under(top)])
         recording = StoryRecording(read, practice, None)
         with read.batch_schema_sync():
             for step in found.steps:
@@ -372,8 +372,8 @@ class StoryMovedInGraph(MovedInGraph):
         """Drop the increment, with every edge of every practice joining it, as its lines were taken out of the thin
         slice; the removal is taken."""
         for practice in self._nodes.graph.practices.opened.values():
-            practice.reading.in_graph.edge_index.drop(lambda edge: edge.parent is increment or edge.child is increment)
-        self._nodes.drop({id(increment)})
+            practice.reading.in_graph.edge_index.drop_touching([increment])
+        self._nodes.drop([increment])
         self._tree_placed_again()
         return True
 
