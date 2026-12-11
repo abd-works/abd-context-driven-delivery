@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from harness.graph.graph import WRITTEN_IN_FACT
+
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryMovedInGraph
 
 if TYPE_CHECKING:
@@ -37,13 +39,37 @@ class StorySectionMovedInGraph:
             return False
         left = StoryMovedInGraph(self._nodes, self._shared)
         gone = {id(node): node for node in [*self._parts_read_from_shared(story), *self._examples_read_from_shared()]}
+        elsewhere = self._written_elsewhere(list(gone.values()))
         for node in gone.values():
             if self._held_by_another(node, story):
                 self._nodes.edge_index.drop(lambda edge, node=node: edge.parent is story and edge.child is node)
             else:
                 left._removed(node)
         self._headed_in_own(story)
-        return self._recorded_from_own(story)
+        recorded = self._recorded_from_own(story)
+        self._kept_written_elsewhere(elsewhere)
+        return recorded
+
+    def _written_elsewhere(self, parts: list[Node]) -> dict[str, dict]:
+        """By its path, where each of parts and each node under them read from shared is written besides shared, such
+        as a scenario's block in a story test, as the graph holds it before they are dropped."""
+        found: dict[str, dict] = {}
+        pending = list(parts)
+        while pending:
+            node = pending.pop()
+            places = {name: place for name, place in (node.data.get(WRITTEN_IN_FACT) or {}).items() if place and place[0] != self._shared}
+            if places:
+                found.setdefault(node.path, {}).update(places)
+            pending.extend(child for child in self._nodes.edge_index.direct_children(node) if child.source is not None and child.source.file == self._shared)
+        return found
+
+    def _kept_written_elsewhere(self, elsewhere: dict[str, dict]) -> None:
+        """Give each node read from own the places its node read from shared was written at besides shared, at its
+        path, so a story test that writes a scenario or step keeps being written there."""
+        for path, places in elsewhere.items():
+            for node in self._nodes.nodes_at_path(path):
+                if node.source is not None and node.source.file == self._own:
+                    node.data[WRITTEN_IN_FACT] = {**(node.data.get(WRITTEN_IN_FACT) or {}), **places}
 
     def _parts_read_from_shared(self, story: Node) -> list[Node]:
         """Each node story holds directly that was read from shared: its scenarios, its Background and its examples."""

@@ -90,6 +90,12 @@ SHARED_STORY_OWN_FILE = (
     + "### Examples\n\n" + _EDITOR_TABLE.replace("### ", "#### ") + _PANEL_TABLE.replace("### ", "#### ") + _BACKGROUND
     + "#### Scenario: Press opens the editor\n\n*When* the Person presses the [story ui panel](#deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/story-ui-panel) in the [wide panel](#deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/wide-panel)\n*Then* the ++[Story UI](../../../harness/chat-ui/.context/domain-model.md#story-ui)++ opens beside the ++[Side Panel](../../../harness/chat-ui/.context/domain-model.md#side-panel)++\n"
 )
+# The chat bar's story test in Python shared by the same two stories, each written as its own block (card c2d6d17c39bf).
+SHARED_STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/integrate_practice_content_editor_apps_in_chat_bar_story.test.py"
+_SHARED_STORY_TEST_HEAD = "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\nfrom story_test import scenario, story, when\n\n"
+_STORY_UI_BLOCK = '# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the story ui panel"):\n            pass\n'
+_KANBAN_BLOCK = '# Story: Open Kanban Side Panel From Chat Bar\nwith story("Open Kanban Side Panel From Chat Bar"):\n    with scenario("Press opens the board"):\n        with when("the Person presses the wide panel"):\n            pass\n'
+SHARED_STORY_TEST = _SHARED_STORY_TEST_HEAD + _STORY_UI_BLOCK + "\n" + _KANBAN_BLOCK
 # Where the sub-epic's scenarios file is once the sub-epic is renamed Open Editor Apps In Chat Bar: a rename is a move.
 STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py"
 STORY_TEST = """from story_test import given, scenario, story
@@ -2214,10 +2220,11 @@ with description("a story map edited through its tools") as self:
                 stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
                 expect([node.get_fact("written_text") for node in stories.nodes_at_path(f"{self.scenario}/step-1")]).to(equal(["the Person presses the side panel button of the [Repo](../../../../space/repo/.context/repo-model.md#repo)"]))
 
-        with context("with a story moved before a story of another epic out of the scenarios file it shares with its sub-epic's other stories (card c2d6d17c39bf)"):
+        with context("with a story moved before a story of another epic out of the scenarios file and the story test in Python it shares with its sub-epic's other stories (card c2d6d17c39bf)"):
             with before.all:
                 self.project = StoryMapProject.fresh()
                 self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.write(SHARED_STORY_TEST_FILE, SHARED_STORY_TEST)
                 self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
                 self.project.call("epic.new_story", **self.project.named("Deploy Story UI App"), name="Host The App", actor="Person")
                 with _no_file_read_again():
@@ -2225,6 +2232,11 @@ with description("a story map edited through its tools") as self:
                 self.own = "story_tests/deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md"
                 self.story = "deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar"
                 self.stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+                self.own_test = "story_tests/deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py"
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
 
             with it("should write its section in its own file under its new path, with the term, the table and the Background it uses"):
                 expect(self.project.text(self.own)).to(equal(SHARED_STORY_OWN_FILE))
@@ -2240,6 +2252,20 @@ with description("a story map edited through its tools") as self:
 
             with it("should hold nothing of the story read from the shared file"):
                 expect([node.node_id for node in self.stories.nodes() if node.source is not None and node.source.file == SCENARIO_FILE and node.path.startswith(self.story)]).to(equal([]))
+
+            with it("should write its block in its own story test under its new path, below what the shared story test writes above its stories"):
+                expect(self.project.text(self.own_test)).to(equal(_SHARED_STORY_TEST_HEAD + _STORY_UI_BLOCK))
+
+            with it("should leave in the shared story test only the other story's block"):
+                expect(self.project.text(SHARED_STORY_TEST_FILE)).to(equal(_SHARED_STORY_TEST_HEAD + _KANBAN_BLOCK))
+
+            with it("should hold its scenario in the knowledge graph written in its own story test, on the line its block puts it"):
+                places = [node.places.get("python") for node in self.stories.nodes_at_path(f"{self.story}/press-opens-the-editor")]
+                expect([(place.file, place.line) for place in places if place is not None]).to(equal([(self.own_test, 6)]))
+
+            with it("should hold the other story's scenario written in the shared story test on its line there"):
+                places = [node.places.get("python") for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER}/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]
+                expect([(place.file, place.line) for place in places if place is not None]).to(equal([(SHARED_STORY_TEST_FILE, 6)]))
 
             with it("should hold the other story's scenario at its line in the shared file"):
                 held = [node.source.start_line for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER.split('/')[0]}/integrate-practice-content-editor-apps-in-chat-bar/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]

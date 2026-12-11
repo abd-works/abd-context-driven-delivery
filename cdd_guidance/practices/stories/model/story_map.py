@@ -1932,11 +1932,13 @@ class Story(CodeHeld):
         scenario (``put_in_code``). A move writes nothing in code, which keeps no order of
         stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
         left. A move before a story of another epic moves the story tests of format in the story's own folder under
-        story_tests to the folder its new path names (``OpenedStoryMap.story_folder_moved``). A story no story test
+        story_tests to the folder its new path names (``OpenedStoryMap.story_folder_moved``), and its block out of a
+        story test it shares with its sub-epic's other stories into its own there (``story_blocks_moved``). A story no story test
         writes has nothing to write there; a story test that writes none of its scenarios has no place for a new one,
         and fails loudly."""
         if change.operation == "move_before":
             self.story_map.opened.story_folder_moved(change.node_path, self.read_path, Format(format).extension)
+            self.story_map.opened.story_blocks_moved(self, change.node_path, self.read_path, format)
             return True
         if change.operation == "remove":
             return True

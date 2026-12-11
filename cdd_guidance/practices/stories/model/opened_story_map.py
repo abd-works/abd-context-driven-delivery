@@ -28,6 +28,7 @@ from cdd_guidance.practices.stories.model.story_files_moved_in_graph import Stor
 from cdd_guidance.practices.stories.model.story_folder_moved import StoryFileInTheWay, StoryFolderMoved
 from cdd_guidance.practices.stories.model.story_section_moved import StorySectionMoved
 from cdd_guidance.practices.stories.model.story_section_moved_in_graph import StorySectionMovedInGraph
+from cdd_guidance.practices.stories.model.story_block_moved_in_graph import StoryBlockMovedInGraph
 from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
 
 if TYPE_CHECKING:
@@ -437,6 +438,70 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         texts.write(own, moved.own_file.splitlines(keepends=True))
         made = StorySectionMovedInGraph(in_graph, self._practice, paths[2], (heading[0], self._named_in_graph(own.resolve()), moved.own_heading_line), moved.examples_taken_out)
         self._session.session_graph.changed_in_place([shared, own], made.made)
+
+    def story_blocks_moved(self, story: StoryNode, old_path: str, new_path: str, format: str) -> bool:
+        """Move story's block out of each story test of format, a code format, it shares with the other stories of the
+        sub-epic its old path names, the story test in that sub-epic's folder under story_tests that writes it, into its
+        own story test under the folder its new path names: the lines above the first story's block, its comments and
+        imports, copied there, then its block, with the comment lines above it that describe the story; and have the
+        knowledge graph take the move in place, in every practice that reads the file (*StoryBlockMovedInGraph*);
+        whether any block moved. Refused (*StoryMapEditRefused*) when the story's own story test is already there."""
+        story_tests = self._story_tests_folder
+        if story_tests is None or old_path == new_path:
+            return False
+        folder = (story_tests / old_path.rpartition("/")[0]).resolve()
+        root = Path(self._practice.reading.in_graph.source_root)
+        shared = [(node, place) for node, place in self.code_places_of(new_path, format) if (root / place.file).resolve().parent == folder]
+        for node, place in shared:
+            self._story_block_moved(story, node, place, format)
+        return bool(shared)
+
+    def _story_block_moved(self, story: StoryNode, node: Node, place: Location, format: str) -> None:
+        """Move story's block written at place, node's place in a shared story test of format, as ``story_blocks_moved``
+        moves each."""
+        texts, root = self._session.graph.file_texts, Path(self._practice.reading.in_graph.source_root)
+        shared = root / place.file
+        own = self._session.paths.path_named(self.story_file_of(story.name, story.parent)).with_name(f"{Name(story.name).snake}{_code_suffix(shared.name)}")
+        if long_path(own).exists():
+            raise StoryMapEditRefused(self._model, "save", f"{own} is already there: the block of {story.name} in {shared} has nowhere to go")
+        first, last = self._block_span(type(story), story.name, node, place)
+        lines = list(texts.of(shared))
+        header = lines[:self._first_block_line(place.file, format) - 1]
+        moved = StoryBlockMovedInGraph(self._session.graph, place.file, self._named_in_graph(own.resolve()), (first, last, len(header) + 1))
+        moved.held()
+        start = first
+        if last == len(lines) or not lines[last].strip():
+            while start > 1 and not lines[start - 2].strip():
+                start -= 1
+        NodeLines(node, texts, Location(place.file, start, last)).take_out()
+        long_path(own.parent).mkdir(parents=True, exist_ok=True)
+        block = [line if line.endswith(("\n", "\r")) else line + "\n" for line in lines[first - 1:last]]
+        texts.write(own, [*header, *block])
+        self._session.session_graph.changed_in_place([shared, own], moved.made)
+
+    def _block_span(self, kind: type, name: str, node: Node, place: Location) -> tuple[int, int]:
+        """The first and last line of the block a story test writes the story called name as at place, node's place
+        there, the comment lines above it that describe the story among them, as the format's adapter reads the block of
+        a story of kind."""
+        format = Format.from_extension(Path(place.file).suffix).name
+        adapter = node.practice.formats.adapter_class(format)
+        block = kind.kind_written_by(adapter).named(name).standing_on(node).span_lines(self._session.graph.file_texts, place)
+        at = block.location_of(0, len(block.text) - 1)
+        return at.line, at.end_line
+
+    def _first_block_line(self, file: str, format: str) -> int:
+        """The first line of the first story's block in file, a story test of format: what is above it every story of
+        the file shares."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Story
+
+        in_graph = self._practice.reading.in_graph
+        lines = []
+        for story in in_graph.nodes("Story"):
+            for node, place in self.code_places_of(story.path, format):
+                if place.file == file:
+                    lines.append(self._block_span(Story, story.name, node, place)[0])
+        return min(lines)
 
     def _shared_examples(self, file: str) -> dict[str, list[str]]:
         """The examples the scenarios file named file writes above its stories, by the heading of the table each is a
@@ -1271,3 +1336,10 @@ class UnopenedStoryMap:
 
     def save_continued(self, continued: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+
+def _code_suffix(name: str) -> str:
+    """What a story test's file name ends with after the story's name in snake case, ``_story.test.py``, as name, a
+    story test's file name, ends."""
+    at = name.find("_story.")
+    return name[at:] if at >= 0 else name[name.find("."):]
