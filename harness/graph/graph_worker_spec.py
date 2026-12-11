@@ -2,7 +2,11 @@
 imported under the name the cdd server gave it when it started, so an overlay renamed or removed since then is not
 found, and the worker says so and what fixes it, instead of failing on a bare missing module."""
 
+import contextlib
+import io
+import json
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -11,7 +15,7 @@ from mamba import description, it, context
 
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask
-from harness.graph.graph_worker import KeptGraph, ProjectOverlayGone, import_registering_module
+from harness.graph.graph_worker import KEPT_WORKER_DONE, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.saved_graph import SavedGraph
 from harness.installation.project_guidelines import PACKAGE_PREFIX
 
@@ -28,16 +32,19 @@ with description("a build order's module that the graph worker imports"):
             expect(lambda: import_registering_module("harness.graph.no_such_module")).to(raise_error(ModuleNotFoundError, contain("no_such_module")))
 
 
-def _kept_worker_answer_in_a_removed_folder() -> bool:
-    """Have a kept worker carry out an order whose answers folder was removed since the server named its answer file,
-    as a temp folder clean-up removes it; whether the answer was written."""
+def _kept_worker_files_in_a_removed_folder(build_folder_gone: bool) -> tuple[bool, bool]:
+    """Have a kept worker carry out an order whose answers folder, and its build folder when build_folder_gone, were
+    removed since the server named its answer file and changes file, as a temp folder clean-up removes them; whether
+    each was written."""
     folder = Path(tempfile.mkdtemp())
     graph = Graph([])
     order = folder / "order.json"
-    order.write_text(BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH, checks=False), SavedGraph.from_graph(graph)).text, encoding="utf-8")
-    answer = folder / "answers" / "answer-1.json"
-    KeptGraph().carry_out(str(order), str(answer), str(folder / "changes.json"))
-    written = answer.is_file()
+    state = folder / "answer-0.json"
+    state.write_text(SavedGraph.from_graph(graph).text, encoding="utf-8")
+    order.write_text(BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH, checks=False), state).text, encoding="utf-8")
+    answer, changes = folder / "answers" / "answer-1.json", folder / ("build" if build_folder_gone else "") / "changes.json"
+    KeptGraph().carry_out(str(order), str(answer), str(changes))
+    written = answer.is_file(), changes.is_file()
     shutil.rmtree(folder, ignore_errors=True)
     return written
 
@@ -45,4 +52,35 @@ def _kept_worker_answer_in_a_removed_folder() -> bool:
 # Card 1e2693a5c20b: validate failed with GraphBuildFailed when the graph's answers folder was gone.
 with description("a kept graph worker whose answers folder is gone"):
     with it("should make the folder again and write its answer"):
-        expect(_kept_worker_answer_in_a_removed_folder()).to(equal(True))
+        expect(_kept_worker_files_in_a_removed_folder(build_folder_gone=False)[0]).to(equal(True))
+
+    # Card dfe7152b635a: the changes file sits in the build's own temp folder, which a clean-up may remove as well.
+    with context("and whose build folder is gone too"):
+        with it("should make that folder again and write what its build changed"):
+            expect(_kept_worker_files_in_a_removed_folder(build_folder_gone=True)[1]).to(equal(True))
+
+
+def _kept_worker_failing_in_a_removed_folder() -> tuple[str, bool]:
+    """Have a kept worker serve one order that fails, whose build folder was removed since the server named its errors
+    file; what the worker printed and whether the errors were written."""
+    folder = Path(tempfile.mkdtemp())
+    errors = folder / "build" / "errors.txt"
+    order = json.dumps([str(folder / "no-order.json"), str(folder / "answer-1.json"), str(folder / "changes.json"), str(errors)])
+    printed, stdin = io.StringIO(), sys.stdin
+    sys.stdin = io.StringIO(order + "\n")
+    try:
+        with contextlib.redirect_stdout(printed):
+            _serve_kept()
+    finally:
+        sys.stdin = stdin
+    written = errors.is_file()
+    shutil.rmtree(folder, ignore_errors=True)
+    return printed.getvalue(), written
+
+
+with description("a kept graph worker whose order fails after its build folder is gone"):
+    with it("should make the folder again and write the failure"):
+        expect(_kept_worker_failing_in_a_removed_folder()[1]).to(equal(True))
+
+    with it("should still say it is done with the order, so the server does not wait on it"):
+        expect(_kept_worker_failing_in_a_removed_folder()[0]).to(contain(f"{KEPT_WORKER_DONE}1"))

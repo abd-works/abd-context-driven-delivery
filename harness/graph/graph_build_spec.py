@@ -202,10 +202,29 @@ def _answered_another(answer: HeldAnswer, exit_code: int) -> None:
     graph = Graph()
     build = WorkerBuild(graph, _AnsweringWorker(exit_code), threading.Lock(), None, answer)
     build._take_answer = lambda answer_file, changes_file: None
+    folder = Path(tempfile.mkdtemp())
     try:
-        build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), Path(tempfile.mkdtemp()) / "answer-2.json")
+        build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), folder / "answer-2.json")
     except GraphBuildFailed:
         pass
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _answer_on_disk(folder: Path, name: str) -> Path:
+    """An answer a worker wrote in folder, named name."""
+    path = folder / name
+    path.write_text("{}", encoding="utf-8")
+    return path
+
+
+class _KeptWhileRemoved(type(Path())):
+    """An answer on disk whose removal lets another build take its answer meanwhile, as a build that let the reads go
+    takes its answer on its own thread while the graph removes the answers it replaced."""
+
+    def unlink(self, missing_ok: bool = False) -> None:
+        super().unlink(missing_ok)
+        self.answer.keep(self.newer)
 
 
 # Card 1e2693a5c20b: validate failed with FileNotFoundError on answer-11.json. A worker carried out an order from it,
@@ -215,10 +234,12 @@ with describe("an answer on disk that the graph replaces with a newer one"):
     with before.each:
         self.answer = HeldAnswer(_LiveWorker())
         self.folder = Path(tempfile.mkdtemp())
-        self.replaced = self.folder / "answer-1.json"
-        self.replaced.write_text("{}", encoding="utf-8")
+        self.replaced = _answer_on_disk(self.folder, "answer-1.json")
         self.answer.keep(self.replaced)
-        self.answer.keep(self.folder / "answer-2.json")
+        self.answer.keep(_answer_on_disk(self.folder, "answer-2.json"))
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
 
     with it("stays on disk while a worker carrying out an order from it may still read it"):
         expect(self.replaced.is_file()).to(equal(True))
@@ -228,13 +249,48 @@ with describe("an answer on disk that the graph replaces with a newer one"):
             _answered_another(self.answer, 0)
             expect(self.replaced.is_file()).to(equal(False))
 
+    with context("queued with another answer replaced after it"):
+        with it("is removed with the other, both at once"):
+            second = self.folder / "answer-2.json"
+            self.answer.keep(_answer_on_disk(self.folder, "answer-3.json"))
+            self.answer.drop_replaced()
+            expect([self.replaced.is_file(), second.is_file()]).to(equal([False, False]))
+
+    with context("that the graph holds again, as it does once it takes that answer back"):
+        with it("stays on disk, while the other replaced answer is removed"):
+            second = self.folder / "answer-2.json"
+            self.answer.keep(self.replaced)
+            self.answer.drop_replaced()
+            expect([self.replaced.is_file(), second.is_file()]).to(equal([True, False]))
+
+    with context("whose removal lets another build replace an answer meanwhile"):
+        with before.each:
+            replaced = _KeptWhileRemoved(self.folder / "answer-3.json")
+            replaced.write_text("{}", encoding="utf-8")
+            replaced.answer, replaced.newer = self.answer, _answer_on_disk(self.folder, "answer-4.json")
+            self.answer.keep(replaced)
+            self.meanwhile = _answer_on_disk(self.folder, "answer-5.json")
+            self.answer.keep(self.meanwhile)
+            self.answer.drop_replaced()
+
+        with it("leaves the answer replaced meanwhile for the next build, not lost"):
+            expect(self.meanwhile.is_file()).to(equal(True))
+
+        with it("has the next build to take the worker's turn remove it"):
+            self.answer.drop_replaced()
+            expect(self.meanwhile.is_file()).to(equal(False))
+
 
 with describe("a worker's order that starts from an answer on disk"):
     with before.each:
         graph = Graph()
-        self.state_file = Path(tempfile.mkdtemp()) / "answer-1.json"
+        self.folder = Path(tempfile.mkdtemp())
+        self.state_file = self.folder / "answer-1.json"
         self.state_file.write_text(SavedGraph.from_graph(graph).text, encoding="utf-8")
         self.order = BuildOrder.from_text(BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), self.state_file).text)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
 
     with context("whose answer is removed after the worker read it to build"):
         with it("still answers what its build changed"):
@@ -249,9 +305,13 @@ with describe("a worker's order that starts from an answer on disk"):
 with describe("the answer a kept worker holds alone, as it holds a refresh's, with no file on disk"):
     with before.each:
         self.answer = HeldAnswer(_LiveWorker())
-        self.file = Path(tempfile.mkdtemp()) / "answer-1.json"
+        self.folder = Path(tempfile.mkdtemp())
+        self.file = self.folder / "answer-1.json"
         self.answer.worker_gave(self.file)
         self.answer.keep(self.file)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
 
     with it("stands for the graph while the worker holds it"):
         expect(self.answer.file).to(equal(self.file))

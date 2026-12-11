@@ -376,11 +376,13 @@ class HeldAnswer:
 
     def drop_replaced(self) -> None:
         """Remove the answers the graph replaced, called by a build that holds the worker's turn, so no worker is
-        reading one; the answer the graph holds now is kept."""
-        for replaced in self._replaced:
+        reading one; the answer the graph holds now is kept. The list is taken before the removal starts, so an
+        answer another build replaces meanwhile waits for the next build rather than being lost. The last answer
+        replaced stays on disk until the next build, or until the graph's answers folder is removed."""
+        replaced_answers, self._replaced = self._replaced, []
+        for replaced in replaced_answers:
             if replaced != self._file:
                 replaced.unlink(missing_ok=True)
-        self._replaced = []
 
     def next_file(self) -> Path:
         """A file of this graph's for the next worker's answer."""

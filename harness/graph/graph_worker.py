@@ -66,11 +66,11 @@ def _registered(order: BuildOrder) -> None:
         import_registering_module(module)
 
 
-def _answered_at(result: str, text: str) -> None:
-    """Write text, the graph a build answers, at result, making its folder first: a temp folder clean-up may have
-    removed the graph's answers folder since the server named the file."""
-    Path(result).parent.mkdir(parents=True, exist_ok=True)
-    Path(result).write_text(text, encoding="utf-8")
+def _written_at(file: str, text: str) -> None:
+    """Write text, the graph a build answers or what it changed, at file, making its folder first: a temp folder
+    clean-up may have removed the graph's answers folder or the build's own folder since the server named the file."""
+    Path(file).parent.mkdir(parents=True, exist_ok=True)
+    Path(file).write_text(text, encoding="utf-8")
 
 
 class KeptGraph:
@@ -89,16 +89,16 @@ class KeptGraph:
         if self._holds(order):
             built = self._graph.build.carry_out(order, from_held=True)
             if order.task.step is BuildStep.REFRESH:
-                Path(changes_file).write_text(GraphChanges.between(self._built, built).text, encoding="utf-8")
+                _written_at(changes_file, GraphChanges.between(self._built, built).text)
             else:
-                _answered_at(result, built.text)
+                _written_at(result, built.text)
         else:
             self._graph = Graph(order.held_practices())
             built = self._graph.build.carry_out(order)
-            _answered_at(result, built.text)
+            _written_at(result, built.text)
             changes = order.changes(built)
             if changes is not None:
-                Path(changes_file).write_text(changes.text, encoding="utf-8")
+                _written_at(changes_file, changes.text)
         self._built, self._answer = built, result
 
     def _holds(self, order: BuildOrder) -> bool:
@@ -118,7 +118,7 @@ def _serve_kept() -> None:
                 kept.carry_out(order_file, result, changes_file)
             code = 0
         except Exception:  # noqa: BLE001 - the order's failure goes to its errors file, and the worker serves the next.
-            Path(errors).write_text(traceback.format_exc(), encoding="utf-8")
+            _written_at(errors, traceback.format_exc())
             kept = KeptGraph()
             code = 1
         print(f"{KEPT_WORKER_DONE}{code}", flush=True)
@@ -135,10 +135,10 @@ def main(arguments: list[str]) -> None:
     # The build is this process's one call; whoever started the worker reads its progress lines.
     with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=ThrottledReporter(_report_line))):
         built = Graph(order.held_practices()).build.carry_out(order)
-    _answered_at(arguments[1], built.text)
+    _written_at(arguments[1], built.text)
     changes = order.changes(built)
     if changes is not None:
-        Path(arguments[2]).write_text(changes.text, encoding="utf-8")
+        _written_at(arguments[2], changes.text)
 
 
 if __name__ == "__main__":
