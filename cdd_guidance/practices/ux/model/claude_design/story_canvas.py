@@ -37,6 +37,7 @@ from cdd_guidance.practices.ux.model.nodes import Screen
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
+    from harness.graph.graph import Node
 
 _EXPLORER_TEMPLATE = Path(__file__).with_name("explorer.dc.html")
 _FNV_OFFSET = 0xCBF29CE484222325
@@ -444,7 +445,8 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         if rows:
             entry["r"] = rows
             entry["ri"] = {plain_words(example.name): self.story_graph.path_of(example) for example in scenario.examples.values()}
-            places = _name_outline_rows(groups, scenario, self.story_graph.example_tables)
+            places = _name_outline_rows(groups, {plain_words(example.name): self.story_graph.node_of(example) for example in scenario.examples.values()},
+                                        self.story_graph.example_tables)
             if places:
                 entry["o"] = places
         return entry
@@ -657,22 +659,20 @@ def _steps_of(scenario: "Scenario | Background") -> List[Step]:
 _PLACEHOLDER = re.compile(r"\$?\{[^}]+\}|<[^>]+>")
 
 
-def _name_outline_rows(groups: List[dict], scenario: "Scenario | Background", tables: ExampleTables) -> Dict[str, Dict[str, int]]:
-    """Give each group that fills the outline's placeholders and links a class the outline's rows, among that class's
-    examples in tables, after the rows of the class's tables it names; each of the outline's rows' place among those
-    examples, by the row's name and the key of the class, so the explorer finds the row picked by its place, never by
-    its table's title or its name."""
-    places: Dict[str, Dict[str, int]] = {}
-    names = [plain_words(example.name) for example in scenario.examples.values()]
+def _name_outline_rows(groups: List[dict], rows: Dict[str, "Optional[Node]"], tables: ExampleTables) -> Dict[str, Dict[str, int]]:
+    """Each of the outline's rows' place among the examples of each class the row demonstrates on the graph (its
+    table's class), by the row's name and the key of the class, so the explorer finds the row picked by its place, never
+    by its table's title or its name; and each group that fills the outline's placeholders names those rows. A row whose
+    table is the outline's own runs, of no class, is no class's example, whatever classes the outline's steps link."""
+    places = {name: found for name, found in ((name, tables.places_of(node.node_id)) for name, node in rows.items() if node is not None) if found}
     for group in groups:
-        if "l" not in group or not _PLACEHOLDER.search(group["x"]):
+        if not places or not _PLACEHOLDER.search(group["x"]):
             continue
         named = group.setdefault("e", {})
-        for key in dict.fromkeys(card for line in group["l"] for _, card in line):
-            rows = tables.outline(key, scenario.name, scenario.examples)
-            named[key] = [*named.get(key, []), *rows]
-            for name, place in zip(names, rows):
-                places.setdefault(name, {})[key] = place
+        for found in places.values():
+            for key, place in found.items():
+                if place not in named.get(key, []):
+                    named[key] = [*named.get(key, []), place]
     return places
 
 

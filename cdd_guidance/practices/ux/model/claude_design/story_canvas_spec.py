@@ -31,6 +31,8 @@ from cdd_guidance.practices.ux.model.ux_map_spec_fixture import linked, path_of
 
 # The path of the epics the spec's stories are under.
 _PLAN_EPICS = "onboard-a-customer/select-plan"
+# The path of the Choose Plan story the linked terms project's scenarios are written under.
+_CHOOSE_PLAN_PATH = f"{_PLAN_EPICS}/choose-plan"
 
 def _story_map() -> StoryMap:
     story_map = StoryMap()
@@ -459,10 +461,14 @@ with description("a Claude Design story map") as self:
         with it("links a class only from the member whose own type edge names it, never from what the card's text only says"):
             expect(("links" in self.cards[CART_CARD], [member.get("l") for member in self.cards[CART_CARD]["sections"][0]["m"]])).to(equal((False, [None, [["Line", LINE_CARD]]])))
 
-        with it("writes the examples that demonstrate each class, each row with its class, its columns as its table writes them, values and name"):
+        # Card 786ec81ea814: each row is labelled by its rationale, else its name, beside its other columns, and names the
+        # scenarios that validate it, those whose steps link it, in the story's order.
+        with it("writes the examples that demonstrate each class, each row titled by the story its table is in, its columns but the one naming it, values, name, label and the scenarios that validate it"):
             expect(self.examples[CART_CARD][:2]).to(equal([
-                {"t": "Cart", "c": ["cart", "example", "lines"], "v": ["cart", "empty cart", "none"], "n": "empty cart"},
-                {"t": "Cart", "c": ["cart", "example", "lines"], "v": ["cart", "one Atlas line", "Line 1 - Atlas"], "n": "one Atlas line"},
+                {"t": "Choose Plan", "c": ["cart", "lines"], "v": ["cart", "none"], "n": "empty cart", "r": "empty cart",
+                 "s": [f"{_CHOOSE_PLAN_PATH}/see-the-plan-catalog", f"{_CHOOSE_PLAN_PATH}/keep-the-carts"]},
+                {"t": "Choose Plan", "c": ["cart", "lines"], "v": ["cart", "Line 1 - Atlas"], "n": "one Atlas line", "r": "one Atlas line",
+                 "s": [f"{_CHOOSE_PLAN_PATH}/keep-the-carts"]},
             ]))
 
         with it("gives a step group the example rows its steps observe, by their class and their places among its rows"):
@@ -471,11 +477,12 @@ with description("a Claude Design story map") as self:
         with it("gives a step group that observes no example row none"):
             expect("e" in self.groups[0]).to(equal(False))
 
-        with it("adds an outline's rows to the examples of each class a step filling their placeholders links, titled by the outline"):
+        with it("adds an outline's rows to the examples of the class its table's first column links, titled by the outline"):
             expect([(row["t"], row["n"]) for row in self.examples[CART_CARD][2:]]).to(equal([(OUTLINE, "one line"), (OUTLINE, "two lines")]))
 
-        with it("writes an outline's row in the columns its table writes, its name once, under the column that names it"):
-            expect(self.examples[CART_CARD][2]).to(equal({"t": OUTLINE, "c": ["scenario", "lines"], "v": ["one line", "Line 1"], "n": "one line"}))
+        with it("writes an outline's row in the columns its table writes but the one naming it, labelled by its name, validated by the outline"):
+            expect(self.examples[CART_CARD][2]).to(equal({"t": OUTLINE, "c": ["cart", "lines"], "v": ["cart", "Line 1"], "n": "one line", "r": "one line",
+                                                          "s": [f"{_CHOOSE_PLAN_PATH}/pick-a-cart"], "h": [CART_CARD]}))
 
         with it("gives that outline's step group its rows for the class it links"):
             expect(self.outline[0]["e"]).to(equal({CART_CARD: [2, 3]}))

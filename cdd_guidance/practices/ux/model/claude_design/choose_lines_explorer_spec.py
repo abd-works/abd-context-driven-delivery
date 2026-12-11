@@ -3,8 +3,9 @@ into ``test-area/pml-web`` with its story map, domain model and UX map. The expe
 Lines part of pml-web's published explorer (``ux/design-canvas/version-7``), each scenario file named from the
 project's root, with the terms each step links (``l``, line for line), each keyed by the class its own link names on the knowledge graph, and each step's
 realization (``z``, line for line). The example rows each group names (``e``), the examples its steps
-observe on the graph, are new since that version, so the tree is compared without them and they are checked on their
-own. The graph holds the examples a scenarios file writes, such as an outline's rows; the sub-epic's shared examples
+observe on the graph, are new since that version, and an outline's rows join a class only when its table's first column
+links it, so the tree is compared without them and without the places of an outline's rows (``o``), which are checked
+on their own. The graph holds the examples a scenarios file writes, such as an outline's rows; the sub-epic's shared examples
 file (``choose_lines.examples.md``) is read into no Example node, so its rows, such as plan Atlas, show in no box."""
 
 import json
@@ -36,10 +37,11 @@ def _named_from(node, root: str):
 
 
 def _without_examples(node):
-    """node with the example rows each step group names (``e``) left out; a step group is the entry holding a text
-    (``x``), since an epic's sub-epics are its ``e`` too."""
+    """node with the example rows each step group names (``e``) and the places of an outline's rows among a class's
+    examples (``o``) left out; a step group is the entry holding a text (``x``), since an epic's sub-epics are its ``e``
+    too."""
     if isinstance(node, dict):
-        return {key: _without_examples(value) for key, value in node.items() if not (key == "e" and "x" in node)}
+        return {key: _without_examples(value) for key, value in node.items() if not (key == "e" and "x" in node) and key != "o"}
     if isinstance(node, list):
         return [_without_examples(value) for value in node]
     return node
@@ -86,11 +88,10 @@ with description("the story explorer drawn from pml-web's Choose Lines scenario 
         expect([story["n"] for story in self.choose_lines["s"]]).to(equal([story["n"] for story in self.expected["s"]]))
 
     with it("should group each scenario's steps as pml-web's explorer does, with its terms and realizations"):
-        expect(_without_examples(self.choose_lines)).to(equal(self.expected))
+        expect(_without_examples(self.choose_lines)).to(equal(_without_examples(self.expected)))
 
-    with it("should name an outline's rows for each class its step group links, titled by the outline"):
+    # Card 786ec81ea814: an outline's Examples table whose first column is its example column is the outline's own
+    # runs, an example of no class, however many classes its steps or its other columns link.
+    with it("should name no class's examples for an outline whose table's first column links no class, whatever its steps link"):
         voucher = next(story for story in self.choose_lines["s"] if story["n"] == "Apply Voucher")
-        named = voucher["c"][0]["t"][1]["e"]
-        expect({key.rsplit(":", 1)[1]: [(self.examples[key][place]["t"], self.examples[key][place]["n"]) for place in places]
-                for key, places in named.items()}).to(equal({
-                    name: [(voucher["c"][0]["n"], row) for row in ("ALL10", "CART10", "TRAVEL25")] for name in ("Cart", "AppliedVoucher")}))
+        expect(("e" in voucher["c"][0]["t"][1], "o" in voucher["c"][0])).to(equal((False, False)))

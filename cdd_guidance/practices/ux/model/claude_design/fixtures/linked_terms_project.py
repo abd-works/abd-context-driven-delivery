@@ -115,9 +115,9 @@ Catalog.open()
 
 #### Examples
 
-| scenario | lines |
-| --- | --- |
-{chr(10).join(f"| {name} | {lines} |" for name, lines in OUTLINE_ROWS.items())}
+| [cart](../../../.context/domain-model.md#cart-aggregate-root-entity) | scenario | lines |
+| --- | --- | --- |
+{chr(10).join(f"| cart | {name} | {lines} |" for name, lines in OUTLINE_ROWS.items())}
 
 #### Scenario: Keep the carts
 
