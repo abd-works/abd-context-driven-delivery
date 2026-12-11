@@ -105,11 +105,6 @@ declare module 'claude-code' {
       // chain that waits, named by the band's load; no chain while none waits. Kept with the session, so two launches
       // claim the wait in one update and a wait marked before a reload is known as lost.
       agentsCheckDueAt: { at: number; chain: string }
-      // Where the band's focus ring is on the desktop, as the engine recorded it after the band's last answer (absent: on
-      // no element), the person's last press, the first Tab into the band, held back until no press has come, each with
-      // its element and when, so a click's own move of the ring is told from Tab's, and the element the band last moved
-      // the ring onto itself.
-      ringMoves: { ringOn?: string; pressed?: { element: string; at: number }; held?: { element: string; at: number }; movedTo?: string }
       // Which check on each sub-agent is the current one, so an older check ends quietly.
       robotChecks: Record<string, number>
       // The cards whose finished steps are shown rather than folded into one line.

@@ -33,7 +33,7 @@ import {
 import { QueueView } from './queue/queue-view'
 import { currentRobotBrief } from './queue/brief-client'
 import { BAND_PERF, noteBandMove, noteDrawn, notePressEnded, switchPerfLog } from './queue/band-perf'
-import { noteClickPressed, personMovedRing, ringIsOn, ringMovedTo } from './queue/focus-ring'
+import { BAND_RINGS, drawsKey, personMovedRing, ringMovedTo } from './queue/focus-ring'
 import { PLAN_TOOL, PROMPT_QUEUE_TOOL, SET_STEPS_TOOL, WRAP_UP_TOOL } from './queue/plan-steps'
 
 /** Whether a tool call's answer says the call failed, such as the server refusing a prompt it does not hold. */
@@ -53,6 +53,8 @@ export const register: Register = on => {
     })
     // The band's timing log is on only when the chat's environment asks for it (band-perf.ts).
     await switchPerfLog($)
+    // A new session draws the band again with its focus ring on no element.
+    BAND_RINGS.leaveAll()
     // The queue lives on the cdd server: the agent or a session starting in this chat may already have queued prompts.
     await refreshQueue($)
     // A chat started again may hold none of the queue's rules it was given before.
@@ -154,8 +156,8 @@ export const register: Register = on => {
     // On the desktop a click leaves no focus ring where there was none, as the desktop scrolls to the ring on every redraw,
     // and Tab moves it at once once it is on an element (focus-ring.ts); the text box open in place, and a plugin's move,
     // take it as they come.
-    const result = e.origin.kind === 'person' && e.element !== EDIT_BOX ? await personMovedRing($, e, next) : await ringMovedTo($, e, next)
-    if (BAND_PERF.isOn) noteBandMove($, `focus ${e.origin.kind} onto=${e.element ?? 'none'} ring=${(await ringIsOn($)) ?? 'none'}`)
+    const result = e.origin.kind === 'person' && e.element !== EDIT_BOX ? await personMovedRing($, e, next) : await ringMovedTo(e, next)
+    if (BAND_PERF.isOn) noteBandMove($, `focus ${e.origin.kind} onto=${e.element ?? 'none'} ring=${BAND_RINGS.of(e.requestId).element ?? 'none'}`)
     return result
   })
 
@@ -164,7 +166,7 @@ export const register: Register = on => {
   on('ui.scroll', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (BAND_PERF.isOn) {
       const by = e.origin.kind === 'plugin' ? `plugin ${e.origin.name}` : e.pointer === undefined ? 'keys' : 'wheel'
-      noteBandMove($, `scroll ${by} by=${e.by} offset=${e.offset} ring=${(await ringIsOn($)) ?? 'none'}`)
+      noteBandMove($, `scroll ${by} by=${e.by} offset=${e.offset} ring=${BAND_RINGS.of(e.requestId).element ?? 'none'}`)
     }
     return next(e)
   })
@@ -184,7 +186,7 @@ export const register: Register = on => {
   on('ui.press', { component: 'AbovePrompt' }, async ($, e, next) => {
     BAND_PERF.pressStarted(e.element)
     // Noted before the handler runs, so a press waiting on the cdd server is still matched with its click's focus move.
-    if (e.surface === 'desktop') await noteClickPressed($, e.element)
+    if (e.surface === 'desktop') BAND_RINGS.of(e.requestId).pressedOn(e.element)
     try {
       return await next(e)
     } finally {
@@ -210,6 +212,8 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     drawnSurface = e.surface
     if (e.props.hasSurvey) {
+      // A survey draws in the band's place, so none of its elements holds the focus ring.
+      BAND_RINGS.of(e.requestId).leave()
       return next(e)
     }
 
@@ -219,6 +223,7 @@ export const register: Register = on => {
       const readAt = Date.now()
       const tree = QueueView($, e, drawn, brief)
       const builtAt = Date.now()
+      BAND_RINGS.of(e.requestId).drawn(e.props.isCollapsed, key => drawsKey(tree, key))
       noteDrawn($, [{ name: 'read', ms: readAt - startedAt }, { name: 'build', ms: builtAt - readAt }], tree)
       return tree
     } catch (failure) {

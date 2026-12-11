@@ -1,4 +1,3 @@
-import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Timer, UiFocusInput, UiFocusResult } from 'claude-code'
 
 /**
@@ -12,11 +11,13 @@ import type { EngineInterface, Timer, UiFocusInput, UiFocusResult } from 'claude
  *
  * So while the ring is on no element, the person's move onto one is kept from landing: a click's focus move comes before
  * its press, and nothing else tells it from Tab. The band moves the ring there itself once BUTTON_HELD_MS has passed with
- * no press on that element, as after the first Tab into the band; a press, the person's next move, or the band closing
- * cancels it. Once the ring is on an element, by Tab, the text box open in place or a plugin, every move lands at once,
- * so Tab walks the band without waiting, and a click moves the ring onto the clicked element, where the person is,
- * rather than leaving it where Tab put it. A move off the band's elements, as a click outside the band or Escape makes,
- * leaves the ring on no element again.
+ * no press on that element, as after the first Tab into the band; a press, the person's move onto another element, or the
+ * band closing cancels it. A second move onto the same element before any press is a second Tab, as the engine's ring
+ * is still on the container: it lands at once, without waiting again. Once the ring is on an element, by Tab, the text
+ * box open in place or a plugin, every move lands at once, so Tab walks the band without waiting, and a click moves the
+ * ring onto the clicked element, where the person is, rather than leaving it where Tab put it. A move off the band's
+ * elements, as a click outside the band or Escape makes, leaves the ring on no element again, and so does the band
+ * closing: collapsed, the element holding the ring no longer drawn, or a new session.
  *
  * Nothing in the engine's contract takes the ring off an element once it is on one: a ui.focus rewrite must name another
  * element, $.ui.focus takes only a drawn Button, Input, Select or Client, no call hands the keyboard back to the prompt
@@ -33,84 +34,174 @@ export const CLICK_WINDOW_MS = 600
  * element, and no press on it this long after, came from Tab, and the band moves the ring there. */
 export const BUTTON_HELD_MS = 250
 
-const ringMoves = atom({ plugin: 'prompt-queue', key: 'ringMoves' } as const, {} as RingMoves)
+/** The rest of a ui.focus chain, which lands the move. */
+type LandMove = (e: UiFocusInput) => Promise<UiFocusResult>
 
 /** One of the person's moves or presses in the band: the element and when. */
 type RingMove = { element: string; at: number }
 
-/** Where the band's ring is, as the engine recorded it after the band's last answer (absent: on no element), the
- * person's last press, the first Tab into the band, held back until no press has come, and the element the band last
- * moved the ring onto itself. */
-export type RingMoves = { ringOn?: string; pressed?: RingMove; held?: RingMove; movedTo?: string }
+/** The first Tab into the band, held back until no press has come, and the timer that moves the ring there. */
+type HeldMove = RingMove & { timer?: Timer }
 
-/** The rest of a ui.focus chain, which lands the move. */
-type LandMove = (e: UiFocusInput) => Promise<UiFocusResult>
+/** What the band answers the person's focus move with: let it land, keep it from landing, or keep it from landing and
+ * hold it, to move the ring there itself once no press has come. */
+type RingAnswer = 'land' | 'keep' | 'hold'
 
-/** The timer that moves the ring onto the held first Tab's element, cancelled by a press or the person's next move. */
-let heldTimer: Timer | undefined
+/** One band's focus ring: where the engine recorded it after the band's last answer, the person's last press, and the
+ * first Tab held back. Kept in memory, as the ring itself is the desktop's and goes with the band: a reload of the plugin
+ * draws the band again with the ring on no element. Each change is made at once, with nothing awaited between deciding
+ * and changing, so a press and the held move's timer never act on what the other has already changed. */
+export class BandRing {
+  private ringOn: string | undefined
+  private pressed: RingMove | undefined
+  private held: HeldMove | undefined
+
+  constructor(readonly requestId: string) {}
+
+  /** The element the ring is on, as the engine recorded it after the band's last answer; undefined for none. */
+  get element(): string | undefined {
+    return this.ringOn
+  }
+
+  /** How to answer the person's move onto element (undefined: off the band's elements): it lands while the ring is on
+   * an element, and while it is on none a second move onto the element held back lands too, as it is a second Tab; a
+   * click's move, its press come first, is kept from landing, and any other is held back. */
+  personMoved(element: string | undefined): RingAnswer {
+    const heldBefore = this.held
+    this.stopHeldMove()
+    if (element === undefined || this.ringOn !== undefined || heldBefore?.element === element) return 'land'
+    return this.isPressedJustNow(element) ? 'keep' : 'hold'
+  }
+
+  /** A move the band lets land as it comes, such as onto the text box open in place, or a plugin's: nothing is held. */
+  moved(): void {
+    this.stopHeldMove()
+  }
+
+  /** The move onto element landed, so the engine records the ring there. */
+  landedOn(element: string | undefined): void {
+    this.ringOn = element
+  }
+
+  /** The person pressed element, noted as the press starts, before its handler waits on anything, so a focus move that
+   * follows it is known as its click's, and a first Tab held back onto element is a click's after all. */
+  pressedOn(element: string): void {
+    this.pressed = { element, at: Date.now() }
+    if (this.held?.element === element) this.stopHeldMove()
+  }
+
+  /** Hold the person's move onto element back, the timer moving the ring there; replaces any held before. */
+  hold(element: string, timer: (held: HeldMove) => Timer | undefined): void {
+    this.stopHeldMove()
+    const held: HeldMove = { element, at: Date.now() }
+    this.held = held
+    held.timer = timer(held)
+    if (held.timer === undefined) this.held = undefined
+  }
+
+  /** The held move is due: answers whether it is still the one held, nothing having cancelled it, and lets it go. */
+  takeHeld(held: HeldMove): boolean {
+    if (this.held !== held) return false
+    this.held = undefined
+    return true
+  }
+
+  /** The band was drawn: collapsed, nothing of it is on screen, and an element no longer drawn holds no ring, so either
+   * leaves the ring on no element, as the desktop does. */
+  drawn(isCollapsed: boolean, isDrawn: (key: string) => boolean): void {
+    if (isCollapsed) return this.leave()
+    if (this.ringOn !== undefined && !isDrawn(this.ringOn)) this.ringOn = undefined
+    if (this.held !== undefined && !isDrawn(this.held.element)) this.stopHeldMove()
+  }
+
+  /** The band is gone, its ring with it: nothing is held, and the ring is on no element. */
+  leave(): void {
+    this.stopHeldMove()
+    this.ringOn = undefined
+    this.pressed = undefined
+  }
+
+  private isPressedJustNow(element: string): boolean {
+    return this.pressed?.element === element && Date.now() - this.pressed.at <= CLICK_WINDOW_MS
+  }
+
+  private stopHeldMove(): void {
+    this.held?.timer?.cancel()
+    this.held = undefined
+  }
+}
+
+/** The ring of each band, by the requestId the engine draws it under; one for the process, as every band's hooks come
+ * from one module. */
+export class BandRings {
+  private readonly rings = new Map<string, BandRing>()
+
+  /** The ring of the band drawn under requestId. */
+  of(requestId: string): BandRing {
+    let ring = this.rings.get(requestId)
+    if (ring === undefined) {
+      ring = new BandRing(requestId)
+      this.rings.set(requestId, ring)
+    }
+    return ring
+  }
+
+  /** A new session draws every band again with its ring on no element. */
+  leaveAll(): void {
+    for (const ring of this.rings.values()) ring.leave()
+  }
+}
+
+/** The rings of the bands this plugin draws. */
+export const BAND_RINGS = new BandRings()
 
 /** Answer the person's focus move in the band on the desktop: it lands while the ring is on an element, and is kept from
  * landing while the ring is on none, the first Tab held back to be moved by the band once no press came. */
 export async function personMovedRing($: EngineInterface, e: UiFocusInput, next: LandMove): Promise<UiFocusResult> {
-  stopHeldMove()
-  const element = e.element
-  if (element === undefined) return landed($, e, next)
-  const moves = await read($, ringMoves)
-  if (moves.ringOn !== undefined) return landed($, e, next)
-  const isPressFirst = moves.pressed?.element === element && Date.now() - moves.pressed.at <= CLICK_WINDOW_MS
-  if (!isPressFirst) await holdFirstTab($, e.requestId, element)
+  const ring = BAND_RINGS.of(e.requestId)
+  const answer = ring.personMoved(e.element)
+  if (answer === 'land') return landed(ring, e, next)
+  if (answer === 'hold' && e.element !== undefined) holdFirstTab($, ring, e.element)
   return {}
 }
 
 /** A focus move the band lets land as it comes, such as onto the text box open in place, or a plugin's. */
-export async function ringMovedTo($: EngineInterface, e: UiFocusInput, next: LandMove): Promise<UiFocusResult> {
-  stopHeldMove()
-  return landed($, e, next)
-}
-
-/** The person pressed element, noted as the press starts, before its handler waits on anything, so a focus move that
- * follows it is known as its click's, and a first Tab held back onto element is a click's after all. */
-export async function noteClickPressed($: EngineInterface, element: string): Promise<void> {
-  const at = Date.now()
-  const moves = await read($, ringMoves)
-  if (moves.held?.element === element) stopHeldMove()
-  await update($, ringMoves, now => ({ ...now, pressed: { element, at }, held: now.held?.element === element ? undefined : now.held }))
-}
-
-/** The element the band's ring is on, as the engine recorded it after the band's last answer; undefined for none. */
-export async function ringIsOn($: EngineInterface): Promise<string | undefined> {
-  return (await read($, ringMoves)).ringOn
+export async function ringMovedTo(e: UiFocusInput, next: LandMove): Promise<UiFocusResult> {
+  const ring = BAND_RINGS.of(e.requestId)
+  ring.moved()
+  return landed(ring, e, next)
 }
 
 /** Let the move land, and record the ring where it landed once the chain answered that it did. */
-async function landed($: EngineInterface, e: UiFocusInput, next: LandMove): Promise<UiFocusResult> {
+async function landed(ring: BandRing, e: UiFocusInput, next: LandMove): Promise<UiFocusResult> {
   const result = await next(e)
-  if (result.deny === undefined) await update($, ringMoves, moves => ({ ...moves, ringOn: e.element, held: undefined }))
+  if (result.deny === undefined) ring.landedOn(e.element)
   return result
 }
 
-async function holdFirstTab($: EngineInterface, requestId: string, element: string): Promise<void> {
-  const at = Date.now()
-  await update($, ringMoves, moves => ({ ...moves, held: { element, at } }))
-  try {
-    heldTimer = $.clock.after(BUTTON_HELD_MS, () => void moveHeldRing($, requestId, element, at).catch(() => undefined))
-  } catch {
-    // With no clock the first Tab is kept off its element, as a click's is.
-  }
+function holdFirstTab($: EngineInterface, ring: BandRing, element: string): void {
+  ring.hold(element, held => {
+    try {
+      return $.clock.after(BUTTON_HELD_MS, () => void moveHeldRing($, ring, held).catch(() => undefined))
+    } catch {
+      // With no clock the first Tab is kept off its element, as a click's is.
+      return undefined
+    }
+  })
 }
 
-function stopHeldMove(): void {
-  heldTimer?.cancel()
-  heldTimer = undefined
+/** Move the ring onto the element the first Tab into the band asked for, unless a press on it, another move or the band
+ * closing came since. The move is raised as ui.focus from this plugin, so the band's own hook records where it landed;
+ * a band no longer drawing the element answers that it did not land. */
+async function moveHeldRing($: EngineInterface, ring: BandRing, held: HeldMove): Promise<void> {
+  if (!ring.takeHeld(held)) return
+  await $.ui.focus({ requestId: ring.requestId, key: held.element })
 }
 
-/** Move the ring onto element, where the first Tab into the band at movedAt asked for it, unless a press on element or
- * another move came since. The move is raised as ui.focus from this plugin, so the band's own hook records where it
- * landed; a band closed since answers that it did not land. */
-async function moveHeldRing($: EngineInterface, requestId: string, element: string, movedAt: number): Promise<void> {
-  heldTimer = undefined
-  const moves = await read($, ringMoves)
-  if (moves.held?.element !== element || moves.held.at !== movedAt) return
-  await update($, ringMoves, now => ({ ...now, held: undefined, movedTo: element }))
-  await $.ui.focus({ requestId, key: element })
+/** Whether tree, as a ui.render hook returns it, draws an element under key. */
+export function drawsKey(tree: unknown, key: string): boolean {
+  if (tree === null || typeof tree !== 'object') return false
+  if (Array.isArray(tree)) return tree.some(child => drawsKey(child, key))
+  const element = tree as { key?: unknown; children?: unknown; props?: { key?: unknown; children?: unknown } }
+  return element.key === key || element.props?.key === key || drawsKey(element.children ?? element.props?.children, key)
 }

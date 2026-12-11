@@ -163,12 +163,11 @@ test('a click whose press waits on the cdd server leaves the focus ring on no el
   for (let turn = 0; turn < 1000; turn++) await Promise.resolve()
   while (waits.length > 0) waits.shift()!()
   for (let turn = 0; turn < 1000; turn++) await Promise.resolve()
-  const ringOn = (seeded.stored.ringMoves?.value as { ringOn?: string } | undefined)?.ringOn
   await seeded.release()
   await pressing
   await ui.unmount()
 
-  expect({ moved, ringOn }).toEqual({ moved: [], ringOn: undefined })
+  expect(moved).toEqual([])
 })
 
 test('a check of the robots at work that finds them as they were draws nothing again', async ($, on) => {
