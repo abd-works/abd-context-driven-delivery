@@ -156,3 +156,7 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **Change:** the comparison caches now share one form, KeptReads (new kept_reads.py), keyed by Python's hash of each text and its length. They hold 39.2 MB instead of 49.8 MB, at the same speed.
     - **Reading's decision:** a hash plus the length, not blake2b, because blake2b cost about 0.25 s per record. It would only give a wrong answer if two texts of the same length shared a 64-bit hash. KeptDocumentation still uses blake2b.
     - **Lead:** the heavy specs it names (check_one_file, graph_incremental, repository_scan) are left until Graph's open cards on them finish, so the runs don't collide.
+61. **Reading 4ce06e39d4e0 done** (ba69097d3, a90eeb076; specs only).
+    - **Change:** graph_reading_spec now fails when RelinkedFiles or KeptDocumentation breaks, which Reading checked by breaking each on purpose. code_use_spec now counts the work done instead of timing it.
+    - **Reading's decision:** the "dropped class" example can't catch a wrong RelinkedFiles, because the refresh drops those edges first. It is kept as a check of that dropping.
+    - **Lead:** all three review fixes of 3010252d6928 are done, so the lead marked the parent card done. Reading has no cards left.
