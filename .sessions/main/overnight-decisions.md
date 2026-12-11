@@ -133,3 +133,16 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **Lead's decision:** each outline example gets its own state, so the walk finds its values. That's Mockup's next card d97e6bd7869d, with the other missing values and two visual misses.
     - **Analyst** started the recheck f45df4f13aaf on version 1796979624-d40b.
     - **validate ux-mockup** still reports 81 findings. They weren't turned into fix work (rule: no fixes from validate).
+58. **Analyst f45df4f13aaf done: recheck of canvas version 1796979624-d40b.**
+    - **Your corrections:**
+      - "screen = one combination of views" is mostly met: 21 screens, but 5 have no regions, PaneView is listed as a view, and the artboards keep old names.
+      - "a story is a user goal" is checked by no rule.
+      - "built as the app is built" is half met: each view is one shared component, but they are hand-written ports and production_views is {}.
+    - **Scenarios:** not yet met. 208 of 1841 walk steps miss their values; 11 screens have no When state; 26 stale pairs; 1 scenario is on no screen.
+    - **Analyst's decisions:**
+      - screen-story-budget counts only screens with no linked views;
+      - the practices' declared colours (Stories #6BCB77, UX #E84393, DDD #6C5CE7, BDD #00B894) count as product colours;
+      - duplicate interaction names are refused by the tool and reported by a rule, not renamed by hand.
+    - **Fix cards:**
+      - Analyst e2fc71b7fec8 (UX rules and tools);
+      - Mockup 4e51459eee1f (canvas content: regions, artboard names, theme "engineering", production views, states/pairs/positions, and the 6 Example blocks). The lead gave the Example blocks to Mockup because no Scribe robot runs here.
