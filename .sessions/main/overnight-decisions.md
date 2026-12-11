@@ -307,3 +307,6 @@ Decisions the lead and the robots made while the person slept, each to be checke
         - enter-porting-number links a Then step of "Port the number — verification skipped";
         - pay-and-subscribe links the When step of "The order is not finished".
     - The board timeout from the chat bar was the busy server; nothing changed.
+96. **The scope call failing is by design.** A node tool only reaches the calling chat's project (PersistentNode.load). Card a4bbd6153448 waits for a pml-web chat to make the call:
+    ux-map.edit_field(file="ux/ux.json", read_path="pml-web screens (Leo's multi-line prototype)", field="scope", text=<your choice of epics>)
+    Then that chat runs render.py and fixes the 2 stale links. I didn't open a pml-web chat while you sleep: the scope is your decision. Queued Graph 8c1064483884, so the error says the file is outside the project instead of "node not found".
