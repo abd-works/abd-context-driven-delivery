@@ -2,6 +2,9 @@
 server runs."""
 
 import json
+import logging
+import os
+import stat
 from types import SimpleNamespace
 import shutil
 import sys
@@ -31,6 +34,38 @@ def _plugin_names(home: CddHome) -> list[str]:
 
 def _board_version(home: CddHome) -> str:
     return json.loads((home.marketplace.folder / "cdd-board" / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+
+
+class _LogLines(logging.Handler):
+    """The lines a logger writes, kept for an example to read."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.lines.append(record.getMessage())
+
+
+class _HeldFile:
+    """A file no deletion can take while it is held: on Windows a file held open, elsewhere a file in a folder that
+    refuses deletions."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._handle = None
+
+    def hold(self) -> None:
+        if os.name == "nt":
+            self._handle = open(self.path, "rb")
+        else:
+            os.chmod(self.path.parent, stat.S_IREAD | stat.S_IEXEC)
+
+    def release(self) -> None:
+        if self._handle is not None:
+            self._handle.close()
+        elif os.name != "nt":
+            os.chmod(self.path.parent, stat.S_IRWXU)
 
 
 with description("a cdd home's Claude Code plugins") as self:
@@ -162,6 +197,58 @@ with description("a cdd home's Claude Code plugins") as self:
 
             with it("should keep the copy the install made"):
                 expect(self.home.front_door_script.read_text(encoding="utf-8")).to(equal("# the front door as the install copied it\n"))
+
+    # A withdrawal that takes the manifest but not the rest left a folder no later withdrawal took, since only a folder
+    # with a manifest counted as published (card f1a3de7c3cf2).
+    with context("whose marketplace holds plugins the code it publishes from no longer declares"):
+        with before.each:
+            marketplace = self.home.marketplace.folder
+            for name, files in {"cdd": [".claude-plugin/plugin.json"], "old-mod": ["hooks/register.ts"], "gone-mod": [".claude-plugin/plugin.json", "hooks/register.ts"]}.items():
+                for file in files:
+                    (marketplace / name / file).parent.mkdir(parents=True, exist_ok=True)
+                    (marketplace / name / file).write_text("{}", encoding="utf-8")
+            (marketplace / ".claude-plugin").mkdir()
+            (marketplace / ".claude-plugin" / "marketplace.json").write_text("{}", encoding="utf-8")
+            self.no_mods = self.root / "checkout"
+            self.no_mods.mkdir()
+            self.log = _LogLines()
+            logging.getLogger("harness.mcp.claude_marketplace").addHandler(self.log)
+
+        with after.each:
+            logging.getLogger("harness.mcp.claude_marketplace").removeHandler(self.log)
+
+        with context("and has lost one's manifest"):
+            with before.each:
+                self.home.marketplace.publish_mods(self.no_mods)
+
+            with it("should withdraw that plugin's folder too"):
+                expect((self.home.marketplace.folder / "old-mod").exists()).to(equal(False))
+
+            with it("should withdraw the plugin that still has its manifest"):
+                expect((self.home.marketplace.folder / "gone-mod").exists()).to(equal(False))
+
+            with it("should keep the cdd plugin"):
+                expect((self.home.marketplace.folder / "cdd").exists()).to(equal(True))
+
+            with it("should keep the marketplace's own listing"):
+                expect(_plugin_names(self.home)).to(equal(["cdd"]))
+
+            with it("should log nothing"):
+                expect(self.log.lines).to(equal([]))
+
+        # A file a running program holds stays; the withdrawal says so rather than leave it unseen.
+        with context("and a running program holds a file of one"):
+            with before.each:
+                self.held = _HeldFile(self.home.marketplace.folder / "gone-mod" / "hooks" / "register.ts")
+                self.held.hold()
+                self.home.marketplace.publish_mods(self.no_mods)
+
+            with after.each:
+                self.held.release()
+
+            with it("should log the file the withdrawal left behind"):
+                expect(" ".join(self.log.lines)).to(contain("register.ts"))
+
 
 with description("a cdd home's runtime record") as self:
     with before.each:

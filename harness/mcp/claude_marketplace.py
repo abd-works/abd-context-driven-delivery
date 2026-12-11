@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -17,6 +18,8 @@ from harness.installation.json_file import JsonFile, JsonFileUnreadable
 if TYPE_CHECKING:
     from harness.mcp.cdd_home import CddHome
 
+logger = logging.getLogger(__name__)
+
 CLAUDE_MARKETPLACE = "cdd-home"
 CLAUDE_PLUGIN = "cdd"
 CLAUDE_PLUGIN_DESCRIPTION = "Connects every Claude Code chat to the one cdd server, starting it when a chat starts"
@@ -28,6 +31,10 @@ VERSION_HASH_CHARS = 12
 MOD_PARTS = (".claude-plugin", "hooks", "types")
 # The file a mod keeps beside its ``.claude-plugin`` folder to be published from the code the server runs.
 MOD_DECLARATION = "cdd-mod.json"
+# The marketplace's own folder, which holds its listing, beside the plugins' folders.
+_LISTING_FOLDER = ".claude-plugin"
+# How many of the files a withdrawal left behind its log line names.
+_LEFT_NAMED = 5
 # How deep under a checkout a mod's folder sits, such as ``tools/prompt_queue`` or ``harness/chat-ui/pane``.
 _MOD_DEPTHS = ("*/*", "*/*/*")
 # Claude Code, the IDE whose plugins the marketplace publishes.
@@ -249,13 +256,16 @@ class ClaudeMarketplace:
             self._write_listing()
 
     def _withdraw_all_but(self, kept: set[str]) -> None:
-        """Take away each plugin here that the code no longer publishes, a copy an earlier commit published, so the
-        listing stops naming it and no chat loads it."""
+        """Take away each plugin folder here that the code no longer publishes, a copy an earlier commit published, so the
+        listing stops naming it and no chat loads it; one that has lost its manifest too, which an earlier withdrawal
+        took but not the rest. The marketplace's own listing folder stays. A file a running program holds stays, without
+        taking the folder over, which would hold up the restart that withdraws it; the log names what is left."""
         if not self.folder.is_dir():
             return
         for folder in self.folder.iterdir():
-            if folder.is_dir() and folder.name not in kept and self.plugin(folder.name).is_published:
-                FolderDeletion(folder).delete()
+            if folder.is_dir() and folder.name not in kept and folder.name != _LISTING_FOLDER and not FolderDeletion(folder).delete_unheld():
+                left = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file())
+                logger.warning("withdrawing the plugin %s left %d files behind, held by a running program: %s", folder, len(left), ", ".join(left[:_LEFT_NAMED]))
 
     def _write_install_command(self, plugin: PublishedPlugin, mod: PublishedMod, code: Path) -> None:
         """Give a mod that runs an install the command it runs, and the commit it was published from, which its health
