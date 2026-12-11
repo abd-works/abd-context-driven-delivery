@@ -7,6 +7,7 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 from unittest.mock import patch
@@ -256,6 +257,41 @@ with description("a session's graph"):
 
         with it("should tell its caller, while it waits, what the warm read last said it is doing"):
             expect(self.heard).to(contain("Waiting for the session's graph read begun as it opened: Reading the working copy"))
+
+    # Card f9404bdee491: an edit holding the Change Log's turn loaded a story map, which waited for the warm read, while
+    # the warm read's replay of the log waited for that turn, and every tool waited behind them.
+    with context("warmed, then made current by an edit holding the Change Log's turn, which the warm read waits for"):
+        with before.all:
+            def warmed_then_current_in_turn(session):
+                turn = session.graph.changes.taking_turns
+                warm_waits = threading.Event()
+
+                def read(*_):
+                    if threading.current_thread() is session.session_graph._warming:
+                        warm_waits.set()
+                        with turn:
+                            return None
+                    return None
+
+                def edit() -> None:
+                    with turn:
+                        session.session_graph.warm()
+                        warm_waits.wait(5)
+                        session.session_graph.current()
+
+                with patch.object(Graph, "load_json", side_effect=read):
+                    made = threading.Thread(target=edit, daemon=True)
+                    made.start()
+                    made.join(2)
+                    answered = not made.is_alive()
+                    made.join(5)
+                    session.session_graph._warming.join(5)
+                return answered
+
+            self.answered = _read_once(warmed_then_current_in_turn)
+
+        with it("should make the graph current without waiting for the warm read"):
+            expect(self.answered).to(equal(True))
 
     # A view never builds the graph (CDR 0005 §1): once the whole graph is current, a practice switched on, another
     # file list, or a node filter only narrows it.

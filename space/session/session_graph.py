@@ -244,19 +244,28 @@ class SessionGraph(WriteFailuresTold):
             raise
 
     def _waited_for_warming(self) -> None:
-        """Wait for the warm read running on its own thread, unless this is that thread or the graph already holds the
-        whole working copy as saved: a view then answers from it at once, as ``GraphReads.current`` reads a graph as
+        """Wait for the warm read running on its own thread, unless this is that thread, this thread holds the Change Log's
+        turn (``_takes_the_log_turn``), or the graph already holds the whole working copy as saved: a view then answers from it at once, as ``GraphReads.current`` reads a graph as
         last held while another call changes it, and the warm read's changed files reach the next read. While it waits,
         it tells its own caller every few seconds what the warm read last said it is doing, so a client waiting minutes
         for a whole read begun as the server started hears progress and does not give up on the call."""
         warming = self._warming
-        if warming is None or warming is threading.current_thread() or self.graph.reads.holds_whole_read:
+        if warming is None or warming is threading.current_thread() or self.graph.reads.holds_whole_read or self._takes_the_log_turn:
             return
         with THREAD_WAITS.waiting():
             warming.join(WAIT_REPORT_SECONDS)
             while warming.is_alive():
                 report_progress(self._warm_waited_for)
                 warming.join(WAIT_REPORT_SECONDS)
+
+    @property
+    def _takes_the_log_turn(self) -> bool:
+        """Whether this thread holds the Change Log's turn (``ChangeLog.taking_turns``), as an edit does from keeping
+        its change to writing it in every format: the warm read's replay of the log takes that turn for each change it
+        makes, so waiting for the warm read while holding it waits for ever, every other call waiting behind both (card
+        f9404bdee491). Such a call makes the graph current itself instead, waiting only for the graph's reads, which the
+        warm read lets go of before it replays."""
+        return self.graph.changes.taking_turns._is_owned()
 
     @property
     def _warm_waited_for(self) -> str:
