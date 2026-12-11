@@ -108,6 +108,8 @@ class CodeReach:
         self._outside_bases: dict[int, list[frozenset[str]]] = {}
         self._registered_classes: dict[int, bool] = {}
         self._decorator_called: dict[int, set[str]] = {}
+        self._decorators: dict[int, set[str]] = {}
+        self._receivers_of: dict[tuple[str, int], frozenset[str]] = {}
 
     @classmethod
     def from_graph(cls, graph: Graph) -> CodeReach:
@@ -163,12 +165,19 @@ class CodeReach:
         calls = self._instructed_calls()
         if not calls:
             return False
-        receivers = {Path(self._file_of(operation)).stem.lower()}
-        owner = self._owner(operation)
-        if owner is not None and owner.type != "Module":
-            words = _WORD_START.split(owner.name)
-            receivers |= {owner.name.lower(), "_".join(words).lower(), words[-1].lower()}
-        return any((receiver, operation.name) in calls for receiver in receivers)
+        return any((receiver, operation.name) in calls for receiver in self._receivers(self._file_of(operation), self._owner(operation)))
+
+    def _receivers(self, file: str, owner: Node | None) -> frozenset[str]:
+        """What an instruction file may call a member of owner, written in file, by: the file's module, the class, and an
+        instance named after it; worked out once for each class and file, which every one of its members asks."""
+        key = (file, id(owner))
+        if key not in self._receivers_of:
+            receivers = {Path(file).stem.lower()}
+            if owner is not None and owner.type != "Module":
+                words = _WORD_START.split(owner.name)
+                receivers |= {owner.name.lower(), "_".join(words).lower(), words[-1].lower()}
+            self._receivers_of[key] = frozenset(receivers)
+        return self._receivers_of[key]
 
     def _instructed_calls(self) -> set[tuple[str, str]]:
         """Each call the project's instruction files name, as its receiver in lower case and its operation; read once,
@@ -269,12 +278,13 @@ class CodeReach:
 
     def _decorators_of(self, node: Node) -> set[str]:
         """The names of the decorators written just above the node's opening line, and on and after it when the reading
-        opens the node at its first decorator."""
-        lines = self._lines_of(self._file_of(node))
-        line = (node.source.start_line or 0) - 1
-        if not 0 <= line < len(lines):
-            return set()
-        return self._decorator_run(lines, line - 1, -1) | self._decorator_run(lines, line, 1)
+        opens the node at its first decorator; read once for each node, which every way of reaching it asks."""
+        if id(node) not in self._decorators:
+            lines = self._lines_of(self._file_of(node))
+            line = (node.source.start_line or 0) - 1
+            in_file = 0 <= line < len(lines)
+            self._decorators[id(node)] = self._decorator_run(lines, line - 1, -1) | self._decorator_run(lines, line, 1) if in_file else set()
+        return self._decorators[id(node)]
 
     def _decorator_run(self, lines: list[str], index: int, step: int) -> set[str]:
         """The decorators on consecutive lines from index, going up (step -1) or down (step 1)."""

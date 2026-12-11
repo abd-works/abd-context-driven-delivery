@@ -224,6 +224,26 @@ with description("the ways a project reaches code") as self:
         with it("should reach the class each way names, and not the class nothing reaches"):
             expect(self.classes).to(equal(["Bookshop", "CartView", "OrdersClient", "OrdersOverlay", "OrdersProbe", "Shop", "TrackedView"]))
 
+    # Card 2f5349326f11: every way of reaching a member asks for its decorators, and a refresh asks each way of each of
+    # tens of thousands of members.
+    with context("that its config names, asked about every member twice"):
+        with before.all:
+            fixture = RuleFixture(CleanEngineering, {**_FILES, ".context/config.json": json.dumps({"code_reach": _WAYS})})
+            reading = fixture.practice.reading
+            reach = CodeReach.from_graph(reading.graph)
+            members = [*reading.in_graph.nodes("Operation"), *reading.in_graph.nodes("Property")]
+            runs = []
+            run = reach._decorator_run
+            reach._decorator_run = lambda lines, index, step: runs.append(index) or run(lines, index, step)
+            reach.operations(members)
+            reach.operations(members)
+            # Each node's decorators are read up from its line and down from it: two runs for each member and class.
+            self.read_once = 2 * (len(members) + len(reading.in_graph.nodes("OoadClass")))
+            self.runs = runs
+
+        with it("should read the decorators of each member, and of each class it asks about, once"):
+            expect(len(self.runs)).to(be_below(self.read_once + 1))
+
     # Another chat can delete a code file between the project's listing and its read, as a scratch spec run by a robot.
     with context("that its config names, with a code file deleted after it was listed"):
         with before.all:
