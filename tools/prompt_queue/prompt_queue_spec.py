@@ -61,7 +61,7 @@ with describe(Queue):
 
         # Card a58efe10aa96: the person kept seeing untitled cards on the band.
         with it("refuses a card queued with no title, naming its text, and queues nothing"):
-            expect(lambda: self.queue.new_item("Run the heavy tier and fix what fails.")).to(raise_error(ItemTitleMissing, contain("Run the heavy tier and fix what fails.")))
+            expect(lambda: self.queue.new_item("Run the heavy tier and fix what fails.", title="")).to(raise_error(ItemTitleMissing, contain("Run the heavy tier and fix what fails.")))
             expect(len(self.queue.prompts)).to(equal(2))
 
         with it("refuses a bot's card given no title, and queues none of the bot's cards"):
@@ -70,7 +70,7 @@ with describe(Queue):
 
         with it("refuses an interruption filed with no title, filing nothing"):
             goal = self.queue.prompts[0].id
-            expect(lambda: self.queue.item(goal).add_interruption("colour the path")).to(raise_error(ItemTitleMissing, contain("colour the path")))
+            expect(lambda: self.queue.item(goal).add_interruption("colour the path", title="")).to(raise_error(ItemTitleMissing, contain("colour the path")))
             expect("steps" in self.queue.prompts[0].record).to(equal(False))
 
         with it("cuts a long title from the person's words at a whole word, ending with an ellipsis"):

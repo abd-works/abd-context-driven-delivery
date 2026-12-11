@@ -92,6 +92,14 @@ class ClaudeCodeNotFoundError(RuntimeError):
         )
 
 
+class ChatNotStartedError(RuntimeError):
+    """A message sent to a headless chat that was never started, because the setup before its start failed, such as
+    queuing its work: that failure is the one to read, which a missing Claude Code is not."""
+
+    def __init__(self) -> None:
+        super().__init__("The headless chat was never started: the setup before its start failed, so read that failure first")
+
+
 def claude_code() -> str:
     """The Claude Code executable the headless chat runs: the one the running chat names; else the desktop app's newest,
     as the cdd server finds it, since the cdd server's scheduled runs start outside any chat; else claude on the PATH."""
@@ -120,8 +128,9 @@ class HeadlessChat:
         self.calls: list[str] = []
 
     def queue_work(self, texts: list[str], done: int = 0) -> list[dict]:
-        """Queue texts on this chat's queue through the server, the first done of them marked done."""
-        made = [self._queue.answer("queue.new_item", chat=self.id, text=text)["id"] for text in texts]
+        """Queue texts on this chat's queue through the server, each titled by its text, the first done of them marked
+        done."""
+        made = [self._queue.answer("queue.new_item", chat=self.id, text=text, title=text)["id"] for text in texts]
         for item in made[:done]:
             self._queue.answer("item.done", chat=self.id, item=item)
         return self.prompts()
@@ -141,10 +150,10 @@ class HeadlessChat:
         threading.Thread(target=self._read_output, daemon=True).start()
 
     def send(self, text: str) -> None:
-        """Send text as the person's message and wait for the turn it starts to end. A chat that never started, since no
-        Claude Code was found, fails on that, as every example after it does."""
+        """Send text as the person's message and wait for the turn it starts to end. A chat that never started, since
+        its setup failed, fails on that, as every example after it does."""
         if self._process is None:
-            raise ClaudeCodeNotFoundError()
+            raise ChatNotStartedError()
         self._write(text)
         self._wait_for(lambda event: event.get("type") == "result")
 
@@ -152,7 +161,7 @@ class HeadlessChat:
         """Send turn, and once its agent is calling a tool, send each of messages while that turn still works; then
         wait until every message is answered and the chat is quiet."""
         if self._process is None:
-            raise ClaudeCodeNotFoundError()
+            raise ChatNotStartedError()
         self._write(turn)
         self._wait_for(_runs_a_command)
         for message in messages:

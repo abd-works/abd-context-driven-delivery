@@ -340,13 +340,13 @@ class DecisionReference(TypedDict):
     step: int
 
 
-class NewItem(TypedDict, total=False):
+class NewItem(TypedDict):
     """An item a call creates whole: its text, its title, a short statement of its goal the band shows for it, and the steps
     planned for it, in order, each not started."""
 
     text: str
     title: str
-    steps: list[str]
+    steps: NotRequired[list[str]]
 
 
 def _ok(**created: object) -> dict:
@@ -951,7 +951,7 @@ class Item:
 
     @mcp
     @agent_tool
-    def add_interruption(self, text: str, title: str = "") -> dict:
+    def add_interruption(self, text: str, title: str) -> dict:
         """File a message the person sent under this item, the goal it belongs to: it becomes the item's last step, not started, its text starting [interruption], with title, a real title you write, a short statement of what it asks in plain words (a message given none is refused), and a done item opens again, since it has work again. Move it to an item of its own with queue.new_item when it is separate work. A message that is only spaces files nothing and opens nothing. Answers only that it worked."""
         return self._held_queue.change(self._id, lambda found: found._interrupt(text, title))
 
@@ -1748,7 +1748,7 @@ class Queue:
 
     @mcp
     @agent_tool
-    def new_item(self, text: str, steps: list[str] | None = None, title: str = "") -> dict:
+    def new_item(self, text: str, title: str, steps: list[str] | None = None) -> dict:
         """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none is refused, naming its text), and with steps, when given, as its planned steps, in order, each not started: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A slash command queued runs as that command. Text that is only spaces is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
         if not persons_words(text):
             raise ItemTextEmpty(self._chat)
