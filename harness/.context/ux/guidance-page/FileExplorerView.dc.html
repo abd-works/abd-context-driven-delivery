@@ -14,11 +14,32 @@
 body{margin:0}
 </style>
 </helmet>
-<!-- FileExplorerView: the Files app's file bar and folder tree (harness/files_app/app/files/files-page-view.tsx), and its notes -->
+<!-- FileExplorerView: the Files app as the File Explorer pane (harness/files_app/app/files/files-page-view.tsx FilesHeadView, FormatAlignmentView, ViolationsPanelView, and files-graph-view.tsx): its title and where the files are, the scope toggles, Cross-file, the theme, Diagnose, a violations panel when a file's menu opened one, the file bar and folder tree, then the Knowledge Graph app's practice trees behind the node filter's Filters toggle. As a pane it leaves out the stage, practice and format toggles, Rules, Send fixes directly, its failure band and its sync bar -->
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<div style="display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 11px">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; letter-spacing: 0.08em; color: #F4F4F5">FILE EXPLORER</span>
+<span style="color: #9B9BA8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{subject}}</span>
+<span style="flex-grow: 1"></span>
+<span role="group" aria-label="Files listed" style="display: flex; border: 1px solid #2A2A2A; border-radius: 4px; overflow: hidden"><span title="All files" style="{{scopeAll}}">All files</span><span title="All session files" style="{{scopeSession}}">▤</span><span title="This session" style="{{scopeWork}}">Δ<sup>{{workCount}}</sup></span></span>
+<span title="Only the rules that link files and practices" style="{{crossStyle}}">Cross-file</span>
+<span title="Light look" style="color: #9B9BA8; padding: 0 4px">☀</span>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11px">
+<span title="Goes through the selected stages, practices and chosen formats and the session's graph, and lists each gap between the formats" style="color: #F4F4F5; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px">{{diagnose}}</span>
+<span style="color: #9B9BA8">{{alignment}}</span>
+</div>
+<sc-if value="{{hasViolations}}" hint-placeholder-val="{{false}}">
+<div aria-label="{{violationsTitle}}" style="border: 1px solid #2A2A2A; border-left: 3px solid #EF4444; border-radius: 4px; padding: 4px 6px; font-size: 11px; color: #F4F4F5; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">{{violationsTitle}} ✕</span><sc-for list="{{violations}}" as="v" hint-placeholder-count="2"><span style="color: #9B9BA8">{{v}}</span></sc-for></div>
+</sc-if>
 <div style="display: flex; flex-direction: column; gap: 0; min-width: 0">
 <sc-for list="{{rows}}" as="line" hint-placeholder-count="4">
 <div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
 </sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px; border-top: 1px solid #2A2A2A; padding-top: 4px; font-size: 11px">
+<span style="display: flex; gap: 6px; align-items: center"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; color: #F4F4F5">KNOWLEDGE GRAPH</span><span title="The node filter: node types and connectors" style="color: #9B9BA8">▶ Filters</span></span>
+<sc-for list="{{trees}}" as="tree" hint-placeholder-count="2"><span style="{{tree.style}}">▸ {{tree.name}}</span></sc-for>
+</div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"lines": {"editor": null}, "kind": {"editor": null}, "$preview": {"width": 480, "height": 320}}'>
@@ -165,7 +186,21 @@ class Component extends DCLogic {
     const lines = this.props.lines || [];
     const kind = this.props.kind || '';
     const colors = COLORS;
-    return { rows: lines.map((l, i, all) => l.bar ? fileBarRow(l, colors) : isFileTreeLine('files', l) ? fileTreeRow(l) : plainRow(kind, l, colors)) };
+    const head = this.props.head || {};
+    const scope = head.scope || 'session';
+    const on = 'padding: 0 6px; color: #F4F4F5; background: #1B1B20;', off = 'padding: 0 6px; color: #9B9BA8;';
+    const violations = head.violations || null;
+    return {
+      subject: head.subject || 'abd-cdd · graph-fixes',
+      scopeAll: scope === 'everything' ? on : off, scopeSession: scope === 'all' ? on : off, scopeWork: scope === 'session' ? on : off,
+      workCount: head.workCount == null ? 0 : head.workCount,
+      crossStyle: 'border-radius: 4px; padding: 0 6px; border: 1px solid #2A2A2A; color: ' + (head.crossFile ? '#F4F4F5; background: #1B1B20;' : '#9B9BA8;'),
+      diagnose: head.diagnose || 'Diagnose', alignment: head.alignment || '',
+      hasViolations: !!violations, violationsTitle: violations ? 'Violations of ' + violations.path : '', violations: violations ? violations.rules : [],
+      rows: lines.map((l, i, all) => l.bar ? fileBarRow(l, colors) : isFileTreeLine('files', l) ? fileTreeRow(l) : plainRow(kind, l, colors)),
+      // the Knowledge Graph app beside the list: a tree per practice the panel has on, in its colour
+      trees: (head.practices || ['Stories', 'Clean Engineering']).map(name => ({ name, style: 'padding-left: 4px; border-left: 3px solid ' + (colors[name] || '#9B9BA8') + '; color: #F4F4F5;' })),
+    };
   }
 }
 </script>

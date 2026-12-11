@@ -16,7 +16,8 @@ body{margin:0}
 </helmet>
 <!-- ContentViewerView: the Files app's source view of one file: line numbers, change marks, callouts beside a line and opened in place -->
 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0">
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #9B9BA8; border-bottom: 1px solid #2A2A2A; padding-bottom: 3px">{{path}}</span>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}"><span style="font-size: 12px; color: #9B9BA8">Choose a file.</span></sc-if>
+<sc-if value="{{hasPath}}" hint-placeholder-val="{{true}}"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #9B9BA8; border-bottom: 1px solid #2A2A2A; padding-bottom: 3px">{{path}}</span></sc-if>
 <sc-for list="{{fileLines}}" as="line" hint-placeholder-count="5">
 <div style="display: flex; gap: 6px; align-items: flex-start">
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #9B9BA8; width: 28px; text-align: right; flex-shrink: 0">{{line.n}}</span>
@@ -46,6 +47,8 @@ class Component extends DCLogic {
     const v = this.props.view || {};
     return {
       path: v.path || '',
+      // nothing open: the Files app's open-file view asks for one (files-page-view.tsx OpenFileView)
+      isEmpty: !v.path && !(v.lines || []).length, hasPath: !!v.path,
         fileLines: (v.lines || []).map(l => ({ n: l.n, text: l.text, style: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: pre; overflow: hidden; text-overflow: ellipsis; flex-grow: 1; border-radius: 2px; padding: 0 4px; ' + mark(l.mark),
           // A changed line as the Files app's source view marks it (harness/files_app/app/files/file-marks.ts, files.css):
           // a 3px bar between the line number and the text, the change colour (accent-soft, where the app uses its select blue) for a changed line, green for an added one, a red
