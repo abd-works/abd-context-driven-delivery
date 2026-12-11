@@ -933,11 +933,11 @@ test("the in-place edit box takes the card's full width", async ($, on) => {
   expect(widths).toEqual(['100%', '100%'])
 })
 
-test("a card's text wraps onto more lines rather than being cut off with an ellipsis", async ($, on) => {
-  seedQueue(on, true)
+test("an opened card's text wraps onto more lines rather than being cut off with an ellipsis", async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios of the queue band', title: 'Write the scenarios', is_open: true }])
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const words = await ui.find({ type: 'Text', text: 'Write the scenarios' })
+  const words = await ui.find({ type: 'Text', text: 'Write the scenarios of the queue band' })
   await ui.unmount()
 
   expect(words?.props.wrap).toBe('wrap')
@@ -972,7 +972,7 @@ test("a step being edited shows none of its hover buttons", async ($, on) => {
   seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'pending' }] }])
 
   const opening = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await opening.press({ key: 'steps-a' })
+  await opening.press({ key: 'card-title-a' })
   await opening.unmount()
   const ui = await boxOpenedBy($, 'step-text-a-1')
   const shown = await Promise.all(['send-now-step-a-1', 'up-step-a-1', 'down-step-a-1', 'remove-step-a-1'].map(key => ui.find({ type: 'Button', key })))
@@ -985,7 +985,7 @@ test("no card, task or topic has an edit button: a press on its text opens the b
   seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'pending' }] }])
 
   const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await pressed.press({ key: 'steps-a' })
+  await pressed.press({ key: 'card-title-a' })
   await pressed.press({ key: 'card-title-a' })
   await pressed.unmount()
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -1223,17 +1223,15 @@ test('with every card done, the last card is the current one, and its ▲ opens 
   expect(seeded.prompts.map(prompt => Boolean(prompt.is_done))).toEqual([true, false])
 })
 
-// The band's one colour is the person's: the card being worked is marked bold, never orange.
-test('with every card done, the last card is drawn bold as the one being worked', async ($, on) => {
+// The card worked next is marked by its title in the band's orange, and carries the pointer's ▲; every title is bold.
+test('with every card done, the last card carries the pointer, its title orange and bold as every title is', async ($, on) => {
   seedQueue(on, true, '', QUEUED.map(prompt => ({ ...prompt, is_done: true })))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  // The stub answers a done card without its title, as the cdd server answers it in brief.
-  const last = (await ui.findAll({ type: 'Text', text: '(untitled)' }))[1]
   const row = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-b' }))
   await ui.unmount()
 
-  expect([last?.props.bold, row.includes('#E5531A')]).toEqual([true, false])
+  expect([row.includes('"pointer-up-b"'), row.includes('#E5531A'), row.includes('"bold":true')]).toEqual([true, true, true])
 })
 
 const STEPPED = [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'done' }, { text: 'Write them', state: 'in_progress' }] }] as Prompt[]
@@ -1261,7 +1259,7 @@ test("a human step is drawn only as its card's decision, after the card's steps,
   const line = JSON.stringify(await ui.find({ type: 'Box', key: 'card-decision-a-2-line' }))
   await ui.unmount()
 
-  expect([asStep, body.indexOf('"steps-of-a"') < body.indexOf('"card-decision-a-2"'), line.includes('◆') && line.includes('#E5B81A'), body.includes('Look at the story map'), body.includes('[human review]')])
+  expect([asStep, body.indexOf('"steps-of-a"') < body.indexOf('"card-decision-a-2"'), !line.includes('◆') && line.includes('#E5B81A'), body.includes('Look at the story map'), body.includes('[human review]')])
     .toEqual([undefined, true, true, true, false])
 })
 
@@ -1347,14 +1345,14 @@ test('a card shows only its title until the person presses it open, and stays op
 })
 
 // The person: every title folds and unfolds on a press of the title, ▸ folded and ▾ open, and starts folded.
-test("a decision starts folded, ▸, and a press on its title opens it, ▾, and a second press folds it again", async ($, on) => {
+test("a decision starts folded, and a press on its title opens it, and a second press folds it again", async ($, on) => {
   seedQueue(on, true, '', [{ id: 'b', text: 'Write the scenarios', title: 'Write the scenarios', steps: [{ text: '[human review] Look at the story map. Check each epic.', state: 'pending' }] }])
   const lineOf = async () => {
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
     const line = (await ui.find({ type: 'Box', key: 'card-decision-b-1-line' }))?.text ?? ''
     const answer = Boolean(await ui.find({ type: 'Button', key: 'decision-answer-card-b-1' }))
     await ui.unmount()
-    return [line.trimStart().slice(0, 1), answer]
+    return [/[▸▾]/.test(line), answer]
   }
   const press = async () => {
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -1367,7 +1365,8 @@ test("a decision starts folded, ▸, and a press on its title opens it, ▾, and
   await press()
   const foldedAgain = await lineOf()
 
-  expect([folded, opened, foldedAgain]).toEqual([['▸', false], ['▾', true], ['▸', false]])
+  // A decision carries no marker: its yellow title alone tells it from its card.
+  expect([folded, opened, foldedAgain]).toEqual([[false, false], [false, true], [false, false]])
 })
 
 test("a decision in Outstanding decisions folds and unfolds on a press of its title, as under its card", async ($, on) => {
@@ -1511,7 +1510,7 @@ test('every decision sits in the Outstanding decisions section, closed to one li
 
 // The person: the section's heading and the decisions under it looked the same, ▾ ◆ and one indent for both, and the
 // heading's box left its decisions outside it.
-test("Outstanding decisions is one box, its heading with no ◆ at the top and its decisions indented under it, each marked ◆", async ($, on) => {
+test("Outstanding decisions is one box, its heading at the top and its decisions indented under it, each marked by its yellow title alone", async ($, on) => {
   const seeded = seedQueue(on, true, '', DECIDING)
   seeded.stored.isDecisionsShown = { value: true, version: 1 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -1521,8 +1520,8 @@ test("Outstanding decisions is one box, its heading with no ◆ at the top and i
   await ui.unmount()
 
   const inside = JSON.stringify(section)
-  expect([section?.props.borderStyle, heading?.text, inside.includes('"outstanding-decisions-list"'), (list?.props.paddingLeft ?? 0) > 0, JSON.stringify(list).includes('◆')])
-    .toEqual(['round', '▾ Outstanding decisions (2)', true, true, true])
+  expect([section?.props.borderStyle, heading?.text.replace(/\s+/g, ' '), inside.includes('"outstanding-decisions-list"'), ((list?.children as { props: Record<string, unknown> }[])[0]!.props.width as number) > 0, JSON.stringify(list).includes('◆'), JSON.stringify(list).includes('#E5B81A')])
+    .toEqual(['round', '▾Outstanding decisions (2)', true, true, false, true])
 })
 
 test("folded, the Outstanding decisions box holds its heading alone", async ($, on) => {
@@ -1531,7 +1530,7 @@ test("folded, the Outstanding decisions box holds its heading alone", async ($, 
   const section = await ui.find({ type: 'Box', key: 'outstanding-decisions' })
   await ui.unmount()
 
-  expect(section?.text).toEqual('▸ Outstanding decisions (2)')
+  expect(section?.text).toEqual('▸Outstanding decisions (2)')
 })
 
 // The person: an opened decision repeated its title as the first sentence of its text.
@@ -2066,8 +2065,8 @@ test("a card with steps shows how many are done, and opens them under it", async
   ] as Prompt[])
 
   const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const progress = await pressed.find({ type: 'Button', key: 'steps-a' })
-  await pressed.press({ key: 'steps-a' })
+  const progress = await pressed.find({ type: 'Box', key: 'steps-a' })
+  await pressed.press({ key: 'card-title-a' })
   await pressed.unmount()
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
@@ -2225,18 +2224,26 @@ test("the cancel button beside a step's text box leaves the step's text unchange
   expect(seeded.prompts[0]!.steps!.map(step => step.text)).toEqual(['Read the epic', 'Write them'])
 })
 
-test("a card's button bar hangs from the last thing in the card, an anchor at its right end laid out in the row, so the bar floats over the card's right end", async ($, on) => {
+// The person: the pointer's ▼ covered the start of the title and the card's buttons floated over its right part; then
+// one toolbar at the left pushed the title right, and one in the line pushed the words around. It floats, a column at
+// the band's right edge.
+test("a card's one toolbar, the pointer's arrows and its own buttons, floats in one column at the band's right edge, hidden until the pointer is over its line, moving none of its words", async ($, on) => {
   seedQueue(on, true)
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const row = await ui.find({ type: 'Box', key: 'card-row-a' })
   await ui.unmount()
   type Node = { type: string; key?: string; props: Record<string, unknown>; children?: unknown[] }
-  const card = (row!.children as Node[]).find(child => child.props.position === 'relative' && JSON.stringify(child).includes('"card-title-a"'))!
-  const parts = (card.children ?? []).filter((child): child is Node => typeof child === 'object' && child !== null)
+  const parts = (row!.children as Node[]).filter(child => typeof child === 'object' && child !== null)
   const bar = parts.at(-1)!
+  const tools = JSON.stringify(bar)
 
-  expect([JSON.stringify(bar).includes('"send-now-a"'), bar.props.position === 'absolute']).toEqual([true, false])
+  const column = (bar.children as Node[])[0]!
+
+  // The toolbar floats at the band's right edge, its buttons in one column, laid out apart from the line: shown, it
+  // moves none of the line's words.
+  expect([tools.includes('"send-now-a"'), tools.includes('"pointer-down-a"'), bar.props.position, bar.props.right, column.props.flexDirection, column.props.display, row!.props.position])
+    .toEqual([true, true, 'absolute', 0, 'column', 'none', 'relative'])
 })
 
 test("a card's buttons sit on a solid dark bar, so they read over the prompt's text", async ($, on) => {
@@ -2478,7 +2485,7 @@ const WITH_STEPS = [
 /** The queue drawn again after a press, with prompt a's steps open, as its next render draws it. */
 async function stepsOpenAfter($: Parameters<Parameters<typeof test>[1]>[0], press: string) {
   const opening = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await opening.press({ key: 'steps-a' })
+  await opening.press({ key: 'card-title-a' })
   await opening.unmount()
   const pressing = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await pressing.press({ key: press })
@@ -2564,7 +2571,7 @@ test('a new task on a done card opens the card again, its done tasks still done'
 
   // The queue answers a done card with its steps: its task button opens them, and + under them adds a task.
   const opening = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await opening.press({ key: 'steps-a' })
+  await opening.press({ key: 'card-title-a' })
   await opening.unmount()
   const ui = await boxOpenedBy($, 'add-step-a')
   await ui.input({ key: EDIT_BOX, text: 'Render the map' })
@@ -3345,7 +3352,9 @@ async function boltLineWith($: TestEngine, on: TestOn, card: Record<string, unkn
   const held = seeded.stored.queue!.value as { prompts: Record<string, unknown>[] }
   seeded.stored.queue = { value: { ...held, prompts: held.prompts.map(prompt => prompt.id === 'b' ? { ...prompt, ...card } : prompt) }, version: 2 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const progress = String((await ui.find({ type: 'Button', key: 'agent-progress-2' }))?.props.label)
+  // The count's own words, its first child; the tip that says them follows.
+  // The count's own words; the tip that says them in full, such as 1 of 1 cards done, follows them.
+  const progress = String((await ui.find({ type: 'Box', key: 'agent-progress-2' }))?.text).replace(/\d+ of \d+ cards done.*$/, '')
   await ui.unmount()
   return progress
 }
@@ -3547,15 +3556,15 @@ test("the agent's own queue.show call, answered in brief, has the band read the 
   expect((seeded.stored.queue?.value as { prompts: Prompt[] }).prompts[0]!.is_done).toBe(true)
 })
 
-test("the working mark, a bold title, stands on the pointer's card, whichever card the agent last touched, so it moves with the pointer", async ($, on) => {
+test("the pointer's ▼ stands in the toolbar of the pointer's card, whichever card the agent last touched, so it moves with the pointer", async ($, on) => {
   seedQueue(on, true, '', QUEUED, false, null, 'b')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const pointed = await ui.find({ type: 'Text', text: 'Write the scenarios' })
-  const below = await ui.find({ type: 'Text', text: 'Run the unit tier' })
+  const pointed = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-a' }))
+  const below = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-b' }))
   await ui.unmount()
 
-  expect([pointed?.props.bold, Boolean(below?.props.bold)]).toEqual([true, false])
+  expect([pointed.includes('"pointer-down-a"'), pointed.includes('#E5531A'), below.includes('"pointer-down-b"'), below.includes('#E5531A')]).toEqual([true, true, false, false])
 })
 
 test('a set_steps call the server refused leaves the prompt being worked as it was', async ($, on) => {
@@ -3664,8 +3673,10 @@ test("an open robot's cards are indented under the robot, and each card's decisi
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const column = await ui.find({ type: 'Box', key: 'agent-column-1' })
   await ui.unmount()
+  const indent = (column?.children as { props: Record<string, unknown> }[])[0]!
 
-  expect((column?.props.paddingLeft ?? 0) > 0).toBe(true)
+  // The cards stand in the robot line's text column: an empty box as wide as its marker column, then the cards.
+  expect([column?.props.flexDirection, (indent.props.width as number) > 0]).toEqual(['row', true])
 })
 
 test("an open robot's queue sits under its own line at the band's full width, pushing the robots below it down", async ($, on) => {
@@ -4083,10 +4094,11 @@ test("a robot's long topic is cut to the robot's one line, its count and flush k
   seeded.stored.queue = { value: { ...held, themes: { Sparky: long } }, version: 2 }
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const topic = await ui.find({ type: 'Text', text: long })
+  const press = await ui.find({ type: 'Button', key: 'agent-theme-1' })
+  const shown = JSON.stringify(press)
   await ui.unmount()
 
-  expect(topic?.props.wrap).toBe('truncate-end')
+  expect([press?.props.label, shown.includes('Writes the story map, its scenarios, its acceptance tests…')]).toEqual([long, true])
 })
 
 test("a press on a themed robot opens its cards, and a second press closes them", async ($, on) => {
@@ -4106,33 +4118,34 @@ test("a press on a themed robot opens its cards, and a second press closes them"
 // Card a5f8677c00b8: the robot's see-through press lay over the left of the whole line, drawn after the name, and the
 // desktop's native button reached past the picture over the name and took its press. Each press now lies in its own
 // box, which cuts it off at that box's edge.
-test("a robot's press lies inside its picture's box, which cuts it off there, so it covers none of the name", async ($, on) => {
+test("a robot's picture is a press of its own, holding the picture and none of the name", async ($, on) => {
   groupedQueue(on)
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const picture = await ui.find({ type: 'Box', key: 'robot-box-1' })
+  const picture = await ui.find({ type: 'Button', key: 'collapse-agent-1' })
   await ui.unmount()
 
-  expect([picture?.props.overflow, JSON.stringify(picture).includes('collapse-agent-1'), picture?.text.includes('Sparky')]).toEqual(['hidden', true, false])
+  expect([JSON.stringify(picture).includes('"Svg"'), JSON.stringify(picture).includes('"bold":true')]).toEqual([true, false])
 })
 
-test("a robot's name is bold text with a see-through press of its own, cut off at the name's edge", async ($, on) => {
+// A see-through press with a blank label drew an ellipsis where the label ran past its box; the words take the press.
+test("a robot's name is bold text, the press holding it", async ($, on) => {
   groupedQueue(on)
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const name = await ui.find({ type: 'Box', key: 'agent-name-box-1' })
   const press = await ui.find({ type: 'Button', key: 'agent-name-1' })
   await ui.unmount()
 
-  expect([name?.props.overflow, name?.text.includes('Sparky'), JSON.stringify(name).includes('"bold":true'), JSON.stringify(name).includes('agent-name-1'), press?.props.label?.trim()]).toEqual(['hidden', true, true, true, ''])
+  expect([press?.props.label, JSON.stringify(press).includes('"bold":true')]).toEqual(['Sparky', true])
 })
 
-// Card c7608dd590f6: the name now edits, so the robot's picture and its count are the presses that open its queue.
-test("a press on a robot's picture opens its cards, and a press on its count closes them", async ($, on) => {
+// Card c7608dd590f6: the name now edits, so the robot's picture and its ▸ are the presses that open its queue; its count
+// is words, with a tip that says them.
+test("a press on a robot's picture opens its cards, and a press on its ▾ closes them", async ($, on) => {
   const seeded = themedQueue(on, [])
   const opened: unknown[] = []
 
-  for (const key of ['collapse-agent-1', 'agent-progress-1']) {
+  for (const key of ['collapse-agent-1', 'agent-fold-1']) {
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
     await ui.press({ key })
     await ui.unmount()
@@ -4181,12 +4194,12 @@ test('a closed robot with no decision waiting stays out of the yellow, whatever 
   expect([nameColour === LOOK.human, robot.includes(LOOK.human)]).toEqual([false, false])
 })
 
-test("a press on a closed robot's count opens its queue while its card waits on the person", async ($, on) => {
+test("a press on a closed robot's picture opens its queue while its card waits on the person", async ($, on) => {
   const seeded = groupedQueue(on, [{ description: 'Write the story map', prompts: ['Write the scenarios', 'Run the unit tier'], name: 'Sparky' }])
   seeded.stored.expandedAgents = { value: [], version: 1 }
   seeded.stored.queue = { value: { chat: CHAT, is_on: true, prompts: ([{ ...QUEUED[0], robot: 'Sparky' }, { ...QUEUED[1], robot: 'Sparky' }]).map(answered), robots_asking: { Sparky: 'decision required' } }, version: 2 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'agent-progress-1' })
+  await ui.press({ key: 'collapse-agent-1' })
   await ui.unmount()
   expect(seeded.stored.expandedAgents?.value).toEqual([0])
 })
