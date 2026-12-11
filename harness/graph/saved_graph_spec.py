@@ -17,7 +17,7 @@ from harness.installation.json_file import JsonFileBusy
 from harness.process.lock_file import LockFile
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
 from harness.graph.edge import Edge, EdgeType
-from harness.graph.saved_graph import SAVED_SHAPE_VERSION, PracticeChanges, SavedGraph, SavedGraphFile, SavedGraphOutdated, SavedGraphUnusable, SavedPractice
+from harness.graph.saved_graph import SAVED_SHAPE_VERSION, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedGraphOutdated, SavedGraphUnusable, SavedPractice
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -626,7 +626,10 @@ def _takes_in_place(parsed: bool) -> bool:
     graph = Graph()
     graph.practices.restore(_saved_with(""))
     if parsed:
-        graph.practices.named("stories").reading.in_graph.node("search").__class__ = _ParsedStory
+        stories = graph.practices.named("stories").reading.in_graph
+        held = stories.node("search")
+        stories.release(held)
+        stories.hold(_ParsedStory(held.practice, NodeIdentity(type=held.type, node_id=held.node_id, name=held.name), held.source))
     return graph.practices.takes_in_place(GraphChanges.between(_saved_with(""), _search_renamed()))
 
 
