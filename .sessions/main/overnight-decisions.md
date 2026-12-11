@@ -193,3 +193,8 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **Lead's decision:** the 4 gaps left (Show Failure Icon's Given values) are accepted as the scenario's design, because the status row appears only at the When.
     - **Lead's decision:** Select Parent UI's follower now shows the real child pane the example names, instead of the Story Explorer titled with it. Folded into 4e51459eee1f.
     - Heavy specs running: screen_walk, ux_render, story_screen, project_story_canvas.
+68. **A UX node edit rewrote a Clean Engineering diagram.** Mockup ran a UX screen.remove in graph.batch, and it re-rendered all of harness/graph/.context/graph-model.drawio: the diagram name changed, the page size changed and every cell moved.
+    - **Lead's decision:** restored the file from HEAD. It was last committed in 608b93288, and nothing showed hand edits.
+    - The rewritten copy is in the scratchpad (graph-model.rewritten-0511.drawio).
+    - Queued for Graph as card d1d72a7dccd0, with the exact call.
+    - Reviewer of 7628576f6be6: no problems.
