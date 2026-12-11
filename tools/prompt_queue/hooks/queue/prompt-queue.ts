@@ -107,6 +107,43 @@ async function hideDecision($: EngineInterface, item: string, step: number): Pro
   await update($, answeredDecisions, hidden => [...hidden.filter(other => other !== key && listed.has(other)), key])
 }
 
+/** Show a hidden decision again, since every try of the call that answered it failed. */
+async function showDecisionAgain($: EngineInterface, item: string, step: number): Promise<void> {
+  await update($, answeredDecisions, hidden => hidden.filter(key => key !== decisionKey(item, step)))
+}
+
+// How often an answer or a tick is tried, and how long apart: the cdd server's front door drops the chat's calls while
+// the server swaps, for a few seconds, and an answer that failed then looked as if Save did nothing.
+const DECISION_TRIES = 5
+const DECISION_RETRY_MS = 2000
+// What the cdd server answers when a decision no longer waits (DecisionNotWaiting): on a try after the first, an
+// earlier try reached the server and took, though its reply was lost in the swap.
+const NOT_WAITING = 'no decision waits on the person'
+
+/** A press on a decision whose call took: what the call answered, or null when an earlier try took and its reply was
+ * lost, so only a fresh read of the queue says how it came out. */
+type DecisionTaken<T> = { answered: T | null }
+
+/** Call the server for a decision the person answered or ticked, trying again DECISION_TRIES times, DECISION_RETRY_MS
+ * apart, while the server comes back from a swap. A refusal that the decision no longer waits, after the first try,
+ * means an earlier try took. Every try failing throws the last failure, so the decision shows again with it. */
+async function decisionCallTried<T>(call: () => Promise<T>): Promise<DecisionTaken<T>> {
+  let last: unknown
+  for (let tried = 1; tried <= DECISION_TRIES; tried++) {
+    try {
+      return { answered: await call() }
+    } catch (thrown) {
+      last = thrown
+      if (reasonOf(thrown).includes(NOT_WAITING)) {
+        if (tried > 1) return { answered: null }
+        throw thrown
+      }
+      if (tried < DECISION_TRIES) await new Promise(resolve => setTimeout(resolve, DECISION_RETRY_MS))
+    }
+  }
+  throw last
+}
+
 /** The server's waiting decisions without those the person already answered. Drawing only reads: the keys the server
  * no longer lists are dropped the next time a decision is hidden, since state written while the band draws is refused. */
 async function decisionsNotAnswered($: EngineInterface, waiting: WaitingDecision[]): Promise<WaitingDecision[]> {
@@ -605,9 +642,14 @@ async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> 
   const decision = (held.waiting_decisions ?? []).find(waiting => waiting.item === edit.item && waiting.step === edit.step)
   if (answer === '' || !decision) return
   await hideDecision($, decision.item, decision.step)
-  const handled = await changeQueue($, () => itemAnswer($, decision.item, decision.step, answer))
-  if (!handled) {
-    await update($, answeredDecisions, hidden => hidden.filter(key => key !== decisionKey(decision.item, decision.step)))
+  let handled: { outcome: AnswerOutcome }
+  try {
+    const taken = await decisionCallTried(() => itemAnswer($, decision.item, decision.step, answer))
+    await drawQueue($).catch(thrown => showCallFailure($, thrown))
+    handled = taken.answered ?? { outcome: await outcomeRead($, decision) }
+  } catch (thrown) {
+    await showDecisionAgain($, decision.item, decision.step)
+    await showCallFailure($, thrown)
     return
   }
   const words = await queueInstructions($)
@@ -618,6 +660,15 @@ async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> 
   const isSent = agentId !== undefined && (await isAnswerDelivered($, agentId, robot, words.of('Answer sent to a robot', filled)))
   const text = isSent ? words.of('Answer reported', { ...filled, robot }) : words.of('Answer a decision', filled)
   await $.prompt.submit({ text, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, `Answering "${decision.question}"`))
+}
+
+/** How an answer came out, read from its card as the server now holds it, for an answer whose reply was lost in a
+ * server swap: its step sent back or answered by its mark, else approved. */
+async function outcomeRead($: EngineInterface, decision: WaitingDecision): Promise<AnswerOutcome> {
+  const card = (await heldQueue($)).prompts.find(prompt => prompt.id === decision.item)
+  const steps = card?.steps ?? []
+  if (decision.step === 0) return 'answered'
+  return steps[decision.step - 1]?.text.startsWith('[sent back]') ? 'sent back' : 'approved'
 }
 
 /** Send the answer straight to the robot's sub-agent, as SendMessage does; a send the engine did not deliver is shown
@@ -1920,7 +1971,14 @@ export async function moveStepPointerDown($: EngineInterface, prompt: QueuedProm
 export async function reviewStepDone($: EngineInterface, prompt: QueuedPrompt, index: number): Promise<void> {
   await hideDecision($, prompt.id, index + 1)
   void (async () => {
-    await changeStepsBy($, prompt, () => itemStepReviewDone($, prompt.id, index + 1))
+    try {
+      await decisionCallTried(() => itemStepReviewDone($, prompt.id, index + 1))
+    } catch (thrown) {
+      await showDecisionAgain($, prompt.id, index + 1)
+      await showCallFailure($, thrown)
+      return
+    }
+    await changeStepsBy($, prompt, async () => ({ ok: true }) as Answered)
     await goOnAfterTick($, prompt)
   })().catch(thrown => showCallFailure($, thrown))
 }
