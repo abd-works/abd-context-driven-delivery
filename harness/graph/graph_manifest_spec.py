@@ -91,6 +91,30 @@ with description("a graph manifest's file key"):
         with it("should read back from its record as the same key"):
             expect(FileKey.from_record(self.project, self.key.record).record).to(equal(self.key.record))
 
+    # Card f2883036dc62: graph.refresh given a folder of story tests raised PermissionError, the key opening the folder
+    # to hash it as a file.
+    with context("given a folder a refresh read again, as graph.refresh is given one"):
+        with before.all:
+            self.project = _project()
+            self.cart = _write(self.project / "src" / "cart.py", "class Cart:\n    pass\n")
+            _write(self.project / ".context" / "graph-model.md", "# Graph model\n")
+            key = FileKey.of_files(self.project, _files(self.project))
+            _write(self.cart, "class Cart:\n    def total(self):\n        return 1\n")
+            self.read = key.read_with_added([self.project / "src"])
+            self.changed = key.changed_among([self.project / "src"])
+
+        with after.all:
+            shutil.rmtree(self.project, ignore_errors=True)
+
+        with it("should hash each file it keeps under the folder now"):
+            expect(self.read.state_of("src/cart.py").content_hash).to(equal(hashlib.blake2b(self.cart.read_bytes(), digest_size=16).hexdigest()))
+
+        with it("should keep no state for the folder itself"):
+            expect(self.read.paths).to(equal([".context/graph-model.md", "src/cart.py"]))
+
+        with it("should name each file under the folder whose content changed"):
+            expect(self.changed).to(equal(["src/cart.py"]))
+
     with context("checked again with nothing changed"):
         with before.all:
             self.project = _project()

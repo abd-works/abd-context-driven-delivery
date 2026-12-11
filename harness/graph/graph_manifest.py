@@ -166,7 +166,7 @@ class FileKey:
         not keep, hashing only those whose size or time changed: what a graph reading only files must read again. A file
         the key keeps outside files is not looked at, so it stays as kept until a check of every file."""
         found: list[str] = []
-        for path in files:
+        for path in self._files_among(files):
             name = self._name_of(Path(path))
             kept = self._states.get(name)
             state = self._state_now(Path(path), kept, every=False)
@@ -198,7 +198,7 @@ class FileKey:
     def _hashed_now(self, files: Iterable[Path]) -> FileKey:
         """This key with each of files hashed now, and each that is gone left out."""
         states = dict(self._states)
-        for path in files:
+        for path in self._files_among(files):
             name = self._name_of(Path(path))
             state = self._state_now(Path(path), None, every=True)
             if state is not None:
@@ -206,6 +206,18 @@ class FileKey:
             else:
                 states.pop(name, None)
         return FileKey(self._project, states, self._checked_ns)
+
+    def _files_among(self, files: Iterable[Path]) -> list[Path]:
+        """files, each folder among them standing for every file this key keeps under it, as a refresh given a folder
+        reads again the files under it: a folder holds no content of its own to hash."""
+        found: list[Path] = []
+        for path in map(Path, files):
+            if not long_path(path).is_dir():
+                found.append(path)
+                continue
+            under = self._name_of(path).rstrip("/") + "/"
+            found.extend(self._project / name for name in self._states if name.startswith(under))
+        return found
 
     def _state_now(self, path: Path, kept: FileState | None, every: bool) -> FileState | None:
         """The file at path as it is now, hashed unless kept and its stat say it is unchanged; none when it is gone."""
