@@ -138,6 +138,9 @@ declare module 'claude-code' {
       chatName: string
       // The check-ins with cdd failed in a row, which the bar shows once they reach ten.
       failedCheckIns: number
+      // The folder the cdd server refused this chat's calls from as naming no project, such as a desktop spare folder
+      // the chat waits in before it opens in a project, with the server's words; null while no call was refused so.
+      projectRefusal: { root: string; reason: string } | null
       // The board messages submitted to the chat that wait for its turn to end, by text: a second send of the same text
       // while one waits is not submitted again.
       waitingSubmits: string[]

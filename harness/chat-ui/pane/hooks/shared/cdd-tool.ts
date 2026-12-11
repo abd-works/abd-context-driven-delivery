@@ -1,3 +1,4 @@
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { reasonOf } from './reason'
@@ -36,6 +37,23 @@ export class CddNotAnswering extends Error {
   }
 }
 
+// The cdd server refused a call because the chat names no project it can work on: the folder the chat works in is one
+// of the desktop app's spare folders, where a chat waits before the person opens it in a project, or none. The bar calls
+// cdd no more from that folder, so a waiting chat costs the server one refused call, not one every second.
+export class CddChatHasNoProject extends CddToolFailed {}
+
+// How the cdd server's failure text starts when it refuses a call for naming no project: the failure's kind.
+const PROJECT_NOT_NAMED = 'ProjectNotNamed:'
+// Atom projectRefusal, declared in pane/types/index.d.ts and kept in this file: the folder cdd refused this chat's calls
+// from as naming no project, and the server's words.
+const projectRefusal = atom({ plugin: 'cdd-board', key: 'projectRefusal' } as const, null as { root: string; reason: string } | null)
+
+// The chat may have moved to its project, as the desktop app moves a chat out of its spare folder when the person sends
+// its first prompt: the next call asks cdd again.
+export async function forgetProjectRefusal($: EngineInterface): Promise<void> {
+  await update($, projectRefusal, () => null)
+}
+
 // A cdd tool that did not finish in the server's wait answers so, flagged still_running in its data, and keeps its
 // outcome for the next identical call: the server is up and busy, as while it restarts behind a running call. It is a
 // CddToolFailed carrying that sentence, so a caller that shows failures shows it, and one that can wait, waits.
@@ -70,9 +88,16 @@ export function listReplyOf<T>(tool: string, text: string): T[] {
 // A tool that answers in prose, such as repos.open, read as its text; one flagged isError is a CddToolFailed, and a call
 // Claude Code failed before cdd answered is a CddNotAnswering.
 export async function callToolText($: EngineInterface, tool: string, args: ToolArguments): Promise<string> {
-  const sent = { ...args, chat_folder: await $.session.root(), conversation_id: await $.session.id() }
+  const root = await $.session.root()
+  const refused = await read($, projectRefusal)
+  if (refused && refused.root === root) throw new CddChatHasNoProject(tool, refused.reason)
+  const sent = { ...args, chat_folder: root, conversation_id: await $.session.id() }
   const result = await answerOf($, tool, sent)
   const text = result.content[0]?.text ?? ''
+  if (result.isError && text.startsWith(PROJECT_NOT_NAMED)) {
+    await update($, projectRefusal, () => ({ root, reason: text }))
+    throw new CddChatHasNoProject(tool, text)
+  }
   if (result.isError) throw new CddToolFailed(tool, text || `${tool} failed`)
   const stillRunning = stillRunningOf(result as { structuredContent?: StillRunningData }, text)
   if (stillRunning) throw new CddToolStillRunning(tool, stillRunning.message ?? text)

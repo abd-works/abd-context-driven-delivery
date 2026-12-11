@@ -40,6 +40,7 @@ import { CHAT_QUERY, FOLDER_QUERY, PROJECT_QUERY, projectPageUrl } from './board
 import { CARD_SCOPE } from './chat-bar/session-card-view'
 import { toggleCard } from './chat-bar/session-dialogs-client'
 import { withChatNamed } from './session/session-log-client'
+import { forgetProjectRefusal } from './shared/cdd-tool'
 
 const PLUGIN = 'cdd-board'
 const CHECK_IN_MILLISECONDS = 1000
@@ -96,6 +97,7 @@ export const register: Register = on => {
     await $.command.register({ name: 'board', description: 'Open the CDD session board, starting it when it is not running' })
     await clearBusy($)
     await clearPressesInFlight($)
+    await forgetProjectRefusal($)
     await chatStarted($)
     const chat = await $.session.id()
     // The cdd server can still be connecting at session start, or restarting for a repin; a check-in that keeps failing
@@ -159,6 +161,8 @@ export const register: Register = on => {
   // The prompt goes to the agent first and the bar is read again after it, so a prompt never waits on the cdd server.
   on('prompt.submit', async ($, e, next) => {
     await closeOptionListsOutside($)
+    // A chat waiting in a desktop spare folder opens in its project as the person sends its first prompt.
+    await forgetProjectRefusal($)
     const submitted = await next(e)
     void readBoardAfterSubmit($)
     return submitted
