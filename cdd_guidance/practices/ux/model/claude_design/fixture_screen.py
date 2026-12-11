@@ -67,6 +67,9 @@ class ScenarioNotLoaded:
 # paste(field) mapping one pasted field into state. The fixture is loaded through as many of the scenario's actions (its
 # Whens) as the step group follows (stepIndex: 0 before the first action, n after the n-th), so a Then shows what the
 # action left in the real domain; bindings are what the scenario's steps bound by name, such as a cart never stored.
+# On an outline's row, once its state is drawn, showRow scrolls the part of the screen the row names (its example column,
+# such as a plan's name) into view, outside the fixture bar, trying again while the view draws, so a reader who picks
+# the row sees its own subject, not the screen's top.
 # Once a step group's state is drawn, replayEntries types the screen's filled fields back in when the Customer acts on
 # that group (stepKind 'when'): it writes only what the field shows, through the field's native value setter and with no
 # input event, so neither React nor the domain sees it, and it ends on exactly the value React drew. A redraw that
@@ -124,8 +127,36 @@ if (!fixtures) { this.notLoaded(place, 'no fixtures bundle loaded'); return; }
 if (!choice) { this.notLoaded(place, 'no scenario picked'); return; }
 fixtures.load(this.storyId(), choice.id, this.actionsTaken(fixtures, choice), choice.row)
 .then((repositories) => Promise.resolve(this.fromFixture(repositories, choice.name, fixtures.examples, this.props.step || '', fixtures.bindings ? fixtures.bindings() : {})))
-.then((state) => this.setState(Object.assign({}, state, state && state.entered, { source: place }), () => this.replayEntries()))
+.then((state) => this.setState(Object.assign({}, state, state && state.entered, { source: place }), () => { this.replayEntries(); this.showRow(choice); }))
 .catch((problem) => this.notLoaded(place, problem));
+}
+exampleLabel(choice) {
+let values = this.props.example || {};
+if (typeof values === 'string') { try { values = JSON.parse(values); } catch (unread) { values = {}; } }
+const named = String((values && values.example) || '').trim();
+if (named) return named;
+const name = String((choice && choice.name) || '');
+return name.indexOf(': ') >= 0 ? name.slice(name.indexOf(': ') + 2).trim() : '';
+}
+rowElement(label) {
+const frame = typeof document !== 'undefined' ? document.querySelector('[data-screen-id="' + this.screenId() + '"]') : null;
+if (!frame) return null;
+const own = Array.prototype.slice.call(frame.querySelectorAll('*')).filter((one) => !(one.closest && one.closest('[__CANVAS_CONTROL__]')));
+const leaves = own.filter((one) => !one.children || !one.children.length);
+const said = (one) => String(one.textContent || '').trim();
+return leaves.find((one) => said(one) === label) || leaves.find((one) => said(one).indexOf(label) >= 0) || null;
+}
+showRow(choice) {
+if (!choice || !(Number(choice.row) >= 0)) return;
+const label = this.exampleLabel(choice);
+if (!label) return;
+let tries = 0;
+const look = () => {
+const found = this.rowElement(label);
+if (found) { if (found.scrollIntoView) found.scrollIntoView({ block: 'center', inline: 'nearest' }); return; }
+if (tries++ < __TRIES__) setTimeout(look, __WAIT__);
+};
+look();
 }
 notLoaded(place, problem) {
 const reason = String(problem && problem.message || problem);
@@ -242,7 +273,7 @@ def _methods(source: "ScenarioSource") -> str:
     named = (METHODS.replace("__TRIES__", str(FIXTURE_TRIES)).replace("__WAIT__", str(FIXTURE_WAIT_MILLISECONDS))
              .replace("__SETTLE__", str(ENTRY_SETTLE_MILLISECONDS)).replace("__CHARACTER__", str(ENTRY_CHARACTER_MILLISECONDS))
              .replace("__PAUSE__", str(ENTRY_FIELD_PAUSE_MILLISECONDS)).replace("__ENTRY_FIELDS__", ENTRY_FIELDS)
-             .replace("__NOT_LOADED__", SCENARIO_NOT_LOADED))
+             .replace("__NOT_LOADED__", SCENARIO_NOT_LOADED).replace("__CANVAS_CONTROL__", CANVAS_CONTROL))
     return (named.replace("__STORY_ID__", source.story_path).replace("__STORY__", source.story)
             .replace("__SCENARIO__", source.scenario).replace("__PATH__", source.path))
 

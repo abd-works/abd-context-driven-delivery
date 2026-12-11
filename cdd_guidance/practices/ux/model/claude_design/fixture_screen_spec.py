@@ -69,7 +69,7 @@ with description("a fixture-driven screen") as self:
 
     with context("on a step group where the Customer acts"):
         with it("should type its filled fields back in once the step group's state is drawn"):
-            expect(self.script).to(contain("() => this.replayEntries()"))
+            expect(self.script).to(contain("() => { this.replayEntries();"))
 
         with it("should type only on a When step group"):
             expect(self.script).to(contain("if (this.props.stepKind !== 'when' || this.reducedMotion()) return;"))

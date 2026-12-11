@@ -126,3 +126,50 @@ setTimeout(() => console.log(JSON.stringify({ loaded, plan: screen.state.plan })
         with it("should stop and leave React's value, putting back the fields it had cleared"):
             shown = replay(self.script, redraw_at=7)
             expect(shown["values"]).to(equal(["redrawn@b.co", "pw12", "4", "2", "7"]))
+
+
+# Runs a screen inside the story explorer on an outline row, on a stand-in page whose screen frame holds the fixture bar
+# (its scenario list naming every row) and the view's plan cards, each a heading of its own; the view draws the cards
+# only after its first redraw, as a view that asks the canvas routes for them does. Prints the text of each element the
+# screen scrolled into view.
+SHOWN_ROW = """
+const scrolled = [];
+const element = (text, inBar) => ({ children: [], textContent: text, closest: (selector) => (inBar && selector === '[data-canvas-control]' ? {} : null),
+  scrollIntoView() { scrolled.push(text); } });
+const bar = [element('See the plan catalog: Atlas', true), element('See the plan catalog: Data Freedom', true)];
+const cards = [element('Atlas'), element('Seamless Global Connectivity'), element('Data Freedom'), element('Go Unlimited in Bermuda')];
+let drawn = false;
+let screenId = null;
+globalThis.document = { querySelector: (selector) => (selector === '[data-screen-id="' + screenId + '"]'
+  ? { querySelectorAll: () => { const all = bar.concat(drawn ? cards : []); drawn = true; return all; } } : null) };
+globalThis.CanvasFixtures = { actions: () => 0, load: () => Promise.resolve({}), bindings: () => ({}), examples: {}, scenarios: () => [], pasteFor: () => null };
+class DCLogic { constructor() { this.props = {}; this.state = null; } setState(next, done) { this.state = Object.assign({}, this.state || {}, next); if (done) done(); } forceUpdate() {} }
+const Component = new Function('DCLogic', SCRIPT + '; return Component;')(DCLogic);
+const screen = new Component();
+screen.props = { story: 'Display Plans', storyId: 'st-displa', scenario: 'See the plan catalog: Data Freedom', scenarioId: 'sc-catalo', row: ROW, example: EXAMPLE, step: '', stepIndex: 0 };
+screenId = screen.screenId();
+screen.loadFromFixture();
+setTimeout(() => console.log(JSON.stringify(scrolled)), 1500);
+"""
+
+
+def shown_row(script, row, example):
+    code = SHOWN_ROW.replace("SCRIPT", repr(script)).replace("ROW", str(row)).replace("EXAMPLE", json.dumps(example))
+    node = subprocess.run([shutil.which("node") or "node", "-e", code], capture_output=True, text=True, check=True)
+    return json.loads(node.stdout)
+
+
+# Canvas comment 324ce68b (version 7): clicking an outline's example row in the story explorer should show that row's
+# plan on the screen beside it.
+with description("a fixture-driven screen inside the story explorer, on an outline row") as self:
+    with before.all:
+        self.script = re.search(r"data-dc-script[^>]*>(.*)</script>", FixtureScreen(
+            title="Plans", head="", root_class="plans", body="<main></main>",
+            source=ScenarioSource("Display Plans", "st-displa", "See the plan catalog", "/plans"),
+            own_methods="fromFixture(repositories) { return {}; }\n", vals="plan: st.plan").html, re.S).group(1)
+
+    with it("should scroll the part of the screen the row names into view once the view draws it, never the bar's scenario list"):
+        expect(shown_row(self.script, 2, {"example": "Data Freedom", "plan": "Data Freedom"})).to(equal(["Data Freedom"]))
+
+    with it("should scroll nothing for a scenario that is no outline"):
+        expect(shown_row(self.script, -1, {})).to(equal([]))
