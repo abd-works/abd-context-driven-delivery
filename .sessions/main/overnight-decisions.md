@@ -316,3 +316,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - Effect: 152 Givens now open on their own screen's panes. Plays that never change screen fell from 166 to 158.
     - Your review: 'none' as a Given means no act; as a When it means the Person opens the page, marking every open pane as read.
     - Heavy specs held: screen_walk, story_screen, project_story_canvas.
+98. **Mockup 57990e958372: the code is done** (9595ab479, pushed); it stopped when the queue was handed off.
+    - All 12 guidance-page views read one `BRAND` token set, written by the new brand_tokens.py from abd-works-brand.css and each practice's COLOUR.
+    - look.py names its colours; brand_tokens_spec now blocks any colour outside the brand.
+    - No visual change.
+    - **For the new chat:** mark the card done, publish the uncommitted version-5 render to ee95464a, and run the heavy specs (ux_render, project_story_canvas, screen_walk, story_screen). Mockup's next cards: d87e3172edec, then c6bd961c0950.
+    - **Your call:** #F4F4F5 is still the text colour in cdd_guidance/practices/stories/app/workspace.css:62 and in the brand repo's SKILL.md (lines 117 and 615, which contradict its own line 205, #E8E8ED). rgba tints stay literal.
