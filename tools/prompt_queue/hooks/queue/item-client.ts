@@ -2,6 +2,7 @@ import type { EngineInterface } from 'claude-code'
 
 import type { PromptStep } from '../../types'
 import { changeTool, type Answered } from './queue-client'
+import { titleCutFrom } from './titles'
 
 // Each action changes the item whose id is item on this chat's queue, and answers only that it worked.
 
@@ -29,8 +30,9 @@ export async function itemAssign($: EngineInterface, item: string, bot: string):
   return changeTool($, 'item.assign', { item, bot })
 }
 
+/** File the words the person typed under item as an interruption, titled by its words (titleCutFrom). */
 export async function itemAddInterruption($: EngineInterface, item: string, text: string): Promise<Answered> {
-  return changeTool($, 'item.add_interruption', { item, text })
+  return changeTool($, 'item.add_interruption', { item, text, title: titleCutFrom(text) })
 }
 
 /** Add text as the item's last step, not started, every other step keeping its state; a done item opens again. */

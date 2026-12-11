@@ -21,7 +21,7 @@ with story("Save Queue To File"):
     with scenario("The agent saves the whole queue to a file in one call"):
         with given("the chat's prompt queue holds RUN_THE_HEAVY_TIER given to SPARK, whose theme is RUNS_THE_TIERS, with its step RUN_IT done"):
             self.queue = seed_queue()
-            self.queue.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_HEAVY_TIER, "steps": [RUN_IT]}])
+            self.queue.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_HEAVY_TIER, "steps": [RUN_IT], "title": RUN_THE_HEAVY_TIER}])
             self.queue.item(id_of(self.queue, RUN_THE_HEAVY_TIER)).step(1).done()
             self.saved = Path(tempfile.mkdtemp()) / SAVED_QUEUE
         with when("the agent saves the queue to SAVED_QUEUE"):

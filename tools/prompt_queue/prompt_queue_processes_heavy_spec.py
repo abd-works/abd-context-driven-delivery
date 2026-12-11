@@ -40,7 +40,7 @@ refused, lengths = [], set()
 def call(number):
     try:
         if job == "add":
-            queue.new_item(f"added-{place}-{number}")
+            queue.new_item(f"added-{place}-{number}", title=f"added-{place}-{number}")
         elif job == "done":
             queue.item(mine[number]).done()
         else:
@@ -83,7 +83,7 @@ with description("a chat's prompt queue changed by several processes at once") a
         self.file = Path(tempfile.mkdtemp(prefix="queue-processes-")) / CHAT / "prompt-queue.json"
         before = Queue(CHAT, self.file)
         for number in range(QUEUED_BEFORE):
-            before.new_item(f"queued-before-{number}")
+            before.new_item(f"queued-before-{number}", title=f"queued-before-{number}")
 
     with context("that three processes add cards, one marks cards done and two read, all at the same moment"):
         with before.all:
@@ -115,6 +115,6 @@ with description("a chat's prompt queue changed by several processes at once") a
 
         with it("should take the next change, since the hold ended with the process"):
             queue = Queue(CHAT, self.file)
-            queue.new_item("Run the heavy tier")
+            queue.new_item("Run the heavy tier", title="Run the heavy tier")
             texts = [prompt.text for prompt in queue.prompts]
             expect(texts[-1]).to(equal("Run the heavy tier"))

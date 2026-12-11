@@ -30,8 +30,8 @@ with story("Add Item With Its Steps"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS, then RUN_THE_UNIT_TIER"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS, RUN_THE_UNIT_TIER)
         with when("the agent queues RUN_THE_HEAVY_TIER with its steps RUN_THE_SPECS and FIX_WHAT_FAILS"):
-            # Agent -> queue.new_item -> Queue.new_item(text, steps)
-            self.answered = self.queue.new_item(RUN_THE_HEAVY_TIER, [RUN_THE_SPECS, FIX_WHAT_FAILS])
+            # Agent -> queue.new_item -> Queue.new_item(text, steps, title=text)
+            self.answered = self.queue.new_item(RUN_THE_HEAVY_TIER, [RUN_THE_SPECS, FIX_WHAT_FAILS], title=RUN_THE_HEAVY_TIER)
         with then("the queue holds RUN_THE_HEAVY_TIER last, with both its steps not started"):
             last = self.queue.prompts[-1]
             expect([last.text, steps_of(self.queue, RUN_THE_HEAVY_TIER)]).to(equal([RUN_THE_HEAVY_TIER, steps((RUN_THE_SPECS, "pending"), (FIX_WHAT_FAILS, "pending"))]))
@@ -41,7 +41,7 @@ with story("Add Item With Its Steps"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS, then RUN_THE_UNIT_TIER"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS, RUN_THE_UNIT_TIER)
         with when("the agent queues an item whose text is only spaces"):
-            self.queuing = lambda: self.queue.new_item("   ")
+            self.queuing = lambda: self.queue.new_item("   ", title="Nothing")
         with then("the queue refuses it, saying the item has no text"):
             expect(self.queuing).to(raise_error(ItemTextEmpty, contain("has no text")))
         with and_("the queue still holds only WRITE_THE_SCENARIOS and RUN_THE_UNIT_TIER"):

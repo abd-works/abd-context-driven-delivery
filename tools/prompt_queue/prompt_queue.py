@@ -244,9 +244,25 @@ _QUALIFIER = re.compile(
 
 def _title_of(title: str) -> str:
     """A title as it was written, on one line: a card's, a step's or a decision's own short statement in plain words,
-    which whoever creates it writes. It is never cut from the text it titles: the band shows a card or decision with
-    none as untitled, so it gets noticed and titled."""
+    which whoever creates it writes."""
     return " ".join(persons_words(title).split())
+
+
+# How long a title cut from the person's own words may be, so it reads at a glance on the band.
+_CUT_TITLE_CHARACTERS = 60
+# The mark the queue puts before a card's or a step's words, such as [interruption], left out of a title cut from them.
+_LEADING_MARK = re.compile(r"^\s*\[[^\]]+\]\s*")
+
+
+def _title_cut_from(text: str) -> str:
+    """A title cut from the person's own words, for a card no agent is there to title, such as a handoff's step, as the
+    queue band's titleCutFrom cuts the words typed there: the words on one line, without the mark before them, cut at the last whole word that fits in
+    _CUT_TITLE_CHARACTERS and ending with an ellipsis when cut, so no card is ever left untitled."""
+    words = " ".join(_LEADING_MARK.sub("", persons_words(text)).split())
+    if len(words) <= _CUT_TITLE_CHARACTERS:
+        return words
+    cut = words[:_CUT_TITLE_CHARACTERS + 1].rsplit(" ", 1)[0] if " " in words[:_CUT_TITLE_CHARACTERS + 1] else words[:_CUT_TITLE_CHARACTERS]
+    return f"{cut.rstrip(' ,;:.')}…"
 
 
 class PersonsAnswer:
@@ -394,6 +410,15 @@ class ItemTextEmpty(ValueError):
     def __init__(self, chat: str) -> None:
         super().__init__(f"the new item for the queue of chat {chat} has no text: give it the words of its work")
         self.chat = chat
+
+
+class ItemTitleMissing(ValueError):
+    """A call asked for a new card, or filed an interruption, with no title: the band shows each by its title, so one
+    with none reads as untitled. The words it was given are named, so the caller sees which one to title."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(f'"{text}" has no title: give it one, a short statement of its goal in plain words')
+        self.text = text
 
 
 class FullRunTiersUnknown(ValueError):
@@ -669,13 +694,23 @@ class Item:
     @classmethod
     def new(cls, text: str, steps: list[str] | None = None, robot: str = "", title: str = "") -> Item:
         """A new item of text, with an id of its own, its title, a short statement of its goal in plain words, its steps
-        each not started, given to robot. An item given no title keeps none, and the band shows it untitled."""
+        each not started, given to robot. An item given no title is refused, naming its text: the band shows each card by
+        its title, so none is ever left untitled."""
         made = cls({"id": uuid.uuid4().hex[:_PROMPT_ID_LENGTH], "text": persons_words(text)})
+        if not _title_of(title):
+            raise ItemTitleMissing(made.text)
         if steps:
             made._plan([{"text": step, "state": "pending"} for step in steps])
         made._assign(robot)
         made._title = _title_of(title)
         return made
+
+    @classmethod
+    def of_persons_words(cls, text: str, steps: list[str] | None = None) -> Item:
+        """A new item of the person's own words, with no agent there to title it, such as a handoff's step: titled by its
+        words, cut at a whole word. The queue band titles the words the person types there the same way, before it
+        queues them (titles.ts)."""
+        return cls.new(text, steps, title=_title_cut_from(text))
 
     @classmethod
     def sent_back(cls, decision: WaitingDecision, answer: PersonsAnswer, robot: str) -> Item:
@@ -917,7 +952,7 @@ class Item:
     @mcp
     @agent_tool
     def add_interruption(self, text: str, title: str = "") -> dict:
-        """File a message the person sent under this item, the goal it belongs to: it becomes the item's last step, not started, its text starting [interruption], with title, a real title you write, a short statement of what it asks in plain words, and a done item opens again, since it has work again. Move it to an item of its own with queue.new_item when it is separate work. A message that is only spaces files nothing and opens nothing. Answers only that it worked."""
+        """File a message the person sent under this item, the goal it belongs to: it becomes the item's last step, not started, its text starting [interruption], with title, a real title you write, a short statement of what it asks in plain words (a message given none is refused), and a done item opens again, since it has work again. Move it to an item of its own with queue.new_item when it is separate work. A message that is only spaces files nothing and opens nothing. Answers only that it worked."""
         return self._held_queue.change(self._id, lambda found: found._interrupt(text, title))
 
     @mcp
@@ -1051,6 +1086,8 @@ class Item:
         words = persons_words(text)
         if not words:
             return
+        if not _title_of(title):
+            raise ItemTitleMissing(words)
         self.steps.add(f"{INTERRUPTION_MARK} {words}", title)
         self._has_steps = True
         self._is_done = False
@@ -1068,7 +1105,7 @@ class Item:
 
     def split_off(self) -> list[Item]:
         """Each interruption filed under it and not done yet, taken off its steps as an item of its own, given its bot."""
-        return [Item.new(step["text"], robot=self._robot, title=step.get("title", "")) for step in self.steps.take_off_interruptions()]
+        return [Item.new(step["text"], robot=self._robot, title=step.get("title", "") or _title_cut_from(step["text"])) for step in self.steps.take_off_interruptions()]
 
     def delete_attachments(self, folder: Path) -> None:
         """Delete the files queued with it that folder, the chat's attachments folder, holds, as it leaves the queue:
@@ -1712,10 +1749,10 @@ class Queue:
     @mcp
     @agent_tool
     def new_item(self, text: str, steps: list[str] | None = None, title: str = "") -> dict:
-        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none shows as untitled), and with steps, when given, as its planned steps, in order, each not started: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A slash command queued runs as that command. Text that is only spaces is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
-        made = Item.new(text, steps, title=title)
-        if not made.text:
+        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none is refused, naming its text), and with steps, when given, as its planned steps, in order, each not started: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A slash command queued runs as that command. Text that is only spaces is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
+        if not persons_words(text):
             raise ItemTextEmpty(self._chat)
+        made = Item.new(text, steps, title=title)
         with self._file.held():
             self._keep([*self.prompts, made])
         return _ok(id=made.id)
@@ -1744,8 +1781,7 @@ class Queue:
         _checked_kind(name, kind)
         with self._file.held():
             named = self._robot_as_spelled(name)
-            made = [Item.new(item.get("text", ""), item.get("steps"), named, item.get("title", "")) for item in items]
-            made = [item for item in made if item.text]
+            made = [Item.new(item.get("text", ""), item.get("steps"), named, item.get("title", "")) for item in items if persons_words(item.get("text", ""))]
             self._keep([*self.prompts, *made])
             if " ".join(theme.split()):
                 self._keep_theme(named, theme)
@@ -1927,7 +1963,7 @@ class Queue:
             held = self._file.read()
             if source in held.get(_QUEUED_SOURCES, []):
                 return 0
-            made = [Item.new(text) for text in texts if persons_words(text)]
+            made = [Item.of_persons_words(text) for text in texts if persons_words(text)]
             queued = [*self.prompts, *made]
             self._file.write({**held, "prompts": [prompt.record for prompt in queued], _QUEUED_SOURCES: [*held.get(_QUEUED_SOURCES, []), source]})
             return len(made)

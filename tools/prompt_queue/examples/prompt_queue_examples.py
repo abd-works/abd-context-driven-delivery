@@ -55,7 +55,7 @@ def seed_queue_in(folder: Path, *texts: str) -> Queue:
     """CHAT's queue kept in folder, its queue archive beside it, holding texts in order."""
     queue = Queue(CHAT, folder / QUEUE_FILE)
     for text in texts:
-        queue.new_item(text)
+        queue.new_item(text, title=text)
     return queue
 
 

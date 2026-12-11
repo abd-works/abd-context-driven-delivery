@@ -30,7 +30,7 @@ with story("Flush Prompt Queue"):
             self.folder = Path(tempfile.mkdtemp())
             self.queue = seed_queue_in(self.folder, WRITE_THE_SCENARIOS)
             self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).done()
-            self.queue.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_UNIT_TIER}])
+            self.queue.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_UNIT_TIER, "title": RUN_THE_UNIT_TIER}])
         with when("the person flushes the queue"):
             # Prompt Queue mod flush button -> flushQueue -> queue.flush -> Queue.flush()
             self.queue.flush()
@@ -53,7 +53,7 @@ with story("Flush Prompt Queue"):
             self.folder = Path(tempfile.mkdtemp())
             self.queue = seed_queue_in(self.folder, WRITE_THE_SCENARIOS)
             self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).done()
-            self.queue.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_UNIT_TIER}, {"text": RUN_THE_HEAVY_TIER}])
+            self.queue.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_UNIT_TIER, "title": RUN_THE_UNIT_TIER}, {"text": RUN_THE_HEAVY_TIER, "title": RUN_THE_HEAVY_TIER}])
             self.queue.item(id_of(self.queue, RUN_THE_HEAVY_TIER)).done()
         with when("the person flushes SPARK on its line"):
             # Prompt Queue mod robot line flush button -> flushRobot -> bot.flush -> Bot.flush()

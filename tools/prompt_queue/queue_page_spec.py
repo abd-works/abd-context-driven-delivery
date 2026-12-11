@@ -18,8 +18,8 @@ with describe("Queue.display"):
     with before.each:
         self.folder = Path(tempfile.mkdtemp())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
-        self.queue.new_bot("Gizmo", "saving", [{"text": "Save every format", "steps": ["Write it", "[human review] Notes kept?"]}], "strategic")
-        self.queue.new_item("Warn on unsaved changes")
+        self.queue.new_bot("Gizmo", "saving", [{"text": "Save every format", "steps": ["Write it", "[review summary] Notes kept?"], "title": "Save every format"}], "strategic")
+        self.queue.new_item("Warn on unsaved changes", title="Warn on unsaved changes")
         self.answer = self.queue.display()
         self.page = Path(self.answer["path"]).read_text(encoding="utf-8")
 
@@ -40,7 +40,7 @@ with describe("Queue.display"):
 
     with context("with a card whose text closes a script"):
         with before.each:
-            self.queue.new_item("Check </script><b>bold</b> stays text")
+            self.queue.new_item("Check </script><b>bold</b> stays text", title="Check </script><b>bold</b> stays text")
             self.page = Path(self.queue.display()["path"]).read_text(encoding="utf-8")
 
         with it("keeps the card's text inside the page's script"):

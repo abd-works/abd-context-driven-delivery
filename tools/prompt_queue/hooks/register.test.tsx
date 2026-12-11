@@ -129,8 +129,10 @@ function promptQueueTools(prompts: Prompt[]) {
   const at = (id: unknown) => prompts.findIndex(prompt => prompt.id === id)
   const itemOf = (args: Record<string, unknown>) => prompts[at(args.item)]!
   const stepsOf = (args: Record<string, unknown>) => itemOf(args).steps ?? []
-  const made = (text: string, steps: string[] = [], robot = '') => {
-    const item: Prompt = { id: `added-${++added}`, text: text.trim(), ...(robot ? { robot } : {}) }
+  // As Item.new: a card with no title is refused, naming its words, so none is ever left untitled.
+  const made = (text: string, steps: string[] = [], robot = '', title = '') => {
+    if (!title.trim()) throw new Error(`"${text.trim()}" has no title: give it one, a short statement of its goal in plain words`)
+    const item: Prompt = { id: `added-${++added}`, text: text.trim(), title: title.trim(), ...(robot ? { robot } : {}) }
     if (steps.length) item.steps = steps.map(step => ({ text: step, state: 'pending' }))
     prompts.push(item)
     return item.id
@@ -179,12 +181,12 @@ function promptQueueTools(prompts: Prompt[]) {
       return ok
     },
     'queue.is_only_talk': args => ({ is_only_talk: TALK.includes(String(args.message)) }),
-    'queue.new_item': args => ({ ok: true, id: made(String(args.text), (args.steps as string[] | undefined) ?? []) }),
+    'queue.new_item': args => ({ ok: true, id: made(String(args.text), (args.steps as string[] | undefined) ?? [], '', String(args.title ?? '')) }),
     // As Queue.flush: the done cards come off, archived; every open card and every robot's theme stay.
     // As Queue.ask_full_run: a card on the bot lead asking for the whole of each tier named, in tier order.
     'queue.ask_full_run': args => {
       const asked = ['unit', 'heavy', 'e2e'].filter(tier => (args.tiers as string[]).includes(tier))
-      return { ok: true, id: made(`Full run, asked by the person: run the whole ${asked.join(', ')} tiers once, then fix what they find`, [], 'lead') }
+      return { ok: true, id: made(`Full run, asked by the person: run the whole ${asked.join(', ')} tiers once, then fix what they find`, [], 'lead', `Run the whole ${asked.join(', ')} tiers and fix what fails`) }
     },
     'queue.flush': () => {
       const finished = prompts.filter(prompt => prompt.is_done)
@@ -203,8 +205,8 @@ function promptQueueTools(prompts: Prompt[]) {
       const name = String(args.name).trim()
       const held = prompts.find(prompt => prompt.robot?.toLowerCase() === name.toLowerCase())?.robot ?? name
       if (String(args.theme ?? '').trim()) themes[held] = String(args.theme).trim()
-      const items = (args.items as { text: string; steps?: string[] }[]).filter(item => item.text.trim())
-      return { ok: true, ids: items.map(item => made(item.text, item.steps ?? [], held)) }
+      const items = (args.items as { text: string; title?: string; steps?: string[] }[]).filter(item => item.text.trim())
+      return { ok: true, ids: items.map(item => made(item.text, item.steps ?? [], held, item.title ?? '')) }
     },
     'bot.set_theme': args => {
       themes[String(args.bot)] = String(args.theme)
@@ -245,7 +247,8 @@ function promptQueueTools(prompts: Prompt[]) {
     },
     'item.add_interruption': args => {
       const goal = itemOf(args)
-      goal.steps = [...(goal.steps ?? []), { text: `[interruption] ${String(args.text).trim()}`, state: 'pending' }]
+      if (!String(args.title ?? '').trim()) throw new Error(`"${String(args.text).trim()}" has no title: give it one, a short statement of its goal in plain words`)
+      goal.steps = [...(goal.steps ?? []), { text: `[interruption] ${String(args.text).trim()}`, state: 'pending', title: String(args.title).trim() }]
       goal.is_done = false
       return ok
     },
@@ -321,7 +324,7 @@ function promptQueueTools(prompts: Prompt[]) {
         return { ok: true, outcome: 'approved' }
       }
       // Any other answer closes the decision and opens a card for the further work, right after it, given its robot.
-      const opened = made(`[sent back] The person sent back step ${step} of card [${item.id}]: "${words}"`, [], item.robot ?? '')
+      const opened = made(`[sent back] The person sent back step ${step} of card [${item.id}]: "${words}"`, [], item.robot ?? '', words)
       prompts.splice(at(item.id) + 1, 0, prompts.pop()!)
       Object.assign(reviewed, { text: `[sent back] ${reviewed.text.slice('[human review]'.length).trim()}${kept} → card [${opened}]`, state: 'done' })
       return { ok: true, outcome: 'sent back', id: opened }
@@ -1150,8 +1153,21 @@ test("+ in sub-agent mode creates the open robot's card in one bot.new call", as
   await ui.unmount()
 
   expect(seeded.calls.filter(call => call.tool.startsWith('bot.') || call.tool.startsWith('item.')).map(call => [call.tool, call.args.name, call.args.items])).toEqual([
-    ['bot.new', 'Bolt', [{ text: 'Run the heavy tier' }]],
+    ['bot.new', 'Bolt', [{ text: 'Run the heavy tier', title: 'Run the heavy tier' }]],
   ])
+})
+
+// Card a58efe10aa96: the person kept seeing untitled cards on the band.
+test('a card the person types in the band is titled by their words, cut at a whole word', async ($, on) => {
+  const seeded = seedQueue(on, true)
+  on('prompt.read', () => ({ value: { text: 'Draw the story tree path in its own colour, set apart from the question and the rest of the text', cursor: 0 } }))
+  on('prompt.fill', () => ({ isFilled: true }))
+  on('model.fork', () => ({ value: { isAnswered: true, text: JSON.stringify([{ card: 'Draw the story tree path in its own colour, set apart from the question and the rest of the text' }]), usage: NO_USAGE } }))
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'queue-add' })
+  await ui.unmount()
+
+  expect(seeded.prompts.at(-1)?.title).toBe('Draw the story tree path in its own colour, set apart from…')
 })
 
 test('/queue with a draft places it into the plan the way + does', async ($, on) => {
@@ -1186,8 +1202,8 @@ test('/queue creates each card with its steps in one queue.new_item call', async
 
   await $.command.run({ command: 'queue', args: 'run the heavy tier', origin: { kind: 'composer' }, presentation: TERMINAL })
 
-  expect(seeded.calls.filter(call => call.tool !== 'queue.show_whole').map(call => [call.tool, call.args.text, call.args.steps])).toEqual([
-    ['queue.new_item', 'Run the heavy tier', ['Run the specs', 'Fix what fails']],
+  expect(seeded.calls.filter(call => call.tool !== 'queue.show_whole').map(call => [call.tool, call.args.text, call.args.title, call.args.steps])).toEqual([
+    ['queue.new_item', 'Run the heavy tier', 'Run the heavy tier', ['Run the specs', 'Fix what fails']],
   ])
 })
 

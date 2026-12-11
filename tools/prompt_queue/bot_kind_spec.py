@@ -12,8 +12,8 @@ with describe("a robot's kind, strategic or tactical"):
     with before.each:
         self.folder = Path(tempfile.mkdtemp())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
-        self.queue.new_bot("Sparky", "Graph and practice models", [{"text": "Write the hand-out rule"}], kind="strategic")
-        self.queue.new_bot("Scout", "The session board", [{"text": "Compare agent pools"}])
+        self.queue.new_bot("Sparky", "Graph and practice models", [{"text": "Write the hand-out rule", "title": "Write the hand-out rule"}], kind="strategic")
+        self.queue.new_bot("Scout", "The session board", [{"text": "Compare agent pools", "title": "Compare agent pools"}])
 
     with it("keeps the kind the lead gave the robot as it created it, beside its theme"):
         expect(self.queue.kinds).to(equal({"Sparky": "strategic"}))
@@ -46,11 +46,11 @@ with describe("a robot's kind, strategic or tactical"):
         expect(self.queue.bot("Sparky").kind).to(equal("strategic"))
 
     with it("refuses such a kind when the bot is created, queuing none of its cards"):
-        expect(lambda: self.queue.new_bot("Bolt", "", [{"text": "Run the unit tier"}], kind="clever")).to(raise_error(BotKindUnknown))
+        expect(lambda: self.queue.new_bot("Bolt", "", [{"text": "Run the unit tier", "title": "Run the unit tier"}], kind="clever")).to(raise_error(BotKindUnknown))
         expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the hand-out rule", "Compare agent pools"]))
 
     with it("keeps the robot's kind when a later bot.new gives none"):
-        self.queue.new_bot("Sparky", "", [{"text": "Run the unit tier"}])
+        self.queue.new_bot("Sparky", "", [{"text": "Run the unit tier", "title": "Run the unit tier"}])
         expect(self.queue.kinds).to(equal({"Sparky": "strategic"}))
 
     with it("keeps the robot's kind under its new name when it is renamed"):

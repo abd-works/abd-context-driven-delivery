@@ -32,7 +32,7 @@ with story("Load Queue From File"):
     with scenario("The agent builds the whole queue from a saved file in one call"):
         with given("another chat saved its queue, holding RUN_THE_HEAVY_TIER given to SPARK, whose theme is RUNS_THE_TIERS, to SAVED_QUEUE"):
             other = seed_queue()
-            other.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_HEAVY_TIER}])
+            other.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_HEAVY_TIER, "title": RUN_THE_HEAVY_TIER}])
             self.saved = Path(tempfile.mkdtemp()) / SAVED_QUEUE
             other.save_to_file(str(self.saved))
         with and_("the chat's prompt queue holds WRITE_THE_SCENARIOS"):

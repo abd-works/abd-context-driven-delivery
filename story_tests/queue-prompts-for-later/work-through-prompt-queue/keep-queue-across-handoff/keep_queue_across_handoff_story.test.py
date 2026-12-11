@@ -50,7 +50,7 @@ def _call(project: Path, chat: str) -> ToolCall:
 def _queue_with_spark(chat: str) -> Queue:
     """chat's queue holding RUN_THE_HEAVY_TIER given to SPARK, whose theme is RUNS_THE_TIERS, its step RUN_IT done."""
     queue = Queue.of_chat(chat)
-    made = queue.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_HEAVY_TIER, "steps": [RUN_IT]}])["ids"][0]
+    made = queue.new_bot(SPARK, RUNS_THE_TIERS, [{"text": RUN_THE_HEAVY_TIER, "steps": [RUN_IT], "title": RUN_THE_HEAVY_TIER}])["ids"][0]
     queue.item(made).step(1).done()
     return queue
 
@@ -81,7 +81,7 @@ with story("Keep Queue Across Handoff"):
             Sessions(self.project).current().write_handoff(HANDOFF, call=_call(self.project, f"writer-{stamp}"))
         with and_("the next chat's prompt queue holds WRITE_THE_SCENARIOS"):
             self.next_chat = f"next-{stamp}"
-            Queue.of_chat(self.next_chat).new_item(WRITE_THE_SCENARIOS)
+            Queue.of_chat(self.next_chat).new_item(WRITE_THE_SCENARIOS, title=WRITE_THE_SCENARIOS)
         with when("the next chat switches to alpha"):
             # Cdd Server -> OpenSessions.switch -> Queue.take_up_handoff(handoff)
             self.told = Sessions(self.project).switch("alpha", call=_call(self.project, self.next_chat), create=True)

@@ -3,6 +3,7 @@ import type { EngineInterface, McpToolResult } from 'claude-code'
 import { BAND_PERF } from './band-perf'
 
 import type { QueueJson } from '../../types'
+import { titleCutFrom } from './titles'
 
 // The cdd servers a chat may hold, first choice first: a dev-lane worktree's own .mcp.json names cdd, the dev lane's
 // server, which outranks the cdd plugin's; elsewhere the plugin declares it, and Claude Code names a plugin's server
@@ -78,8 +79,10 @@ export async function queueShowWhole($: EngineInterface): Promise<QueueJson> {
   return callTool<QueueJson>($, 'queue.show_whole')
 }
 
+/** Queue the words the person typed as a new card, titled by its words (titleCutFrom), with its steps when it has any. */
 export async function queueNewItem($: EngineInterface, text: string, steps: string[] = []): Promise<Answered> {
-  return changeTool($, 'queue.new_item', steps.length ? { text, steps } : { text })
+  const title = titleCutFrom(text)
+  return changeTool($, 'queue.new_item', steps.length ? { text, title, steps } : { text, title })
 }
 
 export async function queueSwitchOn($: EngineInterface): Promise<Answered> {

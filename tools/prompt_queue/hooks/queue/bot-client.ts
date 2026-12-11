@@ -2,8 +2,8 @@ import type { EngineInterface } from 'claude-code'
 
 import { changeTool, type Answered } from './queue-client'
 
-/** One item a bot is created with: its text and its planned steps, each not started. */
-export type NewItem = { text: string; steps?: string[] }
+/** One item a bot is created with: its text, its title and its planned steps, each not started. */
+export type NewItem = { text: string; title: string; steps?: string[] }
 
 /** A bot as one call creates it: its name, its theme, and its items, in order. */
 export type NewBot = { name: string; theme: string; items: NewItem[] }

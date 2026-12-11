@@ -205,8 +205,8 @@ with description("a session"):
             stamp = time.time_ns()
             self.writer, self.next_chat = f"writer-{stamp}", f"next-{stamp}"
             writing = Queue.of_chat(self.writer)
-            writing.new_bot("Spark", "Runs the tiers", [{"text": "Run the heavy tier", "steps": ["Run it", "Fix it"]}])
-            writing.new_item("Write the scenarios")
+            writing.new_bot("Spark", "Runs the tiers", [{"text": "Run the heavy tier", "steps": ["Run it", "Fix it"], "title": "Run the heavy tier"}])
+            writing.new_item("Write the scenarios", title="Write the scenarios")
             writing.item(writing.prompts[-1].id).attach("sketch.png", "image/png", "aGk=")
             self.attached = writing.prompts[-1].attachments[0]
             writing.switch_on()
@@ -253,7 +253,7 @@ with description("a session"):
         with it("should queue the handoff's steps instead when every saved card is done"):
             # The first handoff emptied the writer's queue; it queues a card again and finishes it before the next one.
             writing = Queue.of_chat(self.writer)
-            writing.new_item("Write the scenarios")
+            writing.new_item("Write the scenarios", title="Write the scenarios")
             for prompt in writing.prompts:
                 prompt.done()
             Sessions(self.repo).current().handoffs.write(_HANDOFF_WITH_STEPS, self.writer)

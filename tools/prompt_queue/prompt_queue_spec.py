@@ -13,7 +13,7 @@ from harness.chat.chat import CHATS_FOLDER
 from harness.installation.data_class import data_of
 from harness.installation.json_file import JsonFile, JsonFileBusy
 from harness.chat.chat import ChatNotConnectedError
-from tools.prompt_queue.prompt_queue import AnswerEmpty, DecisionNotWaiting, ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
+from tools.prompt_queue.prompt_queue import AnswerEmpty, DecisionNotWaiting, ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, ItemTitleMissing, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
 
 
 
@@ -34,22 +34,22 @@ with describe(Queue):
 
         self.folder = Path(tempfile.mkdtemp())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
-        self.queue.new_item("Write the scenarios")
-        self.queue.new_item("Run the unit tier")
+        self.queue.new_item("Write the scenarios", title="Write the scenarios")
+        self.queue.new_item("Run the unit tier", title="Run the unit tier")
 
     with it("queues each item in order"):
         expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
 
     with it("queues an item with the steps planned for it in the same call, each not started"):
-        self.queue.new_item("Run the heavy tier", steps=["Run the specs", "Fix what fails"])
+        self.queue.new_item("Run the heavy tier", steps=["Run the specs", "Fix what fails"], title="Run the heavy tier")
         expect([(step["text"], step["state"]) for step in self.queue.prompts[-1].record["steps"]]).to(equal([("Run the specs", "pending"), ("Fix what fails", "pending")]))
 
     with it("answers only that it worked and the new item's id when it queues an item"):
-        answer = self.queue.new_item("Run the heavy tier")
+        answer = self.queue.new_item("Run the heavy tier", title="Run the heavy tier")
         expect(answer).to(equal({"ok": True, "id": self.queue.prompts[-1].id}))
 
     with it("refuses an item whose text is only spaces, queuing nothing"):
-        expect(lambda: self.queue.new_item("   ")).to(raise_error(ItemTextEmpty))
+        expect(lambda: self.queue.new_item("   ", title="Nothing")).to(raise_error(ItemTextEmpty))
         expect(len(self.queue.prompts)).to(equal(2))
 
     # Card 464bc569a503: the person reads each card and decision at a glance by a real title of its own, opening it for
@@ -59,9 +59,43 @@ with describe(Queue):
             self.queue.new_item("Run the heavy tier and fix what fails. Then report.", title="Run the heavy tier")
             expect(self.queue.prompts[-1].title).to(equal("Run the heavy tier"))
 
-        with it("keeps no title for a card queued with none, never cutting one from its text"):
-            self.queue.new_item("Run the heavy tier and fix what fails. Then report.")
-            expect(self.queue.prompts[-1].title).to(equal(""))
+        # Card a58efe10aa96: the person kept seeing untitled cards on the band.
+        with it("refuses a card queued with no title, naming its text, and queues nothing"):
+            expect(lambda: self.queue.new_item("Run the heavy tier and fix what fails.")).to(raise_error(ItemTitleMissing, contain("Run the heavy tier and fix what fails.")))
+            expect(len(self.queue.prompts)).to(equal(2))
+
+        with it("refuses a bot's card given no title, and queues none of the bot's cards"):
+            expect(lambda: self.queue.new_bot("Bolt", "", [{"text": "Write the stories", "title": "Stories"}, {"text": "Run the heavy tier"}])).to(raise_error(ItemTitleMissing, contain("Run the heavy tier")))
+            expect(len(self.queue.prompts)).to(equal(2))
+
+        with it("refuses an interruption filed with no title, filing nothing"):
+            goal = self.queue.prompts[0].id
+            expect(lambda: self.queue.item(goal).add_interruption("colour the path")).to(raise_error(ItemTitleMissing, contain("colour the path")))
+            expect("steps" in self.queue.prompts[0].record).to(equal(False))
+
+        with it("cuts a long title from the person's words at a whole word, ending with an ellipsis"):
+            self.queue.queue_once("handoff-1.md", ["Draw the story tree path in its own colour, set apart from the question and the rest of the text"])
+            expect(self.queue.prompts[-1].title).to(equal("Draw the story tree path in its own colour, set apart from…"))
+
+        with it("titles each card queued from a handoff's steps by its words"):
+            self.queue.queue_once("handoff-1.md", ["Read this handoff", "Run the unit tier"])
+            expect([prompt.title for prompt in self.queue.prompts[-2:]]).to(equal(["Read this handoff", "Run the unit tier"]))
+
+        with it("titles a card split off an interruption filed before titles were asked for by its words, without the mark"):
+            goal = self.queue.prompts[0].id
+            self.queue.item(goal).set_steps([{"text": "[interruption] colour the path", "state": "pending"}])
+            self.queue.item(goal).split()
+            expect(self.queue.prompts[1].title).to(equal("colour the path"))
+
+        with it("leaves every card titled, whichever way it was made"):
+            goal = self.queue.prompts[0].id
+            self.queue.new_item("Run the heavy tier", title="Run the heavy tier")
+            self.queue.new_bot("Bolt", "", [{"text": "Write the stories", "title": "Stories"}])
+            self.queue.queue_once("handoff-1.md", ["Read this handoff"])
+            self.queue.ask_full_run(["unit"])
+            self.queue.item(goal).add_interruption("colour the path", title="Colour the path")
+            self.queue.item(goal).split()
+            expect([prompt.title for prompt in self.queue.prompts[2:] if not prompt.title]).to(equal([]))
 
         with it("keeps a long title whole, on one line"):
             self.queue.new_item("Draw the path", title="Draw the story tree path in its own colour,\n set apart from the question and the rest of the decision's text")
@@ -211,7 +245,7 @@ with describe(Queue):
     with context("that the agent checks the queue with queue.show, its first card done"):
         with before.each:
             self.queue.prompts[0].done()
-            self.queue.new_item("Run the heavy tier", steps=["Run the specs", "Fix what fails"])
+            self.queue.new_item("Run the heavy tier", steps=["Run the specs", "Fix what fails"], title="Run the heavy tier")
             self.heavy = self.queue.prompts[-1].id
 
         with it("answers how many cards are done and which card is next"):
@@ -402,7 +436,7 @@ with describe(Queue):
     with context("that a queue is loaded from a saved file"):
         with before.each:
             self.other = Queue("chat-2", self.folder / "other" / "prompt-queue.json")
-            self.other.new_item("Fix the Files app", steps=["Read the defect", "Fix it"])
+            self.other.new_item("Fix the Files app", steps=["Read the defect", "Fix it"], title="Fix the Files app")
             self.other.prompts[0].assign("Gizmo")
             self.other.bot("Gizmo").set_theme("Files menu")
             self.other.prompts[0].step(1).done()
@@ -441,7 +475,7 @@ with describe(Queue):
 
     with context("that the lead creates a bot with its theme and items in one call"):
         with before.each:
-            self.answer = self.queue.new_bot("Spark", "Runs the tiers", [{"text": "Run the heavy tier", "steps": ["Run it", "Fix it"]}, {"text": "Run the e2e tier"}])
+            self.answer = self.queue.new_bot("Spark", "Runs the tiers", [{"text": "Run the heavy tier", "steps": ["Run it", "Fix it"], "title": "Run the heavy tier"}, {"text": "Run the e2e tier", "title": "Run the e2e tier"}])
 
         with it("answers only that it worked and the new items' ids"):
             expect(self.answer).to(equal({"ok": True, "ids": [item.id for item in self.queue.prompts[2:]]}))
@@ -456,11 +490,11 @@ with describe(Queue):
             expect(self.queue.themes).to(equal({"Spark": "Runs the tiers"}))
 
         with it("adds the items of a bot already on the queue after its items, by the bot's first spelling"):
-            self.queue.new_bot(" spark", "", [{"text": "Run the unit tier again"}])
+            self.queue.new_bot(" spark", "", [{"text": "Run the unit tier again", "title": "Run the unit tier again"}])
             expect([(item.text, item.robot) for item in self.queue.bot("Spark").items][-1]).to(equal(("Run the unit tier again", "Spark")))
 
         with it("keeps the bot's theme when a later call gives none"):
-            self.queue.new_bot("Spark", "", [{"text": "Run the unit tier again"}])
+            self.queue.new_bot("Spark", "", [{"text": "Run the unit tier again", "title": "Run the unit tier again"}])
             expect(self.queue.themes).to(equal({"Spark": "Runs the tiers"}))
 
         with context("that one of its cards is done"):
@@ -547,7 +581,7 @@ with describe(Queue):
 
         with context("with a small card the lead keeps for itself"):
             with before.each:
-                self.queue.new_item("Fix a typo in the brief")
+                self.queue.new_item("Fix a typo in the brief", title="Fix a typo in the brief")
                 self.lead_card = self.queue.prompts[-1].id
                 self.queue.item(self.lead_card).assign("lead")
 
@@ -571,7 +605,7 @@ with describe(Queue):
         with context("with six bots each holding a card that waits"):
             with before.each:
                 for name in ["Cog", "Zap", "Gizmo", "Pixel", "Rivet"]:
-                    self.queue.new_bot(name, "", [{"text": f"{name}'s card"}])
+                    self.queue.new_bot(name, "", [{"text": f"{name}'s card", "title": f"{name}'s card"}])
 
             with it("starts at most four bots at once, the first on the queue first"):
                 expect([card["bot"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Bolt", "Cog", "Zap", "Gizmo"]))
@@ -582,7 +616,7 @@ with describe(Queue):
 
         with context("with an open card on no bot"):
             with before.each:
-                self.queue.new_item("Read the handoff")
+                self.queue.new_item("Read the handoff", title="Read the handoff")
 
             with it("hands out no card"):
                 expect(self.queue.hand_out({})["cards"]).to(equal([]))
@@ -595,12 +629,12 @@ with describe(Queue):
                 expect([card["bot"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Bolt", "Cog"]))
 
         with it("leaves a done card on no bot out of the cards to give a bot"):
-            made = self.queue.new_item("Read the handoff")["id"]
+            made = self.queue.new_item("Read the handoff", title="Read the handoff")["id"]
             self.queue.item(made).done()
             expect(self.queue.hand_out({})["unassigned"]).to(equal([]))
 
     with it("refuses a bot with no name, queuing nothing"):
-        expect(lambda: self.queue.new_bot("  ", "nobody", [{"text": "Run the heavy tier"}])).to(raise_error(RobotNotNamed))
+        expect(lambda: self.queue.new_bot("  ", "nobody", [{"text": "Run the heavy tier", "title": "Run the heavy tier"}])).to(raise_error(RobotNotNamed))
         expect(len(self.queue.prompts)).to(equal(2))
 
     with it("answers only that it worked when a bot is given its theme"):
@@ -663,20 +697,20 @@ with describe(Queue):
         worktree = self.folder / "worktree"
         call = SimpleNamespace(chat_id="chat-1", project=worktree, session=SimpleNamespace(work_folder=worktree / ".sessions" / "simple-queue"))
         queue = Queue.load("chat-1", call=call)
-        queue.new_item("Write the scenarios")
+        queue.new_item("Write the scenarios", title="Write the scenarios")
         queue.prompts[0].done()
         queue.flush()
         expect(len(list((worktree / ".sessions" / "simple-queue" / "queue-archive").glob("*.json")))).to(equal(1))
 
     with it("files a message under a goal as a step not started, marked as the person's interruption"):
         goal = self.queue.prompts[0].id
-        self.queue.item(goal).add_interruption("cut the text with an ellipsis")
-        expect(self.queue.prompts[0].listed_steps).to(equal([{"text": "[interruption] cut the text with an ellipsis", "state": "pending"}]))
+        self.queue.item(goal).add_interruption("cut the text with an ellipsis", title="cut the text with an ellipsis")
+        expect(self.queue.prompts[0].listed_steps).to(equal([{"text": "[interruption] cut the text with an ellipsis", "state": "pending", "title": "cut the text with an ellipsis"}]))
 
     with it("reopens a done goal a message is filed under, since it has work again"):
         goal = self.queue.prompts[0].id
         self.queue.item(goal).done()
-        self.queue.item(goal).add_interruption("cut the text with an ellipsis")
+        self.queue.item(goal).add_interruption("cut the text with an ellipsis", title="cut the text with an ellipsis")
         expect(self.queue.prompts[0].is_done).to(equal(False))
 
     with context("that the person adds a task to a card"):
@@ -711,7 +745,7 @@ with describe(Queue):
             self.queue.item(first).edit("[decision required] Merge to main now?")
             self.queue.item(second).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[human review] Look at the story map", "state": "pending"}])
             expect(self.queue.waiting_decisions).to(equal([
-                {"item": first, "step": 0, "question": "Merge to main now?", "title": "", "is_open": False},
+                {"item": first, "step": 0, "question": "Merge to main now?", "title": "Write the scenarios", "is_open": False},
                 {"item": second, "step": 2, "question": "Look at the story map", "title": "", "is_open": False},
             ]))
 
@@ -748,7 +782,7 @@ with describe(Queue):
 
         with it("answers the decisions waiting with the whole queue, for the band"):
             self.queue.item(self.queue.prompts[0].id).edit("[decision required] Merge to main now?")
-            expect(data_of(self.queue.show_whole())["waiting_decisions"]).to(equal([{"item": self.queue.prompts[0].id, "step": 0, "question": "Merge to main now?", "title": "", "is_open": False}]))
+            expect(data_of(self.queue.show_whole())["waiting_decisions"]).to(equal([{"item": self.queue.prompts[0].id, "step": 0, "question": "Merge to main now?", "title": "Write the scenarios", "is_open": False}]))
 
     # Card 520644b1e0a7: the person's answer saved in the band is handled in code, with no AI turn in between.
     with context("that the person answers a decision in the band"):
@@ -994,14 +1028,14 @@ with describe(Queue):
                 expect(self.queue.hand_out({"lead": self.goal})).to(equal({"unassigned": [], "working": ["lead"], "cards": [], "lead": None}))
 
             with it("hands the lead its next card once that card is done"):
-                made = self.queue.new_item("Reinstall")["id"]
+                made = self.queue.new_item("Reinstall", title="Reinstall")["id"]
                 self.queue.item(made).assign("lead")
                 self.queue.item(self.goal).done()
                 expect(self.queue.hand_out({"lead": self.goal})["lead"]["id"]).to(equal(made))
 
             with it("counts the lead against none of the robots running at once"):
                 for name in ["Cog", "Zap", "Gizmo", "Pixel"]:
-                    self.queue.new_bot(name, "", [{"text": f"{name}'s card"}])
+                    self.queue.new_bot(name, "", [{"text": f"{name}'s card", "title": f"{name}'s card"}])
                 expect([card["bot"] for card in self.queue.hand_out({"lead": self.goal})["cards"]]).to(equal(["Cog", "Zap", "Gizmo", "Pixel"]))
 
     with context("that the person asks the lead for a full run from the band"):
@@ -1021,7 +1055,7 @@ with describe(Queue):
             expect(len(self.queue.prompts)).to(equal(2))
 
     with it("refuses to file a message under a goal the queue does not hold"):
-        expect(lambda: self.queue.item("gone").add_interruption("cut the text")).to(raise_error(PromptNotQueued))
+        expect(lambda: self.queue.item("gone").add_interruption("cut the text", title="cut the text")).to(raise_error(PromptNotQueued))
 
     with context("that a card's steps hold a human step"):
         with before.each:
@@ -1065,7 +1099,7 @@ with describe(Queue):
 
     with context("that the person ticks a card's last step, a human step"):
         with before.each:
-            self.queue.new_item("Check the band", steps=["Run the specs", "[human review] Look at the band"])
+            self.queue.new_item("Check the band", steps=["Run the specs", "[human review] Look at the band"], title="Check the band")
             self.last_card = self.queue.prompts[-1].id
             self.queue.item(self.last_card).step(1).done()
             self.queue.item(self.last_card).step().review_done()
@@ -1074,7 +1108,7 @@ with describe(Queue):
             expect([self.queue.prompts[-1].is_done, self.queue.prompts[-1].text]).to(equal([True, "Check the band"]))
 
     with it("marks a card waiting on the person when it is queued with a human step first"):
-        self.queue.new_item("Check the band", steps=["[human review] Look at the band"])
+        self.queue.new_item("Check the band", steps=["[human review] Look at the band"], title="Check the band")
         expect(self.queue.prompts[-1].text).to(equal("[decision required] Check the band"))
 
     with it("queues a handoff's steps once, however often the chat switches to its session"):
@@ -1103,7 +1137,7 @@ with describe(Queue):
             self.saved = self.queue.keep_with_handoff(self.handoff)
             self.next_folder = self.folder / "next-chat"
             self.next_queue = Queue("chat-2", self.next_folder / "prompt-queue.json")
-            self.next_queue.new_item("Read the handoff")
+            self.next_queue.new_item("Read the handoff", title="Read the handoff")
 
         with it("saves the whole queue beside the handoff, named after it"):
             expect([self.saved.name, json.loads(self.saved.read_text(encoding="utf-8"))]).to(equal(["handoff-20261208T101500.prompt-queue.json", self.before_handoff]))
@@ -1210,26 +1244,26 @@ with describe(Queue):
         expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
 
     with it("files nothing under a goal for a message of only spaces"):
-        self.queue.item(self.queue.prompts[0].id).add_interruption("   ")
+        self.queue.item(self.queue.prompts[0].id).add_interruption("   ", title="Nothing")
         expect("steps" in self.queue.prompts[0].record).to(equal(False))
 
     with it("files only the person's words of a message sent from a board viewer, leaving out the viewer's state"):
         goal = self.queue.prompts[0].id
-        self.queue.item(goal).add_interruption(f"{VIEWER_STATE}\n\nwhy do the first 2 epics have no sub epics")
-        expect(self.queue.prompts[0].listed_steps).to(equal([{"text": "[interruption] why do the first 2 epics have no sub epics", "state": "pending"}]))
+        self.queue.item(goal).add_interruption(f"{VIEWER_STATE}\n\nwhy do the first 2 epics have no sub epics", title="Why the first epics have no sub-epics")
+        expect(self.queue.prompts[0].listed_steps).to(equal([{"text": "[interruption] why do the first 2 epics have no sub epics", "state": "pending", "title": "Why the first epics have no sub-epics"}]))
 
     with it("files nothing under a goal for a message that holds only a board viewer's state"):
-        self.queue.item(self.queue.prompts[0].id).add_interruption(VIEWER_STATE)
+        self.queue.item(self.queue.prompts[0].id).add_interruption(VIEWER_STATE, title="The viewer's state")
         expect("steps" in self.queue.prompts[0].record).to(equal(False))
 
     with it("queues only the person's words of a card sent from a board viewer"):
-        self.queue.new_item(f"[interruption] {VIEWER_STATE}\n\nrepin to dev lane")
+        self.queue.new_item(f"[interruption] {VIEWER_STATE}\n\nrepin to dev lane", title=f"[interruption] {VIEWER_STATE}\n\nrepin to dev lane")
         expect(self.queue.prompts[-1].text).to(equal("[interruption] repin to dev lane"))
 
     with it("leaves a done goal done for a message of only spaces"):
         goal = self.queue.prompts[0].id
         self.queue.item(goal).done()
-        self.queue.item(goal).add_interruption("   ")
+        self.queue.item(goal).add_interruption("   ", title="Nothing")
         expect(self.queue.prompts[0].is_done).to(equal(True))
 
     with it("leaves out a step whose text is only spaces"):
@@ -1388,7 +1422,7 @@ with describe(Queue):
         with before.each:
             self.queue.item(self.queue.prompts[0].id).done()
             self.queue.item(self.queue.prompts[1].id).edit("[decision required] Keep the old name?")
-            self.queue.new_item("Run the heavy tier")
+            self.queue.new_item("Run the heavy tier", title="Run the heavy tier")
 
         with it("has the first prompt that waits next, passing over the one asking a decision"):
             expect(self.queue.next.text).to(equal("Run the heavy tier"))
@@ -1459,7 +1493,7 @@ with describe(Queue):
             self.queue.item(self.first).wait_on_chat(on_chat="chat-2")
             self.queue.item(self.first).stop_waiting()
             held = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))["prompts"][0]
-            expect(sorted(held)).to(equal(["id", "text"]))
+            expect(sorted(held)).to(equal(["id", "text", "title"]))
 
         with it("says in a handoff which chat the card waits on"):
             self.queue.item(self.first).wait_on_chat(on_chat="chat-2")
@@ -1469,14 +1503,14 @@ with describe(Queue):
     with it("writes a prompt in the keys the queue's file has always held, an optional one only when it has it"):
         self.queue.item(self.queue.prompts[0].id).assign("Bolt")
         held = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))["prompts"]
-        expect([sorted(card) for card in held]).to(equal([["id", "robot", "text"], ["id", "text"]]))
+        expect([sorted(card) for card in held]).to(equal([["id", "robot", "text", "title"], ["id", "text", "title"]]))
 
     with context("whose file another caller holds for a change"):
         with it("refuses a change it waited for in vain, saying the file is held"):
             another_caller = JsonFile(self.folder / "prompt-queue.json").held()
             with another_caller:
                 with patch("harness.installation.json_file._HOLD_SECONDS", 0):
-                    expect(lambda: self.queue.new_item("Run the heavy tier")).to(raise_error(JsonFileBusy, contain("prompt-queue.json is held for a change")))
+                    expect(lambda: self.queue.new_item("Run the heavy tier", title="Run the heavy tier")).to(raise_error(JsonFileBusy, contain("prompt-queue.json is held for a change")))
 
     with context("whose file a person saved with a byte-order mark"):
         with before.each:
@@ -1487,7 +1521,7 @@ with describe(Queue):
             expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
 
         with it("queues a new prompt after the prompts the file holds"):
-            self.queue.new_item("Run the heavy tier")
+            self.queue.new_item("Run the heavy tier", title="Run the heavy tier")
             expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier", "Run the heavy tier"]))
 
     with context("whose file is cut off half way"):
@@ -1500,11 +1534,11 @@ with describe(Queue):
             expect(lambda: self.queue.prompts).to(raise_error(QueueFileUnreadable, contain(str(self.file))))
 
         with it("refuses to queue a prompt"):
-            expect(lambda: self.queue.new_item("Run the heavy tier")).to(raise_error(QueueFileUnreadable))
+            expect(lambda: self.queue.new_item("Run the heavy tier", title="Run the heavy tier")).to(raise_error(QueueFileUnreadable))
 
         with it("writes nothing over the file, so what it holds stays for a person to repair"):
             try:
-                self.queue.new_item("Run the heavy tier")
+                self.queue.new_item("Run the heavy tier", title="Run the heavy tier")
             except QueueFileUnreadable:
                 pass
             expect(self.file.read_text(encoding="utf-8")).to(equal(self.damaged))
@@ -1527,7 +1561,7 @@ with describe(Queue):
 
         with it("refuses to queue a prompt after the letters of a text"):
             (self.folder / "prompt-queue.json").write_text('{"prompts": "abc"}', encoding="utf-8")
-            expect(lambda: self.queue.new_item("Run the heavy tier")).to(raise_error(QueueFileUnreadable, contain("its prompts are str, not a list of cards")))
+            expect(lambda: self.queue.new_item("Run the heavy tier", title="Run the heavy tier")).to(raise_error(QueueFileUnreadable, contain("its prompts are str, not a list of cards")))
 
     with context("whose file holds a card with no id"):
         with it("refuses a change to another card, naming the file and the card"):
@@ -1553,7 +1587,7 @@ with describe(Queue):
                 os.environ["CDD_CHATS_FOLDER"] = self.prior_chats
 
         with it("is kept in that chat's own folder"):
-            Queue.of_chat("chat-2").new_item("Write the scenarios")
+            Queue.of_chat("chat-2").new_item("Write the scenarios", title="Write the scenarios")
             expect((CHATS_FOLDER.path / "chat-2" / "prompt-queue.json").is_file()).to(equal(True))
 
         with it("refuses a chat id that climbs out of the chats folder, naming it"):
@@ -1577,23 +1611,23 @@ with describe(Queue):
 
         with it("makes no folder for a chat it does not know"):
             try:
-                Queue.load("chat-9", call=SimpleNamespace(chat_id="chat-1", session=None)).new_item("Report the defect")
+                Queue.load("chat-9", call=SimpleNamespace(chat_id="chat-1", session=None)).new_item("Report the defect", title="Report the defect")
             except ChatNotKnown:
                 pass
             expect((CHATS_FOLDER.path / "chat-9").exists()).to(equal(False))
 
         with it("queues on another chat whose folder is kept"):
             (CHATS_FOLDER.path / "chat-2").mkdir(parents=True)
-            Queue.load("chat-2", call=SimpleNamespace(chat_id="chat-1", session=None)).new_item("Report the defect")
+            Queue.load("chat-2", call=SimpleNamespace(chat_id="chat-1", session=None)).new_item("Report the defect", title="Report the defect")
             expect([prompt.text for prompt in Queue.of_chat("chat-2").prompts]).to(equal(["Report the defect"]))
 
         with it("queues on the calling chat's own queue the first time, before its folder is there"):
-            Queue.load("chat-1", call=SimpleNamespace(chat_id="chat-1", session=None)).new_item("Write the scenarios")
+            Queue.load("chat-1", call=SimpleNamespace(chat_id="chat-1", session=None)).new_item("Write the scenarios", title="Write the scenarios")
             expect((CHATS_FOLDER.path / "chat-1" / "prompt-queue.json").is_file()).to(equal(True))
 
         with it("writes no queue outside the chats folder for a chat id it refuses"):
             try:
-                Queue.of_chat("..\\escape-chat").new_item("Write the scenarios")
+                Queue.of_chat("..\\escape-chat").new_item("Write the scenarios", title="Write the scenarios")
             except ChatIdNotAnId:
                 pass
             expect((self.folder / "escape-chat").exists()).to(equal(False))
@@ -1655,7 +1689,7 @@ with describe(Queue):
                 expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
 
             with it("stays on when a prompt is queued after"):
-                self.queue.new_item("Fix the Files app")
+                self.queue.new_item("Fix the Files app", title="Fix the Files app")
                 expect(self.queue.is_on).to(equal(True))
 
             with it("notes each message the person sends with the queue's goals"):
@@ -1707,7 +1741,7 @@ with describe(Queue):
             self.other_chat = CHATS_FOLDER.path / "chat-2"
             self.other_chat.mkdir(parents=True)
             (self.other_chat / "chat.json").write_text(json.dumps({"name": "Fixes", "seen": time.time()}), encoding="utf-8")
-            self.queue.new_item("Report the defect")
+            self.queue.new_item("Report the defect", title="Report the defect")
             self.first, self.second, self.third = (prompt.id for prompt in self.queue.prompts)
             self.queue.item(self.first).assign("Bolt")
             self.queue.bot("Bolt").set_theme("Whiteboard class diagram arrows")
@@ -1977,7 +2011,7 @@ with describe("a robot's runs"):
 
         self.folder = Path(tempfile.mkdtemp())
         self.queue = Queue("chat-1", self.folder / "prompt-queue.json")
-        self.ids = self.queue.new_bot("Sparky", "Scenarios", [{"text": "Write the scenarios"}, {"text": "Validate them"}])["ids"]
+        self.ids = self.queue.new_bot("Sparky", "Scenarios", [{"text": "Write the scenarios", "title": "Write the scenarios"}, {"text": "Validate them", "title": "Validate them"}])["ids"]
 
     with context("that its sub-agent ends a turn with its card done"):
 

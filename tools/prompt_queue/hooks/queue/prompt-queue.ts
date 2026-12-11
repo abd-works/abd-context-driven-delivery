@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { AgentInfo, AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAttachment, ToolCallResult, UiCopyArgs } from 'claude-code'
 import { BAND_PERF } from './band-perf'
+import { titleCutFrom } from './titles'
 
 import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
@@ -532,7 +533,7 @@ async function openRobotOf($: EngineInterface): Promise<string | undefined> {
 
 /** + while a robot's queue is open: the draft becomes the last card of that robot's queue, where the person sees it. */
 async function queueForRobot($: EngineInterface, text: string, robot: string): Promise<boolean> {
-  return Boolean(await changeQueue($, () => botNew($, { name: robot, theme: '', items: [{ text: text.trim() }] })))
+  return Boolean(await changeQueue($, () => botNew($, { name: robot, theme: '', items: [{ text: text.trim(), title: titleCutFrom(text) }] })))
 }
 
 /** Where the model put one piece of a draft: a task of the goal whose id it names, or a card of its own. */
