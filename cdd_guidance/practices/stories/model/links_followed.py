@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Dict, List, NamedTuple, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
 from harness.graph.node_names import NodeNames
 
@@ -90,12 +90,13 @@ class LinksFollowed:
             return ""
         return "/".join([*before.old.split("/")[:before_on_map], *on_map[before.above:]])
 
-    def saved_with(self, save: Callable[[], "StoryMap"]) -> "StoryMap":
+    def saved_with(self, save: Callable[[], "StoryMap"], edited: Sequence["StoryNode"] = ()) -> "StoryMap":
         """Save the edit (save), then rewrite each link, in each file of another practice whose nodes the graph linked
         to a node the edit moved, and in each Stories file writing a step that observes an example the edit moved, to
         name the node's new path, and each `Story:` link of the session's idea file, which names the stories its
-        ticket covers; answer what save answered. A map opened from no file
-        has no graph, and is saved, or refused, as save says.
+        ticket covers; then tell every practice the graph holds that the steps of each scenario of edited changed
+        (``PracticeReading.linked_edited``), as a Then added under a When changes the pair a UX interaction carries
+        out; answer what save answered. A map opened from no file has no graph, and is saved, or refused, as save says.
 
         The graph takes the rewritten links in place (``_links_followed_in``): each linking node's facts and name name
         the new paths, as a read of its file would give them, and its edges already join the nodes the edit moved, so
@@ -118,7 +119,18 @@ class LinksFollowed:
             self._session.session_graph.changed_in_place(in_place, lambda: _links_followed_in(nodes, moved))
         if read_again:
             self._session.session_graph.read_again(read_again)
+        self._told_edited(edited, moved)
         return saved
+
+    def _told_edited(self, edited: Sequence["StoryNode"], moved: Dict[str, str]) -> None:
+        """Tell each practice the graph holds the path each scenario of edited is at once the edit is made, its path as
+        read followed to where the edit moved it, so the practices linking its steps take what changed."""
+        held = {id(before.part): before.old for before in self._before}
+        paths = list(dict.fromkeys(_followed(held[id(part)], moved) for part in edited if id(part) in held))
+        if not paths:
+            return
+        for practice in self._session.graph.practices.held.values():
+            practice.reading.linked_edited(paths)
 
     def _nodes_linking(self, moved: Dict[str, str]) -> Dict[Path, List["Node"]]:
         """Each file another practice read a node from that links a node at a path in moved, or under one, with the

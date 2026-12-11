@@ -100,6 +100,12 @@ class PracticeReading:
         of the log keeps, with every change after it; none for a practice that reads nothing from the log."""
         return []
 
+    def linked_edited(self, paths: list[str]) -> None:
+        """Take, on this practice's nodes that link them, what a tool of another practice changed of the nodes at paths
+        and under them, such as the parts under a node that tool added one to, for a practice whose nodes link a set of
+        those parts as a whole. Nothing for a practice whose links name a node by its path alone, which the other
+        practice's tool rewrites itself when the path changes."""
+
     def lines_moved(self, node: Node, file: str, line_after: Callable[[int], int]) -> None:
         """Move each line of file a fact of node keeps besides its source and its places, as line_after moves a line,
         once an edit wrote lines of file (*NodeLines*): the facts a practice keeps of its own, such as the headings a

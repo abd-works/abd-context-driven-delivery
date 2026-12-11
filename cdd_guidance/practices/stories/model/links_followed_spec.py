@@ -24,6 +24,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.stories.model.story_map:Step",
+    "cdd_guidance.practices.stories.model.story_map:Scenario",
     "space.session.sessions:Sessions",
 )
 MAP_FILE = ".context/story-map.md"
@@ -108,6 +109,13 @@ class LinkedProject:
         in_graph = self.session_graph.graph.practices.named("ux").reading.in_graph
         return [{fact: value for fact, value in node.facts.items() if "](#" in str(value)} for node in in_graph.nodes(node_type)]
 
+    @property
+    def pair(self) -> dict:
+        """The path each link of the interaction's When→Then pair names, as the UX map writes it."""
+        written = json.loads((self.root / UX_FILE).read_text(encoding="utf-8"))["screens"][0]["interactions"][0]["pair"]
+        path = lambda link: re.search(r"\]\(#([^)]*)\)", link).group(1)
+        return {"when": path(written["when"]), "thens": [path(then) for then in written["thens"]]}
+
     def step_text(self, path: str, shown) -> str:
         """The words of the step at path, as the knowledge graph of the map shown from a file holds it."""
         return shown.opened._practice.reading.in_graph.node_at_path(path).get_fact("text")
@@ -169,3 +177,38 @@ with description("a link from a UX map to a story map's node") as self:
 
         with it("should have the graph's interaction name its steps at their new paths"):
             expect(self.project.ux_facts("Interaction")[0]["step_pair"]["when"]).to(equal(f"[Browse Book List › List every book › step 2](#{self.renamed}/list-every-book/step-2)"))
+
+    # Theme 5: a Then added under a When, or taken off it, changed which Thens the When has, and no Stories tool paired
+    # the interaction again, so every later pair set and render met a pair that left out a Then.
+    with description("that a Stories tool adds a Then to the scenario whose When it pairs"):
+        with before.all:
+            self.project = LinkedProject()
+            self.project.call("story-map.show", file=SCENARIOS_FILE)
+            self.project.call("scenario.new_step", file=SCENARIOS_FILE, read_path=SCENARIO, step_type="then", text="the list is sorted by title")
+
+        with it("should pair the When with the new Then too"):
+            expect(self.project.pair).to(equal({"when": f"{SCENARIO}/step-2", "thens": [f"{SCENARIO}/step-3", f"{SCENARIO}/step-4"]}))
+
+        with it("should keep the graph's interaction whole"):
+            expect([node.get_fact("step_pair_broken") for node in self.project.session_graph.graph.practices.named("ux").reading.in_graph.nodes("Interaction")]).to(equal([""]))
+
+    with description("that a Stories tool chains an And onto the Then it pairs"):
+        with before.all:
+            self.project = LinkedProject()
+            self.project.call("story-map.show", file=SCENARIOS_FILE)
+            self.project.call("step.new_continuation", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/step-3", keyword="and", text="the list is sorted by title")
+
+        with it("should pair the When with the And under its Then too"):
+            expect(self.project.pair).to(equal({"when": f"{SCENARIO}/step-2", "thens": [f"{SCENARIO}/step-3", f"{SCENARIO}/step-3/step-1"]}))
+
+    with description("that a Stories tool removes the only Then of the When it pairs"):
+        with before.all:
+            self.project = LinkedProject()
+            self.project.call("story-map.show", file=SCENARIOS_FILE)
+            self.project.call("step.remove", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/step-3")
+
+        with it("should leave the pair as it was written, since a When with no Then pairs nothing"):
+            expect(self.project.pair).to(equal({"when": f"{SCENARIO}/step-2", "thens": [f"{SCENARIO}/step-3"]}))
+
+        with it("should mark the graph's interaction broken, which interaction-carries-a-whole-pair reports"):
+            expect([bool(node.get_fact("step_pair_broken")) for node in self.project.session_graph.graph.practices.named("ux").reading.in_graph.nodes("Interaction")]).to(equal([True]))

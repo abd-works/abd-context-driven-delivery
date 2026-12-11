@@ -280,6 +280,12 @@ class StoryNode(PersistentNode, ABC):
         """The list of its own that holds part, which an edit inserts into and takes from."""
         raise StoryMapEditRefused(part, "move", f"{self.name} holds no {type(part).__name__}")
 
+    def scenarios_edited(self) -> List["StoryNode"]:
+        """The scenarios whose steps an edit of this node changes, which every practice linking those steps is told of
+        (*LinksFollowed*), as a UX interaction pairs a When with each Then that answers it: none for a node that is no
+        step."""
+        return []
+
     @property
     @data_field
     def file(self) -> Annotated[str, SourceFile]:
@@ -386,12 +392,13 @@ class StoryNode(PersistentNode, ABC):
         if target is not self and self._holds(target):
             raise StoryMapEditRefused(self, "move_before", f"{target.name} is under {self.name}, so {self.name} cannot go before it")
         followed = self.story_map.opened.links_followed()
+        edited = [*self.scenarios_edited(), *target.scenarios_edited()]
         self._blocks_before = self._code_blocks_of([self, target])
         self.leave()
         siblings = target.parent.holding(target)
         siblings.insert(siblings.index(target), self)
         _renumber(siblings)
-        return followed.saved_with(lambda: self.story_map.opened.save_moved(self, target))
+        return followed.saved_with(lambda: self.story_map.opened.save_moved(self, target), edited)
 
     @mcp
     @agent_tool
@@ -402,9 +409,10 @@ class StoryNode(PersistentNode, ABC):
         the new path (*LinksFollowed*); a link to the node removed is left, and the next read reports it."""
         story_map = self.story_map
         followed = story_map.opened.links_followed()
+        edited = self.scenarios_edited()
         self._blocks_before = self._code_blocks_of([self])
         self.leave()
-        return followed.saved_with(lambda: story_map.opened.save_removed(self))
+        return followed.saved_with(lambda: story_map.opened.save_removed(self), edited)
 
     def leave(self) -> None:
         """Take this node, and everything under it, off its story map, without saving it."""
@@ -1017,6 +1025,14 @@ class Step(CodeHeld):
     def holding(self, part: "StoryNode") -> List["StoryNode"]:
         return self._ands
 
+    def scenarios_edited(self) -> List["StoryNode"]:
+        """The scenario or background it sits in, through the steps it continues: an edit of a step changes which Thens
+        answer a When there."""
+        owner = self.parent
+        while isinstance(owner, Step):
+            owner = owner.parent
+        return [owner] if owner is not None else []
+
     _text_data = attribute_data("text", str)
 
     @mcp
@@ -1025,9 +1041,10 @@ class Step(CodeHeld):
     def rename(self, name: str) -> "StoryMap":
         """Change what this step says, save its story map, and return it: a step's name is its words, so its line is
         written again through its scenario's render (``OpenedStoryMap.save_step_said``), its keyword and indent kept."""
+        followed = self.story_map.opened.links_followed()
         self.text = name
         self.name = name.strip()[:_STEP_NAME_LENGTH] or self.name
-        return self.story_map.opened.save_step_said(self)
+        return followed.saved_with(lambda: self.story_map.opened.save_step_said(self), self.scenarios_edited())
 
     @mcp
     @agent_tool
@@ -1040,10 +1057,11 @@ class Step(CodeHeld):
         allowed = ("And", "But") if isinstance(self.parent, Step) else ("Given", "When", "Then")
         if word not in allowed:
             raise StoryMapEditRefused(self, "edit_keyword", f"{self.name} takes {', '.join(allowed[:-1])} or {allowed[-1]}, not {word}")
+        followed = self.story_map.opened.links_followed()
         self.keyword = word
         if word in ("Given", "When", "Then"):
             self.step_type = StepType(word.lower())
-        return self.story_map.opened.save_step_said(self)
+        return followed.saved_with(lambda: self.story_map.opened.save_step_said(self), self.scenarios_edited())
 
     @property
     def body_text(self) -> str:
@@ -1104,9 +1122,11 @@ class Step(CodeHeld):
     @persisted
     def new_continuation(self, keyword: str, text: str) -> "StoryMap":
         """Chain an And or But line (keyword) saying text onto this step, after the lines chained onto it already; save
-        its story map and return it."""
+        its story map and return it. Every practice linking its scenario's steps is told (*LinksFollowed*), so a UX
+        interaction pairing the When this step answers takes the new line among its Thens."""
+        followed = self.story_map.opened.links_followed()
         continued = self.continue_with(keyword, text)
-        return self.story_map.opened.save_continued(continued)
+        return followed.saved_with(lambda: self.story_map.opened.save_continued(continued), self.scenarios_edited())
 
     def drawn_in(self, format: str, change: NodeChange) -> bool:
         """A drawing of a story map draws no step, so a step's edit has nothing to write there."""
@@ -1417,10 +1437,12 @@ class Scenario(CodeHeld):
     @persisted
     def new_step(self, step_type: str, text: str) -> "StoryMap":
         """Add a step saying text, of step_type (given, when or then), after this scenario's steps; save its story map
-        and return it."""
+        and return it. Every practice linking the scenario's steps is told (*LinksFollowed*), so a UX interaction
+        pairing the When a new Then answers takes it among its Thens."""
+        followed = self.story_map.opened.links_followed()
         added = type(self).step_class(text, StepType(step_type), len(self.steps) + 1)
         self.steps.append(added)
-        return self.story_map.opened.save_added(added, self)
+        return followed.saved_with(lambda: self.story_map.opened.save_added(added, self), [self])
 
     @mcp
     @agent_tool

@@ -29,7 +29,9 @@ from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
-from cdd_guidance.practices.ux.model.nodes import SCREEN_REFERENCE_KINDS, Interaction, NavComponent, Screen, Transition, screen_reference_written
+from cdd_guidance.practices.ux.model.nodes import (
+    SCREEN_REFERENCE_KINDS, Control, Interaction, NavComponent, Screen, ServesStories, StoryDemoControl, Transition, screen_reference_written,
+)
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
@@ -228,6 +230,14 @@ class UxReading(PracticeReading):
     def pair_unlinked(self, interaction: Node) -> None:
         """Drop interaction's links to its When→Then pair, and each step's ``pairedOn`` it, as it is taken out."""
         _InteractionPairLinks(self).unlinked(interaction)
+
+    def linked_edited(self, paths: list[str]) -> None:
+        """Pair each interaction whose When lies under one of paths, the scenarios a Stories tool changed the steps of,
+        with every Then that now answers its When, written through its screen's or control's own tool as a pair set is
+        (``ServesStories.interaction_pair_set``), its state kept; an interaction whose When is gone, or answered by no
+        Then, is left as its file writes it and marked broken (``step_pair_broken``), which
+        ``interaction-carries-a-whole-pair`` reports."""
+        _InteractionPairLinks(self).paired_again(paths)
 
 
     def _restore_slices(self, slices: list[tuple[str, str]]) -> None:
@@ -727,6 +737,10 @@ def _written_at(node: Node) -> str:
     return f"{source.file}:{source.start_line}" if source is not None else node.name
 
 
+# The kinds an interaction is carried out on, each the class whose tools write its pair.
+_SERVING_KINDS = {"Screen": Screen, "Control": Control, "StoryDemoControl": StoryDemoControl}
+
+
 class _InteractionPairLinks(_ServedStoryLinks):
     """The edges from each UX interaction to the scenario's When→Then pair it carries out: to the When that sets it off
     (``whenStep``) and to each Then that answers that When, an And or But continuing a Then among them (``thenSteps``),
@@ -763,6 +777,37 @@ class _InteractionPairLinks(_ServedStoryLinks):
         # Each step keeps its pairedOn edge on its own practice's edges.
         for practice in {id(step.practice): step.practice for step in steps}.values():
             self._graph.practices.part_of(practice).edge_index.drop(lambda edge: edge.kind == PAIRED_ON and edge.child is interaction)
+
+    def paired_again(self, paths: list[str]) -> None:
+        """Pair each interaction whose When lies under one of paths again (``UxReading.linked_edited``)."""
+        if self._story_tree is None:
+            return
+        for interaction in list(self._reading.in_graph.nodes("Interaction")):
+            written = interaction.get_fact("step_pair") or {}
+            try:
+                pair = StepPair.from_record(written)
+            except (HalfStepPair, StoryLinkWithoutTarget):
+                continue
+            if any(pair.when.path.startswith(f"{path}/") for path in paths):
+                self._pair_answered(interaction, pair, written)
+
+    def _pair_answered(self, interaction: Node, pair: StepPair, written: dict) -> None:
+        """Write interaction's pair as its When and every Then that answers it, when that is not the pair it writes;
+        relink it, marked broken, when its When is gone or no Then answers it."""
+        try:
+            when = pair.when.found_in(self._story_tree)
+        except StepPlaceOutOfRange:
+            when = None
+        answers = PairFit(self._story_tree).answers_to(when) if when is not None and self._story_tree.step_phase(when) == "when" else []
+        if not answers:
+            self.relinked(interaction)
+            return
+        answered = StepPair.of(when, answers).as_record()
+        if answered == written:
+            return
+        holder = self._reading.in_graph.edge_index.direct_parent(interaction)
+        held = holder if isinstance(holder, ServesStories) else _SERVING_KINDS[holder.type].from_graph_node(holder, self._reading.practice)
+        held.interaction_pair_set(held._interaction_key(interaction), answered["when"], answered["thens"], interaction.get_fact("state"))
 
     def steps_of(self, where: str, pair: StepPair) -> list[Node]:
         """The When then each Then pair links, each followed by its path; *NoStepPair*, naming where, when a link reaches
