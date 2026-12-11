@@ -38,7 +38,7 @@ body{margin:0}
 <span style="color: #EF4444; font-size: 12px; background: rgba(239,68,68,0.08); border-left: 3px solid #EF4444; border-radius: 4px; padding: 6px 10px">▲ {{error}}</span>
 </sc-if>
 <sc-if value="{{isRows}}" hint-placeholder-val="{{true}}">
-<sc-if value="{{isKnowledgeGraph}}" hint-placeholder-val="{{true}}"><dc-import name="KnowledgeGraphView" lines="{{lines}}" kind="{{kind}}" hint-size="100%,200px"></dc-import></sc-if>
+<sc-if value="{{isKnowledgeGraph}}" hint-placeholder-val="{{true}}"><dc-import name="KnowledgeGraphView" lines="{{lines}}" kind="{{kind}}" head="{{graphHead}}" hint-size="100%,200px"></dc-import></sc-if>
 <sc-if value="{{isStoryExplorer}}" hint-placeholder-val="{{false}}"><dc-import name="StoryExplorerView" lines="{{lines}}" kind="{{kind}}" screen="{{explorerScreen}}" hint-size="100%,200px"></dc-import></sc-if>
 <sc-if value="{{isFileExplorer}}" hint-placeholder-val="{{false}}"><dc-import name="FileExplorerView" lines="{{lines}}" kind="{{kind}}" head="{{fileHead}}" hint-size="100%,200px"></dc-import></sc-if>
 <sc-if value="{{isLines}}" hint-placeholder-val="{{false}}"><dc-import name="LinesView" lines="{{lines}}" kind="{{kind}}" hint-size="100%,120px"></dc-import></sc-if>
@@ -116,8 +116,12 @@ class Component extends DCLogic {
         // the File Explorer's head: where the files are, and the Knowledge Graph app's trees of the practices the panel has on
         fileHead: Object.assign({ subject: 'abd-cdd · ' + (s.session === null ? 'main' : s.session || 'graph-fixes'),
             practices: Object.keys(s.practices || {}).filter(n => s.practices[n] && (!s.practiceOn || s.practiceOn[n] !== false)) }, v.head || {}),
-        lines: (p.view && p.view.rows ? p.view.rows.map(r => Object.assign(L(r.text, r.depth, r.mark, r.chips), { practice: r.practice, bar: r.bar, note: r.note, published: r.published, missing: r.missing })) : p.lines || [p.parent ? s.selection : follows ? s.followerShows : p.kept || ''].filter(Boolean).map(text => L(text, 0, p.parent ? 'sel' : ''))).concat(shows(p, follows) ? [] : p.kind === 'explorer' ? OWN_STORIES.map(r => L(r[0], r[1], r[2] || '')) : [L('▾ ' + openRoot, 0, 'sel')]),
+        lines: (p.view && p.view.rows ? p.view.rows.map(r => Object.assign(L(r.text, r.depth, r.mark, r.chips), { practice: r.practice, bar: r.bar, note: r.note, published: r.published, missing: r.missing })) : p.lines || [p.parent ? s.selection : follows ? s.followerShows : p.kept || ''].filter(Boolean).map(text => L(text, 0, p.parent ? 'sel' : ''))).concat(shows(p, follows) ? [] : p.kind === 'explorer' ? OWN_STORIES.map(r => L(r[0], r[1], r[2] || ''))
+          // the Knowledge Graph app with nothing picked: the open session's graph, a practice tree for each practice the panel has on
+          : [L('▾ ' + openRoot, 0, 'sel')].concat(p.kind === 'kg' ? Object.keys(s.practices || {}).filter(n => s.practices[n] && (!s.practiceOn || s.practiceOn[n] !== false))
+            .map(n => Object.assign(L('▸ ' + n, 1), { practice: n })) : [])),
         // the live screen the Story Explorer plays beside its hierarchy: the guidance page with the panes the session has on
+        graphHead: v.head || {},
         explorerScreen: { title: v.screen || 'Guidance page', panes: (s.panes || []).filter(o => o.on && o.kind !== 'explorer').map(o => o.title).slice(0, 3) },
         hasNote: !!p.note, note: p.note || '',
         noteStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: #9B9BA8;',

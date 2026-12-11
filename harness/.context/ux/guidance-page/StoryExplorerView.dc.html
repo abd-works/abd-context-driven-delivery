@@ -116,7 +116,7 @@ function plainRow(paneKind, l, colors) {
 // its place in the tree says: a row over steps is a scenario, over scenarios a story, over stories an epic, and a top row
 // is an epic unless it is one of the demo's stories.
 const STEP_WORD = /^(Given|When|Then|And|But)\b/;
-const DEMO_STORIES = ['Add Book To Cart', 'Remove Book From Cart', 'Place Order', 'Check Out', 'Toggle Formats', 'Toggle Stages', 'Gift Wrap A Book', 'Add Gift Wrap To Cart'];
+const DEMO_STORIES = ['Add Book To Cart', 'Add Book To Wish List', 'Remove Book From Cart', 'Place Order', 'Check Out', 'Toggle Formats', 'Toggle Stages', 'Gift Wrap A Book', 'Add Gift Wrap To Cart'];
 const EXPLORER_LABELS = /^(changed|\d+ scenarios?|story map card|selected|story|scenario|step|epic|sub-epic)$/;
 function explorerKind(all, i) {
   const l = all[i], bare = l.text.replace(/^[▾▸]\s+/, '');
