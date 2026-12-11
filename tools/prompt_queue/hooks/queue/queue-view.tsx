@@ -47,7 +47,6 @@ import {
   toggleCardOpen,
   toggleDecisionOpen,
   toggleOutstandingDecisionOpen,
-  chooseToolbarLine,
   toggleOutstandingDecisions,
   decisionKey,
   FULL_RUN_TIERS,
@@ -104,10 +103,11 @@ const LEAD_COLUMNS = MARKER_COLUMNS + 1 + COUNT_COLUMNS
  * from the title's first letter: a little, so the title reads as the head of what is under it. */
 const BODY_INDENT = 2
 
-/** The width of the controls box that ends every card and decision line, in cells: its … at the box's left edge, then
- * a decision's ⧉ and ✓, or a card's ☑ and 📎. Each line's title box grows to fill the line up to it, so every … stands
- * at the line's right edge less this width, one x for every card and decision however deep it stands. */
-const CONTROLS_COLUMNS = 10
+/** The width of the controls box that ends every card, step and decision line, in cells: plain single-cell glyphs one
+ * space apart, dim until the pointer is over them: a card's or step's ✕ ↵ ↑ ↓, a decision's ⧉ ✓. Each line's title or
+ * text box grows to fill the line up to it, so the controls never move or cover a title or text, and stand at one x on
+ * every line however deep it stands. Kept narrow, so the titles keep the room. */
+export const CONTROLS_COLUMNS = 8
 
 /** The most columns of a title the band keeps, cut at a word with one … past it; the title box cuts it again where the
  * band is narrower. */
@@ -115,12 +115,6 @@ const TITLE_SHOWN_COLUMNS = 120
 
 /** The faint tint a line takes while the pointer is over it: the band's only feedback on a line, no box around it. */
 const HOVER_TINT = '#2A2A30'
-
-/** The columns the card's ☐ ↵ ✎ ↑ ↓ ✕ bar takes: it floats over the card's right end, this far left of its right edge. */
-const CARD_BAR_COLUMNS = 27
-
-/** The columns split adds to the card's bar, on a card whose goal holds an interruption still to do. */
-const SPLIT_BUTTON_COLUMNS = 4
 
 /** How many finished steps a card holds before they fold into one line, so a goal that gathered many shows its work to do. */
 const FOLD_DONE_STEPS_FROM = 3
@@ -138,7 +132,7 @@ const STEP_MARK = { done: '✓', in_progress: '●', pending: '○' } as const
 export function QueueView($: EngineInterface, e: AbovePromptEvent, queueState: QueueState, brief: RobotBriefClient) {
   const elements = $.ui.resolve(e)
   const { Box, Text } = elements
-  const state: DrawnQueue = { ...queueState, corner: new CornerToolbar(queueState.toolbarLine) }
+  const state: DrawnQueue = queueState
   const { queue } = state
   if (!state.isOn) {
     return (
@@ -172,7 +166,6 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, queueState: Q
         {state.isExpanded && IconButtonView(elements, FLUSH_ICON, () => flushQueue($))}
         {state.isExpanded && RobotBriefView($, e, brief)}
       </Box>
-      {state.isExpanded && CornerToolbarView($, e, state.corner)}
     </Box>
   )
 }
@@ -278,86 +271,27 @@ function CardsView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, p
   const pointer = pointerOf(prompts)
   const isAllDone = pointer === prompts.length
   const current = isAllDone ? prompts.length - 1 : pointer
-  const arrowsOf = (prompt: QueuedPrompt) =>
-    PointerArrowsView($, e, cardBeforePointer(prompts) ? `pointer-up-${prompt.id}` : '', isAllDone ? '' : `pointer-down-${prompt.id}`, () => movePointerUp($, prompts), () => movePointerDown($, prompts))
+  const before = cardBeforePointer(prompts) ? (isAllDone ? prompts.length - 1 : pointer - 1) : -1
+  const roleOf = (place: number): PointerRole => (place === before ? 'before' : place === current && !isAllDone ? 'current' : null)
+  const pointerOn: CardPointer = { up: () => movePointerUp($, prompts), down: () => movePointerDown($, prompts) }
 
   return (
     <Box flexDirection="column" rowGap="sm" width="100%">
       {prompts.map((prompt, place) =>
-        CardView($, e, state, prompt, all.indexOf(prompt), neighboursOf(all, prompts, place), place === current ? arrowsOf(prompt) : null))}
+        CardView($, e, state, prompt, all.indexOf(prompt), neighboursOf(all, prompts, place), place === current, roleOf(place), pointerOn))}
     </Box>
   )
 }
 
-/** The pointer's ▲ and ▼ for the card or step it stands on, as buttons the line's toolbar holds beside its own: none
- * when the pointer can move neither way, so no empty bar is ever drawn. */
-function PointerArrowsView($: EngineInterface, e: AbovePromptEvent, upKey: string, downKey: string, onUp: () => void, onDown: () => void = () => {}, tips: ArrowTips = CARD_ARROW_TIPS): RenderChildren[] {
-  const elements = $.ui.resolve(e)
-  const { Button } = elements
+/** The pointer's moves among a stack of cards: up opens the card before it again, down marks its card done. */
+type CardPointer = { up: () => void; down: () => void }
 
-  return [
-    ...(upKey !== '' ? [TipView(elements, upKey, tips.up, <Button key={upKey} label="▲" onPress={onUp} />)] : []),
-    ...(downKey !== '' ? [TipView(elements, downKey, tips.down, <Button key={downKey} label="▼" onPress={onDown} />)] : []),
-  ]
-}
+/** What the pointer does from a card or step line: ▼ marks the line it stands on done and goes on to the next; ↺
+ * opens the line just before it again, done, so it is worked again. */
+type PointerRole = 'current' | 'before' | null
 
-/** What the pointer's ▲ and ▼ say they do, on a card and on a step. */
-type ArrowTips = { up: string; down: string }
-const CARD_ARROW_TIPS: ArrowTips = { up: 'Open the card before again', down: 'Mark done, go to the next card' }
-const STEP_ARROW_TIPS: ArrowTips = { up: 'Work the step before again', down: 'Mark done, go to the next step' }
-
-/** The band's one toolbar, fixed in its top-right corner, horizontal: the buttons of the line last chosen by a press on
- * it, after a few words of that line's title, so it says which line it acts on. It stays on that line however the
- * pointer moves, until another line is chosen, and lies over the band, laid out apart from it, so no line ever moves,
- * reflows or changes height. The engine's hover runs no hook and takes no delay, so it follows a press, not the pointer.
- * Each line offers its buttons as it is drawn; the band draws the toolbar last, from what the chosen line offered. */
-class CornerToolbar {
-  title = ''
-  buttons: RenderChildren[] = []
-
-  constructor(readonly line: string) {}
-
-  /** A line's title and buttons, kept when that line is the chosen one; a line may offer more buttons after its own,
-   * as a card's steps offer the step pointer's ▲ at their end. */
-  offer(line: string, title: string, buttons: RenderChildren[]): void {
-    if (line !== this.line) return
-    if (title !== '') this.title = title
-    this.buttons.push(...buttons)
-  }
-
-  isChosen(line: string): boolean {
-    return line === this.line
-  }
-}
-
-/** The state a draw of the band reads: the queue's, and the corner toolbar its lines offer their buttons to. */
-type DrawnQueue = QueueState & { readonly corner: CornerToolbar }
-
-/** The words of a chosen line's title the corner toolbar shows before its buttons. */
-const CORNER_TITLE_COLUMNS = 28
-
-/** The line a card's toolbar belongs to, and one of its steps', by number. */
-function cardLine(id: string): string {
-  return `card:${id}`
-}
-
-function stepLine(id: string, number: number): string {
-  return `step:${id}:${number}`
-}
-
-function CornerToolbarView($: EngineInterface, e: AbovePromptEvent, corner: CornerToolbar) {
-  const { Box, Text } = $.ui.resolve(e)
-  if (corner.buttons.length === 0) return null
-  return (
-    <Box position="absolute" top={0} right={1}>
-      <Box key="corner-toolbar" flexDirection="row" alignItems="center" gap={1}
-        backgroundColor={LOOK.popover} borderStyle="round" borderColor={LOOK.popover} paddingX="xs">
-        <Text key="corner-toolbar-line" dimColor>{cutAtWord(corner.title, CORNER_TITLE_COLUMNS)}</Text>
-        {corner.buttons}
-      </Box>
-    </Box>
-  )
-}
+/** The state a draw of the band reads. */
+type DrawnQueue = QueueState
 
 /** Where a card's ↑ and ↓ move it in the whole queue: to the place of the card above or below it among the cards
  * shown with it, so in a robot's queue it passes over another robot's cards between; -1 where there is none. */
@@ -370,19 +304,19 @@ function neighboursOf(all: QueuedPrompt[], shown: QueuedPrompt[], place: number)
 
 /** One card, the same in the single queue and in a robot's queue: its lead, ▸ and its steps' count, 3/5, or + to add
  * one, then a column holding its title line and, under the title, what it shows. The title line holds the title, bold,
- * then …; the card worked next, where the queue's pointer stands, has its title in the band's orange; a done card is
- * dim. Its text and steps stand in that same column, BODY_INDENT past the title's first letter, and its decisions at the
- * title's own left edge, so they line up with the title however wide the lead draws. ▸, the count and the title open or fold the card; a press on the title
- * also chooses it for the band's corner toolbar, which then holds the pointer's ▲ ▼ and the card's own buttons. The
- * pointer over the lead or the title line tints both; the chosen card's stay tinted. */
-function CardView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, prompt: QueuedPrompt, index: number, neighbours: Neighbours, pointer: RenderChildren[] | null) {
+ * then its controls box, ✕ ↵ ↑ ↓, dim until the pointer is over them; the card worked next, where the queue's pointer
+ * stands, has its title in the band's orange; a done card is dim; a selected card's line stays tinted. Its text and
+ * steps stand in that same column, BODY_INDENT past the title's first letter, and its decisions at the title's own left
+ * edge, so they line up with the title however wide the lead draws. ▸, the count and the title open or fold the card;
+ * a press on its opened text edits it. Opened, its last line holds what it does beyond its line: select it to send to
+ * another chat, the pointer's ▼ or ↺, split its interruptions, and its attachments. */
+function CardView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, prompt: QueuedPrompt, index: number, neighbours: Neighbours, isNext: boolean, role: PointerRole, pointer: CardPointer) {
   const elements = $.ui.resolve(e)
   const { Box, Text } = elements
   const isEditing = state.editing?.target === 'card' && state.editing.item === prompt.id
   const title = shownTitleOf(titleOf(prompt))
-  const line = cardLine(prompt.id)
-  if (!isEditing) state.corner.offer(line, title, [...(pointer ?? []), ...CardButtonsView($, e, prompt, index, neighbours, state.selected.includes(prompt.id))])
-  const tint = state.corner.isChosen(line) ? HOVER_TINT : undefined
+  const isSelected = state.selected.includes(prompt.id)
+  const tint = isSelected ? HOVER_TINT : undefined
   const lit = { scope: `card-line-${prompt.id}`, backgroundColor: HOVER_TINT }
   const isShowingSteps = (prompt.is_open && (prompt.steps ?? []).length > 0) || isAddingStepTo(state.editing, prompt)
   const decisions = state.waitingDecisions.filter(decision => decision.item === prompt.id)
@@ -399,21 +333,23 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, pr
             ? EditBoxView($, e, state.editing!)
             : <Box key={`card-title-box-${prompt.id}`} flexGrow={1} flexShrink={1} minWidth={0}>
                 {PressedWordsView($, e, `card-title-${prompt.id}`, title,
-                  <Text bold wrap="truncate-end" color={pointer !== null ? LOOK.accent : undefined} dimColor={Boolean(prompt.is_done)}>{title}</Text>,
-                  () => Promise.all([chooseToolbarLine($, line), toggleCardOpen($, prompt)]))}
+                  <Text bold wrap="truncate-end" color={isNext ? LOOK.accent : undefined} dimColor={Boolean(prompt.is_done)}>{title}</Text>,
+                  () => toggleCardOpen($, prompt))}
               </Box>}
           {!isEditing && ControlsView($, e, `card-controls-${prompt.id}`, [
-            QuietButtonView(elements, `card-more-${prompt.id}`, '…', 'Edit card', () => editPrompt($, prompt)),
-            state.selected.includes(prompt.id) && <Box key={`selected-${prompt.id}`} flexShrink={0}><Text>☑</Text></Box>,
-            (prompt.attachments ?? []).length > 0 && <Text key={`attached-${prompt.id}`} dimColor>{`📎${prompt.attachments!.length}`}</Text>,
+            QuietButtonView(elements, `remove-${prompt.id}`, '✕', 'Remove card', () => removePrompt($, prompt.id)),
+            QuietButtonView(elements, `send-now-${prompt.id}`, '↵', 'Send to the chat', () => sendNow($, prompt)),
+            QuietButtonView(elements, `up-${prompt.id}`, '↑', 'Move card up', () => movePrompt($, index, neighbours.above)),
+            QuietButtonView(elements, `down-${prompt.id}`, '↓', 'Move card down', () => movePrompt($, index, neighbours.below)),
           ])}
         </Box>
         {(prompt.is_open || isShowingSteps || decisions.length > 0) && (
           <Box key={`card-body-${prompt.id}`} flexDirection="column" width="100%" rowGap="sm">
             {(prompt.is_open || isShowingSteps) && (
-              <Box key={`card-words-${prompt.id}`} flexDirection="column" width="100%" rowGap="sm" paddingLeft={BODY_INDENT} paddingRight={CONTROLS_COLUMNS}>
+              <Box key={`card-words-${prompt.id}`} flexDirection="column" width="100%" rowGap="sm" paddingLeft={BODY_INDENT}>
                 {prompt.is_open && CardTextView($, e, state, prompt)}
                 {isShowingSteps && StepsView($, e, state, prompt)}
+                {prompt.is_open && !isEditing && CardActionsView($, e, prompt, isSelected, role, pointer)}
               </Box>
             )}
             {decisions.map(decision => DecisionView($, e, state, decision, 'card'))}
@@ -423,6 +359,28 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, pr
     </Box>
   )
 }
+
+/** An opened card's last line: what the card does beyond its own line, each a few dim words that brighten under the
+ * pointer: select it to send to another chat (☑ Selected once it is), ▼ Done, next card on the card the pointer stands
+ * on, ↺ Work again on the done card just before it, ⑂ Split on a card whose goal holds interruptions still to do, and
+ * 📎 with how many files it has attached. */
+function CardActionsView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt, isSelected: boolean, role: PointerRole, pointer: CardPointer) {
+  const elements = $.ui.resolve(e)
+  const { Box, Text } = elements
+  return (
+    <Box key={`card-actions-${prompt.id}`} flexDirection="row" flexWrap="wrap" alignItems="center" gap={2} width="100%">
+      {QuietButtonView(elements, `select-${prompt.id}`, isSelected ? '☑ Selected' : '☐ Select', isSelected ? 'Unselect' : 'Select to send to another chat', () => toggleSelected($, prompt.id))}
+      {role === 'current' && QuietButtonView(elements, `pointer-down-${prompt.id}`, '▼ Done, next card', CARD_POINTER_TIPS.down, pointer.down)}
+      {role === 'before' && QuietButtonView(elements, `pointer-up-${prompt.id}`, '↺ Work again', CARD_POINTER_TIPS.up, pointer.up)}
+      {hasInterruptionsToDo(prompt) && QuietButtonView(elements, `split-${prompt.id}`, '⑂ Split', 'Split its interruptions into cards', () => splitGoal($, prompt))}
+      {(prompt.attachments ?? []).length > 0 && <Text key={`attached-${prompt.id}`} dimColor>{`📎${prompt.attachments!.length}`}</Text>}
+    </Box>
+  )
+}
+
+/** What the pointer's moves say they do, on a card and on a step. */
+const CARD_POINTER_TIPS = { up: 'Open this card again', down: 'Mark done, go to the next card' }
+const STEP_POINTER_TIPS = { up: 'Work this step again', down: 'Mark done, go to the next step' }
 
 /** A card's step count in its lead, in a box of one width, so every title starts at one x: 3/4, dim, a press on it
  * opening or folding the card's steps, with a tip that says it in words; + to add a step while the card has none. */
@@ -464,8 +422,8 @@ function MarkerView($: EngineInterface, e: AbovePromptEvent, key: string, isOpen
   )
 }
 
-/** A line's controls, in a box of one width at the line's right end, in one order on every line: …, then ⧉ and ✓ or ☑
- * and 📎, so the … of every line stands at one x. In the Outstanding box, which is narrower by its border, the box is
+/** A line's controls, in a box of one width at the line's right end, in one order on every line: a card's or step's ✕ ↵
+ * ↑ ↓, a decision's ⧉ ✓, so they stand at one x. In the Outstanding box, which is narrower by its border, the box is
  * that width at least and grows to its controls, taking the room from the title, so the last control stays inside the
  * border: staying inside it comes before lining up with the cards. */
 function ControlsView($: EngineInterface, e: AbovePromptEvent, key: string, controls: RenderChildren[], isFixed = true) {
@@ -569,23 +527,6 @@ function EditBoxView($: EngineInterface, e: AbovePromptEvent, edit: InPlaceEdit)
       {TipView(elements, 'queue-edit-cancel', 'Cancel', <Button key="queue-edit-cancel" label="✕" onPress={() => cancelEdit($)} />)}
     </Box>
   )
-}
-
-/** A card's own buttons: select to send to another chat, send now, edit, move up and down, and remove. */
-function CardButtonsView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt, index: number, neighbours: Neighbours, isSelected: boolean) {
-  const elements = $.ui.resolve(e)
-  const { Button } = elements
-
-  return [
-    TipView(elements, `select-${prompt.id}`, isSelected ? 'Unselect' : 'Select to send to another chat', <Button key={`select-${prompt.id}`} label={isSelected ? '☑' : '☐'} onPress={() => toggleSelected($, prompt.id)} />),
-    TipView(elements, `send-now-${prompt.id}`, 'Send to the chat now', <Button key={`send-now-${prompt.id}`} label="↵" onPress={() => sendNow($, prompt)} />),
-    TipView(elements, `up-${prompt.id}`, 'Move card up', <Button key={`up-${prompt.id}`} label="↑" onPress={() => movePrompt($, index, neighbours.above)} />),
-    TipView(elements, `down-${prompt.id}`, 'Move card down', <Button key={`down-${prompt.id}`} label="↓" onPress={() => movePrompt($, index, neighbours.below)} />),
-    TipView(elements, `remove-${prompt.id}`, 'Remove card', <Button key={`remove-${prompt.id}`} label="✕" onPress={() => removePrompt($, prompt.id)} />),
-    ...(hasInterruptionsToDo(prompt)
-      ? [TipView(elements, `split-${prompt.id}`, 'Split its interruptions into cards', <Button key={`split-${prompt.id}`} label="⑂" onPress={() => splitGoal($, prompt)} />)]
-      : []),
-  ]
 }
 
 /** Sub-agent mode, in the place of the queue's list: the robots one under another, each open robot's queue right under
@@ -777,8 +718,9 @@ function OutstandingDecisionsView($: EngineInterface, e: AbovePromptEvent, state
 /** One decision waiting on the person, drawn the same under its card and in Outstanding decisions (scope keeps their
  * keys and their open states apart): its title, bold in the person's colour, which alone tells it from its card, at the
  * same left edge as its card's title, with no marker; folded until a press on the title opens it to the rest of its
- * question in the text's own colour and its answer box, under its title at the same edge; in the controls column … to
- * answer it, which opens it with its answer box open, ⧉ to copy the question and, for a human step, ✓ to mark it done. Under its card it stays
+ * question in the text's own colour and its answer box, under its title at the same edge, a press on the question or the
+ * answer box opening the box to type in; in the controls box ⧉ to copy the question and, for a human step, ✓ to mark
+ * it done. Under its card it stays
  * open as the person left it there, kept by the cdd server; in Outstanding decisions the band keeps it. */
 function DecisionView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, decision: WaitingDecision, scope: string) {
   const elements = $.ui.resolve(e)
@@ -800,7 +742,6 @@ function DecisionView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue
           {PressedWordsView($, e, `${key}-fold`, shown, <Text color={LOOK.human} bold wrap="truncate-end">{shown}</Text>, toggle)}
         </Box>
         {ControlsView($, e, `${key}-controls`, [
-          QuietButtonView(elements, `${key}-more`, '…', 'Answer', () => answerOpened($, decision, scope, isOpen, toggle)),
           QuietButtonView(elements, `${key}-copy`, '⧉', 'Copy question', press => copyQuestion($, decision.question, press.surface)),
           decision.step > 0 && place !== -1
             ? QuietButtonView(elements, `${key}-review`, '✓', 'Done', () => reviewStepDone($, prompts[place]!, decision.step - 1))
@@ -808,19 +749,15 @@ function DecisionView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue
         ], !isOutstanding)}
       </Box>
       {isOpen && (
-        <Box key={`${key}-opened`} flexDirection="column" width="100%" rowGap="sm" paddingLeft={BODY_INDENT} paddingRight={CONTROLS_COLUMNS}>
-          {rest.length > 0 && QuestionView($, e, `${key}-question`, rest)}
+        <Box key={`${key}-opened`} flexDirection="column" width="100%" rowGap="sm" paddingLeft={BODY_INDENT}>
+          {rest.length > 0 && (rest.some(part => 'href' in part)
+            ? QuestionView($, e, `${key}-question`, rest)
+            : PressedWordsView($, e, `${key}-question-press`, 'Answer', QuestionView($, e, `${key}-question`, rest), () => answerDecision($, decision, scope)))}
           {AnswerLineView($, e, state, decision, scope)}
         </Box>
       )}
     </Box>
   )
-}
-
-/** … on a decision: it opens, where it was folded, and its answer box opens for the person to type. */
-async function answerOpened($: EngineInterface, decision: WaitingDecision, scope: string, isOpen: boolean, toggle: () => Promise<void>): Promise<void> {
-  if (!isOpen) await toggle()
-  await answerDecision($, decision, scope)
 }
 
 /** A decision's own title, its question in one line as its step was given it; a decision given none shows UNTITLED,
@@ -946,14 +883,15 @@ function StepsView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, p
   const up = () => moveStepPointerUp($, prompt)
   const down = () => moveStepPointerDown($, prompt)
   const isFolding = pointer >= FOLD_DONE_STEPS_FROM
-  // With every step done the step pointer stands past the last one, on no step's line: its ▲ joins the card's toolbar.
-  if (pointer === steps.length) state.corner.offer(cardLine(prompt.id), '', PointerArrowsView($, e, `step-pointer-up-${prompt.id}`, '', up, () => {}, STEP_ARROW_TIPS))
+  // The step pointer moves from the marks: the mark of the step it stands on marks it done, and the mark of the done
+  // step just before it, the last step once every step is done, works that step again.
+  const roleOf = (index: number): PointerRole => (index === pointer ? 'current' : index === pointer - 1 ? 'before' : null)
 
   return (
     <Box key={`steps-of-${prompt.id}`} flexDirection="column" width="100%">
       {isFolding && DoneStepsLineView($, e, prompt, pointer, isDoneShown)}
       {steps.map((step, index) => (isDecisionStep(step) || (isFolding && !isDoneShown && index < pointer) ? null : StepView($, e, state, prompt, step, index,
-        index === pointer ? PointerArrowsView($, e, `step-pointer-up-${prompt.id}`, `step-pointer-down-${prompt.id}`, up, down, STEP_ARROW_TIPS) : null)))}
+        roleOf(index), roleOf(index) === 'current' ? down : up)))}
       <Box key={`add-step-line-${prompt.id}`} position="relative" flexDirection="row" alignItems="center" gap={1} width="100%">
         {isAddingStepTo(state.editing, prompt)
           ? EditBoxView($, e, state.editing!)
@@ -977,31 +915,25 @@ function DoneStepsLineView($: EngineInterface, e: AbovePromptEvent, prompt: Queu
   )
 }
 
-/** One task under its card: its mark and text, and the CDD tool it names beside the text. A press on its mark chooses it
- * for the band's corner toolbar, which then holds its buttons: ↵ to do it now, ↑ ↓ to move it and ✕ to take it off; a
- * press on its text changes it. */
-function StepView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, prompt: QueuedPrompt, step: PromptStep, index: number, pointer: RenderChildren[] | null) {
+/** One task under its card: its mark and text, the CDD tool it names beside the text, and its controls box at the
+ * line's right end, ✕ ↵ ↑ ↓, dim until the pointer is over them. A press on its text changes it. The mark of the step
+ * the pointer stands on marks it done and goes on to the next; the mark of the done step just before it works that step
+ * again; each says so in its tip. */
+function StepView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, prompt: QueuedPrompt, step: PromptStep, index: number, role: PointerRole, onPointer: () => void) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
   const number = index + 1
   const isEditing = state.editing?.target === 'step' && state.editing.item === prompt.id && state.editing.step === number
-  const line = stepLine(prompt.id, number)
-  if (!isEditing) state.corner.offer(line, step.text, [...(pointer ?? []),
-    TipView(elements, `send-now-step-${prompt.id}-${number}`, 'Send this step to the chat now', <Button key={`send-now-step-${prompt.id}-${number}`} label="↵" onPress={() => sendStepNow($, prompt, index)} />),
-    TipView(elements, `up-step-${prompt.id}-${number}`, 'Move step up', <Button key={`up-step-${prompt.id}-${number}`} label="↑" onPress={() => moveStep($, prompt, index, index - 1)} />),
-    TipView(elements, `down-step-${prompt.id}-${number}`, 'Move step down', <Button key={`down-step-${prompt.id}-${number}`} label="↓" onPress={() => moveStep($, prompt, index, index + 1)} />),
-    TipView(elements, `remove-step-${prompt.id}-${number}`, 'Remove step', <Button key={`remove-step-${prompt.id}-${number}`} label="✕" onPress={() => removeStep($, prompt, index)} />),
-  ])
+  const markKey = role === 'current' ? `step-pointer-down-${prompt.id}` : role === 'before' ? `step-pointer-up-${prompt.id}` : `step-mark-${prompt.id}-${number}`
+  const mark = <Button key={markKey} plain dimColor={step.state === 'done'} label={STEP_MARK[step.state]} onPress={role !== null ? onPointer : () => {}} />
 
   return (
-    <Box key={`step-row-${prompt.id}-${number}`} flexDirection="row" alignItems="center" gap={1} width="100%"
-      backgroundColor={state.corner.isChosen(line) ? HOVER_TINT : undefined} hover={{ backgroundColor: HOVER_TINT }}>
+    <Box key={`step-row-${prompt.id}-${number}`} flexDirection="row" alignItems="center" gap={1} width="100%" hover={{ backgroundColor: HOVER_TINT }}>
       {isEditing
         ? EditBoxView($, e, state.editing!)
-        : <Box position="relative" flexShrink={1} minWidth={0} flexDirection="row" gap={1}>
+        : <Box position="relative" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" gap={1}>
             <Box flexShrink={0}>
-              {TipView(elements, `step-mark-${prompt.id}-${number}`, 'Choose for the toolbar',
-                <Button key={`step-mark-${prompt.id}-${number}`} plain dimColor={step.state === 'done'} label={STEP_MARK[step.state]} onPress={() => chooseToolbarLine($, line)} />)}
+              {role !== null ? TipView(elements, markKey, role === 'current' ? STEP_POINTER_TIPS.down : STEP_POINTER_TIPS.up, mark) : mark}
             </Box>
             <Box flexShrink={1} minWidth={0}>
               {PressedWordsView($, e, `step-text-${prompt.id}-${number}`, step.text,
@@ -1011,7 +943,12 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, pr
             </Box>
             {StepToolView(elements, `step-tool-${prompt.id}-${number}`, step.tool, step.state === 'done')}
           </Box>}
-      <Box flexGrow={1} />
+      {!isEditing && ControlsView($, e, `step-controls-${prompt.id}-${number}`, [
+        QuietButtonView(elements, `remove-step-${prompt.id}-${number}`, '✕', 'Remove step', () => removeStep($, prompt, index)),
+        QuietButtonView(elements, `send-now-step-${prompt.id}-${number}`, '↵', 'Send to the chat', () => sendStepNow($, prompt, index)),
+        QuietButtonView(elements, `up-step-${prompt.id}-${number}`, '↑', 'Move step up', () => moveStep($, prompt, index, index - 1)),
+        QuietButtonView(elements, `down-step-${prompt.id}-${number}`, '↓', 'Move step down', () => moveStep($, prompt, index, index + 1)),
+      ])}
     </Box>
   )
 }
