@@ -52,24 +52,41 @@ with describe(Queue):
         expect(lambda: self.queue.new_item("   ")).to(raise_error(ItemTextEmpty))
         expect(len(self.queue.prompts)).to(equal(2))
 
-    # Card 464bc569a503: the person reads each card and decision at a glance by a one-sentence title, opening it for the rest.
+    # Card 464bc569a503: the person reads each card and decision at a glance by a real title of its own, opening it for
+    # the rest: a title cut from the card's text read as an abbreviation of it.
     with context("that the band shows each card by its title"):
         with it("titles a card queued with a title by that title"):
             self.queue.new_item("Run the heavy tier and fix what fails. Then report.", title="Run the heavy tier")
             expect(self.queue.prompts[-1].title).to(equal("Run the heavy tier"))
 
-        with it("titles a card queued with none by its text's first sentence"):
+        with it("keeps no title for a card queued with none, never cutting one from its text"):
             self.queue.new_item("Run the heavy tier and fix what fails. Then report.")
-            expect(self.queue.prompts[-1].title).to(equal("Run the heavy tier and fix what fails."))
+            expect(self.queue.prompts[-1].title).to(equal(""))
 
-        with it("cuts a long title at a word, ending it with an ellipsis"):
-            self.queue.new_item("Draw " + "the story tree path in its own colour " * 4)
-            title = self.queue.prompts[-1].title
-            expect([len(title) <= 80, title.endswith("…"), self.queue.prompts[-1].text.startswith(title[:-1] + " ")]).to(equal([True, True, True]))
+        with it("keeps a long title whole, on one line"):
+            self.queue.new_item("Draw the path", title="Draw the story tree path in its own colour,\n set apart from the question and the rest of the decision's text")
+            expect(self.queue.prompts[-1].title).to(equal("Draw the story tree path in its own colour, set apart from the question and the rest of the decision's text"))
 
-        with it("leaves a decision mark out of a card's title"):
-            self.queue.item(self.queue.prompts[0].id).edit("[decision required] Merge to main now?")
-            expect(self.queue.prompts[0].title).to(equal("Merge to main now?"))
+        with it("gives a card already queued the title it is given"):
+            self.queue.item(self.queue.prompts[0].id).set_title("Write the scenarios of the queue band")
+            expect(Queue("chat-1", self.folder / "prompt-queue.json").prompts[0].title).to(equal("Write the scenarios of the queue band"))
+
+        with it("takes a card's title off when it is given one of no words"):
+            self.queue.item(self.queue.prompts[0].id).set_title("Write the scenarios")
+            self.queue.item(self.queue.prompts[0].id).set_title("   ")
+            expect(self.queue.prompts[0].title).to(equal(""))
+
+        with it("answers only that it worked when it titles a card"):
+            expect(self.queue.item(self.queue.prompts[0].id).set_title("Write the scenarios")).to(equal({"ok": True}))
+
+        with it("titles a card split off its goal by the title its interruption was filed with"):
+            self.queue.item(self.queue.prompts[0].id).add_interruption("The path in a decision is hard to see; colour it.", title="Colour the path")
+            self.queue.item(self.queue.prompts[0].id).split()
+            expect(self.queue.prompts[1].title).to(equal("Colour the path"))
+
+        with it("titles the full-run card the person asks for"):
+            self.queue.ask_full_run(["unit", "heavy"])
+            expect(self.queue.prompts[-1].title).to(equal("Run the whole unit and heavy tiers and fix what fails"))
 
         with it("titles each card a bot is created with by the title given"):
             self.queue.new_bot("Bolt", "", [{"text": "Write the stories of the queue band, each rule one story.", "title": "Queue band stories"}])
@@ -96,8 +113,26 @@ with describe(Queue):
                 self.goal = self.queue.prompts[0].id
                 self.queue.item(self.goal).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[human review] Look at the story map. Check each epic reads as a goal.", "state": "pending"}])
 
-            with it("titles the decision by its question's first sentence, closed"):
-                expect([(decision["title"], decision["is_open"]) for decision in self.queue.waiting_decisions]).to(equal([("Look at the story map.", False)]))
+            with it("keeps no title for a decision whose step was given none, closed"):
+                expect([(decision["title"], decision["is_open"]) for decision in self.queue.waiting_decisions]).to(equal([("", False)]))
+
+            with it("titles the decision by the title its step is given, its question in one line"):
+                self.queue.item(self.goal).step(2).set_title("Does each epic read as a goal?")
+                expect(self.queue.waiting_decisions[0]["title"]).to(equal("Does each epic read as a goal?"))
+
+            with it("titles the decision by the title its step was planned with"):
+                self.queue.item(self.goal).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[human review] Look at the story map.", "state": "pending", "title": "Is the story map right?"}])
+                expect(self.queue.waiting_decisions[0]["title"]).to(equal("Is the story map right?"))
+
+            with it("titles a review summary's decision by the title it was added with"):
+                self.queue.item(self.goal).add_step("[review summary] No problems found in the band's draw.", title="No problems found")
+                expect([decision["title"] for decision in self.queue.waiting_decisions if decision["step"] == 3]).to(equal(["No problems found"]))
+
+            with it("titles a card's own decision by the card's title"):
+                other = self.queue.prompts[1].id
+                self.queue.item(other).edit("[decision required] Merge to main now?")
+                self.queue.item(other).set_title("Merge to main now?")
+                expect([decision["title"] for decision in self.queue.waiting_decisions if decision["item"] == other]).to(equal(["Merge to main now?"]))
 
             with it("keeps the decision open once the person opens it"):
                 self.queue.item(self.goal).set_decision_open(2, True)
@@ -609,15 +644,15 @@ with describe(Queue):
             self.queue.item(first).edit("[decision required] Merge to main now?")
             self.queue.item(second).set_steps([{"text": "Write the stories", "state": "in_progress"}, {"text": "[human review] Look at the story map", "state": "pending"}])
             expect(self.queue.waiting_decisions).to(equal([
-                {"item": first, "step": 0, "question": "Merge to main now?", "title": "Merge to main now?", "is_open": False},
-                {"item": second, "step": 2, "question": "Look at the story map", "title": "Look at the story map", "is_open": False},
+                {"item": first, "step": 0, "question": "Merge to main now?", "title": "", "is_open": False},
+                {"item": second, "step": 2, "question": "Look at the story map", "title": "", "is_open": False},
             ]))
 
         with it("lists only the human step of a card asking a decision because it reached that step"):
             goal = self.queue.prompts[0].id
             self.queue.item(goal).set_steps([{"text": "Write the stories", "state": "in_progress"}, {"text": "[human review] Look at the story map", "state": "pending"}])
             self.queue.item(goal).step(1).done()
-            expect(self.queue.waiting_decisions).to(equal([{"item": goal, "step": 2, "question": "Look at the story map", "title": "Look at the story map", "is_open": False}]))
+            expect(self.queue.waiting_decisions).to(equal([{"item": goal, "step": 2, "question": "Look at the story map", "title": "", "is_open": False}]))
 
         with it("leaves out a human step the person ticked and a done card"):
             first, second = (prompt.id for prompt in self.queue.prompts)
@@ -629,7 +664,7 @@ with describe(Queue):
 
         with it("answers the decisions waiting with the whole queue, for the band"):
             self.queue.item(self.queue.prompts[0].id).edit("[decision required] Merge to main now?")
-            expect(data_of(self.queue.show_whole())["waiting_decisions"]).to(equal([{"item": self.queue.prompts[0].id, "step": 0, "question": "Merge to main now?", "title": "Merge to main now?", "is_open": False}]))
+            expect(data_of(self.queue.show_whole())["waiting_decisions"]).to(equal([{"item": self.queue.prompts[0].id, "step": 0, "question": "Merge to main now?", "title": "", "is_open": False}]))
 
     # Card 520644b1e0a7: the person's answer saved in the band is handled in code, with no AI turn in between.
     with context("that the person answers a decision in the band"):
@@ -698,7 +733,7 @@ with describe(Queue):
 
         with it("refuses an answer of only spaces, changing nothing"):
             expect(lambda: self.queue.item(self.goal).answer(2, "   ")).to(raise_error(AnswerEmpty))
-            expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 2, "question": "Look at the story map", "title": "Look at the story map", "is_open": False}]))
+            expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 2, "question": "Look at the story map", "title": "", "is_open": False}]))
 
         with context("to a card that asks a decision itself"):
             with before.each:
@@ -759,7 +794,7 @@ with describe(Queue):
             expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
 
         with it("lists the summary among the decisions waiting, the person's to tick or answer like any other"):
-            expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 2, "question": "No problems found", "title": "No problems found", "is_open": False}]))
+            expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 2, "question": "No problems found", "title": "", "is_open": False}]))
 
         with it("lists the summary and the question of a card holding both, in step order"):
             self.queue.item(self.goal).add_step("[human review] Merge to main now?")

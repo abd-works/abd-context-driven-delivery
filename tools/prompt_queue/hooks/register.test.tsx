@@ -24,8 +24,8 @@ const QUEUE_HEADING = "This chat's prompt queue"
 const ASK_FOR_NEXT = 'Take the next prompt on the queue.'
 
 const QUEUED = [
-  { id: 'a', text: 'Write the scenarios' },
-  { id: 'b', text: 'Run the unit tier' },
+  { id: 'a', text: 'Write the scenarios', title: 'Write the scenarios' },
+  { id: 'b', text: 'Run the unit tier', title: 'Run the unit tier' },
 ]
 
 type TestOn = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) => unknown>>[1]
@@ -76,11 +76,11 @@ function answered(prompt: Prompt) {
  * sentence as its title and is open when the card lists its step among open_decisions, as item.set_decision_open keeps it. */
 function waitingDecisionsOf(prompt: Prompt) {
   if (prompt.is_done) return []
-  const decision = (step: number, question: string, title = question.split(/(?<=[.?!])\s/)[0]!) => ({ item: prompt.id, step, question, title, is_open: (prompt.open_decisions ?? []).includes(step) })
+  const decision = (step: number, question: string, title: string) => ({ item: prompt.id, step, question, title, is_open: (prompt.open_decisions ?? []).includes(step) })
   const steps = (prompt.steps ?? []).flatMap((step, place) => step.text.startsWith('[human review]') && step.state !== 'done'
-    ? [decision(place + 1, step.text.slice('[human review]'.length).trim(), step.title)] : [])
+    ? [decision(place + 1, step.text.slice('[human review]'.length).trim(), step.title ?? '')] : [])
   if (steps.length || !prompt.text.startsWith('[decision required]')) return steps
-  return [decision(0, prompt.text.slice('[decision required]'.length).trim())]
+  return [decision(0, prompt.text.slice('[decision required]'.length).trim(), prompt.title ?? '')]
 }
 
 /** The cdd server's prompt queue tools for one chat, in memory: the same tools as tools/prompt_queue's Queue, Bot, Item
@@ -1285,8 +1285,8 @@ test("a card the person's tick of its last review step finished still shows its 
 })
 
 const DECIDING = [
-  { id: 'a', text: '[decision required] Merge to main now?', open_decisions: [0] },
-  { id: 'b', text: 'Write the scenarios', open_decisions: [2], steps: [{ text: 'Write the stories', state: 'in_progress' }, { text: '[human review] Look at the story map', state: 'pending' }] },
+  { id: 'a', text: '[decision required] Merge to main now?', title: 'Merge to main now?', open_decisions: [0] },
+  { id: 'b', text: 'Write the scenarios', title: 'Write the scenarios', open_decisions: [2], steps: [{ text: 'Write the stories', state: 'in_progress' }, { text: '[human review] Look at the story map', title: 'Look at the story map', state: 'pending' }] },
 ] as Prompt[]
 
 test('the open queue shows no list of waiting decisions while none waits', async ($, on) => {
@@ -1425,8 +1425,28 @@ test("an opened card's text starts at its steps' left edge, as wide as the band,
   expect([text?.props.paddingLeft ?? 0, text?.props.width, text?.props.overflow, Boolean(press)]).toEqual([0, '100%', undefined, true])
 })
 
+// The person: a title cut from a card's text read as an abbreviation of it; a card with no title of its own is marked.
+test("a card given no title shows (untitled), never its text cut short", async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'a', text: 'Run the heavy tier and fix what fails. Then report.' }])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const row = (await ui.find({ type: 'Box', key: 'card-row-a' }))?.text ?? ''
+  await ui.unmount()
+
+  expect([row.includes('(untitled)'), row.includes('Run the heavy tier')]).toEqual([true, false])
+})
+
+test("a decision given no title shows (untitled), its whole question under it once opened", async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'b', text: 'Write the scenarios', title: 'Write the scenarios', open_decisions: [1], steps: [{ text: '[human review] Look at the story map. Check each epic.', state: 'pending' }] }])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const line = (await ui.find({ type: 'Box', key: 'card-decision-b-1-line' }))?.text ?? ''
+  const question = (await ui.find({ type: 'Box', key: 'card-decision-b-1-question' }))?.text ?? ''
+  await ui.unmount()
+
+  expect([line.includes('(untitled)'), question.includes('Look at the story map. Check each epic.')]).toEqual([true, true])
+})
+
 test("a card's decision shows as its one-line title right under the card, its answer box only once opened", async ($, on) => {
-  const seeded = seedQueue(on, true, '', [{ id: 'b', text: 'Write the scenarios', steps: [{ text: '[human review] Look at the story map', state: 'pending' }] }])
+  const seeded = seedQueue(on, true, '', [{ id: 'b', text: 'Write the scenarios', steps: [{ text: '[human review] Look at the story map', title: 'Look at the story map', state: 'pending' }] }])
   seeded.stored.openSteps = { value: [], version: 1 }
   const closed = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const line = JSON.stringify(await closed.find({ type: 'Box', key: 'card-decision-b-1' }))
@@ -1481,7 +1501,7 @@ test("folded, the Outstanding decisions box holds its heading alone", async ($, 
 
 // The person: an opened decision repeated its title as the first sentence of its text.
 const TITLED_DECISION = [
-  { id: 'd', text: 'Draw the band', open_decisions: [1], steps: [{ text: '[human review] Can you read the band at a glance now? Reload the plugins, then look above the prompt.', state: 'pending' }] },
+  { id: 'd', text: 'Draw the band', open_decisions: [1], steps: [{ text: '[human review] Can you read the band at a glance now? Reload the plugins, then look above the prompt.', title: 'Can you read the band at a glance now?', state: 'pending' }] },
 ] as Prompt[]
 
 test("an opened decision shows its title once, then the rest of its question under it", async ($, on) => {

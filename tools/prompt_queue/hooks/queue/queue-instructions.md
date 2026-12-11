@@ -14,6 +14,7 @@ This chat's prompt queue: work the person queued for you, in order.
 - When it is done, call item.done with its id, then take the next, until the queue is empty or the person stops you.
 - queue.show answers the queue in brief: one line for each open card, with steps only for a card being worked; every other call of the queue answers only that it worked. Mark a prompt done only once its work is done; never take one off that you have not done.
 - A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band.
+- Give every card a real title of its own when you create it, with queue.new_item, bot.new or item.add_interruption: a short statement of its goal in plain words, never its text's first sentence cut short. Give every [human review] step a title too, its question in one line, such as "Does the band read at a glance now?", in its step's "title" with item.set_steps, or with item-step.set_title. The band shows each card and decision by its title, folded, and marks one with none (untitled). A card already on the queue with no title gets one with item.set_title.
 - A card whose text starts with "[sent back]" is the further work the person's answer asked for on the decision it names: do that work, then end the card with a new [human review] step for the person to look again.
 - A prompt whose text starts with "[decision required]" waits for the person's answer; pass over it.
 - When you take a prompt, first call item.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.
@@ -22,7 +23,7 @@ This chat's prompt queue: work the person queued for you, in order.
 - Keep the order done, then being worked, then not started.
 - {plan on the queue}
 - {test only what changed}
-- Queue new work in one call each: queue.new_item with its text and steps for one card, bot.new with a robot's name, theme and all its cards, each with its steps. After you add, assign, move or take off cards, call queue.show and check what you placed: each card stands once, on the goal or robot you meant, with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.
+- Queue new work in one call each: queue.new_item with its text, title and steps for one card, bot.new with a robot's name, theme and all its cards, each with its title and steps. After you add, assign, move or take off cards, call queue.show and check what you placed: each card stands once, on the goal or robot you meant, with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.
 
 ## Queue, rules given
 
@@ -31,7 +32,7 @@ This chat's prompt queue, worked in order by the queue rules given at this chat'
 ## Keep steps yourself
 
 - Mark each step done with item-step.done as you finish it.
-- A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it.
+- A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it. Give it a title, its question in one line, in its step's "title".
 - A card whose text starts with "[sent back]" is the further work the person's answer asked for on the decision it names: do that work, then end the card with a new [human review] step for the person to look again.
 
 ## Steps not planned
@@ -75,8 +76,8 @@ A cdd server restart, a plugin reload, a redeploy or a retest is never a step of
 
 The person sent this message in this chat, chat "{chat}"; it is on no card of the queue. Decide what it is before any other work:
 1. Only talk (a question, an answer, a complaint or a comment): answer it, and put nothing on the queue.
-2. Work for a goal on the queue{goal being worked}: file it there with item.add_interruption, as a short clean step.
-3. New work no goal covers: queue it with queue.new_item as a card of its own, titled as a short statement of the goal in plain words, with the typing mistakes and any venting left out, and, when its work has clear parts, give it its steps in the same queue.new_item call.
+2. Work for a goal on the queue{goal being worked}: file it there with item.add_interruption, as a short clean step with a title, a short statement of what it asks in plain words.
+3. New work no goal covers: queue it with queue.new_item as a card of its own, with title, a short statement of the goal in plain words written as a title, never the message's first sentence, with the typing mistakes and any venting left out, and, when its work has clear parts, give it its steps in the same queue.new_item call.
 
 {plan on the queue}
 
@@ -242,4 +243,4 @@ You are given a JSON array of prompts a person queued for a coding agent. Group 
 
 ## Review a robot's card
 
-{robot} finished card [{card}]. Before it counts as done, have it reviewed: start a short-lived reviewer with the Agent tool in the background, its description "Reviewer: card {card}" and its prompt starting "Review the commits of card [{card}]", telling it to read only that card's commits (git log --grep {card}) and no other work, and to answer a summary of a few lines with each problem it found. The reviewer is no robot: it holds no card and ends after its answer. Then give card [{card}] its summary as a step with item.add_step(chat="{chat}", item="{card}", text="[review summary] <the summary>"), which opens the card again until the person ticks it; a summary asks the person nothing, so it is never listed among the decisions waiting. For each problem the reviewer found, queue a card to fix it with bot.new with the robot {robot}, so the robot that wrote the work fixes it.
+{robot} finished card [{card}]. Before it counts as done, have it reviewed: start a short-lived reviewer with the Agent tool in the background, its description "Reviewer: card {card}" and its prompt starting "Review the commits of card [{card}]", telling it to read only that card's commits (git log --grep {card}) and no other work, and to answer a summary of a few lines with each problem it found. The reviewer is no robot: it holds no card and ends after its answer. Then give card [{card}] its summary as a step with item.add_step(chat="{chat}", item="{card}", text="[review summary] <the summary>", title="<the summary in one line>"), which opens the card again and lists it among the decisions waiting until the person ticks or answers it. For each problem the reviewer found, queue a card to fix it with bot.new with the robot {robot}, so the robot that wrote the work fixes it.

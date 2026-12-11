@@ -356,14 +356,14 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
   )
 }
 
-/** A card's one-sentence title, as the cdd server gives it; a card the server has not titled shows its text's first
- * sentence, so every card reads as one short line. */
+/** A card's own title, as whoever created it wrote it; a card given none shows UNTITLED, so the person notices it,
+ * never its text cut short, which read as an abbreviation of the card. */
 export function titleOf(prompt: QueuedPrompt): string {
-  return prompt.title || prompt.text.replace(/\s+/g, ' ').split(/(?<=[.?!])\s/)[0]!.slice(0, TITLE_COLUMNS)
+  return prompt.title || UNTITLED
 }
 
-/** The most columns a title takes, as the cdd server cuts them (TITLE_COLUMNS in prompt_queue.py). */
-const TITLE_COLUMNS = 80
+/** What the band shows in place of the title of a card or a decision given none. */
+export const UNTITLED = '(untitled)'
 
 /** An open card's whole text under its title, from the same left edge as its steps and as wide as the band, so it no
  * longer wraps in a narrow column; a press on it, or on the … beside it, edits the card. */
@@ -665,10 +665,10 @@ const NESTED_INDENT = 4
 /** How far an opened decision's question and answer box are indented: under its title, past its ◆. */
 const DECISION_TEXT_INDENT = 2
 
-/** A decision's one-sentence title, as the cdd server gives it; one the server has not titled shows its question's
- * first sentence. */
+/** A decision's own title, its question in one line as its step was given it; a decision given none shows UNTITLED,
+ * its whole question under it once opened. */
 export function decisionTitleOf(decision: WaitingDecision): string {
-  return decision.title || decision.question.replace(/\s+/g, ' ').trim().split(/(?<=[.?!])\s/)[0]!
+  return decision.title || UNTITLED
 }
 
 /** The folded list of answered decisions shows under the cards; its fold is kept as a done-steps fold of this id. */

@@ -242,31 +242,11 @@ _QUALIFIER = re.compile(
     r"|move|remove|add|should|needs?)\b", re.IGNORECASE)
 
 
-# The marks a card's or a step's text may open with, which say what it is, not what it is about, so a title leaves them out.
-_OPENING_MARKS = re.compile(r"^(?:\s*\[(?:decision required|human review|review summary|interruption|sent back|answered|for [^\]]+)\])+\s*", re.IGNORECASE)
-# Where a sentence ends: its stop, question or exclamation mark, followed by a space or the end.
-_SENTENCE_END = re.compile(r"(?<=[.?!])(?:\s|$)")
-# The most columns a title takes: one short line the person reads at a glance.
-TITLE_COLUMNS = 80
-# What ends a title cut short.
-_CUT_SHORT = "…"
-
-
-class ShortTitle:
-    """The one short sentence the queue band shows for a card, a step or a decision: its opening marks taken off, its
-    first sentence, and that cut at a word to TITLE_COLUMNS, so the person reads each at a glance and opens it for the
-    rest."""
-
-    def __init__(self, text: str) -> None:
-        self._text = text
-
-    @property
-    def words(self) -> str:
-        line = " ".join(_OPENING_MARKS.sub("", persons_words(self._text)).split())
-        sentence = _SENTENCE_END.split(line, maxsplit=1)[0].strip()
-        if len(sentence) <= TITLE_COLUMNS:
-            return sentence
-        return f"{sentence[:TITLE_COLUMNS - len(_CUT_SHORT)].rsplit(' ', 1)[0].rstrip(',;:')}{_CUT_SHORT}"
+def _title_of(title: str) -> str:
+    """A title as it was written, on one line: a card's, a step's or a decision's own short statement in plain words,
+    which whoever creates it writes. It is never cut from the text it titles: the band shows a card or decision with
+    none as untitled, so it gets noticed and titled."""
+    return " ".join(persons_words(title).split())
 
 
 class PersonsAnswer:
@@ -294,7 +274,8 @@ class PersonsAnswer:
 
 class PromptStep(TypedDict):
     """One step of an item, as the queue's file and set_steps hold it: its text, where it stands, and, for a step given
-    one, such as an interruption filed with a title, its title, one short sentence the band shows for it. A step has no
+    one, such as an interruption filed with a title or a [human review] step with its question in one line, its title,
+    which the band shows for it and for the decision it asks. A step has no
     behaviour of its own: its item's *ItemSteps* change it, and *ItemStep* is the tool that names one."""
 
     text: str
@@ -309,12 +290,11 @@ class ShownStep(PromptStep, total=False):
 
 
 def _step_of(text: str, state: StepState, title: str) -> PromptStep:
-    """A step of text in state, with title, in short, only when one is given, so a step given none keeps only its text
-    and state in the queue's file."""
+    """A step of text in state, with title only when one is given, so a step given none keeps only its text and state
+    in the queue's file."""
     step: PromptStep = {"text": text, "state": state}
-    short = ShortTitle(title).words if title.strip() else ""
-    if short:
-        step["title"] = short
+    if _title_of(title):
+        step["title"] = _title_of(title)
     return step
 
 
@@ -325,8 +305,9 @@ def _shown(step: PromptStep) -> ShownStep:
 
 class WaitingDecision(TypedDict):
     """A decision waiting on the person: the item it is on, the number from 1 of its human step, or 0 for an item asking
-    a decision itself, its question, the text after its mark, its title, the question's first sentence in short, which
-    the band shows until the person opens it, and whether the person opened it."""
+    a decision itself, its question, the text after its mark, its title, the question in one line as its step's title,
+    or the item's own title for an item asking it, empty when none was given, which the band shows until the person
+    opens it, and whether the person opened it."""
 
     item: str
     step: int
@@ -344,7 +325,7 @@ class DecisionReference(TypedDict):
 
 
 class NewItem(TypedDict, total=False):
-    """An item a call creates whole: its text, its title, one short sentence the band shows for it, and the steps
+    """An item a call creates whole: its text, its title, a short statement of its goal the band shows for it, and the steps
     planned for it, in order, each not started."""
 
     text: str
@@ -527,6 +508,17 @@ class ItemSteps:
         if words:
             self._step(number)["text"] = words
 
+    def title_of(self, number: int) -> str:
+        """The title step number was given; empty for a step given none."""
+        return self._step(number).get("title", "")
+
+    def set_title(self, number: int, title: str) -> None:
+        """Give step number title, its own short statement in plain words; a title of no words takes its title off."""
+        step = self._step(number)
+        step.pop("title", None)
+        if _title_of(title):
+            step["title"] = _title_of(title)
+
     def move(self, step: int, place: int) -> None:
         """Move step number step to place place among the steps, both counted from 1; a place past either end moves
         nothing."""
@@ -610,15 +602,15 @@ class ItemSteps:
         self._steps = [dict(step) for step in worded if step["text"]]
 
     def add(self, text: str, title: str = "") -> None:
-        """Add text as the last step, not started, with title, one short sentence, when one is given."""
+        """Add text as the last step, not started, with title, its own short statement, when one is given."""
         self._steps.append(dict(_step_of(text, "pending", title)))
 
-    def take_off_interruptions(self) -> list[str]:
-        """Take off the person's interruptions not done yet and answer their texts, in order; the agent's own steps and
-        the interruptions already done stay."""
+    def take_off_interruptions(self) -> list[PromptStep]:
+        """Take off the person's interruptions not done yet and answer them, each its text and title, in order; the
+        agent's own steps and the interruptions already done stay."""
         taken = [step for step in self._steps if step["text"].startswith(INTERRUPTION_MARK) and step["state"] != "done"]
         self._steps = [step for step in self._steps if step not in taken]
-        return [step["text"] for step in taken]
+        return [_step_of(step["text"], step["state"], step.get("title", "")) for step in taken]
 
     def _refuse_human_step(self, number: int) -> None:
         step = self._step(number)
@@ -660,13 +652,13 @@ class Item:
 
     @classmethod
     def new(cls, text: str, steps: list[str] | None = None, robot: str = "", title: str = "") -> Item:
-        """A new item of text, with an id of its own, its title, one short sentence, its steps each not started, given
-        to robot. An item given no title is titled by the first sentence of its text."""
+        """A new item of text, with an id of its own, its title, a short statement of its goal in plain words, its steps
+        each not started, given to robot. An item given no title keeps none, and the band shows it untitled."""
         made = cls({"id": uuid.uuid4().hex[:_PROMPT_ID_LENGTH], "text": persons_words(text)})
         if steps:
             made._plan([{"text": step, "state": "pending"} for step in steps])
         made._assign(robot)
-        made._title = ShortTitle(title).words
+        made._title = _title_of(title)
         return made
 
     @classmethod
@@ -697,9 +689,9 @@ class Item:
     @property
     @data_field
     def title(self) -> str:
-        """One short sentence the band shows for it, its text folded under it until the person opens it: the title it
-        was queued with, else the first sentence of its text, in short."""
-        return self._title or ShortTitle(self._text).words
+        """Its own short statement of its goal in plain words, which the band shows with its text folded under it until
+        the person opens it; empty for an item given none, never cut from its text."""
+        return self._title
 
     @property
     @data_field
@@ -776,7 +768,8 @@ class Item:
         return [self._decision(0, self._text[len(DECISION_MARK):].strip())]
 
     def _decision(self, step: int, question: str) -> WaitingDecision:
-        return WaitingDecision(item=self._id, step=step, question=question, title=ShortTitle(question).words, is_open=step in self._open_decisions)
+        title = self.steps.title_of(step) if step else self._title
+        return WaitingDecision(item=self._id, step=step, question=question, title=title, is_open=step in self._open_decisions)
 
     @property
     def asks_person(self) -> str:
@@ -895,6 +888,12 @@ class Item:
 
     @mcp
     @agent_tool
+    def set_title(self, title: str) -> dict:
+        """Give this card title, a short statement of its goal in plain words, which the queue band shows for it with its text folded under it: written as a title, never its text's first sentence cut short. A title of no words takes its title off, and the band shows it untitled. Answers only that it worked."""
+        return self._held_queue.change(self._id, lambda found: found._set_title(title))
+
+    @mcp
+    @agent_tool
     def set_decision_open(self, step: int, is_open: bool) -> dict:
         """The person's press on the title of the decision waiting on this card at step, 0 for the card's own: open, its whole question shown under its title, or closed to the title alone, in the card and in Outstanding decisions alike. It stays as they left it. A decision that no longer waits is refused. Answers only that it worked."""
         return self._held_queue.change(self._id, lambda found: found._set_decision_open(step, is_open))
@@ -902,14 +901,14 @@ class Item:
     @mcp
     @agent_tool
     def add_interruption(self, text: str, title: str = "") -> dict:
-        """File a message the person sent under this item, the goal it belongs to: it becomes the item's last step, not started, its text starting [interruption], with title, one short sentence saying what it asks, and a done item opens again, since it has work again. Move it to an item of its own with queue.new_item when it is separate work. A message that is only spaces files nothing and opens nothing. Answers only that it worked."""
+        """File a message the person sent under this item, the goal it belongs to: it becomes the item's last step, not started, its text starting [interruption], with title, a real title you write, a short statement of what it asks in plain words, and a done item opens again, since it has work again. Move it to an item of its own with queue.new_item when it is separate work. A message that is only spaces files nothing and opens nothing. Answers only that it worked."""
         return self._held_queue.change(self._id, lambda found: found._interrupt(text, title))
 
     @mcp
     @agent_tool
-    def add_step(self, text: str) -> dict:
-        """Add the person's words of text as this item's last step, not started, keeping every step it had in the state it was: a done item opens again, since it has work again. Text that is only spaces adds nothing and opens nothing. Answers only that it worked."""
-        return self._held_queue.change(self._id, lambda found: found._add_step(text))
+    def add_step(self, text: str, title: str = "") -> dict:
+        """Add the person's words of text as this item's last step, not started, with title, a short statement in plain words, for a [human review] question or a [review summary] the decision's title the band shows, keeping every step it had in the state it was: a done item opens again, since it has work again. Text that is only spaces adds nothing and opens nothing. Answers only that it worked."""
+        return self._held_queue.change(self._id, lambda found: found._add_step(text, title))
 
     @mcp
     @agent_tool
@@ -1004,6 +1003,9 @@ class Item:
     def _set_open(self, is_open: bool) -> None:
         self._is_open = is_open
 
+    def _set_title(self, title: str) -> None:
+        self._title = _title_of(title)
+
     def _set_decision_open(self, step: int, is_open: bool) -> None:
         self.decision_at(step)
         others = [opened for opened in self._open_decisions if opened != step]
@@ -1037,11 +1039,11 @@ class Item:
         self._has_steps = True
         self._is_done = False
 
-    def _add_step(self, text: str) -> None:
+    def _add_step(self, text: str, title: str = "") -> None:
         words = persons_words(text)
         if not words:
             return
-        self.steps.add(words)
+        self.steps.add(words, title)
         self._has_steps = True
         self._is_done = False
 
@@ -1050,7 +1052,7 @@ class Item:
 
     def split_off(self) -> list[Item]:
         """Each interruption filed under it and not done yet, taken off its steps as an item of its own, given its bot."""
-        return [Item.new(text, robot=self._robot) for text in self.steps.take_off_interruptions()]
+        return [Item.new(step["text"], robot=self._robot, title=step.get("title", "")) for step in self.steps.take_off_interruptions()]
 
     def delete_attachments(self, folder: Path) -> None:
         """Delete the files queued with it that folder, the chat's attachments folder, holds, as it leaves the queue:
@@ -1154,6 +1156,12 @@ class ItemStep:
 
     @mcp
     @agent_tool
+    def set_title(self, title: str) -> dict:
+        """Give this step title, a short statement in plain words: for a [human review] or [review summary] step, its question in one line, which the queue band shows as the decision's title with the whole question folded under it. A title of no words takes its title off. Answers only that it worked."""
+        return self._changing(lambda steps: steps.set_title(self._number, title))
+
+    @mcp
+    @agent_tool
     def move(self, place: int) -> dict:
         """Move this step to place place among its item's steps, counted from 1, as the step's up and down buttons do; a place past either end moves nothing. Answers only that it worked."""
         return self._changing(lambda steps: steps.move(self._number, place))
@@ -1207,7 +1215,7 @@ class Bot:
     @mcp
     @agent_tool
     def new(cls, chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, kind: str = "", *, call: ToolCall) -> dict:
-        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, its kind, strategic or tactical as the agent it is started as, and its items, each {text, title, steps}, the title one short sentence the band shows for it, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme and kind when they are empty. A bot with no name, or a kind that is neither strategic nor tactical, is refused. Answers only that it worked, with the ids of the new items."""
+        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, its kind, strategic or tactical as the agent it is started as, and its items, each {text, title, steps}, the title a real title you write, a short statement of the card's goal in plain words, never its text's first sentence, which the band shows for it, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme and kind when they are empty. A bot with no name, or a kind that is neither strategic nor tactical, is refused. Answers only that it worked, with the ids of the new items."""
         return Queue.load(chat, call=call).new_bot(name, theme, items or [], kind)
 
     @property
@@ -1687,7 +1695,7 @@ class Queue:
     @mcp
     @agent_tool
     def new_item(self, text: str, steps: list[str] | None = None, title: str = "") -> dict:
-        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, one short sentence the band shows for it with its text folded under it (the text's first sentence when none is given), and with steps, when given, as its planned steps, in order, each not started: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A slash command queued runs as that command. Text that is only spaces is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
+        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none shows as untitled), and with steps, when given, as its planned steps, in order, each not started: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A slash command queued runs as that command. Text that is only spaces is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
         made = Item.new(text, steps, title=title)
         if not made.text:
             raise ItemTextEmpty(self._chat)
@@ -1703,7 +1711,8 @@ class Queue:
         if not asked:
             raise FullRunTiersUnknown(tiers)
         named = asked[0] if len(asked) == 1 else f"{', '.join(asked[:-1])} and {asked[-1]}"
-        made = Item.new(f"Full run, asked by the person: run the whole {named} {'tier' if len(asked) == 1 else 'tiers'} once, then fix what they find", robot=LEAD_ROBOT)
+        tier_word = 'tier' if len(asked) == 1 else 'tiers'
+        made = Item.new(f"Full run, asked by the person: run the whole {named} {tier_word} once, then fix what they find", robot=LEAD_ROBOT, title=f"Run the whole {named} {tier_word} and fix what fails")
         with self._file.held():
             self._keep([*self.prompts, made])
         return _ok(id=made.id)
