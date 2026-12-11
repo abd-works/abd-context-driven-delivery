@@ -1321,7 +1321,7 @@ test("a card the person's tick of its last review step finished still shows its 
   const lastReviewed = [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'done' }, { text: '[human review] Look at the story map', state: 'pending' }] }] as Prompt[]
   await pressedQueue($, on, lastReviewed, ['card-decision-a-2-review'])
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const shown = [Boolean(await ui.find({ type: 'Box', key: 'step-row-a-1' })), Boolean(await ui.find({ type: 'Box', key: 'step-row-a-2' })), JSON.stringify(await ui.find({ type: 'Box', key: 'card-controls-a' })).includes('2/2')]
+  const shown = [Boolean(await ui.find({ type: 'Box', key: 'step-row-a-1' })), Boolean(await ui.find({ type: 'Box', key: 'step-row-a-2' })), JSON.stringify(await ui.find({ type: 'Box', key: 'card-lead-a' })).includes('2/2')]
   await ui.unmount()
 
   // The ticked review step is the card's decision no more, and is never drawn among its steps.
@@ -2097,14 +2097,14 @@ test("a card with steps shows how many are done, and opens them under it", async
   ] as Prompt[])
 
   const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const progress = await pressed.find({ type: 'Box', key: 'steps-a' })
-  await pressed.press({ key: 'card-title-a' })
+  const progress = await pressed.find({ type: 'Button', key: 'steps-a' })
+  await pressed.press({ key: 'steps-a' })
   await pressed.unmount()
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
   expect(progress).toBeDefined()
-  expect((await ui.find({ type: 'Box', key: 'card-controls-a' }))?.text).toContain('1/2')
-  expect((await ui.find({ type: 'Box', key: 'card-controls-b' }))?.text).toContain('+')
+  expect((await ui.find({ type: 'Box', key: 'card-lead-a' }))?.text).toContain('1/2')
+  expect((await ui.find({ type: 'Box', key: 'card-lead-b' }))?.text).toContain('+')
   expect((await ui.find({ type: 'Box', key: 'step-row-a-1' }))?.text.replace(/\s+/g, '').replace('Chooseforthetoolbar', '').includes('✓Readtheepic')).toBe(true)
   expect((await ui.find({ type: 'Box', key: 'step-row-a-2' }))?.text.replace(/\s+/g, '').replace('Chooseforthetoolbar', '').includes('●Writethestories')).toBe(true)
   await ui.unmount()
@@ -2135,24 +2135,46 @@ for (const isSelected of [false, true]) {
 test('a card whose steps show draws them in the card\'s own column, under its row', async ($, on) => {
   seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'pending' }] }] as Prompt[]).stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const card = await ui.find({ type: 'Box', key: 'card-a' })
+  const card = await ui.find({ type: 'Box', key: 'card-column-a' })
   await ui.unmount()
 
   expect([card?.props.flexDirection, JSON.stringify(card?.children).indexOf('card-row-a') < JSON.stringify(card?.children).indexOf('steps-of-a')]).toEqual(['column', true])
 })
 
-// The count sits in the controls column at the line's right, one width on every line, which a title never shrinks.
-test("a card's progress sits in its line's controls column, which a long title cannot push past the card's right edge", async ($, on) => {
-  seedQueue(on, true, '', [
+// The person: "I liked the numbers on the left, and clicking opens the tasks". The count stands before the title, in a
+// box of one width, so every title starts at one x; a press on it opens the card's steps.
+test("a card's step count stands before its title in a box of one width, and a press on it opens the card's steps", async ($, on) => {
+  const seeded = seedQueue(on, true, '', [
     { id: 'a', text: 'Write the scenarios', title: 'Write the scenarios '.repeat(20), steps: [{ text: 'Read the epic', state: 'done' }, { text: 'Write the stories', state: 'pending' }] },
+    { id: 'b', text: 'Run the unit tier' },
   ] as Prompt[])
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const controls = await ui.find({ type: 'Box', key: 'card-controls-a' })
-  const row = JSON.stringify((await ui.find({ type: 'Box', key: 'card-row-a' }))?.children)
+  const [lead, other] = [await ui.find({ type: 'Box', key: 'steps-box-a' }), await ui.find({ type: 'Box', key: 'steps-box-b' })]
+  const card = JSON.stringify(await ui.find({ type: 'Box', key: 'card-a' }))
+  await ui.press({ key: 'steps-a' })
   await ui.unmount()
 
-  expect([JSON.stringify(controls).includes('"steps-a"'), controls?.props.flexShrink, row.indexOf('"card-title-a"') < row.indexOf('"steps-a"')]).toEqual([true, 0, true])
+  expect([lead?.text.includes('1/2'), lead?.text.includes('1 of 2 steps done — show the steps'), other?.text.includes('+'), lead?.props.width, other?.props.width, card.indexOf('"steps-a"') < card.indexOf('"card-title-a"'), (seeded.stored.openCards?.value as Record<string, boolean>).a])
+    .toEqual([true, true, true, 5, 5, true, true])
+})
+
+// The person: "line up the …". Every title box runs to one column, less where its title starts, so the … of a card and
+// of its decision stand at one x; and what an opened title shows stands in the title's own column, a little in from it.
+test("a card's … and its decision's … stand in one column, and the card's text and decisions stand in the title's column, indented from it", async ($, on) => {
+  seedQueue(on, true, '', REVIEWED.map(prompt => ({ ...prompt, is_open: true, open_decisions: [2] })))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const [cardTitle, decisionTitle] = [await ui.find({ type: 'Box', key: 'card-title-box-a' }), await ui.find({ type: 'Box', key: 'card-decision-a-2-title-box' })]
+  const column = await ui.find({ type: 'Box', key: 'card-column-a' })
+  const body = await ui.find({ type: 'Box', key: 'card-body-a' })
+  const lead = await ui.find({ type: 'Box', key: 'card-lead-a' })
+  await ui.unmount()
+  const kids = JSON.stringify(column?.children)
+
+  const indent = body?.props.paddingLeft as number
+  expect([(cardTitle?.props.width as number) - (decisionTitle?.props.width as number), indent > 0, kids.includes('"card-row-a"') && kids.includes('"card-body-a"'), lead?.props.flexShrink])
+    .toEqual([indent, true, true, 0])
 })
 
 const ATTACHED = [
