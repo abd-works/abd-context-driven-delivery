@@ -137,6 +137,8 @@ class GraphReads:
         # Files edits wrote and changed the graph for while another call's worker built, read again once its answer is
         # held, so the answer, made from the graph as it was before them, does not undo them.
         self._edited_beside_build: list[Path] = []
+        # Held while an edit on another thread notes a file in that list, or the call holding the reads takes it.
+        self._noting = threading.Lock()
         self._refreshed = RefreshedFiles()
         # The practices of a graph held as it was saved whose files no current has checked since: a server restarted
         # while another still held edits it had not saved holds a graph older than the files.
@@ -550,14 +552,25 @@ class GraphReads:
         self._edited_beside_build.extend(files)
         return True
 
+    def noted_beside_build(self, files: list[Path]) -> None:
+        """Note files, which an edit of a node writes, and changes the graph for in place, while another call holds the
+        graph's reads, to be read again once that call's build is held (``_changed_meanwhile``): its build read the
+        files, or its worker the graph, before the edit, so the nodes it puts in the graph would undo the edit, as a
+        check's refresh running beside screen.move_shown_to left the screen showing none of the 32 links it moved
+        there (card 2f5349326f11)."""
+        if self.changing.is_held_elsewhere:
+            with self._noting:
+                self._edited_beside_build.extend(files)
+
     def _changed_meanwhile(self) -> list[str]:
         """The files edits changed the graph for while a worker built, handed over once to be read again, since the
         worker's answer was made from the graph before them; none for a refresh made beside another call's build, which
         that call reads again once it holds its worker's answer."""
         if not self.changing.is_held_here or not self._edited_beside_build:
             return []
-        files = sorted({str(file) for file in self._edited_beside_build})
-        self._edited_beside_build = []
+        with self._noting:
+            files = sorted({str(file) for file in self._edited_beside_build})
+            self._edited_beside_build = []
         return files
 
     def changed_unsaved(self) -> None:

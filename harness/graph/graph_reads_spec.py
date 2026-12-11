@@ -297,6 +297,33 @@ def counted(graph: Graph) -> HeldBuild:
 
 # Ripple-3 (card 4879c4ec5400): the after-edit check refreshed its file, then each fidelity's validate refreshed the
 # same file again, a second build as long as the first, which on a whole repository's graph took minutes.
+# Card 2f5349326f11: screen.move_shown_to wrote its 32 links on another screen while a check's refresh held the graph's
+# reads, and the nodes that refresh put in the graph, read before the move, showed none of them on that screen.
+with description("a graph's refresh holding its reads while an edit on another thread writes a file") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-noted-beside-"))
+        graph = shop(self.folder)
+        build = HeldBuild(graph)
+        refresh = threading.Thread(target=graph.reads.refresh, args=([str(self.folder / FIRST)],), kwargs={"apart": False, "checks": False})
+        refresh.start()
+        build.started.wait(10)
+        (self.folder / WAITING[0]).write_text("class Till:\n    def paid(self) -> int:\n        return 1\n", encoding="utf-8")
+        graph.reads.noted_beside_build([self.folder / WAITING[0]])
+        build.let_go()
+        refresh.join(30)
+        self.build = build
+        self.operations = sorted(node.name for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("Operation"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should read the file the edit noted again once its own build ends"):
+        expect(self.build.runs).to(equal(2))
+
+    with it("should hold the file as the edit wrote it"):
+        expect(self.operations).to(contain("paid"))
+
+
 with description("a graph's refresh of a file its last refresh read") as self:
     with before.all:
         self.folder = Path(tempfile.mkdtemp(prefix="cdd-refreshed-again-"))

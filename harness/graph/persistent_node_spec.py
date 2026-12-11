@@ -84,6 +84,11 @@ class _Reads:
     def __init__(self) -> None:
         self.refreshed: list[list[str]] = []
         self.on_refresh = lambda: None
+        # Each list of files an edit noted to be read again after a build another call holds the reads for.
+        self.noted: list[list[Path]] = []
+
+    def noted_beside_build(self, files: list[Path]) -> None:
+        self.noted.append(list(files))
 
     def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> None:
         self.refreshed.append(paths)
@@ -196,6 +201,9 @@ with shared_context("a persistent node of a practice"):
 
         with it("should record its own format passed the change"):
             expect(self.graph.changes.position_of(MARKDOWN)).to(equal(1))
+
+        with it("should note its file to be read again after a build another call holds the graph's reads for, before and after it is written"):
+            expect(self.graph.reads.noted).to(equal([[self.node.written_file], [self.node.written_file]]))
 
     # Card 354188e4ae03: an edit tool answers its whole model, a story's its story map of nearly a million characters,
     # which a chat is sent only the node edited in place of.

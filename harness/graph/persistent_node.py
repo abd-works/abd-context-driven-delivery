@@ -1039,7 +1039,13 @@ class PersistentNode(ModelNode):
             writes.write_waiting()
             logged = change if replaying else log.append(self._with_places_kept(change))
             taken: list[bool] = []
+            # A build another call holds the graph's reads for would put back the nodes of the file as it was before
+            # the edit, so the file is noted to be read again once that build is held: before the edit, and after it
+            # for a build that took the noted files while it was made.
+            reads = self.persisted_on.reads
+            reads.noted_beside_build([self.written_file])
             answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
+            reads.noted_beside_build([self.written_file])
             if not taken and self._behind_in_own_format(logged):
                 # The graph does not hold a change its own format refused, so no other format can write it: each waits
                 # before it in the log with no failed write, and graph.synch writes it everywhere.
