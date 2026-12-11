@@ -113,6 +113,33 @@ def _two_actions_ux_map() -> UxMap:
                          ((4, "the Customer removes the Atlas line"), (5, "the cart holds only Ace")))
 
 
+# An outline of two actions whose second When is only a placeholder, which its "keep both" row leaves empty.
+_MAYBE_REMOVE = path_of(_LINE_EPICS, "Add Line To Cart › Add a line, maybe remove one")
+
+
+def _maybe_remove_steps(row: int) -> list:
+    """The step rows of the outline "Add a line, maybe remove one", its row at place row picked, carried out as step
+    groups: the Given alone, then each When with its Then. Each row as its label and
+    whether it stands apart as the first line of a group after the first (sm-pair)."""
+    story_map = _two_actions_map()
+    outline = story_map.epics[0].epics[0].stories[0].scenarios[0]
+    outline.name = "Add a line, maybe remove one"
+    outline.steps[3].text = "{second action}"
+    outline.steps[4].text = "the cart holds {left}"
+    outline.examples["remove one"] = {"second action": "the Customer removes the Atlas line", "left": "only Ace"}
+    outline.examples["keep both"] = {"second action": "", "left": "Atlas and Ace"}
+    ux_map = _carrying_out("Add Line To Cart › Add a line, maybe remove one",
+                           ((2, "the Customer adds a line on plan Ace"), (3, "the cart holds Atlas and Ace")),
+                           ((4, "{second action}"), (5, "the cart holds {left}")))
+    run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => " + _rows_of(_MAYBE_REMOVE, "Add a line, maybe remove one: remove one", "Add a line, maybe remove one: keep both") + " };\nconst explorer = new Component();").replace(
+        "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
+        "console.log(JSON.stringify(shown.rows.filter((row) => / sm-k4/.test(row.cls)).map((row) => [row.label, / sm-pair/.test(row.cls)])));")
+    files = GraphCanvas.of(story_map, ux_map).files()
+    code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+    answer = subprocess.run(["node", "-e", run, json.dumps([[_ADD_LINE, _MAYBE_REMOVE, row]])], input=code, capture_output=True, text=True, check=True)
+    return [tuple(one) for one in json.loads(answer.stdout)]
+
+
 def _explored(story_map: StoryMap, ux_map: UxMap, *calls: list) -> dict:
     files = GraphCanvas.of(story_map, ux_map).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
@@ -443,6 +470,15 @@ with description("a story explorer that a screen moves") as self:
 
         with it("should hand the screen the picked row's values, as its Examples table gives them, so the screen starts from them"):
             expect(_outline_steps([_CREDENTIALS, _INVALID, 1])["example"]).to(equal({"example": "password missing letters", "message": "password rule", "hint": "the password rule is shown under the field"}))
+
+        # Review of card 09e20e51b3b8: the gap between step groups sat only on a group's first line, so it went when that
+        # line was left out.
+        with it("should set the first line still shown of a step group apart when the row leaves the group's first line empty"):
+            expect(_maybe_remove_steps(1)).to(equal([("Given the Customer has a cart with one Atlas line", False), ("When the Customer adds a line on plan Ace", True),
+                                                     ("Then the cart holds Atlas and Ace", False), ("Then the cart holds Atlas and Ace", True)]))
+
+        with it("should set a step group's first line apart when the row fills it"):
+            expect(_maybe_remove_steps(0)[3]).to(equal(("When the Customer removes the Atlas line", True)))
 
         with it("should show a step line the picked row fills"):
             expect(_outline_steps([_CREDENTIALS, _INVALID, 1])["every"][-1]).to(equal(["And the password rule is shown under the field", True]))
