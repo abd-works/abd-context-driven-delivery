@@ -47,6 +47,19 @@ EDITS = (
 )
 
 
+# A batch like the one of 26 UX edits that ran six minutes before the server died at 05:07:06Z on 2026-12-11 (GitHub
+# #189): new screens, regions and controls, renames and field edits, spread over the map.
+BATCH_OF_26 = (
+    [{"tool": "ux-map.new_screen", "arguments": {**_at("shop"), "name": f"Added Screen {number}"}} for number in range(4)]
+    + [{"tool": "screen.new_region", "arguments": {**_at(f"shop/screen-{number}"), "name": "Added Region"}} for number in range(15, 23)]
+    + [{"tool": "region.new_control", "arguments": {**_at(f"shop/screen-{number}/region-0"), "name": "Added Control", "control_type": "button"}} for number in range(23, 29)]
+    + [{"tool": "screen.rename", "arguments": {**_at(f"shop/screen-{number}"), "name": f"Renamed Screen {number}"}} for number in range(31, 35)]
+    + [{"tool": "control.edit_field", "arguments": {**_at(f"shop/screen-{number}/region-1/control-1-0"), "field": "label", "text": "Edited"}} for number in range(35, 39)]
+)
+# How long the batch of 26 may take: the one it replays held a server thread for six minutes.
+BATCH_OF_26_MOST_SECONDS = 15.0
+
+
 class RealSizeProject(ShopProject):
     """The shop project holding the real-size map and its board in place of the shop's own."""
 
@@ -75,6 +88,9 @@ with description("a UX map the size of the guidance page's, edited from a chat w
         started = time.monotonic()
         self.batch = self.project.batch_from_chat([{"tool": "screen.new_region", "arguments": {**_at(f"shop/screen-{number}"), "name": "Added"}} for number in range(5, 15)])
         self.batch_took = time.monotonic() - started
+        started = time.monotonic()
+        self.batch_of_26 = self.project.batch_from_chat(BATCH_OF_26)
+        self.batch_of_26_took = time.monotonic() - started
 
     with it("should take every edit"):
         expect({tool: raised for tool, raised in self.raised.items() if raised}).to(equal({}))
@@ -90,3 +106,12 @@ with description("a UX map the size of the guidance page's, edited from a chat w
 
     with it("should write a batch of ten edits in less time than five edits made apart"):
         expect(self.batch_took).to(be_below(5 * max(self.took.values())))
+
+    with it("should take each edit of the batch of 26 that once ran six minutes"):
+        expect([edit["failure"] for edit in self.batch_of_26["edits"] if edit["failure"]]).to(equal([]))
+
+    with it("should write the batch of 26 well within a minute"):
+        expect(self.batch_of_26_took).to(be_below(BATCH_OF_26_MOST_SECONDS))
+
+    with it("should leave every format written after the batches"):
+        expect(self.project.behind()).to(equal({}))
