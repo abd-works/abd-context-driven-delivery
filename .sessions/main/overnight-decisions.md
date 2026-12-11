@@ -44,3 +44,6 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - a 26-edit batch heavy spec.
     Decided by Analyst: import cdd_guidance only, because importing the whole checkout hung; a guidance module that fails to import is logged and the server still starts; "stale" means the content changed, not the file time; only the UX map and scenarios files count, not the story map; and "a review step must name a published version" was left for Queue. **Check:** whether harness modules should also be imported at start (Analyst can open a card), and whether a story map rename should mark a canvas version stale.
     The lead gave harness/mcp to the Server robot from here on, since Analyst's step touched files Server is changing.
+26. **Heavy specs for Analyst's step 4:**
+    - pass: server_death 2, guidance_modules 2, real_size_map_edits 8, front_door 15, front_door_swap 4, mcp_server_host 39, server_owner 3;
+    - fail: **older_front_door_heavy_spec, 2 of 11.** After a restart the door's version doesn't match the checkout's front_door.py, which changed in 6c7553188. Sent to Server, which now owns harness/mcp.
