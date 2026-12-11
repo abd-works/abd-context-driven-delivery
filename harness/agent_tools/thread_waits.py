@@ -116,6 +116,25 @@ class WaitedLock:
             self._taken()
         return taken
 
+    @contextmanager
+    def let_go(self) -> Iterator[None]:
+        """Let go of the lock wholly while the block runs, however many times this thread took it, then take it back
+        as many times, waiting for another holder as ``with`` does; nothing for a thread that does not hold it. A call
+        that waits on a worker process while holding the lock lets it go so, and every other call may change what it
+        guards meanwhile."""
+        if not self._lock._is_owned():
+            yield
+            return
+        depth, holder = self._depth, self._holder
+        for _ in range(depth):
+            self.release()
+        try:
+            yield
+        finally:
+            for _ in range(depth):
+                self.taken_unless(lambda: False)
+            self._holder = holder
+
     def release(self) -> None:
         """Let go of the lock this thread took once."""
         self._depth -= 1

@@ -629,7 +629,11 @@ class GraphReads:
         A refresh that joins, as the check after each edit asks, joins the refreshes waiting for the graph that join
         too (``JoinedRefresh``): the first of them to take the graph refreshes every waiting one's files in one build and
         writes each one's own nodes at its own checked file, so a burst of edits that arrive while another refresh runs
-        costs one more build, not one for each edit (defect #129)."""
+        costs one more build, not one for each edit (defect #129). Its worker builds with the graph's reads let go of
+        (``BuildTask.lets_reads_go``), so every tool call reads and changes the graph meanwhile rather than wait out
+        the build: the worker writes the checked file from the graph it built, which holds the files as the refresh
+        read them, and when another call changed the graph meanwhile the refreshed files are read again once the answer
+        is taken, since the answer was made from the graph before that change."""
         if not joins:
             with self.changing:
                 self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked), apart=apart))
@@ -661,9 +665,9 @@ class GraphReads:
         checks = joined.checks
         try:
             if len(checks) == 1:
-                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart, lets_reads_go=True), keeps_stale=True)
                 return
-            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart, lets_reads_go=True), keeps_stale=True)
             for check in checks:
                 check.write(self._graph)
         except Exception as failure:
@@ -732,6 +736,7 @@ class GraphReads:
         except Exception as failure:
             self._stale_because = GraphRebuilt.from_failure(failure)
             raise
+        self._edited_beside_build.extend(self._graph.build.read_again_after_build())
         self._read_edited_beside_build()
 
     def _rebuild_stale(self, scope: LoadScope, task: BuildTask) -> GraphLoaded:

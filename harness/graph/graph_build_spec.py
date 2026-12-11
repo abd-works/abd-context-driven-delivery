@@ -4,13 +4,15 @@ from pathlib import Path
 
 import shutil
 import tempfile
+import threading
 
 from mamba import before, context, describe, it
 from expects import equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.graph_build import FILES_REFRESHED_IN_PROCESS, BuildStep, BuildTask, HeldAnswer
+from harness.graph.graph_build import FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, HeldAnswer, WorkerBuild
+from harness.graph.saved_graph import SavedGraph
 from harness.graph.load_scope import LoadScope
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
@@ -267,3 +269,120 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
         with it("reads no practice again"):
             self.graph.reads.refresh([str(self.folder / "notes.txt")], apart=False)
             expect(self.read).to(equal([]))
+
+
+class _HeldWorker:
+    """A kept worker that carries out each order once it is let go, saying when it starts; each run answers 0."""
+
+    def __init__(self) -> None:
+        self.started = threading.Event()
+        self.let_go = threading.Event()
+        self.runs = 0
+
+    def run(self, files: list[str]) -> int:
+        self.runs += 1
+        self.started.set()
+        self.let_go.wait(10)
+        return 0
+
+
+class _ReadsTaken:
+    """Whether another thread could take the graph's reads, asked while a build's worker runs."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.taken = threading.Event()
+        threading.Thread(target=self._taken, args=(graph,), daemon=True).start()
+
+    def _taken(self, graph: Graph) -> None:
+        if graph.reads.changing.taken_unless(lambda: True):
+            self.taken.set()
+            graph.build.changed_by([Path("shop/till.py")], graph.build.revision)
+            graph.reads.changing.release()
+
+
+def _worker_build(graph: Graph, worker: _HeldWorker, lets_reads_go: bool) -> WorkerBuild:
+    """A build of graph carried out by worker, whose answer is taken as nothing, noting what other calls change
+    meanwhile when it lets the reads go (``meanwhile``)."""
+    build = WorkerBuild(graph, worker, graph.build._worker_turn, ChangedMeanwhile() if lets_reads_go else None)
+    build._take_answer = lambda answer, changes_file: None
+    return build
+
+
+def _carried_out(graph: Graph, build: WorkerBuild) -> threading.Thread:
+    def carried() -> None:
+        changing = graph.reads.changing
+        changing.taken_unless(lambda: False)
+        changing.taken_unless(lambda: False)
+        try:
+            build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), Path(tempfile.mkdtemp()) / "answer.json")
+        finally:
+            changing.release()
+            changing.release()
+    thread = threading.Thread(target=carried, daemon=True)
+    thread.start()
+    return thread
+
+
+# Card efe516485ccf: each after-edit check of a code file held the graph's reads through its worker's whole build, so a
+# graph.refresh of ux.json waited over ten minutes behind a robot's run of edits.
+with describe("a worker build of a graph"):
+    with before.each:
+        self.graph = Graph()
+        self.worker = _HeldWorker()
+
+    with context("that lets the graph's reads go while its worker runs"):
+        with before.each:
+            self.thread = _carried_out(self.graph, _worker_build(self.graph, self.worker, True))
+            self.worker.started.wait(10)
+            self.reads = _ReadsTaken(self.graph)
+            self.taken_while_running = self.reads.taken.wait(2)
+            self.worker.let_go.set()
+            self.thread.join(10)
+
+        with it("lets another call take the reads while the worker runs"):
+            expect(self.taken_while_running).to(equal(True))
+
+        with it("ends once the worker answers"):
+            expect(self.thread.is_alive()).to(equal(False))
+
+    with context("that keeps the graph's reads while its worker runs"):
+        with before.each:
+            self.thread = _carried_out(self.graph, _worker_build(self.graph, self.worker, False))
+            self.worker.started.wait(10)
+            self.reads = _ReadsTaken(self.graph)
+            self.taken_while_running = self.reads.taken.wait(0.05)
+            self.worker.let_go.set()
+            self.thread.join(10)
+
+        with it("lets no other call take the reads while the worker runs"):
+            expect(self.taken_while_running).to(equal(False))
+
+    with context("whose graph another call changes while the worker runs with the reads let go"):
+        with before.each:
+            self.build = _worker_build(self.graph, self.worker, True)
+            self.thread = _carried_out(self.graph, self.build)
+            self.worker.started.wait(10)
+            _ReadsTaken(self.graph).taken.wait(2)
+            self.worker.let_go.set()
+            self.thread.join(10)
+
+        with it("notes the files the other call changed"):
+            expect(self.build._meanwhile.files).to(equal([Path("shop/till.py")]))
+
+    with context("started while another build's worker runs with the reads let go"):
+        with before.each:
+            first = _carried_out(self.graph, _worker_build(self.graph, self.worker, True))
+            self.worker.started.wait(10)
+            self.second_worker = _HeldWorker()
+            self.second_worker.let_go.set()
+            second = _carried_out(self.graph, _worker_build(self.graph, self.second_worker, False))
+            self.ran_beside = self.second_worker.started.wait(0.05)
+            self.worker.let_go.set()
+            first.join(10)
+            second.join(10)
+
+        with it("waits for the worker until the first build's worker answers"):
+            expect(self.ran_beside).to(equal(False))
+
+        with it("then has the worker carry out its order"):
+            expect(self.second_worker.runs).to(equal(1))

@@ -134,6 +134,36 @@ with description("a lock whose taking counts as waiting"):
             expect(holder.is_alive()).to(equal(False))
 
 
+    # Card efe516485ccf: an after-edit check held the graph's reads through a worker's whole build.
+    with context("that this thread holds twice and lets go of wholly for a while"):
+
+        with before.each:
+            self.lock.taken_unless(lambda: False)
+            self.lock.taken_unless(lambda: False)
+            self.free_meanwhile = _free_while_let_go(self.lock)
+            self.held_after = self.lock._lock._is_owned()
+            self.lock.release()
+            self.lock.release()
+
+        with it("should be free for another thread meanwhile"):
+            expect(self.free_meanwhile).to(equal(True))
+
+        with it("should be held as many times again after"):
+            expect([self.held_after, self.lock._lock._is_owned()]).to(equal([True, False]))
+
+
+def _free_while_let_go(lock: WaitedLock) -> bool:
+    """Whether another thread could take lock and let it go while this thread lets go of it wholly."""
+    letting_go = lock.let_go()
+    letting_go.__enter__()
+    try:
+        holder = _held_by_another_thread(lock, 0)
+        holder.join(5)
+        return not holder.is_alive()
+    finally:
+        letting_go.__exit__(None, None, None)
+
+
 def _held_by_a_call(lock: WaitedLock, seconds: float, call: ToolCall | None) -> threading.Thread:
     """A thread answering call, or none, that takes lock, says it is reading the graph, holds the lock for seconds, then
     lets it go; started once it holds the lock."""

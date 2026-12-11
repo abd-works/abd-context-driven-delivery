@@ -16,7 +16,8 @@ import shutil
 import tempfile
 import threading
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
@@ -140,12 +141,15 @@ class BuildTask:
     so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
     order never says apart."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, lets_reads_go: bool = False) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
         self.apart = apart
         self.checks = checks
+        # Whether the graph's reads are let go of while a worker carries the task out (``GraphBuild.run``), as an
+        # after-edit check's refresh lets them go; the server keeps it, and a worker's order never says it.
+        self.lets_reads_go = lets_reads_go
 
     @classmethod
     def from_document(cls, document: BuildTaskDocument) -> BuildTask:
@@ -388,31 +392,80 @@ class HeldAnswer:
         return None
 
 
+class ChangedMeanwhile:
+    """What other calls changed in a graph while a build that let its reads go waited on its worker: the files they
+    read again or edited, or that one of them read the whole working copy (whole)."""
+
+    def __init__(self) -> None:
+        self.files: list[Path] = []
+        self.whole = False
+
+    def note(self, files: list[Path] | None) -> None:
+        """Note a change made from files, or from the whole working copy when none are named."""
+        if files is None:
+            self.whole = True
+            return
+        self.files.extend(files)
+
+
 class WorkerBuild:
     """One order carried out by a worker process (*WorkerProcess*), which reports its progress as it goes, writes the graph it built to the answer file it is
     given, and, for a refresh the order asks it of, what it changed to a file of its own. The graph the order was made
     for holds what the worker answers."""
 
-    def __init__(self, graph: Graph, worker: KeptWorkerProcess) -> None:
+    def __init__(self, graph: Graph, worker: KeptWorkerProcess, worker_turn: threading.Lock, meanwhile: ChangedMeanwhile | None = None) -> None:
         self._graph = graph
         self._worker = worker
+        self._worker_turn = worker_turn
+        # What other calls change while the worker builds with the reads let go of; none for a build that keeps them.
+        self._meanwhile = meanwhile
 
     def carry_out(self, ordered: Callable[[], BuildOrder], answer: Path) -> None:
         """Make the order and write it, run the worker on it, which writes the graph it built to answer, then have the
         graph hold that graph, or take only the changes the worker answers when it answers them; ``GraphBuildFailed``
         when the worker exits with an error, and then nothing is held and answer is gone. Making the order and holding
-        the answer each take the server's turn; the worker runs while other builds take theirs."""
+        the answer each take the server's turn; the worker runs while other builds take theirs. One build at a time
+        has the worker (``worker_turn``), from making its order to the worker's answer.
+
+        A build that lets the graph's reads go lets them go while the worker runs, so every other call may read and
+        change the graph meanwhile, which it notes (*ChangedMeanwhile*), and takes them back before it takes the
+        answer. It lets go of the worker before it waits for the reads, and a build holding the reads that waits for the
+        worker never holds it, so neither ever waits on the other."""
         with tempfile.TemporaryDirectory(prefix="cdd-graph-build-") as folder:
             order_file, changes_file, errors_file = (Path(folder) / name for name in ("order.json", "changes.json", "errors.txt"))
-            with SERVER_TURN:
-                order_file.write_text(ordered().text, encoding="utf-8")
-            exit_code = self._worker.run([str(order_file), str(answer), str(changes_file), str(errors_file)])
+            exit_code = self._worker_answered(ordered, [str(order_file), str(answer), str(changes_file), str(errors_file)])
             if exit_code != 0:
                 answer.unlink(missing_ok=True)
                 said = errors_file.read_text(encoding="utf-8", errors="replace") if errors_file.is_file() else "the worker process ended"
                 raise GraphBuildFailed(exit_code, said)
             with SERVER_TURN:
                 self._take_answer(answer, changes_file)
+
+    def _worker_answered(self, ordered: Callable[[], BuildOrder], files: list[str]) -> int:
+        """Write the order to the first of files and have the worker carry it out while this build has the worker's
+        turn, the reads let go of while it runs when the build lets them go; the worker's exit code."""
+        self._worker_turn.acquire()
+        try:
+            with SERVER_TURN:
+                Path(files[0]).write_text(ordered().text, encoding="utf-8")
+        except BaseException:
+            self._worker_turn.release()
+            raise
+        if self._meanwhile is not None:
+            return self._run_with_reads_let_go(files, self._meanwhile)
+        try:
+            return self._worker.run(files)
+        finally:
+            self._worker_turn.release()
+
+    def _run_with_reads_let_go(self, files: list[str], meanwhile: ChangedMeanwhile) -> int:
+        """Run the worker with the graph's reads let go of, noting what other calls change meanwhile, let go of the
+        worker's turn once it answers, then take the reads back."""
+        with self._graph.build.watched(meanwhile), self._graph.reads.changing.let_go():
+            try:
+                return self._worker.run(files)
+            finally:
+                self._worker_turn.release()
 
     def _take_answer(self, answer: Path, changes_file: Path) -> None:
         """Have the graph take the changes the worker answered, when it answered them, else hold the graph it built."""
@@ -451,6 +504,13 @@ class GraphBuild:
         # The worker that carries out this graph's builds apart, kept between them so it holds the graph it built.
         self._worker = KeptWorkerProcess(_WORKER_MODULE)
         weakref.finalize(self, self._worker.stop)
+        # One build at a time has the worker: a build that lets the graph's reads go while its worker runs lets
+        # another call start a build of its own meanwhile, which waits for this turn.
+        self._worker_turn = threading.Lock()
+        # What each build that let the reads go notes other calls change while its worker runs, and the files they
+        # changed, read again once its answer is taken, since it was made from the graph before (``read_again_after_build``).
+        self._watching: list[ChangedMeanwhile] = []
+        self._read_again_after_build: list[Path] = []
         self._answer = HeldAnswer(self._worker)
         # Whether a worker is building for this graph now, while the call that asked for it waits: the graph does not
         # change until the worker answers, so an edit may change it in place meanwhile (``GraphReads.changed_in_place``).
@@ -470,6 +530,20 @@ class GraphBuild:
     def changed_by(self, files: list[Path], since: int) -> None:
         """Note that the changes counted after since came from an edit that wrote files (``HeldAnswer.changed_by``)."""
         self._answer.changed_by(files, since)
+        self._noted_meanwhile(files)
+
+    @contextmanager
+    def watched(self, meanwhile: ChangedMeanwhile) -> Iterator[None]:
+        """Note in meanwhile each build and edit of the graph while the block runs."""
+        self._watching.append(meanwhile)
+        try:
+            yield
+        finally:
+            self._watching.remove(meanwhile)
+
+    def _noted_meanwhile(self, files: list[Path] | None) -> None:
+        for meanwhile in list(self._watching):
+            meanwhile.note(files)
 
     @property
     def revision(self) -> int:
@@ -487,6 +561,8 @@ class GraphBuild:
         edit wrote them, would otherwise wait seconds for a worker to start and hand the whole graph back. A worker's
         build, whose answer the graph's nodes are made again from, and a read of the whole working copy settle the heap
         after it (*SettledHeap*), so the edits after it are never held by a collection walking the graph."""
+        named = self.graph.scope.named
+        self._noted_meanwhile(None if named is None else list(named))
         if (task.apart or answers_a_chat()) and not self._reads_a_few_files(task, state):
             self._run_apart(task, state)
             self.heap_settled()
@@ -524,12 +600,30 @@ class GraphBuild:
         # The worker's answer is taken into the graph's nodes, which then stand in the trees placed before it.
         self.graph.practices.place_trees()
         answer = self._answer.next_file()
+        meanwhile = ChangedMeanwhile() if task.lets_reads_go else None
         self.running_apart = True
         try:
-            WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+            WorkerBuild(self.graph, self._worker, self._worker_turn, meanwhile).carry_out(lambda: self._order(task, state), answer)
         finally:
             self.running_apart = False
         self._answer.keep(answer)
+        if meanwhile is not None:
+            self._changed_meanwhile_kept(meanwhile)
+
+    def _changed_meanwhile_kept(self, meanwhile: ChangedMeanwhile) -> None:
+        """Keep what other calls changed while a build's worker ran with the reads let go, since its answer was made
+        from the graph before: the files they changed are read again (``read_again_after_build``), and after a whole
+        read the graph keeps no manifest, so the next current reads the whole working copy again."""
+        if meanwhile.whole:
+            self.graph.manifest = None
+            return
+        self._read_again_after_build.extend(meanwhile.files)
+
+    def read_again_after_build(self) -> list[Path]:
+        """The files other calls changed while builds that let the graph's reads go waited on their worker, each
+        once, handed over once: those builds' answers were made from the graph before the change."""
+        files, self._read_again_after_build = list(dict.fromkeys(self._read_again_after_build)), []
+        return files
 
     def _run_in_process(self, task: BuildTask, state: SavedGraph | None) -> None:
         with BuildReads():

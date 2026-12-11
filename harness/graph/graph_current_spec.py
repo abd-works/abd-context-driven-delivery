@@ -62,6 +62,10 @@ class _RecordingBuild:
     def changed_by(self, files: list[Path], since: int) -> None:
         """Nothing to note: this build keeps no worker's answer."""
 
+    def read_again_after_build(self) -> list[Path]:
+        """None: this build lets no other call change the graph while it runs."""
+        return []
+
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         self.revision += 1
         self.runs.append(_BuildRun(self._graph, task, state))

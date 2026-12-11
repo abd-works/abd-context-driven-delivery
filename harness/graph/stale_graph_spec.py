@@ -33,6 +33,10 @@ class _FailingRefresh:
         """What the graph holds changed; a recording build keeps no answer that could stop standing for it."""
         self.revision += 1
 
+    def read_again_after_build(self) -> list[Path]:
+        """None: this build lets no other call change the graph while it runs."""
+        return []
+
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         self.revision += 1
         self.steps.append(task.step)
