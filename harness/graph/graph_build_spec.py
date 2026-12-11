@@ -827,3 +827,49 @@ with describe("a kept worker's refresh of one file, from the graph it answered l
 
     with it("should write again the practice the file changed"):
         expect(sorted(node.name for node in self.built.practices["clean_engineering"].nodes if node.type == "Operation")).to(contain("count"))
+
+
+class _CountedSaves:
+    """SavedGraph.from_graph counted while the block runs, each call let through."""
+
+    def __init__(self) -> None:
+        self.made = 0
+        self._made = SavedGraph.from_graph.__func__
+
+    def from_graph(self, cls, graph, files=None):
+        self.made += 1
+        return self._made(cls, graph, files)
+
+
+def _checked_twice(graph: Graph, folder: Path, between: Callable[[], None]) -> int:
+    """How many times the graph was saved for two checks of one file, writing their checked files, with between made
+    after the first."""
+    from harness.graph.graph_build import CheckedFiles
+
+    counted = _CountedSaves()
+    with patch.object(SavedGraph, "from_graph", classmethod(counted.from_graph)):
+        CheckedFiles(["a.py"], folder / "first.json").write(graph)
+        between()
+        CheckedFiles(["a.py"], folder / "second.json").write(graph)
+    return counted.made
+
+
+# Card b9cd2b3b9702: an after-edit check wrote its checked graph after its refresh, then each fidelity's validate
+# asked for the same refresh, which the graph held already, and wrote the same checked graph again, about a second
+# each on this repository's graph.
+with describe("the checked files a check writes, asked for twice"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-checked-twice-"))
+        self.graph = Graph()
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("while the graph is unchanged"):
+        with it("should save the graph once, writing the second file from the first's text"):
+            made = _checked_twice(self.graph, self.folder, lambda: None)
+            expect((made, (self.folder / "second.json").read_text(encoding="utf-8"))).to(equal((1, (self.folder / "first.json").read_text(encoding="utf-8"))))
+
+    with context("after the graph changed"):
+        with it("should save the graph again"):
+            expect(_checked_twice(self.graph, self.folder, self.graph.build.changed)).to(equal(2))

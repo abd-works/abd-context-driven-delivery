@@ -137,8 +137,32 @@ class CheckedFiles:
     def write(self, graph: Graph) -> None:
         """Write the nodes graph read from these files, the edges between them, and their violations: staged beside
         the file and swapped in (*FileSwap*), so a process that maps it as it reads it, as ``git diff`` does, never
-        refuses the write."""
-        FileSwap(self.file).write_text(SavedGraph.from_graph(graph, self.paths).text)
+        refuses the write. The text is the one written last for these files while the graph is unchanged since
+        (*CheckedTexts*)."""
+        FileSwap(self.file).write_text(CHECKED_TEXTS.text_of(graph, self.paths))
+
+
+class CheckedTexts:
+    """The text of the checked files written last, for the graph, the files and the graph's count of changes then. An
+    after-edit check writes its checked files after its refresh, and each fidelity's validate then asks for the same
+    refresh, which the graph holds already, and writes the same files again: saving them took about a second each on
+    this repository's graph (card b9cd2b3b9702). Only the last is kept, since the checks of one edit ask one after
+    another."""
+
+    def __init__(self) -> None:
+        self._last: tuple[weakref.ref[Graph], int, frozenset[str], str] | None = None
+
+    def text_of(self, graph: Graph, paths: list[str]) -> str:
+        """The checked files' text for paths of graph as it is now."""
+        named, revision, last = frozenset(paths), graph.build.revision, self._last
+        if last is not None and last[0]() is graph and last[1] == revision and last[2] == named:
+            return last[3]
+        text = SavedGraph.from_graph(graph, paths).text
+        self._last = (weakref.ref(graph), revision, named, text)
+        return text
+
+
+CHECKED_TEXTS = CheckedTexts()
 
 
 class BuildTaskDocument(TypedDict):
@@ -759,6 +783,9 @@ class GraphBuild:
             build.carry_out(lambda: self._order(task, state), answer)
         finally:
             self.running_apart = False
+        # Taking the answer changed what the graph holds, counted as a change: what is kept for the graph as it was, such
+        # as the checked files' text (*CheckedTexts*), is not kept for it now.
+        self._answer.changed()
         self._answer.keep(answer)
         if meanwhile is not None:
             self._changed_meanwhile_kept(meanwhile)
