@@ -15,6 +15,8 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from harness.agent_tools.tool_call import ToolCall  # noqa: E402
+from harness.graph.graph_reads import GraphReads  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 
@@ -89,6 +91,23 @@ class LinkedProject:
         """The path each link of the UX map names, in the order it writes them."""
         return re.findall(r"\]\(#([^)]*)\)", (self.root / UX_FILE).read_text(encoding="utf-8"))
 
+    @property
+    def session_graph(self):
+        return ToolCall({}, self.root).session.session_graph
+
+    def opened_as_saved(self) -> None:
+        """Have the session's graph saved and opened again from its saved file, as a restarted cdd server holds it:
+        every node a plain node with the facts it was saved with."""
+        self.call("story-map.show", file=MAP_FILE)
+        self.session_graph.graph.reads.save_whole()
+        self.session_graph.forget()
+        self.call("story-map.show", file=MAP_FILE)
+
+    def ux_facts(self, node_type: str) -> list:
+        """The facts of each UX node of node_type the session's graph holds that name a link."""
+        in_graph = self.session_graph.graph.practices.named("ux").reading.in_graph
+        return [{fact: value for fact, value in node.facts.items() if "](#" in str(value)} for node in in_graph.nodes(node_type)]
+
     def step_text(self, path: str, shown) -> str:
         """The words of the step at path, as the knowledge graph of the map shown from a file holds it."""
         return shown.opened._practice.reading.in_graph.node_at_path(path).get_fact("text")
@@ -126,3 +145,27 @@ with description("a link from a UX map to a story map's node") as self:
 
         with it("should name the step it named before the move, at its new place"):
             expect(self.project.step_text(self.project.links[3], self.shown)).to(equal("the **Customer** opens the book list"))
+
+    # Card beee8389496c: each replayed move read the UX map and every file linked with it again in a worker, minutes on
+    # a real project, though the graph's nodes already joined the moved nodes.
+    with description("that a Stories tool renames the story it names, on a graph opened from its saved file"):
+        with before.all:
+            self.project = LinkedProject()
+            self.project.opened_as_saved()
+            self.refreshed = []
+            refresh = GraphReads.refresh
+            GraphReads.refresh = lambda reads, paths, apart, checks=True: (self.refreshed.append(paths), refresh(reads, paths, apart, checks))[1]
+            try:
+                self.project.call("story.rename", file=MAP_FILE, read_path=STORY, name="List Books")
+            finally:
+                GraphReads.refresh = refresh
+            self.renamed = "sell-books/browse-books/list-books"
+
+        with it("should read no file again"):
+            expect(self.refreshed).to(equal([]))
+
+        with it("should have the graph's screen name the story's new path"):
+            expect(self.project.ux_facts("Screen")[0]["story_keys"][0]).to(equal(f"[Browse Book List](#{self.renamed})"))
+
+        with it("should have the graph's interaction name its steps at their new paths"):
+            expect(self.project.ux_facts("Interaction")[0]["step_pair"]["when"]).to(equal(f"[Browse Book List › List every book › step 2](#{self.renamed}/list-every-book/step-2)"))

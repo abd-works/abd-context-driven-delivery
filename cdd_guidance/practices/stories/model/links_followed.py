@@ -11,6 +11,8 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Dict, List, NamedTuple, Optional, Tuple
 
+from harness.graph.node_names import NodeNames
+
 if TYPE_CHECKING:
     from harness.graph.edge import Edge
     from harness.graph.graph import Node
@@ -93,30 +95,44 @@ class LinksFollowed:
         to a node the edit moved, and in each Stories file writing a step that observes an example the edit moved, to
         name the node's new path, and each `Story:` link of the session's idea file, which names the stories its
         ticket covers; answer what save answered. A map opened from no file
-        has no graph, and is saved, or refused, as save says."""
+        has no graph, and is saved, or refused, as save says.
+
+        The graph takes the rewritten links in place (``_links_followed_in``): each linking node's facts and name name
+        the new paths, as a read of its file would give them, and its edges already join the nodes the edit moved, so
+        no file is read again. Reading them again read every file linked with them in a worker, minutes on a real
+        project, for each replayed move (card beee8389496c). Only a file holding a node parsed in this process that
+        works a link out from what it read, such as a UX screen read here, is read again, since nothing but a read
+        changes what it read (``_worked_out``)."""
         if self._session is None:
             return save()
         moved = self.moves()
-        files = self._files_linking(moved)
+        linking = self._nodes_linking(moved)
         saved = save()
-        rewritten = [path for path in files if self._rewritten(path, moved)]
+        rewritten = [path for path in linking if self._rewritten(path, moved)]
         if moved:
             self._session.idea_file.follow_story_links(lambda path: _followed(path, moved))
-        if rewritten:
-            self._session.session_graph.read_again(rewritten)
+        read_again = [path for path in rewritten if any(_link_worked_out(node, moved) for node in linking[path])]
+        in_place = [path for path in rewritten if path not in read_again]
+        if in_place:
+            nodes = list({id(node): node for path in in_place for node in linking[path]}.values())
+            self._session.session_graph.changed_in_place(in_place, lambda: _links_followed_in(nodes, moved))
+        if read_again:
+            self._session.session_graph.read_again(read_again)
         return saved
 
-    def _files_linking(self, moved: Dict[str, str]) -> List[Path]:
-        """Each file another practice read a node from that links a node at a path in moved, or under one: a practice
-        linking a Stories node records the edge back from it (a step ``pairedOn`` the interaction that carries it out), so the Stories
-        edges leaving the node name every such node. And each Stories file writing a step that observes an example at
-        such a path, since the step links the example by its path in the same file (``observes``)."""
-        files: Dict[Path, None] = {}
+    def _nodes_linking(self, moved: Dict[str, str]) -> Dict[Path, List["Node"]]:
+        """Each file another practice read a node from that links a node at a path in moved, or under one, with the
+        nodes it writes that link one: a practice linking a Stories node records the edge back from it (a step
+        ``pairedOn`` the interaction that carries it out), so the Stories edges leaving the node name every such node.
+        And each Stories file writing a step that observes an example at such a path, since the step links the example
+        by its path in the same file (``observes``)."""
+        files: Dict[Path, List["Node"]] = {}
         for edge in self._stories_nodes.edge_index.of():
             linking, linked = self._linking_of(edge)
             if linking is not None and _followed(linked.path, moved) != linked.path:
-                files.update(dict.fromkeys(linking.written_files))
-        return list(files)
+                for file in linking.written_files:
+                    files.setdefault(file, []).append(linking)
+        return files
 
     def _linking_of(self, edge: "Edge") -> Tuple[Optional["Node"], Optional["Node"]]:
         """The node whose file links a Stories node along edge, and the Stories node it links: the other practice's node
@@ -134,11 +150,50 @@ class LinksFollowed:
         the file; whether it held such a link."""
         texts = self._session.graph.file_texts
         text = "".join(texts.of(path))
-        changed = _LINK_TARGET.sub(lambda link: f"](#{_followed(link.group('path'), moved)})", text)
+        changed = _value_followed(text, moved)
         if changed == text:
             return False
         texts.write(path, changed.splitlines(keepends=True))
         return True
+
+
+def _links_followed_in(nodes: List["Node"], moved: Dict[str, str]) -> bool:
+    """Have each of nodes name, in its facts and its name, the new path of each node in moved its links name, as its
+    file now writes them: a link is kept in a fact as the text the file writes, alone, in a list, or in a record such as
+    an interaction's When→Then pair. A fact a parsed node works out from the graph each time it is read, such as a UX
+    screen's story keys from the stories it serves, is left to a read of its file (``_link_worked_out``). Always taken."""
+    for node in nodes:
+        for fact, value in node.facts.items():
+            followed = _value_followed(value, moved)
+            if followed != value and not _worked_out(node, fact):
+                node.keep_fact(fact, followed)
+                node.forget_rules()
+        name = _value_followed(node.name, moved)
+        if name != node.name:
+            NodeNames(node.practice.reading.in_graph).call(node, name)
+    return True
+
+
+def _link_worked_out(node: "Node", moved: Dict[str, str]) -> bool:
+    """Whether node works out a fact naming a path in moved each time it is read, which only a read of its file changes."""
+    return any(_worked_out(node, fact) and _value_followed(value, moved) != value for fact, value in node.facts.items())
+
+
+def _worked_out(node: "Node", fact: str) -> bool:
+    """Whether node works fact out each time it is read, a property with no setter, rather than keeping it."""
+    held = getattr(type(node), fact, None)
+    return isinstance(held, property) and held.fset is None
+
+
+def _value_followed(value, moved: Dict[str, str]):
+    """value, a fact or a name, with each link it writes naming the path _followed gives it."""
+    if isinstance(value, str):
+        return _LINK_TARGET.sub(lambda link: f"](#{_followed(link.group('path'), moved)})", value) if "](#" in value else value
+    if isinstance(value, list):
+        return [_value_followed(each, moved) for each in value]
+    if isinstance(value, dict):
+        return {key: _value_followed(each, moved) for key, each in value.items()}
+    return value
 
 
 def _followed(path: str, moved: Dict[str, str]) -> str:
