@@ -260,3 +260,13 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - A refused or busy save is never retried. JsonFileBusy can escape read().
     - Reads hold the exclusive lock through a 100 MB parse.
     - Analyst's three render heavy specs pass: story_explorer 84, screen_walk 19, ux_story_canvas_mcp 3.
+88. **Analyst c2c04bc8625d done** (e87b4a007).
+    - The UX JSON reader keeps old step_keys records and reads the rest of the map. The new rule steps-reach-a-screen-through-pairs reports them.
+    - The graph-fixes checkout reads again after the next restart.
+    - Analyst wrote the old field back unchanged rather than dropping it.
+    - Analyst's other choice was that the person removes the field by hand. I overrode it: removal goes through a new node tool, added to Analyst's eaf2eba72906.
+    - The drawio and whiteboard readers still refuse a lone step.
+89. **Mockup found two tool gaps.**
+    - epic.move_story_tests skips .story.ui.spec.ts: queued Graph b96239eac850.
+    - About 60 stale shows links can't be removed or relinked by any tool: queued Analyst eaf2eba72906.
+    - Graph's heavy specs: put_off_save 7 and graph_incremental 18 pass. check_one_file still runs 28.3 s against its 10 s budget, waiting on 6f44516a7acf and 9a4a99728aad.
