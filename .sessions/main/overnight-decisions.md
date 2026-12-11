@@ -283,3 +283,7 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - Analyst found that renames and moves already carry shows links. The roughly 60 stale links came from edits made outside the tools, and from older apostrophe slugs.
     - Server restarted: 430 tools, no exceptions. This made live a285988b5, c8ce74796, e87b4a007, 9f4152ad1 and Reading's 4 speed commits.
     - The new tools also need your /reload-plugins, plus a reinstall for their descriptions, before chats see them.
+93. **Reading 055a899e26f5 and Analyst a9b751363a0e done.**
+    - Their heavy specs pass: graph_incremental 18, repository_scan 13, fidelity_differences 5, drawio_node_edits 12, real_size_map_edits 8, ux_render 12.
+    - check_one_file is now 20.4 s against its 10 s budget (it was 28.3 s), still waiting on Graph's 6f44516a7acf.
+    - Analyst a9b751363a0e (90ca889d4) needs a restart to go live; it will go with the next batch.
