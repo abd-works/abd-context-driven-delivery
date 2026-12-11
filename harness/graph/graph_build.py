@@ -339,6 +339,15 @@ class HeldAnswer:
         self._count = 0
         self._worker = worker
         self._generation = -1
+        # The answer whose graph the kept worker holds now: the last order it carried out, which another build may give
+        # it before this graph takes the answer it holds, and none once an order failed, after which it holds no graph.
+        self._worker_holds: Path | None = None
+
+    def worker_gave(self, file: Path | None) -> None:
+        """Note that the kept worker now holds the graph it answered at file, the last order it carried out; none when
+        that order failed, which leaves the worker holding no graph. An answer the worker no longer holds stands for the
+        graph only while its file is on disk, since a refresh's answer is held by the worker alone (#129)."""
+        self._worker_holds = file
 
     def changed(self) -> None:
         """Count a change to what the graph holds."""
@@ -397,7 +406,7 @@ class HeldAnswer:
         refresh writes no file for (#129)."""
         if self._file is None:
             return None
-        if self._file.is_file() or (self._worker.is_alive and self._worker.generation == self._generation):
+        if self._file.is_file() or (self._worker.is_alive and self._worker.generation == self._generation and self._worker_holds == self._file):
             return self._file
         return None
 
@@ -423,10 +432,12 @@ class WorkerBuild:
     given, and, for a refresh the order asks it of, what it changed to a file of its own. The graph the order was made
     for holds what the worker answers."""
 
-    def __init__(self, graph: Graph, worker: KeptWorkerProcess, worker_turn: threading.Lock, meanwhile: ChangedMeanwhile | None = None) -> None:
+    def __init__(self, graph: Graph, worker: KeptWorkerProcess, worker_turn: threading.Lock, meanwhile: ChangedMeanwhile | None = None, held: HeldAnswer | None = None) -> None:
         self._graph = graph
         self._worker = worker
         self._worker_turn = worker_turn
+        # The graph's answers, told what the worker holds once it answers, before another build may give it an order.
+        self._held = held
         # What other calls change while the worker builds with the reads let go of; none for a build that keeps them.
         self._meanwhile = meanwhile
 
@@ -443,7 +454,7 @@ class WorkerBuild:
         worker never holds it, so neither ever waits on the other."""
         with tempfile.TemporaryDirectory(prefix="cdd-graph-build-") as folder:
             order_file, changes_file, errors_file = (Path(folder) / name for name in ("order.json", "changes.json", "errors.txt"))
-            exit_code = self._worker_answered(ordered, [str(order_file), str(answer), str(changes_file), str(errors_file)])
+            exit_code = self._worker_answered(ordered, [str(order_file), str(answer), str(changes_file), str(errors_file)], answer)
             if exit_code != 0:
                 answer.unlink(missing_ok=True)
                 said = errors_file.read_text(encoding="utf-8", errors="replace") if errors_file.is_file() else "the worker process ended"
@@ -451,9 +462,11 @@ class WorkerBuild:
             with SERVER_TURN:
                 self._take_answer(answer, changes_file)
 
-    def _worker_answered(self, ordered: Callable[[], BuildOrder], files: list[str]) -> int:
+    def _worker_answered(self, ordered: Callable[[], BuildOrder], files: list[str], answer: Path) -> int:
         """Write the order to the first of files and have the worker carry it out while this build has the worker's
-        turn, the reads let go of while it runs when the build lets them go; the worker's exit code."""
+        turn, the reads let go of while it runs when the build lets them go; the worker's exit code. What the worker
+        holds then, the graph at answer or none, is noted before the turn is let go (``_noted``): another build may give
+        the worker its order before this one takes the answer, and it must not name an answer the worker no longer holds."""
         self._worker_turn.acquire()
         try:
             with SERVER_TURN:
@@ -462,20 +475,27 @@ class WorkerBuild:
             self._worker_turn.release()
             raise
         if self._meanwhile is not None:
-            return self._run_with_reads_let_go(files, self._meanwhile)
+            return self._run_with_reads_let_go(files, self._meanwhile, answer)
         try:
-            return self._worker.run(files)
+            return self._noted(self._worker.run(files), answer)
         finally:
             self._worker_turn.release()
 
-    def _run_with_reads_let_go(self, files: list[str], meanwhile: ChangedMeanwhile) -> int:
+    def _run_with_reads_let_go(self, files: list[str], meanwhile: ChangedMeanwhile, answer: Path) -> int:
         """Run the worker with the graph's reads let go of, noting what other calls change meanwhile, let go of the
         worker's turn once it answers, then take the reads back."""
         with self._graph.build.watched(meanwhile), self._graph.reads.changing.let_go():
             try:
-                return self._worker.run(files)
+                return self._noted(self._worker.run(files), answer)
             finally:
                 self._worker_turn.release()
+
+    def _noted(self, exit_code: int, answer: Path) -> int:
+        """exit_code, with the graph's answers told what the worker holds now: the graph at answer, or none after a
+        failed order, which the worker answers by holding no graph."""
+        if self._held is not None:
+            self._held.worker_gave(answer if exit_code == 0 else None)
+        return exit_code
 
     def _take_answer(self, answer: Path, changes_file: Path) -> None:
         """Have the graph take the changes the worker answered, when it answered them, else hold the graph it built."""
@@ -613,7 +633,7 @@ class GraphBuild:
         meanwhile = ChangedMeanwhile() if task.lets_reads_go else None
         self.running_apart = True
         try:
-            WorkerBuild(self.graph, self._worker, self._worker_turn, meanwhile).carry_out(lambda: self._order(task, state), answer)
+            WorkerBuild(self.graph, self._worker, self._worker_turn, meanwhile, self._answer).carry_out(lambda: self._order(task, state), answer)
         finally:
             self.running_apart = False
         self._answer.keep(answer)

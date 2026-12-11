@@ -11,7 +11,7 @@ from expects import equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.graph_build import FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, HeldAnswer, WorkerBuild
+from harness.graph.graph_build import FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.load_scope import LoadScope
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -178,6 +178,58 @@ with describe("the file of the last answer a worker gave a graph"):
             second = self.answer.next_file()
             second.write_text("{}", encoding="utf-8")
             expect(second.read_text(encoding="utf-8")).to(equal("{}"))
+
+
+class _LiveWorker:
+    """A kept worker that is running, so an answer it holds stands without its file on disk, as a refresh's does."""
+    is_alive = True
+    generation = 0
+
+
+class _AnsweringWorker(_LiveWorker):
+    """A kept worker that carries out each order at once with the exit code it is given."""
+
+    def __init__(self, exit_code: int) -> None:
+        self._exit_code = exit_code
+
+    def run(self, files: list[str]) -> int:
+        return self._exit_code
+
+
+def _answered_another(answer: HeldAnswer, exit_code: int) -> None:
+    """Have answer's kept worker carry out another build's order, with exit_code, whose answer the graph does not
+    take: as a build that let the graph's reads go waits for them before it takes its worker's answer."""
+    graph = Graph()
+    build = WorkerBuild(graph, _AnsweringWorker(exit_code), threading.Lock(), None, answer)
+    build._take_answer = lambda answer_file, changes_file: None
+    try:
+        build.carry_out(lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), SavedGraph.from_graph(graph)), Path(tempfile.mkdtemp()) / "answer-2.json")
+    except GraphBuildFailed:
+        pass
+
+
+# Card 2fc3793687e8: graph.refresh failed with FileNotFoundError on answer-2.json while a story.move_before ran beside
+# it. A build that let the reads go had its worker answer, then waited for the reads; the call holding them gave the
+# worker its own order naming answer-2.json, a refresh's answer the worker held alone and no longer held.
+with describe("the answer a kept worker holds alone, as it holds a refresh's, with no file on disk"):
+    with before.each:
+        self.answer = HeldAnswer(_LiveWorker())
+        self.file = Path(tempfile.mkdtemp()) / "answer-1.json"
+        self.answer.worker_gave(self.file)
+        self.answer.keep(self.file)
+
+    with it("stands for the graph while the worker holds it"):
+        expect(self.answer.file).to(equal(self.file))
+
+    with context("that the worker has since carried out another build's order, whose answer the graph has not taken"):
+        with it("stands for the graph no longer, so the next order starts from the graph itself"):
+            _answered_another(self.answer, 0)
+            expect(self.answer.file).to(equal(None))
+
+    with context("that the worker failed an order on since, which leaves it holding no graph"):
+        with it("stands for the graph no longer"):
+            _answered_another(self.answer, 1)
+            expect(self.answer.file).to(equal(None))
 
 
 # Reported 2026-12-02 from pml-web: a render's graph build failed with "the graph build's worker process exited with
