@@ -116,3 +116,22 @@ test("a press on a decision's title opens it before the cdd server answers, and 
 
   expect([isOpenBeforeAnswer, seeded.calls]).toEqual([true, ['item.set_decision_open']])
 })
+
+/** How long a press on the band may take, from the press to the band drawn again, as the person asked: "the UI needs to be
+ * right away". The desktop's own share is in ~/.cdd/queue-band-perf.log; this holds the band's share to it. */
+const PRESS_BUDGET_MS = 100
+
+for (const key of ['card-title-c3', 'steps-c3', 'card-decision-c3-7-fold', 'outstanding-decisions-fold'] as const) {
+  test(`a press on ${key} draws the long queue again within ${PRESS_BUDGET_MS} ms`, async ($, on) => {
+    const seeded = seedLongQueue(on)
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    const startedAt = Date.now()
+    await ui.press({ key })
+    await ui.find({ type: 'Box', key: 'prompt-queue' })
+    const took = Date.now() - startedAt
+    await ui.unmount()
+    await seeded.release()
+
+    expect(took).toBeLessThan(PRESS_BUDGET_MS)
+  })
+}
