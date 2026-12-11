@@ -55,11 +55,12 @@ def _exposure(module) -> dict:
 
 
 def _reads_of_refresh(fixture, file: str, readers: list) -> dict[str, list[str]]:
-    """The text each reader, a module and the name of a function of it, was given by a refresh of file alone."""
-    read: dict[str, list[str]] = {name: [] for _module, name in readers}
+    """What each reader, a module and the name of a function of it, was given by a refresh of file alone: the arguments
+    of each call."""
+    read: dict[str, list[tuple]] = {name: [] for _module, name in readers}
     kept = [(module, name, getattr(module, name)) for module, name in readers]
     for module, name, reader in kept:
-        setattr(module, name, lambda text, *rest, _name=name, _reader=reader: (read[_name].append(text), _reader(text, *rest))[1])
+        setattr(module, name, lambda text, *rest, _name=name, _reader=reader: (read[_name].append((text, *rest)), _reader(text, *rest))[1])
     try:
         fixture.practice.reading.graph.refresh([str(fixture.root / file)])
     finally:
@@ -68,9 +69,9 @@ def _reads_of_refresh(fixture, file: str, readers: list) -> dict[str, list[str]]
     return read
 
 
-def _unchanged(texts: list[str]) -> list[str]:
-    """The texts of texts the refresh did not change: those without the line it changed."""
-    return [text for text in texts if "return total + 1" not in text]
+def _unchanged(calls: list[tuple]) -> list[str]:
+    """The texts calls were given that the refresh did not change: those without the line it changed."""
+    return [text for text, *_rest in calls if "return total + 1" not in text]
 
 
 def _read_back(graph: Graph):
@@ -143,17 +144,23 @@ with description("compared facts"):
             body = "".join(f"        total = total + {step} * rate - {step}\n" for step in range(6))
             run = f"    def run(self, rate: int) -> int:\n        total = 0\n{body}        return total\n"
             cart = f"class Cart:\n{run}\n    def charge(self, rate: int) -> int:\n        return rate\n"
-            till = f"from shop.cart import Cart\n\n\nclass Till:\n{run}\n    def pay(self, cart: Cart, rate: int) -> int:\n        return cart.charge(rate)\n\n\nKINDS = (Cart, Till)\n"
+            walk = run.replace("def run", "def walk").replace("return total", "return total * 2")
+            till = f"from shop.cart import Cart\n\n\nclass Till:\n{run}\n{walk}\n    def pay(self, cart: Cart, rate: int) -> int:\n        return cart.charge(rate)\n\n\nKINDS = (Cart, Till)\n"
             self.fixture = practice_from_files({"shop/cart.py": cart, "shop/till.py": till})
             (self.fixture.root / "shop/cart.py").write_text(cart.replace("return total", "return total + 1"), encoding="utf-8")
             self.read = _reads_of_refresh(
                 self.fixture,
                 "shop/cart.py",
-                [(near_copies, "runs_of"), (operation_facts, "_sole_call"), (same_bodies, "_shape_of"), (second_registries, "_collections_in"), (call_arguments, "_calls_in")],
+                [(near_copies, "runs_of"), (near_copies, "_shared"), (operation_facts, "_sole_call"), (same_bodies, "_shape_of"), (second_registries, "_collections_in"), (call_arguments, "_calls_in")],
             )
 
         with it("should read into runs only the body that changed"):
             expect(_unchanged(self.read["runs_of"])).to(equal([]))
+
+        with it("should compare for a near copy only the pairs of bodies one of which changed"):
+            operations = self.fixture.practice.reading.in_graph.nodes("Operation")
+            changed = near_copies.runs_of(next(node for node in operations if node.source.file == "shop/cart.py" and node.name == "run").get_fact("body_text"))
+            expect([pair for pair in self.read["_shared"] if changed not in pair]).to(equal([]))
 
         with it("should read only the body that changed for whether it only configures its class"):
             expect(_unchanged(self.read["_sole_call"])).to(equal([]))
