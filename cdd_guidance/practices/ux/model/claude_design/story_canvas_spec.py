@@ -221,6 +221,13 @@ with description("a Claude Design story map") as self:
             explorer = self.files["project/screens/explorer.dc.html"]
             expect(explorer).to(contain("if (!scopedOnly) return { tables: this.exampleTables((examples[key] || []).filter(Boolean)), where: 'in every story'"))
 
+        # Card 786ec81ea814: what the explorer does with these is run in Node by story_explorer_heavy_spec.
+        with it("starts each class box filtered to what the reader picked, so a term clicked in a step shows its scenario's examples"):
+            expect(self.files["project/screens/explorer.dc.html"]).to(contain("const scopedOnly = st.scopedOnly !== false;"))
+
+        with it("gives each example cell the scenario its label opens and says which scenarios validate it"):
+            expect(self.files["project/screens/explorer.dc.html"]).to(contain('data-scenario="{{cell.scenario}}" title="{{cell.title}}"'))
+
         with it("hands each screen the position of the selected step group, so a scenario with several actions shows each outcome"):
             expect(self.files["project/screens/explorer.dc.html"]).to(contain('step-index="{{stepIndex}}"'))
 

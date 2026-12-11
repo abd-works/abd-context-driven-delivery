@@ -27,6 +27,9 @@ _INVALID = path_of("create-account", "Create Credentials › Enter Invalid crede
 
 # The path of the epics the spec's stories are under.
 _LINE_EPICS = "choose-lines/choose-lines"
+# The paths of the linked terms project's scenarios an example's label opens.
+_SEE_THE_CATALOG = OUTLINE_PATH.replace("pick-a-cart", "see-the-plan-catalog")
+_KEEP_THE_CARTS = OUTLINE_PATH.replace("pick-a-cart", "keep-the-carts")
 
 def _rows_of(scenario: str, *names: str) -> str:
     """The fixtures bundle's scenarios(story) for one outline: each row it ran, under the outline's path, by place."""
@@ -273,7 +276,7 @@ const click = (cls, card) => ({ stopPropagation() {}, target: { closest: (select
 globalThis.CanvasFixtures = { scenarios: () => [{ id: 'OUTLINE_PATH', name: 'OUTLINE: one line', row: 0 }, { id: 'OUTLINE_PATH', name: 'OUTLINE: two lines', row: 1 }] };
 const boxes = () => explorer.renderVals().boxes;
 const titles = () => boxes().map((box) => box.title);
-const rowsOf = (box) => box.tables.map((table) => [table.title, table.cells.filter((cell) => cell.cls === 'sm-ex-v').map((cell) => cell.text)]);
+const rowsOf = (box) => box.tables.map((table) => [table.title, table.cells.filter((cell) => cell.cls !== 'sm-ex-h').map((cell) => cell.text)]);
 const row = (label) => explorer.renderVals().rows.find((one) => one.label === label);
 const plain = { stopPropagation() {}, target: { closest: () => null } };
 const steps = () => explorer.renderVals().rows.filter((row) => String(row.cls).indexOf('sm-k4') >= 0);
@@ -649,60 +652,71 @@ with description("a story explorer whose steps link domain terms to their classe
             expect(shown).to(equal([False, "height: 240px"]))
 
     with context("whose filter shows everything"):
-        with it("should list every example of the class across all stories, whatever step the term is clicked in"):
-            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
-            expect(shown).to(equal(["in every story", [["Cart", ["cart", "empty cart", "none", "cart", "one Atlas line", "Line 1 - Atlas"]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
+        with it("should list every example of the class across all stories, each table titled by the story or outline it is in, whatever step the term is clicked in"):
+            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
+            expect(shown).to(equal(["in every story", [["Choose Plan", ["empty cart", "cart", "none", "one Atlas line", "cart", "Line 1 - Atlas"]], [OUTLINE, ["one line", "cart", "Line 1", "two lines", "cart", "Line 1, Line 2"]]]]))
 
         with it("should say a class has no examples in any story"):
-            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.noExamples, box.examplesNote];")
+            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.noExamples, box.examplesNote];")
             expect(shown).to(equal([True, "No examples of Line in any story"]))
 
-    with context("whose filter is on, so the box shows the examples of what the reader picked"):
+    # Card 786ec81ea814 (pml-web's story explorer request d): a term clicked in a step opens its class, whose examples
+    # are those of what the reader picked from the start; each example is labelled by its rationale, else its name, and
+    # its label opens the scenario it validates.
+    with context("whose filter is on, as it starts, so the box shows the examples of what the reader picked"):
         with it("should show the examples a step names when its term is clicked in it"):
-            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
-            expect(shown).to(equal(["in this step", [["Cart", ["cart", "empty cart", "none"]]]]))
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
+            expect(shown).to(equal(["in this step", [["Choose Plan", ["empty cart", "cart", "none"]]]]))
 
-        with it("should show the story's examples of a step that names none of its own, saying so"):
-            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
-            expect(shown).to(equal(["in Choose Plan, since this step names none", [["Cart", ["cart", "empty cart", "none", "cart", "one Atlas line", "Line 1 - Atlas"]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
+        with it("should show the examples that validate the step's scenario when the step names none of its own, saying so"):
+            shown = _clicked(self.explorer, "steps()[0].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
+            expect(shown).to(equal(["in See the plan catalog, since this step names none", [["Choose Plan", ["empty cart", "cart", "none"]]]]))
+
+        with it("should label each example by its rationale, else its name, before its values, the label naming the first scenario it validates"):
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].tables[0].cells.map((cell) => [cell.text, cell.cls, cell.scenario]);")
+            expect(shown).to(equal([["example", "sm-ex-h", ""], ["cart", "sm-ex-h", ""], ["lines", "sm-ex-h", ""], ["empty cart", "sm-ex-r", _SEE_THE_CATALOG], ["cart", "sm-ex-v", ""], ["none", "sm-ex-v", ""]]))
+
+        with it("should move to the scenario an example validates when its label is clicked, showing the examples that validate it"):
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-ex-r', '" + _KEEP_THE_CARTS + "')); return [explorer.renderVals().scenarioName, boxes()[0].scope, rowsOf(boxes()[0])];")
+            expect(shown).to(equal(["Keep the carts", "in Keep the carts", [["Choose Plan", ["empty cart", "cart", "none", "one Atlas line", "cart", "Line 1 - Atlas"]]]]))
 
         with it("should show every example of the story when the story is picked"):
-            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); row('Choose Plan').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
-            expect(shown).to(equal(["in Choose Plan", [["Cart", ["cart", "empty cart", "none", "cart", "one Atlas line", "Line 1 - Atlas"]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); row('Choose Plan').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
+            expect(shown).to(equal(["in Choose Plan", [["Choose Plan", ["empty cart", "cart", "none", "one Atlas line", "cart", "Line 1 - Atlas"]], [OUTLINE, ["one line", "cart", "Line 1", "two lines", "cart", "Line 1, Line 2"]]]]))
 
         with it("should show only the outline's row picked when an outline's example is picked"):
-            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); row('" + OUTLINE + "').pick(); row('two lines').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
-            expect(shown).to(equal(["for two lines", [[OUTLINE, ["two lines", "Line 1, Line 2"]]]]))
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); row('" + OUTLINE + "').pick(); row('two lines').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
+            expect(shown).to(equal(["for two lines", [[OUTLINE, ["two lines", "cart", "Line 1, Line 2"]]]]))
 
         with it("should follow Reset to the step it shows, not keep the outline's step and row picked before"):
-            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); row('" + OUTLINE + "').pick(); row('two lines').pick(); steps().find((one) => one.label.indexOf('Line 1, Line 2') >= 0).pick(click('sm-term', '" + CART_CARD + "')); const picked = boxes()[0].scope; explorer.renderVals().reset(); return [picked, boxes()[0].scope];")
-            expect(shown).to(equal(["in this step", "in Choose Plan, since this step names none"]))
+            shown = _clicked(self.explorer, "row('" + OUTLINE + "').pick(); row('two lines').pick(); steps().find((one) => one.label.indexOf('Line 1, Line 2') >= 0).pick(click('sm-term', '" + CART_CARD + "')); const picked = boxes()[0].scope; explorer.renderVals().reset(); return [picked, boxes()[0].scope];")
+            expect(shown).to(equal(["in this step", "in See the plan catalog, since this step names none"]))
 
         with it("should say a class has no examples where the reader picked none of its"):
-            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.noExamples, box.examplesNote];")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.noExamples, box.examplesNote];")
             expect(shown).to(equal([True, "No examples of Line in Choose Plan, since this step names none"]))
 
     # The person's request (2026-12-01, from the pml-web chat): a filter toggle; when on, each class box shows only what
     # is in scope for the story or step clicked, the rows, properties and operations it uses; when off, everything.
     with context("whose filter shows only what is in scope"):
-        with it("should start off, showing every member of a class"):
+        with it("should start on, showing only the members of a class the picked step uses, none of Cart's for the Given"):
             shown = _clicked(self.explorer, "steps()[0].pick(click('sm-term', '" + CART_CARD + "')); const shown = explorer.renderVals(); return [shown.scopedOnly, boxes()[0].sections.map((s) => s.members.length)];")
-            expect(shown).to(equal([False, [2]]))
+            expect(shown).to(equal([True, []]))
 
-        with it("should show the members the picked step invokes, once switched on: the When's realization calls Cart.add"):
-            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.map((m) => m.parts.map((p) => p.text).join('')));")
+        with it("should show the members the picked step invokes: the When's realization calls Cart.add"):
+            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].sections.map((s) => s.members.map((m) => m.parts.map((p) => p.text).join('')));")
             expect(shown).to(equal([["+ add(line)"]]))
 
         with it("should hide a member the picked step does not use, and say so"):
-            shown = _clicked(self.explorer, "steps()[2].pick(plain); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers, box.membersNote];")
+            shown = _clicked(self.explorer, "steps()[2].pick(plain); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.sections.length, box.noMembers, box.membersNote];")
             expect(shown).to(equal([0, True, "No member of Line used in this step"]))
 
         with it("should hide every member of a class the picked step neither invokes nor reads through its examples, as the Givens use none of Cart's"):
-            shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers];")
+            shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.sections.length, box.noMembers];")
             expect(shown).to(equal([0, True]))
 
         with it("should show every member again once switched off"):
-            shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.length);")
+            shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.length);")
             expect(shown).to(equal([2]))
 
     with context("whose steps have a realization"):

@@ -115,6 +115,7 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-ex-grid{display:grid;gap:1px;background:#2A2A2A;border:1px solid #2A2A2A;border-radius:3px;overflow-x:auto;font:11px/15px 'JetBrains Mono',ui-monospace,monospace}
 .sm-ex-h{padding:2px 6px;background:#1B1B20;color:#F2A07A;font-weight:600;white-space:nowrap}
 .sm-ex-v{padding:2px 6px;background:#111113;color:#E8E8ED}
+.sm-ex-r{padding:2px 6px;background:#111113;color:#E8E8ED;font-family:'Inter',system-ui,sans-serif;cursor:pointer;text-decoration:underline dotted #6B6B75}
 </style>
 </helmet>
 <div style="width: 100%; min-width: 1100px; height: 100vh; min-height: 700px; box-sizing: border-box; display: flex; flex-direction: column; background: #0B0B0B">
@@ -179,7 +180,7 @@ __IMPORTS__
 <sc-if value="{{box.examplesOpen}}" hint-placeholder-val="{{ true }}">
 <sc-for list="{{box.tables}}" as="table" hint-placeholder-count="1">
 <div class="sm-ex-title">{{table.title}}</div>
-<div class="sm-ex-grid" style="{{table.grid}}"><sc-for list="{{table.cells}}" as="cell" hint-placeholder-count="4"><div class="{{cell.cls}}">{{cell.text}}</div></sc-for></div>
+<div class="sm-ex-grid" style="{{table.grid}}"><sc-for list="{{table.cells}}" as="cell" hint-placeholder-count="4"><div class="{{cell.cls}}" data-scenario="{{cell.scenario}}" title="{{cell.title}}">{{cell.text}}</div></sc-for></div>
 </sc-for>
 <sc-if value="{{box.noExamples}}" hint-placeholder-val="{{ false }}"><div class="sm-card-none">{{box.examplesNote}}</div></sc-if>
 </sc-if>
@@ -314,14 +315,19 @@ const section = target ? target.closest('.sm-card-section, .sm-fold-line') : nul
 if (section) this.foldSection(section.getAttribute('data-card'));
 }
 exampleTables(rows) {
-// Example rows as the tables they sit in, in order: each table's title, its columns as header cells, then its rows' values.
+// Example rows as the tables they sit in, in order: each table's title (the story or outline it is written in), its
+// columns as header cells after the example column, then each row: its label, its rationale else its name, which opens
+// the first scenario that validates it (s, by path), then its values.
 const tables = [];
+const cell = (text, cls, scenario, title) => ({ text: text, cls: cls, scenario: scenario || '', title: title || '' });
 rows.forEach((row) => {
 let table = tables.find((one) => one.title === row.t);
-if (!table) { table = { title: row.t, columns: row.c, cells: row.c.map((column) => ({ text: column, cls: 'sm-ex-h' })) }; tables.push(table); }
-row.v.forEach((value) => table.cells.push({ text: value, cls: 'sm-ex-v' }));
+if (!table) { table = { title: row.t, columns: row.c, cells: ['example'].concat(row.c).map((column) => cell(column, 'sm-ex-h')) }; tables.push(table); }
+const validating = row.s || [];
+table.cells.push(cell(row.r || row.n, validating.length ? 'sm-ex-r' : 'sm-ex-v', validating[0], validating.length ? 'Validated by ' + validating.join(', ') : ''));
+row.v.forEach((value) => table.cells.push(cell(value, 'sm-ex-v')));
 });
-return tables.map((table) => ({ title: table.title, cells: table.cells, grid: 'grid-template-columns: repeat(' + Math.max(1, table.columns.length) + ', minmax(48px, auto))' }));
+return tables.map((table) => ({ title: table.title, cells: table.cells, grid: 'grid-template-columns: repeat(' + (table.columns.length + 1) + ', minmax(48px, auto))' }));
 }
 cardLines(text) {
 // A class's summary or language, a paragraph or a bullet to a line: a bullet starts with '- ', and its bold **Topic.** is set apart.
@@ -672,10 +678,12 @@ T.forEach((e, ei) => epicRows(e, 'e' + ei, 0));
 rows.forEach((row) => { if (!row.anchor) row.anchor = ''; if (!row.parts) Object.assign(row, { parts: [{ text: row.label, isText: true, isTerm: false }], hasRealization: false }); if (!row.checks) row.checks = []; });
 const cards = this.classCards();
 const examples = this.classExamples();
-const scopedOnly = Boolean(st.scopedOnly);
+// The filter starts on, so a class box opened from a step's term shows the examples of what the reader picked.
+const scopedOnly = st.scopedOnly !== false;
 // The examples a class box shows. Showing everything, every example of the box's class across all stories; with the
 // filter on, those of the story, scenario, outline row or step the reader picked that the steps name for the box's
-// class, as the story's tables write them. A step that names none of its own shows its story's.
+// class or that validate the scenario picked (a row's s), as the story's tables write them. A step that names none of
+// its own shows its scenario's, else its story's.
 const examplesOf = (key) => {
 if (!scopedOnly) return { tables: this.exampleTables((examples[key] || []).filter(Boolean)), where: 'in every story', none: 'in any story', used: new Set(), linked: new Set(), usedWhere: '' };
 const scope = st.scope && S[st.scope.g] ? st.scope : { kind: 'story', g: st.g };
@@ -687,13 +695,15 @@ const rowLabel = (c, x) => { const row = typeof x === 'number' ? this.outlineRow
 // An outline's own rows among the box's examples, by their places: the row a label names, and every row of the outline.
 const ownPlace = (c, label) => (((story.c[c] && story.c[c].o) || {})[label] || {})[key];
 const outlinePlaces = (c) => Object.values((story.c[c] && story.c[c].o) || {}).map((row) => row[key]);
+// The rows that validate a scenario, by its path: those a step of it links and an outline's own rows.
+const validating = (c) => table.reduce((all, row, i) => (row && story.c[c] && (row.s || []).indexOf(story.c[c].a) >= 0 ? all.concat([i]) : all), []);
 let places = [];
 let where = 'in ' + story.n;
 // The step groups in scope, whose words and realizations name the members the scope uses.
 let groups = story.c.reduce((all, sc) => all.concat(sc.t), []);
 let usedWhere = where;
 if (scope.kind === 'scenario' && story.c[scope.c]) {
-places = named(story.c[scope.c].t);
+places = named(story.c[scope.c].t).concat(validating(scope.c));
 where = 'in ' + story.c[scope.c].n;
 groups = story.c[scope.c].t;
 usedWhere = where;
@@ -711,6 +721,7 @@ places = named([story.c[scope.c].t[scope.t]]).filter((i) => outline.indexOf(i) <
 where = 'in this step';
 groups = [story.c[scope.c].t[scope.t]];
 usedWhere = where;
+if (!places.length) { places = validating(scope.c); where = 'in ' + story.c[scope.c].n + ', since this step names none'; }
 if (!places.length) { places = inStory(); where = 'in ' + story.n + ', since this step names none'; }
 } else {
 places = inStory();
@@ -798,7 +809,15 @@ rows: rows,
 boxes: boxes,
 boxesOpen: boxes.length > 0,
 dockStyle: 'height: ' + this.dockHeight() + 'px',
-pickInDock: (event) => this.pickInDock(event),
+// A click on an example's label moves the explorer to the scenario it validates, by the scenario's path.
+pickInDock: (event) => {
+const label = event && event.target && event.target.closest ? event.target.closest('.sm-ex-r') : null;
+const path = label ? label.getAttribute('data-scenario') : '';
+const g = path ? S.findIndex((s) => s.c.some((sc) => sc.a === path)) : -1;
+if (g < 0) { this.pickInDock(event); return; }
+const c = S[g].c.findIndex((sc) => sc.a === path);
+go(g, c, 0, null, { kind: 'scenario', g: g, c: c });
+},
 startDockResize: (event) => this.startDockResize(event),
 panelOpen: !st.hidden,
 panelWidthClass: 'sm-w-' + this.panelWidth(),
