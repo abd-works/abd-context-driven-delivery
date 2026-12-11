@@ -150,7 +150,7 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, queueState: Q
         <Box width={ADD_COLUMNS}>
           {state.isExpanded
             ? IconButtonView(elements, ADD_ICON, () => queueDraft($))
-            : <Box display="none" hover={{ display: 'flex' }}>{IconButtonView(elements, ADD_ICON, () => queueDraft($))}</Box>}
+            : <Box position="absolute" bottom={0} left={0} display="none" hover={{ display: 'flex' }}>{IconButtonView(elements, ADD_ICON, () => queueDraft($))}</Box>}
         </Box>
         {state.isExpanded && IconButtonView(elements, playIcon(state), () => togglePlaying($))}
         {state.isExpanded && IconButtonView(elements, subAgentsIcon(state), () => toggleSubAgentMode($))}

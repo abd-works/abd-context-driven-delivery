@@ -5407,3 +5407,79 @@ for (const [words, runs] of PATHS) {
     expect(storyPathRuns(words)).toEqual(runs)
   })
 }
+
+// The person: "it's still jittering around when I scroll through it". Scrolling moves lines under a resting pointer, so
+// every hover changes as it scrolls; and a scroll asks the band to draw again. The test kit lays nothing out and has no
+// pointer over a Box, so these hold the band to the rule that keeps it still: a hover changes colour alone or reveals a
+// box placed out of the flow above where it stands, never below it, where it would add to the height the band scrolls
+// over; choosing a line changes colour alone, besides the corner toolbar, which floats; and a second draw is the first.
+type DrawnNode = { type?: string; props?: Record<string, unknown>; hover?: Record<string, unknown>; children?: unknown[] }
+
+/** Every element of a drawn tree, each with the absolutely placed boxes it stands in, nearest first. */
+function everyElementOf(node: unknown, placed: DrawnNode[] = []): { node: DrawnNode; placed: DrawnNode[] }[] {
+  if (typeof node !== 'object' || node === null) return []
+  const element = node as DrawnNode
+  const within = element.props?.position === 'absolute' ? [element, ...placed] : placed
+  return [{ node: element, placed: within }, ...(element.children ?? []).flatMap(child => everyElementOf(child, within))]
+}
+
+const COLOUR_HOVERS = ['backgroundColor', 'borderColor', 'borderDimColor', 'color', 'dimColor', 'scope']
+
+/** A drawn tree without its colours and without the corner toolbar, which floats: what lays the band out. */
+function layoutOf(node: unknown): unknown {
+  if (typeof node !== 'object' || node === null) return node
+  const element = node as DrawnNode
+  const props = Object.fromEntries(Object.entries(element.props ?? {}).filter(([name]) => !['backgroundColor', 'color', 'dimColor'].includes(name)))
+  const children = (element.children ?? []).filter(child => !JSON.stringify(child).includes('"corner-toolbar"') || !(child as DrawnNode).props || (child as DrawnNode).props!.position !== 'absolute')
+  return { type: element.type, props, children: children.map(layoutOf) }
+}
+
+/** A queue with its cards, steps and decisions open, to draw the band from. */
+function openBand(on: TestOn) {
+  const seeded = seedQueue(on, true, '', REVIEWED.map(prompt => ({ ...prompt, is_open: true, open_decisions: [2] })))
+  seeded.stored.isDecisionsShown = { value: true, version: 1 }
+  return seeded
+}
+
+/** The band as drawn, the line given chosen for the corner toolbar, or none. */
+async function bandDrawn($: TestEngine, seeded: ReturnType<typeof openBand>, chosen: string) {
+  seeded.stored.toolbarLine = { value: '', version: (seeded.stored.toolbarLine?.version ?? 0) + 1 }
+  if (chosen !== '') chooseLineOf(seeded, chosen)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const drawn = await ui.drawn()
+  await ui.unmount()
+  return drawn
+}
+
+test('every hover in the band changes a colour, or reveals a box placed out of the flow above where it stands', async ($, on) => {
+  const elements = everyElementOf(await bandDrawn($, openBand(on), 'remove-a'))
+  const hovers = elements.filter(({ node }) => node.hover ?? node.props?.hover)
+  const moving = hovers.filter(({ node, placed }) => {
+    const hover = (node.hover ?? node.props?.hover) as Record<string, unknown>
+    const revealsAbove = hover.display === 'flex' && placed.length > 0 && placed[0]!.props!.bottom !== undefined && placed[0]!.props!.top === undefined
+    return Object.keys(hover).some(name => !COLOUR_HOVERS.includes(name) && !(name === 'display' && revealsAbove))
+  })
+
+  expect([hovers.length > 0, moving.map(({ node }) => node.props?.key ?? JSON.stringify(node).slice(0, 80))]).toEqual([true, []])
+})
+
+test('choosing a line for the corner toolbar changes colours alone: every line is laid out as before', async ($, on) => {
+  const seeded = openBand(on)
+  const none = layoutOf(await bandDrawn($, seeded, ''))
+  const chosen = layoutOf(await bandDrawn($, seeded, 'remove-a'))
+
+  expect(chosen).toEqual(none)
+})
+
+test('a second draw of the band, as a scroll asks for, is the first one again', async ($, on) => {
+  chooseLineOf(openBand(on), 'remove-a')
+  const drawn: string[] = []
+  for (const _ of [1, 2]) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    // Each draw gives its presses new handles, which lay nothing out.
+    drawn.push(JSON.stringify(await ui.drawn()).replace(/"handle":\d+/g, '"handle":0'))
+    await ui.unmount()
+  }
+
+  expect(drawn[1]).toEqual(drawn[0])
+})
