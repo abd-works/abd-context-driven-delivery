@@ -4,19 +4,15 @@
 
 IA answers: what screens exist, how users move between them, and what's on each screen (named regions only — no control detail yet).
 
-1. **Start from user goals** — each distinct user goal gets a screen. "Sign up" is a screen. "Browse products" is a screen. "Manage subscription" is a screen.
+1. **Start from the views the user sees together** — each screen is one combination of views (`screen-is-a-combination-of-views` in `ux.md`). Walk each story's scenarios and note which views they show at each When→Then pair; a pair that shows a set of views no screen has yet adds a screen, and one that shows a set a screen already has is a state of that screen.
 2. **Map the transitions** — how does the user get from one screen to another? Click a button, select a tab, follow a wizard step? Each transition is an explicit arc.
 3. **Name the regions** — each screen is divided into named areas: header, main content, sidebar, footer. At IA, these are just names — no control types yet.
 4. **Group system stories with visible triggers** — a system story (background sync, notification push) groups with the closest user-visible screen that triggers or displays it.
 5. **Stay inside the in-scope epics** — place screens for story-map epics that this map covers. Record a deferred epic in `ux-context.md`. Leave its screens, and the transitions that only reach them, off the diagram.
 
-## Screen decomposition thinking
+## Deciding one screen or many
 
-When deciding whether something is one screen or many:
-
-- **Different tab contents = different screens** — even if they share the same header/nav chrome. Use `chrome_of` to share the frame.
-- **Different states of the same form = same screen** — editing vs viewing an order is one screen with states, not two screens.
-- **Different user types seeing different things = different screens** — admin vs customer dashboard, even if the URL is the same.
+Decide by `screen-is-a-combination-of-views` in `ux.md`: compare the sets of views, not the stories, the tabs, the users or the URLs. When two screens share their header or navigation, share the frame with `chrome_of`.
 
 ## Layout pattern thinking
 

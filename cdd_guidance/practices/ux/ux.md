@@ -13,12 +13,12 @@ UX maps how users see and act on the product: screens, regions, controls, and th
 ```
 sandbox/<epic>/
   ux-map.json                              <- canonical model (optional peer)
-  <user-goal>.html                        <- mockup+ (one file per concrete user goal)
+  <screen>.html                           <- mockup+ (one page per screen: one combination of views, put together from its views)
   <sub-epic>/…_stories.py|.js
   .context/
     information-architecture.drawio        <- ia (drawio-ux CLI: Detailed IA + Site Map)
     information-architecture.whiteboard    <- ia, the same map as a Claude Whiteboard board
-    <user-goal>.drawio / .whiteboard       <- mockup+ diagram: the screens, controls, and the stories each serves
+    <name>.drawio / .whiteboard            <- mockup+ diagram: the screens, controls, and the stories each serves
     ux-sketch.md                           <- scratch sketch
     ux-context.md                          <- optional notes/invariants
 ```
@@ -42,7 +42,7 @@ Before drawing a screen's artboard in the design canvas, drawio regions, or bran
 | Fidelity | Default format | Output |
 |---|---|---|
 | **ia** | drawio | Site map + per-screen regions/nav, drawn as a diagram: the draw.io file and the whiteboard beside it (html optional via transform) |
-| **mockup** | html | Wired greybox; one HTML per concrete user goal; the diagram (a draw.io file and a whiteboard in the epic's `.context`, picked together) shows the stories each screen and control serves |
+| **mockup** | html | Wired greybox; one HTML page per screen, each screen one combination of views (`screen-is-a-combination-of-views`); the diagram (a draw.io file and a whiteboard in the epic's `.context`, picked together) shows the stories each screen and control serves |
 | **front_end_code** | typescript | Production UI wired to a real backend; a view renders between typescript and javascript |
 
 ## Shared rules
@@ -54,7 +54,7 @@ globs: "**/*-sketch.md"
 
 Whenever you name screens, attach stories, or import domain terms on the UX surface, or change later UI work that forces that vocabulary to move. Follow these rules.
 
-- **`screen-is-a-combination-of-views`** — A screen is one unique combination of views (the panes or regions shown together), not a page and not a story. The same views at another step are a state of that screen, kept on the interaction that carries that step's When→Then pair, never a new screen; only a different set of views is another screen. A tab that swaps the views shown is another screen and shares chrome via `chrome_of`. Splitting one set of views into a screen per story or step draws copies of one page that drift apart and no longer act like the app.
+- **`screen-is-a-combination-of-views`** — A screen is one unique combination of views (the panes or regions shown together), not a page and not a story. The same views at another step are a state of that screen, kept on the interaction that carries that step's When→Then pair, never a new screen; only a different set of views is another screen. A tab that swaps the views shown is another screen and shares chrome via `chrome_of`. An outline whose examples show different sets of views puts each example's interaction on the screen of that example's set, keeping its state for that example; a set no screen has yet gets a screen. Splitting one set of views into a screen per story or step draws copies of one page that drift apart and no longer act like the app.
 - **`story-is-a-user-goal`** — A story is a meaningful goal the user reaches, not a screen or a page; each user-facing When→Then pair in its scenarios is one interaction on a screen. Its scenarios move one screen through its states, one interaction at a time, or across screens only where the set of views changes. Mapping a story or a step to a screen of its own splits the app along the story map instead of along what the user sees.
 - **`build-as-the-app-is-built`** — At mockup and after, build the prototype the way the product is built and the way the canvas works: one page put together from its views, each view drawn by its own component, the page's state set by the story explorer's steps. A copy of the page per story, or a hand-drawn scene per step, shows nothing about how the real app behaves.
 - **`screen-story-budget`** — ~4 user stories per screen; more signals missed decomposition. {{decided.screen_story_budget}}
@@ -150,9 +150,9 @@ If this change will not stay here, follow `practices/ux.mdc`.
 default_format: html
 stage: specification
 outputs:
-  html: "{epic}/{user_goal}.html"
-  drawio: "{epic}/.context/{user_goal}.drawio"
-  whiteboard: "{epic}/.context/{user_goal}.whiteboard"
+  html: "{epic}/{screen}.html"
+  drawio: "{epic}/.context/{name}.drawio"
+  whiteboard: "{epic}/.context/{name}.whiteboard"
   claude_design: "design-canvas/{version}/project/canvas.json"
 example: "model/_examples/trip/ordering-ux-map.json"
 leaves_out:

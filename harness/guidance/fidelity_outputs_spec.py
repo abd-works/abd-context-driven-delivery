@@ -130,11 +130,11 @@ with description("a fidelity's declared outputs") as self:
             self.ux = Ux()
 
         with it("should write mockups as html beside the front end's code"):
-            expect(self.ux.fidelities["mockup"].outputs["html"]).to(equal("{epic}/{user_goal}.html"))
+            expect(self.ux.fidelities["mockup"].outputs["html"]).to(equal("{epic}/{screen}.html"))
 
         with it("should draw the mockup's drawing and its board beside each other in the epic's .context"):
             outputs = self.ux.fidelities["mockup"].outputs
-            expect((outputs["drawio"], outputs["whiteboard"])).to(equal(("{epic}/.context/{user_goal}.drawio", "{epic}/.context/{user_goal}.whiteboard")))
+            expect((outputs["drawio"], outputs["whiteboard"])).to(equal(("{epic}/.context/{name}.drawio", "{epic}/.context/{name}.whiteboard")))
 
         with it("should also offer the mockup as a Claude Design canvas, each version's canvas.json in its root"):
             expect(self.ux.fidelities["mockup"].outputs["claude_design"]).to(equal("design-canvas/{version}/project/canvas.json"))
