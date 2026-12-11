@@ -153,8 +153,12 @@ function chatWithBoardFailure(on: TestOn, stages: object[]) {
     stored[key] = { value: (e as { value: unknown }).value, version }
     return { value: { isSet: true, version } }
   })
-  on('command.run', () => ({}))
-  return { stored, readCount: () => reads }
+  const ran: string[] = []
+  on('command.run', (_, e) => {
+    ran.push((e as { command: string }).command)
+    return {}
+  })
+  return { stored, ran, readCount: () => reads }
 }
 
 async function readsMade(count: () => number, atLeast: number): Promise<void> {
@@ -201,10 +205,52 @@ test('the line stops reading the fix once the chat reports it fixed', async ($, 
   const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await pressed.press({ key: 'fix-failure' })
   await pressed.unmount()
-  await readsMade(readCount, 1)
+  await readsMade(readCount, 2)
   await new Promise(resolve => setTimeout(resolve, 100))
 
-  expect(readCount()).toBe(1)
+  // One read as Fix is pressed, whether a chat fixes it already, and one after the fix is sent, then no more.
+  expect(readCount()).toBe(2)
+})
+
+// Card 43badf4aa4c8: the bar offered Fix on failures failure-fix.of reported fixing, with their cause, and each press
+// started a whole debug turn on a failure already being fixed.
+test("Fix on a failure a chat already reports fixing sends nothing to the chat, and shows it being fixed, with its cause", async ($, on) => {
+  const { ran, readCount } = chatWithBoardFailure(on, [FIXING])
+
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'fix-failure' })
+  await pressed.unmount()
+  await readsMade(readCount, 1)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(ran).toEqual([])
+  expect(await textOf(ui)).toContain(`Root cause: ${FIXING.root_cause}`)
+  expect(await ui.find({ type: 'Button', key: 'fix-failure' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('Fix on a failure whose fix a chat reported done sends it to the chat again, since it failed since', async ($, on) => {
+  const { ran, readCount } = chatWithBoardFailure(on, [RELOAD])
+
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'fix-failure' })
+  await pressed.unmount()
+  await readsMade(readCount, 1)
+
+  expect(ran).toEqual(['space-session-debug-session'])
+})
+
+test('a failure from the queue a chat reports fixing shows being fixed, with its cause and no Fix', async ($, on) => {
+  const { stored } = chatWithBoardFailure(on, [FIXING])
+  stored['cdd-board:failure'] = { value: null, version: 2 }
+  stored['prompt-queue:failure'] = { value: { ...QUEUE_FAILURE, failure: BOARD_FAILURE.failure }, version: 1 }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await new Promise(resolve => setTimeout(resolve, 50))
+
+  expect(await textOf(ui)).toContain(`Root cause: ${FIXING.root_cause}`)
+  expect(await ui.find({ type: 'Button', key: 'fix-failure' })).toBeUndefined()
+  await ui.unmount()
 })
 
 test("a failure from the queue the chat already reported fixed shows green, with no Fix to send it again", async ($, on) => {

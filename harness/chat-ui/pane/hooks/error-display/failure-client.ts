@@ -9,6 +9,7 @@ import { callTool } from '../shared/cdd-tool'
 import { commandOf, filledPrompt } from '../shared/chat-command'
 import { debugCommandOf } from '../shared/debug-command'
 import { reasonOf } from '../shared/reason'
+import { after } from '../shared/clock'
 
 // Every failure in the mod is shown the same way, above the chat bar's line: what failed with the reason it gave, the
 // context it failed in, Fix, which sends both to this chat to find the cause and fix it, and ✕ to dismiss it. It stays
@@ -39,6 +40,9 @@ export const PULSE_BEATS = 4
 export const PULSE_BEAT_MILLISECONDS = 400
 // The stages after which the chat reports nothing more.
 const FINAL_STAGES = new Set(['fixed', 'reload', 'reinstall'])
+// How long a failure shown waits to hear whether a chat is fixing it already: a cdd server that does not answer sooner is
+// what failed, so the failure shows with Fix.
+export const FIXING_READ_MILLISECONDS = 3_000
 
 // What the line says at each stage the chat reports its fix at, the words the pages show.
 export const FIX_STAGES_SAID: Record<string, string> = {
@@ -119,19 +123,45 @@ export async function toggleFailure($: EngineInterface, failure: FailureClient):
   await update($, openedFailure, () => (failure.isOpen ? '' : failure.failure))
 }
 
-// The stage the chat reported its fix of failure done at, when it has: a failure the queue keeps again after its fix,
-// such as a call a page retried before the fix was served, shows fixed instead of offering Fix to send it once more.
+// The stage a chat reports its fix of the queue's failure at, when one has: a failure being fixed shows so, with its
+// cause and no Fix, and one the queue keeps again after its fix, such as a call a page retried before the fix was
+// served, shows fixed instead of offering Fix to send it once more.
 async function fixedStageOf($: EngineInterface, failure: string): Promise<FixStage | undefined> {
+  const reported = await reportedStageOf($, failure)
+  return reported && (reported.state === 'fixing' || FINAL_STAGES.has(reported.state)) ? reported : undefined
+}
+
+// The stage a chat reports its fix of failure at; none while no chat has reported one, or the server does not answer.
+async function reportedStageOf($: EngineInterface, failure: string): Promise<FixStage | undefined> {
   const reported = await callTool<FailureFixData | null>($, 'failure-fix.of', { failure }).catch(() => null)
-  return reported && FINAL_STAGES.has(reported.state) ? { state: reported.state, root_cause: reported.root_cause, note: reported.note } : undefined
+  return reported?.state ? { state: reported.state, root_cause: reported.root_cause, note: reported.note } : undefined
+}
+
+// The stage of a fix a chat is working on for failure, heard within FIXING_READ_MILLISECONDS; none when no chat is
+// fixing it, or its fix was reported done, as a failure that happens again after its fix needs Fix again.
+async function fixingStageOf($: EngineInterface, failure: string): Promise<FixStage | undefined> {
+  const reported = await Promise.race([reportedStageOf($, failure), after($, FIXING_READ_MILLISECONDS, undefined)])
+  return reported?.state === 'fixing' ? reported : undefined
 }
 
 // Shows a failure above the line: what failed and the context it failed in, such as the button pressed and the tool it
 // called. A failure something threw is shown through shownAsFailure, which adds the reason it gave.
+// A failure a chat already reports fixing shows so, yellow with its cause and no Fix, since Fix would start a second
+// debug turn on it (card 43badf4aa4c8); a fix reported done offers Fix again, as the failure happened since.
 export async function showFailure($: EngineInterface, failure: string, context: string): Promise<void> {
   await update($, shownFailure, () => ({ failure, context }))
   await update($, pulsingFailure, () => ({ failure, beats: PULSE_BEATS }))
   nextPulseBeat($, failure)
+  await adoptedFix($, failure)
+}
+
+// Shows failure as being fixed, and follows its fix, when a chat reports fixing it; whether one does.
+async function adoptedFix($: EngineInterface, failure: string): Promise<boolean> {
+  const fixing = await fixingStageOf($, failure)
+  if (!fixing) return false
+  await showFixStage($, failure, fixing)
+  watchFix($, failure)
+  return true
 }
 
 // Counts the pulse of failure down a beat every PULSE_BEAT_MILLISECONDS until none are left; a newer failure has its
@@ -175,6 +205,8 @@ export async function fixFailure($: EngineInterface, failure: FailureClient): Pr
   if (failure.isFixing || failure.fix) return
   if (failure.queueFailureId !== undefined) return fixQueueFailure($, failure)
   await update($, shownFailure, json => (json ? { ...json, is_fixing: true } : json))
+  // A chat may have started fixing it since it was shown, from another press or another chat.
+  if (await adoptedFix($, failure.failure)) return
   try {
     await sentToChat($, failure.fixPrompt)
   } catch (thrown) {
