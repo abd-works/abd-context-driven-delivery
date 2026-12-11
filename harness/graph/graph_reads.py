@@ -477,7 +477,7 @@ class GraphReads:
 
         While another call's worker builds, as the warm read after a restart reads the changed code for minutes, the
         edit is made at once in the server's turn rather than waiting for it: the graph changes only as the worker's
-        answer is taken, and the files are read again after that (``_read_edited_beside_build``). An edit that began
+        answer is taken, and the files are read again after that (``_changed_meanwhile``). An edit that began
         waiting before the other call's build went to its worker, as an after-edit check's refresh does once it has
         chosen its files, stops waiting then and is made beside it too, so the edit, and every call waiting for the
         change log's turn it holds, never waits out the worker.
@@ -521,14 +521,15 @@ class GraphReads:
         self._edited_beside_build.extend(files)
         return True
 
-    def _read_edited_beside_build(self) -> None:
-        """Read again, in this process and running no rules, the files edits changed the graph for while the worker
-        built, since its answer was made from the graph before them."""
-        if not self._edited_beside_build:
-            return
+    def _changed_meanwhile(self) -> list[str]:
+        """The files edits changed the graph for while a worker built, handed over once to be read again, since the
+        worker's answer was made from the graph before them; none for a refresh made beside another call's build, which
+        that call reads again once it holds its worker's answer."""
+        if not self.changing.is_held_here or not self._edited_beside_build:
+            return []
         files = sorted({str(file) for file in self._edited_beside_build})
         self._edited_beside_build = []
-        self._refresh(files, BuildTask(BuildStep.REFRESH, apart=False, checks=False))
+        return files
 
     def changed_unsaved(self) -> None:
         """The graph changed and its file does not hold the change: write it once the changes stop, or before the file
@@ -695,6 +696,18 @@ class GraphReads:
         return len(graph.scope.edited_files or [])
 
     def _refresh(self, paths: list[str], task: BuildTask, manifest: GraphManifest | None = None, keeps_stale: bool = False) -> GraphLoaded:
+        """Read again the files at paths, as ``_refreshed_once`` does, then the files other calls changed while its worker
+        built (``_changed_meanwhile``), each time in a build of their own, as task builds (``BuildTask.reading_again``),
+        until none was changed meanwhile: one after another, never one refresh inside another, and for a chat's call
+        never on a server thread (card b1069f11a6e8)."""
+        loaded = self._refreshed_once(paths, task, manifest, keeps_stale)
+        again = self._changed_meanwhile()
+        while again:
+            self._refreshed_once(again, task.reading_again(), keeps_stale=keeps_stale)
+            again = self._changed_meanwhile()
+        return loaded
+
+    def _refreshed_once(self, paths: list[str], task: BuildTask, manifest: GraphManifest | None = None, keeps_stale: bool = False) -> GraphLoaded:
         """Read again the files at paths in the graph's folder, and the files a practice reads together with them; when
         task checks files, write the nodes read from the files it names, whether or not anything was refreshed. The
         graph then holds manifest, when a check made it, else its own with the files read again hashed before the read.
@@ -737,7 +750,6 @@ class GraphReads:
             self._stale_because = GraphRebuilt.from_failure(failure)
             raise
         self._edited_beside_build.extend(self._graph.build.read_again_after_build())
-        self._read_edited_beside_build()
 
     def _rebuild_stale(self, scope: LoadScope, task: BuildTask) -> GraphLoaded:
         """Read the stale graph whole again instead of refreshing the files in scope, saying why, then write the nodes

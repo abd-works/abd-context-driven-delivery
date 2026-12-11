@@ -122,7 +122,7 @@ class WaitedLock:
         as many times, waiting for another holder as ``with`` does; nothing for a thread that does not hold it. A call
         that waits on a worker process while holding the lock lets it go so, and every other call may change what it
         guards meanwhile."""
-        if not self._lock._is_owned():
+        if not self.is_held_here:
             yield
             return
         depth, holder = self._depth, self._holder
@@ -157,6 +157,11 @@ class WaitedLock:
             return "Waiting for another change of the graph to finish"
         doing = f": {holder.last_progress}" if holder.last_progress else ""
         return f"Waiting for {holder.request.tool or 'another call'} to finish with the graph{doing}"
+
+    @property
+    def is_held_here(self) -> bool:
+        """Whether this thread holds the lock now."""
+        return self._lock._is_owned()
 
     @property
     def is_held_elsewhere(self) -> bool:

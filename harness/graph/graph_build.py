@@ -141,7 +141,7 @@ class BuildTask:
     so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
     order never says apart."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, lets_reads_go: bool = False) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, lets_reads_go: bool = False, stays_apart: bool = False) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
@@ -150,6 +150,16 @@ class BuildTask:
         # Whether the graph's reads are let go of while a worker carries the task out (``GraphBuild.run``), as an
         # after-edit check's refresh lets them go; the server keeps it, and a worker's order never says it.
         self.lets_reads_go = lets_reads_go
+        # Whether a worker carries the task out even when it reads only a few files with no rules to run, which otherwise
+        # read in this process (``GraphBuild.run``): a few code files read in process link every call over the code index.
+        self.stays_apart = stays_apart
+
+    def reading_again(self) -> BuildTask:
+        """The task that reads again, with no rules to run, the files other calls changed while this task's worker
+        built: in a worker however few the files, whenever a build for this call goes to one, and letting the reads go
+        as this task did, so a chat's call never reads them on a server thread, where a few code files link every call
+        over the code index (card b1069f11a6e8)."""
+        return BuildTask(BuildStep.REFRESH, apart=self.apart, checks=False, lets_reads_go=self.lets_reads_go, stays_apart=True)
 
     @classmethod
     def from_document(cls, document: BuildTaskDocument) -> BuildTask:
@@ -563,7 +573,7 @@ class GraphBuild:
         after it (*SettledHeap*), so the edits after it are never held by a collection walking the graph."""
         named = self.graph.scope.named
         self._noted_meanwhile(None if named is None else list(named))
-        if (task.apart or answers_a_chat()) and not self._reads_a_few_files(task, state):
+        if (task.apart or answers_a_chat()) and (task.stays_apart or not self._reads_a_few_files(task, state)):
             self._run_apart(task, state)
             self.heap_settled()
             return

@@ -54,6 +54,21 @@ with describe("a graph build that does not ask for a worker process"):
                 self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
             expect(self.places).to(equal(["in process"]))
 
+    # Card b1069f11a6e8: the files other calls changed while a validate's worker built were read again on the server's
+    # thread, two code files linking every call over the code index while every other chat waited.
+    with context("that reads again a few files other calls changed while its worker built, while a chat's call is being answered"):
+        with it("runs in a worker process"):
+            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.py", "b.py"])
+            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
+                self.graph.build.run(BuildTask(BuildStep.REFRESH, lets_reads_go=True).reading_again())
+            expect(self.places).to(equal(["worker"]))
+
+    with context("that reads again a few files other calls changed meanwhile, for a call made in process that answers no chat"):
+        with it("runs in this process"):
+            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.py", "b.py"])
+            self.graph.build.run(BuildTask(BuildStep.REFRESH).reading_again())
+            expect(self.places).to(equal(["in process"]))
+
     with context("that refreshes more files than a call can read in a moment, while a chat's call is being answered"):
         with it("runs in a worker process"):
             self.graph.scope = LoadScope.of_paths(Path.cwd(), [f"{index}.md" for index in range(FILES_REFRESHED_IN_PROCESS + 1)])

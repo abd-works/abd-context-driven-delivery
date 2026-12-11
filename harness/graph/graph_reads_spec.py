@@ -11,7 +11,7 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
-from harness.graph.graph_build import SERVER_TURN
+from harness.graph.graph_build import SERVER_TURN, BuildTask
 from harness.graph.load_scope import LoadScope
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
@@ -65,6 +65,10 @@ class CountedLock:
 
     def __exit__(self, *failure):
         return self._lock.__exit__(*failure)
+
+    def __getattr__(self, name: str):
+        """Every other part of the lock, such as whether this thread holds it, as the lock answers it."""
+        return getattr(self._lock, name)
 
     def asked(self, times: int) -> None:
         """Wait until the lock has been asked for times times."""
@@ -604,3 +608,52 @@ with description("a graph's edit in place, waiting for another call that then bu
 
     with it("should be made in the server's turn"):
         expect(self.turn_held).to(equal([True]))
+
+
+class NestedBuilds:
+    """A graph's builds, each noted with how many builds were running when it began, and the files other calls changed
+    while the first ran, as an edit made beside a worker's build notes them (``read_again_after_build``)."""
+
+    def __init__(self, graph: Graph, changed_meanwhile: list[Path]) -> None:
+        self.started: list[tuple[int, BuildTask]] = []
+        self._running = 0
+        build = graph.build
+        runs, noted = build.run, build.read_again_after_build
+        self._changed = list(changed_meanwhile)
+
+        def run(task, state=None) -> None:
+            self.started.append((self._running, task))
+            self._running += 1
+            try:
+                runs(task, state)
+            finally:
+                self._running -= 1
+
+        def read_again_after_build() -> list[Path]:
+            changed, self._changed = self._changed, []
+            return [*noted(), *changed]
+
+        build.run = run
+        build.read_again_after_build = read_again_after_build
+
+
+# Card b1069f11a6e8: the files other calls changed while a refresh's worker built were read again by a refresh nested
+# inside it, on the server's thread, which for a validate linked every call over the code index while chats waited.
+with description("a graph's refresh whose worker build other calls changed files beside") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-changed-meanwhile-"))
+        graph = shop(self.folder)
+        self.builds = NestedBuilds(graph, [self.folder / WAITING[0]])
+        graph.reads.refresh([FIRST], apart=False)
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should read the files changed meanwhile again in a build of their own, after its own, never inside it"):
+        expect([depth for depth, _ in self.builds.started]).to(equal([0, 0]))
+
+    with it("should run no rules on them"):
+        expect(self.builds.started[1][1].checks).to(equal(False))
+
+    with it("should keep that build in a worker however few the files"):
+        expect(self.builds.started[1][1].stays_apart).to(equal(True))
