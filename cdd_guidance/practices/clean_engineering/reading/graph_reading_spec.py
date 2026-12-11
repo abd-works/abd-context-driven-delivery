@@ -553,21 +553,32 @@ with description("Clean Engineering reading code into its graph"):
         with it("should leave the member's class in no relationship with either class of the name"):
             expect(_relationships_of_till(self.fixture)).to(equal([]))
 
-    # Card 1f9a67ec31b2: a refresh makes again only the relationships the read found from a class's fields; one a person
-    # wrote on the class's model stays as they wrote it.
-    with context("with a relationship a person wrote on a class a refresh links again"):
+    # Cards 1f9a67ec31b2 and bea349e7e47c: a refresh makes again only the relationships the read found from a class's
+    # fields; one a person wrote on the class's model stays as they wrote it. The till and its model sit in pos, apart
+    # from the basket the refresh reads, so the refresh links the till again, since it names Basket, without reading
+    # pos's model again: only the read mark keeps the written aggregation from being dropped and read as an association.
+    with context("with a relationship a person wrote on a class a refresh links again without reading its model"):
         with before.all:
-            model = "# shop\n\n## Till <<Entity>>\n\n------\n+ << aggregation >> line: Line\n----\n"
-            till = "from shop.cart import Line\n\n\nclass Till:\n    def __init__(self, line: Line) -> None:\n        self.line: Line = line\n"
+            model = "# pos\n\n## Till <<Entity>>\n\n------\n+ << aggregation >> line: Line\n----\n"
+            till = (
+                "from shop.cart import Line\nfrom shop.basket import Basket\n\n\nclass Till:\n"
+                "    def __init__(self, line: Line, basket: Basket) -> None:\n        self.line: Line = line\n        self.basket: Basket = basket\n"
+            )
             self.fixture = practice_from_files({
-                "shop/cart.py": "class Line:\n    pass\n", "shop/till.py": till,
-                "shop/.context/module-context.md": "# Shop\n", "shop/.context/shop-model.md": model,
+                "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    pass\n", "pos/till.py": till,
+                "shop/.context/module-context.md": "# Shop\n", "pos/.context/module-context.md": "# Pos\n", "pos/.context/pos-model.md": model,
             })
-            (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass  # read again\n", encoding="utf-8")
-            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    pass  # read again\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/basket.py")])
+
+        with it("should link the till's file again"):
+            expect(self.fixture.practice.reading.relinked_files.files).to(contain("pos/till.py"))
 
         with it("should keep the relationship the person wrote"):
-            expect(_relationships_of_till(self.fixture)).to(equal([("aggregation", "Line", "shop/cart.py")]))
+            expect(_relationships_of_till(self.fixture)).to(contain(("aggregation", "Line", "shop/cart.py")))
+
+        with it("should read again the relationship the till's other field gives it"):
+            expect(_relationships_of_till(self.fixture)).to(contain(("association", "Basket", "shop/basket.py")))
 
     with context("with a refresh that adds a class a member of another file names"):
         with before.all:
