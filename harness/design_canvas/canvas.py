@@ -171,8 +171,17 @@ class DesignCanvas:
 
     def _canvas_json(self) -> str:
         layout = self.project.layout
-        pages = self._pages + [page for page in layout.get("pages", []) if page.get("id") not in {own["id"] for own in self._pages}]
-        added = {name: board for name, board in layout.get("boards", {}).items() if name not in self._boards and self.project.holds(name)}
+        kept = layout.get("boards", {})
+        # A board in a folder this render draws into, such as screens/, that it no longer draws is one it drew before
+        # for a screen now gone; a board people added elsewhere stays while the project holds its artboard.
+        drawn_into = {name.rsplit("/", 1)[0] for name in self._boards if "/" in name}
+        added = {name: board for name, board in kept.items()
+                 if name not in self._boards and self.project.holds(name) and not ("/" in name and name.rsplit("/", 1)[0] in drawn_into)}
+        # A page people added stays, unless every board it held is gone, as a screen's own page is once its screen is.
+        shown_on = {board.get("page") for board in {**self._boards, **added}.values()}
+        emptied = {board.get("page") for board in kept.values()} - shown_on
+        own = {page["id"] for page in self._pages}
+        pages = self._pages + [page for page in layout.get("pages", []) if page.get("id") not in own and page.get("id") not in emptied]
         return json.dumps({
             "v": 3,
             "createdOnFiles": {"v": 1, "at": FILES_CREATED_AT},

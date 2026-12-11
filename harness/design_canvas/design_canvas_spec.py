@@ -98,14 +98,17 @@ with description("a design canvas drawn again over a canvas.json people edited")
         self.project = Path(tempfile.mkdtemp(prefix="cdd-canvas-"))
         (self.project / "screens").mkdir()
         (self.project / "screens" / "plan.dc.html").write_text("<plan>", encoding="utf-8")
+        (self.project / "screens" / "removed.dc.html").write_text("<removed>", encoding="utf-8")
         (self.project / "person-note.dc.html").write_text("<note>", encoding="utf-8")
         (self.project / "canvas.json").write_text(json.dumps({
-            "pages": [{"id": "story-map", "name": "Story map"}, {"id": "screens", "name": "Screens"}, {"id": "ideas", "name": "Ideas"}],
+            "pages": [{"id": "story-map", "name": "Story map"}, {"id": "screens", "name": "Screens"}, {"id": "ideas", "name": "Ideas"},
+                      {"id": "screen-removed", "name": "Removed"}, {"id": "empty", "name": "Empty"}],
             "boards": {"Main.dc.html": {"x": 0, "y": 0, "w": 90, "h": 90, "page": "story-map"},
                        "screens/plan.dc.html": {"x": 55555, "y": 77, "w": 390, "h": 844, "page": "screens", "title": "Plan"},
                        "person-note.dc.html": {"x": 1, "y": 1, "w": 100, "h": 100, "page": "ideas", "title": "My note"},
-                       "context/gone.dc.html": {"x": 5, "y": 5, "w": 10, "h": 10, "page": "screens"}},
-            "order": ["Main.dc.html", "screens/plan.dc.html", "person-note.dc.html", "context/gone.dc.html"],
+                       "context/gone.dc.html": {"x": 5, "y": 5, "w": 10, "h": 10, "page": "screens"},
+                       "screens/removed.dc.html": {"x": 9, "y": 9, "w": 390, "h": 844, "page": "screen-removed", "title": "Removed"}},
+            "order": ["Main.dc.html", "screens/plan.dc.html", "person-note.dc.html", "context/gone.dc.html", "screens/removed.dc.html"],
             "notes": {"n1": {"text": "person note"}},
             "designSystems": [{"id": "abd"}],
         }), encoding="utf-8")
@@ -126,8 +129,11 @@ with description("a design canvas drawn again over a canvas.json people edited")
     with it("should leave out a board whose artboard the project no longer holds"):
         expect("context/gone.dc.html" in self.redrawn["boards"]).to(equal(False))
 
-    with it("should keep a page people added"):
-        expect([page["name"] for page in self.redrawn["pages"]]).to(equal(["Story map", "Screens", "Ideas"]))
+    with it("should leave out a board the render drew before in a folder it draws into but draws no longer"):
+        expect("screens/removed.dc.html" in self.redrawn["boards"]).to(equal(False))
+
+    with it("should keep a page people added, and leave out a page every board of which is gone"):
+        expect([page["name"] for page in self.redrawn["pages"]]).to(equal(["Story map", "Screens", "Ideas", "Empty"]))
 
     with it("should keep people's notes"):
         expect(self.redrawn["notes"]).to(equal({"n1": {"text": "person note"}}))
