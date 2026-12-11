@@ -600,14 +600,14 @@ with description("a project's story screens, placed from the UX map on the knowl
     with it("should open the screen at its own state for its story"):
         expect(self.screens["order-plan"].story_position).to(equal({"page": "plans"}))
 
-    with it("should place each step group, one When→Then pair, at the state its interaction keeps"):
+    with it("should place the Givens at the screen's own state and each step group after them, one When→Then pair, at the state its interaction keeps"):
         expect(self.screens["order-plan"].positions["place-order/order-plan/customer-orders-two-plans"]).to(equal([
-            {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
+            {"page": "plans"}, {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
 
     with it("should place an outline at the state its interaction keeps under its path, and a row that keeps its own under the outline's path and the row's place"):
         positions = self.screens["order-plan"].positions
         expect((positions["place-order/order-plan/customer-orders-a-plan"], positions["place-order/order-plan/customer-orders-a-plan/1"])).to(equal((
-            [{"page": "order"}], [{"page": "plans", "error": "unsold"}])))
+            [{"page": "plans"}, {"page": "order"}], [{"page": "plans"}, {"page": "plans", "error": "unsold"}])))
 
     with it("should give a row that keeps no state of its own no positions of its own"):
         expect(self.screens["order-plan"].positions).not_to(have_key("place-order/order-plan/customer-orders-a-plan/0"))
@@ -616,17 +616,17 @@ with description("a project's story screens, placed from the UX map on the knowl
         screen = self.screens["order-plan"]
         expect((screen.title, screen.story, screen.artboard)).to(equal(("Order Plan", "Order Plan", "/screens/order-plan.dc.html")))
 
-    with it("should keep each step group's own state, in order, for the states the screen hands its markup"):
+    with it("should keep each step group's own state, in order, none for the Givens, for the states the screen hands its markup"):
         expect(self.screens["order-plan"].step_group_states["place-order/order-plan/customer-orders-two-plans"]).to(equal([
-            {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
+            None, {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
 
     with it("should keep an outline row's own states under the outline's path and the row's place, as its positions are kept"):
         states = self.screens["order-plan"].step_group_states
         expect((states["place-order/order-plan/customer-orders-a-plan/1"], "place-order/order-plan/customer-orders-a-plan/0" in states)).to(equal((
-            [{"page": "plans", "error": "unsold"}], False)))
+            [None, {"page": "plans", "error": "unsold"}], False)))
 
 
-# The first order's pair keeps no state, so its step group, which holds the scenario's Givens, keeps none of its own.
+# The first order's pair keeps no state, so its step group, like the scenario's Givens before it, keeps none of its own.
 _STATELESS_FIRST_PAIR = {**PLACED_UX_MAP, "screens": [
     {**PLACED_UX_MAP["screens"][0], "interactions": [{k: v for k, v in PLACED_UX_MAP["screens"][0]["interactions"][0].items() if k != "state"},
                                                      *PLACED_UX_MAP["screens"][0]["interactions"][1:]]},
@@ -644,11 +644,11 @@ with description("a project's story screen whose first step group keeps no state
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
 
-    with it("should place that group at the screen's own state"):
-        expect(self.screen.positions["place-order/order-plan/customer-orders-two-plans"][0]).to(equal({"page": "plans"}))
+    with it("should place that group, as the Givens before it, at the screen's own state"):
+        expect(self.screen.positions["place-order/order-plan/customer-orders-two-plans"][:2]).to(equal([{"page": "plans"}, {"page": "plans"}]))
 
-    with it("should keep no state for that group among the step group states, so the scenario's Givens reach no state and the screen builds them"):
-        expect(self.screen.step_group_states["place-order/order-plan/customer-orders-two-plans"]).to(equal([None, {"page": "order", "cartOpen": True}]))
+    with it("should keep no state for that group or the Givens among the step group states, so they reach no state and the screen builds them"):
+        expect(self.screen.step_group_states["place-order/order-plan/customer-orders-two-plans"]).to(equal([None, None, {"page": "order", "cartOpen": True}]))
 
 
 with description("a project's story canvas whose ux.json is the UX map's slice of the knowledge graph") as self:

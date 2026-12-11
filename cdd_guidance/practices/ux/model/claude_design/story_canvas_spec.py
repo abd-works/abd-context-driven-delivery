@@ -254,13 +254,13 @@ with description("a Claude Design story map") as self:
             files = GraphCanvas.of(story_map, _ux_map(screen)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
 
-        with it("derives one step group per action: what leads to each action, its outcome, and the last outcome"):
+        with it("groups the Givens alone first, then each When with the Thens that answer it, as on a screen that carries the pairs"):
             groups = [
-                "Given the Customer has no account\nWhen the Customer opens My Paradise",
-                "Then the catalog lists the plans\nWhen the Customer picks Atlas",
-                "Then the cart holds Atlas",
+                "Given the Customer has no account",
+                "When the Customer opens My Paradise\nThen the catalog lists the plans",
+                "When the Customer picks Atlas\nThen the cart holds Atlas",
             ]
-            expect(_groups_shown(self.explorer)).to(equal([{"x": group, "i": [], "k": kind} for group, kind in zip(groups, ("when", "when", "then"))]))
+            expect(_groups_shown(self.explorer)).to(equal([{"x": group, "i": [], "k": kind} for group, kind in zip(groups, ("given", "when", "when"))]))
 
     with context("rendered from a scenario with two actions, on a screen whose interactions carry out both When→Then pairs"):
         with before.each:
@@ -278,12 +278,13 @@ with description("a Claude Design story map") as self:
             files = GraphCanvas.of(story_map, _ux_map(screen)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
 
-        with it("groups the steps one When→Then pair to a group, each ending on the pair's last Then"):
+        with it("groups the Givens alone first, then one When→Then pair to a group, each ending on the pair's last Then"):
             groups = [
-                "Given the Customer has no account\nWhen the Customer opens My Paradise\nThen the catalog lists the plans",
+                "Given the Customer has no account",
+                "When the Customer opens My Paradise\nThen the catalog lists the plans",
                 "When the Customer picks Atlas\nThen the cart holds Atlas",
             ]
-            expect(_groups_shown(self.explorer)).to(equal([{"x": group, "i": [], "k": "when"} for group in groups]))
+            expect(_groups_shown(self.explorer)).to(equal([{"x": group, "i": [], "k": kind} for group, kind in zip(groups, ("given", "when", "when"))]))
 
     with context("rendered from an epic that holds its stories directly, with no sub-epic"):
         with before.each:
@@ -296,6 +297,19 @@ with description("a Claude Design story map") as self:
 
         with it("lists the stories under the epic itself, with no sub-epic named after it"):
             expect([(epic["n"], epic["e"], [story["n"] for story in epic["s"]]) for epic in self.tree]).to(equal([("Choose Lines", [], ["Add Line To Cart"])]))
+
+    with context("rendered from a story map with an epic that holds no story, and an epic whose only sub-epic holds none"):
+        with before.each:
+            story_map = StoryMap()
+            epic, empty, holding_empty = Epic("Choose Lines", 1), Epic("Pay For Lines", 2), Epic("Ship Lines", 3)
+            epic.stories.append(Story("Add Line To Cart", 1))
+            holding_empty.epics.append(Epic("Pick A Carrier", 1))
+            story_map.epics.extend([epic, empty, holding_empty])
+            explorer = GraphCanvas.of(story_map, _ux_map()).files()["project/screens/explorer.dc.html"]
+            self.tree = json.loads(explorer.split("tree() {\nreturn ", 1)[1].split(";\n}", 1)[0])
+
+        with it("lists only the epic that holds a story, so the explorer opens no epic with nothing under it"):
+            expect([epic["n"] for epic in self.tree]).to(equal(["Choose Lines"]))
 
     with context("rendered from epics nested three deep"):
         with before.each:
@@ -412,16 +426,16 @@ with description("a Claude Design story map") as self:
             expect(self.drawn.story_graph.place_of(scenario)).to(equal(f"{(self.project.root / SCENARIOS_FILE).as_posix()}:14"))
 
         with it("gives each line of a step group the terms its own step links, each with the key of the card its link names"):
-            expect(self.groups[1]["l"]).to(equal([[["cart", CART_CARD], ["line", LINE_CARD]], [["cart", LINE_CARD]], [["cart", CART_CARD]]]))
+            expect(self.groups[1]["l"][1:]).to(equal([[["cart", CART_CARD], ["line", LINE_CARD]], [["cart", LINE_CARD]], [["cart", CART_CARD]]]))
 
         with it("finds a linked term in a Given as well as a When or Then"):
             expect(self.groups[0]["l"][0]).to(equal([["cart", CART_CARD]]))
 
         with it("opens from a step that links cart to Line the class Line, though other steps link the word to Cart"):
-            expect(self.groups[1]["l"][1]).to(equal([["cart", LINE_CARD]]))
+            expect(self.groups[1]["l"][2]).to(equal([["cart", LINE_CARD]]))
 
         with it("gives a step a term for each word it links and for each class whose operation its realization invokes, and none for a word it only says"):
-            expect((self.groups[0]["x"].split("\n")[1], self.groups[0]["l"][1])).to(equal((
+            expect((self.groups[1]["x"].split("\n")[0], self.groups[1]["l"][0])).to(equal((
                 "When the Customer opens My Paradise to fill the Cart with a line", [["line", LINE_CARD], ["Cart", CART_CARD]])))
 
         with it("gives epics, stories and scenarios no terms"):
@@ -470,20 +484,21 @@ with description("a Claude Design story map") as self:
             expect(self.story["c"][1]["o"]).to(equal({"one line": {CART_CARD: 2}, "two lines": {CART_CARD: 3}}))
 
         with it("gives a group whose steps are realized each step's realization, line for line, so each step's row shows its own"):
-            expect(self.groups[0]["z"]).to(equal(["Cart.create()", "Catalog.open()\n  -> Plan.list()\n  -> Cart.add(line)"]))
+            expect((self.groups[0]["z"], self.groups[1]["z"])).to(equal((
+                ["Cart.create()"], ["Catalog.open()\n  -> Plan.list()\n  -> Cart.add(line)", "", "", ""])))
 
         with it("gives a group whose steps have no realization none"):
-            expect("z" in self.groups[1]).to(equal(False))
+            expect("z" in self.outline[0]).to(equal(False))
 
         with context("with a step whose realization invokes an operation of a class it links no term to, Cart.add on the When that links line"):
             with it("names the class that holds the operation by its name on the step that invokes it, opening its card"):
-                expect(self.groups[0]["l"][1][-1]).to(equal(["Cart", CART_CARD]))
+                expect(self.groups[1]["l"][0][-1]).to(equal(["Cart", CART_CARD]))
 
             with it("gives the step's group the members its steps invoke, by their node ids"):
-                expect(self.groups[0]["u"]).to(equal([ADD_OPERATION]))
+                expect(self.groups[1]["u"]).to(equal([ADD_OPERATION]))
 
         with it("gives a group whose steps invoke and read no member none"):
-            expect("u" in self.groups[1]).to(equal(False))
+            expect("u" in self.groups[0]).to(equal(False))
 
     with context("drawn as the explorer's page"):
         with before.each:

@@ -403,7 +403,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
     # -- explorer -------------------------------------------------------------------------
 
     def _explorer(self) -> str:
-        tree = [self._epic_entry(epic) for epic in self.epics]
+        tree = [entry for entry in (self._epic_entry(epic) for epic in self.epics) if _holds_a_story(entry)]
         template = _EXPLORER_TEMPLATE.read_text(encoding="utf-8")
         heads = [f'<link rel="stylesheet" href="{href}">' for href in self._stylesheets()]
         heads += [f'<script src="{src}"></script>' for src in self._screen_scripts()]
@@ -416,9 +416,9 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
 
     def _epic_entry(self, epic: ClaudeDesignEpic) -> dict:
         """An epic as the explorer lists it: its sub-epics (``e``), each listed the same way, as deep as the story map
-        nests them, and the stories directly under it (``s``)."""
-        return {"n": epic.name, "a": self.story_graph.path_of(epic), "e": [self._epic_entry(sub) for sub in epic.epics],
-                "s": [self._story_entry(story) for story in epic.stories]}
+        nests them, and the stories directly under it (``s``); a sub-epic with no story under it is left out."""
+        subs = [entry for entry in (self._epic_entry(sub) for sub in epic.epics) if _holds_a_story(entry)]
+        return {"n": epic.name, "a": self.story_graph.path_of(epic), "e": subs, "s": [self._story_entry(story) for story in epic.stories]}
 
     def _story_entry(self, story: ClaudeDesignStory) -> dict:
         """A story as the explorer lists it: its scenarios (``c``), and the prototype of the screen it is shown on
@@ -461,33 +461,37 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return [list(group.steps) for group in self._grouped(story, scenario)[0]]
 
     def _grouped(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List["_StepGroup"], str]:
-        """The scenario's steps, grouped so each group ends on a step a screen shows, with that screen's images and the
-        group's kind (``k``); and the first prototype those screens name. A screen that shows the story or the scenario
-        but names none of the scenario's steps shows each step that ends an action (``one-group-per-action``). A group's
+        """The scenario's steps, grouped from the scenario alone (``one-group-per-action``): the Givens first, alone, so
+        they show where the scenario starts with no action applied, then each When with the Thens that answer it, each
+        group ending on the last of those Thens, whichever screens carry the pairs. Each group has the images of the
+        screens it shows and its kind (``k``); the first prototype those screens name comes with the groups. A group's
         kind is ``when`` when the Customer acts in it (it holds a When step), else the phase of its last step, so a
         screen knows on which group to type in what the Customer enters."""
         groups: List[_StepGroup] = []
         waiting = _StepGroup()
-        prototype = ""
-        unnamed = self._screens_naming_no_steps(story, scenario)
-        ends = _action_ends(scenario) if unnamed else []
+        ends = _group_ends(scenario)
         for step, phase in _phased_steps(scenario):
             waiting.take(step, phase)
-            shown = self._shown_at(step, unnamed, ends)
-            prototype = prototype or next((artboard_stem(s.prototype) for s in shown if s.prototype), "")
-            if shown:
-                waiting.images = [f"../{s.image}" for s in shown if self._screenshot(s)]
+            if any(step is end for end in ends):
                 groups.append(waiting)
                 waiting = _StepGroup()
-        _close_last_group(groups, waiting)
+        unnamed = self._screens_naming_no_steps(story, scenario)
+        shown = [self._shown_in(group, unnamed) for group in groups]
+        for place in range(len(shown) - 2, -1, -1):
+            shown[place] = shown[place] or shown[place + 1]
+        for group, screens in zip(groups, shown):
+            group.images = [f"../{screen.image}" for screen in screens if self._screenshot(screen)]
+        prototype = next((artboard_stem(screen.prototype) for screens in shown for screen in screens if screen.prototype), "")
         return groups, prototype
 
-    def _shown_at(self, step: Step, unnamed: List[Screen], ends: List[Step]) -> List[Screen]:
-        """The screens a group ending on step shows, blank ones left out: each screen with an interaction whose When→Then
-        pair ends on step, then, when step ends an action, each screen of unnamed, which carries out none of the
-        scenario's pairs."""
-        named = self.pair_ends_on(step)
-        derived = [screen for screen in unnamed if screen not in named] if any(step is end for end in ends) else []
+    def _shown_in(self, group: "_StepGroup", unnamed: List[Screen]) -> List[Screen]:
+        """The screens a group shows, blank ones left out: each screen with an interaction whose When→Then pair ends on a
+        step of the group, then each screen of unnamed, which carries out none of the scenario's pairs. A group that
+        shows none, such as the Givens before a pair, shows the screens of the group after it."""
+        named: List[Screen] = []
+        for step in group.steps:
+            named += [screen for screen in self.pair_ends_on(step) if not any(screen is held for held in named)]
+        derived = [screen for screen in unnamed if not any(screen is held for held in named)]
         return [screen for screen in [*named, *derived] if not self._blank(screen)]
 
     def _group_entry(self, group: "_StepGroup") -> dict:
@@ -598,17 +602,6 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return screens.copy_of(ux_map) if ux_map is not None else screens
 
 
-def _close_last_group(groups: List["_StepGroup"], waiting: "_StepGroup") -> None:
-    """Put the steps after the last group that ends on a screen into that group, or, when no group does, keep them as
-    the one group."""
-    if not waiting.lines:
-        return
-    if groups:
-        groups[-1].take_all(waiting)
-    else:
-        groups.append(waiting)
-
-
 # An example's name linked in a step, `[three panes on](#arrange-panes/.../three-panes-on)`, which the step's sentence
 # names as a value: quoted, so "the pane layout ‘three panes on’ has the File Explorer off" still reads as a
 # sentence; single quotes, since a value in double quotes is one the screen walk looks for on the screen.
@@ -637,13 +630,6 @@ class _StepGroup:
         self.lines.append(("    " if step.keyword in ("And", "But") else "") + line)
         self.phases.append(phase)
         self.realized.append(step.call_graph.block() if step.call_graph else "")
-
-    def take_all(self, later: "_StepGroup") -> None:
-        """Take the steps of later, which end on no screen, after this group's own."""
-        self.steps += later.steps
-        self.lines += later.lines
-        self.phases += later.phases
-        self.realized += later.realized
 
     def entry(self) -> dict:
         """The group as the explorer's tree holds it: its text (``x``), images (``i``) and kind (``k``), and, when a
@@ -715,12 +701,15 @@ def _kind_of(phases: List[str]) -> str:
     return "when" if "when" in phases else next((phase for phase in reversed(phases) if phase), "")
 
 
-def _action_ends(scenario: "Scenario | Background") -> List[Step]:
-    """The steps a screen shows when the UX map names none: the step before each Then that opens a run of Thens, and
-    the scenario's last step, so each action and its outcome is one step group."""
+def _holds_a_story(entry: dict) -> bool:
+    """Whether an epic's explorer entry holds a story, itself or in a sub-epic, so an epic with nothing to open is
+    left off the explorer."""
+    return bool(entry["s"]) or any(_holds_a_story(sub) for sub in entry["e"])
+
+
+def _group_ends(scenario: "Scenario | Background") -> List[Step]:
+    """The steps the scenario's groups end on: the last step before each When that is no When itself (the last Given
+    before the first When, the last Then answering each When before the next), and the scenario's last step."""
     phased = _phased_steps(scenario)
-    ends = [phased[index - 1][0] for index, (_, phase) in enumerate(phased)
-            if index and phase == "then" and phased[index - 1][1] != "then"]
-    if phased and not any(phased[-1][0] is end for end in ends):
-        ends.append(phased[-1][0])
-    return ends
+    ends = [step for (step, phase), (_, after) in zip(phased, phased[1:]) if phase != "when" and after == "when"]
+    return [*ends, phased[-1][0]] if phased else []
