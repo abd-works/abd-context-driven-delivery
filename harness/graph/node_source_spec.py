@@ -129,3 +129,21 @@ with description("a node read from no file"):
         with it("should be written in the graph alone"):
             module = Node(None, NodeIdentity(type="Module", node_id="ordering", name="ordering"), None)
             expect(module.file_language).to(equal("graph"))
+
+
+# Card c80f44153dd9: a UX map node read from ux.json was placed under 'graph', since UX finds its map by path and its
+# JSON format named no extension it reads by, so places.get('json') found nothing.
+with description("a node read from a file its practice finds by path, as UX finds its map at ux.json"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-node-source-spec-"))
+        (self.root / "shop").mkdir()
+        (self.root / "shop" / "ux.json").write_text('{"name": "Shop", "screens": [{"name": "Shelf"}]}', encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["ux"], ["shop/ux.json"])
+        self.shelf = next(node for node in self.graph.practices.opened["ux"].reading.in_graph.nodes() if node.name == "Shelf")
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should be written in that file's format"):
+        expect(list(self.shelf.places)).to(equal(["json"]))

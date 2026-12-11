@@ -24,7 +24,7 @@ class MarkdownUxMap(UxMap):
     A hand-written context file reads too: any other line, or a bullet under any other heading, is a note.
     """
 
-    map_file_suffixes = (".md",)
+    document_suffixes = (".md",)
     holds_screens = False
     holds_whole_map = False
 

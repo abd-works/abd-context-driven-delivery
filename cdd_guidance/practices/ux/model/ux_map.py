@@ -66,9 +66,10 @@ class UxMap(UxNode, FormatAdapter):
     each screen with, so a render from one of them written over ux.json keeps from that file what they leave out
     (``keep_left_out_by``)."""
 
-    map_file_suffixes: tuple[str, ...] = ()
+    document_suffixes: tuple[str, ...] = ()
     """The file endings this format's map is written with, such as ``.drawio``; none for a format no file is read
-    back from. The graph reading opens only the files that end with one."""
+    back from. The graph reading opens only the files that end with one, and the graph places a node read from such a
+    file under this format (``PracticeFormats.written_with``)."""
 
     not_a_map_failures: tuple[type[Exception], ...] = ()
     """What reading a file fails with when the file is not this format's map after all, such as text that is not its

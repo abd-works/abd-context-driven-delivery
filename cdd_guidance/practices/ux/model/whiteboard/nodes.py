@@ -214,7 +214,7 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
     control_type = WhiteboardControl
     story_demo_control_type = WhiteboardStoryDemoControl
     transition_type = WhiteboardTransition
-    map_file_suffixes = (Whiteboard.SUFFIX,)
+    document_suffixes = (Whiteboard.SUFFIX,)
     holds_whole_map = False
     # The facts of a node the format does not hold, so an edit of one alone passes it (``PersistentNode.edit_left_out_by``):
     # a screen's layout, description, image and prototype, and a control's label and interactions, as the fidelity's

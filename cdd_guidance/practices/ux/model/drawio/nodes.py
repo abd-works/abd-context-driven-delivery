@@ -429,7 +429,7 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
     content_type_type = DrawioContentType
     nav_component_type = DrawioNavComponent
     cli_timeout_seconds: float = _CLI_TIMEOUT_SECONDS
-    map_file_suffixes = (".drawio",)
+    document_suffixes = (".drawio",)
     holds_whole_map = False
     # The facts of a node the format does not hold, so an edit of one alone passes it (``PersistentNode.edit_left_out_by``):
     # a screen's description, image and prototype, and a control's interactions and bound field, as the fidelity's

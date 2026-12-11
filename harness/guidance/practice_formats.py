@@ -482,12 +482,21 @@ class PracticeFormats:
         suffix = file.suffix.lower()
         return next((name for name in self._named if suffix in getattr(self.adapter_class(name), "suffixes", ())), None)
 
+    def written_with(self, file: Path) -> Format | None:
+        """The format whose documents are written with the file's extension: the one that reads it by its extension
+        (``reading``), else one whose adapter names the extension among its ``document_suffixes``, the endings of the
+        files a practice finds by their path rather than by scanning for every file with that ending, as UX finds its
+        map at ux.json rather than reading every .json file; none when no format does."""
+        suffix = file.suffix.lower()
+        return self.reading(file) or next((name for name in self._named if suffix in getattr(self.adapter_class(name), "document_suffixes", ())), None)
+
     def reading_with(self, file: Path, others: Iterable[PracticeGuidance]) -> Format | None:
-        """The format that reads the file among these formats, else among the formats of others in their order: a
-        Stories acceptance test in ``.ts`` is read by no Stories format, but by another practice's TypeScript model.
-        None when no practice reads it. The graph names a node's file language by it, and the catalog an example's."""
+        """The format these formats write the file with (``written_with``), else the one among the formats of others, in
+        their order, that reads it: a Stories acceptance test in ``.ts`` is read by no Stories format, but by another
+        practice's TypeScript model. None when no practice reads it. The graph names a node's file language by it, so a
+        UX node read from ux.json is placed under ``json``, and the catalog an example's."""
         found = (practice.formats.reading(file) for practice in others)
-        return self.reading(file) or next((name for name in found if name is not None), None)
+        return self.written_with(file) or next((name for name in found if name is not None), None)
 
     def for_file(self, file: Path) -> FormatAdapter:
         """A new model of the format that reads file (``reading``). Raises *NoFormatReads* when none of them reads it."""

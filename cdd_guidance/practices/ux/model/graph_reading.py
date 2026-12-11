@@ -351,13 +351,13 @@ class _UxMapFiles:
         self._formats = [
             adapter
             for adapter in (reading.practice.formats.adapter(name) for name in reading.practice.formats)
-            if isinstance(adapter, UxMap) and adapter.map_file_suffixes
+            if isinstance(adapter, UxMap) and adapter.document_suffixes
         ]
 
     @property
     def suffixes(self) -> set[str]:
         """The endings of the files the practice's map formats read."""
-        return {suffix for format in self._formats for suffix in format.map_file_suffixes}
+        return {suffix for format in self._formats for suffix in format.document_suffixes}
 
     @property
     def not_a_map_failures(self) -> tuple[type[Exception], ...]:
@@ -429,7 +429,7 @@ class _UxMapFiles:
     def _reader_of(self, path: Path, text: str) -> UxMap | None:
         """The format that says path, written as text, is its own; none when no format reads it."""
         suffix = path.suffix.lower()
-        return next((format for format in self._formats if suffix in format.map_file_suffixes and format.reads_file(path, text)), None)
+        return next((format for format in self._formats if suffix in format.document_suffixes and format.reads_file(path, text)), None)
 
 
 class _RecordedMap:

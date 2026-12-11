@@ -622,7 +622,7 @@ class JsonNavComponent(JsonRecordNode, NavComponent):
 
 
 class JsonUxMap(JsonRecordNode, UxMap):
-    map_file_suffixes = (".json",)
+    document_suffixes = (".json",)
     not_a_map_failures = (json.JSONDecodeError,)
 
     def reads_file(self, file: Path, text: str) -> bool:

@@ -184,7 +184,7 @@ class HtmlUxMap(JsonUxMap):
     document, so this is the JSON format inside a page: parse reads back the document the shell carries; HTML
     written any other way is not a parse source. Its controls are HtmlControls, which write their own markup."""
 
-    map_file_suffixes = (".html",)
+    document_suffixes = (".html",)
     not_a_map_failures = (*JsonUxMap.not_a_map_failures, UxMapNotEmbedded)
 
     def document_line(self, lines: list[str]) -> int:
