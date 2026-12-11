@@ -2280,7 +2280,7 @@ class StoryMap(StoryNode, FormatAdapter):
         path = session.paths.path_named(file)
         files = session.session_files.file_manager
         files.read(os.path.relpath(path, files.workpath))
-        return OpenedStoryMap(path, session).shown()
+        return OpenedStoryMap(path, session).shown(call)
 
     @classmethod
     @mcp

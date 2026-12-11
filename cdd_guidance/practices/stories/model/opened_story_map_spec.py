@@ -9,7 +9,8 @@ import shutil
 from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.agent_tools.tool_call import ToolCall
+from harness.agent_tools.chat_pointer import ChatPointer
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.change_log import NodeChange
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -178,3 +179,22 @@ with description("a story map opened in a session, an edit of one of its nodes s
 
         with it("should leave its scenarios file as it was"):
             expect(self.project.text(_UNMAPPED_FILE)).to(equal(_UNMAPPED))
+
+
+_CHAT = "c0ffee00-1111-2222-3333-444455556666"
+
+
+# Bolt's finding: OpenedStoryMap.shown made the graph current without the tool's call, so a story map's first load after
+# a restart read the whole graph in the server's own process, never a worker, and its log line named no chat.
+with description("a story map loaded first by a chat's call, no graph saved yet"):
+    with before.all:
+        self.project = _Project()
+        StoryMap.load(_MAP_FILE, call=ToolCall({}, self.project.root, ToolRequest(chat=ChatPointer(_CHAT))))
+        self.logged = [line for log in self.project.root.rglob("session.log") for line in log.read_text(encoding="utf-8").splitlines() if "rebuilt the whole graph" in line]
+
+    with after.all:
+        self.project.removed()
+
+    with it("should read the graph for that call, its log line naming the chat"):
+        expect([_CHAT in line for line in self.logged]).to(equal([True]))
+

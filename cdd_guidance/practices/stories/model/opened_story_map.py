@@ -27,6 +27,7 @@ from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders
 from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
 
 if TYPE_CHECKING:
+    from harness.agent_tools.tool_call import ToolCall
     from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import FidelityGuidance
     from space.session.session import Session
@@ -958,12 +959,13 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             raise StoryMapEditRefused(self._model, "save", f"another edit changed {path.name} where this edit changes it: show the map again and repeat the edit")
         return merged
 
-    def shown(self) -> StoryMap:
+    def shown(self, call: ToolCall | None = None) -> StoryMap:
         """The map as the session's knowledge graph holds its file (*GraphStoryMap*), the graph loaded first when it is
-        not yet: what the Story UI shows every two seconds, and what its tools edit and save. A loaded graph reads no
-        file for it: an edit changes the graph as it writes its lines, and a hand edit is told to the chat when an edit
-        meets it, never read over in silence."""
-        self._session.session_graph.current_of(self._practice.key, [self._path, *map_files_beside(self._path)])
+        not yet, for call, the tool's call that opened it, so a chat's first load builds in a worker process and its
+        log line names the chat: what the Story UI shows every two seconds, and what its tools edit and save. A loaded
+        graph reads no file for it: an edit changes the graph as it writes its lines, and a hand edit is told to the
+        chat when an edit meets it, never read over in silence."""
+        self._session.session_graph.current_of(self._practice.key, [self._path, *map_files_beside(self._path)], call)
         return self._shown_as_held()
 
     def shown_with_hand_edits(self) -> StoryMap:
