@@ -7,7 +7,7 @@ import time
 from expects import be_above, be_below, contain, equal, expect
 from mamba import before, context, description, it
 
-from harness.agent_tools.thread_waits import THREAD_WAITS, WaitedLock
+from harness.agent_tools.thread_waits import THREAD_WAITS, WaitedLock, WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
@@ -150,6 +150,48 @@ with description("a lock whose taking counts as waiting"):
 
         with it("should be held as many times again after"):
             expect([self.held_after, self.lock._lock._is_owned()]).to(equal([True, False]))
+
+
+# Issue #197: after-edit checks and a graph.batch waited a minute for a graph's worker, at a plain lock, and the slow-call
+# watch counted the whole wait as their thread running Python.
+with description("a turn whose wait counts as waiting"):
+
+    with before.each:
+        self.turn = WaitedTurn()
+
+    with context("that another thread holds"):
+
+        with it("should count the time spent waiting for it"):
+            holder = _held_by_another_thread(self.turn, WAIT_SECONDS)
+
+            def take():
+                with self.turn:
+                    pass
+
+            waited = _waited_while(take)
+            holder.join()
+            expect(waited).to(be_above(WAIT_SECONDS * 0.5))
+
+        with it("should not be taken by a thread that will not wait"):
+            holder = _held_by_another_thread(self.turn, WAIT_SECONDS)
+            taken = self.turn.acquire(blocking=False)
+            holder.join()
+            expect(taken).to(equal(False))
+
+        with it("should say it is held"):
+            holder = _held_by_another_thread(self.turn, WAIT_SECONDS)
+            held = self.turn.locked()
+            holder.join()
+            expect(held).to(equal(True))
+
+    with context("that is free"):
+
+        with it("should count no wait to take it"):
+            def take():
+                self.turn.acquire()
+                self.turn.release()
+
+            expect(_waited_while(take)).to(equal(0.0))
 
 
 def _free_while_let_go(lock: WaitedLock) -> bool:

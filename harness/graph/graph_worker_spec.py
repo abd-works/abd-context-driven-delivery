@@ -19,6 +19,7 @@ from harness.graph.graph_build import ANSWER_GONE_EXIT, BuildOrder, BuildStep, B
 from harness.graph.graph_worker import KEPT_WORKER_DONE, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.saved_graph import SavedGraph
 from harness.installation.project_guidelines import PACKAGE_PREFIX
+import cdd_guidance.practices  # noqa: F401 - registers the practices a kept worker makes a graph of its own of
 
 GONE_OVERLAY = f"{PACKAGE_PREFIX}74bbc24bd904.pml_lern_domain_driven"
 
@@ -170,3 +171,38 @@ with description("a kept graph worker serving an order"):
 
     with it("should turn collection on again once it stops serving orders"):
         expect(_kept_worker_watched_collecting()[1]).to(equal(True))
+
+
+def _kept_worker_given_the_whole_graph_after_its_answer(step: BuildStep, held: list[str] | None = None) -> tuple[bool, bool]:
+    """Have a kept worker answer a refresh of a graph that holds no practice, then carry out an order of step that holds
+    the whole graph again, as the server sends one once a change no file read again accounts for changed its graph, of
+    the practices held names when given; whether that order's whole answer and what it changed were written."""
+    folder = Path(tempfile.mkdtemp())
+    graph, kept = Graph([]), KeptGraph()
+    try:
+        for count, task in enumerate([BuildTask(BuildStep.REFRESH, checks=False), BuildTask(step, checks=False)], start=1):
+            document = json.loads(BuildOrder.from_graph(graph, task, SavedGraph.from_graph(graph)).text)
+            if count == 2 and held is not None:
+                document["held"] = held
+            (folder / f"order-{count}.json").write_text(json.dumps(document), encoding="utf-8")
+            kept.carry_out(str(folder / f"order-{count}.json"), str(folder / f"answer-{count}.json"), str(folder / f"changes-{count}.json"))
+        return (folder / "answer-2.json").is_file(), (folder / "changes-2.json").is_file()
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+# Issue #197: a refresh whose order held the whole graph, sent after a story map write changed the server's graph in a way
+# no file read again accounts for, made a graph of its own in the kept worker, with every cache cold: on a large
+# repository the TDD overlay walked every test file's calls again for most of a minute.
+with description("a kept graph worker given the whole graph again after its last answer"):
+    with context("for a refresh, of the practices the graph it holds is of"):
+        with it("should carry it out on the graph it holds, writing only what the refresh changed"):
+            expect(_kept_worker_given_the_whole_graph_after_its_answer(BuildStep.REFRESH)).to(equal((False, True)))
+
+    with context("for a refresh, of other practices than the graph it holds is of"):
+        with it("should carry it out on a graph of its own, writing its whole answer"):
+            expect(_kept_worker_given_the_whole_graph_after_its_answer(BuildStep.REFRESH, held=["stories"])[0]).to(equal(True))
+
+    with context("for a read"):
+        with it("should carry it out on a graph of its own, writing its whole answer"):
+            expect(_kept_worker_given_the_whole_graph_after_its_answer(BuildStep.READ)[0]).to(equal(True))

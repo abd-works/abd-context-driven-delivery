@@ -17,6 +17,7 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.graph_build import GraphBuildFailed, WorkerBuild
+from harness.graph.graph_worker import TAKING_CHANGES
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.spec_support import graph_state
 from harness.mcp import tool_calls
@@ -337,6 +338,39 @@ with description("a graph built for a chat's call"):
 
             with it("should write the nodes of the files it names as a refresh in this process writes them"):
                 expect(self.checked_apart).to(equal(self.checked_here))
+
+        # Issue #197: a story map write changed the graph in place by something no file read again accounts for, so the
+        # next refresh sent the kept worker the whole graph, and the worker made a graph of its own from it with every
+        # cache cold: on this repository its TDD overlay walked every test file's calls again, most of a minute, while
+        # every after-edit check waited its turn; and the server read the whole answer back in its own interpreter.
+        with context("that changes in place by something no file accounts for, after its kept worker answered"):
+            with before.all:
+                from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
+
+                self.changed = Graph()
+                self.changed.reads.open_saved(self.every)
+                self.changed.refresh([_READ_BY_EACH_PRACTICE[0]], _FROM_A_CHAT)
+                self.drawn = next(iter(self.changed.practices.named("stories").reading.in_graph.nodes()))
+                self.drawn.set_fact("drawn_in", ".context/story-map.drawio")
+                self.heard_taking: list[str] = []
+                with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=self.heard_taking.append)), _CountedTakes() as self.taken_after:
+                    self.changed.refresh([_READ_BY_EACH_PRACTICE[1]], _FROM_A_CHAT)
+
+            with it("should have the kept worker take the graph sent whole as the changes since its last answer"):
+                expect(self.heard_taking).to(contain(TAKING_CHANGES))
+
+            with it("should take back only what the refresh changed"):
+                expect(self.taken_after.takes).to(equal(1))
+
+            with it("should keep the fact changed in place"):
+                expect(self.drawn.get_fact("drawn_in")).to(equal(".context/story-map.drawio"))
+
+            with it("should hold every practice as a fresh build gives it, besides the fact changed in place"):
+                self.drawn.data.pop("drawn_in")
+                try:
+                    expect(graph_state(self.changed)).to(equal(self.fresh))
+                finally:
+                    self.drawn.data["drawn_in"] = ".context/story-map.drawio"
 
         # Validators refresh one session graph one after another. Each order after the first names the worker's last
         # answer instead of the server writing its graph out, and the server takes back only what the refresh changed.

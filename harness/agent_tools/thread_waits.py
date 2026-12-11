@@ -63,6 +63,39 @@ class ThreadWaits:
 THREAD_WAITS = ThreadWaits()
 
 
+class WaitedTurn:
+    """A lock taken in turn, never twice by one thread, whose wait counts as the thread waiting: a call that waits its
+    turn for a graph's worker, or for the server's turn another call holds while it writes an order or takes an answer,
+    holds no interpreter, so the slow-call watch counts the wait as waiting, not as the call running Python. A plain lock
+    there made calls that waited a minute for another call's worker read as holding every chat up (#197)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+
+    def acquire(self, blocking: bool = True) -> bool:
+        """Take the turn, waiting for another holder unless blocking is off; whether it was taken."""
+        if self._lock.acquire(blocking=False):
+            return True
+        if not blocking:
+            return False
+        with THREAD_WAITS.waiting():
+            return self._lock.acquire()
+
+    def release(self) -> None:
+        self._lock.release()
+
+    def locked(self) -> bool:
+        """Whether a thread holds the turn."""
+        return self._lock.locked()
+
+    def __enter__(self) -> WaitedTurn:
+        self.acquire()
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.release()
+
+
 class WaitedLock:
     """A reentrant lock whose taking counts as the thread waiting, for a lock a call holds while a worker process
     builds, such as the one a graph's reads hold while they change it (``GraphReads.changing``): a call that waits for

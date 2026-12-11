@@ -12,7 +12,7 @@ from harness.guidance.practice_catalogue import UnknownPractice
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
-    from harness.graph.saved_graph import SavedGraph
+    from harness.graph.saved_graph import GraphChanges, SavedGraph
     from harness.guidance.guidance import PracticeGuidance
 
 
@@ -157,6 +157,22 @@ class GraphPractices:
         for practice, record in kept.items():
             practice.reading.in_graph.restore.links(record)
         self.rebuild_trees()
+
+    def take(self, changes: GraphChanges) -> int:
+        """Change what the open practices hold as changes say: every practice's nodes first, then the edges, which may
+        cross practices, and the violations; then each changed practice's tree. The graph then holds what the build the
+        changes were worked out from holds, without reading it whole: the server so takes a worker's answer to a
+        refresh, and a kept worker the graph a server sent it whole (#197). How many nodes the changes replaced."""
+        changed = {self.held[key]: record for key, record in changes.practices.items() if key in self.held and not record.is_empty}
+        for practice, record in changed.items():
+            practice.reading.in_graph.restore.changes(record)
+        for practice, record in changed.items():
+            practice.reading.in_graph.restore.links(record)
+        for practice in changed:
+            practice.reading.in_graph.put_in_source_order()
+        self.rebuild_trees(changed)
+        self.place_trees(changed)
+        return sum(len(record.dropped_nodes) + len(record.nodes) for record in changed.values())
 
     def rebuild_trees(self, changed: Iterable[PracticeGuidance] | None = None) -> None:
         """Rebuild the explorer tree of each open practice, or of those of changed only, as a refresh names those whose

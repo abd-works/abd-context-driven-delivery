@@ -14,6 +14,7 @@ from harness.graph.graph import Graph
 from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
 from harness.graph.saved_graph import WRITTEN_IN_FACT
+from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
@@ -72,6 +73,20 @@ with description("the lines a node of the graph is written on"):
         with it("should keep the file's heading sections as the file now reads"):
             sections = self.stories.file_node(_MAP_FILE).data["sections"]
             expect([section[1] for section in sections]).to(equal([1, 3, 5, 7, 11, 13]))
+
+    # Issue #197: a story map write moved the heading a story below its edit is written under before the edit's change on
+    # the graph was counted as made by the file, so the worker's last answer no longer stood for the graph and the next
+    # refresh sent the worker the whole graph.
+    with context("written over above a story headed in the same file, after the graph's worker answered"):
+        with before.each:
+            self.nodes["Close Board"].set_fact(HEADED_IN_FACT, [[_MAP_FILE, 13]])
+            self.answer = self.root / "answer-1.json"
+            self.answer.write_text("{}", encoding="utf-8")
+            self.graph.build._answer.keep(self.answer)
+            self.lines["Open Board"].write_over(["### (S) Person --> Open The Board", "", "It opens."])
+
+        with it("should leave the worker's answer standing for the graph once the file is read again"):
+            expect(self.graph.build._answer.file_with_edits).to(equal((self.answer, [self.path.resolve()])))
 
     with context("taken out"):
         with before.each:

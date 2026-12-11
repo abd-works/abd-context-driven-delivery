@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 import logging
 import shutil
-import threading
 import traceback
 import weakref
 from collections.abc import Callable, Iterator
@@ -24,6 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
 from harness.agent_tools.progress import report_progress
+from harness.agent_tools.thread_waits import WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.document_links import LINKS, DocumentLinks
@@ -61,8 +61,9 @@ _ENDED_FROM_OUTSIDE = 4294967295
 # The part of a worker build the server does itself, writing what its graph holds into the order and reading the
 # worker's answer back into its graph, is CPU-bound Python in the interpreter every chat shares. Builds take turns at
 # it, so the event loop waits for one build's turn at most, never for several builds' at once. A read that only reads
-# what the graph holds takes it too, so it never reads the graph half way through taking a worker's answer.
-SERVER_TURN = threading.Lock()
+# what the graph holds takes it too, so it never reads the graph half way through taking a worker's answer. A call waiting
+# for the turn holds no interpreter, so its wait counts as waiting (*WaitedTurn*, #197).
+SERVER_TURN = WaitedTurn()
 
 
 # The most files a refresh that runs no rules reads in the cdd server's own process while it answers a chat: reading a
@@ -329,6 +330,11 @@ class BuildOrder:
         return [practice for practice in PRACTICE_CATALOGUE.create_all(fidelity=None) if practice.key in held] if held else []
 
     @property
+    def held_keys(self) -> list[str]:
+        """The keys of the practices the graph the order was made for holds, sorted."""
+        return sorted(self._document.get("held") or [])
+
+    @property
     def state(self) -> SavedGraph:
         """The graph before the step: the one written into the order, else the one its state file holds, made anew
         each time it is asked for, so a build that changes the graph it read leaves this one as it was. The file is
@@ -509,7 +515,7 @@ class WorkerBuild:
     given, and, for a refresh the order asks it of, what it changed to a file of its own. The graph the order was made
     for holds what the worker answers."""
 
-    def __init__(self, graph: Graph, worker: KeptWorkerProcess, worker_turn: threading.Lock, meanwhile: ChangedMeanwhile | None = None, held: HeldAnswer | None = None) -> None:
+    def __init__(self, graph: Graph, worker: KeptWorkerProcess, worker_turn: WaitedTurn, meanwhile: ChangedMeanwhile | None = None, held: HeldAnswer | None = None) -> None:
         self._graph = graph
         self._worker = worker
         self._worker_turn = worker_turn
@@ -608,20 +614,9 @@ class WorkerBuild:
             self._graph.practices.hold(SavedGraph.from_file(answer))
 
     def _take(self, changes: GraphChanges) -> None:
-        """Change what the open practices hold as a worker's changes say: every practice's nodes first, then the edges,
-        which may cross practices, and the violations; then each changed practice's tree. The graph then holds what the
-        worker's whole answer says, without reading it back."""
-        held = self._graph.practices.held
-        changed = {held[key]: record for key, record in changes.practices.items() if key in held and not record.is_empty}
-        for practice, record in changed.items():
-            practice.reading.in_graph.restore.changes(record)
-        for practice, record in changed.items():
-            practice.reading.in_graph.restore.links(record)
-        for practice in changed:
-            practice.reading.in_graph.put_in_source_order()
-        self.replaced = sum(len(record.dropped_nodes) + len(record.nodes) for record in changed.values())
-        self._graph.practices.rebuild_trees(changed)
-        self._graph.practices.place_trees(changed)
+        """Change what the open practices hold as a worker's changes say (*GraphPractices* ``take``): the graph then
+        holds what the worker's whole answer says, without reading it back."""
+        self.replaced = self._graph.practices.take(changes)
 
 
 class GraphBuild:
@@ -640,8 +635,8 @@ class GraphBuild:
         self._worker = KeptWorkerProcess(_WORKER_MODULE)
         weakref.finalize(self, self._worker.stop)
         # One build at a time has the worker: a build that lets the graph's reads go while its worker runs lets
-        # another call start a build of its own meanwhile, which waits for this turn.
-        self._worker_turn = threading.Lock()
+        # another call start a build of its own meanwhile, which waits for this turn, counted as waiting (#197).
+        self._worker_turn = WaitedTurn()
         # What each build that let the reads go notes other calls change while its worker runs, and the files they
         # changed, read again once its answer is taken, since it was made from the graph before (``read_again_after_build``).
         self._watching: list[ChangedMeanwhile] = []

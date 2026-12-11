@@ -217,8 +217,16 @@ class NodeLines:
         self._write(held[:start - 1] + [f"{line}{ending}" for line in lines] + held[end:], _replaced(start, end, len(lines)))
 
     def _write(self, lines: list[str], line_after: Callable[[int], int]) -> None:
+        """Write lines as the file, then move the graph's nodes read from it as line_after moves a line. The moves are
+        what a read of the file just written gives, so they count as made by the file (``GraphBuild.changed_by``): the
+        worker's last answer then stands for the graph once it reads the file again, rather than the next refresh
+        sending the worker the whole graph (#197)."""
         self._texts.write(self._path, lines)
+        graph = self._node.practice.reading.graph
+        since = None if graph is None else graph.build.revision
         self._moved(line_after)
+        if graph is not None:
+            graph.build.changed_by([self._path.resolve()], since)
 
     def _moved(self, line_after: Callable[[int], int]) -> None:
         """Every node the graph read from this file, in every practice it holds, since a code file one practice reads

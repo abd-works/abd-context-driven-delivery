@@ -9,7 +9,9 @@ goes to its stdout, one report a line, at most four a second, for the server tha
 A kept worker reads one order a line from its stdin, as JSON ``[ORDER, RESULT, CHANGES, ERRORS]``, and ends each with
 ``KEPT_WORKER_DONE`` and the order's exit code; a failure's traceback goes to ERRORS. It keeps the graph it built: an
 order that starts from its own last answer builds on that graph in memory, never reading the answer back from its file,
-and a refresh then writes only CHANGES, never the whole graph (#129)."""
+and a refresh then writes only CHANGES, never the whole graph (#129). A refresh whose order holds the whole graph is
+carried out on the graph it holds too, once it has taken what changed since its last answer, so its caches stay as they
+were and it still writes only CHANGES (#197)."""
 
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ import sys
 import traceback
 from pathlib import Path
 
+from harness.agent_tools.progress import report_progress
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.agent_tools.worker_process import KEPT_WORKER_DONE, KEPT_WORKER_FLAG
 from harness.graph.graph import Graph
@@ -67,6 +70,10 @@ def _registered(order: BuildOrder) -> None:
         import_registering_module(module)
 
 
+# What a kept worker reports as it takes a graph the server sent whole as the changes since its last answer.
+TAKING_CHANGES = "Taking the graph's changes since the worker's last answer"
+
+
 class KeptGraph:
     """The graph a kept worker built last, the saved graph it answered for it, and the answer file that names it."""
 
@@ -77,7 +84,9 @@ class KeptGraph:
 
     def carry_out(self, order_file: str, result: str, changes_file: str) -> None:
         """Carry the order out: on the graph held when the order starts from this worker's last answer, writing only
-        the changes of a refresh; else on a graph of its own from the order's state, as a one-build worker does."""
+        the changes of a refresh; on the graph held too for a refresh whose order holds the whole graph, once it has
+        taken what changed since its last answer (``_changes_since_answer``); else on a graph of its own from the
+        order's state, as a one-build worker does."""
         order = BuildOrder.from_text(Path(order_file).read_text(encoding="utf-8"))
         _registered(order)
         if self._holds(order):
@@ -86,20 +95,50 @@ class KeptGraph:
                 GraphChanges.between(self._built, built).written_at(changes_file)
             else:
                 built.written_at(result)
+        elif (sent := self._changes_since_answer(order)) is not None:
+            built = self._refreshed_after_taking(order, *sent)
+            GraphChanges.between(sent[0], built).written_at(changes_file)
         else:
-            if order.state_file and not Path(order.state_file).is_file():
-                raise AnswerGone(order.state_file)
-            self._graph = Graph(order.held_practices())
-            built = self._graph.build.carry_out(order)
-            built.written_at(result)
-            changes = order.changes(built)
-            if changes is not None:
-                changes.written_at(changes_file)
+            built = self._built_anew(order, result, changes_file)
         self._built, self._answer = built, result
+
+    def _built_anew(self, order: BuildOrder, result: str, changes_file: str) -> SavedGraph:
+        """Carry the order out on a graph of its own made from the order's state, writing the graph it built at result,
+        and what it changed at changes_file when the order asks for that."""
+        if order.state_file and not Path(order.state_file).is_file():
+            raise AnswerGone(order.state_file)
+        self._graph = Graph(order.held_practices())
+        built = self._graph.build.carry_out(order)
+        built.written_at(result)
+        changes = order.changes(built)
+        if changes is not None:
+            changes.written_at(changes_file)
+        return built
 
     def _holds(self, order: BuildOrder) -> bool:
         """Whether the order starts from the answer this worker gave last, whose graph it still holds."""
         return self._graph is not None and bool(self._answer) and order.state_file == self._answer
+
+    def _changes_since_answer(self, order: BuildOrder) -> tuple[SavedGraph, GraphChanges] | None:
+        """The graph a refresh's order holds whole, and what changed in it since this worker's last answer, when the
+        graph this worker holds is of the same practices, roots and overlays; none for any other order. The server
+        sends the whole graph once something no file read again accounts for changed it, such as a story map write
+        recording where a story is drawn; a graph made anew from it here reads every cache cold, and on a large
+        repository the TDD overlay alone walked every test file's calls again for most of a minute (#197)."""
+        if self._graph is None or self._built is None or order.task.step is not BuildStep.REFRESH or order.state_file:
+            return None
+        if order.held_keys != sorted(self._graph.practices.held):
+            return None
+        state = order.state
+        changes = GraphChanges.between(self._built, state)
+        return None if changes is None else (state, changes)
+
+    def _refreshed_after_taking(self, order: BuildOrder, state: SavedGraph, changes: GraphChanges) -> SavedGraph:
+        """Take changes, so the graph held is the state the order sent, then carry the refresh out on it, answering
+        what it left as it was as state holds it."""
+        report_progress(TAKING_CHANGES)
+        self._graph.practices.take(changes)
+        return self._graph.build.carry_out(order, from_held=True, kept=state)
 
 
 def _failure_written_at(errors: str, failure: str) -> None:
