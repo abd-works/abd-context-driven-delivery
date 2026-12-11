@@ -612,7 +612,8 @@ class WorkerBuild:
             practice.reading.in_graph.restore.links(record)
         for practice in changed:
             practice.reading.in_graph.put_in_source_order()
-            practice.reading.in_graph.root.tree.rebuild()
+        self._graph.practices.rebuild_trees(changed)
+        self._graph.practices.place_trees(changed)
 
 
 class GraphBuild:
@@ -723,8 +724,8 @@ class GraphBuild:
         return not any(practice.reading.reads_whole_for(files) for practice in self.graph.practices.opened.values())
 
     def _run_apart(self, task: BuildTask, state: SavedGraph | None) -> None:
-        # The worker's answer is taken into the graph's nodes, which then stand in the trees placed before it.
-        self.graph.practices.place_trees()
+        # No tree still to place is placed for the worker: its answer rebuilds the trees of the practices it changes,
+        # and every other tree is placed as before when a node's place in it is first read (card 6f44516a7acf).
         answer = self._answer.next_file()
         meanwhile = ChangedMeanwhile() if task.lets_reads_go else None
         self.running_apart = True

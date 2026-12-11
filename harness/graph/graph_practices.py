@@ -51,7 +51,8 @@ class GraphPractices:
         # The practices whose explorer trees are rebuilt but not yet placed (``rebuild_trees``), placed when a node's
         # place is read; a call reading one waits while another places them.
         self._trees_to_place: dict[str, PracticeGuidance] = {}
-        self._placing_trees = False
+        # How many placements are under way, one inside another when a tree placed reads a node of another practice.
+        self._placing_trees = 0
         self._trees_lock = threading.RLock()
         # Whether the practices' explorer trees are placed as they change: false for a worker's graph, whose trees no
         # one reads, since the graph that holds the worker's answer places them again from it (``GraphBuild.carry_out``).
@@ -169,23 +170,37 @@ class GraphPractices:
             for practice in self.opened.values() if changed is None else changed:
                 self._trees_to_place[practice.key] = practice
 
-    def place_trees(self) -> None:
-        """Place the explorer tree of each practice rebuilt since the trees were last placed, in the order they were
-        rebuilt, while no node is read from them: a call reading a node's place waits for the trees another call is
-        placing. A practice closed since is left, since no node of it is read."""
+    def place_trees(self, of: Iterable[PracticeGuidance] | None = None) -> None:
+        """Place the explorer tree of each practice rebuilt since the trees were last placed, or of those read as the
+        practices of are only, in the order they were rebuilt, while no node is read from them: a call reading a node's
+        place waits for the trees another call is placing. A node's place is read from its own practice's tree alone,
+        so it places that tree and no other: placing every practice's tree for it cost a one-file check seconds of
+        Stories and BDD trees nobody read (card 6f44516a7acf). A practice closed since is left, since no node of it is
+        read."""
         if not self._trees_to_place and not self._placing_trees:
             return
         with self._trees_lock:
-            pending, self._trees_to_place = self._trees_to_place, {}
+            pending = self._taken_to_place(of)
             if not pending:
                 return
-            self._placing_trees = True
+            self._placing_trees += 1
             try:
                 for key, practice in pending.items():
                     if self.opened.get(key) is practice:
                         practice.reading.in_graph.root.tree.rebuild()
             finally:
-                self._placing_trees = False
+                self._placing_trees -= 1
+
+    def _taken_to_place(self, of: Iterable[PracticeGuidance] | None) -> dict[str, PracticeGuidance]:
+        """The trees still to place, or those of the practices read as of's are, taken off the trees still to place."""
+        if of is None:
+            pending, self._trees_to_place = self._trees_to_place, {}
+            return pending
+        readings = {id(practice.reading.in_graph) for practice in of}
+        pending = {key: practice for key, practice in self._trees_to_place.items() if id(practice.reading.in_graph) in readings}
+        for key in pending:
+            del self._trees_to_place[key]
+        return pending
 
     def _opened(self, practice: PracticeGuidance) -> PracticeGuidance:
         """practice, opened in the graph on the folder it last loaded the first time it is asked for: the practice whose

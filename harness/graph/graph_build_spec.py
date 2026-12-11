@@ -7,13 +7,13 @@ import shutil
 import tempfile
 import threading
 
-from mamba import before, context, describe, it
+from mamba import after, before, context, describe, it
 from expects import equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
-from harness.graph.saved_graph import SavedGraph
+from harness.graph.saved_graph import GraphChanges, SavedGraph
 from harness.graph.load_scope import LoadScope
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
@@ -632,3 +632,54 @@ with describe("a graph build that saves the graph it built"):
 
         with it("should keep the graph it built, the save being only a copy of it, and fail for nothing"):
             expect(self.failure).to(equal(None))
+
+
+_CART = "export class Cart {\n  total() { return 1; }\n}\n"
+_CART_GROWN = "export class Cart {\n  total() { return 1; }\n  count() { return 2; }\n}\n"
+
+
+def _loaded(root: Path) -> Graph:
+    """A graph of root's code read by Clean Engineering and DDD, in this process."""
+    graph = Graph()
+    graph.load_files(str(root), ["clean_engineering", "ddd"], ["src"])
+    return graph
+
+
+# Card 6f44516a7acf: a one-file check placed every practice's explorer tree still to place before its worker ran, then
+# rebuilt the tree of the practice the answer changed again as it took the answer: about 4 s of placing Stories, BDD and
+# Clean Engineering, then 2.6 s of Clean Engineering again, on this repository.
+with describe("a build carried out apart, on a graph whose explorer trees are still to place"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "src").mkdir()
+        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
+        self.graph = _loaded(self.root)
+        before_change = SavedGraph.from_graph(self.graph)
+        (self.root / "src" / "cart.ts").write_text(_CART_GROWN, encoding="utf-8")
+        changes = GraphChanges.between(before_change, SavedGraph.from_graph(_loaded(self.root)))
+        self.graph.practices.rebuild_trees()
+        self.placed: list[str] = []
+        populate = NodeTree.populate
+
+        def recorded(tree, parent=None):
+            self.placed.append(tree._node.practice.key)
+            populate(tree, parent)
+
+        carry_out = WorkerBuild.carry_out
+        NodeTree.populate = recorded
+        WorkerBuild.carry_out = lambda build, ordered, answer: build._take(changes)
+        try:
+            self.graph.build._run_apart(BuildTask(BuildStep.REFRESH), None)
+        finally:
+            NodeTree.populate = populate
+            WorkerBuild.carry_out = carry_out
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should place only the tree of the practice the worker's answer changed, once"):
+        expect(self.placed).to(equal(["clean_engineering"]))
+
+    with it("should hold the change in that tree"):
+        cart = next(node for node in self.graph.practices.named("clean_engineering").reading.in_graph.nodes() if node.name == "Cart")
+        expect(sorted(child.name for child in cart.children)).to(equal(["count", "total"]))

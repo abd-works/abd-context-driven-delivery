@@ -421,7 +421,7 @@ class Node:
     def _trees_placed(self) -> None:
         graph = self.practice.reading.graph if self.practice is not None else None
         if graph is not None:
-            graph.practices.place_trees()
+            graph.practices.place_trees([self.practice])
 
     @property
     @data_field

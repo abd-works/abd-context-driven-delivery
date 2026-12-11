@@ -115,6 +115,34 @@ with description("a saved graph"):
         with it("should place each node under the parent the graph it was saved from places it under, once asked"):
             expect(_parents(self.held)).to(equal(_parents(self.graph)))
 
+    # Card 6f44516a7acf: a read of one node's place placed every practice's tree, so a rule that walked a code node's
+    # ancestors paid for placing the Stories and BDD trees too, seconds of a one-file check.
+    with context("that holds two practices, read back, when one node's place is read"):
+        with before.all:
+            both = Graph()
+            both.load_files(str(self.root), ["clean_engineering", "ddd"], ["src"])
+            self.both = Graph()
+            self.both.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(both).text))
+            self.placed = []
+            populate = NodeTree.populate
+
+            def recorded(tree, parent=None):
+                self.placed.append(tree._node.practice.key)
+                populate(tree, parent)
+
+            NodeTree.populate = recorded
+            try:
+                code = next(node for node in self.both.practices.named("clean_engineering").reading.in_graph.nodes() if node.name == "Cart")
+                self.parent = code.parent
+            finally:
+                NodeTree.populate = populate
+
+        with it("should place only the tree of the node's own practice"):
+            expect(sorted(set(self.placed))).to(equal(["clean_engineering"]))
+
+        with it("should place the node under its parent there"):
+            expect(self.parent is not None).to(equal(True))
+
     with context("as its document"):
         with it("should name each node's fields"):
             node = json.loads(self.text)["practices"]["clean_engineering"]["nodes"][0]
