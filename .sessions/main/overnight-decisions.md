@@ -287,3 +287,14 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - Their heavy specs pass: graph_incremental 18, repository_scan 13, fidelity_differences 5, drawio_node_edits 12, real_size_map_edits 8, ux_render 12.
     - check_one_file is now 20.4 s against its 10 s budget (it was 28.3 s), still waiting on Graph's 6f44516a7acf.
     - Analyst a9b751363a0e (90ca889d4) needs a restart to go live; it will go with the next batch.
+94. **Mockup d59e918add46 done.** Canvas version **1796988409-f96c** is published. Validate leaves 13 findings, all screen-files-from-production, waiting on you.
+    - Relinked the Switch Session interactions and GIVEN_ACTIONS.
+    - Added 7 Restrict Actions interactions and the panel's "Active session only" switch, copied from the board header.
+    - Relinked 7 stale shows links and removed 51. A link was removed when the screen already showed the right path, and relinked when it did not.
+    - The full render walk ran 814 step groups with 0 errors.
+    - Gaps left:
+        - 166 plays on 53 stories never change screen, because their scenarios have no interaction. Queued for Mockup as c6bd961c0950, screen by screen.
+        - The rule and the walk can't see those plays. Queued for Analyst as 1a452b144575.
+        - 8 scenarios have no screen, and some acts are 'none'. Both are folded into those two cards.
+    - Your review: Mockup's design choices. Locked actions are drawn as dots, with an orange "Activate". The two new scenes quote the scenario word for word.
+    - Heavy specs (project_story_canvas, story_screen, screen_walk, ux_render) are held until Graph's profiling frees memory.
