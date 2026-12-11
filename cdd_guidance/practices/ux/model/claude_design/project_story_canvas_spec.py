@@ -19,6 +19,7 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     FixturesNotBuilt,
     ProjectRootNotAbsolute,
     ProjectStoryCanvas,
+    ScreenLeftOut,
     ScreenNotOnUxMap,
     UxMapDrawsNoScreen,
     UxMapScopesNothing,
@@ -657,6 +658,16 @@ with description("a project's story screens, placed from the UX map on the knowl
     with it("should make a screen for each screen of the UX map that keeps a state, and none for one that keeps none"):
         expect(list(self.screens)).to(equal(["order-plan"]))
 
+    # Card a4bbd6153448: a project script asking for a screen left out met a bare KeyError, with no word of why.
+    with it("should name each screen it leaves out with the reason"):
+        expect(self.screens.left_out["browse-plans"]).to(contain("keeps no state of its own", "no interaction on it pairs a step of a scenario the canvas draws"))
+
+    with it("should stop with ScreenLeftOut when a screen it leaves out is asked for, naming the screen and why"):
+        expect(lambda: self.screens["browse-plans"]).to(raise_error(ScreenLeftOut, contain("browse-plans", "keeps no state of its own")))
+
+    with it("should stop with ScreenNotOnUxMap when a screen the UX map does not hold is asked for"):
+        expect(lambda: self.screens["check-out"]).to(raise_error(ScreenNotOnUxMap, contain("check-out")))
+
     with it("should open the screen at its own state for its story"):
         expect(self.screens["order-plan"].story_position).to(equal({"page": "plans"}))
 
@@ -788,6 +799,47 @@ with description("a project's story canvas whose ux.json pairs steps reworded si
 
     with it("should say each warning in its summary"):
         expect(self.rendered.summary()).to(contain(*(f"  - {warning}" for warning in self.rendered.warnings)))
+
+
+# Card a4bbd6153448: a slice CDD wrote before 2026-12-07 names each step by its marked id and its marked path, which no
+# step the graph reads now has, so every link of the screen's interactions is stale; a screen that keeps no state of its
+# own then has nothing to draw, and is left out with the stale links named.
+_MARK = " <!-- id:sc-d45vjf -->"
+
+
+def _marked_link(edge: dict) -> dict:
+    """edge as CDD wrote it before 2026-12-07: its step's id and path with the scenario's mark in them."""
+    file, rest = edge["child"].rsplit(".md:", 1)
+    scenario, checksum = rest.rsplit(":", 1)
+    paths = [path.replace("/customer-orders-two-plans/", "/customer-orders-two-plans-id-sc-d45vjf/") for path in edge["facts"]["step_path"]]
+    return {**edge, "child": f"{file}.md:{scenario}{_MARK}:{checksum}", "facts": {**edge["facts"], "step_path": paths}}
+
+
+with description("a project's story screen whose ux.json links its steps by ids and paths the graph no longer holds") as self:
+    with before.all:
+        from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-stale-links-")).resolve()
+        write(self.root, "tests/.context/story-map.md", STORY_MAP)
+        write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
+        stateless = {**PLACED_UX_MAP, "screens": [{**PLACED_UX_MAP["screens"][0], "state": {},
+                                                   "interactions": PLACED_UX_MAP["screens"][0]["interactions"][:2]}]}
+        write(self.root, "ux/ux.json", json.dumps(stateless, indent=2))
+        sliced = UxGraphSlice(graph_of(self.root)).of_file("ux.json")
+        edges = sliced["practices"]["ux"]["edges"]
+        sliced["practices"]["ux"]["edges"] = [_marked_link(edge) if edge["kind"] in ("whenStep", "thenSteps") else edge for edge in edges]
+        self.stale = sum(1 for edge in edges if edge["kind"] in ("whenStep", "thenSteps"))
+        write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
+        self.screens = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).story_screens(order_screen())
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should leave the screen out"):
+        expect(list(self.screens)).to(equal([]))
+
+    with it("should give as the reason how many links of its interactions are stale, and what to do"):
+        expect(self.screens.left_out["order-plan"]).to(contain(f"{self.stale} links of its interactions to steps are stale", "drop_identity_marks.py"))
 
 
 # A scenario only a story test in Python writes: its steps have paths, the story's path, the scenario's kebab name and

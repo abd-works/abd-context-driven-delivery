@@ -78,6 +78,26 @@ class ScreenNotOnUxMap(ValueError):
     """A prototype screen was handed for a slug the UX map holds no screen for, so no story would show it."""
 
 
+class ScreenLeftOut(LookupError):
+    """A screen of the UX map the story screens left out, since nothing places it, was asked for: it names the screen
+    and why it was left out, so a project's script learns what to mend rather than meeting a bare missing key."""
+
+
+class StoryScreens(dict):
+    """The story screens placed from the UX map, by slug, with each screen of the map they leave out and why
+    (``left_out``). Asking for a screen left out stops with *ScreenLeftOut*, naming why; asking for a slug the map holds
+    no screen for stops with *ScreenNotOnUxMap*."""
+
+    def __init__(self, placed: Dict[str, StoryScreen], left_out: Dict[str, str]) -> None:
+        super().__init__(placed)
+        self.left_out = dict(left_out)
+
+    def __missing__(self, slug: str) -> StoryScreen:
+        if slug in self.left_out:
+            raise ScreenLeftOut(f"The UX map's screen {slug} is left out of the story screens: {self.left_out[slug]}.")
+        raise ScreenNotOnUxMap(f"The UX map holds no screen for {slug}; add the screen to ux.json first.")
+
+
 class ProjectRootNotAbsolute(ValueError):
     """The project's root is a relative path: the pattern's fixtures builder, made from the same root, starts its build
     in that folder with paths relative to the caller's, and would look for its script at a doubled path."""
@@ -370,11 +390,12 @@ class ProjectStoryCanvas:
             CanvasFile(version.folder / path).write_text(text)
         return sorted(written)
 
-    def story_screens(self, screen: StoryScreen) -> Dict[str, StoryScreen]:
+    def story_screens(self, screen: StoryScreen) -> StoryScreens:
         """A StoryScreen, by slug, for each screen of the UX map (``ux.json`` in the UX root, as the graph reads it) that
         keeps a state: screen, as the project configures every one (its markup and root class), titled from its slug,
         showing the first story the screen shows, opening at the screen's own state (``story_position``), with its own
-        artboard, and at each scenario's positions (``positions_on``)."""
+        artboard, and at each scenario's positions (``positions_on``). Each screen that keeps none is left out, with the
+        reason (*StoryScreens*)."""
         return self._placed(self.ux_map(), screen)
 
     def configured_screens(self) -> Dict[str, StoryScreen]:
@@ -388,23 +409,39 @@ class ProjectStoryCanvas:
         base = configuration.prototype_screen or configuration.unconfigured_screen
         return configuration.screens(self._placed(ux_map, base))
 
-    def _placed(self, ux_map: UxMap, screen: StoryScreen) -> Dict[str, StoryScreen]:
+    def _placed(self, ux_map: UxMap, screen: StoryScreen) -> StoryScreens:
         canvas = self.drawn(ux_map)
         found: Dict[str, StoryScreen] = {}
+        left_out: Dict[str, str] = {}
         for node in self._ux_map_screens():
             placed = _ScreenPositions(ShownPlaces(self.graph), canvas, node)
             positions = placed.of_scenarios()
             own = ShownPlaces.state_of_screen(node)
-            if not positions and not own:
-                continue
             slug = str(node.get_fact("slug") or node.name)
+            if not positions and not own:
+                left_out[slug] = self._left_out_because(node)
+                continue
             stories = [edge.child for edge in self.graph.edges.from_parent("shows", node)]
             found[slug] = dataclasses.replace(
                 screen, title=slug.replace("-", " ").title(), story=stories[0].name if stories else slug,
                 story_path=stories[0].path if stories else "",
                 positions=positions, story_position=own, step_group_states=placed.states_of_scenarios,
                 artboard=f"/{SCREENS_FOLDER}/{slug}.dc.html")
-        return found
+        return StoryScreens(found, left_out)
+
+    def _left_out_because(self, screen: Node) -> str:
+        """Why screen, which nothing places, is left out: it keeps no state, and no pair of its interactions joins a
+        drawn step, with how many of their links to steps the last read of the UX map kept stale, by the interactions'
+        own ids."""
+        reason = "it keeps no state of its own, and no interaction on it pairs a step of a scenario the canvas draws"
+        interactions = {interaction.node_id for interaction in ShownPlaces(self.graph).interactions_on(screen)}
+        stale = [edge for edge in SliceLinks.of_file(self.graph, self._ux_file_in_graph).stale_edges if edge.get("parent") in interactions]
+        if not stale:
+            return reason
+        return (f"{reason}; {len(stale)} links of its interactions to steps are stale, naming ids and paths no step has now, "
+                f"such as {stale[0].get('child')}: link each to the step it shows (screen.set_interaction_pair), or, for a "
+                f"project CDD wrote before 2026-12-07, take the identity marks out of its markdown and ux.json with "
+                f"scripts/drop_identity_marks.py")
 
     def positions_on(self, canvas: ClaudeDesignStoryMap, screen: Node) -> Dict[str, List[dict]]:
         """For each scenario that keeps a state on screen at one of its steps, one position per step group the explorer
