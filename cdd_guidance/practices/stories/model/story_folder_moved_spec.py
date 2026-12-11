@@ -79,16 +79,23 @@ with description("story files moved to the folder an epic's new path names"):
     with context("linked to from the story map beside story_tests"):
         with before.each:
             self.map_folder = self.story_tests.parent / ".context"
-            moved = [(self.story_tests / "sell/fill-cart/fill_cart_story.test.md", self.story_tests / "shop/basket/fill-cart/fill_cart_story.test.md")]
-            self.text, self.rewritten = links_to_moved_files(
-                "### (S) Shopper --> [Add Book](../story_tests/sell/fill-cart/fill_cart_story.test.md#story-add-book)\n"
-                "### (S) Shopper --> [Pay By Card](../story_tests/sell/pay/pay_story.test.md#story-pay-by-card)\n", self.map_folder, moved)
+            self.links = ("### (S) Shopper --> [Add Book](../story_tests/sell/fill-cart/fill_cart_story.test.md#story-add-book)\n"
+                          "### (S) Shopper --> [Pay By Card](../story_tests/sell/pay/pay_story.test.md#story-pay-by-card)\n")
 
-        with it("should lead each link to a moved file to its new place, its anchor kept"):
-            expect(self.text.splitlines()[0]).to(equal("### (S) Shopper --> [Add Book](../story_tests/shop/basket/fill-cart/fill_cart_story.test.md#story-add-book)"))
+        with context("that the move took to the new folder"):
+            with before.each:
+                StoryFolderMoved(self.story_tests, "sell/fill-cart", "shop/basket/fill-cart", ".md").moved()
+                self.text, self.rewritten = links_to_moved_files(self.links, self.map_folder, self.story_tests / "sell/fill-cart", self.story_tests / "shop/basket/fill-cart")
 
-        with it("should leave a link to a file the move left where it was"):
-            expect(self.text.splitlines()[1]).to(equal("### (S) Shopper --> [Pay By Card](../story_tests/sell/pay/pay_story.test.md#story-pay-by-card)"))
+            with it("should lead each link to a moved file to its new place, its anchor kept"):
+                expect(self.text.splitlines()[0]).to(equal("### (S) Shopper --> [Add Book](../story_tests/shop/basket/fill-cart/fill_cart_story.test.md#story-add-book)"))
 
-        with it("should answer each target it rewrote, old to new"):
-            expect(self.rewritten).to(equal({"../story_tests/sell/fill-cart/fill_cart_story.test.md": "../story_tests/shop/basket/fill-cart/fill_cart_story.test.md"}))
+            with it("should leave a link to a file the move left where it was"):
+                expect(self.text.splitlines()[1]).to(equal("### (S) Shopper --> [Pay By Card](../story_tests/sell/pay/pay_story.test.md#story-pay-by-card)"))
+
+            with it("should answer each target it rewrote, old to new"):
+                expect(self.rewritten).to(equal({"../story_tests/sell/fill-cart/fill_cart_story.test.md": "../story_tests/shop/basket/fill-cart/fill_cart_story.test.md"}))
+
+        with context("that no file is at the new folder for"):
+            with it("should leave the link where it was"):
+                expect(links_to_moved_files(self.links, self.map_folder, self.story_tests / "sell/fill-cart", self.story_tests / "shop/basket/fill-cart")[0]).to(equal(self.links))

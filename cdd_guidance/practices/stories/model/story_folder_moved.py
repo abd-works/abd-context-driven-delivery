@@ -59,27 +59,26 @@ def relative_imports_moved(text: str, old_folder: str, new_folder: str, old_base
     return RELATIVE_IMPORT.sub(imported_from_there, text)
 
 
-def links_to_moved_files(text: str, folder: Path, moved: list[tuple[Path, Path]]) -> tuple[str, dict[str, str]]:
+def links_to_moved_files(text: str, folder: Path, old_folder: Path, new_folder: Path) -> tuple[str, dict[str, str]]:
     """text, markdown written in folder, such as the story map beside story_tests, with each relative link to a file
-    moved, each its old and new place, both absolute, leading to its new place, its anchor kept; with each target
-    rewritten, old to new. A link to any other file stays as it is."""
-    places = {_from(folder, old): _from(folder, new) for old, new in moved}
+    under old_folder that is now at the same place under new_folder, as a move of story files from one to the other
+    put it, leading there, its anchor kept; with each target rewritten, old to new. A link to any other file stays as it
+    is, and so does one whose file is not at the new place, so a move made earlier, which left the links behind, has
+    them led there by the next (card eadf8b9128b7)."""
     rewritten: dict[str, str] = {}
 
     def led_there(link: re.Match) -> str:
         target = link.group("target")
-        there = places.get(posixpath.normpath(target))
-        if there is None:
+        reached = Path(os.path.normpath(folder / target))
+        if not reached.is_relative_to(old_folder):
             return link.group(0)
-        rewritten[target] = there
-        return f"]({there}{link.group('anchor') or ''})"
+        there = new_folder / reached.relative_to(old_folder)
+        if not long_path(there).is_file():
+            return link.group(0)
+        rewritten[target] = Path(os.path.relpath(there, folder)).as_posix()
+        return f"]({rewritten[target]}{link.group('anchor') or ''})"
 
     return RELATIVE_LINK.sub(led_there, text), rewritten
-
-
-def _from(folder: Path, file: Path) -> str:
-    """file as a relative link written in folder writes it."""
-    return Path(os.path.relpath(file, folder)).as_posix()
 
 
 class StoryFileInTheWay(FileExistsError):

@@ -399,7 +399,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         except StoryFileInTheWay as in_the_way:
             raise StoryMapEditRefused(self._model, "save", str(in_the_way)) from in_the_way
         # The map's links first, so a read of the moved files again finds each link of the map leading to a file there.
-        self._links_to_moved_files(moved)
+        self._links_to_moved_files(story_tests / old_path, story_tests / new_path)
         in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path), folder_moved.links_rewritten)
         held, read_again = in_graph.held, in_graph.read_again
         if held:
@@ -408,14 +408,15 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             self._session.session_graph.read_again([place for pair in read_again for place in pair])
         return bool(moved)
 
-    def _links_to_moved_files(self, moved: list[tuple[Path, Path]]) -> None:
-        """Have each link this story map writes to a story file moved, each its old and new place, lead to its new place
-        (``links_to_moved_files``), written through the lines the knowledge graph keeps of the map, and have the graph
-        take the rewrite in place (*StoryLinksMovedInGraph*) rather than read the map again (card eadf8b9128b7)."""
-        if not moved or not is_story_map_file(self._path) or self.own_format != Format("markdown"):
+    def _links_to_moved_files(self, old_folder: Path, new_folder: Path) -> None:
+        """Have each link this story map writes to a story file under old_folder that is now at the same place under
+        new_folder lead there (``links_to_moved_files``), those a move made earlier left behind too, written through the
+        lines the knowledge graph keeps of the map, and have the graph take the rewrite in place
+        (*StoryLinksMovedInGraph*) rather than read the map again (card eadf8b9128b7)."""
+        if old_folder == new_folder or not is_story_map_file(self._path) or self.own_format != Format("markdown"):
             return
         texts = self._session.graph.file_texts
-        text, rewritten = links_to_moved_files("".join(texts.of(self._path)), self._path.parent, moved)
+        text, rewritten = links_to_moved_files("".join(texts.of(self._path)), self._path.parent, old_folder.resolve(), new_folder.resolve())
         if not rewritten:
             return
         self._file_rewritten(self._path, text)

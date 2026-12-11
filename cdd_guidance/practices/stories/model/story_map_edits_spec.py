@@ -2484,6 +2484,21 @@ with description("a story map edited through its tools") as self:
             with it("should fail in Python for nothing"):
                 expect(self.changes.failure_of("python")).to(equal(""))
 
+        with context("with a sub-epic whose story files a move already brought to its path, the story map still linking a story to its scenarios file in the folder its old path names"):
+            with before.all:
+                left = SCENARIO_FILE.replace("move-work-forward-from-chat-bar/", "left-behind/")
+                linked = HAND_WRITTEN_MAP.replace("### (S) Person --> Open Story UI Side Panel From Chat Bar", f"### (S) Person --> [Open Story UI Side Panel From Chat Bar](../{left}#story-open-story-ui-side-panel-from-chat-bar)")
+                self.project = StoryMapProject.fresh(linked)
+                self.project.write(SCENARIO_FILE, "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                sub_epic = self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                self.answer = self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path="left-behind/integrate-practice-content-editor-apps-in-chat-bar")
+
+            with it("should answer the move with the story map, refusing nothing"):
+                expect(self.answer).not_to(have_key("error"))
+
+            with it("should link the story on the story map to its scenarios file in the folder its path names"):
+                expect(self.project.map.read_text(encoding="utf-8")).to(contain(f"[Open Story UI Side Panel From Chat Bar](../{SCENARIO_FILE}#story-open-story-ui-side-panel-from-chat-bar)"))
+
         # Card 90d6cee13b0c: the story map shows none of a story's scenarios, so a scenario added to a story named by the
         # map is put in its story test by the name the change gives it.
         with context("with a scenario added from a chat to a story named by the story map, its scenarios in its sub-epic's scenarios file and its story test in Python"):
