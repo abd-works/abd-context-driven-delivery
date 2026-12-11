@@ -223,3 +223,7 @@ Decisions the lead and the robots made while the person slept, each to be checke
 76. **epic.move_story_tests waited over 7 minutes** on a whole graph rebuild inside the call (Mockup's Switch Session move). It is the first build after SAVED_SHAPE_VERSION 9.
     - Queued for Graph as e208ac102b89, to fix so a node edit never waits on a whole build.
     - A warm build of the graph-fixes session fails, on StepServedAlone in its own ux.json. That is the graph-fixes chat's data, so Graph only reports on it.
+77. **Chat bar Fix: scenario.edit_description held a thread over 60 s.** It was Reading's heading clean-up, waiting on the same whole build as the move. Logged as issue #194 with report .sessions/main/debug/debug-20261211T110500.md.
+    - Second cause found: 50 GraphBuildFailed. A built graph is thrown away when its graph.json save hits WinError 5.
+    - Both went onto Graph's card e208ac102b89 rather than to a separate fix sub-agent, so that only one writer works in harness/graph.
+78. **Reading 797e48560497 done** (c9671024b, 8c9ac0003). The six empty Example headings were cleared through scenario.edit_description. Reading has moved on to 9a4a99728aad.
