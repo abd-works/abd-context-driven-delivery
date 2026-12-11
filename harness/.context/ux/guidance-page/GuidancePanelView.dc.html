@@ -22,6 +22,9 @@ body{margin:0}
 <span style="color: #9B9BA8">/</span>
 <button type="button" title="Session" style="color: #E8E8ED; background: transparent; border: 0; padding: 0; font-size: 15px; font-weight: 600">{{sessionLabel}} ▾</button>
 </span>
+<sc-if value="{{hasOnlyActive}}" hint-placeholder-val="{{false}}">
+<label title="Actions only run on the active session's ticket, and every pane shows the active session" style="{{onlyActiveStyle}}"><span>Active session only</span><span>{{onlyActiveLabel}}</span></label>
+</sc-if>
 <span role="tablist" aria-label="Stages" style="display: flex; gap: 2px; background: #111113; border: 1px solid #2A2A2A; border-radius: 999px; padding: 2px">
 <sc-for list="{{stages}}" as="stage" hint-placeholder-count="4">
 <button type="button" role="tab" onClick="{{stage.pick}}" style="{{stage.style}}">{{stage.name}}</button>
@@ -149,6 +152,10 @@ class Component extends DCLogic {
           style: 'border: 0; border-radius: 0; padding: 7px 10px 6px; background: transparent; white-space: nowrap; border-bottom: 2px solid ' + (p.on ? '#E5531A' : 'transparent') + '; color: ' + (p.on ? '#E8E8ED' : '#9B9BA8') + ';' + (p.on ? ' font-weight: 600;' : ''),
         };
       }),
+      // the board header's Active session only switch, which the panel carries for every pane (space/kanban board-header-view)
+      hasOnlyActive: typeof s.onlyActive === 'boolean',
+      onlyActiveLabel: s.onlyActive ? 'on' : 'off',
+      onlyActiveStyle: 'display: flex; gap: 6px; align-items: center; font-size: 11px; border-radius: 4px; padding: 3px 8px; white-space: nowrap; ' + (s.onlyActive ? 'color: #22C55E; border: 1px solid #22C55E; font-weight: 600;' : 'color: #9B9BA8; border: 1px solid #2A2A2A;'),
       // Board.set_sends_fixes_directly: work goes into the chat box for the person to send, or straight to the chat
       sendLabel: s.sendsDirectly ? '⇢ direct to chat' : '✎ through you',
       sendTip: s.sendsDirectly ? 'Work goes straight to the chat: click to put it in the chat box for you to send instead' : 'Work goes into the chat box for you to send: click to send it straight to the chat',
