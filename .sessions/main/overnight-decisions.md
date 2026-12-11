@@ -205,3 +205,6 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **Queued for Graph as 0a377c571e0e:** set_stereotypes answers an empty node_id.
     - **Queued for Reading as 797e48560497:** empty Example headings that no node tool can remove (6 headings in 5 scenario files). No hand edit.
     - **Debug of graph.batch's 60 s hold:** logged as issue #193, and fixed under card d1d72a7dccd0.
+71. **Reading 797e48560497, the empty Example headings.** step.remove will take out a heading when its last step goes.
+    - **Reading's choice:** keep '##### Example:' as text, not an Example node, so story_test doesn't run the scenario once per example.
+    - **Lead's decision on the six headings already empty:** no hand edit. The scenarios writer drops a sub-heading that heads nothing whenever it writes the scenario. Then an ordinary node edit on each of those scenarios, one that changes no content, clears them.
