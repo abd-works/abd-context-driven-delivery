@@ -9,7 +9,7 @@
  * page; a Then reads what the person sees.
  */
 
-import { card, catchFilesAppLinks, connectChat, dragCard, expect, fixtureRoot, openBoard, openCardOf, openFilesOf, resetSessions, test, turnOffActiveSessionOnly, waitForChat } from '../../../../space/kanban/app/tests/story-ui'
+import { card, catchFilesAppLinks, connectChat, dragCard, expect, fixtureRoot, openBoard, openCardOf, openFilesOf, resetSessions, test, turnOffActiveSessionOnly, waitForChat } from '../../../space/kanban/app/tests/story-ui'
 
 test.beforeEach(() => resetSessions(fixtureRoot))
 test.afterAll(() => resetSessions(fixtureRoot))
