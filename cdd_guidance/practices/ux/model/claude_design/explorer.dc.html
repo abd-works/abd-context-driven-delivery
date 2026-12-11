@@ -246,9 +246,13 @@ window.addEventListener('pointerup', stop);
 openBox(key) {
 // A class box opens to the right of those already open, as many as are opened; a class already open stays where it is.
 // Either way the dock scrolls to show the box once it is drawn, so a click past the dock's edge is never lost from sight.
+// A box opens with only its Summary unfolded and every other section folded, so it reads as what the class is for
+// until the reader unfolds more.
 const open = (this.state && this.state.boxes) || [];
 this.boxToShow = key;
-this.setState({ boxes: open.indexOf(key) < 0 ? open.concat([key]) : open });
+if (open.indexOf(key) >= 0) { this.setState({ boxes: open }); return; }
+const folded = Object.assign({}, (this.state && this.state.folded) || {}, { ['summary ' + key]: false, ['language ' + key]: true, ['examples ' + key]: true, ['model ' + key]: true });
+this.setState({ boxes: open.concat([key]), folded: folded });
 }
 showOpenedBox() {
 // The box just opened, scrolled into the dock's sight, nearest edge first, so the dock moves no further than it needs to.
@@ -291,7 +295,7 @@ const style = window.getComputedStyle(dock);
 return dock.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - edge.offsetWidth;
 }
 foldSection(section) {
-// A section heading folds its section away or unfolds it, in its own box alone; each starts unfolded.
+// A section heading folds its section away or unfolds it, in its own box alone; the Summary starts unfolded and every other section folded (openBox).
 const folded = (this.state && this.state.folded) || {};
 this.setState({ folded: Object.assign({}, folded, { [section]: !folded[section] }) });
 }

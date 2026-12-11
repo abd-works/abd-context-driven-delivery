@@ -564,21 +564,26 @@ with description("a story explorer whose steps link domain terms to their classe
             expect(shown).to(equal(False))
 
     with context("whose box's sections are folded"):
-        with it("should open each box with its Language, Examples and Model sections unfolded"):
-            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.languageOpen, box.examplesOpen, box.modelOpen, box.examplesMark];")
-            expect(shown).to(equal([True, True, True, "▾"]))
+        # The person (2026-12-11): a class box opens with only its Summary unfolded, every other section folded.
+        with it("should open each box with only its Summary unfolded, and its Language, Examples and Model folded"):
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.summaryOpen, box.languageOpen, box.examplesOpen, box.modelOpen, box.summaryMark, box.examplesMark];")
+            expect(shown).to(equal([True, False, False, False, "▾", "▸"]))
 
-        with it("should fold only the section whose heading is clicked"):
-            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'examples " + CART_CARD + "')); const box = boxes()[0]; return [box.languageOpen, box.examplesOpen, box.modelOpen, box.examplesMark];")
-            expect(shown).to(equal([True, False, True, "▸"]))
+        with it("should unfold only the section whose heading is clicked"):
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'examples " + CART_CARD + "')); const box = boxes()[0]; return [box.summaryOpen, box.languageOpen, box.examplesOpen, box.modelOpen, box.examplesMark];")
+            expect(shown).to(equal([True, False, True, False, "▾"]))
 
-        with it("should unfold a folded section when its heading is clicked again"):
+        with it("should fold an unfolded section when its heading is clicked again"):
             shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const fold = () => explorer.renderVals().pickInDock(click('sm-card-section', 'model " + CART_CARD + "')); fold(); fold(); return boxes()[0].modelOpen;")
-            expect(shown).to(equal(True))
+            expect(shown).to(equal(False))
 
         with it("should leave the same section of another box as it was"):
             shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'language " + CART_CARD + "')); return boxes().map((box) => box.languageOpen);")
-            expect(shown).to(equal([False, True]))
+            expect(shown).to(equal([True, False]))
+
+        with it("should open a box closed and opened again with only its Summary unfolded"):
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'model " + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-close', '" + CART_CARD + "')); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].modelOpen;")
+            expect(shown).to(equal(False))
 
     with context("whose box's model has concepts and members"):
         with it("should show each concept unfolded and each member's lines folded at first"):
