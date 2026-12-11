@@ -66,6 +66,9 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
         if log.is_making:
             return edit(read, *arguments, **named)
         with log.taking_turns:
+            # The writes still waiting from an earlier edit may read files again, which replaces the graph's nodes of
+            # them, so the node is found again once they are made.
+            WRITES_AFTER_ANSWER.of(log).write_waiting()
             node = read.again()
             bound = inspect.signature(edit).bind(node, *arguments, **named)
             handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
@@ -264,9 +267,12 @@ class PersistentNode(ModelNode):
         return found if isinstance(found, PersistentNode) else type(self).from_graph_node(found, node.practice, self.change_file)
 
     def again(self) -> PersistentNode:
-        """This node as its graph holds it now: made again from the graph when another edit was made since it was read,
-        so an edit made on a node read before is made on the node as that edit left it, and neither is lost."""
-        return self
+        """This node as its graph holds it now: the node the graph holds by its node's id when that is no longer the node
+        it stands on, as once a read of its file again replaced the graph's nodes of the file, so an edit is made on the
+        node the graph holds, with its parts; this node while the graph holds it, or holds none of that id."""
+        node = self._graph_node
+        held = self.persisted_on.node(node.node_id)
+        return self if held is None or held is node else type(self)._standing_on_held(held, self.change_file)
 
     def unwritten(self) -> Any:
         """What an edit answers when its format did not write it: the node as the graph holds it."""
@@ -289,9 +295,15 @@ class PersistentNode(ModelNode):
         found = next((node for node in in_graph.nodes_at_path(read_path) if cls.loads_type(node.type) and _written_in(node, read_from)), None)
         if found is None:
             raise PersistentNodeNotFound(file, read_path, cls)
+        return cls._standing_on_held(found, read_from)
+
+    @classmethod
+    def _standing_on_held(cls, found: Node, read_from: str) -> PersistentNode:
+        """found, a node the graph holds written in read_from, as this kind of node: the graph's own object when it is
+        the one its practice read from read_from, else this kind standing on it (``from_graph_node``)."""
         if isinstance(found, cls) and found.source.file == read_from:
             return found
-        return cls.from_graph_node(found, practice, read_from)
+        return cls.from_graph_node(found, found.practice, read_from)
 
     @classmethod
     def loads_type(cls, node_type: str) -> bool:

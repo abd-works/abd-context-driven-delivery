@@ -103,6 +103,11 @@ class _GraphKept:
         # The node the graph holds now, which a write made after an edit's answer finds its change's node by.
         self.held: object | None = None
 
+    def node(self, node_id: str) -> None:
+        """The node called node_id the graph holds: none, since this part of a graph holds no nodes, so a node edited
+        is the node in hand."""
+        return None
+
     def node_changed_by(self, change, call) -> object:
         if self.held is None:
             raise LookupError(f"no node at {change.node_path} in {change.file}")

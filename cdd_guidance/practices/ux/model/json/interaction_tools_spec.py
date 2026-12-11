@@ -196,6 +196,21 @@ with description("an interaction given its When→Then pair through a node tool"
             _set_pair(self.control, "open the list", _PICKS, [_SHOWN])
             expect(self.shop.node("Interaction", "open the list").state).to(be_none)
 
+    with context("an interaction given another pair through its tool, on a screen loaded before its map was read again"):
+        with before.all:
+            self.shop = _Shop()
+            _new_interaction(self.shop.node("Screen", "Book List"), "pick a book", _PICKS, [_SHOWN])
+            self.loaded = self.shop.tool_node(Screen, "Book List")
+            # A read of the map again, such as a refresh after a write, holds new nodes of its records in place of those.
+            self.shop.graph.reads.refresh([str(self.shop.root / _MAP_FILE)], apart=False, checks=False)
+            self.loaded.set_interaction_pair("pick a book", _PICKS, [_SHOWN], {"page": "book"})
+
+        with it("should write the new state in the screen's record"):
+            expect(self.shop.written()).to(equal([{"name": "pick a book", "pair": {"when": _PICKS, "thens": [_SHOWN]}, "state": {"page": "book"}}]))
+
+        with it("should give the interaction the graph holds now the new state"):
+            expect(self.shop.node("Interaction", "pick a book").state).to(equal({"page": "book"}))
+
     with context("an interaction taken out"):
         with before.all:
             self.shop = _Shop()
