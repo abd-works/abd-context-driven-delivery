@@ -27,6 +27,8 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     UnreadableSource,
 )
 from cdd_guidance.practices.clean_engineering.model.code_class_model import CodeCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS
+from cdd_guidance.practices.clean_engineering.reading.code_file import REACHED_FACT
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import text_digest
 from cdd_guidance.practices.clean_engineering.model.concept import GROUPS, Concept
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
@@ -442,14 +444,18 @@ class ClassNodes:
         dependencies there, before the read links them again: ``link_types`` here, then the calls, the statements and
         the fields (``CallLinks``, ``StatementLinks``, ``FieldLinks``), each of which links every class of those files.
         Linking only adds edges, so a member whose type names another class now, or none, as when a class is renamed to
-        a name another file declares too, kept the old one, which a fresh read does not make."""
+        a name another file declares too, kept the old one, which a fresh read does not make. A relationship with the
+        class a field holds is dropped only when the read found it from the field (``REACHED_FACT``): one a person
+        wrote stays as they wrote it."""
         self._in_graph.edge_index.drop(
             lambda edge: self._is_relinked_edge(edge) and edge.parent.source is not None and relinked.links(edge.parent.source.file))
 
     def _is_relinked_edge(self, edge) -> bool:
         if edge.kind in _TYPE_EDGES:
             return edge.parent.type in _TYPED_MEMBERS
-        return edge.kind == "dependsOn" and edge.parent.type == "OoadClass"
+        if edge.parent.type != "OoadClass":
+            return False
+        return edge.kind == "dependsOn" or (edge.kind in FIELD_RELATIONSHIPS and REACHED_FACT in edge.facts)
 
     def add_property(self, relative: str, cls: "Node", prop: "Operation | Property") -> "Node":
         """A field the class declares, or a getter: the operation that reads it, which is the property's node. Its type

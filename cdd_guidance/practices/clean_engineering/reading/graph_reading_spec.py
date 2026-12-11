@@ -69,6 +69,14 @@ def _types_of_till(fixture) -> list[tuple[str, str]]:
     return [(edge.child.name, edge.child.source.file) for edge in reading.graph.edges.from_parent("hasType", line)]
 
 
+def _relationships_of_till(fixture) -> list[tuple[str, str, str]]:
+    """Each relationship the till has with a class its fields hold: its kind, and the class's name and file."""
+    graph = fixture.practice.reading.graph
+    till = next(node for node in fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "Till")
+    kinds = ("composition", "aggregation", "association")
+    return [(kind, edge.child.name, edge.child.source.file) for kind in kinds for edge in graph.edges.from_parent(kind, till)]
+
+
 # A Clean Engineering class model of the shop folder, describing a ledger no code declares yet.
 _SHOP_MODEL = (
     "# shop\n"
@@ -540,6 +548,26 @@ with description("Clean Engineering reading code into its graph"):
             reading = self.fixture.practice.reading
             till = next(node for node in reading.in_graph.nodes("OoadClass") if node.name == "Till")
             expect([edge.child.name for edge in reading.graph.edges.from_parent("dependsOn", till)]).to(equal([]))
+
+        # Card 1f9a67ec31b2: the till builds its Line, which the read keeps as a composition.
+        with it("should leave the member's class in no relationship with either class of the name"):
+            expect(_relationships_of_till(self.fixture)).to(equal([]))
+
+    # Card 1f9a67ec31b2: a refresh makes again only the relationships the read found from a class's fields; one a person
+    # wrote on the class's model stays as they wrote it.
+    with context("with a relationship a person wrote on a class a refresh links again"):
+        with before.all:
+            model = "# shop\n\n## Till <<Entity>>\n\n------\n+ << aggregation >> line: Line\n----\n"
+            till = "from shop.cart import Line\n\n\nclass Till:\n    def __init__(self, line: Line) -> None:\n        self.line: Line = line\n"
+            self.fixture = practice_from_files({
+                "shop/cart.py": "class Line:\n    pass\n", "shop/till.py": till,
+                "shop/.context/module-context.md": "# Shop\n", "shop/.context/shop-model.md": model,
+            })
+            (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass  # read again\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+
+        with it("should keep the relationship the person wrote"):
+            expect(_relationships_of_till(self.fixture)).to(equal([("aggregation", "Line", "shop/cart.py")]))
 
     with context("with a refresh that adds a class a member of another file names"):
         with before.all:

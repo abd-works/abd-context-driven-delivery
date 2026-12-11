@@ -46,7 +46,7 @@ _MODEL_DOCUMENT_SUFFIX = ".md"
 # An attribute a class's body assigns at its top level: `written = _NoWrittenFiles()`, `foam: str = 'thin'`, `foam: str`.
 _CLASS_ATTRIBUTE = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?::[^=\n]*)?(?:=(?!=)|$)")
 # The relationships a class has with the class a field of its holds, each its own kind of edge, as the schema names them.
-_FIELD_RELATIONSHIPS = ("composition", "aggregation", "association")
+FIELD_RELATIONSHIPS = ("composition", "aggregation", "association")
 
 
 class ClassLinks:
@@ -131,9 +131,12 @@ class FieldLinks:
         part = held.class_held if held is not None else None
         if part is None or part is holder:
             return
-        self._graph.edges.relate("dependsOn", holder, part, {REACHED_FACT: [HELD_AS_A_FIELD], THROUGH_FACT: [name]})
-        if not any(self._related(kind, holder, part) for kind in _FIELD_RELATIONSHIPS):
-            self._graph.edges.relate(self._kind_of(holder, part, held.is_many), holder, part)
+        read = {REACHED_FACT: [HELD_AS_A_FIELD], THROUGH_FACT: [name]}
+        self._graph.edges.relate("dependsOn", holder, part, read)
+        if not any(self._related(kind, holder, part) for kind in FIELD_RELATIONSHIPS):
+            # The relationship keeps that the read found it from the field, as a written one does not, so a refresh
+            # makes again only what it read (``ClassNodes.link_types``).
+            self._graph.edges.relate(self._kind_of(holder, part, held.is_many), holder, part, read)
 
     def _related(self, kind: str, holder: "Node", part: "Node") -> bool:
         return any(edge.child is part for edge in self._graph.edges.from_parent(kind, holder))
