@@ -24,6 +24,9 @@ _CART = (
 # A till whose documentation carries an internal-design heading, and the same file at the same size without it.
 _TILL = '"""The till.\n\n## Internal\n\nHow takings are kept."""\n\n\nclass Till:\n    pass\n'
 _TILL_UNNOTED = _TILL.replace("## Internal", "## Overview")
+# A file that does not parse, and how its folder lists it.
+_BROKEN = "class Broken(:\n    pass\n"
+_BROKEN_REASON = "shop/broken.py: Python does not parse at line 1: invalid syntax"
 
 
 def _till_of(type_name: str) -> str:
@@ -347,7 +350,7 @@ with description("Clean Engineering reading code into its graph"):
 
     with context("with one file of its folder refreshed beside a sibling that does not parse"):
         with before.all:
-            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": "class Broken(:\n    pass\n"})
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
             (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
             self.parsed = _refresh_noting_parses(self.fixture, "shop/cart.py")
             self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
@@ -356,7 +359,30 @@ with description("Clean Engineering reading code into its graph"):
             expect("broken.py" in self.parsed).to(equal(False))
 
         with it("should keep the sibling on its folder with the reason it does not parse"):
-            expect([kept.split(":")[0] for kept in self.shop.get_fact("unreadable_sources") or []]).to(equal(["shop/broken.py"]))
+            expect(self.shop.get_fact("unreadable_sources")).to(equal([_BROKEN_REASON]))
+
+    # Card 29abf656bc6d: a folder lists each file that does not parse as this read decides it, so a file fixed since is
+    # no longer listed, however the refresh reached it.
+    with context("with a sibling that did not parse fixed since, and another file of its folder refreshed"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
+            (self.fixture.root / "shop/broken.py").write_text("class Broken:\n    pass\n", encoding="utf-8")
+            (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should no longer list the sibling as a file that does not parse"):
+            expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
+
+    with context("with a file that did not parse fixed and refreshed"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
+            (self.fixture.root / "shop/broken.py").write_text("class Broken:\n    pass\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/broken.py")])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should no longer list the file as one that does not parse"):
+            expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
 
     # Card 6f0dc3a37b1d: the documentation a sibling wrote is kept only while the file is as the read that parsed it
     # found it, so an edit the kept time and size cannot tell apart, or one made while a read parsed the file, is read.

@@ -79,6 +79,9 @@ class CodeRead:
         self._tried: dict[Path, Module | None] = {}
         self._modules: dict[Path, Module] = {}
         self._unreadable: dict[Path, str] = {}
+        # Each file whose parse this read decides, by parsing it or by what was kept for it, so its folder lists it as
+        # not parsing only as this read finds it.
+        self._decided: set[Path] = set()
         # The digest of the text each file this read parsed was parsed from, by its resolved path (*KeptDocumentation*).
         self._parsed_texts: dict[Path, bytes] = {}
 
@@ -99,6 +102,7 @@ class CodeRead:
         # Every node the read adds is added now, so the files it links again are known (*RelinkedFiles*).
         self._reading.relinked_files = RelinkedFiles(self._reading)
         classes.link_types(self._reading.relinked_files)
+        self._folders.forget_unreadable({file.relative_to(self._root).as_posix() for file in self._decided})
         for file, reason in self._unreadable.items():
             self._folders.keep_unreadable(file.relative_to(self._root).as_posix(), reason)
         self._folders.link()
@@ -114,6 +118,7 @@ class CodeRead:
     def _module_of(self, file: Path) -> Module | None:
         """The file's module, parsed once in this read; none for a file that does not parse."""
         resolved = file.resolve()
+        self._decided.add(file)
         if resolved not in self._tried:
             self._tried[resolved] = self._parsed(file)
         return self._tried[resolved]
@@ -166,6 +171,7 @@ class CodeRead:
         way, under the digest of the text the parse read. A file that does not parse is kept on its folder with the
         reason either way."""
         resolved = path.resolve()
+        self._decided.add(path)
         found = kept.of(resolved) if resolved not in self._tried else None
         if found is None:
             module = self._module_of(path)
@@ -667,6 +673,21 @@ class CodeFolders:
             self._imports[owner].extend(module.dependencies)
             self._record_imported_classes(self._nodes[owner], relative, module.imported_classes)
         return self._nodes[owner]
+
+    def forget_unreadable(self, decided: set[str]) -> None:
+        """Drop from every folder each file it lists as not parsing that this read decides again, by its path from the
+        source root, or that is gone: a folder keeps the files of an earlier read, so a file fixed or deleted since would
+        stay listed for good. Each one that still does not parse is listed again (``keep_unreadable``)."""
+        for node in [*folders_of(self._in_graph), *self._nodes.values(), self._in_graph.root]:
+            if not node.has_fact("unreadable_sources"):
+                continue
+            listed = node.get_fact("unreadable_sources") or []
+            kept = [entry for entry in listed if not self._decided_or_gone(entry.partition(": ")[0], decided)]
+            if kept != listed:
+                node.set_fact("unreadable_sources", kept)
+
+    def _decided_or_gone(self, relative: str, decided: set[str]) -> bool:
+        return relative in decided or not (self._root / relative).is_file()
 
     def keep_unreadable(self, relative: str, reason: str) -> None:
         """A file that did not parse, kept on the module that holds it, so validate reports it instead of skipping it.
