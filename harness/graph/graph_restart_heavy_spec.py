@@ -6,12 +6,14 @@ call, saves it, then opens a new graph on the same folder, as a restarted server
 import json
 import shutil
 import tempfile
+import threading
 from pathlib import Path
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.thread_waits import WaitedLock
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep
 from harness.graph.spec_support import graph_state, state_differences
@@ -30,8 +32,10 @@ class _RestartedServer:
     """The graph a cdd server holds for one folder, made new as a restarted server makes it, which records each build
     step it runs: the step, and the files its scope named, none for the whole working copy."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, overlays: list[str] | None = None, waits_reported: float | None = None) -> None:
         self.graph = Graph()
+        if waits_reported is not None:
+            self.graph.reads.changing = WaitedLock(report_seconds=waits_reported)
         self.steps: list[tuple[BuildStep, list[str] | None]] = []
         run = self.graph.build.run
 
@@ -41,7 +45,31 @@ class _RestartedServer:
             run(task, state)
 
         self.graph.build.run = recorded
-        self.rebuilt = self.graph.load_json(folder, _FROM_A_CHAT)
+        if overlays is not None:
+            # As a session's graph opens: the graph saved, then the session's own overlays laid on it.
+            self.graph.reads.open_saved(folder)
+            self.graph.overlays = overlays
+        self.folder = folder
+        self.rebuilt = self.graph.load_json(folder, _FROM_A_CHAT) if waits_reported is None else None
+
+    def made_current_while_another_call_waits(self) -> list[str]:
+        """Make the graph current for a chat's call, and answer what a second call, made while the first reads, hears
+        while it waits for that read before it is made current too."""
+        heard: list[str] = []
+        first_reading = threading.Event()
+
+        def first() -> None:
+            call = ToolCall(request=ToolRequest(tool="ux.render_story_canvas", answers_a_chat=True), reporter=lambda _message: first_reading.set())
+            with CALLS_BEING_ANSWERED.answering(call):
+                self.rebuilt = self.graph.load_json(self.folder, call)
+
+        reading = threading.Thread(target=first)
+        reading.start()
+        first_reading.wait(60)
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True), reporter=heard.append)):
+            self.graph.load_json(self.folder, _FROM_A_CHAT)
+        reading.join()
+        return heard
 
 
 def _working_copy() -> Path:
@@ -142,3 +170,31 @@ with description("a cdd server restarted on a folder whose knowledge graph it sa
 
         with it("should hold what the server held before"):
             expect(state_differences(graph_state(self.restarted.graph), graph_state(self.first.graph))).to(equal({}))
+
+
+# Card c68d1011c2f3: a session laid its pattern overlays on the graph it opened from a graph saved with none, and the
+# next save kept the manifest of the read with none, so each restart read the whole repository again for minutes, while
+# a call waiting for that read heard nothing and Claude Code gave up on it.
+with description("a cdd server restarted on a folder whose session lays pattern overlays on the graph it saved with none"):
+    with before.all:
+        self.folder = _working_copy()
+        _RestartedServer(self.folder)
+        self.overlaid = _RestartedServer(self.folder, ["cdd_architecture"], waits_reported=0.05)
+        self.heard = self.overlaid.made_current_while_another_call_waits()
+        self.again = _RestartedServer(self.folder, ["cdd_architecture"])
+
+    with after.all:
+        shutil.rmtree(self.folder.parent, ignore_errors=True)
+
+    with it("should read the whole working copy once, with the session's overlays"):
+        expect(self.overlaid.steps).to(equal([(BuildStep.READ, None)]))
+
+    with it("should tell a call waiting for that read which call reads and what it is doing"):
+        expect([message for message in self.heard if message.startswith("Waiting for ux.render_story_canvas to finish with the graph: ")]).not_to(equal([]))
+
+    with it("should save the overlays with a manifest made with them"):
+        saved = json.loads(_saved_file(self.folder).read_text(encoding="utf-8"))
+        expect([Path(path).name for path in saved["manifest"]["graph"]["overlays"]]).to(equal(["cdd_architecture"]))
+
+    with it("should answer the next restart from the file without reading the working copy"):
+        expect(self.again.steps).to(equal([]))

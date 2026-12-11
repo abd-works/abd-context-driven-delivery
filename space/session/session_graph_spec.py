@@ -19,7 +19,8 @@ from expects import be, be_below, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
-from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.progress import report_progress
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.explorer import ExplorerEntry
 from harness.graph.graph import Graph
 from harness.graph.graph_build import answers_a_chat
@@ -233,6 +234,28 @@ with description("a session's graph"):
 
         with it("should read the graph as the chat's call, so its changes are written once they stop"):
             expect(self.answered).to(equal([True]))
+
+    # Card c68d1011c2f3: a render made just after a restart waited minutes for the warm read the server began as it
+    # started, heard nothing, and Claude Code gave up on it after five.
+    with context("warmed, then made current by a call that listens to its progress while the warm read runs on"):
+        with before.all:
+            def warmed_then_heard(session):
+                heard: list[str] = []
+
+                def slow_read(*_):
+                    report_progress("Reading the working copy")
+                    time.sleep(0.05)
+
+                with patch.object(Graph, "load_json", side_effect=slow_read), patch("space.session.session_graph.WAIT_REPORT_SECONDS", 0.01):
+                    session.session_graph.warm()
+                    with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=heard.append)):
+                        session.session_graph.current()
+                return heard
+
+            self.heard = _read_once(warmed_then_heard)
+
+        with it("should tell its caller, while it waits, what the warm read last said it is doing"):
+            expect(self.heard).to(contain("Waiting for the session's graph read begun as it opened: Reading the working copy"))
 
     # A view never builds the graph (CDR 0005 §1): once the whole graph is current, a practice switched on, another
     # file list, or a node filter only narrows it.

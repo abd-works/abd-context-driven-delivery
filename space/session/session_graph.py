@@ -12,7 +12,8 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
-from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.agent_tools.progress import report_progress
+from harness.agent_tools.thread_waits import THREAD_WAITS, WAIT_REPORT_SECONDS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.chat.chat import Chat, ChatNotConnectedError
 from harness.graph.graph import Graph
@@ -127,8 +128,10 @@ class SessionGraph(WriteFailuresTold):
         # The graph a viewer reads one file into on its own, and the practices it was made with.
         self._alone: tuple[list[str], DocumentGraph] | None = None
         self._alone_lock = threading.Lock()
-        # The thread making the graph current as the session opened (``warm``), while it runs.
+        # The thread making the graph current as the session opened (``warm``), while it runs, and the call it answers,
+        # whose last progress a call waiting for it tells its own caller.
         self._warming: threading.Thread | None = None
+        self._warm_call = ToolCall()
 
     @property
     def graph(self) -> Graph:
@@ -220,6 +223,7 @@ class SessionGraph(WriteFailuresTold):
         with self._practices.lock:
             if self._warming is not None and self._warming.is_alive():
                 return
+            self._warm_call = ToolCall(call.arguments, call.project, call.request) if call is not None else ToolCall()
             self._warming = threading.Thread(target=self._warmed, args=(call,), name=f"warm-graph-{self._session.name}", daemon=True)
             self._warming.start()
 
@@ -233,10 +237,7 @@ class SessionGraph(WriteFailuresTold):
             # so the story map never waits for, or reads, code changed since the graph was saved.
             return
         try:
-            if call is None:
-                self._made_current(None, None)
-                return
-            with CALLS_BEING_ANSWERED.answering(ToolCall(call.arguments, call.project, call.request)):
+            with CALLS_BEING_ANSWERED.answering(self._warm_call):
                 self._made_current(call, None)
         except Exception as failure:
             self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph warm")
@@ -245,12 +246,23 @@ class SessionGraph(WriteFailuresTold):
     def _waited_for_warming(self) -> None:
         """Wait for the warm read running on its own thread, unless this is that thread or the graph already holds the
         whole working copy as saved: a view then answers from it at once, as ``GraphReads.current`` reads a graph as
-        last held while another call changes it, and the warm read's changed files reach the next read."""
+        last held while another call changes it, and the warm read's changed files reach the next read. While it waits,
+        it tells its own caller every few seconds what the warm read last said it is doing, so a client waiting minutes
+        for a whole read begun as the server started hears progress and does not give up on the call."""
         warming = self._warming
         if warming is None or warming is threading.current_thread() or self.graph.reads.holds_whole_read:
             return
         with THREAD_WAITS.waiting():
-            warming.join()
+            warming.join(WAIT_REPORT_SECONDS)
+            while warming.is_alive():
+                report_progress(self._warm_waited_for)
+                warming.join(WAIT_REPORT_SECONDS)
+
+    @property
+    def _warm_waited_for(self) -> str:
+        """What a call waiting for the warm read tells its caller: what that read last said it is doing."""
+        doing = self._warm_call.last_progress
+        return f"Waiting for the session's graph read begun as it opened{': ' + doing if doing else ''}"
 
     def _made_current(self, call: ToolCall | None, practices: list[str] | None, files: list[Path] | None = None) -> GraphRebuilt | None:
         self._waited_for_warming()

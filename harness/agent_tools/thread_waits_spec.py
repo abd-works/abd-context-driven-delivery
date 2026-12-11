@@ -4,10 +4,11 @@ call's build holds, so the slow-call watch tells a call that holds the interpret
 import threading
 import time
 
-from expects import be_above, be_below, equal, expect
+from expects import be_above, be_below, contain, equal, expect
 from mamba import before, context, description, it
 
 from harness.agent_tools.thread_waits import THREAD_WAITS, WaitedLock
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
 WAIT_SECONDS = 0.01
@@ -93,6 +94,28 @@ with description("a lock whose taking counts as waiting"):
             holder.join()
             expect(waited).to(be_above(WAIT_SECONDS * 0.5))
 
+    # A render after a restart waited seven minutes on another call's whole read of the graph and heard nothing, so
+    # Claude Code gave up on it after five (card c68d1011c2f3).
+    with context("that another call holds while it reads for longer than a call waits between reports"):
+        with before.each:
+            self.lock = WaitedLock(report_seconds=WAIT_SECONDS / 2)
+
+        with it("should tell the waiting call's caller which call holds it and what that call last said it is doing"):
+            holder = _held_by_a_call(self.lock, WAIT_SECONDS * 3, ToolCall(request=ToolRequest(tool="ux.render_story_canvas")))
+            expect(_heard_while_waiting(self.lock, holder)).to(contain("Waiting for ux.render_story_canvas to finish with the graph: Reading the graph"))
+
+        with it("should tell it another change of the graph holds it, when no call holds it"):
+            holder = _held_by_a_call(self.lock, WAIT_SECONDS * 3, None)
+            expect(_heard_while_waiting(self.lock, holder)).to(contain("Waiting for another change of the graph to finish"))
+
+    with context("that is free"):
+
+        with it("should tell the call that takes it nothing"):
+            lock = WaitedLock(report_seconds=WAIT_SECONDS / 2)
+            let_go = _held_by_a_call(lock, 0, None)
+            let_go.join()
+            expect(_heard_while_waiting(lock, let_go)).to(equal([]))
+
     with context("that this thread already holds"):
 
         with it("should be taken again"):
@@ -109,6 +132,37 @@ with description("a lock whose taking counts as waiting"):
             holder = _held_by_another_thread(self.lock, 0)
             holder.join()
             expect(holder.is_alive()).to(equal(False))
+
+
+def _held_by_a_call(lock: WaitedLock, seconds: float, call: ToolCall | None) -> threading.Thread:
+    """A thread answering call, or none, that takes lock, says it is reading the graph, holds the lock for seconds, then
+    lets it go; started once it holds the lock."""
+    taken = threading.Event()
+
+    def hold():
+        if call is None:
+            with lock:
+                taken.set()
+                time.sleep(seconds)
+            return
+        with CALLS_BEING_ANSWERED.answering(call), lock:
+            call.report_progress("Reading the graph")
+            taken.set()
+            time.sleep(seconds)
+
+    holder = threading.Thread(target=hold)
+    holder.start()
+    taken.wait(1)
+    return holder
+
+
+def _heard_while_waiting(lock: WaitedLock, holder: threading.Thread) -> list[str]:
+    """What a call that listens to its progress hears while it takes lock, which holder holds."""
+    heard: list[str] = []
+    with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=heard.append)), lock:
+        pass
+    holder.join()
+    return heard
 
 
 def _wait(seconds: float) -> None:

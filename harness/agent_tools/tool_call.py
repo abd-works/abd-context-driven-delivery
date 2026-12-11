@@ -188,10 +188,15 @@ class ToolCall:
         self.reporter = reporter
         """Whoever listens to the call's progress, such as the MCP host sending it to the chat as notifications; none
         for a call no one listens to, whose reports go nowhere."""
+        self.last_progress = ""
+        """What the call's tool last said it is doing, kept whether or not anyone listens, so a call waiting for this
+        one, as for the graph it is reading, tells its own caller what it waits on."""
         self._session: CallSession | None = None
 
     def report_progress(self, message: str) -> None:
-        """Tell whoever listens to this call what its tool is doing now; nothing when no one listens."""
+        """Tell whoever listens to this call what its tool is doing now, and keep it as its last progress; nothing is
+        told when no one listens."""
+        self.last_progress = message
         if self.reporter is not None:
             self.reporter(message)
 

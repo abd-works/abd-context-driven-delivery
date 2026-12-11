@@ -12,6 +12,13 @@ import time
 from contextlib import contextmanager
 from typing import Iterator
 
+from harness.agent_tools.progress import report_progress
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
+
+# How often a call waiting for another tells its own caller what it waits on: a client hears nothing else while it
+# waits, and Claude Code gives up on a call it has heard nothing from for five minutes.
+WAIT_REPORT_SECONDS = 10.0
+
 
 class ThreadWaits:
     """The seconds each thread has waited, over its whole life, and the wait it is in now. The process keeps one
@@ -57,15 +64,23 @@ THREAD_WAITS = ThreadWaits()
 class WaitedLock:
     """A reentrant lock whose taking counts as the thread waiting, for a lock a call holds while a worker process
     builds, such as the one a graph's reads hold while they change it (``GraphReads.changing``): a call that waits for
-    another call's build holds no interpreter."""
+    another call's build holds no interpreter. A call waiting to take it tells its own caller, every
+    ``WAIT_REPORT_SECONDS``, which call holds it and what that call last said it is doing (``waited_for``), so a client
+    waiting minutes for another call's whole read of the graph hears progress and does not give up on the call."""
 
-    def __init__(self) -> None:
+    def __init__(self, report_seconds: float = WAIT_REPORT_SECONDS) -> None:
         self._lock = threading.RLock()
+        self._report_seconds = report_seconds
+        # How many times the thread holding the lock has taken it, and the call it was answering when it first did.
+        self._depth = 0
+        self._holder: ToolCall | None = None
 
     def __enter__(self) -> WaitedLock:
         if not self._lock.acquire(blocking=False):
             with THREAD_WAITS.waiting():
-                self._lock.acquire()
+                while not self._lock.acquire(timeout=self._report_seconds):
+                    report_progress(self.waited_for)
+        self._taken()
         return self
 
     def __exit__(self, *_exc: object) -> None:
@@ -74,11 +89,33 @@ class WaitedLock:
     def take_if_free(self) -> bool:
         """Take the lock when no other thread holds it, never waiting; whether it was taken. A caller that took it
         releases it (``release``)."""
-        return self._lock.acquire(blocking=False)
+        taken = self._lock.acquire(blocking=False)
+        if taken:
+            self._taken()
+        return taken
 
     def release(self) -> None:
         """Let go of the lock this thread took once."""
+        self._depth -= 1
+        if self._depth == 0:
+            self._holder = None
         self._lock.release()
+
+    def _taken(self) -> None:
+        """Count one more taking by the thread that holds the lock, keeping the call it answers when it is the first."""
+        self._depth += 1
+        if self._depth == 1:
+            self._holder = CALLS_BEING_ANSWERED.current
+
+    @property
+    def waited_for(self) -> str:
+        """What a call waiting for the lock tells its caller: the tool of the call holding it, and what that call last
+        said it is doing."""
+        holder = self._holder
+        if holder is None:
+            return "Waiting for another change of the graph to finish"
+        doing = f": {holder.last_progress}" if holder.last_progress else ""
+        return f"Waiting for {holder.request.tool or 'another call'} to finish with the graph{doing}"
 
     @property
     def is_held_elsewhere(self) -> bool:

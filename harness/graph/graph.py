@@ -2011,8 +2011,14 @@ class Graph(GraphExplorer):
     @overlays.setter
     def overlays(self, overlays: list[str]) -> None:
         """Apply the overlays named, each a folder or a pattern's name: the graph holds the pattern each one is, and
-        asks each for the GraphOverlay it owns."""
+        asks each for the GraphOverlay it owns. A graph whose overlays change no longer holds what its manifest says it
+        was read from, so it keeps none: a save then writes no manifest of other overlays beside these, which a
+        restarted server would hold and read whole again on every restart, and the next ``current`` holds the saved
+        graph made with these overlays, or reads the whole working copy with them."""
+        applied = list(self.applied_patterns.paths)
         self.applied_patterns.apply(list(overlays))
+        if self.applied_patterns.paths != applied:
+            self.manifest = None
 
     def use_patterns_of(self, project: Path | str) -> None:
         """Choose this graph's overlays among the patterns the project at project works with: its own guidelines in,

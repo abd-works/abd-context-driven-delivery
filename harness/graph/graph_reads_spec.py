@@ -17,6 +17,7 @@ from harness.graph.saved_graph import SavedGraph
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
 
 FIRST = "shop/cart.py"
@@ -434,3 +435,54 @@ with description("a graph opened again from the graph saved for its folder") as 
 
         with it("should hold the file as it is now, since no node of the graph was read from it"):
             expect(self.again.file_texts.of(self.board)).to(equal(['{"elements": {"story.user.1": {}}}\n']))
+
+
+def overlays_kept(folder: Path) -> tuple[list[str], list[str]]:
+    """The names of the overlays the graph saved for folder applied, and of those its manifest says it was read with."""
+    saved = SavedGraph.from_file(folder / ".context" / "graph.json")
+    return [Path(path).name for path in saved.overlays], [Path(path).name for path in saved.manifest.graph_key.overlays]
+
+
+# Card c68d1011c2f3: a session laid its pattern overlays on the graph it opened from a graph saved with none, which kept
+# the manifest of the read with none; the next save wrote both, so every cdd server restarted after it found its manifest
+# made with other overlays and read the whole repository again, for minutes, each time.
+with description("a graph opened again from the graph saved for its folder, then given other pattern overlays") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-overlaid-again-"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("as a session lays its own on"):
+        with before.all:
+            saved_shop(self.folder / "laid-on")
+            self.graph = opened_again(self.folder / "laid-on")
+            self.graph.overlays = ["cdd_architecture"]
+
+        with it("should no longer hold what its manifest says it was read from"):
+            expect(self.graph.reads.holds_whole_read).to(equal(False))
+
+        with context("then saved before anything reads it"):
+            with before.all:
+                self.graph.reads.save_whole()
+
+            with it("should leave the saved graph as it was saved, with the overlays its manifest names"):
+                expect(overlays_kept(self.folder / "laid-on")).to(equal(([], [])))
+
+    with context("made current"):
+        with before.all:
+            saved_shop(self.folder / "current")
+            graph = opened_again(self.folder / "current")
+            graph.overlays = ["cdd_architecture"]
+            graph.reads.current(False)
+            self.kept = overlays_kept(self.folder / "current")
+            again = opened_again(self.folder / "current")
+            again.overlays = ["cdd_architecture"]
+            self.build = counted(again)
+            again.reads.current(False)
+
+        with it("should save the overlays with a manifest made with them"):
+            expect(self.kept).to(equal((["cdd_architecture"], ["cdd_architecture"])))
+
+        with it("should read nothing when opened again with the same overlays"):
+            expect(self.build.runs).to(equal(0))
