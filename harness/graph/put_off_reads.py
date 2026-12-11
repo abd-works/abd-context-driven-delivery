@@ -13,8 +13,9 @@ class PutOffReads:
     """The files a chat's call found the graph had not read and asked it to read after answering
     (``GraphReads.read_later``), such as the code a session's first file listing names, which DDD decides is a
     domain's only once the graph read it. The call answers from what the graph holds at once; one thread of the graph's
-    own refreshes every file put off by then in one refresh, built in a worker process, taking the graph as any other
-    read does, until nothing is left. The thread answers no call, so a build it asked for would otherwise run in the cdd
+    own refreshes every file put off by then in one refresh, built in a worker process with the graph's reads let go
+    of while the worker runs (``GraphReads.read_put_off``), so the next chat's call never waits out its build, until
+    nothing is left. The thread answers no call, so a build it asked for would otherwise run in the cdd
     server's own interpreter, which answers every chat. A read runs the rules on its files when any file it takes was put
     off asking for them; files put off for a view, such as those a restarted server finds changed in a practice it
     checks, ask for none, since a view shows no violations and the rules take minutes on a large graph."""
@@ -72,7 +73,7 @@ class PutOffReads:
         files put off since wait for the next call that puts one off."""
         try:
             while self._take():
-                self._reads.refresh(self._taken, apart=True, checks=self._checks_taken)
+                self._reads.read_put_off(self._taken, checks=self._checks_taken)
         except BaseException:
             with self._guard:
                 self._taken = []

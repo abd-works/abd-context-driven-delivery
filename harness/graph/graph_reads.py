@@ -577,6 +577,15 @@ class GraphReads:
         with self.changing:
             return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
 
+    def read_put_off(self, paths: list[str], checks: bool) -> GraphLoaded:
+        """Read again the files at paths a chat's call put off until after it answered (*PutOffReads*), running the
+        rules on them when checks is on, in a worker that builds with the graph's reads let go of
+        (``BuildTask.lets_reads_go``), as an after-edit check builds: the next chat's call reads and changes the graph
+        meanwhile rather than wait out the build, and a file it changes meanwhile is read again once the answer is
+        taken."""
+        with self.changing:
+            return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=True, checks=checks, lets_reads_go=True))
+
     def _reads_in_process(self, paths: list[str]) -> bool:
         """Whether a refresh of paths, with the files each practice reads together with them, is read in this process."""
         named = self._graph.scope.refreshing(paths).named or []
