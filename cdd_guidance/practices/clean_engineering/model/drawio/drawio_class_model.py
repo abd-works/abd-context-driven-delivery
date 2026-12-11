@@ -451,7 +451,7 @@ class ClassDiagramWriter(ClassView):
         return ET.tostring(mxfile, encoding='unicode', xml_declaration=False)
 
     def _write_single_page(self, mxfile: ET.Element) -> None:
-        graph = self._add_diagram_page(mxfile, *self.single_page)
+        graph = self._add_diagram_page(mxfile, *(_kept_single_page(self.kept) or self.single_page))
         page = self.page_type(self)
         drawn = ClassDiagramPage(_whole_page(self.kept)) if self.kept else None
         positions = drawn.page.positions() if drawn is not None else {}
@@ -640,6 +640,22 @@ def _card_lines(section: str) -> List[str]:
         for line in re.findall(r'(?:^|>|<br\s*/?>)\s*[+\-]\s*(.+?)(?=<br\s*/?>|</)', section, flags=re.IGNORECASE)
         if line.strip()
     ]
+
+
+def _kept_single_page(text: Optional[str]) -> Optional[Tuple[str, str]]:
+    """The name and id of the one page the drawing text holds, which a diagram that fits on one page is drawn on again,
+    as a module's drawing named its page for the module; none when text holds no drawing, or more than one page."""
+    if not text:
+        return None
+    try:
+        document = ET.fromstring(text.strip())
+    except ET.ParseError:
+        return None
+    pages = document.findall("diagram") if document.tag == "mxfile" else []
+    if len(pages) != 1 or not pages[0].get("name"):
+        return None
+    name = pages[0].get("name", "")
+    return name, pages[0].get("id") or f"page-{_cell_slug(name)}"
 
 
 def _whole_page(text: str) -> DrawioPage:

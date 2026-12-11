@@ -267,17 +267,24 @@ class OoadClass(OoadNode):
                 constructor.name = arguments["name"]
             read.name = arguments["name"]
         elif operation == "new_member":
-            member = read.member_of(arguments["declaration"])
-            if isinstance(member, Property):
-                read.properties = [*read.properties, member]
-            else:
-                read.operations = [*read.operations, member]
+            self._member_put_on(read, read.member_of(arguments["declaration"]))
         elif operation == "set_bases":
             read.bases = list(arguments["bases"])
         elif operation in ("remove_member", "rename_member"):
             self._member_edited(read, operation, arguments)
         else:
             super().span_edited(read, operation, arguments)
+
+    def _member_put_on(self, read: PersistentNode, member: "Property | Operation") -> None:
+        """Add member to read, this class as a format read it, unless read already declares a member at member's path
+        under the class, as the code of a class declares an operation its card is only now given: then read is left as
+        it was, so its format writes no line of it a second time."""
+        if any(each.local_name == member.local_name for each in [*read.properties, *read.operations]):
+            return
+        if isinstance(member, Property):
+            read.properties = [*read.properties, member]
+        else:
+            read.operations = [*read.operations, member]
 
     def _member_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
         """Take off read, this class as a format read it, or rename the member the edit named by its path: the one read
