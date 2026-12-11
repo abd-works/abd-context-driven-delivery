@@ -224,18 +224,23 @@ class ChangeLog:
     @contextmanager
     def passes_held(self, passed: Callable[[FidelityFormat, int], None]) -> Iterator[HeldPasses]:
         """Hold every pass recorded while the block runs, each told to passed: a format's position moves at once, so
-        the next change is written after it, but only its last position is kept on disk, when the block ends. A pass
-        put back (``HeldPasses.put_back``) leaves its format at that position instead, so it waits for the changes
-        after it."""
+        the next change is written after it, but only its last position is kept on disk, when the block ends, one line
+        for each format written together with one flush, even when the block ends by a failure, so the passes made
+        before it are kept. A pass put back (``HeldPasses.put_back``) leaves its format at that position instead, so it
+        waits for the changes after it. A block run while passes are held already, such as a synch a batch's edit sets
+        off, joins the passes held: the outer block keeps them when it ends."""
+        if self._held is not None:
+            yield self._held
+            return
         held = self._held = HeldPasses(passed)
         try:
             yield held
         finally:
             self._held = None
             with self._lock:
+                self._written_lines([_position_line(written.key, position) for written, position in held.kept.items()
+                                     if position > held.before.get(written.key, 0)])
                 for written, position in held.kept.items():
-                    if position > held.before.get(written.key, 0):
-                        self._written_line(_position_line(written.key, position))
                     self._positions[written.key] = position
 
     @property
@@ -399,11 +404,15 @@ class ChangeLog:
         return self._changes[0].position if self._changes else self._last + 1
 
     def _written_line(self, line: str) -> None:
-        if self._file is None:
+        self._written_lines([line])
+
+    def _written_lines(self, lines: list[str]) -> None:
+        """Append lines to the file, flushed and synced to disk once; nothing for no lines, or a log kept in memory."""
+        if self._file is None or not lines:
             return
         long_path(self._file.parent).mkdir(parents=True, exist_ok=True)
         with open(long_path(self._file), "a", encoding="utf-8", newline="\n") as log:
-            log.write(f"{line}\n")
+            log.write("".join(f"{line}\n" for line in lines))
             log.flush()
             os.fsync(log.fileno())
         self._seen = self._on_disk()

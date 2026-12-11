@@ -1,0 +1,141 @@
+"""graph.synch over many changes of its change log: each format's passes are held while the synch runs, as a batch of
+edits holds them, and kept on disk when it ends, one position line for each format written together with one flush,
+never a line and a flush for every change passed; a write that fails keeps the passes made before it (issue #201: a
+synch over hundreds of changes held a server thread for over a minute, appending and syncing one line per change)."""
+
+import shutil
+import tempfile
+from pathlib import Path
+
+from expects import equal, expect
+from mamba import after, before, context, description, it
+
+from harness.agent_tools.tool_call import ToolCall
+from harness.graph import change_log
+from harness.graph.change_log import ChangeLog, FidelityFormat, NodeChange
+from harness.graph.graph import Graph
+from harness.graph.persistent_node import PersistentNode, PersistentNodeNotFound
+from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
+from harness.installation.repository_toolsets import RepositoryToolsets
+
+RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
+
+import cdd_guidance.practices  # noqa: E402,F401 - registers the practices a graph opens
+
+_MARKDOWN = FidelityFormat("shop", "map", "markdown")
+_DRAWING = FidelityFormat("shop", "map", "drawio")
+_CHANGES = 40
+
+
+class _GoneNode(PersistentNode):
+    """A kind of node every format holds the removal of once it is gone from the graph."""
+
+    @classmethod
+    def removal_replayed_in(cls, graph, change: NodeChange, format: str, call: ToolCall) -> bool:
+        return True
+
+
+class _UnwrittenNode(PersistentNode):
+    """A kind of node whose removal no format can write once it is gone from the graph."""
+
+    @classmethod
+    def removal_replayed_in(cls, graph, change: NodeChange, format: str, call: ToolCall) -> bool:
+        return False
+
+
+class _Told(WriteFailuresTold):
+    """Who is told the graph's write failures, as a chat is: each kept to be read."""
+
+    def __init__(self) -> None:
+        self.told: list = []
+
+    def failed(self, failure: FailedWrite) -> None:
+        self.told.append(failure)
+
+    def hand_edit(self, edit: HandEdit) -> None:
+        self.told.append(edit)
+
+
+class _ShopGraph(Graph):
+    """A graph whose change log is kept in a file of a folder of its own, whose active formats are the shop map's
+    markdown and drawing, and which holds no node any change names, as once each was removed."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__()
+        self._log = ChangeLog(folder / "change-log.jsonl")
+        self.failures_told = _Told()
+
+    @property
+    def changes(self) -> ChangeLog:
+        return self._log
+
+    @property
+    def active_fidelity_formats(self) -> list[FidelityFormat]:
+        return [_MARKDOWN, _DRAWING]
+
+    def _found_for(self, change: NodeChange, call: ToolCall):
+        raise PersistentNodeNotFound(change.file, change.node_path, PersistentNode)
+
+
+def _removal(kind: type, at: int) -> NodeChange:
+    return NodeChange(f"{kind.__module__}.{kind.__qualname__}", f"shop/screen-{at}", "shop/map.json", "remove", practice="shop")
+
+
+class _Syncs:
+    """Each sync of the change log's file to disk, counted, as the operating system is asked for it."""
+
+    def __init__(self) -> None:
+        self.count = 0
+        self._sync = change_log.os.fsync
+
+    def __enter__(self) -> "_Syncs":
+        change_log.os.fsync = self._counted
+        return self
+
+    def __exit__(self, *raised) -> None:
+        change_log.os.fsync = self._sync
+
+    def _counted(self, descriptor: int) -> None:
+        self.count += 1
+        self._sync(descriptor)
+
+
+with description("graph.synch over many changes of its change log"):
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp())
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("that every active format writes"):
+        with before.all:
+            self.graph = _ShopGraph(self.folder / "written")
+            for at in range(1, _CHANGES + 1):
+                self.graph.changes.append(_removal(_GoneNode, at))
+            self.lines_before = len((self.folder / "written" / "change-log.jsonl").read_text(encoding="utf-8").splitlines())
+            with _Syncs() as syncs:
+                self.graph.synch(ToolCall())
+            self.syncs = syncs.count
+            self.lines_after = len((self.folder / "written" / "change-log.jsonl").read_text(encoding="utf-8").splitlines())
+
+        with it("should keep one position line for each format on disk"):
+            expect(self.lines_after - self.lines_before).to(equal(2))
+
+        with it("should sync the change log's file to disk once"):
+            expect(self.syncs).to(equal(1))
+
+        with it("should keep each format at the last change, read back by another log of the file"):
+            again = ChangeLog(self.folder / "written" / "change-log.jsonl")
+            expect((again.position_of(_MARKDOWN), again.position_of(_DRAWING))).to(equal((_CHANGES, _CHANGES)))
+
+    with context("whose last change no format can write"):
+        with before.all:
+            self.graph = _ShopGraph(self.folder / "failed")
+            for at in range(1, _CHANGES):
+                self.graph.changes.append(_removal(_GoneNode, at))
+            self.graph.changes.append(_removal(_UnwrittenNode, _CHANGES))
+            self.graph.synch(ToolCall())
+
+        with it("should keep the passes before the failed write, read back by another log of the file"):
+            again = ChangeLog(self.folder / "failed" / "change-log.jsonl")
+            expect((again.position_of(_MARKDOWN), again.position_of(_DRAWING))).to(equal((_CHANGES - 1, _CHANGES - 1)))

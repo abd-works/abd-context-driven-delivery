@@ -1948,14 +1948,17 @@ class Graph(GraphExplorer):
             return self._synched_all(call or ToolCall())
 
     def _synched_all(self, call: ToolCall) -> FormatsSynched:
-        """Write every change each active format has not written, as ``synch`` says, while the synch is held."""
+        """Write every change each active format has not written, as ``synch`` says, while the synch is held, its passes
+        held as a batch's are (``ChangeLog.passes_held``): each format's last position is kept on disk once, when the
+        synch ends, never a line and a flush for every change passed (GitHub #201)."""
         written, caught_up = 0, None
-        # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so the
-        # formats are synched again until a pass writes nothing.
-        while caught_up != 0:
-            caught_up = sum(self._synched(each, call) for each in self.active_fidelity_formats)
-            written += caught_up
         log = self.changes
+        with log.passes_held(lambda passed, position: None):
+            # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so
+            # the formats are synched again until a pass writes nothing.
+            while caught_up != 0:
+                caught_up = sum(self._synched(each, call) for each in self.active_fidelity_formats)
+                written += caught_up
         behind = [(each, log.waiting_for(each)) for each in self.active_fidelity_formats]
         waiting = [{"format": each.key, "position": changes[0].position, "failure": log.failure_of(each.format)} for each, changes in behind if changes]
         return FormatsSynched(written, log.last_position, waiting)
