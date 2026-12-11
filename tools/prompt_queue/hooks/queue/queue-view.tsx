@@ -133,6 +133,7 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, state: QueueS
       paddingX={1} width={state.isExpanded ? '100%' : undefined}>
       {state.isExpanded && state.waitingDecisions.length > 0 && WaitingDecisionsView($, e, state)}
       {state.isExpanded && (state.isSubAgentMode && state.tasks.length > 0 ? AgentColumnsView($, e, state) : QueueListView($, e, state))}
+      {state.isExpanded && AnsweredDecisionsView($, e, state)}
       {state.notice !== '' && <Text color="warning">{state.notice}</Text>}
       {state.isExpanded && state.chatChoices !== null && ChatChoicesView($, e, state)}
       {state.isExpanded && state.fullRunTiers !== null && FullRunFormView($, e, state.fullRunTiers)}
@@ -591,6 +592,45 @@ function WaitingDecisionsView($: EngineInterface, e: AbovePromptEvent, state: Qu
           </Box>,
           AnswerLineView($, e, state, decision),
         ]
+      })}
+    </Box>
+  )
+}
+
+/** The folded list of answered decisions shows under the cards; its fold is kept as a done-steps fold of this id. */
+const ANSWERED_FOLD = '__answered-decisions__'
+
+/** How many of the latest answered decisions the unfolded list shows. */
+const ANSWERED_SHOWN = 15
+
+/** A step the person has already answered: a ticked review, one sent back for more work, or a card's answered question. */
+function isAnswered(step: PromptStep): boolean {
+  const text = step.text.trimStart()
+  return (text.startsWith('[human review]') && step.state === 'done') || text.startsWith('[sent back]') || text.startsWith('[answered]')
+}
+
+/** The decisions the person already answered, under the cards and folded into one line until clicked, never among the
+ * waiting decisions at the top: an answered decision leaves the top at once, and this line still lets the person check
+ * what they have looked at. Each shows ✓ when approved or ↩ when sent back, its card's number and its first sentence. */
+function AnsweredDecisionsView($: EngineInterface, e: AbovePromptEvent, state: QueueState) {
+  const { Box, Button, Text } = $.ui.resolve(e)
+  const answered = state.queue.prompts.flatMap((prompt, place) =>
+    (prompt.steps ?? []).map((step, index) => ({ step, place, index, item: prompt.id })).filter(({ step }) => isAnswered(step)))
+  if (answered.length === 0) return null
+  const isOpen = state.shownDoneSteps.includes(ANSWERED_FOLD)
+  const shown = answered.slice(-ANSWERED_SHOWN)
+  return (
+    <Box key="answered-decisions" flexDirection="column" width="100%">
+      <Button key="answered-decisions-fold" label={`${isOpen ? '▾' : '▸'} ✓ ${answered.length} answered`} onPress={() => toggleDoneSteps($, ANSWERED_FOLD)} />
+      {isOpen && shown.map(({ step, place, index, item }) => {
+        const isSentBack = step.text.trimStart().startsWith('[sent back]')
+        const words = step.text.replace(/^\s*\[(human review|sent back|answered)\]\s*/, '')
+        const firstSentence = words.split(/(?<=[?.!])\s/)[0]!.slice(0, 160)
+        return (
+          <Text key={`answered-${item}-${index}`} wrap="truncate" dimColor>
+            {`${isSentBack ? '↩' : '✓'} ${place + 1}. step ${index + 1}: ${firstSentence}`}
+          </Text>
+        )
       })}
     </Box>
   )
