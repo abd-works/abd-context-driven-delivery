@@ -300,7 +300,7 @@ function sessionUi(s) {
   }
   if (held.length && s.statusShown) {
     const top = held[0];
-    ui.status = Object.assign({}, ui.status, { failure: { tone: STAGE_TONE[top.stage] || 'red', tip: top.text, pulse: !!s.failurePulse, hover: !!s.failureHover } });
+    ui.status = Object.assign({}, ui.status, { failure: { tone: STAGE_TONE[top.stage] || 'red', tip: top.text, context: top.context || '', all: held.map(f => f.text), pulse: !!s.failurePulse, hover: !!s.failureHover } });
     ui.failures = held.map((f, i) => ({ text: f.text, stage: f.stage, context: f.context, root_cause: f.root_cause, new: i === 0 && !!s.failurePulse }));
     ui.failuresOpen = !!s.dashboard;
   }

@@ -35,7 +35,7 @@ body{margin:0}
 <span title="{{healthTip}}" style="{{healthStyle}}">{{healthLabel}}</span>
 <button type="button" title="{{versionTip}}" style="{{versionStyle}}">{{versionLabel}}</button>
 <sc-if value="{{hasFailureIcon}}" hint-placeholder-val="{{false}}">
-<span class="gp-fail" style="position: relative; display: inline-flex"><button type="button" aria-label="Failures" title="{{failureIconTitle}}" onClick="{{toggleFailures}}" style="{{failureIconStyle}}">▲</button><span class="gp-fail-tip" role="tooltip" style="{{failureTipStyle}}">{{failureIconTip}}</span></span>
+<span class="gp-fail" style="position: relative; display: inline-flex"><button type="button" aria-label="{{failureIconLabel}}" title="{{failureIconTitle}}" onClick="{{toggleFailures}}" style="{{failureIconStyle}}">▲</button><span class="gp-fail-tip" role="tooltip" style="{{failureTipStyle}}">{{failureIconTip}}</span></span>
 </sc-if>
 </span>
 </div>
@@ -173,6 +173,8 @@ class Component extends DCLogic {
       // the button's own tooltip gives them on a real hover
       failureIconTip: failure && failure.hover ? (failure.tip || failure.text || '') : '',
       failureIconTitle: failure ? (failure.tip || failure.text || '') : '',
+      // what a screen reader says for the icon: each failure it holds, newest first, and where the newest happened
+      failureIconLabel: failure ? 'Failures: ' + (failure.all && failure.all.length ? failure.all : [failure.tip || failure.text || '']).join('; ') + (failure.context ? ' (while ' + failure.context + ')' : '') : 'Failures',
       failureIconStyle: failure ? 'background: transparent; border: 0; border-radius: 4px; padding: 0 5px; font-size: 16px; line-height: 22px; color: ' + fixTone(failure.tone || 'red') + ';'
         + (failure.pressed || ui.failuresOpen ? ' text-decoration: underline; text-underline-offset: 3px;' : '')
         + (failure.pulse ? ' --gp-wash: ' + FIX_WASH[failure.tone || 'red'] + '; animation: gpFailPulse 0.8s linear infinite;' : '') : '',
