@@ -85,6 +85,9 @@ EXAMPLE_PAIRS = {
                                                                           "Cart Totals": {"Lines": "views/LinesView.dc.html", "Sum": "views/TotalView.dc.html"}})},
         {**canvas.VIEW_FILES, canvas.UX_MAP: canvas.viewed_ux_map_json({"Cart": {"Lines": "views/LinesView.dc.html", "Total": "views/TotalView.dc.html"},
                                                                           "Cart Totals": {"Total": "views/TotalView.dc.html"}})}).check,
+    "interaction-names-are-unique": canvas.CanvasPair(
+        BY_SLUG["interaction-names-are-unique"], {canvas.UX_MAP: canvas.same_named_interactions_json()},
+        {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}, "Add one more line": {"lines": 2}})}).check,
     "colours-from-the-theme": canvas.CanvasPair(
         BY_SLUG["colours-from-the-theme"],
         {canvas.UX_MAP: canvas.themed_ux_map_json(), canvas.THEME_TOKENS: canvas.TOKENS_TEXT, canvas.SCREEN_ARTBOARD: canvas.STRAY_COLOURED_SCREEN},

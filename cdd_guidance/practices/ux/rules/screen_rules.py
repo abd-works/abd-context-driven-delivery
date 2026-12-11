@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.annotations.name import Name
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
@@ -58,13 +59,34 @@ class InteractionCarriesAWholePair(PracticeGraphRule):
         return [Finding(node, broken)] if broken else []
 
 
+class InteractionNamesAreUnique(PracticeGraphRule):
+    """The interactions of a screen or a control each have a name of their own. ``new_interaction`` refuses a name
+    taken, and this reports the names that interactions written before it share: a tool that names an interaction by
+    its name cannot tell which of them is meant. Names are compared as their paths write them."""
+
+    slug = "interaction-names-are-unique"
+    node_types = ("Screen", "Control")
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        held = [each for each in node.practice.reading.in_graph.edge_index.direct_children(node) if each.type == "Interaction"]
+        named: dict[str, list[Node]] = {}
+        for interaction in held:
+            named.setdefault(Name(interaction.name).kebab, []).append(interaction)
+        tool = "screen" if node.type == "Screen" else "control"
+        return [Finding(node, f"{node.type} {node.name!r} has {len(same)} interactions called {same[0].name!r}: take each out by the "
+                              f"path of the When that sets it off ({tool}.remove_interaction) and put it back under a name of its "
+                              f"own ({tool}.new_interaction), since a tool that names an interaction by its name cannot tell which "
+                              "is meant.") for same in named.values() if len(same) > 1]
+
+
 class ScreenIsACombinationOfViews(PracticeGraphRule):
     """A screen is one unique combination of views: the view components its regions draw, each region linking its
     view by its path from the UX map's folder (the region's ``view``). It reports a screen whose regions draw the same
     set of views as an earlier screen of its map, which is that screen at another step, kept as a state of it on the
     interaction carrying that step's pair; a region whose view names no file; and, once the map links any region's view,
-    a region that links none, and a screen with no regions, which draws no views to be compared by. Screens are compared by the views their regions link, never by the regions' names: two
-    panes of one name can draw different views, and two of different names one view."""
+    a region that links none, and a screen with no regions, which draws no views to be compared by. Screens are compared
+    by the views their regions link, never by the regions' names: two panes of one name can draw different views, and
+    two of different names one view."""
 
     slug = "screen-is-a-combination-of-views"
     node_types = ("Screen",)

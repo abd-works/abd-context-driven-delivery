@@ -73,6 +73,7 @@ screen:
     - build-as-the-app-is-built
     - screen-story-budget
     - screen-names-use-domain-terms
+    - interaction-names-are-unique
     - ia-named-regions-only
     - system-stories-group-with-visible-trigger
     - in-scope-epics-only
@@ -123,6 +124,7 @@ control:
     - interactions are the When→Then pairs this control sets off
   rules:
     - controls-match-interaction-decisions
+    - interaction-names-are-unique
     - brand-is-opt-in
     - stub-catalogue-honest
 

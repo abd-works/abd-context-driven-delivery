@@ -10,6 +10,7 @@ from cdd_guidance.practices.ux.rules.canvas_rules import (
 from cdd_guidance.practices.ux.rules.canvas_source_rules import ColoursFromTheTheme, PositionsHoldNoData, ScreenFilesFromProduction
 from cdd_guidance.practices.ux.rules.screen_rules import (
     InteractionCarriesAWholePair,
+    InteractionNamesAreUnique,
     ScreenIsACombinationOfViews,
     ScreenNamesUseDomainTerms,
     ScreenStoryBudget,
@@ -26,6 +27,7 @@ RULES: tuple = (
     ScreenFilesFromProduction(),
     PositionsHoldNoData(),
     InteractionCarriesAWholePair(),
+    InteractionNamesAreUnique(),
     ScreenIsACombinationOfViews(),
     ColoursFromTheTheme(),
 )

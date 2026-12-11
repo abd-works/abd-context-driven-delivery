@@ -14,7 +14,7 @@ if str(_REPO) not in sys.path:
 import cdd_guidance.practices  # noqa: F401,E402
 from cdd_guidance.practices.ux.rules import canvas_rule_examples as canvas  # noqa: E402
 from cdd_guidance.practices.ux.rules.canvas_rules import EveryScenarioHasAState, EveryScenarioOfAShownStoryReachesAScreen  # noqa: E402
-from cdd_guidance.practices.ux.rules.screen_rules import ScreenIsACombinationOfViews  # noqa: E402
+from cdd_guidance.practices.ux.rules.screen_rules import InteractionNamesAreUnique, ScreenIsACombinationOfViews  # noqa: E402
 from cdd_guidance.practices.ux.rules.canvas_source_rules import ColoursFromTheTheme, colours_in  # noqa: E402
 
 _BOTH_KEPT = {"Add the first line": {"lines": 1}, "Add one more line": {"lines": 2}}
@@ -168,3 +168,20 @@ with description("a canvas checked against the colours-from-the-theme rule"):
         with it("should say no screen's colours are checked"):
             found = _coloured(canvas.STRAY_COLOURED_SCREEN, tokens=None)
             expect(found[0]).to(contain("theme_tokens names 'brand.css', which is no file in the map's folder"))
+
+
+# Card e2fc71b7fec8: seven screens of the canvas held interactions of one name, written before new_interaction refused
+# a name taken, and a tool that names an interaction by its name cannot tell which of them it means.
+with description("a screen checked against the interaction-names-are-unique rule"):
+    with context("whose interactions each have a name of their own"):
+        with it("should pass"):
+            written = {canvas.UX_MAP: canvas.paired_ux_map_json(_BOTH_KEPT)}
+            expect(canvas.CanvasExample(written).violations(InteractionNamesAreUnique())).to(equal([]))
+
+    with context("with two interactions of one name"):
+        with it("should name the name and how many share it"):
+            written = {canvas.UX_MAP: canvas.same_named_interactions_json()}
+            expect(canvas.CanvasExample(written).violations(InteractionNamesAreUnique())).to(equal([
+                "Screen 'Cart' has 2 interactions called 'Add the first line, the line added': take each out by the path of the "
+                "When that sets it off (screen.remove_interaction) and put it back under a name of its own (screen.new_interaction), "
+                "since a tool that names an interaction by its name cannot tell which is meant."]))

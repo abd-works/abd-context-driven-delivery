@@ -158,6 +158,12 @@ def answered_by_a_given_json() -> str:
     return whole.replace("add-the-first-line/step-3", "add-the-first-line/step-1")
 
 
+def same_named_interactions_json() -> str:
+    """The UX map whose Cart screen holds two interactions of one name, each carrying out its own scenario's pair."""
+    both = paired_ux_map_json({"Add the first line": {"lines": 1}, "Add one more line": {"lines": 2}})
+    return both.replace('"name": "Add one more line, the line added"', '"name": "Add the first line, the line added"')
+
+
 class CanvasExample:
     """The story map, the UX map, and the canvas, with files set over the defaults (a file set to None is left out),
     read by a live load of the UX practice beside Stories."""
