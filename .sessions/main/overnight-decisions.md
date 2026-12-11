@@ -250,3 +250,8 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - I commented on and closed issue #194 myself, as with #193. Graph had asked for your go-ahead because the repository is public; please check that this is fine.
 84. **Graph-fixes session's ux.json fails its whole graph build** (4 old step_keys records, StepServedAlone). I didn't touch that checkout. Queued Analyst c2c04bc8625d so the UX reader reports such a step as a violation instead of refusing the whole read.
 85. **Reading found about 9 s of the one-file check in harness/graph.** Queued as Graph 6f44516a7acf. Reading keeps the practices' part.
+86. **Analyst 1c5dc90f214d done** (a285988b5, c8ce74796).
+    - The render takes out every canvas page it didn't write.
+    - It writes enum prop options. Analyst's own convention: "scripted_in": ["ACTS", "STEP_ACTIONS"] makes the act list come from GuidancePage's own tables. Please check this convention.
+    - Mockup has to add scripted_in to GuidancePage's act prop; this is added to its card cf3c0df94075.
+    - Live after the next restart.
