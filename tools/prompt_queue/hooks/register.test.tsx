@@ -296,6 +296,25 @@ function promptQueueTools(prompts: Prompt[]) {
       stepsOf(args).splice(Number(args.step) - 1, 1)
       return ok
     },
+    // As Item.answer: the person's words kept on the card; an approval ticks the review step, any other answer makes it
+    // a [sent back] step, its robot's again, and an answer to the card's own question clears its wait.
+    'item.answer': args => {
+      const item = itemOf(args)
+      const [step, words] = [Number(args.step), String(args.answer).trim()]
+      const kept = ` — answered: "${words}"`
+      if (step === 0) {
+        item.text = item.text.slice('[decision required]'.length).trim()
+        item.steps = [{ text: `[answered] ${item.text}${kept}`, state: 'done' }, ...(item.steps ?? [])]
+        return { ok: true, outcome: 'answered' }
+      }
+      const reviewed = stepsOf(args)[step - 1]!
+      if (/^(yes|ok)\b/i.test(words) && !/\bbut\b/i.test(words)) {
+        Object.assign(reviewed, { text: `${reviewed.text}${kept}`, state: 'done' })
+        return { ok: true, outcome: 'approved' }
+      }
+      Object.assign(reviewed, { text: `[sent back] ${reviewed.text.slice('[human review]'.length).trim()}${kept}`, state: 'in_progress' })
+      return { ok: true, outcome: 'sent back' }
+    },
     'item-step.back': args => {
       const steps = stepsOf(args)
       const above = answered(itemOf(args)).step_pointer - 1
@@ -1323,34 +1342,107 @@ test("the answer press under a waiting decision opens a text box on a line of it
   expect([line?.props.width, JSON.stringify(line).includes(EDIT_BOX)]).toEqual(['100%', true])
 })
 
-/** The messages sent to the chat once the answer box of the decision pressed is given answer and Enter. */
-async function answerSent($: TestEngine, on: TestOn, press: string, answer: string): Promise<string[]> {
+/** The messages sent to the chat once the answer box of the decision pressed is given answer and Enter, with the queue
+ * as the cdd server then holds it. robots names each robot's running sub-agent, as the band keeps them; delivered is
+ * whether the engine delivers a message sent to one (session.send), each sent kept in sentToRobots. */
+async function answerSent($: TestEngine, on: TestOn, press: string, answer: string, prompts = DECIDING, robots: Record<string, string> = {}, delivered = true) {
   const submitted: string[] = []
+  const sentToRobots: { to: unknown; text: string }[] = []
   on('prompt.submit', (_, e) => {
     submitted.push(e.text)
     return { text: e.text }
   })
-  await pressedQueue($, on, DECIDING.map(prompt => structuredClone(prompt)), [press])
+  on('session.send', (_, e) => {
+    sentToRobots.push({ to: (e as { to: unknown }).to, text: (e as { text: string }).text })
+    return delivered ? { isDelivered: true as const } : { isDelivered: false as const, reason: 'nobody by that name' }
+  })
+  const seeded = seedQueue(on, true, '', structuredClone(prompts))
+  seeded.stored.openSteps = { value: prompts.map(prompt => prompt.id), version: 1 }
+  seeded.stored.robotAgents = { value: robots, version: 1 }
+  const pressing = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressing.press({ key: press })
+  await pressing.unmount()
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.input({ key: EDIT_BOX, text: answer })
   await ui.unmount()
-  return submitted
+  return { submitted, sentToRobots, seeded }
 }
 
 test("Enter in a decision's answer box sends the answer to the chat, naming its card, its step and its question", async ($, on) => {
-  const submitted = await answerSent($, on, 'decision-answer-b-2', 'Yes, it reads well')
+  const { submitted } = await answerSent($, on, 'decision-answer-b-2', 'Yes, it reads well')
 
   expect([submitted.length, ...['Yes, it reads well', '[b]', 'step 2', 'Look at the story map'].map(words => submitted[0]?.includes(words))]).toEqual([1, true, true, true, true])
 })
 
 test("Enter in a card decision's answer box sends the answer naming the card and its question", async ($, on) => {
-  const submitted = await answerSent($, on, 'decision-answer-a-0', 'Merge it')
+  const { submitted } = await answerSent($, on, 'decision-answer-a-0', 'Merge it')
 
   expect([submitted.length, ...['Merge it', '[a]', 'Merge to main now?'].map(words => submitted[0]?.includes(words))]).toEqual([1, true, true, true])
 })
 
+// Card 520644b1e0a7: the answer saved in the band is handled in code, with no turn of the chat in between.
+test("Enter in a decision's answer box keeps the answer on the cdd server with item.answer, its card, step and words", async ($, on) => {
+  const { seeded } = await answerSent($, on, 'decision-answer-b-2', 'Yes, it reads well')
+
+  expect(seeded.calls.filter(call => call.tool === 'item.answer').map(call => [call.args.item, call.args.step, call.args.answer])).toEqual([['b', 2, 'Yes, it reads well']])
+})
+
+test("an approval takes the decision off the waiting decisions at once", async ($, on) => {
+  await answerSent($, on, 'decision-answer-b-2', 'Yes, it reads well')
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const listed = JSON.stringify(await ui.find({ type: 'Box', key: 'waiting-decisions' }))
+  await ui.unmount()
+
+  expect(listed.includes('Look at the story map')).toBe(false)
+})
+
+test("an approval tells the lead the step is ticked", async ($, on) => {
+  const { submitted } = await answerSent($, on, 'decision-answer-b-2', 'Yes, it reads well')
+
+  expect(submitted[0]?.includes('the step is ticked')).toBe(true)
+})
+
+test("an answer asking for more work tells the lead the step is now a [sent back] step", async ($, on) => {
+  const { submitted } = await answerSent($, on, 'decision-answer-b-2', 'Move the legend left')
+
+  expect(submitted[0]?.includes('the step is now a [sent back] step')).toBe(true)
+})
+
+test("a lead's prompt no longer says a [human review] step stays the person's to tick", async ($, on) => {
+  const { submitted } = await answerSent($, on, 'decision-answer-b-2', 'Move the legend left')
+
+  expect(submitted[0]?.includes("stays the person's to tick")).toBe(false)
+})
+
+/** DECIDING with its review card given to the robot Sparky. */
+const ROBOT_DECIDING = DECIDING.map(prompt => (prompt.id === 'b' ? { ...prompt, robot: 'Sparky' } : prompt))
+
+test("the answer to a robot's card goes straight to the robot's sub-agent, naming the card and the answer", async ($, on) => {
+  const { sentToRobots } = await answerSent($, on, 'decision-answer-b-2', 'Move the legend left', ROBOT_DECIDING, { Sparky: 's1' })
+
+  expect([sentToRobots.length, JSON.stringify(sentToRobots[0]?.to).includes('s1'), ...['[b]', 'Move the legend left'].map(words => sentToRobots[0]?.text.includes(words))]).toEqual([1, true, true, true])
+})
+
+test("the lead is only told what was done once the answer went to the robot", async ($, on) => {
+  const { submitted } = await answerSent($, on, 'decision-answer-b-2', 'Move the legend left', ROBOT_DECIDING, { Sparky: 's1' })
+
+  expect([submitted.length, submitted[0]?.includes('Nothing is asked of you'), submitted[0]?.includes('sent straight to Sparky')]).toEqual([1, true, true])
+})
+
+test("the answer to a robot's card goes to the lead to act on when the engine does not deliver it to the robot", async ($, on) => {
+  const { submitted } = await answerSent($, on, 'decision-answer-b-2', 'Move the legend left', ROBOT_DECIDING, { Sparky: 's1' }, false)
+
+  expect([submitted[0]?.includes('Act on their answer.'), submitted[0]?.includes('Nothing is asked of you')]).toEqual([true, false])
+})
+
+test("the answer to a robot's card with no sub-agent goes to the lead to act on, and to no robot", async ($, on) => {
+  const { submitted, sentToRobots } = await answerSent($, on, 'decision-answer-b-2', 'Move the legend left', ROBOT_DECIDING)
+
+  expect([sentToRobots.length, submitted[0]?.includes('Act on their answer.')]).toEqual([0, true])
+})
+
 test("an answer of only spaces sends nothing to the chat", async ($, on) => {
-  const submitted = await answerSent($, on, 'decision-answer-b-2', '   ')
+  const { submitted } = await answerSent($, on, 'decision-answer-b-2', '   ')
 
   expect(submitted).toEqual([])
 })

@@ -614,7 +614,7 @@ function QuestionView($: EngineInterface, e: AbovePromptEvent, key: string, wher
 }
 
 /** The answer box under a waiting decision, on a line of its own as wide as the chat: at rest a dim box saying to
- * type an answer, which a press opens as the band's one text box; Enter sends the answer to the lead. */
+ * type an answer, which a press opens as the band's one text box; Enter saves the answer through item.answer and sends it to the card's robot, or to the lead for its own card. */
 function AnswerLineView($: EngineInterface, e: AbovePromptEvent, state: QueueState, decision: WaitingDecision) {
   const { Box, Text } = $.ui.resolve(e)
   const where = `${decision.item}-${decision.step}`

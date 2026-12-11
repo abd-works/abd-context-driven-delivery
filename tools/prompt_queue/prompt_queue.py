@@ -59,6 +59,16 @@ HUMAN_STEP_MARK = "[human review]"
 REVIEW_SUMMARY_MARK = "[review summary]"
 # Every mark that makes a step the person's.
 HUMAN_STEP_MARKS = (HUMAN_STEP_MARK, REVIEW_SUMMARY_MARK)
+# What marks a [human review] step the person answered with anything but an approval: the card is sent back for further
+# work, so the step is its robot's again, off the decisions waiting, until the robot adds a new [human review] step.
+SENT_BACK_MARK = "[sent back]"
+# What marks the step that records the person's answer to a card that asked a decision itself.
+ANSWERED_MARK = "[answered]"
+# How each answer the band saved comes out: a review step approved and ticked, a card sent back for further work, or a
+# card's own decision answered.
+APPROVED = "approved"
+SENT_BACK = "sent back"
+ANSWERED = "answered"
 # What the band shows on a collapsed robot's line, in place of its count, when one of its cards waits on the person: a
 # question to answer outranks a summary to tick, since the robot cannot go on until it is answered.
 ASKS_DECISION = "decision required"
@@ -221,6 +231,39 @@ class SentMessage:
         return words.rstrip().endswith("?") or bool(_QUESTION_OPENING.match(words))
 
 
+# What opens an approval: the person's yes to what a review step asks.
+_APPROVAL_OPENING = re.compile(
+    r"^(?:y|yes|yeah|yep|ok|okay|k|sure|approved?|accepted?|lgtm|looks good(?: to me)?|looks right|all good|good"
+    r"|great|fine|perfect|correct|right|agreed?|done|ship it|go|go ahead|do it|👍|✓)(?=[\s.,;:!]|$)", re.IGNORECASE)
+# The words that hold back or change what the person asked for, so an answer holding one sends the card back.
+_QUALIFIER = re.compile(
+    r"\b(?:but|except|however|though|although|not|no|don't|doesn't|isn't|missing|wrong|fix|change|instead|still"
+    r"|move|remove|add|should|needs?)\b", re.IGNORECASE)
+
+
+class PersonsAnswer:
+    """The person's answer to a decision waiting on them, as they saved it in the queue band, read for whether it
+    approves what was asked."""
+
+    def __init__(self, text: str) -> None:
+        self._words = persons_words(text)
+
+    @property
+    def words(self) -> str:
+        return self._words
+
+    @property
+    def is_approval(self) -> bool:
+        """Whether the answer approves: it opens with a yes, such as yes, ok or looks good, and nothing after the yes
+        holds it back or asks for a change, as but, not or move do. Anything else asks for further work."""
+        opening = _APPROVAL_OPENING.match(self._words)
+        return opening is not None and not _QUALIFIER.search(self._words[opening.end():])
+
+    def recorded(self, on: str) -> str:
+        """What a step keeps of the answer: the date it was given on and the person's words."""
+        return f' — answered {on}: "{self._words}"'
+
+
 class PromptStep(TypedDict):
     """One step of an item, as the queue's file and set_steps hold it: its text and where it stands. A step has no
     behaviour of its own: its item's *ItemSteps* change it, and *ItemStep* is the tool that names one."""
@@ -287,6 +330,26 @@ class HumanStepIsThePersons(PermissionError):
     def __init__(self, prompt: str, step: str) -> None:
         super().__init__(f"step {step!r} of item {prompt!r} is a human step: stop, tell the person what to look at or "
             "decide, and wait for their answer; the person ticks it done in the queue band")
+        self.prompt = prompt
+        self.step = step
+
+
+class DecisionNotWaiting(LookupError):
+    """The person answered a decision that no longer waits on them: a step that is no [human review] step not ticked,
+    or, for step 0, a card that asks no decision itself."""
+
+    def __init__(self, prompt: str, step: int) -> None:
+        where = f"step {step} of item {prompt!r}" if step else f"item {prompt!r}"
+        super().__init__(f"no decision waits on the person at {where}: answer a decision the queue lists as waiting")
+        self.prompt = prompt
+        self.step = step
+
+
+class AnswerEmpty(ValueError):
+    """The person saved an answer to a decision that holds no words: there is nothing to record or send."""
+
+    def __init__(self, prompt: str, step: int) -> None:
+        super().__init__(f"the answer to the decision on step {step} of item {prompt!r} has no words: give the person's words")
         self.prompt = prompt
         self.step = step
 
@@ -446,6 +509,27 @@ class ItemSteps:
         """The person's tick: step number, a human step they looked at or decided, is done, and the step after it is the
         one worked; with no number, the step the pointer stands on."""
         self._go_on(number - 1 if number else self.pointer)
+
+    def asks(self, number: int) -> bool:
+        """Whether step number is a [human review] step the person has not ticked, so it asks them a decision."""
+        return any(asking == number for asking, _ in self.decision_steps_not_done)
+
+    def keep_answer(self, number: int, answer: PersonsAnswer, on: str) -> None:
+        """Step number keeps the person's answer to it, given on the date on, after its own text."""
+        self._step(number)["text"] += answer.recorded(on)
+
+    def send_back(self, number: int, answer: PersonsAnswer, on: str) -> None:
+        """The person answered [human review] step number with further work on the date on: it becomes a [sent back]
+        step keeping their words, its robot's to work and mark done, worked now when the pointer stands on it."""
+        step = self._step(number)
+        step["text"] = f"{SENT_BACK_MARK} {step['text'][len(HUMAN_STEP_MARK):].strip()}{answer.recorded(on)}"
+        if self.pointer == number - 1:
+            step["state"] = "in_progress"
+
+    def record_answer(self, question: str, answer: PersonsAnswer, on: str) -> None:
+        """The person answered the card's own question on the date on: a done step keeping the question and their words
+        goes in before the first step not done, so the steps read in the order the work happened."""
+        self._steps.insert(self.pointer, {"text": f"{ANSWERED_MARK} {question}{answer.recorded(on)}", "state": "done"})
 
     def _go_on(self, pointed: int) -> None:
         if pointed >= len(self._steps):
@@ -706,6 +790,17 @@ class Item:
 
     @mcp
     @agent_tool
+    def answer(self, step: int, answer: str) -> dict:
+        """The person's answer from the queue band, never the agent's, to the decision waiting on this item: on its [human review] step number step, or, with step 0, on the item itself when its text starts with [decision required]. The answer is kept on the item with today's date and the person's words, and the decision comes off the decisions waiting at once: an approval, such as yes or looks good, ticks the step; any other answer makes it a [sent back] step, the item sent back for further work, its robot's to work and mark done before it adds a new [human review] step; an answer to the item itself is kept as an [answered] step and clears its wait. A decision that no longer waits, or an answer with no words, is refused. Answers that it worked, with its outcome: approved, sent back or answered."""
+        words = PersonsAnswer(answer)
+        if not words.words:
+            raise AnswerEmpty(self._id, step)
+        outcome: list[str] = []
+        changed = self._held_queue.change(self._id, lambda found: outcome.append(found._answer(step, words, datetime.now().date().isoformat())))
+        return {**changed, "outcome": outcome[0]}
+
+    @mcp
+    @agent_tool
     def add_interruption(self, text: str) -> dict:
         """File a message the person sent under this item, the goal it belongs to: it becomes the item's last step, not started, its text starting [interruption], and a done item opens again, since it has work again. Move it to an item of its own with queue.new_item when it is separate work. A message that is only spaces files nothing and opens nothing. Answers only that it worked."""
         return self._held_queue.change(self._id, lambda found: found._interrupt(text))
@@ -783,6 +878,30 @@ class Item:
         if self.steps.are_all_done:
             self._mark_done()
         self._wait_at_human_step()
+
+    def _answer(self, step: int, answer: PersonsAnswer, on: str) -> str:
+        """Keep the person's answer on the decision waiting at step, 0 for the item's own, and answer how it came out."""
+        if not step:
+            return self._answer_own_decision(answer, on)
+        if self.is_done or not self.steps.asks(step):
+            raise DecisionNotWaiting(self._id, step)
+        if answer.is_approval:
+            self.steps.keep_answer(step, answer, on)
+            self._review_step(step)
+            return APPROVED
+        self.steps.send_back(step, answer, on)
+        self._stop_waiting()
+        self._wait_at_human_step()
+        return SENT_BACK
+
+    def _answer_own_decision(self, answer: PersonsAnswer, on: str) -> str:
+        asking = [decision for decision in self.waiting_decisions if decision["step"] == 0]
+        if not asking:
+            raise DecisionNotWaiting(self._id, 0)
+        self.steps.record_answer(asking[0]["question"], answer, on)
+        self._has_steps = True
+        self._stop_waiting()
+        return ANSWERED
 
     def _wait_at_human_step(self) -> None:
         if not self.is_done and self.steps.is_at_human_step:
@@ -1438,7 +1557,7 @@ class Queue:
     @command(name="display-queue")
     @agent_tool
     def display(self) -> dict:
-        """Show the person this chat's prompt queue as a page they can open on any device: each robot with its cards, each card with its steps, and every decision waiting on them with its question. Writes the page beside the queue's file and answers its path; show that page to the person, in the Claude desktop app by sending it with SendUserFile, display render. Each button on the page copies the CDD tool call it stands for, such as item-step.done {"item": "…", "step": 4}, which the person pastes into the chat: run that tool with those arguments. A pasted answer {"item", "step", "answer"} is the person's answer to the decision on that item's step, or on the whole item when it names no step: act on it as the robot's lead, then tick the step with item-step.review_done, or clear the item's wait with item.stop_waiting. Then display the queue again, so the page shows the change."""
+        """Show the person this chat's prompt queue as a page they can open on any device: each robot with its cards, each card with its steps, and every decision waiting on them with its question. Writes the page beside the queue's file and answers its path; show that page to the person, in the Claude desktop app by sending it with SendUserFile, display render. Each button on the page copies the CDD tool call it stands for, such as item-step.done {"item": "…", "step": 4}, which the person pastes into the chat: run that tool with those arguments. A pasted answer {"item", "step", "answer"} is the person's answer to the decision on that item's step, or on the whole item when it names no step: run item.answer with them, which keeps it on the card and takes the decision off the decisions waiting, then send it to the card's robot, or act on it for your own card. Then display the queue again, so the page shows the change."""
         page = QueuePage(data_of(self)).write(self._folder)
         return _ok(path=str(page))
 

@@ -7,7 +7,7 @@ import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queu
 import { botFlush, botNew, botRecordRun, botRename, botSetKind, botSetTheme } from './bot-client'
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { robotBriefJoin } from './brief-client'
-import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
+import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit, type AnswerOutcome } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
 import { QueueCallFailed, SERVERS, chatsList, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
 
@@ -203,7 +203,7 @@ function isQueue(value: unknown): value is QueueJson {
 /** Run change, one call of the queue's tools that answers only that it worked, then draw the queue queue.show_whole
  * answers; a failure shows in CDD's failure line, and the queue stays as the server last showed it. Answers what change
  * answered, such as the id of an item it created; nothing when it failed. */
-async function changeQueue($: EngineInterface, change: () => Promise<Answered>): Promise<Answered | undefined> {
+async function changeQueue<T extends Answered>($: EngineInterface, change: () => Promise<T>): Promise<T | undefined> {
   try {
     const answered = await change()
     await drawQueue($)
@@ -559,15 +559,44 @@ async function robotCardInHand($: EngineInterface, robot: string): Promise<Queue
   return cards.find(prompt => prompt.id === handed) ?? cards.find(prompt => !prompt.is_done)
 }
 
-/** The person's answer to a waiting decision goes to this chat, the lead, naming the card, the step and the question it
- * answers; an answer of only spaces, or one to a decision no longer waiting, sends nothing. */
+/** The words that say what the cdd server did with an answer, by how it came out (Item.answer). */
+const ANSWER_OUTCOME_SECTIONS: Record<AnswerOutcome, string> = { approved: 'Answer approved', 'sent back': 'Answer sent back', answered: 'Answer to the card' }
+
+/** The person's answer to a waiting decision is handled in code, with no turn of the agent in between: the cdd server
+ * keeps it on the card with its date and takes it off the decisions waiting at once (an approval ticks the review step,
+ * any other answer sends the card back for further work), then the answer goes straight to the sub-agent of the card's
+ * robot, and the lead is sent only a report of what was done. The lead's own card, a robot with no sub-agent, or a send
+ * the engine did not deliver has the answer go to the lead to act on. An answer of only spaces, or one to a decision no
+ * longer waiting, sends nothing. */
 async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> {
   const answer = edit.text.trim()
-  const decision = ((await heldQueue($)).waiting_decisions ?? []).find(waiting => waiting.item === edit.item && waiting.step === edit.step)
+  const held = await heldQueue($)
+  const decision = (held.waiting_decisions ?? []).find(waiting => waiting.item === edit.item && waiting.step === edit.step)
   if (answer === '' || !decision) return
+  const handled = await changeQueue($, () => itemAnswer($, decision.item, decision.step, answer))
+  if (!handled) return
+  const words = await queueInstructions($)
   const step = decision.step > 0 ? ` step ${decision.step}` : ''
-  const text = (await queueInstructions($)).of('Answer a decision', { card: decision.item, step, question: decision.question, answer })
+  const filled = { card: decision.item, step, question: decision.question, answer, outcome: words.of(ANSWER_OUTCOME_SECTIONS[handled.outcome]) }
+  const robot = held.prompts.find(prompt => prompt.id === decision.item)?.robot ?? ''
+  const agentId = robot && !isSameRobot(robot, LEAD_ROBOT) ? (await read($, robotAgents))[robot] : undefined
+  const isSent = agentId !== undefined && (await isAnswerDelivered($, agentId, robot, words.of('Answer sent to a robot', filled)))
+  const text = isSent ? words.of('Answer reported', { ...filled, robot }) : words.of('Answer a decision', filled)
   await $.prompt.submit({ text, asUser: true }).catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, `Answering "${decision.question}"`))
+}
+
+/** Send the answer straight to the robot's sub-agent, as SendMessage does; a send the engine did not deliver is shown
+ * as the queue's failure with its reason, and the answer then goes to the lead instead. */
+async function isAnswerDelivered($: EngineInterface, agentId: string, robot: string, text: string): Promise<boolean> {
+  const context = `Sending the person's answer to ${robot} (sub-agent ${agentId})`
+  try {
+    const sent = await $.session.send({ to: { agentId }, text })
+    if (!sent.isDelivered) await showFailure($, `Not delivered to ${robot}: ${sent.reason}; sent to the lead instead`, context)
+    return sent.isDelivered
+  } catch (thrown) {
+    await showFailure($, `Not delivered to ${robot}: ${reasonOf(thrown)}; sent to the lead instead`, context)
+    return false
+  }
 }
 
 async function editCard($: EngineInterface, card: QueuedPrompt, text: string): Promise<void> {

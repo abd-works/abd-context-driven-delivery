@@ -14,6 +14,7 @@ This chat's prompt queue: work the person queued for you, in order.
 - When it is done, call item.done with its id, then take the next, until the queue is empty or the person stops you.
 - queue.show answers the queue in brief: one line for each open card, with steps only for a card being worked; every other call of the queue answers only that it worked. Mark a prompt done only once its work is done; never take one off that you have not done.
 - A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band.
+- A step whose text starts with "[sent back]" is the person's answer asking for further work: do that work, mark the step done, then add a new [human review] step with item.add_step for the person to look again.
 - A prompt whose text starts with "[decision required]" waits for the person's answer; pass over it.
 - When you take a prompt, first call item.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.
 - Plan each card as its major steps, five at most: a goal that needs more becomes several cards, one for each major part with its own few steps, never one card with dozens of steps, so the person can see where the work stands at a glance.
@@ -31,6 +32,7 @@ This chat's prompt queue, worked in order by the queue rules given at this chat'
 
 - Mark each step done with item-step.done as you finish it.
 - A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it.
+- A step whose text starts with "[sent back]" is the person's answer asking for further work: do that work, mark the step done, then add a new [human review] step with item.add_step for the person to look again.
 
 ## Steps not planned
 
@@ -192,11 +194,35 @@ No answer came within a minute. Put prompt [{card}] back on the queue as unfinis
 
 ## Answer a decision
 
-The person answers the decision waiting on prompt [{card}]{step}: {question}
+The person answered the decision waiting on prompt [{card}]{step}: {question}
 
 Their answer: {answer}
 
-Act on their answer. A [human review] step stays the person's to tick in the band.
+{outcome} Act on their answer.
+
+## Answer sent to a robot
+
+The person answered the decision waiting on your card [{card}]{step}: {question}
+
+Their answer: {answer}
+
+{outcome} Act on their answer now, and report to the lead when the card is done.
+
+## Answer reported
+
+The person answered the decision waiting on {robot}'s card [{card}]{step} in the queue band, and it is already handled: their answer, "{answer}", was sent straight to {robot}. {outcome} Nothing is asked of you; carry on.
+
+## Answer approved
+
+The answer is kept on the step with today's date, and the step is ticked.
+
+## Answer sent back
+
+The answer is kept on the step with today's date, and the step is now a [sent back] step: do the work it asks, mark that step done with item-step.done, then add a new [human review] step with item.add_step for the person to look again.
+
+## Answer to the card
+
+The answer is kept on the card as an [answered] step with today's date, and the card no longer waits on the person.
 
 ## Send a card now
 

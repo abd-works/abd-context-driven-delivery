@@ -13,7 +13,7 @@ from harness.chat.chat import CHATS_FOLDER
 from harness.installation.data_class import data_of
 from harness.installation.json_file import JsonFile, JsonFileBusy
 from harness.chat.chat import ChatNotConnectedError
-from tools.prompt_queue.prompt_queue import ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
+from tools.prompt_queue.prompt_queue import AnswerEmpty, DecisionNotWaiting, ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
 
 
 
@@ -576,6 +576,89 @@ with describe(Queue):
         with it("answers the decisions waiting with the whole queue, for the band"):
             self.queue.item(self.queue.prompts[0].id).edit("[decision required] Merge to main now?")
             expect(data_of(self.queue.show_whole())["waiting_decisions"]).to(equal([{"item": self.queue.prompts[0].id, "step": 0, "question": "Merge to main now?"}]))
+
+    # Card 520644b1e0a7: the person's answer saved in the band is handled in code, with no AI turn in between.
+    with context("that the person answers a decision in the band"):
+        with before.each:
+            from datetime import date
+
+            self.today = date.today().isoformat()
+            self.goal = self.queue.prompts[0].id
+            self.queue.item(self.goal).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[human review] Look at the story map", "state": "pending"}, {"text": "Render the map", "state": "pending"}])
+
+        with context("with an approval"):
+            with before.each:
+                self.answered = self.queue.item(self.goal).answer(2, "Yes, it reads well.")
+
+            with it("answers that the decision was approved"):
+                expect(self.answered).to(equal({"ok": True, "outcome": "approved"}))
+
+            with it("records the person's words and the date on the step, and ticks it"):
+                expect(self.queue.prompts[0].listed_steps[1]).to(equal({"text": f'[human review] Look at the story map — answered {self.today}: "Yes, it reads well."', "state": "done"}))
+
+            with it("works the step after it"):
+                expect(self.queue.prompts[0].listed_steps[2]["state"]).to(equal("in_progress"))
+
+            with it("takes the decision off the decisions waiting and the card off waiting on the person"):
+                expect([self.queue.waiting_decisions, self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal([[], "Write the scenarios", True]))
+
+        with context("with any other answer"):
+            with before.each:
+                self.answered = self.queue.item(self.goal).answer(2, "Yes, but move the legend left")
+
+            with it("answers that the card was sent back for further work"):
+                expect(self.answered).to(equal({"ok": True, "outcome": "sent back"}))
+
+            with it("makes the step a [sent back] step holding the person's words and the date, worked now"):
+                expect(self.queue.prompts[0].listed_steps[1]).to(equal({"text": f'[sent back] Look at the story map — answered {self.today}: "Yes, but move the legend left"', "state": "in_progress"}))
+
+            with it("takes the decision off the decisions waiting, since the step is no longer the person's"):
+                expect([self.queue.waiting_decisions, self.queue.prompts[0].human_steps]).to(equal([[], []]))
+
+            with it("makes the card work to do again for its robot"):
+                expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
+
+            with it("lets the robot mark the [sent back] step done once the work is done"):
+                self.queue.item(self.goal).step(2).done()
+                expect(self.queue.prompts[0].listed_steps[1]["state"]).to(equal("done"))
+
+            with it("lists a decision again once the robot adds a new review step and reaches it"):
+                self.queue.item(self.goal).add_step("[human review] Look at the story map again")
+                self.queue.item(self.goal).step(2).done()
+                self.queue.item(self.goal).step(3).done()
+                expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 4, "question": "Look at the story map again"}]))
+
+        with it("sends back a plain no"):
+            expect(self.queue.item(self.goal).answer(2, "no")["outcome"]).to(equal("sent back"))
+
+        with it("approves a plain ok"):
+            expect(self.queue.item(self.goal).answer(2, "ok")["outcome"]).to(equal("approved"))
+
+        with it("refuses an answer to a step that asks nothing, changing nothing"):
+            expect(lambda: self.queue.item(self.goal).answer(1, "Yes")).to(raise_error(DecisionNotWaiting))
+            expect(self.queue.prompts[0].listed_steps[0]["text"]).to(equal("Write the stories"))
+
+        with it("refuses an answer of only spaces, changing nothing"):
+            expect(lambda: self.queue.item(self.goal).answer(2, "   ")).to(raise_error(AnswerEmpty))
+            expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 2, "question": "Look at the story map"}]))
+
+        with context("to a card that asks a decision itself"):
+            with before.each:
+                self.asking = self.queue.prompts[1].id
+                self.queue.item(self.asking).edit("[decision required] Merge to main now?")
+                self.answered = self.queue.item(self.asking).answer(0, "Merge it after the e2e run")
+
+            with it("answers that the decision was answered"):
+                expect(self.answered).to(equal({"ok": True, "outcome": "answered"}))
+
+            with it("clears the card's wait, so it is work to do again"):
+                expect([self.queue.prompts[1].text, self.queue.prompts[1].is_waiting]).to(equal(["Merge to main now?", True]))
+
+            with it("records the question, the date and the person's words as a done step"):
+                expect(self.queue.prompts[1].listed_steps).to(equal([{"text": f'[answered] Merge to main now? — answered {self.today}: "Merge it after the e2e run"', "state": "done"}]))
+
+            with it("lists no decision waiting for it"):
+                expect([decision["item"] for decision in self.queue.waiting_decisions]).not_to(contain(self.asking))
 
     with context("that a reviewer's summary is on a card"):
         with before.each:
