@@ -106,7 +106,7 @@ with description("an edit of a UX map's node, made in its JSON document"):
             expect([self.screen.edit_left_out_by(format, self.edit) for format in ("drawio", "whiteboard", "html")]).to(equal([False, False, False]))
 
 
-with description("an interaction edit made in a UX map's JSON document, beside a mockup's page that carries a map of its own"):
+with description("an edit made in a UX map's JSON document, beside a mockup's page that carries a map of its own"):
     with context("with a screen's interaction given another pair"):
         with before.all:
             self.map = _MapWithPage()
@@ -138,3 +138,29 @@ with description("an interaction edit made in a UX map's JSON document, beside a
 
         with it("should be passed by the page"):
             expect(self.written).to(be_true)
+
+    with context("with a screen added to the map"):
+        with before.all:
+            self.map = _MapWithPage()
+            ux_map = next(node for node in self.map.nodes.nodes() if node.type == "UxMap" and node.source.file == _MAP_FILE)
+            self.page = (self.map.fixture.root / _PAGE_FILE).read_text(encoding="utf-8")
+            self.written = ux_map.lines_written_in("html", self.map.change(ux_map, "new_screen", name="Checkout"))
+
+        with it("should be passed by the page, which places the map nowhere"):
+            expect(self.written).to(be_true)
+
+        with it("should leave the page as it was"):
+            expect((self.map.fixture.root / _PAGE_FILE).read_text(encoding="utf-8")).to(equal(self.page))
+
+    with context("with a screen's stories moved to another screen"):
+        with before.all:
+            self.map = _MapWithPage()
+            screen = self.map.node("Screen", "Catalog")
+            self.page = (self.map.fixture.root / _PAGE_FILE).read_text(encoding="utf-8")
+            self.written = screen.lines_written_in("html", self.map.change(screen, "move_shown_to", other="Cart", shown=[]))
+
+        with it("should be passed by the page, which places the screen nowhere"):
+            expect(self.written).to(be_true)
+
+        with it("should leave the page as it was"):
+            expect((self.map.fixture.root / _PAGE_FILE).read_text(encoding="utf-8")).to(equal(self.page))

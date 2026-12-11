@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, List, Optional
 
 from harness.graph.edit_write import EditWrite
+from harness.markdown.format import Format
 from harness.graph.persistent_node import DRAWN_FORMATS, OwnLinesNotWritten, PersistentNode
 from harness.graph.graph import Graph
 
@@ -78,7 +79,8 @@ class UxNode(PersistentNode):
 
     def lines_written_in(self, format: str, change: Any) -> bool:
         """Write change in format, as every node writes it, unless format's file holds none of the map's screens and
-        their parts, as the UX context holds only the map's scope and notes: there it has nothing to write. A field
+        their parts, as the UX context holds only the map's scope and notes: there it has nothing to write; nor in a
+        format of another fidelity that places the node nowhere (``_placed_nowhere_in``). A field
         written in a drawing is drawn as a rename is (``_drawn_renamed``), each element of the drawing paired with the id
         the render now gives it, since a field can be part of that id, as a board keys a region by its area: drawn again
         without the pairing, the element under its old id would stay beside the new one."""
@@ -86,7 +88,18 @@ class UxNode(PersistentNode):
             return True
         if format in DRAWN_FORMATS and change.operation == "edit_field":
             return self._drawn_renamed(format, change)
+        if self._placed_nowhere_in(format):
+            return self._nothing_to_write_in(format)
         return super().lines_written_in(format, change)
+
+    def _placed_nowhere_in(self, format: str) -> bool:
+        """Whether format is a format besides its own file's, neither drawn again from the graph nor code, in which the
+        graph places this node in no file, as a mockup's page carries a map of its own beside the information
+        architecture's ``ux.json``: any edit there, a new screen as much as a pair set, has nothing to write when that
+        format is another fidelity's (``_nothing_to_write_in``)."""
+        if format == self.lines_format or format in DRAWN_FORMATS or Format(format).is_code:
+            return False
+        return self._other_place_in(format) is None
 
     def keeps_drawn_before(self, operation: str) -> bool:
         """A field edit keeps what each drawing drew before it too, since a field can be part of a cell's id and its
