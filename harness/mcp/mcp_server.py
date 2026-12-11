@@ -993,9 +993,11 @@ class McpHost:
         if self._home is None or self._lanes is None:
             raise NoLaneToRestart()
         # A checkout served from disk is checked before the server takes it: one with a toolset that does not import is
-        # refused, and this server keeps serving the code it loaded.
+        # refused, and this server keeps serving the code it loaded. Its front door's code is taken too, so a front door
+        # older than the checkout's is started again on it (ServersBehind.swap_in_for_this_server).
         if self._home.is_installed and self._home.mode == self._home.CHECKOUT:
             self._home.check_served()
+            self._home.take_front_door_from_source()
         servers = self._lanes.lane_of(self._home).daemon.servers
         started = servers.swap_in_for_this_server()
         try:

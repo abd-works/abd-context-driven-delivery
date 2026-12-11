@@ -23,6 +23,8 @@ BUILDS_KEPT = 3
 
 # The front door each lane's home runs (harness/mcp/front_door.py), which an install copies into the home.
 _FRONT_DOOR_SOURCE = Path(__file__).resolve().with_name("front_door.py")
+# Where a checkout keeps the front door's code, which cdd.restart takes into the lane's home on a lane serving it.
+_FRONT_DOOR_IN_CHECKOUT = Path("harness") / "mcp" / _FRONT_DOOR_SOURCE.name
 
 class RuntimeNotInstalled(Exception):
     """``~/.cdd/runtime.json`` names no checkout, so there is no code to serve."""
@@ -177,6 +179,14 @@ class CddHome:
         self._place(_FRONT_DOOR_SOURCE, self.front_door_script)
         if not self.is_installed:
             self.pin(checkout)
+
+    def take_front_door_from_source(self) -> None:
+        """Copy the front door's code from the code this lane serves into the lane's home, as cdd.restart does first on
+        a lane serving a checkout from disk, so a change to the front door goes live with the restart, with no install
+        (card a917aab10e66); the home's copy is kept when that code holds no front door."""
+        served = self.source / _FRONT_DOOR_IN_CHECKOUT
+        if served.is_file():
+            self._place(served, self.front_door_script)
 
     def _place(self, script: Path, placed: Path) -> None:
         """Copy script to placed, unless placed already holds the same text."""

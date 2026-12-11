@@ -139,6 +139,27 @@ with description("a cdd home's Claude Code plugins") as self:
             with it("should still serve the checkout as it is on disk"):
                 expect((self.home.mode, self.home.source)).to(equal((CddHome.CHECKOUT, self.checkout.resolve())))
 
+        # cdd.restart takes the front door's code from the checkout first, so a change to it goes live with the restart
+        # and needs no install (card a917aab10e66).
+        with context("whose front door has changed since the install copied it"):
+            with before.each:
+                self.home.front_door_script.write_text("# the front door as the install copied it\n", encoding="utf-8")
+                self.changed = self.checkout / "harness" / "mcp" / self.home.front_door_script.name
+                self.changed.parent.mkdir(parents=True, exist_ok=True)
+                self.changed.write_text("# the front door as the checkout holds it now\n", encoding="utf-8")
+                self.home.take_front_door_from_source()
+
+            with it("should take the checkout's copy into the home, for the front door to start from"):
+                expect(self.home.front_door_script.read_text(encoding="utf-8")).to(equal("# the front door as the checkout holds it now\n"))
+
+        with context("that holds no front door"):
+            with before.each:
+                self.home.front_door_script.write_text("# the front door as the install copied it\n", encoding="utf-8")
+                self.home.take_front_door_from_source()
+
+            with it("should keep the copy the install made"):
+                expect(self.home.front_door_script.read_text(encoding="utf-8")).to(equal("# the front door as the install copied it\n"))
+
 with description("a cdd home's runtime record") as self:
     with before.each:
         self.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
