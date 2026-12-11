@@ -4,6 +4,7 @@ the graph says which file holds it and which screens and interactions show it.""
 
 from __future__ import annotations
 
+import json
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional, Sequence
@@ -15,7 +16,7 @@ from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_SCR
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
 from harness.design_canvas.versions import DESIGN_CANVAS_FOLDER, CanvasVersion, CanvasVersions
 from harness.graph.graph import MARKDOWN_SUFFIXES
-from harness.graph.saved_graph import SavedGraph, SavedNode
+from harness.graph.saved_graph import SavedNode, SavedPractice
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -88,14 +89,16 @@ class PublishedSteps:
 
     @cached_property
     def steps(self) -> List[SavedNode]:
-        """Every step the version's graph holds; none when the version carries no graph."""
+        """Every step the version's graph holds; none when the version carries no graph. A published version is never
+        drawn again, so its steps are read from each practice it saved, whatever shape the code that drew it saved the
+        graph in: a newer shape makes a working copy's graph.json be read again, which a published version cannot be."""
         script = self.version.folder / "project" / GRAPH_SCRIPT
         if not script.is_file():
             return []
         # The script sets the page's global to the graph's JSON document: the document is what follows the ``=``.
-        document = script.read_text(encoding="utf-8").partition("=")[2].strip().rstrip(";")
-        saved = SavedGraph.from_text(document, str(script))
-        return [node for practice in saved.practices.values() for node in practice.nodes if StepId.parse(node.node_id) is not None]
+        document = json.loads(script.read_text(encoding="utf-8").partition("=")[2].strip().rstrip(";"))
+        practices = [SavedPractice.from_record(name, record) for name, record in (document.get("practices") or {}).items()]
+        return [node for practice in practices for node in practice.nodes if StepId.parse(node.node_id) is not None]
 
     def named_by(self, anchor: RowAnchor) -> List[SavedNode]:
         """The published steps that were at a path the anchor's row writes."""

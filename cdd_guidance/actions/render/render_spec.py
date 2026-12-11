@@ -16,7 +16,7 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from expects import be_a, contain, end_with, equal, expect, have_key, raise_error
+from expects import be_a, be_true, contain, end_with, equal, expect, have_key, raise_error
 from mamba import after, before, context, description, it
 
 from cdd_guidance.actions.render.render import BoardAddressRefused, BoardNotKept, FormatNotDeclared, Render
@@ -37,7 +37,7 @@ from harness.agent_tools.agent_tools import AgentInstructions
 from harness.agent_tools.recipe import RecipeLineFailed
 from harness.agent_tools.tool_call import ToolCall
 from harness.graph.graph import Graph
-from harness.graph.saved_graph import SavedGraph
+from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph
 from harness.installation.data_class import data_of
 from harness.mcp.spec_support import UserHome
 from harness.guidance.practice_formats import UNLINKED
@@ -1839,3 +1839,32 @@ with description("A comment on a published design canvas quoting a step reworded
 
     with it("should still refuse a path neither the canvas nor the story map holds"):
         expect((type(self.refusal), "AnchorNamesNoStory" in str(self.refusal))).to(equal((RecipeLineFailed, True)))
+
+
+# Card 3c459f46946b: a published canvas version keeps the graph it was drawn with, in the shape of the code that drew it.
+# A newer shape makes the working copy's graph.json be read again; a version already published is never drawn again, so
+# its steps are read from it whatever shape it was saved in.
+with description("A comment on a published design canvas whose graph was saved in an older shape") as self:
+    with before.all:
+        self.project = _canvas_project()
+        self.action = Render().for_call(ToolCall({}, self.project.root))
+        self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
+            {"board": _CANVAS_LINK, "anchor": anchor}).instructions
+        scenarios = self.project.root / _CANVAS_STORY_FILE
+        self.answer("List every book id:sell-books/browse-books/browse-book-list/list-every-book")
+        published = self.project.root / "ux/design-canvas/version-1/project" / GRAPH_SCRIPT
+        script = self.action.graph.reads.read_whole(lambda graph: CanvasGraph(graph).script())
+        published.write_text(script.replace(f'"version":{SAVED_SHAPE_VERSION},', f'"version":{SAVED_SHAPE_VERSION - 1},', 1), encoding="utf-8")
+        self.older = f'"version":{SAVED_SHAPE_VERSION - 1},' in published.read_text(encoding="utf-8")
+        scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
+            "*When* the **Customer** opens the book list", "*When* the **Customer** browses the shelf"), encoding="utf-8")
+        self.text = self.answer("When the Customer opens the book list id:sell-books/browse-books/browse-book-list/list-every-book/step-2")
+
+    with after.all:
+        self.project.close()
+
+    with it("should hold a graph saved in the shape before this code's"):
+        expect(self.older).to(be_true)
+
+    with it("should still say the step was reworded since the canvas was published, matched by its path"):
+        expect(self.text).to(contain("The canvas shows 'When the Customer opens the book list'", "the step is reworded since"))

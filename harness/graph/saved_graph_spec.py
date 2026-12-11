@@ -332,6 +332,24 @@ with description("a saved graph"):
             saved.write_text(json.dumps(self.old), encoding="utf-8")
             expect(SavedGraphFile(self.root / "story-model", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape 5, not {SAVED_SHAPE_VERSION}")))
 
+    # Card 3c459f46946b: shape 9 kept the relationships Clean Engineering reads from a class's fields with no mark of
+    # being read, so a refresh took them for written ones and never made them again after a rename.
+    with context("in the shape saved before a relationship read from a field kept that it was read"):
+        with before.all:
+            line = {"node_id": "clean_engineering:OoadClass:shop/line.py:Line", "name": "Line", "type": "OoadClass", "practice": "clean_engineering", "facts": {}}
+            till = {"node_id": "clean_engineering:OoadClass:shop/till.py:Till", "name": "Till", "type": "OoadClass", "practice": "clean_engineering", "facts": {}}
+            built = {"parent": till["node_id"], "child": line["node_id"], "kind": "composition", "order": 0, "display": "relationship"}
+            self.old = {"version": 9, "overlays": [], "practices": {"clean_engineering": {"source_root": ".", "nodes": [line, till], "edges": [built]}}}
+
+        with it("should be refused by name"):
+            expect(lambda: SavedGraph.from_document(self.old, "graph.json")).to(raise_error(SavedGraphOutdated))
+
+        with it("should refuse its file with the shape it is in, so the next load rebuilds the whole graph and says why"):
+            saved = self.root / "unmarked" / ".context" / "graph.json"
+            saved.parent.mkdir(parents=True)
+            saved.write_text(json.dumps(self.old), encoding="utf-8")
+            expect(SavedGraphFile(self.root / "unmarked", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape 9, not {SAVED_SHAPE_VERSION}")))
+
     with context("in a folder where no graph is saved"):
         with it("should refuse to be read, saying no graph is saved there"):
             expect(SavedGraphFile(self.root / "nothing-saved", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain("no graph is saved")))
