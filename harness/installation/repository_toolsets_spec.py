@@ -126,3 +126,37 @@ with description("a repository's toolsets") as self:
 
         with it("should collect nothing"):
             expect(_texts(RepositoryToolsets(self.root).references())).to(equal([]))
+
+
+# Card b5f1327aa861, fix-plan step 11: a cdd server imported a practice's module for the first time after a commit
+# changed a class it calls, so the new caller met the old class ("'DesignCanvas' object has no attribute
+# 'launch_in_play'"). The server now imports every guidance module when it starts.
+with description("a repository's guidance modules, which a cdd server imports when it starts") as self:
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="repository-guidance-"))
+        files = {
+            "cdd_guidance/practices/shop/shop.py": "",
+            "cdd_guidance/practices/shop/__init__.py": "",
+            "cdd_guidance/practices/shop/model/canvas.py": "",
+            "cdd_guidance/practices/shop/shop_spec.py": "",
+            "cdd_guidance/practices/shop/templates/py/story_test.py": "",
+            "cdd_guidance/practices/shop/_examples/sample.py": "",
+            "cdd_guidance/practices/shop/model/cart.feature.py": "",
+            "cdd_guidance/actions/render/render.py": "",
+            "harness/graph/graph.py": "",
+        }
+        for name, text in files.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text, encoding="utf-8")
+        self.modules = RepositoryToolsets(self.root).guidance_modules
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should name each module of the practices and actions by its import name"):
+        expect(self.modules).to(equal([
+            "cdd_guidance.actions.render.render",
+            "cdd_guidance.practices.shop",
+            "cdd_guidance.practices.shop.shop",
+            "cdd_guidance.practices.shop.model.canvas",
+        ]))

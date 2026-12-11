@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import importlib
 import logging
 import os
 import re
@@ -74,6 +75,9 @@ class RepositoryToolsets:
         "cdd_guidance/patterns",
         "cdd_guidance/builders",
     )
+    # Folders of guidance whose Python is not a module of the guidance: the artifact templates a practice writes into a
+    # project, such as a story test's runner, which import by names of their own there.
+    _NOT_GUIDANCE_MODULES = frozenset({"templates"})
     _SKIP_FILE_NAMES = frozenset({"conftest.py"})
     _SKIP_FILE_SUFFIXES = ("_spec.py", "_test.py")
 
@@ -150,6 +154,35 @@ class RepositoryToolsets:
                 logger.exception("could not load toolset %s", reference)
         return found
 
+    @property
+    def guidance_modules(self) -> list[str]:
+        """The import name of every module of the guidance the repository ships (``cdd_guidance``), in folder order,
+        read from its folders without importing it: neither specs, examples nor fixtures, nor the artifact templates a
+        practice writes into a project, nor a file whose name no import can name, such as a Claude mod's
+        ``class_channel.feature.py``."""
+        modules = []
+        for py_file in self._collected_files(self.root / self.GUIDANCE_FOLDER):
+            folders = set(py_file.relative_to(self.root).parts[:-1])
+            if folders & self._NOT_GUIDANCE_MODULES or "." in py_file.stem or py_file.stem == "__main__":
+                continue
+            modules.append(self._module_name(py_file))
+        return modules
+
+    def import_guidance_modules(self) -> list[str]:
+        """Import every module of the guidance (``guidance_modules``), as the cdd server does when it starts, so it runs
+        one version of each practice's code until its next restart: a module first imported later, after a commit
+        changed a class it calls, runs against the class loaded before the commit, as a render met a DesignCanvas
+        without the ``launch_in_play`` its new caller called. Answers each module that could not be imported, with why,
+        for the server to log; a module a tool needs fails again, by name, when the tool is called."""
+        self.ensure_import_path()
+        failed = []
+        for module in self.guidance_modules:
+            try:
+                importlib.import_module(module)
+            except (ImportError, SyntaxError) as error:
+                failed.append(f"{module}: {type(error).__name__}: {error}")
+        return failed
+
     def references(self) -> list[ToolsetReference]:
         """The reference to every toolset class in the repository, each once, in folder order, read from the source
         without importing it. A caller that needs the classes takes ``classes``; one that starts another process, such
@@ -199,9 +232,11 @@ class RepositoryToolsets:
         installing = annotation_kinds.installing_names
         return any(name == _TOOLSET_DECORATOR or Name(name).snake in installing for name in set(_DECORATOR_NAME.findall(text)))
 
-    def _collected_files(self) -> Iterable[Path]:
+    def _collected_files(self, folder: Path | None = None) -> Iterable[Path]:
+        """Every Python file under folder, the repository's root when none is named, in folder order, but those
+        ``_skipped``."""
         skip = {name.lower() for name in self._SKIP_DIRS}
-        for dirpath, dirnames, filenames in os.walk(self.root):
+        for dirpath, dirnames, filenames in os.walk(folder or self.root):
             dirnames[:] = [name for name in sorted(dirnames) if not name.startswith(".") and name.lower() not in skip]
             for name in sorted(filenames):
                 path = Path(dirpath) / name

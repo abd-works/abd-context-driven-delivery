@@ -25,12 +25,14 @@ def main() -> None:
     toolsets = RepositoryToolsets(source)
     toolsets.ensure_import_path()
     daemon = McpDaemon(CddHome(), McpAddress(arguments.port))
+    daemon.this_process.record_faults()
     listener = daemon.this_process.claim_port()
     daemon.this_process.beat(Heartbeat(Path(arguments.heartbeat)), listener, source)
     daemon.this_process.end_with_owner()
     refs = tuple(ref.strip() for ref in arguments.toolsets.split(",") if ref.strip())
     lanes = ServerLanes.from_serving(daemon.home, daemon.address)
     host = McpHost.from_refs(refs, repo=str(source), lanes=lanes, home=daemon.home) if refs else McpHost.from_repo(source, lanes, daemon.home)
+    daemon.this_process.import_guidance(toolsets)
     HttpEndpoints(host).serve(daemon, listener)
 
 

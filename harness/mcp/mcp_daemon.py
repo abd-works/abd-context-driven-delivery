@@ -9,9 +9,10 @@ import time
 from pathlib import Path
 
 from harness.git.checkout import Checkout
+from harness.installation.repository_toolsets import RepositoryToolsets
 from harness.installation.toolset_import_check import ToolsetImportCheck
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.front_door import FrontDoorScript, Heartbeat
+from harness.mcp.front_door import FAULT_FILE, FaultFile, FrontDoorScript, Heartbeat
 from harness.mcp.lane_front_door import FrontDoorStatus, LaneFrontDoor
 from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress, PingReplyUnreadable
 from harness.process.capped_log_file import CappedLogFile
@@ -272,6 +273,19 @@ class ServingProcess:
     def claim_port(self) -> socket.socket:
         """A listening socket on a free private port, which the system chooses."""
         return ExclusivePort(self.address.HOST, 0).claim()
+
+    def record_faults(self) -> None:
+        """Have this server write its Python fault to the lane's fault file as it dies (*FaultFile*), so the front door
+        that finds it dead says why, beside its exit code."""
+        self.faults = FaultFile(self.home.folder / FAULT_FILE)
+        self.faults.record_faults_of_this_process()
+
+    def import_guidance(self, toolsets: RepositoryToolsets) -> None:
+        """Import every guidance module of the checkout served, so this server runs one version of each practice's
+        code until it is restarted (``RepositoryToolsets.import_guidance_modules``), logging each module it could not
+        import."""
+        for failure in toolsets.import_guidance_modules():
+            self.log.write_line(f"the cdd server, pid {os.getpid()}, could not import the guidance module {failure}")
 
     def beat(self, heartbeat: Heartbeat, listener: socket.socket, source: Path) -> None:
         """Write the heartbeat that names listener's port, from now on, every few seconds, from a thread of its own."""

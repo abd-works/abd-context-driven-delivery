@@ -11,7 +11,7 @@ from pathlib import Path
 from expects import be_false, be_none, be_true, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.mcp.front_door import HEARTBEAT_STALE_SECONDS, STATE_FILE, BackServer, FrontDoor, Heartbeat, _SessionRecord
+from harness.mcp.front_door import HEARTBEAT_STALE_SECONDS, STATE_FILE, BackServer, FaultFile, FrontDoor, Heartbeat, _SessionRecord
 
 
 class _Unanswering(BackServer):
@@ -74,6 +74,53 @@ with description("a cdd server behind the front door") as self:
         with it("should be taken for dead"):
             _written(Heartbeat(self.heartbeat_path), 1)
             expect(_Unanswering(1, 0, self.heartbeat_path).is_dead).to(be_true)
+
+
+# Card b5f1327aa861, fix-plan step 11: the server died twice and the front door only said it "is dead"; nothing named
+# its exit code or a Python fault. A server writes its faults to the lane's fault file under a line naming its pid.
+with description("the lane's fault file, which each cdd server writes its Python fault to as it dies") as self:
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-faults-"))
+        self.faults = FaultFile(self.folder / "server-faults.log")
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("that no server wrote"):
+        with it("should hold no fault of a server"):
+            expect(self.faults.fault_of(41)).to(equal(""))
+
+    with context("in which a server wrote a fault after a later server started"):
+        with before.each:
+            self.faults.path.write_text(
+                f"{FaultFile.opening(41)}\nFatal Python error: Segmentation fault\n\nCurrent thread 0x1 (most recent call first):\n  File \"graph.py\", line 9 in build\n"
+                f"{FaultFile.opening(42)}\n",
+                encoding="utf-8",
+            )
+
+        with it("should hold that server's fault"):
+            expect(self.faults.fault_of(41)).to(equal('Fatal Python error: Segmentation fault\n\nCurrent thread 0x1 (most recent call first):\n  File "graph.py", line 9 in build'))
+
+        with it("should hold no fault of the later server"):
+            expect(self.faults.fault_of(42)).to(equal(""))
+
+
+with description("a dead cdd server, as the front door says why it died") as self:
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-faults-"))
+        self.faults = FaultFile(self.folder / "server-faults.log")
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("whose process this front door never saw end"):
+        with it("should say its exit code is unknown and that it wrote no fault"):
+            expect(BackServer(1, 0, self.folder / "server.json").death(self.faults)).to(equal("its exit code is unknown; it wrote no Python fault"))
+
+    with context("that wrote a fault"):
+        with it("should name the fault"):
+            self.faults.path.write_text(f"{FaultFile.opening(0)}\nFatal Python error: Aborted\n", encoding="utf-8")
+            expect(BackServer(1, 0, self.folder / "server.json").death(self.faults)).to(equal("its exit code is unknown; its Python fault:\nFatal Python error: Aborted"))
 
 
 # Card cc4c9a772047: a swap opened every session the front door kept, hundreds, on the new server while every call

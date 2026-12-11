@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import faulthandler
 import hashlib
 import http.client
 import json
@@ -70,6 +71,8 @@ SESSION_HEADER = "mcp-session-id"
 CHAT_SESSION_HEADER = "X-CDD-Chat-Session"
 # The file the front door keeps its state in, in the lane's folder.
 STATE_FILE = "front-door.json"
+# The file in the lane's folder each cdd server writes its Python fault to as it dies (*FaultFile*).
+FAULT_FILE = "server-faults.log"
 # How often a server writes its heartbeat, and how old a heartbeat may be before the server is asked whether it still
 # answers. A busy server's heartbeat thread needs the interpreter for a moment every two seconds, which even a long
 # graph build leaves it; thirty seconds without one means the process is stuck or gone.
@@ -114,7 +117,12 @@ _KEPT_CONNECTIONS = 32
 _CLOSED_WHILE_KEPT = (http.client.RemoteDisconnected, ConnectionResetError, ConnectionAbortedError, BrokenPipeError)
 # Windows: ask whether a process runs without signalling it, and start the connect script with no console window.
 _SYNCHRONIZE = 0x00100000
+_QUERY_LIMITED_INFORMATION = 0x1000
 _WAIT_TIMEOUT = 0x102
+# What Windows answers for the exit code of a process still running.
+_STILL_ACTIVE = 259
+# The fault file is started again, empty, by a server that finds it past this size.
+_FAULT_FILE_MOST_BYTES = 1_000_000
 _CREATE_NO_WINDOW = 0x08000000
 
 
@@ -169,6 +177,50 @@ class Heartbeat:
                 continue
 
 
+class FaultFile:
+    """The file in the lane's folder (``FAULT_FILE``) each cdd server writes its Python fault to as it dies, through
+    ``faulthandler``: an access violation in a C extension, a fatal Python error or an abort ends the process before
+    Python can log a line, so the front door that finds the server dead reads the cause here. Each server writes a line
+    naming its pid when it starts, and its fault, if it has one, below it."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        # The file this process writes its faults to, kept open as long as faulthandler writes to it.
+        self._open: Any = None
+
+    @classmethod
+    def opening(cls, pid: int) -> str:
+        """The line a server with pid writes when it starts, above any fault it writes."""
+        return f"the cdd server, pid {pid}, writes its Python faults below"
+
+    def record_faults_of_this_process(self) -> None:
+        """Have this process write its Python fault here, with the stack of every thread, as it dies; the file started
+        again, empty, when it has grown past ``_FAULT_FILE_MOST_BYTES``."""
+        grown = self.path.exists() and self.path.stat().st_size > _FAULT_FILE_MOST_BYTES
+        self._open = open(self.path, "w" if grown else "a", encoding="utf-8")
+        self._open.write(f"{self.opening(os.getpid())}\n")
+        self._open.flush()
+        faulthandler.enable(self._open, all_threads=True)
+
+    def fault_of(self, pid: int) -> str:
+        """The fault the server with pid wrote, the lines below its opening line up to the next server's, the last
+        ``_LOG_LINES_SHOWN`` of them; empty when it wrote none, or the file was never written."""
+        try:
+            lines = self.path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            return ""
+        opening = self.opening(pid)
+        starts = [number for number, line in enumerate(lines) if line == opening]
+        if not starts:
+            return ""
+        below = []
+        for line in lines[starts[-1] + 1:]:
+            if line.startswith("the cdd server, pid ") and line.endswith("writes its Python faults below"):
+                break
+            below.append(line)
+        return "\n".join(below[-_LOG_LINES_SHOWN:]).strip()
+
+
 class BackServer:
     """One cdd server behind the front door: its private port, its process, and its heartbeat file."""
 
@@ -176,6 +228,8 @@ class BackServer:
         self.port = port
         self.pid = pid
         self.heartbeat = Heartbeat(heartbeat)
+        # The server's process, held from now on, so its exit code can still be read once it has ended.
+        self._process = _Process(pid)
         self._local = _LocalPort(port)
         self.kept = KeptConnections(port)
 
@@ -203,7 +257,20 @@ class BackServer:
     def is_dead(self) -> bool:
         """Whether the server is gone: its process ended, or its heartbeat is stale and it does not answer a ping. A
         server whose heartbeat is fresh is busy at worst, and is never taken for dead."""
-        return not _Process(self.pid).runs or (not self.heartbeat.is_fresh and self.ping() is None)
+        return not self._process.runs or (not self.heartbeat.is_fresh and self.ping() is None)
+
+    def death(self, faults: FaultFile) -> str:
+        """What the front door can say of why the server died: its process's exit code, which only a front door that
+        held the process before it ended can read, and the Python fault it wrote to faults."""
+        code = self._process.exit_code
+        if code is not None:
+            ended = f"its process ended with exit code {code} ({code:#x})"
+        elif self._process.runs:
+            ended = "its process still runs, but its heartbeat is stale and it answers no ping"
+        else:
+            ended = "its exit code is unknown"
+        fault = faults.fault_of(self.pid)
+        return f"{ended}; its Python fault:\n{fault}" if fault else f"{ended}; it wrote no Python fault"
 
     def _opened(self, record: _SessionRecord) -> str:
         """Open record's session on this server, as the chat opened it on the first one, and answer the id this server
@@ -246,6 +313,7 @@ class FrontDoor:
         self.version = FrontDoorScript(Path(__file__)).version
         self._state = _State(home / STATE_FILE)
         self._log = _Log(home / "server.log", port)
+        self._faults = FaultFile(home / FAULT_FILE)
         self._streams = _Streams()
         # Requests wait while a swap runs, and hear through the condition when a server is there.
         self._switched = threading.Condition()
@@ -359,7 +427,7 @@ class FrontDoor:
         if time.monotonic() - self._last_replacement < _REPLACE_GAP_SECONDS:
             return
         self._last_replacement = time.monotonic()
-        gone = f"{back} is dead" if back else "no server is behind the door"
+        gone = f"{back} is dead: {back.death(self._faults)}" if back else "no server is behind the door"
         self._log.write(f"{gone}; running the connect script to start one")
         with open(self._log.path, "a", encoding="utf-8") as output:
             subprocess.Popen(
@@ -880,6 +948,13 @@ class _Process:
 
     def __init__(self, pid: int) -> None:
         self.pid = pid
+        # On Windows, the process held open from now on, so it is still the same process when asked about later, and
+        # its exit code can be read once it has ended; none when it had already ended.
+        self._handle = self._held() if sys.platform == "win32" and pid > 0 else None
+
+    def __del__(self) -> None:
+        if self._handle:
+            ctypes.windll.kernel32.CloseHandle(self._handle)
 
     @property
     def runs(self) -> bool:
@@ -895,15 +970,24 @@ class _Process:
             return False
         return True
 
+    @property
+    def exit_code(self) -> int | None:
+        """The code the process ended with; none while it runs, and where it cannot be read: on Windows when the
+        process had ended before it was held, and elsewhere, where only the process that started it can read it."""
+        if not self._handle:
+            return None
+        code = ctypes.c_ulong()
+        if not ctypes.windll.kernel32.GetExitCodeProcess(self._handle, ctypes.byref(code)) or code.value == _STILL_ACTIVE:
+            return None
+        return code.value
+
+    def _held(self) -> int | None:
+        return ctypes.windll.kernel32.OpenProcess(_SYNCHRONIZE | _QUERY_LIMITED_INFORMATION, False, self.pid) or None
+
     def _runs_on_windows(self) -> bool:
-        kernel = ctypes.windll.kernel32
-        handle = kernel.OpenProcess(_SYNCHRONIZE, False, self.pid)
-        if not handle:
+        if not self._handle:
             return False
-        try:
-            return kernel.WaitForSingleObject(handle, 0) == _WAIT_TIMEOUT
-        finally:
-            kernel.CloseHandle(handle)
+        return ctypes.windll.kernel32.WaitForSingleObject(self._handle, 0) == _WAIT_TIMEOUT
 
 
 def main() -> None:
