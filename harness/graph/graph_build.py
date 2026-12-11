@@ -33,7 +33,7 @@ from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
 from harness.graph.json_parts import JsonParts
 from harness.graph.load_scope import LoadScope
 from harness.graph.rule_reach import RuleReach
-from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
+from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph, SavedPractice
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.process.file_swap import FileSwap
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -652,6 +652,8 @@ class GraphBuild:
         self.running_apart = False
         # How many nodes the answers of builds carried out apart replaced since the heap was last settled whole.
         self._replaced_since_settle = 0
+        # What the last refresh carried out in this process changed (*RuleReach*); none after any other build.
+        self._reach: RuleReach | None = None
 
     def stop_worker(self) -> None:
         """End the worker that holds this graph's last build, so a graph let go of frees the copy its worker holds at
@@ -778,11 +780,13 @@ class GraphBuild:
         with BuildReads():
             self._build(task, state)
 
-    def carry_out(self, order: BuildOrder, from_held: bool = False) -> SavedGraph:
+    def carry_out(self, order: BuildOrder, from_held: bool = False, kept: SavedGraph | None = None) -> SavedGraph:
         """Carry order out on the graph, as a worker process does for a graph the cdd server holds, save it and write
         the checked files' nodes when the order says, and answer the graph as it is then. The worker writes both, so
         the server never serialises the graph it built a second time. It places no explorer tree: the graph that holds
-        its answer places each tree again from it, so a tree placed here would be work no one reads."""
+        its answer places each tree again from it, so a tree placed here would be work no one reads. kept is the graph
+        as last answered, when the build starts from it: each practice a refresh left as it was is answered as kept
+        holds it, not written again (``_kept_unchanged``)."""
         graph = self.graph
         graph.practices.places_trees = False
         graph.scope = order.scope
@@ -798,7 +802,23 @@ class GraphBuild:
         graph.schema_edges.syncs = False
         with BuildReads():
             self._build(order.task, None if from_held else order.state)
-            return SavedGraph.from_graph(graph)
+            return SavedGraph.from_graph(graph, kept=self._kept_unchanged(kept))
+
+    def _kept_unchanged(self, kept: SavedGraph | None) -> dict[str, SavedPractice]:
+        """Each practice of kept, the graph as last answered, that the refresh just carried out left as it was: no node of
+        it came, went, moved or changed its facts, and no edge it keeps came, went or changed (*RuleReach* ``changes``),
+        and it holds the same root, the same facts about it as a whole and the same violations. Writing every practice
+        out again and comparing each with kept, to find what a refresh of one file changed, took 3 s of a one-file check
+        on this repository (card 6f44516a7acf). None after any other build."""
+        reach = self._reach
+        if kept is None or reach is None:
+            return {}
+        found: dict[str, SavedPractice] = {}
+        for key, practice in self.graph.practices.opened.items():
+            saved = kept.practices.get(key)
+            if saved is not None and not reach.changes(practice) and saved.holds_as_it_is(practice):
+                found[key] = saved
+        return found
 
     def _build(self, task: BuildTask, state: SavedGraph | None) -> None:
         """Carry task out in this process, from state when one is given, else from what the graph holds now."""
@@ -860,6 +880,7 @@ class GraphBuild:
         self.graph.practices.place_trees()
         since = self.revision
         self.changed()
+        self._reach = None
         if step is BuildStep.CHECK:
             self._check()
             return
@@ -867,7 +888,7 @@ class GraphBuild:
         reach = None
         read = None
         if step is BuildStep.REFRESH:
-            reach = RuleReach(self.graph)
+            reach = self._reach = RuleReach(self.graph)
             files = self.graph.scope.named or []
             read = self._read_again(files, self._forget(files))
         self._read_working_copy(reach, read, checks)

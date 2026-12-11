@@ -9,7 +9,7 @@ import threading
 from unittest.mock import patch
 
 from mamba import after, before, context, describe, it
-from expects import equal, expect
+from expects import contain, equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph, NodeTree
@@ -751,3 +751,32 @@ with describe("the heap after a build carried out apart"):
             with _Settles() as made:
                 _built_apart(self.graph, lambda build: build._graph.practices.hold(SavedGraph.from_graph(self.graph)))
             expect(made).to(equal(["whole"]))
+
+
+# Card 6f44516a7acf: a kept worker wrote every practice of the graph it built out again, then compared each with the
+# graph it answered last to find what a refresh of one file changed: 3 s of a one-file check on this repository, most of
+# it for practices the file never reached.
+with describe("a kept worker's refresh of one file, from the graph it answered last"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "src").mkdir()
+        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
+        self.graph = _loaded(self.root)
+        self.kept = SavedGraph.from_graph(self.graph)
+        (self.root / "src" / "cart.ts").write_text(_CART_GROWN, encoding="utf-8")
+        self.graph.scope = LoadScope.of_paths(self.root, ["src/cart.ts"])
+        order = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.REFRESH), self.kept)
+        self.built = self.graph.build.carry_out(order, from_held=True, kept=self.kept)
+        self.changes = GraphChanges.between(self.kept, self.built)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should keep, as it answered it last, each practice the refresh left as it was"):
+        expect(self.built.practices["ddd"]).to(equal(self.kept.practices["ddd"]))
+
+    with it("should answer no change for it"):
+        expect(self.changes.practices["ddd"].is_empty).to(equal(True))
+
+    with it("should write again the practice the file changed"):
+        expect(sorted(node.name for node in self.built.practices["clean_engineering"].nodes if node.type == "Operation")).to(contain("count"))

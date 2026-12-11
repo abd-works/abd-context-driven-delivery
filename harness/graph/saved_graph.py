@@ -256,6 +256,15 @@ class SavedPractice:
             [violation for node in nodes for violation in node.violations],
         )
 
+    def holds_as_it_is(self, practice: PracticeGuidance) -> bool:
+        """Whether this saved practice holds practice's root, the facts about it as a whole and the violations of its
+        nodes as the graph holds them now; its nodes and edges the caller compares."""
+        in_graph = practice.reading.in_graph
+        if self.source_root != in_graph.source_root or self.root_facts != in_graph.root.facts:
+            return False
+        now = [violation for node in in_graph.nodes() for violation in node.violations]
+        return len(now) == len(self.violations) and [data_of(violation) for violation in now] == [data_of(violation) for violation in self.violations]
+
     @classmethod
     def from_record(cls, name: str, record: PracticeRecord) -> SavedPractice:
         return cls.from_fields(
@@ -393,13 +402,15 @@ class SavedGraph:
         return SavedGraph(self.overlays, practices, self.held_beside, self.manifest, judgment, self.log_position)
 
     @classmethod
-    def from_graph(cls, graph: Graph, files: list[str] | None = None) -> SavedGraph:
+    def from_graph(cls, graph: Graph, files: list[str] | None = None, kept: dict[str, SavedPractice] | None = None) -> SavedGraph:
         """The graph as it is now; with files, only the nodes read from them, and the folders, two levels deep, of every
-        other file the graph held a node of."""
-        kept = SavedFiles(files)
+        other file the graph held a node of. A practice kept names, saved before and left as it was since, is answered as
+        it was saved, not written again."""
+        saved_files = SavedFiles(files)
         opened = graph.practices.opened
-        beside = [] if files is None else kept.folders_beside(graph)
-        return cls(graph.overlays, {name: SavedPractice.from_practice(practice, kept) for name, practice in opened.items()}, beside)
+        beside = [] if files is None else saved_files.folders_beside(graph)
+        unchanged = kept or {}
+        return cls(graph.overlays, {name: unchanged.get(name) or SavedPractice.from_practice(practice, saved_files) for name, practice in opened.items()}, beside)
 
     @classmethod
     def from_document(cls, document: GraphDocument, source: str = "") -> SavedGraph:
@@ -751,6 +762,10 @@ class PracticeChanges:
         stories, and a graph taking the changes adds each new edge after the edges it kept; so when the edges leaving a
         node changed, the changes drop every edge it kept and hold all of them again in the order after holds them, and
         a story renamed between two others stays between them."""
+        if before is after:
+            # A practice the build left as it was is answered as the graph saved it before (*GraphBuild*
+            # ``_kept_unchanged``), so nothing of it changed.
+            return cls()
         nodes = RecordChanges({node.node_id: node for node in before.nodes}, {node.node_id: node for node in after.nodes})
         # Each edge's key worked out once: a large graph holds hundreds of thousands of edges, and making each key again
         # at every step took seconds of a one-file check (card 60058fc5eccd).

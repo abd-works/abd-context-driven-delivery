@@ -15,6 +15,9 @@ if TYPE_CHECKING:
 
 # An edge as the reach compares it: the ids of its two nodes, its kind, and its facts as text.
 EdgeKey = tuple[int, str, int, tuple]
+# What writes a node's record as text: made once, and without the check for a value holding itself, which facts read
+# from files never do, since every node of the graph is written twice a refresh (card 6f44516a7acf).
+_RECORD_TEXT = json.JSONEncoder(sort_keys=True, default=str, check_circular=False)
 
 
 class RuleReach:
@@ -147,7 +150,7 @@ class RuleReach:
     def _record(self, node: Node) -> str:
         """What a rule reads of the node itself: its place and its facts, as text."""
         source = node.source
-        return json.dumps([source.file, source.start_line, source.end_line, node.facts], sort_keys=True, default=str)
+        return _RECORD_TEXT.encode([source.file, source.start_line, source.end_line, node.facts])
 
 
 def _facts_key(facts: dict) -> tuple:

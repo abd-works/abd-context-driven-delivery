@@ -81,7 +81,7 @@ class KeptGraph:
         order = BuildOrder.from_text(Path(order_file).read_text(encoding="utf-8"))
         _registered(order)
         if self._holds(order):
-            built = self._graph.build.carry_out(order, from_held=True)
+            built = self._graph.build.carry_out(order, from_held=True, kept=self._built)
             if order.task.step is BuildStep.REFRESH:
                 GraphChanges.between(self._built, built).written_at(changes_file)
             else:
