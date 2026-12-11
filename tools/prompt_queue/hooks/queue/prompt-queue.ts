@@ -642,11 +642,11 @@ async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> 
   const decision = (held.waiting_decisions ?? []).find(waiting => waiting.item === edit.item && waiting.step === edit.step)
   if (answer === '' || !decision) return
   await hideDecision($, decision.item, decision.step)
-  let handled: { outcome: AnswerOutcome }
+  let handled: { outcome: AnswerOutcome; id?: string }
   try {
     const taken = await decisionCallTried(() => itemAnswer($, decision.item, decision.step, answer))
     await drawQueue($).catch(thrown => showCallFailure($, thrown))
-    handled = taken.answered ?? { outcome: await outcomeRead($, decision) }
+    handled = taken.answered ?? (await outcomeRead($, decision))
   } catch (thrown) {
     await showDecisionAgain($, decision.item, decision.step)
     await showCallFailure($, thrown)
@@ -654,7 +654,7 @@ async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> 
   }
   const words = await queueInstructions($)
   const step = decision.step > 0 ? ` step ${decision.step}` : ''
-  const filled = { card: decision.item, step, question: decision.question, answer, outcome: words.of(ANSWER_OUTCOME_SECTIONS[handled.outcome]) }
+  const filled = { card: decision.item, step, question: decision.question, answer, outcome: words.of(ANSWER_OUTCOME_SECTIONS[handled.outcome], { opened: handled.id ?? '' }) }
   const robot = held.prompts.find(prompt => prompt.id === decision.item)?.robot ?? ''
   const agentId = robot && !isSameRobot(robot, LEAD_ROBOT) ? (await read($, robotAgents))[robot] : undefined
   const isSent = agentId !== undefined && (await isAnswerDelivered($, agentId, robot, words.of('Answer sent to a robot', filled)))
@@ -663,12 +663,13 @@ async function sendAnswer($: EngineInterface, edit: InPlaceEdit): Promise<void> 
 }
 
 /** How an answer came out, read from its card as the server now holds it, for an answer whose reply was lost in a
- * server swap: its step sent back or answered by its mark, else approved. */
-async function outcomeRead($: EngineInterface, decision: WaitingDecision): Promise<AnswerOutcome> {
+ * server swap: its step sent back, with the card it opened, or answered by its mark, else approved. */
+async function outcomeRead($: EngineInterface, decision: WaitingDecision): Promise<{ outcome: AnswerOutcome; id?: string }> {
   const card = (await heldQueue($)).prompts.find(prompt => prompt.id === decision.item)
-  const steps = card?.steps ?? []
-  if (decision.step === 0) return 'answered'
-  return steps[decision.step - 1]?.text.startsWith('[sent back]') ? 'sent back' : 'approved'
+  const text = (card?.steps ?? [])[decision.step - 1]?.text ?? ''
+  if (decision.step === 0) return { outcome: 'answered' }
+  if (!text.startsWith('[sent back]')) return { outcome: 'approved' }
+  return { outcome: 'sent back', id: /→ card \[(\w+)\]$/.exec(text)?.[1] }
 }
 
 /** Send the answer straight to the robot's sub-agent, as SendMessage does; a send the engine did not deliver is shown

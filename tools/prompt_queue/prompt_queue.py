@@ -12,7 +12,7 @@ import mimetypes
 import re
 import uuid
 from pathlib import Path
-from typing import Callable, Literal, TypedDict, get_args
+from typing import Callable, Literal, NotRequired, TypedDict, get_args
 
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, tool_subject
@@ -59,8 +59,9 @@ HUMAN_STEP_MARK = "[human review]"
 REVIEW_SUMMARY_MARK = "[review summary]"
 # Every mark that makes a step the person's.
 HUMAN_STEP_MARKS = (HUMAN_STEP_MARK, REVIEW_SUMMARY_MARK)
-# What marks a [human review] step the person answered with anything but an approval: the card is sent back for further
-# work, so the step is its robot's again, off the decisions waiting, until the robot adds a new [human review] step.
+# What marks a [human review] step the person answered with anything but an approval, closed and naming the card opened
+# for the further work, and what that card's text opens with: the further work is a card of its own, which the person
+# reads and answers at a glance, not a step hidden in a card they already reviewed.
 SENT_BACK_MARK = "[sent back]"
 # What marks the step that records the person's answer to a card that asked a decision itself.
 ANSWERED_MARK = "[answered]"
@@ -241,6 +242,33 @@ _QUALIFIER = re.compile(
     r"|move|remove|add|should|needs?)\b", re.IGNORECASE)
 
 
+# The marks a card's or a step's text may open with, which say what it is, not what it is about, so a title leaves them out.
+_OPENING_MARKS = re.compile(r"^(?:\s*\[(?:decision required|human review|review summary|interruption|sent back|answered|for [^\]]+)\])+\s*", re.IGNORECASE)
+# Where a sentence ends: its stop, question or exclamation mark, followed by a space or the end.
+_SENTENCE_END = re.compile(r"(?<=[.?!])(?:\s|$)")
+# The most columns a title takes: one short line the person reads at a glance.
+TITLE_COLUMNS = 80
+# What ends a title cut short.
+_CUT_SHORT = "…"
+
+
+class ShortTitle:
+    """The one short sentence the queue band shows for a card, a step or a decision: its opening marks taken off, its
+    first sentence, and that cut at a word to TITLE_COLUMNS, so the person reads each at a glance and opens it for the
+    rest."""
+
+    def __init__(self, text: str) -> None:
+        self._text = text
+
+    @property
+    def words(self) -> str:
+        line = " ".join(_OPENING_MARKS.sub("", persons_words(self._text)).split())
+        sentence = _SENTENCE_END.split(line, maxsplit=1)[0].strip()
+        if len(sentence) <= TITLE_COLUMNS:
+            return sentence
+        return f"{sentence[:TITLE_COLUMNS - len(_CUT_SHORT)].rsplit(' ', 1)[0].rstrip(',;:')}{_CUT_SHORT}"
+
+
 class PersonsAnswer:
     """The person's answer to a decision waiting on them, as they saved it in the queue band, read for whether it
     approves what was asked."""
@@ -265,17 +293,29 @@ class PersonsAnswer:
 
 
 class PromptStep(TypedDict):
-    """One step of an item, as the queue's file and set_steps hold it: its text and where it stands. A step has no
+    """One step of an item, as the queue's file and set_steps hold it: its text, where it stands, and, for a step given
+    one, such as an interruption filed with a title, its title, one short sentence the band shows for it. A step has no
     behaviour of its own: its item's *ItemSteps* change it, and *ItemStep* is the tool that names one."""
 
     text: str
     state: StepState
+    title: NotRequired[str]
 
 
 class ShownStep(PromptStep, total=False):
     """A step as the band reads it: its text and state, and the CDD tool its text names, when it names one."""
 
     tool: dict
+
+
+def _step_of(text: str, state: StepState, title: str) -> PromptStep:
+    """A step of text in state, with title, in short, only when one is given, so a step given none keeps only its text
+    and state in the queue's file."""
+    step: PromptStep = {"text": text, "state": state}
+    short = ShortTitle(title).words if title.strip() else ""
+    if short:
+        step["title"] = short
+    return step
 
 
 def _shown(step: PromptStep) -> ShownStep:
@@ -285,17 +325,30 @@ def _shown(step: PromptStep) -> ShownStep:
 
 class WaitingDecision(TypedDict):
     """A decision waiting on the person: the item it is on, the number from 1 of its human step, or 0 for an item asking
-    a decision itself, and its question, the text after its mark."""
+    a decision itself, its question, the text after its mark, its title, the question's first sentence in short, which
+    the band shows until the person opens it, and whether the person opened it."""
 
     item: str
     step: int
     question: str
+    title: str
+    is_open: bool
+
+
+class DecisionReference(TypedDict):
+    """The decision a card refers to, for a card the person's answer opened for the further work it needs: the card the
+    decision was on and the number from 1 of its human step, or 0 for a card that asked the decision itself."""
+
+    item: str
+    step: int
 
 
 class NewItem(TypedDict, total=False):
-    """An item a call creates whole: its text, and the steps planned for it, in order, each not started."""
+    """An item a call creates whole: its text, its title, one short sentence the band shows for it, and the steps
+    planned for it, in order, each not started."""
 
     text: str
+    title: str
     steps: list[str]
 
 
@@ -407,8 +460,8 @@ class ItemSteps:
 
     @property
     def listed(self) -> list[PromptStep]:
-        """The steps, in order, each its text and its state."""
-        return [{"text": step["text"], "state": step["state"]} for step in self._steps]
+        """The steps, in order, each its text and its state, and its title when it was given one."""
+        return [_step_of(step["text"], step["state"], step.get("title", "")) for step in self._steps]
 
     @property
     def shown(self) -> list[ShownStep]:
@@ -518,13 +571,11 @@ class ItemSteps:
         """Step number keeps the person's answer to it, given on the date on, after its own text."""
         self._step(number)["text"] += answer.recorded(on)
 
-    def send_back(self, number: int, answer: PersonsAnswer, on: str) -> None:
+    def send_back(self, number: int, answer: PersonsAnswer, on: str, card: str) -> None:
         """The person answered [human review] step number with further work on the date on: it becomes a [sent back]
-        step keeping their words, its robot's to work and mark done, worked now when the pointer stands on it."""
+        step keeping their words and naming card, the card opened for that work; the person's tick then closes it."""
         step = self._step(number)
-        step["text"] = f"{SENT_BACK_MARK} {step['text'][len(HUMAN_STEP_MARK):].strip()}{answer.recorded(on)}"
-        if self.pointer == number - 1:
-            step["state"] = "in_progress"
+        step["text"] = f"{SENT_BACK_MARK} {step['text'][len(HUMAN_STEP_MARK):].strip()}{answer.recorded(on)} → card [{card}]"
 
     def record_answer(self, question: str, answer: PersonsAnswer, on: str) -> None:
         """The person answered the card's own question on the date on: a done step keeping the question and their words
@@ -554,12 +605,12 @@ class ItemSteps:
         ticked = next((step["text"] for step in steps if step["text"].startswith(HUMAN_STEP_MARKS) and step["state"] == "done" and step["text"] not in reviewed), None)
         if ticked is not None:
             raise HumanStepIsThePersons(self._prompt, ticked)
-        worded = [{"text": persons_words(step["text"]), "state": step["state"]} for step in steps]
-        self._steps = [step for step in worded if step["text"]]
+        worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", "")) for step in steps]
+        self._steps = [dict(step) for step in worded if step["text"]]
 
-    def add(self, text: str) -> None:
-        """Add text as the last step, not started."""
-        self._steps.append({"text": text, "state": "pending"})
+    def add(self, text: str, title: str = "") -> None:
+        """Add text as the last step, not started, with title, one short sentence, when one is given."""
+        self._steps.append(dict(_step_of(text, "pending", title)))
 
     def take_off_interruptions(self) -> list[str]:
         """Take off the person's interruptions not done yet and answer their texts, in order; the agent's own steps and
@@ -601,14 +652,29 @@ class Item:
         self._robot: str = record.get("robot", "")
         self._waits_on_chat: str = record.get("waits_on_chat", "")
         self._deleted_attachments: list[str] = list(record.get("deleted_attachments", []))
+        self._title: str = record.get("title", "")
+        self._is_open: bool = record.get("is_open", False) is True
+        self._open_decisions: list[int] = list(record.get("open_decisions", []))
+        self._refers_to: DecisionReference | None = record.get("refers_to")
 
     @classmethod
-    def new(cls, text: str, steps: list[str] | None = None, robot: str = "") -> Item:
-        """A new item of text, with an id of its own, its steps each not started, given to robot."""
+    def new(cls, text: str, steps: list[str] | None = None, robot: str = "", title: str = "") -> Item:
+        """A new item of text, with an id of its own, its title, one short sentence, its steps each not started, given
+        to robot. An item given no title is titled by the first sentence of its text."""
         made = cls({"id": uuid.uuid4().hex[:_PROMPT_ID_LENGTH], "text": persons_words(text)})
         if steps:
             made._plan([{"text": step, "state": "pending"} for step in steps])
         made._assign(robot)
+        made._title = ShortTitle(title).words
+        return made
+
+    @classmethod
+    def sent_back(cls, decision: WaitingDecision, answer: PersonsAnswer, robot: str) -> Item:
+        """The card the person's answer opens for the further work a decision needs, given to robot: titled by their
+        words, its text naming the decision it refers to, its question and their answer."""
+        where = f"step {decision['step']} of card [{decision['item']}]" if decision["step"] else f"card [{decision['item']}]"
+        made = cls.new(f'{SENT_BACK_MARK} The person sent back {where}: "{answer.words}". It asked: {decision["question"]}', robot=robot, title=answer.words)
+        made._refers_to = DecisionReference(item=decision["item"], step=decision["step"])
         return made
 
     @classmethod
@@ -626,6 +692,26 @@ class Item:
     @data_field
     def text(self) -> str:
         return self._text
+
+    @property
+    @data_field
+    def title(self) -> str:
+        """One short sentence the band shows for it, its text folded under it until the person opens it: the title it
+        was queued with, else the first sentence of its text, in short."""
+        return self._title or ShortTitle(self._text).words
+
+    @property
+    @data_field
+    def is_open(self) -> bool:
+        """Whether the person opened it in the band to read its whole text; it stays as they left it until they press
+        its title again."""
+        return self._is_open
+
+    @property
+    @data_field
+    def refers_to(self) -> DecisionReference | None:
+        """The decision whose further work it is, for a card the person's answer opened; none for any other card."""
+        return self._refers_to
 
     @property
     @data_field(key="steps")
@@ -683,10 +769,13 @@ class Item:
         mark, unless it waits at a human step, whose own question, or none for a [review summary], is what it asks."""
         if self.is_done:
             return []
-        steps = [WaitingDecision(item=self._id, step=number, question=question) for number, question in self.steps.decision_steps_not_done]
+        steps = [self._decision(number, question) for number, question in self.steps.decision_steps_not_done]
         if steps or self.steps.is_at_human_step or not self._text.startswith(DECISION_MARK):
             return steps
-        return [WaitingDecision(item=self._id, step=0, question=self._text[len(DECISION_MARK):].strip())]
+        return [self._decision(0, self._text[len(DECISION_MARK):].strip())]
+
+    def _decision(self, step: int, question: str) -> WaitingDecision:
+        return WaitingDecision(item=self._id, step=step, question=question, title=ShortTitle(question).words, is_open=step in self._open_decisions)
 
     @property
     def asks_person(self) -> str:
@@ -791,19 +880,29 @@ class Item:
     @mcp
     @agent_tool
     def answer(self, step: int, answer: str) -> dict:
-        """The person's answer from the queue band, never the agent's, to the decision waiting on this item: on its [human review] step number step, or, with step 0, on the item itself when its text starts with [decision required]. The answer is kept on the item with today's date and the person's words, and the decision comes off the decisions waiting at once: an approval, such as yes or looks good, ticks the step; any other answer makes it a [sent back] step, the item sent back for further work, its robot's to work and mark done before it adds a new [human review] step; an answer to the item itself is kept as an [answered] step and clears its wait. A decision that no longer waits, or an answer with no words, is refused. Answers that it worked, with its outcome: approved, sent back or answered."""
+        """The person's answer from the queue band, never the agent's, to the decision waiting on this item: on its [human review] step number step, or, with step 0, on the item itself when its text starts with [decision required]. The answer is kept on the item with today's date and the person's words, and the decision comes off the decisions waiting at once: an approval, such as yes or looks good, ticks the step; any other answer closes it as a [sent back] step naming a new card, right after this one and given its robot, that refers to the decision and holds the further work it needs; an answer to the item itself is kept as an [answered] step and clears its wait. A decision that no longer waits, or an answer with no words, is refused. Answers that it worked, with its outcome: approved, sent back or answered, and the new card's id when it sent back."""
         words = PersonsAnswer(answer)
         if not words.words:
             raise AnswerEmpty(self._id, step)
-        outcome: list[str] = []
-        changed = self._held_queue.change(self._id, lambda found: outcome.append(found._answer(step, words, datetime.now().date().isoformat())))
-        return {**changed, "outcome": outcome[0]}
+        return self._held_queue.answer_item(self._id, step, words, datetime.now().date().isoformat())
 
     @mcp
     @agent_tool
-    def add_interruption(self, text: str) -> dict:
-        """File a message the person sent under this item, the goal it belongs to: it becomes the item's last step, not started, its text starting [interruption], and a done item opens again, since it has work again. Move it to an item of its own with queue.new_item when it is separate work. A message that is only spaces files nothing and opens nothing. Answers only that it worked."""
-        return self._held_queue.change(self._id, lambda found: found._interrupt(text))
+    def set_open(self, is_open: bool) -> dict:
+        """The person's press on this card's title in the queue band: open, its whole text and steps shown under the title, or closed to the title alone. It stays as they left it. Answers only that it worked."""
+        return self._held_queue.change(self._id, lambda found: found._set_open(is_open))
+
+    @mcp
+    @agent_tool
+    def set_decision_open(self, step: int, is_open: bool) -> dict:
+        """The person's press on the title of the decision waiting on this card at step, 0 for the card's own: open, its whole question shown under its title, or closed to the title alone, in the card and in Outstanding decisions alike. It stays as they left it. A decision that no longer waits is refused. Answers only that it worked."""
+        return self._held_queue.change(self._id, lambda found: found._set_decision_open(step, is_open))
+
+    @mcp
+    @agent_tool
+    def add_interruption(self, text: str, title: str = "") -> dict:
+        """File a message the person sent under this item, the goal it belongs to: it becomes the item's last step, not started, its text starting [interruption], with title, one short sentence saying what it asks, and a done item opens again, since it has work again. Move it to an item of its own with queue.new_item when it is separate work. A message that is only spaces files nothing and opens nothing. Answers only that it worked."""
+        return self._held_queue.change(self._id, lambda found: found._interrupt(text, title))
 
     @mcp
     @agent_tool
@@ -879,8 +978,9 @@ class Item:
             self._mark_done()
         self._wait_at_human_step()
 
-    def _answer(self, step: int, answer: PersonsAnswer, on: str) -> str:
-        """Keep the person's answer on the decision waiting at step, 0 for the item's own, and answer how it came out."""
+    def _answer(self, step: int, answer: PersonsAnswer, on: str, card: str = "") -> str:
+        """Keep the person's answer on the decision waiting at step, 0 for the item's own, and answer how it came out:
+        either way the decision closes, and an answer that is no approval names card, the card opened for its work."""
         if not step:
             return self._answer_own_decision(answer, on)
         if self.is_done or not self.steps.asks(step):
@@ -889,10 +989,24 @@ class Item:
             self.steps.keep_answer(step, answer, on)
             self._review_step(step)
             return APPROVED
-        self.steps.send_back(step, answer, on)
-        self._stop_waiting()
-        self._wait_at_human_step()
+        self.steps.send_back(step, answer, on, card)
+        self._review_step(step)
         return SENT_BACK
+
+    def decision_at(self, step: int) -> WaitingDecision:
+        """The decision waiting on the person at step, 0 for the item's own; one that no longer waits is refused."""
+        found = next((decision for decision in self.waiting_decisions if decision["step"] == step), None)
+        if found is None:
+            raise DecisionNotWaiting(self._id, step)
+        return found
+
+    def _set_open(self, is_open: bool) -> None:
+        self._is_open = is_open
+
+    def _set_decision_open(self, step: int, is_open: bool) -> None:
+        self.decision_at(step)
+        others = [opened for opened in self._open_decisions if opened != step]
+        self._open_decisions = [*others, step] if is_open else others
 
     def _answer_own_decision(self, answer: PersonsAnswer, on: str) -> str:
         asking = [decision for decision in self.waiting_decisions if decision["step"] == 0]
@@ -912,13 +1026,13 @@ class Item:
         self._has_steps = True
         self._wait_at_human_step()
 
-    def _interrupt(self, text: str) -> None:
+    def _interrupt(self, text: str, title: str = "") -> None:
         """Only the person's words are filed, so a message that is only spaces, or only a board viewer's state, files
         nothing and opens nothing."""
         words = persons_words(text)
         if not words:
             return
-        self.steps.add(f"{INTERRUPTION_MARK} {words}")
+        self.steps.add(f"{INTERRUPTION_MARK} {words}", title)
         self._has_steps = True
         self._is_done = False
 
@@ -997,6 +1111,14 @@ class Item:
             kept["waits_on_chat"] = self._waits_on_chat
         if self._deleted_attachments:
             kept["deleted_attachments"] = list(self._deleted_attachments)
+        if self._title:
+            kept["title"] = self._title
+        if self._is_open:
+            kept["is_open"] = True
+        if self._open_decisions:
+            kept["open_decisions"] = list(self._open_decisions)
+        if self._refers_to:
+            kept["refers_to"] = dict(self._refers_to)
         return kept
 
 
@@ -1084,7 +1206,7 @@ class Bot:
     @mcp
     @agent_tool
     def new(cls, chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, kind: str = "", *, call: ToolCall) -> dict:
-        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, its kind, strategic or tactical as the agent it is started as, and its items, each {text, steps}, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme and kind when they are empty. A bot with no name, or a kind that is neither strategic nor tactical, is refused. Answers only that it worked, with the ids of the new items."""
+        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, its kind, strategic or tactical as the agent it is started as, and its items, each {text, title, steps}, the title one short sentence the band shows for it, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme and kind when they are empty. A bot with no name, or a kind that is neither strategic nor tactical, is refused. Answers only that it worked, with the ids of the new items."""
         return Queue.load(chat, call=call).new_bot(name, theme, items or [], kind)
 
     @property
@@ -1563,9 +1685,9 @@ class Queue:
 
     @mcp
     @agent_tool
-    def new_item(self, text: str, steps: list[str] | None = None) -> dict:
-        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with steps, when given, as its planned steps, in order, each not started: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A slash command queued runs as that command. Text that is only spaces is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
-        made = Item.new(text, steps)
+    def new_item(self, text: str, steps: list[str] | None = None, title: str = "") -> dict:
+        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, one short sentence the band shows for it with its text folded under it (the text's first sentence when none is given), and with steps, when given, as its planned steps, in order, each not started: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A slash command queued runs as that command. Text that is only spaces is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
+        made = Item.new(text, steps, title=title)
         if not made.text:
             raise ItemTextEmpty(self._chat)
         with self._file.held():
@@ -1595,7 +1717,7 @@ class Queue:
         _checked_kind(name, kind)
         with self._file.held():
             named = self._robot_as_spelled(name)
-            made = [Item.new(item.get("text", ""), item.get("steps"), named) for item in items]
+            made = [Item.new(item.get("text", ""), item.get("steps"), named, item.get("title", "")) for item in items]
             made = [item for item in made if item.text]
             self._keep([*self.prompts, *made])
             if " ".join(theme.split()):
@@ -1813,6 +1935,20 @@ class Queue:
             self._take_off([removed])
             self._keep([other for other in held if other is not removed])
         return _ok()
+
+    def answer_item(self, item: str, step: int, answer: PersonsAnswer, on: str) -> dict:
+        """Keep the person's answer on the decision waiting at step of the item whose id is item, given on the date on;
+        an answer that is no approval to a human step opens a card for the further work, right after the item and given
+        its robot, referring to the decision. Answers that it worked, with the outcome and any card opened."""
+        with self._file.held():
+            held = self.prompts
+            found = self._found(held, item)
+            decision = found.decision_at(step)
+            opened = Item.sent_back(decision, answer, found.robot) if step and not answer.is_approval else None
+            outcome = found._answer(step, answer, on, opened.id if opened else "")
+            place = held.index(found) + 1
+            self._keep([*held[:place], *([opened] if opened else []), *held[place:]])
+        return _ok(outcome=outcome, **({"id": opened.id} if opened else {}))
 
     def split_item(self, item: str) -> dict:
         """Put each interruption the item whose id is item has not done on an item of its own, right after it."""

@@ -38,8 +38,8 @@ export async function itemAddStep($: EngineInterface, item: string, text: string
   return changeTool($, 'item.add_step', { item, text })
 }
 
-/** How the cdd server handled the person's answer to a decision: the review step approved and ticked, the card sent back
- * for further work, or the card's own decision answered, as Item.answer answers it. */
+/** How the cdd server handled the person's answer to a decision: the review step approved and ticked, closed with a new
+ * card for the further work it asks (its id answered with it), or the card's own decision answered, as Item.answer answers it. */
 export type AnswerOutcome = 'approved' | 'sent back' | 'answered'
 
 /** The person's answer to the decision on the item's step, 0 for the item's own: kept with its date, and off the

@@ -6,7 +6,10 @@
  * may stand on it and a robot stopped with it not done is checked on.
  * step_pointer: the place, from 0, of its first step not done, where its steps' pointer stands.
  * human_steps: the number, from 1, of each human step, whose text starts with [human review] or [review summary]: the person's to tick. */
-export type QueuedPrompt = { id: string; text: string; steps?: PromptStep[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string; is_waiting?: boolean; step_pointer?: number; human_steps?: number[] }
+/** title: one short sentence the band shows for the card, its text folded under it; is_open: whether the person opened it
+ * to read the rest; refers_to: the decision whose further work it is, for a card the person's answer opened. */
+export type DecisionReference = { item: string; step: number }
+export type QueuedPrompt = { id: string; text: string; title?: string; is_open?: boolean; refers_to?: DecisionReference | null; steps?: PromptStep[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string; is_waiting?: boolean; step_pointer?: number; human_steps?: number[] }
 
 /** Where a step of a queued prompt stands, as prompt-queue's tools answer it. */
 export type StepState = 'pending' | 'in_progress' | 'done'
@@ -18,7 +21,7 @@ export type StepTool = { action: string; fidelity: string; format: string; stage
 
 /** One thing the agent planned for a queued prompt: its text and where it stands; tool: the CDD tool its text names,
  * which the cdd server adds and the queue's file never keeps. */
-export type PromptStep = { text: string; state: StepState; tool?: StepTool }
+export type PromptStep = { text: string; state: StepState; title?: string; tool?: StepTool }
 
 /** is_on: whether the person switched the queue on for the chat; off, the mod leaves the chat alone. */
 /** done_left_out: how many older done prompts the answer left out; it brings only the latest done prompts, without their steps or files. */
@@ -26,7 +29,7 @@ export type PromptStep = { text: string; state: StepState; tool?: StepTool }
  * contract imports nothing, so the client file checks its answer against the adapter's type. */
 /** A decision waiting on the person, as Queue.waiting_decisions answers it: the card it is on, the number from 1 of its
  * human step, or 0 for a card asking a decision itself, and its question. */
-export type WaitingDecision = { item: string; step: number; question: string }
+export type WaitingDecision = { item: string; step: number; question: string; title?: string; is_open?: boolean }
 
 /** waiting_decisions: every decision waiting on the person, in queue order, which the band lists in one place. */
 /** is_message_note_due: whether a message the person sends is noted with the queue's goals, as Queue.is_message_note_due answers it. */
