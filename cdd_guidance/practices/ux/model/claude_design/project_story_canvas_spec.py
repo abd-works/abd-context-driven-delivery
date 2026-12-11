@@ -456,6 +456,28 @@ with description("a project's story canvas rendered in one call") as self:
                 expect(self.again.summary()).to(contain("Publish the 1 file(s) that changed since the last publish"))
                 expect(self.again.summary()).to(contain("  - project/screens/order-plan.dc.html"))
 
+        # Card 1c5dc90f214d: a screen taken off ux.json kept its page on the published canvas, and Mockup deleted
+        # guidance-page-following and guidance-page-story-explorer by hand.
+        with context("rendered again with the pages of a screen taken off the map still in the version"):
+            with before.each:
+                self.project = self.rendered.version.folder / "project"
+                write(self.project, "screens/check-out.dc.html", "<x-dc>a screen taken off the map</x-dc>")
+                write(self.project, "context/check-out.dc.html", "<x-dc>its context page</x-dc>")
+                self.again = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
+
+            with it("should take out the screen's page"):
+                expect((self.project / "screens" / "check-out.dc.html").exists()).to(be_false)
+
+            with it("should take out its context page"):
+                expect((self.project / "context" / "check-out.dc.html").exists()).to(be_false)
+
+            with it("should keep the page of each screen on the map, and the story explorer"):
+                expect(sorted(path.name for path in (self.project / "screens").glob("*.dc.html"))).to(equal(["explorer.dc.html", "order-plan.dc.html"]))
+
+            with it("should name the pages it took out"):
+                expect(self.again.summary()).to(contain("context/check-out.dc.html"))
+                expect(self.again.summary()).to(contain("screens/check-out.dc.html"))
+
         with context("rendered again as a new version, beside the live one"):
             with before.each:
                 self.rendered.version.publish_at("https://claude.ai/artifact/one", NoMisses())

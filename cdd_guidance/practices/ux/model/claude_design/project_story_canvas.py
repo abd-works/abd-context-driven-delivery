@@ -151,6 +151,9 @@ class RenderedStoryCanvas:
     stopping the render (``UxMap.unwritten_links``)."""
     """What writing ux.json back would lose, said before it was written (``UxGraphSlice.links_lost``): how many links it
     keeps of those it held, and the file of each link dropped; none when it keeps them all."""
+    dropped: List[str] = field(default_factory=list)
+    """Each page of the screens and context folders the render took out, by its path from the project folder, since it
+    did not draw it again: the page of a screen taken off the UX map (``_pages_dropped``)."""
 
     @property
     def unshot(self) -> List[Screen]:
@@ -179,7 +182,13 @@ class RenderedStoryCanvas:
         one is published whole under the version's own title (``CanvasVersion.title``, such as
         ``ux-mockup.version-7``)."""
         return "\n".join([*self._stale_lines(), *self._lost_lines(), *self._walk_lines(), *self._unshot_lines(), *self._warning_lines(),
-                          *self._difference_lines(), *self._publish_lines()])
+                          *self._difference_lines(), *self._dropped_lines(), *self._publish_lines()])
+
+    def _dropped_lines(self) -> List[str]:
+        """Each page the render took out, since no screen of the UX map draws it any more."""
+        if not self.dropped:
+            return []
+        return [f"Took out {len(self.dropped)} page(s) no screen of the UX map draws any more:", *(f"  - project/{path}" for path in self.dropped)]
 
     def _stale_lines(self) -> List[str]:
         """Each file the version was drawn from that changed after the render, first, since the version then shows
@@ -295,17 +304,18 @@ class ProjectStoryCanvas:
         links_lost = self._links_lost()
         version = self._version_with_fixtures(story_paths)
         project = version.folder / "project"
-        self._write_screens(screens, project, ux_map)
+        kept = self._write_screens(screens, project, ux_map)
         self._copy_screenshots(ux_map, project)
         canvas = self.drawn(ux_map, version)
         written = self._write_canvas_files(version, canvas)
+        dropped = self._pages_dropped(project, [*kept, *(version.folder / path for path in written)])
         beside = {slug: screen.beside.html for slug, screen in screens.items() if screen.beside is not None}
         report = self.walk_type(version).walk(story_map, beside)
         walk_file = report.write(version.folder / WALK_FILE)
         version.record_walk(report)
         version.record_sources(self._drawn_from(canvas))
         return RenderedStoryCanvas(version, written, report, Path(walk_file), ux_map, UxGraphSlice(self.graph).links_of(self._ux_file_in_graph),
-                                   self.ux_root, links_lost, canvas.screen_map.unwritten_links)
+                                   self.ux_root, links_lost, canvas.screen_map.unwritten_links, dropped)
 
     def _drawn_from(self, canvas: ClaudeDesignStoryMap) -> List[Path]:
         """The files canvas was drawn from, which the version records so it can say when one changed after: the UX map,
@@ -509,22 +519,39 @@ class ProjectStoryCanvas:
         if missing:
             raise ScreenNotOnUxMap(f"The UX map holds no screen for {', '.join(missing)}; add the screen to ux.json first.")
 
-    def _write_screens(self, screens: Mapping[str, StoryScreen], project: Path, ux_map: UxMap) -> None:
+    def _write_screens(self, screens: Mapping[str, StoryScreen], project: Path, ux_map: UxMap) -> List[Path]:
         """Copy the files each screen's markup needs, once for each markup, then write each screen into the version
-        and name it as its UX-map screen's prototype (``_name_prototypes``)."""
+        and name it as its UX-map screen's prototype (``_name_prototypes``); the files written."""
         if not screens:
-            return
+            return []
         copied = []
+        written: List[Path] = []
         markups = [markup for screen in screens.values() for markup in (screen.markup, *([screen.beside.markup] if screen.beside else []))]
         for markup in markups:
             if markup not in copied:
-                markup.copy_files(project)
+                written += markup.copy_files(project)
                 ScreenSources(project).record(markup.sources(), self.project_root, bundled=markup.bundled())
                 copied.append(markup)
         folder = project / SCREENS_FOLDER
         for slug, screen in screens.items():
-            CanvasFile(folder / f"{slug}.dc.html").write_text(screen.html)
+            written.append(CanvasFile(folder / f"{slug}.dc.html").write_text(screen.html))
         self._name_prototypes(screens, ux_map)
+        return written
+
+    @staticmethod
+    def _pages_dropped(project: Path, kept: Sequence[Path]) -> List[str]:
+        """Take out each page of the version's screens and context folders this render did not write, such as the page
+        of a screen taken off the UX map, which would otherwise stay on the canvas as it was last drawn; the paths taken
+        out, from the project folder, sorted. A page is kept when this render wrote it, or wrote a folder holding it."""
+        written = {path.resolve() for path in kept}
+        dropped = []
+        for folder in (SCREENS_FOLDER, ClaudeDesignStoryMap.context_folder):
+            for page in sorted((project / folder).glob("*.dc.html")) if (project / folder).is_dir() else []:
+                held = page.resolve()
+                if held not in written and not written.intersection(held.parents):
+                    page.unlink()
+                    dropped.append(f"{folder}/{page.name}")
+        return sorted(dropped)
 
     def _copy_screenshots(self, ux_map: UxMap, project: Path) -> None:
         """Copy each screenshot the UX map names that is kept beside ux.json, under the path the map gives it, into the
