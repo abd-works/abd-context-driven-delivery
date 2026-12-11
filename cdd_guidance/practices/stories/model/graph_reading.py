@@ -100,6 +100,9 @@ class StoriesReading(PracticeReading):
     # The model's headings the realizations link, by the file each node was read from, built once for each read: each
     # build resolves every node's file on disk, so building it for each scenario held the server for seconds.
     _realization_headings: ModelHeadings | None = None
+    # The scenarios each realization's headings link, by the realization, with the headings they were found in: one
+    # realization heads many scenarios, and reading its links again for each of them took seconds (#205).
+    _headed: dict[str, tuple[str, list[Node]]] | None = None
     # The files a read of a story map with the scope it read in takes its stories from (``_with_the_maps_story_files``).
     _map_read: tuple[LoadScope, list[Path]] | None = None
     rule_types = {
@@ -313,6 +316,7 @@ class StoriesReading(PracticeReading):
             return
         self._realizations = None
         self._realization_headings = None
+        self._headed = None
         story_map = self._story_map()
         report_progress("stories · record")
         if StoriesReadAgain(self).reads_stories_alone(self.scope.named or []):
@@ -379,9 +383,15 @@ class StoriesReading(PracticeReading):
         return {document: "scenarios" for document in near if self._heads(headings, document, scenario)}
 
     def _heads(self, headings: ModelHeadings, document: str, scenario: Node) -> bool:
-        """Whether a heading of the realization at document links scenario."""
+        """Whether a heading of the realization at document links scenario: the nodes its headings link are found once
+        for the headings as written, and kept for each scenario asked about after."""
         written = "\n".join(line for line in self._realizations.lines_of(document) if line.lstrip().startswith("#"))
-        return any(node is scenario for link in headings.links_written_in(document, written) for node in headings.nodes_at(link))
+        if self._headed is None:
+            self._headed = {}
+        kept = self._headed.get(document)
+        if kept is None or kept[0] != written:
+            kept = self._headed[document] = (written, [node for link in headings.links_written_in(document, written) for node in headings.nodes_at(link)])
+        return any(node is scenario for node in kept[1])
 
     def _record_read_fidelities(self) -> None:
         """Record the fidelity each story was read at (``Node.read_at``), by what it holds and never by its format: a

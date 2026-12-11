@@ -4,9 +4,10 @@ highest fidelity a node read from it shows, the fidelity its reading recorded on
 node's type. No folder is searched and no declared pattern is matched: a file belongs to a fidelity because of what the
 graph read from it."""
 
+import time
 from pathlib import Path
 
-from expects import be, equal, expect
+from expects import be, be_below, equal, expect
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -59,6 +60,11 @@ with story("Place Order"):
         with then("the order holds one line"):
             expect(order.lines).to(have_len(1))
 '''
+
+# Scenarios one realization heads, and the longest placing the practice's files may take with them.
+_MANY_SCENARIOS = 150
+_PLACED_SECONDS = 0.2
+
 
 class _Named:
     """The files a fixture's practice answers, each named from the fixture's folder, as a reader compares them."""
@@ -270,6 +276,29 @@ with description("the files a practice's fidelity is written in, as the graph re
         with it("should say a realization heading no scenario the graph read holds none of its model"):
             reading = self.scenario_fixture.practice.reading
             expect(reading.holds_none_of_its_model(self.scenario_fixture.root / ".context/other-scenario-realization.md")).to(equal(True))
+
+    # Issue #205: the after-edit check of one file waited on placing each file at its fidelity, and each scenario near a
+    # scenario realization read every link of the realization's headings again, so placing one that heads many took
+    # seconds: 4 s for 150 scenarios.
+    with context("with a scenario realization that heads each of many scenarios"):
+        with before.all:
+            many = range(_MANY_SCENARIOS)
+            scenarios = "".join(f"#### Scenario: Order book {each}\n\n*Given* a Customer with an empty basket\n*When* the Customer orders book {each}\n*Then* the order holds one line\n\n" for each in many)
+            headings = "".join(f"### Scenario: [Order book {each}](../story_tests/sell-books/take-orders/take_orders_story.test.md#scenario-order-book-{each})\n\n*Given* a Customer with an empty basket\n-> Basket.create()\n\n" for each in many)
+            self.many_fixture = RuleFixture(Stories, {
+                ".context/story-map.md": _MAP,
+                "story_tests/sell-books/take-orders/take_orders_story.test.md": "# Sub-epic: Take Orders\n\n## Story: Place Order\n\n" + scenarios,
+                ".context/take-orders-scenario-realization.md": "# Scenario Realizations: Take Orders\n\n## Place Order\n\n" + headings,
+            })
+            started = time.perf_counter()
+            self.many_placed = _Named(self.many_fixture).fidelity_of(".context/take-orders-scenario-realization.md")
+            self.many_seconds = time.perf_counter() - started
+
+        with it("should hold the realization at the scenarios fidelity"):
+            expect(self.many_placed).to(equal("scenarios"))
+
+        with it("should place every file within the time an after-edit check has for it"):
+            expect(self.many_seconds).to(be_below(_PLACED_SECONDS))
 
     # Which fidelity each file is at is worked out from every node of the practice, which takes seconds on a large
     # working copy, and every list of files a page asks for reads it; so it is kept until the graph's nodes change.
