@@ -282,6 +282,31 @@ with description("a file of the code read"):
         with it("should read the answer as the receiver's own class"):
             expect(self.called("GiftCart().emptied().wrap()")).to(equal(["Cart.emptied", "GiftCart.wrap"]))
 
+    # Card 2f5349326f11: linking the calls of the files that import a well-used file asked a class's bases 1.5 million
+    # times, each time naming every base again in the file the class is written in.
+    with context("whose spans call an inherited operation again and again"):
+        with before.all:
+            cart_file = self.index.file("shop/cart.py")
+            asked = self.bases_asked = []
+            named = type(cart_file).class_named
+
+            def counted(file, name):
+                if file is cart_file and name == "Cart":
+                    asked.append(name)
+                return named(file, name)
+
+            type(cart_file).class_named = counted
+            try:
+                self.called("GiftCart().emptied()")
+                self.first = len(asked)
+                for _ in range(3):
+                    self.called("GiftCart().emptied()")
+            finally:
+                type(cart_file).class_named = named
+
+        with it("should name the classes a class extends in its own file once"):
+            expect(len(self.bases_asked)).to(equal(self.first))
+
     with context("whose span calls an operation whose return type says Any"):
         with it("should reach nothing through its answer"):
             expect(self.called("cart.anything().add('a')", "cart = Cart()")).to(equal(["Cart.anything"]))

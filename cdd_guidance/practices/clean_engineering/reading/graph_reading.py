@@ -272,6 +272,9 @@ class CodeIndex:
         self._files: dict[str, CodeFile] = {}
         # The classes that extend or satisfy each class, by its id, read once the inheritance edges are linked.
         self._extended_by: dict[int, list[Node]] | None = None
+        # The classes each class extends, as the file it is written in names them, by the class's id with the class:
+        # linking the calls of the files that import a well-used file asked it 1.5 million times (card 2f5349326f11).
+        self._bases: dict[int, tuple[Node, list[Node]]] = {}
         # What each member answers where the code writes no type hint for it, read once per index.
         self.answers = MemberAnswers(self)
         # The code files' texts, for a reading of no graph, and the classes a file's text imports, kept from one read to
@@ -294,6 +297,7 @@ class CodeIndex:
         self._imports = None
         self._files = {}
         self._extended_by = None
+        self._bases = {}
         self.answers = MemberAnswers(self)
 
     @property
@@ -403,6 +407,20 @@ class CodeIndex:
         for current in line:
             line.extend(edge.child for edge in self._reading.graph.edges.from_parent("baseClass", current) if edge.child not in line)
         return line
+
+    def bases_of(self, holder: Node, file: CodeFile | None = None) -> list[Node]:
+        """The classes holder extends that the code reads, as file names them, by default the file holder is written in
+        as the index reads it, whose answer is kept until the index is forgotten."""
+        if file is not None:
+            return self._bases_named(file, holder)
+        kept = self._bases.get(id(holder))
+        if kept is None or kept[0] is not holder:
+            kept = self._bases[id(holder)] = (holder, self._bases_named(self.file(holder.source.file), holder))
+        return kept[1]
+
+    def _bases_named(self, file: CodeFile, holder: Node) -> list[Node]:
+        named = (file.class_named(str(base).split("[")[0].split("<")[0].strip()) for base in holder.get_fact("bases") or [])
+        return [base for base in named if base is not None and base is not holder]
 
     def classes_named(self, name: str) -> list[Node]:
         """The classes the graph holds called name, in the order of their node ids."""

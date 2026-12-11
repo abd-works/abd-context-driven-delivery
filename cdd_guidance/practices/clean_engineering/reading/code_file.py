@@ -865,10 +865,9 @@ class _ClassMembers:
         return next((member for member in inherited if member is not None), None)
 
     def bases_of(self, holder: "Node") -> "list[Node]":
-        """The classes holder extends that the code reads, as the file holder is written in names them."""
-        file = self._index.file(holder.source.file) if holder.source.file != self._file.relative else self._file
-        named = (file.class_named(str(base).split("[")[0].split("<")[0].strip()) for base in holder.get_fact("bases") or [])
-        return [base for base in named if base is not None and base is not holder]
+        """The classes holder extends that the code reads, as the file holder is written in names them: this span's
+        file as it reads it, whose imports may be its text's own, for a class written in it."""
+        return self._index.bases_of(holder, self._file if holder.source.file == self._file.relative else None)
 
     def lineage_of(self, holder: "Node") -> "list[Node]":
         """holder, then each class it extends, nearest first, at any depth."""
