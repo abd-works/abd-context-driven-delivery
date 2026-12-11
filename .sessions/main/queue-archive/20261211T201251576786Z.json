@@ -1,0 +1,36 @@
+{
+  "chat": "a80651f3-a22e-4c65-a4be-e776b5fca1d7",
+  "taken_off": "2026-12-11T20:12:51.576786+00:00",
+  "prompts": [
+    {
+      "id": "836d8c7eb255",
+      "text": "A decision waiting on the person shows only its one-line question, so the person cannot review it: \"Is a 2 s autosave wait right?\" on a sent-back card gave no card goal, no earlier question, no answer and nothing about what was done. Every [human review] step, and above all a sent-back card's, must carry its context where the person reviews it (band and Outstanding decisions): the card's goal, the decision it follows (question and the person's answer, word for word), what was done with the answer, and what exactly is being asked now with its options. Also a sent-back card shows as \"[sent back] The person sent back step N of card \u2026\" cut off, hiding the answer.",
+      "steps": [
+        {
+          "text": "Read how waiting_decisions, item.answer's sent-back card and the band's decision views build what the person sees",
+          "state": "done"
+        },
+        {
+          "text": "Spec first: a decision answers its card's goal, the decision it follows with the person's words, and what was done",
+          "state": "done"
+        },
+        {
+          "text": "Every waiting decision carries its context (DecisionContext); a sent-back card keeps the question and the answer it follows",
+          "state": "done"
+        },
+        {
+          "text": "Band shows the context dim above an opened question; a sent-back card is titled 'Act on \"<answer>\": <question>'. Shipped with cdd.restart, pushed d3f5ad483",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Open the waiting decision on DUMMY card edc5aa3a515e (Rename the Save again button) in the band. Above its question you should now see, dimmed: 'Card: DUMMY: Rename the Save again button' and 'Done so far: Find every place the label shows'. A decision on a sent-back card also shows 'You answered \"<your words>\" to: <the question>'. Is that enough context to review a decision, or should it show more (such as the robot, or every step done instead of the latest 5)?",
+          "state": "done",
+          "title": "Is the context above a decision enough to review it?"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead",
+      "title": "Decisions carry their context so the person can review them"
+    }
+  ]
+}

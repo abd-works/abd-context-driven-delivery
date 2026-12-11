@@ -1,0 +1,28 @@
+{
+  "chat": "a80651f3-a22e-4c65-a4be-e776b5fca1d7",
+  "taken_off": "2026-12-11T20:13:05.692386+00:00",
+  "prompts": [
+    {
+      "id": "591d8fd70c82",
+      "text": "[sent back] The person sent back step 2 of card [0c0368a4e554]: \"a comment whoe node was delreted can  have context\". It asked: A comment whose node was deleted: drop it, or keep it on the node's parent?",
+      "steps": [
+        {
+          "text": "Record the choice on DUMMY card 0c0368a4e554: a comment whose node was deleted is kept, carrying its context (the deleted node's path and text), rather than dropped. Dummy card, so no code changes",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] DUMMY: a comment on a deleted node is kept with the deleted node's path and text as its context. Should it also move to the node's parent, or stay apart as an orphaned comment? \u2014 answered 2026-12-11: \"stay withparnm t\" \u2192 card [b6f066df6687]",
+          "state": "done",
+          "title": "Move an orphaned comment to the parent, or keep it apart?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sprocket",
+      "title": "a comment whoe node was delreted can have context",
+      "refers_to": {
+        "item": "0c0368a4e554",
+        "step": 2
+      }
+    }
+  ]
+}

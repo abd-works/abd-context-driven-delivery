@@ -28714,3 +28714,29 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1110, in decision_at
     raise DecisionNotWaiting(self._id, step)
 tools.prompt_queue.prompt_queue.DecisionNotWaiting: no decision waits on the person at step 3 of item 'c29ec97c0ff4': answer a decision the queue lists as waiting
+2026-12-11T20:13:04Z item.remove PromptNotQueued: no prompt '0c0368a4e554' is on the queue of chat a80651f3-a22e-4c65-a4be-e776b5fca1d7, which holds 9a4789a13f13, 19498e0c2a24, f1989e3c58da, 591d8fd70c82, b6f066df6687, e1fab93a9f69, edc5aa3a515e, f79fec4addf4, 227abb888015, a739ba6b8d96; 0c0368a4e554 was taken off the queue at 2026-12-11T20:13:02.868484+00:00
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 972, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 902, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 758, in load
+    return Queue.load(chat, call=call).item(item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1747, in item
+    return self._found(self.prompts, item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2271, in _found
+    raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
+tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt '0c0368a4e554' is on the queue of chat a80651f3-a22e-4c65-a4be-e776b5fca1d7, which holds 9a4789a13f13, 19498e0c2a24, f1989e3c58da, 591d8fd70c82, b6f066df6687, e1fab93a9f69, edc5aa3a515e, f79fec4addf4, 227abb888015, a739ba6b8d96; 0c0368a4e554 was taken off the queue at 2026-12-11T20:13:02.868484+00:00
