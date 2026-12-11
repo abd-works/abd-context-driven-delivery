@@ -1,0 +1,143 @@
+{
+  "chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+  "taken_off": "2026-12-11T04:56:06.912458+00:00",
+  "prompts": [
+    {
+      "id": "25468c3b2ef3",
+      "text": "High, from Scribe (chat 95015c6b, card f7de029bd871), blocks it: screen.new_interaction on a screen the graph restored from its saved copy (file harness/.context/ux/ux.json, read_path guidance-page/guidance-page-panes-on-and-off) raised AttributeError: 'Node' object has no attribute '_child_lists' (graph_reading.py recorded(part, parent), lines about 481/488) AFTER writing ux.json, so two failed calls left the interaction 'the Person turns the Knowledge Graph app pane on in the guidance panel, its app starting' twice (ux.json lines 447-462 and 463-478). Needed: (1) new_interaction finds the parent's parts through the graph's edges and writes nothing when it fails; (2) an interaction remove tool; (3) take out the duplicate through it. Then tell chat 95015c6b it is shipped and retested; Scribe makes its four calls again.",
+      "steps": [
+        {
+          "text": "Reproduce in a spec: new_interaction on a screen restored from the saved graph",
+          "state": "pending"
+        },
+        {
+          "text": "Fix recorded() to go through the graph's edges; write nothing on failure",
+          "state": "pending"
+        },
+        {
+          "text": "Add the interaction remove tool, spec it",
+          "state": "pending"
+        },
+        {
+          "text": "Ship with cdd.restart, remove the duplicate through the tool, retest live",
+          "state": "pending"
+        },
+        {
+          "text": "Tell chat 95015c6b",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead",
+      "title": "Remove the duplicate Knowledge Graph pane interaction"
+    },
+    {
+      "id": "c2d6d17c39bf",
+      "text": "Medium, split from ae8fedf4cb0f (Quill, #183): a story moved to another epic out of a sub-epic story file it shares with other stories left its section in the old file, so its path was wrong. Move that story's section into its own file at its new path, with the Examples tables, Background lines and domain terms it uses (shared ones copied), in markdown and each code format; rewrite relative links when the folder depth changes.",
+      "steps": [
+        {
+          "text": "Relative links in a moved markdown story file rewritten when its folder depth changes, file and graph facts alike (StoryFolderMoved, StoryFilesMovedInGraph)",
+          "state": "done"
+        },
+        {
+          "text": "Spec: a story moved out of a shared sub-epic file lands in its new epic's file with the Examples tables, Background and domain terms it uses (shared ones copied)",
+          "state": "done"
+        },
+        {
+          "text": "Move the section in markdown, taken into the graph in place",
+          "state": "done"
+        },
+        {
+          "text": "Move the story's blocks in each code format",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs; commit, Fixes #183",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill",
+      "title": "Move a story out of a shared sub-epic file"
+    },
+    {
+      "id": "c13e024f9ee0",
+      "text": "Low, found by Quill (c2d6d17c39bf): (a) TypeScript and JavaScript story test blocks move through the same code as Python but no example ran them; (b) the shared spec project's put_back deleted files while the graph's kept text still remembered them; (c) a moved story's new own file got no whole-file node until the graph next read it.",
+      "steps": [
+        {
+          "text": "A move example for TypeScript and for JavaScript story test blocks; relative imports rewritten for a move to another depth (block and whole folder)",
+          "state": "done"
+        },
+        {
+          "text": "put_back clears the graph's kept text of the files it deletes",
+          "state": "done"
+        },
+        {
+          "text": "The new own file of a moved story gets its File node at the move (markdown already did; story test gets its BDD Spec)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs; commit",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill",
+      "title": "Finish story moves for TypeScript, JavaScript and the spec fixture"
+    },
+    {
+      "id": "fe762bc7ebbd",
+      "text": "High, follow-up to Dash's cc4c9a772047, whose fix never went live: after install (which copied front_door.py to ~/.cdd at 21:20 local) the lead's cdd.restart at 02:39:48Z swapped only the cdd server; the front door process (pid 21300, ~/.cdd/front_door.py, started 2026-12-09 10:06) kept running the old code and reopened all sessions at the swap with \"status 400: Bad Request: Missing session ID\" again (server.log lines 20270-20293). cdd.restart must restart a front door whose code is older than its file; find why it didn't, fix it with a failing spec, and tell the lead the safe way to put the new front door live now.",
+      "steps": [
+        {
+          "text": "Found the cause: McpHost.restart calls ServersBehind.swap_in_for_this_server directly, and only McpDaemon.restart (install, pin, repin) compares the front door's version; a plain install on a lane serving a checkout from disk copies front_door.py and restarts nothing",
+          "state": "done"
+        },
+        {
+          "text": "Failing unit spec harness/mcp/servers_behind_spec.py: 9 examples, all red on HEAD's code",
+          "state": "done"
+        },
+        {
+          "text": "Fix: when the door runs older code, cdd.restart starts the new server, answers, then stops the old door, starts it again on the new copy and has the new door swap; committed as 57a70ed71 and pushed",
+          "state": "done"
+        },
+        {
+          "text": "Reported the safe way to put the new door live: python scripts/install.py --ide Claude --serve-from-checkout from the main checkout (McpDaemon.restart path), not cdd.restart and not --update",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash",
+      "title": "Restart the front door when its code changes"
+    },
+    {
+      "id": "a917aab10e66",
+      "text": "Medium, from Dash's fe762bc7ebbd (57a70ed71): nothing has run the front door replacement for real (Flow A). Write a heavy example: a real front door on a throwaway port started from an older copy, then cdd.restart, and check the door's version changes with its sessions kept; the same for McpDaemon.restart's own version check. Also, a cdd.restart on a lane serving a checkout copies the checkout's front_door.py into the lane's home first, so a front door change needs no separate install (the dev lane ships with cdd.restart alone).",
+      "steps": [
+        {
+          "text": "cdd.restart on a lane serving a checkout takes the checkout's front_door.py into the lane's home first (CddHome.take_front_door_from_source, called by McpHost.restart); failing unit spec in cdd_home_spec.py, red then green",
+          "state": "done"
+        },
+        {
+          "text": "Heavy example: an install's restart (McpDaemon.restart's version check) starts a door running an older copy again, sessions kept (older_front_door_heavy_spec.py)",
+          "state": "done"
+        },
+        {
+          "text": "Heavy example: cdd.restart starts a door running an older copy again on the checkout's copy, sessions kept (older_front_door_heavy_spec.py)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs pass; committed 532dee311 and pushed; heavy specs left for the lead",
+          "state": "done"
+        },
+        {
+          "text": "Lead's heavy run: older_front_door_heavy_spec 10/11; \"that a chat restarts with cdd.restart ... should forward to a new server\" fails (back pid 51380 before and after). Fix the swap behind the new door, or the spec's timing.",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Dash",
+      "title": "Prove the front door replacement for real, and copy it on restart"
+    }
+  ]
+}
