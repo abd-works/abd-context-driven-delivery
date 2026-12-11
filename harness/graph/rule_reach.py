@@ -40,8 +40,11 @@ class RuleReach:
         # Each open practice's edges as they were.
         self._edges_before_of = {practice: practice.reading.in_graph.edge_index.of() for practice in graph.practices.opened.values()}
         self._edges_before = [edge for edges in self._edges_before_of.values() for edge in edges]
-        # The edges as they were: their nodes stay alive, so no node read now takes the id of one dropped.
-        self._keys_before = {self._key(edge) for edge in self._edges_before}
+        # Each edge's key as it was, by the edge's id: their nodes stay alive, so no node read now takes the id of one
+        # dropped. Each edge is keyed once as it was and once as it is now (``_keys_now``): keying it again for each
+        # question asked keyed 1.8 million edges a one-file refresh on this repository (card 2f5349326f11).
+        self._key_before_of = {id(edge): self._key(edge) for edge in self._edges_before}
+        self._keys_before = set(self._key_before_of.values())
         # What changed in each practice a check over the whole of it asked about.
         self._changed_in: dict[PracticeGuidance, _PracticeReach] = {}
 
@@ -66,8 +69,9 @@ class RuleReach:
         if any(id(node) in moved for node in now):
             return True
         changed = self._changed_keys
-        edges = [*self._edges_before_of.get(practice, []), *practice.reading.in_graph.edge_index.of()]
-        return any(self._key(edge) in changed for edge in edges)
+        if any(self._key_before_of[id(edge)] in changed for edge in self._edges_before_of.get(practice, [])):
+            return True
+        return any(self._key_now(edge) in changed for edge in practice.reading.in_graph.edge_index.of())
 
     def left(self, node: Node) -> bool:
         """Whether the change left node as it was: held before, in the same place, with the same facts."""
@@ -75,7 +79,8 @@ class RuleReach:
 
     def left_edge(self, edge: Edge) -> bool:
         """Whether the change left edge as it was: held before, between the same nodes, with the same facts."""
-        return self._key(edge) in self._keys_before and self._key(edge) not in self._changed_keys
+        key = self._key_now(edge)
+        return key in self._keys_before and key not in self._changed_keys
 
     def reaches(self, check: PracticeGraphRule, practice: PracticeGuidance) -> bool:
         """Whether the change reaches what check reads over the whole of practice: always for a check that declares no
@@ -105,13 +110,23 @@ class RuleReach:
     @cached_property
     def _changed_keys(self) -> set[EdgeKey]:
         """The edges that went, came or changed their facts, as the reach compares them."""
-        return {self._key(edge) for edge in self._edges()} ^ self._keys_before
+        return set(self._keys_now.values()) ^ self._keys_before
+
+    @cached_property
+    def _keys_now(self) -> dict[int, EdgeKey]:
+        """Each edge's key as it is now, once the refresh has read its files, by the edge's id."""
+        return {id(edge): self._key(edge) for edge in self._edges()}
+
+    def _key_now(self, edge: Edge) -> EdgeKey:
+        known = self._keys_now.get(id(edge))
+        return known if known is not None else self._key(edge)
 
     @cached_property
     def _changed_edges(self) -> list[Edge]:
         """The edges that went, came or changed their facts, as they were and as they are now."""
         changed = self._changed_keys
-        return [edge for edge in [*self._edges_before, *self._edges()] if self._key(edge) in changed]
+        before = [edge for edge in self._edges_before if self._key_before_of[id(edge)] in changed]
+        return before + [edge for edge in self._edges() if self._key_now(edge) in changed]
 
     @cached_property
     def _moved(self) -> dict[int, Node]:
