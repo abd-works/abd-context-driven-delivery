@@ -47,3 +47,4 @@ Decisions the lead and the robots made while the person slept, each to be checke
 26. **Heavy specs for Analyst's step 4:**
     - pass: server_death 2, guidance_modules 2, real_size_map_edits 8, front_door 15, front_door_swap 4, mcp_server_host 39, server_owner 3;
     - fail: **older_front_door_heavy_spec, 2 of 11.** After a restart the door's version doesn't match the checkout's front_door.py, which changed in 6c7553188. Sent to Server, which now owns harness/mcp.
+27. **Queue [601a5e6ba26a], Tab then click, done in 8985f58b8.** A second move onto the held element now waits for a press, the same as the first, so a Tab followed quickly by a click leaves no ring. Decided by Queue: this means a second quick Tab waits 250 ms too, instead of landing at once as f8f11684f had it, since only the press tells a click from a Tab. Two quick Tabs still end on the first button. **Check after reloading:** whether that 250 ms on Tab feels slow.
