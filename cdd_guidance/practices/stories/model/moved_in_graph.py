@@ -225,18 +225,19 @@ class StoryMovedInGraph(MovedInGraph):
         self._keep_written_elsewhere(written, [recording.node_of(each) for each in at.step.ands])
         return self._took(at.scenario_node)
 
-    def steps_read_in_order(self, scenario: str, order: list[str], practice: PracticeGuidance) -> bool:
+    def steps_read_in_order(self, scenario: str, order: list[str], practice: PracticeGuidance, left: str = "") -> bool:
         """Take the steps of the scenario carrying scenario as its lines now read, once a step's lines moved among them
         or were taken out: each step, with the steps chained onto it, recorded again in the order the file now writes
         them, each given the places the step it was before the edit was written at besides this file, order naming the
-        path each step was held at, in the order the steps now stand. Whether the graph held the scenario read from this
-        file and the file writes as many steps as order names, and so took the edit."""
+        path each step was held at, in the order the steps now stand, and left the path of a step chained onto another
+        whose lines were taken out, whose places go with it. Whether the graph held the scenario read from this file and
+        the file writes as many steps as order names, and so took the edit."""
         read, scenario_node = self._as_read.story_map(), self._read_here(scenario)
         found = self._as_read.part_at(read, scenario)
         tops = [edge.child for edge in self._nodes.edge_index.from_parent("steps", scenario_node)] if scenario_node is not None else []
         if found is None or len(found.steps) != len(order):
             return False
-        written = {top.path: self._written_elsewhere([top, *self._chained_onto(top)]) for top in tops}
+        written = {top.path: self._written_elsewhere([top, *(each for each in self._chained_onto(top) if each.path != left)]) for top in tops}
         self._drop({id(each) for top in tops for each in self._read_here_under(top)})
         recording = StoryRecording(read, practice, None)
         with read.batch_schema_sync():

@@ -281,6 +281,14 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
         return isinstance(part, Step) and isinstance(part.parent, Scenario) and part not in part.parent.steps and not part.continuation and self._is_scenario_here(part.parent)
 
+    def _is_continuation_left_here(self, part: StoryNode) -> bool:
+        """Whether part is a step chained onto a step of a scenario of this file until it left that step's Ands."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Scenario, Step
+
+        step = getattr(part, "parent", None)
+        return isinstance(part, Step) and isinstance(step, Step) and part not in step.ands and isinstance(step.parent, Scenario) and self._is_scenario_here(step.parent)
+
     def _is_step_here(self, part: StoryNode) -> bool:
         """Whether part is a step a scenario of this file opens a line with, not one chained onto another."""
         # The story map's module imports this one.
@@ -299,6 +307,15 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         """Take out the line removed opens with, and the lines of the steps chained onto it (``_step_lines``), and have
         the knowledge graph read the scenario's steps again (*MovedInGraph* ``steps_read_in_order``)."""
         return self._save_steps_again(removed, node, lambda: self._step_lines(node).take_out())
+
+    def _save_continuation_removed(self, removed: StoryNode, node: Node) -> StoryMap:
+        """Take out the lines of removed, a step chained onto another (``_step_lines``), and have the knowledge graph read
+        its scenario's steps again (*MovedInGraph* ``steps_read_in_order``), the Ands after it each keeping the places
+        its story tests write it at, and removed's places dropped with it."""
+        scenario = removed.parent.parent
+        order = [each.read_path for each in scenario.steps]
+        write = lambda lines, held: self._step_lines(node).take_out() is None  # noqa: E731 - the write of one edit
+        return self._save_on_own_lines(LinesEdit(removed, [node], write, lambda in_graph: in_graph.steps_read_in_order(scenario.read_path, order, self._practice, left=removed.read_path)))
 
     def _save_steps_again(self, step: StoryNode, node: Node, write: Callable[[], None]) -> StoryMap:
         """Write step's lines as write writes them, then have the graph read its scenario's steps again in the order its
@@ -334,7 +351,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         (*DeliveredLines* ``undelivered``), and having the knowledge graph drop those nodes (*MovedInGraph*
         ``removed``); answer the map as it then holds it. A story's scenarios file is left as it was: what a person
         wrote of the story there is theirs to keep or delete. A scenario removed from its scenarios file has its own lines
-        taken out there (*ScenarioNodeLines* ``taken_out``). Refused (``_refused_off_own_lines``) when this file is
+        taken out there (*ScenarioNodeLines* ``taken_out``), and a step, or a step chained onto one, its own lines
+        (``_save_step_removed``, ``_save_continuation_removed``). Refused (``_refused_off_own_lines``) when this file is
         neither, or its graph holds no node of removed read from it. An increment is written in the thin slice
         alone (``save_sliced``)."""
         if self.refusal:
@@ -349,6 +367,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             return self._save_example_removed(removed, nodes[0])
         if len(nodes) == 1 and self._is_step_left_here(removed):
             return self._save_step_removed(removed, nodes[0])
+        if len(nodes) == 1 and self._is_continuation_left_here(removed):
+            return self._save_continuation_removed(removed, nodes[0])
         if nodes and self._is_scenario_here(removed):
             return self._save_on_own_lines(LinesEdit(removed, nodes, lambda lines, node: lines.taken_out() is None, lambda in_graph: in_graph.removed(removed.read_path)))
         if not nodes or not is_story_map_file(self._path):

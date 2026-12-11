@@ -66,12 +66,12 @@ class OrdersProject:
     """A throwaway project holding the orders map and Submit Order's scenarios, whose story map tools run on a
     ProjectToolsets, as the Story UI's server reaches them."""
 
-    def __init__(self) -> None:
+    def __init__(self, scenarios: str = SCENARIOS) -> None:
         self.root = ThrowawayProject().root
         (self.root / ".git").mkdir()
         self.write(".sessions/orders/session.json", json.dumps({"name": "orders"}))
         self.write(MAP_FILE, ORDERS_MAP)
-        self.write(SCENARIOS_FILE, SCENARIOS)
+        self.write(SCENARIOS_FILE, scenarios)
         self.server = ProjectToolsets(project=self.root)
         self.server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
         self.call("sessions.switch", name="orders", create=True)
@@ -106,6 +106,17 @@ class OrdersProject:
         for thread in threads:
             thread.join()
         return failures
+
+
+def _ands_shown(shown: dict, step: str) -> list[tuple[str, str]]:
+    """The path and words of each And the map shown chains onto the step at path step."""
+    pending = [shown]
+    while pending:
+        part = pending.pop()
+        if part.get("read_path") == step:
+            return [(each["read_path"], each["text"]) for each in part.get("ands") or []]
+        pending.extend(child for key in ("epics", "stories", "scenarios", "steps") for child in part.get(key) or [])
+    return []
 
 
 def _said(read_path: str, text: str) -> tuple[str, dict]:
@@ -162,3 +173,30 @@ with description("Two node edits that reach one scenarios file at once") as self
 
         with it("should leave the story's notes in its scenarios file as they were"):
             expect(self.project.text()).to(equal(SCENARIOS))
+
+    # Card beefc934b3b4: step.remove of an And chained onto a Then was refused, "cannot write this edit on its own lines
+    # yet", so a line a replay wrote twice could not be taken out.
+    with context("with an And chained onto a Then removed"):
+        with before.all:
+            self.project = OrdersProject()
+            self.project.call("step.remove", file=SCENARIOS_FILE, read_path=FIRST_AND)
+            self.shown = self.project.call("story-map.show", file=SCENARIOS_FILE)
+
+        with it("should take out its line, every other line left as it was"):
+            expect(self.project.text()).to(equal(SCENARIOS.replace("*And* the cart is empty\n", "")))
+
+        with it("should keep the And after it as the Then's only And, at the first And's place"):
+            expect(_ands_shown(self.shown, f"{SCENARIO}/step-3")).to(equal([(FIRST_AND, "the stock goes down")]))
+
+    with context("with an And a replay wrote twice under a Then, its second copy removed"):
+        with before.all:
+            self.project = OrdersProject(SCENARIOS.replace("*And* the cart is empty\n", "*And* the cart is empty\n*And* the cart is empty\n"))
+            self.project.call("step.remove", file=SCENARIOS_FILE, read_path=SECOND_AND)
+            self.shown = self.project.call("story-map.show", file=SCENARIOS_FILE)
+
+        with it("should write the And once"):
+            expect(self.project.text()).to(equal(SCENARIOS))
+
+        with it("should keep the Then's two Ands at their places"):
+            expect(_ands_shown(self.shown, f"{SCENARIO}/step-3")).to(equal([(FIRST_AND, "the cart is empty"), (SECOND_AND, "the stock goes down")]))
+
