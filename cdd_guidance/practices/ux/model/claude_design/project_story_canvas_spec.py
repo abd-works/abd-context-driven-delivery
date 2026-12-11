@@ -457,6 +457,12 @@ with description("a project's story canvas rendered in one call") as self:
             story_map = (self.scoped.version.folder / "project" / "Main.dc.html").read_text(encoding="utf-8")
             expect(("Order Plan" in story_map, "Return Item" in story_map)).to(equal((True, False)))
 
+        with it("should carry in the canvas's graph only that epic and what is under it"):
+            script = (self.scoped.version.folder / "project" / "graph.js").read_text(encoding="utf-8")
+            carried = json.loads(script[len("window.CanvasGraph = "):].rstrip().rstrip(";"))
+            paths = {node["facts"]["path"].split("/", 1)[0] for node in carried["practices"]["stories"]["nodes"]}
+            expect(paths).to(equal({"place-order"}))
+
     with context("with a UX map whose scope links an increment of the thin slice"):
         with before.all:
             self.increment_root = Path(tempfile.mkdtemp(prefix="cdd-increment-canvas-")).resolve()

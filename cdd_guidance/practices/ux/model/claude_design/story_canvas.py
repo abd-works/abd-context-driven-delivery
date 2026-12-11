@@ -255,7 +255,8 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
     @cached_property
     def canvas_graph(self) -> CanvasGraph:
         """The graph this canvas carries in its folder, with each class's card and examples table on its node."""
-        return CanvasGraph(self.story_graph.graph, self.ux_file, self.story_graph.class_cards.shown(), self.story_graph.example_tables.shown())
+        story_graph = self.story_graph
+        return CanvasGraph(story_graph.graph, self.ux_file, story_graph.class_cards.shown(), story_graph.example_tables.shown(), story_graph.stories_in_scope)
 
     @cached_property
     def drawn(self) -> DesignCanvas:

@@ -57,8 +57,9 @@ class GraphCanvas:
         return cls(graph, graph.practices.named("ux").reading.maps.of(UX_MAP_FILE))
 
     def canvas(self, workspace: Optional[Path] = None, sources: Optional[Dict[str, str]] = None, title: str = "") -> ClaudeDesignStoryMap:
-        """The story canvas of the graph's story map with the UX map's screens, drawn into workspace when one is given."""
-        setup = StoryCanvasSetup(StoryCanvasGraph(self.graph), workspace=str(workspace) if workspace is not None else None,
+        """The story canvas of the graph's story map, drawn in the UX map's scope as a render draws it, with the UX map's
+        screens, drawn into workspace when one is given."""
+        setup = StoryCanvasSetup(StoryCanvasGraph(self.graph, self.ux_map.scope), workspace=str(workspace) if workspace is not None else None,
                                  ux_map=self.ux_map, sources=sources, title=title)
         return ClaudeDesignStoryMap(setup).drawn_from_graph()
 

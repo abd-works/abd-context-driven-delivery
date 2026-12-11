@@ -129,8 +129,18 @@ class StoryCanvasGraph:
 
     @cached_property
     def class_cards(self) -> ClassCards:
-        """The class card of every class a step of the graph names or invokes, read once."""
-        return ClassCards(self.graph).read(self.tree.every_step() if self.tree is not None else [])
+        """The class card of every class a step the canvas draws names or invokes, read once: a step of a story the scope
+        reaches, or of any story when the scope links nothing."""
+        return ClassCards(self.graph).read(self._steps_drawn())
+
+    def _steps_drawn(self) -> List[Node]:
+        """Each step of a story the scope reaches, by the story's path above the step's; every step when the scope
+        links nothing."""
+        steps = self.tree.every_step() if self.tree is not None else []
+        if self._scoped_stories is None:
+            return steps
+        stories = {story.path for story in self.stories_in_scope}
+        return [step for step in steps if any("/".join(step.path.split("/")[:depth]) in stories for depth in range(1, step.path.count("/") + 1))]
 
     @cached_property
     def example_tables(self) -> ExampleTables:
