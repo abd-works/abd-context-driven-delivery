@@ -39,6 +39,7 @@ from cdd_guidance.practices.ux.model.nodes import (
     StoryDemoControl,
     Transition,
     screen_reference,
+    when_path_of,
 )
 from cdd_guidance.practices.ux.model.story_link import StepServedAlone
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
@@ -169,7 +170,7 @@ class JsonRecordNode:
             "put_before": lambda: self._held_put_before(record, arguments["path"], arguments["before"]),
             "put_in": lambda: self._part_put_in_record(record, read.records_read, dict(arguments)),
             "set_interaction_pair": lambda: self._interaction_pair_written(record, arguments),
-            "take_interaction_out": lambda: self._held_taken_out(record, arguments["interaction"]),
+            "take_interaction_out": lambda: record.interactions.remove(self._interaction_in(record, arguments["interaction"], "take_interaction_out")),
         }
         if operation not in edits or record is None:
             raise OwnLinesNotWritten(self, operation)
@@ -203,12 +204,20 @@ class JsonRecordNode:
 
     def _interaction_pair_written(self, read: Any, arguments: dict[str, Any]) -> None:
         """Write the pair and the state arguments name on the interaction of read, the screen or control's record,
-        found by the last part of its path."""
-        found = next((each for each in read.interactions if each.local_name == arguments["interaction"]), None)
-        if found is None:
-            raise OwnLinesNotWritten(self, "set_interaction_pair")
+        found by the path of the When that sets it off (``_interaction_in``)."""
+        found = self._interaction_in(read, arguments["interaction"], "set_interaction_pair")
         found.step_pair = arguments["step_pair"]
         found.state = arguments["state"]
+
+    def _interaction_in(self, read: Any, key: str, operation: str) -> Any:
+        """The interaction of read, the screen or control's record, that key names (``ServesStories._interaction_key``):
+        the one set off by the When at the path key, else, for one that names no When, the one whose path ends in key;
+        a record holding none is not written (*OwnLinesNotWritten*)."""
+        found = next((each for each in read.interactions if when_path_of(each.step_pair) == key), None)
+        found = found or next((each for each in read.interactions if not when_path_of(each.step_pair) and each.local_name == key), None)
+        if found is None:
+            raise OwnLinesNotWritten(self, operation)
+        return found
 
     def _held_put_before(self, read: Any, path: str, before: str) -> None:
         """Put the record at path just before the record at before, both held in one list of read, the record holding

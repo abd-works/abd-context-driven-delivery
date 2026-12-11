@@ -7,12 +7,12 @@ import json
 import tempfile
 from pathlib import Path
 
-from expects import be_none, equal, expect, raise_error
+from expects import be_none, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import Control, InteractionNotFound, Screen
+from cdd_guidance.practices.ux.model.nodes import Control, InteractionNameShared, InteractionNameTaken, InteractionNotFound, Screen
 from cdd_guidance.practices.ux.model.story_link import NoStepPair, StepPlaceOutOfRange
 from harness.graph.graph import Graph
 
@@ -48,15 +48,19 @@ _MAP = {"name": "Shop", "screens": [{
 
 # The map as the JSON adapter writes it, every field of every record on a line of its own.
 _MAP_WRITTEN = JsonUxMap().parse(json.dumps(_MAP)).save()
+# The map whose screen carries out both of the scenario's pairs under one name, as a hand or a regeneration wrote it.
+_SHARED_NAME_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [{**_MAP["screens"][0], "interactions": [
+    {"name": "the Customer acts", "pair": {"when": _OPENS, "thens": [_LISTED, _SORTED]}, "state": {"page": "list"}},
+    {"name": "the Customer acts", "pair": {"when": _PICKS, "thens": [_SHOWN]}, "state": {"page": "list"}}]}]})).save()
 
 
 class _Shop:
     """The shop's story map, scenarios and UX map in a folder of their own, read into one graph by Stories and UX."""
 
-    def __init__(self, reopened: bool = False) -> None:
+    def __init__(self, reopened: bool = False, map_written: str = _MAP_WRITTEN) -> None:
         self._folder = tempfile.TemporaryDirectory()
         self.root = Path(self._folder.name).resolve()
-        for relative, text in {**_FILES, _MAP_FILE: _MAP_WRITTEN}.items():
+        for relative, text in {**_FILES, _MAP_FILE: map_written}.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.root / relative).write_text(text, encoding="utf-8")
         self.text_before = self.text
@@ -230,6 +234,37 @@ with description("an interaction given its When→Then pair through a node tool"
 
         with it("should refuse an interaction the control does not carry out"):
             expect(lambda: _remove(self.control, "open the list")).to(raise_error(InteractionNotFound))
+
+    with context("on a screen whose two interactions share one name, each set off by its own When"):
+        with before.all:
+            self.shop = _Shop(map_written=_SHARED_NAME_WRITTEN)
+            self.screen = self.shop.node("Screen", "Book List")
+
+        with it("should refuse an edit naming the interaction by the name both have, naming each one's When"):
+            expect(lambda: _set_pair(self.screen, "the Customer acts", _PICKS, [_SHOWN], {"page": "book"})).to(
+                raise_error(InteractionNameShared, contain(f"{_SCENARIO}/step-2") & contain(f"{_SCENARIO}/step-4")))
+
+        with it("should give the interaction its When names the new state, by the When's path, leaving the other as it was"):
+            _set_pair(self.screen, f"{_SCENARIO}/step-4", _PICKS, [_SHOWN], {"page": "book"})
+            expect([each.get("state") for each in self.shop.written()]).to(equal([{"page": "list"}, {"page": "book"}]))
+
+        with it("should take out the interaction its When names, by a link to the When, leaving the other"):
+            _remove(self.screen, _OPENS)
+            expect([each["pair"]["when"] for each in self.shop.written()]).to(equal([_PICKS]))
+
+    with context("added under a name another interaction of the screen has"):
+        with before.all:
+            self.shop = _Shop()
+            self.screen = self.shop.node("Screen", "Book List")
+            _new_interaction(self.screen, "the Customer acts", _OPENS, [_LISTED, _SORTED])
+            self.text = self.shop.text
+
+        with it("should refuse it, naming the interaction that has the name and its When"):
+            expect(lambda: _new_interaction(self.screen, "the Customer acts", _PICKS, [_SHOWN])).to(
+                raise_error(InteractionNameTaken, contain(f"{_SCENARIO}/step-2")))
+
+        with it("should leave the file as it was"):
+            expect(self.shop.text).to(equal(self.text))
 
     with context("added where the graph does not take it"):
         with before.all:

@@ -145,6 +145,44 @@ class InteractionNotFound(ValueError):
         super().__init__(f"{holder.name!r} has no interaction {interaction!r}; its interactions are {names}")
 
 
+class InteractionNameShared(ValueError):
+    """An edit names an interaction by a name two or more interactions of the screen or control share, each set off by
+    its own When, so the name says nothing about which: the edit names it by its When's path instead."""
+
+    def __init__(self, holder: "ServesStories", interaction: str, shared: List[Node]) -> None:
+        whens = ", ".join(when_path_of(each.get_fact("step_pair")) or "no When" for each in shared)
+        super().__init__(f"{holder.name!r} has {len(shared)} interactions called {interaction!r}, set off by the Whens {whens}; "
+                         "name the one to edit by its When's path, or a markdown link to its When")
+
+
+class InteractionNameTaken(ValueError):
+    """A new interaction is given the name another interaction of the screen or control already has, so one name would
+    stand for two interactions on the graph and in every format."""
+
+    def __init__(self, holder: "ServesStories", name: str, held: Node) -> None:
+        when = when_path_of(held.get_fact("step_pair")) or "no When"
+        super().__init__(f"{holder.name!r} already has an interaction called {name!r}, set off by the When {when}; "
+                         "name the new one apart from it, such as after its scenario")
+
+
+def when_path_of(written: Optional[Mapping[str, Any]]) -> str:
+    """The path of the When a written When→Then pair (``{"when": link, "thens": [...]}``) is set off by, which names
+    the interaction carrying it out among its holder's; empty for a pair that names no When."""
+    when = (written or {}).get("when") or ""
+    try:
+        return StoryLink.from_shown("Step", when).path if when else ""
+    except StoryLinkWithoutTarget:
+        return ""
+
+
+def _when_named(interaction: str) -> str:
+    """The When path interaction names: the target of a markdown link to the When, else interaction itself."""
+    try:
+        return StoryLink.from_shown("Step", interaction).path
+    except StoryLinkWithoutTarget:
+        return interaction
+
+
 # The tools that add, pair or take out a screen's or a control's interaction.
 INTERACTION_EDITS = ("new_interaction", "set_interaction_pair", "remove_interaction")
 
@@ -243,6 +281,9 @@ class ServesStories(UxNode):
         pair = StepPair.of(when, thens)
         reading = self._graph_node.practice.reading
         reading.pair_checked(f"{self.change_file}, interaction {name}", pair)
+        taken = next((each for each in self._interactions() if Name(name).kebab in (each.local_name, Name(each.name).kebab)), None)
+        if taken is not None:
+            raise InteractionNameTaken(self, name, taken)
         self.part_put_in("Interaction", name, step_pair=pair.as_record(), **({"state": dict(state)} if state else {}))
         reading.pair_linked(self.interaction_named(Name(name).kebab))
         return self
@@ -254,26 +295,45 @@ class ServesStories(UxNode):
         found = self.interaction_named(interaction)
         pair = StepPair.of(when, thens)
         self._graph_node.practice.reading.pair_checked(f"{self.change_file}, interaction {found.name}", pair)
-        return self.rendered("set_interaction_pair", interaction=found.local_name, step_pair=pair.as_record(),
+        return self.rendered("set_interaction_pair", interaction=self._interaction_key(found), step_pair=pair.as_record(),
                              state=dict(state) if state else None)
 
     def interaction_taken_out(self, interaction: str) -> "ServesStories":
-        """Take this node's interaction (its name or its path's last part) out of its file and off the knowledge graph,
-        with its links to its When→Then pair; answer this node. *InteractionNotFound* for an interaction it does not
-        carry out. Where two interactions of this node share the name, as a write that failed half way left them, the
+        """Take this node's interaction (its When's path, a link to its When, its name or its path's last part) out of its
+        file and off the knowledge graph, with its links to its When→Then pair; answer this node. *InteractionNotFound*
+        for an interaction it does not carry out, *InteractionNameShared* for a name interactions with other Whens share.
+        Where two interactions of this node share the name and the When, as a write that failed half way left them, the
         first is taken out."""
         found = self.interaction_named(interaction)
-        return self.rendered("take_interaction_out", interaction=found.local_name)
+        return self.rendered("take_interaction_out", interaction=self._interaction_key(found))
 
     def interaction_named(self, interaction: str) -> Node:
-        """The interaction called interaction, by its name or its path's last part, of this node as the knowledge graph
-        holds it; *InteractionNotFound* for none."""
-        node = self._graph_node
-        held = node.practice.reading.in_graph.edge_index.direct_children(node)
-        found = next((each for each in held if each.type == "Interaction" and interaction in (each.name, each.local_name)), None)
-        if found is None:
+        """The interaction of this node, as the knowledge graph holds it, that interaction names: the one its When's path,
+        or a markdown link to its When, sets off, else the one called interaction, by its name or its path's last part.
+        A name that interactions set off by different Whens share is refused (*InteractionNameShared*), since it says
+        nothing about which; *InteractionNotFound* for none."""
+        held = self._interactions()
+        when = _when_named(interaction)
+        found = next((each for each in held if when and when_path_of(each.get_fact("step_pair")) == when), None)
+        if found is not None:
+            return found
+        named = [each for each in held if interaction in (each.name, each.local_name)]
+        if not named:
             raise InteractionNotFound(self, interaction)
-        return found
+        if len({when_path_of(each.get_fact("step_pair")) for each in named}) > 1:
+            raise InteractionNameShared(self, interaction, named)
+        return named[0]
+
+    def _interactions(self) -> List[Node]:
+        """This node's interactions as the knowledge graph holds them, in its order."""
+        node = self._graph_node
+        return [each for each in node.practice.reading.in_graph.edge_index.direct_children(node) if each.type == "Interaction"]
+
+    @staticmethod
+    def _interaction_key(interaction: Node) -> str:
+        """What a format finds interaction by in its holder's record: the path of the When that sets it off, else, for
+        an interaction that names no When, the last part of its path."""
+        return when_path_of(interaction.get_fact("step_pair")) or interaction.local_name
 
     @property
     def story_links(self) -> List[StoryLink]:
@@ -354,27 +414,30 @@ class Control(ServesStories):
         When that sets it off, and thens, the Then steps that answer it with their And and But, each a markdown link to
         the step's path, ``[Story › Scenario › step](#epic/story/scenario/step-2)``; state is where the screen is while
         the pair runs, such as {"page": "plans"}. Written in its record and every format of the map, and linked to
-        its steps on the knowledge graph; answer the control. A pair that is no When→Then pair, or a link that reaches
-        no step, is refused before any line is written (*NoStepPair*)."""
+        its steps on the knowledge graph; answer the control. A name another of its interactions has is refused
+        (*InteractionNameTaken*), and so is a pair that is no When→Then pair, or a link that reaches no step
+        (*NoStepPair*), before any line is written."""
         return self.interaction_put_in(name, when, thens, state)
 
     @mcp
     @agent_tool
     @persisted
     def set_interaction_pair(self, interaction: str, when: str, thens: list[str], state: dict | None = None) -> Control:
-        """Have this control's interaction, by its name, carry out the When→Then pair of when and thens, each a markdown
+        """Have this control's interaction carry out the When→Then pair of when and thens, each a markdown
         link to the step's path, keeping state while it runs (none keeps no state), in place of the pair and state it
-        had; answer the control. A pair that is no When→Then pair, or a link that reaches no step, is refused before any
-        line is written (*NoStepPair*)."""
+        had; answer the control. interaction names it by the path of the When that sets it off, or a markdown link to that
+        When, else by its name; a name interactions with other Whens share is refused (*InteractionNameShared*). A pair
+        that is no When→Then pair, or a link that reaches no step, is refused before any line is written (*NoStepPair*)."""
         return self.interaction_pair_set(interaction, when, thens, state)
 
     @mcp
     @agent_tool
     @persisted
     def remove_interaction(self, interaction: str) -> Control:
-        """Take this control's interaction, by its name, out of its record and off the knowledge graph, with its
-        links to its When→Then pair; answer the control. Where two of its interactions share the name, the first is
-        taken out (*InteractionNotFound* for none)."""
+        """Take this control's interaction out of its record and off the knowledge graph, with its links to its When→Then
+        pair; answer the control. interaction names it by the path of the When that sets it off, or a markdown link to that
+        When, else by its name; a name interactions with other Whens share is refused (*InteractionNameShared*), and
+        *InteractionNotFound* answers for none."""
         return self.interaction_taken_out(interaction)
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
@@ -561,27 +624,30 @@ class Screen(ServesStories):
         When that sets it off, and thens, the Then steps that answer it with their And and But, each a markdown link to
         the step's path, ``[Story › Scenario › step](#epic/story/scenario/step-2)``; state is where the screen is while
         the pair runs, such as {"page": "plans"}. Written in its record and every format of the map, and linked to
-        its steps on the knowledge graph; answer the screen. A pair that is no When→Then pair, or a link that reaches
-        no step, is refused before any line is written (*NoStepPair*)."""
+        its steps on the knowledge graph; answer the screen. A name another of its interactions has is refused
+        (*InteractionNameTaken*), and so is a pair that is no When→Then pair, or a link that reaches no step
+        (*NoStepPair*), before any line is written."""
         return self.interaction_put_in(name, when, thens, state)
 
     @mcp
     @agent_tool
     @persisted
     def set_interaction_pair(self, interaction: str, when: str, thens: list[str], state: dict | None = None) -> Screen:
-        """Have this screen's interaction, by its name, carry out the When→Then pair of when and thens, each a markdown
+        """Have this screen's interaction carry out the When→Then pair of when and thens, each a markdown
         link to the step's path, keeping state while it runs (none keeps no state), in place of the pair and state it
-        had; answer the screen. A pair that is no When→Then pair, or a link that reaches no step, is refused before any
-        line is written (*NoStepPair*)."""
+        had; answer the screen. interaction names it by the path of the When that sets it off, or a markdown link to that
+        When, else by its name; a name interactions with other Whens share is refused (*InteractionNameShared*). A pair
+        that is no When→Then pair, or a link that reaches no step, is refused before any line is written (*NoStepPair*)."""
         return self.interaction_pair_set(interaction, when, thens, state)
 
     @mcp
     @agent_tool
     @persisted
     def remove_interaction(self, interaction: str) -> Screen:
-        """Take this screen's interaction, by its name, out of its record and off the knowledge graph, with its
-        links to its When→Then pair; answer the screen. Where two of its interactions share the name, the first is
-        taken out (*InteractionNotFound* for none)."""
+        """Take this screen's interaction out of its record and off the knowledge graph, with its links to its When→Then
+        pair; answer the screen. interaction names it by the path of the When that sets it off, or a markdown link to that
+        When, else by its name; a name interactions with other Whens share is refused (*InteractionNameShared*), and
+        *InteractionNotFound* answers for none."""
         return self.interaction_taken_out(interaction)
 
     @mcp
