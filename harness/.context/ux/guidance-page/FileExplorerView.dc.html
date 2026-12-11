@@ -33,7 +33,7 @@ body{margin:0}
 </sc-if>
 <div style="display: flex; flex-direction: column; gap: 0; min-width: 0">
 <sc-for list="{{rows}}" as="line" hint-placeholder-count="4">
-<div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
+<div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span aria-label="{{chip.label}}" style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
 </sc-for>
 </div>
 <div style="display: flex; flex-direction: column; gap: 2px; border-top: 1px solid #2A2A2A; padding-top: 4px; font-size: 11px">
@@ -94,8 +94,8 @@ function treeChip(c) {
   const text = c.replace(/ \(pressed\)$/, '');
   const practice = text.match(/^(.*?) (#[0-9A-Fa-f]{6}) (filled|outline)$/);
   const base = 'flex-shrink: 0; font-size: 10px; border-radius: 4px; padding: 0 6px; line-height: 16px; ';
-  if (practice) return { text: practice[1], style: base + 'font-weight: 600; color: ' + practice[2] + '; border: 1px solid ' + (pressed ? '#E5531A' : practice[3] === 'filled' ? practice[2] : '#2A2A2A') + ';' + (pressed ? ' background: rgba(229,83,26,0.16);' : '') };
-  if (pressed) return { text, style: base + 'font-weight: 600; color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A;' };
+  if (practice) return { text: practice[1], label: practice[1] + ' toggle, ' + (practice[3] === 'filled' ? 'filled' : 'an outline') + ' in ' + practice[2], style: base + 'font-weight: 600; color: ' + practice[2] + '; border: 1px solid ' + (pressed ? '#E5531A' : practice[3] === 'filled' ? practice[2] : '#2A2A2A') + ';' + (pressed ? ' background: rgba(229,83,26,0.16);' : '') };
+  if (pressed) return { text, label: text + ', pressed', style: base + 'font-weight: 600; color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A;' };
   if (text.startsWith('✎')) return { text, style: base + 'color: #0B0B0B; background: #F59E0B;' };
   if (text.startsWith('▲') || /▲$/.test(text)) return { text, style: base + MONO + 'color: #F59E0B; border: 1px solid rgba(245,158,11,0.5);' };
   return { text, style: base + MONO + 'color: #9B9BA8; border: 1px solid #2A2A2A;' };
@@ -163,7 +163,8 @@ function fileBarRow(l, colors) {
     const practice = text.match(/^[●○] (.*?) (#[0-9A-Fa-f]{6}) (filled|outline)$/);
     if (practice) {
       const colour = colors[practice[1]] || practice[2], on = practice[3] === 'filled';
-      return { text: practice[1], style: "flex-shrink: 0; font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid " + colour + ';'
+      // a screen reader hears the toggle's practice, whether it is on, and the colour it is drawn in
+      return { text: practice[1], label: practice[1] + ' toggle, ' + (on ? 'filled' : 'an outline') + ' in ' + colour, style: "flex-shrink: 0; font-family: 'Inter', system-ui, sans-serif; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid " + colour + ';'
         + (on ? ' background: ' + colour + '; color: #fff;' : ' background: transparent; color: ' + colour + '; opacity: 0.7;') + (pressed ? pressedRing : '') };
     }
     const chosen = /^✓\s*/.test(text);

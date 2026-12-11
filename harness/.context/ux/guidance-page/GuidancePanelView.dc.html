@@ -33,7 +33,7 @@ body{margin:0}
 <button type="button" title="{{app.tip}}" style="{{app.style}}">{{app.label}}</button>
 </sc-for>
 <span title="{{healthTip}}" style="{{healthStyle}}">{{healthLabel}}</span>
-<button type="button" title="{{versionTip}}" style="{{versionStyle}}">{{versionLabel}}</button>
+<button type="button" aria-label="{{versionName}}" title="{{versionTip}}" style="{{versionStyle}}">{{versionLabel}}</button>
 <sc-if value="{{hasFailureIcon}}" hint-placeholder-val="{{false}}">
 <span class="gp-fail" style="position: relative; display: inline-flex"><button type="button" aria-label="{{failureIconLabel}}" title="{{failureIconTitle}}" onClick="{{toggleFailures}}" style="{{failureIconStyle}}">▲</button><span class="gp-fail-tip" role="tooltip" style="{{failureTipStyle}}">{{failureIconTip}}</span></span>
 </sc-if>
@@ -174,7 +174,7 @@ class Component extends DCLogic {
       failureIconTip: failure && failure.hover ? (failure.tip || failure.text || '') : '',
       failureIconTitle: failure ? (failure.tip || failure.text || '') : '',
       // what a screen reader says for the icon: each failure it holds, newest first, and where the newest happened
-      failureIconLabel: failure ? 'Failures: ' + (failure.all && failure.all.length ? failure.all : [failure.tip || failure.text || '']).join('; ') + (failure.context ? ' (while ' + failure.context + ')' : '') : 'Failures',
+      failureIconLabel: failure ? 'Failures: ' + (failure.all && failure.all.length ? failure.all : [failure.tip || failure.text || '']).join('; ') + (failure.context ? ', from ' + failure.context : '') + (failure.said ? ', ' + failure.said : '') + (failure.root_cause ? '; root cause: ' + failure.root_cause : '') + (failure.context ? ' (while ' + failure.context + ')' : '') : 'Failures',
       failureIconStyle: failure ? 'background: transparent; border: 0; border-radius: 4px; padding: 0 5px; font-size: 16px; line-height: 22px; color: ' + fixTone(failure.tone || 'red') + ';'
         + (failure.pressed || ui.failuresOpen ? ' text-decoration: underline; text-underline-offset: 3px;' : '')
         + (failure.pulse ? ' --gp-wash: ' + FIX_WASH[failure.tone || 'red'] + '; animation: gpFailPulse 0.8s linear infinite;' : '') : '',
@@ -182,6 +182,8 @@ class Component extends DCLogic {
       toggleFailures: () => c.toggleFailures(),
       versionLabel: 'cdd ' + (version.text || 'v1.2.0'),
       versionTip: version.tip || 'CDD v1.2.0 is the latest release.',
+      // the badge's name as a screen reader says it: the version, its colour and what hovering it says
+      versionName: (version.text || 'v1.2.0') + ', ' + (version.tone || 'green') + ': ' + (version.tip || 'CDD v1.2.0 is the latest release.'),
       versionStyle: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; font-size: 12px; background: transparent; border: 1px solid ' + (version.tone && version.tone !== 'green' ? tone(version.tone) : '#2A2A2A') + '; color: ' + (version.tone && version.tone !== 'green' ? tone(version.tone) : '#9B9BA8') + ';',
       // the CDD server's health: the word CDD in the colour of its state, and a sentence on hover
       healthLabel: 'CDD', repoLabel: s.repo || 'abd-cdd', sessionLabel: s.session === null ? 'main' : (s.session || 'graph-fixes'),
