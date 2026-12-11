@@ -373,7 +373,7 @@ with description("a graph built for a chat's call"):
                     self.drawn.data["drawn_in"] = ".context/story-map.drawio"
 
         # Validators refresh one session graph one after another. Each order after the first names the worker's last
-        # answer instead of the server writing its graph out, and the server takes back only what the refresh changed.
+        # answer instead of the server writing its graph out, and the server takes back only what each refresh changed.
         with context("that is refreshed in a worker with each practice's file in turn"):
             with before.all:
                 self.chained = Graph()
@@ -384,8 +384,11 @@ with description("a graph built for a chat's call"):
                 # of them, still as the refresh before read it, reads nothing (*RefreshedFiles*) and runs no worker.
                 self.read_again = sum(1 for answer in answers if answer.startswith("Refreshed"))
 
-            with it("should take each refresh after the first that reads files again as the changes its worker answers"):
-                expect(self.counted.takes).to(equal(self.read_again - 1))
+            # The first sends the worker the whole graph, as a graph opened from its saved graph has no answer of a
+            # worker's yet; its worker answers the changes too, taken in place on the plain nodes the saved graph gave
+            # (card b9cd2b3b9702), rather than the whole graph read back.
+            with it("should take each refresh that reads files again, the first too, as the changes its worker answers"):
+                expect(self.counted.takes).to(equal(self.read_again))
 
             with it("should read again with each practice's file, not only the first"):
                 expect(self.read_again).to(be_above(2))

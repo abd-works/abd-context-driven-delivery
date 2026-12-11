@@ -47,7 +47,9 @@ class _CheckOfOneFile:
             # timed on the repository's whole graph, never on an empty one.
             self.graph.reads.current(True)
         self.held = self.held_nodes
+        started = time.monotonic()
         self._checked(_WARMED_WITH, "warm.json")
+        self.first_seconds = time.monotonic() - started
         started = time.monotonic()
         self.checked_file = self._checked(_CHECKED, "checked.json")
         self.seconds = time.monotonic() - started

@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from mamba import after, before, context, description, it
 
-from harness.graph.graph import Graph, NodeTree
+from harness.graph.graph import Graph, Node, NodeTree
 from harness.graph.spec_support import GraphsMade
 from harness.installation.data_class import data_of
 from harness.installation.json_file import JsonFileBusy
@@ -603,3 +603,42 @@ def _raised(call) -> Exception | None:
     except Exception as raised:
         return raised
     return None
+
+
+def _search_renamed() -> SavedGraph:
+    """The Stories practice saved as ``_saved_with`` saves it, with its story renamed."""
+    from harness.graph.saved_graph import SAVED_SHAPE_VERSION
+    nodes = [_node("e", "Shop For Books", "Epic"), _node("search", "Find Books", "Story")]
+    return SavedGraph.from_document({"version": SAVED_SHAPE_VERSION, "practices": {"stories": {"nodes": nodes, "edges": [_edge("e", "search")]}}})
+
+
+class _ParsedStory(Node):
+    """A story as a practice parsed it, keeping a fact on its own field: what a node read in process holds."""
+
+    graph_facts = ("title",)
+
+
+def _takes_in_place(parsed: bool) -> bool:
+    """Whether a graph holding the saved story, as a plain node or as a parsed one, takes a worker's changes to it in
+    place."""
+    from harness.graph.saved_graph import GraphChanges
+
+    graph = Graph()
+    graph.practices.restore(_saved_with(""))
+    if parsed:
+        graph.practices.named("stories").reading.in_graph.node("search").__class__ = _ParsedStory
+    return graph.practices.takes_in_place(GraphChanges.between(_saved_with(""), _search_renamed()))
+
+
+# Card b9cd2b3b9702: the server took a worker's changes only from an order naming its last answer, so a refresh it sent
+# the whole graph, the first after the server opened its saved graph, read back the whole answer (128 MB on this
+# repository, about 8 s). Changes can be taken in place on plain nodes; a parsed node keeps facts on fields of its own
+# that a change of its data would leave as they were.
+with description("a graph asked whether it takes a worker's changes in place"):
+    with context("holding every node they change as a plain node, as a graph held from its saved graph holds it"):
+        with it("should take them"):
+            expect(_takes_in_place(parsed=False)).to(equal(True))
+
+    with context("holding a node they change as a practice parsed it"):
+        with it("should not take them, leaving the worker's whole answer to be held"):
+            expect(_takes_in_place(parsed=True)).to(equal(False))

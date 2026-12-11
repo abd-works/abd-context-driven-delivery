@@ -377,9 +377,10 @@ class BuildOrder:
 
     @property
     def answers_changes(self) -> bool:
-        """Whether the worker answers what the step changed: for a refresh of a graph the server holds as the worker's
-        last answer said, whose nodes are all plain nodes the changes can be made to."""
-        return self.task.step is BuildStep.REFRESH and self._document.get("state") is None
+        """Whether the worker answers what the step changed: for every refresh, whether the order names the worker's
+        last answer or holds the whole graph. The server takes the changes in place when every node they change is a
+        plain node, and holds the whole answer otherwise (*WorkerBuild* ``_take_answer``)."""
+        return self.task.step is BuildStep.REFRESH
 
     def changes(self, built: SavedGraph) -> GraphChanges | None:
         """What the step changed in the graph it was given, when the order asks for it and the step kept the graph's
@@ -631,11 +632,17 @@ class WorkerBuild:
         return exit_code
 
     def _take_answer(self, answer: Path, changes_file: Path) -> None:
-        """Have the graph take the changes the worker answered, when it answered them, else hold the graph it built."""
+        """Have the graph take the changes the worker answered, when it answered them and the graph takes them in place,
+        else hold the graph it built. A refresh the server sent the whole graph for, as the first after it opened its
+        saved graph, read back the whole answer, 128 MB on this repository (card b9cd2b3b9702); a node a practice
+        parsed in this process keeps facts on fields of its own, so a graph holding one among those changed holds the
+        whole answer, when the worker wrote it, instead (``GraphPractices.takes_in_place``)."""
         if changes_file.is_file():
-            self._take(GraphChanges.from_text(changes_file.read_text(encoding="utf-8")))
-        else:
-            self._graph.practices.hold(SavedGraph.from_file(answer))
+            changes = GraphChanges.from_text(changes_file.read_text(encoding="utf-8"))
+            if not answer.is_file() or self._graph.practices.takes_in_place(changes):
+                self._take(changes)
+                return
+        self._graph.practices.hold(SavedGraph.from_file(answer))
 
     def _take(self, changes: GraphChanges) -> None:
         """Change what the open practices hold as a worker's changes say (*GraphPractices* ``take``): the graph then

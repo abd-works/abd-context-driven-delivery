@@ -158,6 +158,21 @@ class GraphPractices:
             practice.reading.in_graph.restore.links(record)
         self.rebuild_trees()
 
+    def takes_in_place(self, changes: GraphChanges) -> bool:
+        """Whether every node changes changes that the graph holds already is a plain node, as one held from a saved
+        graph or a worker's answer is, whose facts are all in its data: a node a practice parsed in this process keeps
+        facts on fields of its own, which taking a change of its data in place would leave as they were."""
+        from harness.graph.graph import Node
+
+        for key, record in changes.practices.items():
+            practice = self.held.get(key)
+            if practice is None or record.is_empty:
+                continue
+            held = practice.reading.in_graph
+            if any(type(node) is not Node for kept in record.nodes if (node := held.node(kept.node_id)) is not None):
+                return False
+        return True
+
     def take(self, changes: GraphChanges) -> int:
         """Change what the open practices hold as changes say: every practice's nodes first, then the edges, which may
         cross practices, and the violations; then each changed practice's tree. The graph then holds what the build the

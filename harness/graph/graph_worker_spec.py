@@ -262,3 +262,30 @@ with description("a kept graph worker given the whole graph again after its last
     with context("for a read"):
         with it("should carry it out on a graph of its own, writing its whole answer"):
             expect(_kept_worker_given_the_whole_graph_after_its_answer(BuildStep.READ)[0]).to(equal(True))
+
+
+def _first_order_holding_the_whole_graph(step: BuildStep) -> tuple[bool, bool]:
+    """Have a kept worker that holds no graph yet carry out an order of step holding the whole graph, as the server sends
+    the first refresh after it opened its saved graph; whether the order's whole answer and what it changed were
+    written."""
+    folder = Path(tempfile.mkdtemp())
+    graph, kept = Graph([]), KeptGraph()
+    try:
+        (folder / "order.json").write_text(BuildOrder.from_graph(graph, BuildTask(step, checks=False), SavedGraph.from_graph(graph)).text, encoding="utf-8")
+        kept.carry_out(str(folder / "order.json"), str(folder / "answer.json"), str(folder / "changes.json"))
+        return (folder / "answer.json").is_file(), (folder / "changes.json").is_file()
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+# Card b9cd2b3b9702: the first refresh after the server opened its saved graph holds the whole graph, and a worker that
+# held none answered only the whole graph, which the server read back (128 MB on this repository, about 8 s), the most
+# of a first node edit's 54 s.
+with description("a kept graph worker's first order, holding the whole graph"):
+    with context("for a refresh"):
+        with it("should write what the refresh changed beside its whole answer, so the server takes only the changes"):
+            expect(_first_order_holding_the_whole_graph(BuildStep.REFRESH)).to(equal((True, True)))
+
+    with context("for a read"):
+        with it("should write its whole answer alone"):
+            expect(_first_order_holding_the_whole_graph(BuildStep.READ)).to(equal((True, False)))
