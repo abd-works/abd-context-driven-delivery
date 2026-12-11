@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { INSTRUCTIONS_FILE } from './queue/queue-instructions'
 import { QUEUE_INSTRUCTIONS_COPY } from './queue/queue-instructions.test.fixture'
 import { IDLE_GREY, LOOK, robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
-import { shownTitleOf, storyPathRuns, titleOf } from './queue/queue-view'
+import { storyPathRuns } from './queue/queue-view'
 import { nodeLinkName } from './queue/decision-links'
 import { agentsAtWorkAfter } from './queue/prompt-queue'
 
@@ -2339,8 +2339,25 @@ test("a card's step count stands before its title in a box of one width, and a p
   await ui.press({ key: 'steps-a' })
   await ui.unmount()
 
-  expect([lead?.text.includes('1/2'), lead?.text.includes('1 of 2 steps done — show the steps'), other?.text.includes('+'), lead?.props.width, other?.props.width, card.indexOf('"steps-a"') < card.indexOf('"card-title-a"'), (seeded.stored.openCards?.value as Record<string, boolean>).a])
-    .toEqual([true, true, true, 5, 5, true, true])
+  expect([lead?.text.includes('1/2'), other?.text.includes('+'), lead?.props.width, other?.props.width, card.indexOf('"steps-a"') < card.indexOf('"card-title-a"'), (seeded.stored.openCards?.value as Record<string, boolean>).a])
+    .toEqual([true, true, 5, 5, true, true])
+})
+
+// The person, 2026-12-11: remove the step count's tooltip ("0/2"), and the robots need no tooltip any more, working or
+// not: the colour says it all.
+test("a card's step count, a robot's picture, its count and its name carry no tip", async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  seeded.stored.workingAgents = { value: ['s1'], version: 1 }
+  const held = seeded.stored.queue!.value as { prompts: Record<string, unknown>[] }
+  const steps = [{ text: 'Read the epic', state: 'pending' }, { text: 'Write the stories', state: 'pending' }]
+  seeded.stored.queue = { value: { ...held, prompts: held.prompts.map(prompt => prompt.id === 'a' ? { ...prompt, steps } : prompt) }, version: 2 }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const tips = await Promise.all(['steps-a-tip', 'collapse-agent-1-tip', 'agent-progress-1-tip', 'agent-name-1-tip'].map(key => ui.find({ type: 'Box', key })))
+  const drawn = await Promise.all(['steps-a', 'collapse-agent-1', 'agent-progress-1', 'agent-name-1'].map(key => ui.find({ key })))
+  await ui.unmount()
+
+  expect([tips.map(tip => tip === undefined), drawn.map(element => element !== undefined)]).toEqual([[true, true, true, true], [true, true, true, true]])
 })
 
 // The person: "line up the …", then, with the … and the corner toolbar gone: the controls "can't displace or go over the
@@ -3953,36 +3970,6 @@ test('with CDD_QUEUE_BAND_PERF=1, a press and its draws go into the timing log i
   const { written } = await timingLogAfterPress($, on, '1')
 
   expect(written.map(path => path.split('\\').join('/'))).toEqual(['C:/Users/me/.cdd/queue-band-perf.log'])
-})
-
-/** The tip on Sparky's picture and on its name, its sub-agent s1 in a turn when isRunning, and Sparky's first card. */
-async function sparkyTips($: TestEngine, on: TestOn, isRunning: boolean, waiting: { item: string; step: number; question: string; title: string; is_open: boolean }[] = []) {
-  const seeded = groupedQueue(on)
-  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
-  seeded.stored.workingAgents = { value: isRunning ? ['s1'] : [], version: 1 }
-  if (waiting.length > 0) {
-    const held = seeded.stored.queue!.value as Record<string, unknown>
-    seeded.stored.queue = { value: { ...held, waiting_decisions: waiting }, version: 2 }
-  }
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const boxes = [await ui.find({ type: 'Box', key: 'collapse-agent-1-tip' }), await ui.find({ type: 'Box', key: 'agent-name-1-tip' })]
-  await ui.unmount()
-  // A tip is the last child of its control's box, placed out of the flow: its words, apart from the control's own.
-  return boxes.map(box => JSON.stringify((box?.children as unknown[] | undefined)?.at(-1) ?? '').match(/"children":\["([^"]*)"\]/)?.[1] ?? '')
-}
-
-// The person, 2026-12-10: "and the tooltip should say not working". The picture and the name name where the robot stands.
-test("a grey robot's picture and name say Not working in their tip", async ($, on) => {
-  expect(await sparkyTips($, on, false)).toEqual(['Not working', 'Not working'])
-})
-
-test("an orange robot's picture and name say Working on its card's title in their tip", async ($, on) => {
-  const working = `Working on ${shownTitleOf(titleOf(QUEUED[0] as never))}`
-  expect(await sparkyTips($, on, true)).toEqual([working, working])
-})
-
-test("a yellow robot's picture and name say Waiting for your decision in their tip", async ($, on) => {
-  expect(await sparkyTips($, on, true, [{ item: 'a', step: 1, question: 'Look at it', title: 'Look at it', is_open: false }])).toEqual(['Waiting for your decision', 'Waiting for your decision'])
 })
 
 /** Bolt's one card, 'b', changed as given, and the text of Bolt's line on the robot list; Bolt's sub-agent, b1, in a

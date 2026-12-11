@@ -392,11 +392,10 @@ function StepCountView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPr
   const elements = $.ui.resolve(e)
   const { Box } = elements
   const steps = prompt.steps ?? []
-  const shown = prompt.is_open ? 'hide the steps' : 'show the steps'
   return (
     <Box key={`steps-box-${prompt.id}`} width={COUNT_COLUMNS} flexShrink={0}>
       {steps.length > 0
-        ? QuietButtonView(elements, `steps-${prompt.id}`, progressOf(steps), `${stepsDoneTipOf(steps)} — ${shown}`, () => toggleCardOpen($, prompt))
+        ? QuietButtonView(elements, `steps-${prompt.id}`, progressOf(steps), undefined, () => toggleCardOpen($, prompt))
         : QuietButtonView(elements, `steps-${prompt.id}`, '+', 'Add a step', () => addStep($, prompt))}
     </Box>
   )
@@ -439,11 +438,6 @@ function ControlsView($: EngineInterface, e: AbovePromptEvent, key: string, cont
   )
 }
 
-/** A card's count in words, such as 3 of 4 steps done. */
-function stepsDoneTipOf(steps: PromptStep[]): string {
-  return `${steps.filter(step => step.state === 'done').length} of ${steps.length} steps done`
-}
-
 /** One glyph of a controls box, such as ✕ or ↵: dim, in a box of its own GLYPH_COLUMNS wide that the press lands on,
  * held in a plain Button as a pressed title is, so the desktop draws no native button around it, whose padding made ✕ and
  * ↵ fill an 8-cell controls box and pushed ↑ and ↓ out of sight. The pointer over it lights its box; its tip says what
@@ -461,10 +455,12 @@ function GlyphButtonView(elements: ReturnType<EngineInterface['ui']['resolve']>,
 /** The tint behind a controls glyph under the pointer: lighter than a line's own hover tint, which it stands on. */
 const GLYPH_HOVER_TINT = '#45454D'
 
-/** One control of a line: plain words, dim until the pointer is over its line, with its tip above it. */
-function QuietButtonView(elements: ReturnType<EngineInterface['ui']['resolve']>, key: string, label: string, tip: string, onPress: (press: { surface: RenderSurface }) => unknown) {
+/** One control of a line: plain words, dim until the pointer is over its line, with its tip above it when it has one; a
+ * count, such as a card's 1/2 or a robot's, has none, as the count says it. */
+function QuietButtonView(elements: ReturnType<EngineInterface['ui']['resolve']>, key: string, label: string, tip: string | undefined, onPress: (press: { surface: RenderSurface }) => unknown) {
   const { Button } = elements
-  return TipView(elements, key, tip, <Button key={key} plain dimColor hover={{ dimColor: false }} label={label} onPress={onPress} />)
+  const control = <Button key={key} plain dimColor hover={{ dimColor: false }} label={label} onPress={onPress} />
+  return tip ? TipView(elements, key, tip, control) : control
 }
 
 /** A title as the band draws it: on one line, without a mark such as [decision required] or a number before it, and cut
@@ -597,7 +593,6 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
   const progress = robotStateOf(items, state.workingRobots.includes(name))
   const standing = robotStandingOf(progress, state.waitingDecisions.some(decision => items.some(item => item.id === decision.item)))
   const colour = STANDING_COLOURS[standing]
-  const standingTip = standingTipOf(standing, items)
   const picture = 'Svg' in elements
     ? <elements.Svg key={`robot-${number}`} source={robotOfKindSvgOf(kind, place, standing)} alt={`${name}, a ${kind ? `${kind} ` : ''}robot`} width={ROBOT_PIXELS} height={ROBOT_PIXELS} />
     : <Text key={`robot-${number}`} color={colour}>🤖</Text>
@@ -614,15 +609,13 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
     <Box key={`agent-robot-${number}`} flexDirection="column" width="100%">
       <Box key={`agent-robot-row-${number}`} flexDirection="row" alignItems="center" gap={1} width="100%" hover={{ backgroundColor: HOVER_TINT }}>
         <Box key={`robot-box-${number}`} flexShrink={0}>
-          {TipView(elements, `collapse-agent-${number}`, standingTip,
-            <Button key={`collapse-agent-${number}`} plain label={name} onPress={() => toggleAgentQueue($, place)}>{picture}</Button>)}
+          <Button key={`collapse-agent-${number}`} plain label={name} onPress={() => toggleAgentQueue($, place)}>{picture}</Button>
         </Box>
         <Box key={`agent-progress-box-${number}`} flexShrink={0}>
-          {QuietButtonView(elements, `agent-progress-${number}`, count, robotCountTipOf(items, progress), () => toggleAgentQueue($, place))}
+          {QuietButtonView(elements, `agent-progress-${number}`, count, undefined, () => toggleAgentQueue($, place))}
         </Box>
         <Box key={`agent-name-box-${number}`} flexShrink={0}>
-          {TipView(elements, `agent-name-${number}`, standingTip,
-            PressedWordsView($, e, `agent-name-${number}`, name, <Text bold color={colour}>{name}</Text>, () => editRobotName($, name)))}
+          {PressedWordsView($, e, `agent-name-${number}`, name, <Text bold color={colour}>{name}</Text>, () => editRobotName($, name))}
         </Box>
         <Box key={`agent-theme-box-${number}`} flexGrow={1} flexShrink={1} minWidth={0}>
           {PressedWordsView($, e, `agent-theme-${number}`, topic || 'add a topic',
@@ -646,25 +639,8 @@ function robotStandingOf(progress: string, isAsking: boolean): RobotStanding {
   return progress === WORKING ? 'working' : 'idle'
 }
 
-/** The tip on a robot's picture and name, naming where it stands in the words of its colour: Working on the card it
- * works, its first card not done, by its title cut to a short line; Waiting for your decision; or Not working. */
-function standingTipOf(standing: RobotStanding, items: QueuedPrompt[]): string {
-  if (standing === 'asking') return 'Waiting for your decision'
-  if (standing === 'idle') return 'Not working'
-  const card = items.find(item => !item.is_done && (item.steps ?? []).some(step => step.state === 'in_progress')) ?? items.find(item => !item.is_done)
-  return card ? `Working on ${cutAtWord(shownTitleOf(titleOf(card)), STANDING_TIP_COLUMNS)}` : 'Working'
-}
-
-/** The most columns of a card's title a robot's tip names, so the tip stays one short line over the band. */
-const STANDING_TIP_COLUMNS = 50
-
 /** The colour of a robot's name for where it stands, the same as its picture's. */
 const STANDING_COLOURS: Record<RobotStanding, string> = { working: LOOK.accent, asking: LOOK.human, idle: IDLE_GREY }
-
-/** A robot's count in words, such as 1 of 3 cards done, working — show its cards. */
-function robotCountTipOf(items: { is_done?: boolean }[], progress: string): string {
-  return `${items.filter(item => item.is_done).length} of ${items.length} cards done, ${progress} — show its cards`
-}
 
 /** What the cdd server answers for a robot by its name, such as its theme or what it waits on the person for, matched to
  * its name with no regard to case or outer spaces, as the queue matches robots; empty for a robot it names nothing for. */
