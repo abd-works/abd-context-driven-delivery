@@ -187,10 +187,13 @@ class SessionFiles:
         return [listing.of_root(entry) for entry in self._placed(entries)]
 
     def every_one_by(self, listing: FileListing, entries: list[FileEntry]) -> list[FileEntry]:
-        """entries, files of the session's folders, each with the fidelities whose files it is and the link it is
-        published at, every one listed whatever is selected (``of_any``): All files, which no practice, fidelity or
-        format filter narrows."""
-        return [listing.of_any(entry) for entry in self._placed(entries)]
+        """entries, files of the session's folders, each with the link it is published at, every one listed whatever is
+        selected (``of_any``): All files, which no practice, fidelity or format filter narrows. No fidelity is asked
+        which files are its: deciding that reads the session's knowledge graph, so a listing of some 8,000 files would
+        wait out the graph's first read after a restart, minutes on a whole repository, for fidelities All files never
+        filters on (card ae8177b9ed81)."""
+        repo = self._session.repo.root
+        return [listing.of_any(entry.linked(publication_of(repo / entry.path))) for entry in entries]
 
     def _placed(self, entries: list[FileEntry]) -> list[FileEntry]:
         """entries, each with the fidelities whose files it is (none for a file no fidelity declares) and the link it is

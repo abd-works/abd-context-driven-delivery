@@ -687,8 +687,8 @@ with description("session.all_files") as self:
         with it("should show a file no fidelity declares"):
             expect(self.shown["board/notes.txt"]).to(equal(True))
 
-        with it("should still say which fidelities each file is of"):
-            expect(self.fidelities["board/.context/story-map.md"]).to(contain("stories-story-map"))
+        with it("should name no fidelity of a file, since All files filters on none"):
+            expect(self.fidelities["board/.context/story-map.md"]).to(equal([]))
 
         with context("that leaves Stories turned off"):
             with before.all:
@@ -715,6 +715,21 @@ with description("session.all_files") as self:
 
             with it("should not ask DDD which files are its"):
                 expect(self.asked).to(equal([]))
+
+    # Card ae8177b9ed81: All files hung for ten minutes while the session's graph made its first read after a restart,
+    # since deciding each file's fidelities reads the graph.
+    with context("with the session's knowledge graph still making its first read"):
+        with before.all:
+            from unittest.mock import PropertyMock, patch
+
+            from space.session.session_graph import SessionGraph
+
+            session = _board_session()
+            with patch.object(SessionGraph, "graph", new_callable=PropertyMock, side_effect=AssertionError("All files waited on the graph")):
+                self.listed_beside_read = [entry.path for entry in session.all_files()]
+
+        with it("should list every file without waiting on the graph"):
+            expect(self.listed_beside_read).to(equal(["board/.context/story-map.md", "board/notes.txt"]))
 
 
 # The person's answer (2026-12-08): the viewer marks what is not committed, so a file being worked on, such as a sketch,
