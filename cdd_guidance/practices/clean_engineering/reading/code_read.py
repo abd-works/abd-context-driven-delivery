@@ -434,10 +434,23 @@ class ClassNodes:
         for parameter in self._in_graph.nodes("Parameter"):
             if relinked.links(parameter.source.file):
                 self._link_parameter(parameter)
-        for cls, kind, target in self._written:
-            related = self._index.file(cls.source.file).class_named(target)
-            if related is not None:
-                self._graph.edges.relate(kind, cls, related)
+        written = [(cls, kind, self._index.file(cls.source.file).class_named(target)) for cls, kind, target in self._written]
+        written = [(cls, kind, related) for cls, kind, related in written if related is not None]
+        self._forget_read_of(written)
+        for cls, kind, related in written:
+            self._graph.edges.relate(kind, cls, related)
+
+    def _forget_read_of(self, written: "list[tuple[Node, str, Node]]") -> None:
+        """Drop each edge the read made from a field (``REACHED_FACT``) that a person has since written as the same
+        relationship, so the written one is recorded afresh, with no read mark: recorded over the read edge it would
+        keep the read's facts, and a refresh that links its class again without reading its model would then drop it
+        as one it read."""
+        read = {(id(cls), kind, id(related)) for cls, kind, related in written if self._is_read(kind, cls, related)}
+        if read:
+            self._in_graph.edge_index.drop(lambda edge: (id(edge.parent), edge.kind, id(edge.child)) in read)
+
+    def _is_read(self, kind: str, cls: "Node", related: "Node") -> bool:
+        return any(edge.child is related and REACHED_FACT in edge.facts for edge in self._graph.edges.from_parent(kind, cls))
 
     def _forget_links_of(self, relinked: "RelinkedFiles") -> None:
         """Drop the edges a type names from each member of the files a refresh links again, and each class's

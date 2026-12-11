@@ -7,6 +7,8 @@ from expects import be_true, contain, equal, expect, have_key
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS
+from cdd_guidance.practices.clean_engineering.reading.code_file import REACHED_FACT
 from cdd_guidance.practices.clean_engineering.reading.code_read import ClassNodes
 from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
 from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
@@ -73,8 +75,14 @@ def _relationships_of_till(fixture) -> list[tuple[str, str, str]]:
     """Each relationship the till has with a class its fields hold: its kind, and the class's name and file."""
     graph = fixture.practice.reading.graph
     till = next(node for node in fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "Till")
-    kinds = ("composition", "aggregation", "association")
-    return [(kind, edge.child.name, edge.child.source.file) for kind in kinds for edge in graph.edges.from_parent(kind, till)]
+    return [(kind, edge.child.name, edge.child.source.file) for kind in FIELD_RELATIONSHIPS for edge in graph.edges.from_parent(kind, till)]
+
+
+def _relationship_facts_of_till(fixture, name: str) -> list[tuple[str, bool]]:
+    """Each relationship the till has with the class of name: its kind, and whether the read found it from a field."""
+    graph = fixture.practice.reading.graph
+    till = next(node for node in fixture.practice.reading.in_graph.nodes("OoadClass") if node.name == "Till")
+    return [(kind, REACHED_FACT in edge.facts) for kind in FIELD_RELATIONSHIPS for edge in graph.edges.from_parent(kind, till) if edge.child.name == name]
 
 
 # A Clean Engineering class model of the shop folder, describing a ledger no code declares yet.
@@ -579,6 +587,36 @@ with description("Clean Engineering reading code into its graph"):
 
         with it("should read again the relationship the till's other field gives it"):
             expect(_relationships_of_till(self.fixture)).to(contain(("association", "Basket", "shop/basket.py")))
+
+    # Card 2d981fb8cda1: the read found the till's association with Line first, then a person wrote that same
+    # relationship on the till's model. The written relationship is one edge with the read one, and keeps no read mark,
+    # so a refresh that links the till again without reading its model never drops it.
+    with context("with a relationship a person writes on a class after the read found the same one"):
+        with before.all:
+            till = (
+                "from shop.cart import Line\nfrom shop.basket import Basket\n\n\nclass Till:\n"
+                "    def __init__(self, line: Line, basket: Basket) -> None:\n        self.line: Line = line\n        self.basket: Basket = basket\n"
+            )
+            self.fixture = practice_from_files({
+                "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    pass\n", "pos/till.py": till,
+                "shop/.context/module-context.md": "# Shop\n", "pos/.context/module-context.md": "# Pos\n",
+            })
+            self.read_first = _relationship_facts_of_till(self.fixture, "Line")
+            model = self.fixture.root / "pos/.context/pos-model.md"
+            model.write_text("# pos\n\n## Till <<Entity>>\n\n------\n+ << association >> line: Line\n----\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(model)])
+            self.written = _relationship_facts_of_till(self.fixture, "Line")
+            (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    pass  # read again\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/basket.py")])
+
+        with it("should have read the association from the till's field first"):
+            expect(self.read_first).to(equal([("association", True)]))
+
+        with it("should keep the association the person wrote with no read mark"):
+            expect(self.written).to(equal([("association", False)]))
+
+        with it("should keep the association the person wrote through a refresh that links the till again"):
+            expect(_relationship_facts_of_till(self.fixture, "Line")).to(equal([("association", False)]))
 
     with context("with a refresh that adds a class a member of another file names"):
         with before.all:
