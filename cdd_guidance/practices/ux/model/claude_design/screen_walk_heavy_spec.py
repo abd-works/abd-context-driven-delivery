@@ -11,7 +11,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.ux.model.claude_design.fixture_screen import FixtureScreen, ScenarioSource
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import STILL, StoryCanvasWalk
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
-from cdd_guidance.practices.ux.model.nodes import Screen
+from cdd_guidance.practices.ux.model.nodes import Interaction, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import linked, path_of
 from harness.design_canvas.versions import CanvasVersions
@@ -57,10 +57,10 @@ _WARNS = """class Component extends DCLogic {
   }
 }"""
 
-# A screen with a state for each step group of a scenario with two actions, picked by the group's position.
+# A screen with a state for each step group of a scenario with two When→Then pairs, picked by the group's position:
+# where the first pair leaves the cart, then where the second does.
 _FOLLOWS_EACH_GROUP = """class Component extends DCLogic {
   scenarioStates() { return {"Add a line, then remove one": [
-    {"lines": [{"plan": "Atlas", "price": 193}]},
     {"lines": [{"plan": "Atlas", "price": 193}, {"plan": "Ace", "price": 153}]},
     {"lines": [{"plan": "Ace", "price": 153}]}]}; }
   renderVals() {
@@ -156,22 +156,28 @@ def _two_actions_map() -> StoryMap:
     return story_map
 
 
-def _ux_map(*shown_steps: tuple[str, int]) -> UxMap:
-    """The Cart screen showing Add Line To Cart and each of shown_steps, a step's key with its place in its scenario."""
+def _ux_map(scenario: str = "", *pairs: tuple) -> UxMap:
+    """The Cart screen showing Add Line To Cart and carrying out each of pairs of scenario (``Story › Scenario``), each
+    pair its When and its Then, each a step's words and its place in the scenario, through an interaction of its own.
+    With no pairs the screen carries out none, so the explorer derives the scenario's groups for it."""
     screen = Screen("Cart", 1)
     screen.prototype = "screens/cart.dc.html"
     screen.show_story(linked(_LINE_EPICS, "Add Line To Cart"))
-    for step, place in shown_steps:
-        screen.show_step(linked(_LINE_EPICS, step, place))
+    for (when, when_place), (then, then_place) in pairs:
+        interaction = Interaction(f"carry out {when}", len(screen.interactions))
+        interaction.pair_with(linked(_LINE_EPICS, f"{scenario} › {when}", when_place), [linked(_LINE_EPICS, f"{scenario} › {then}", then_place)])
+        screen.append_interaction(interaction)
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map
 
 
 def _two_actions_ux_map() -> UxMap:
-    """The screen shows the step before each Then and the last step, so each action and its outcome is a group."""
-    return _ux_map(*((f"Add Line To Cart › Add a line, then remove one › {step}", place) for step, place in
-                     (('the Customer adds a line', 2), ('the Customer removes a line', 4), ('the cart holds only "Ace" at $153/mo', 5))))
+    """The screen carries out both When→Then pairs, so each pair is a step group ending on its Then: the Given, the
+    first When and its Then; then the second When and its Then."""
+    return _ux_map("Add Line To Cart › Add a line, then remove one",
+                   (("the Customer adds a line", 2), ('the cart holds "Atlas" and "Ace" at $346/mo', 3)),
+                   (("the Customer removes a line", 4), ('the cart holds only "Ace" at $153/mo', 5)))
 
 
 def _named_after_its_value_map() -> StoryMap:
