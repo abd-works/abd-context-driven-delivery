@@ -79,6 +79,7 @@ screen:
     - screen-is-a-prototype
     - screen-follows-scenario
     - every-scenario-has-a-state
+    - every-scenario-of-a-shown-story-reaches-a-screen
 
 region:
   fidelity: ia

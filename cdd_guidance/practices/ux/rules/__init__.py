@@ -1,6 +1,12 @@
 """UX graph rule classes."""
 
-from cdd_guidance.practices.ux.rules.canvas_rules import EveryScenarioHasAState, ScenarioListedOnce, ScreenFollowsScenario, ScreenIsAPrototype
+from cdd_guidance.practices.ux.rules.canvas_rules import (
+    EveryScenarioHasAState,
+    EveryScenarioOfAShownStoryReachesAScreen,
+    ScenarioListedOnce,
+    ScreenFollowsScenario,
+    ScreenIsAPrototype,
+)
 from cdd_guidance.practices.ux.rules.canvas_source_rules import PositionsHoldNoData, ScreenFilesFromProduction
 from cdd_guidance.practices.ux.rules.screen_rules import InteractionCarriesAWholePair, ScreenNamesUseDomainTerms, ScreenStoryBudget
 
@@ -10,6 +16,7 @@ RULES: tuple = (
     ScreenIsAPrototype(),
     ScreenFollowsScenario(),
     EveryScenarioHasAState(),
+    EveryScenarioOfAShownStoryReachesAScreen(),
     ScenarioListedOnce(),
     ScreenFilesFromProduction(),
     PositionsHoldNoData(),

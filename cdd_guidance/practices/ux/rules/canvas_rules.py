@@ -116,6 +116,31 @@ class EveryScenarioHasAState(PracticeGraphRule):
         return shown
 
 
+class EveryScenarioOfAShownStoryReachesAScreen(PracticeGraphRule):
+    """A screen that shows only some scenarios of a story no screen shows whole leaves the story's other scenarios on no
+    screen unless another screen shows them: each scenario of that story shows on a screen, through a screen's
+    ``showsScenarios`` edge or its story's ``shows`` edge, so no scenario of a story on the canvas is left without one."""
+
+    slug = "every-scenario-of-a-shown-story-reaches-a-screen"
+    node_types = ("Screen",)
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        tree = StoryTree.of_graph(context.graph)
+        if tree is None:
+            return []
+        stories: list[Node] = []
+        for scenario in context.targets(node, "showsScenarios"):
+            story = tree.story_of(scenario)
+            if story is not None and not context.targets(story, "shownOn") and not any(story is held for held in stories):
+                stories.append(story)
+        unplaced = [StoryTree.key_of(scenario) for story in stories for scenario in tree.scenarios(story)
+                    if not context.targets(scenario, "shownOn")]
+        if not unplaced:
+            return []
+        return [Finding(node, f"Screen {node.name!r} shows part of a story no screen shows whole; these of its scenarios "
+                              f"show on no screen: {', '.join(unplaced)}.")]
+
+
 class ScenarioListedOnce(PracticeGraphRule):
     """The canvas's story explorer lists each scenario once under its story."""
 
