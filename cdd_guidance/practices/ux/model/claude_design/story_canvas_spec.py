@@ -734,16 +734,16 @@ with description("a Claude Design story map") as self:
             expect(self.files["project/Main.dc.html"]).to(contain('aria-label="See the plan catalog › the Customer has no account"'))
 
     with context("rendered with a story whose name holds double braces"):
-        with before.each:
+        with before.all:
             story_map = _story_map()
             story_map.epics[0].epics[0].stories[0].name = "Show {{Product}}"
             screen = Screen("Plan catalog", 1)
             screen.prototype = "plan-catalog.dc.html"
             screen.show_story(linked(_PLAN_EPICS, "Show {{Product}}"))
-            self.files = GraphCanvas.of(story_map, _ux_map(screen)).files()
+            self.braced = GraphCanvas.of(story_map, _ux_map(screen)).files()
 
         with it("draws the story's card with the braces kept apart, so the template shows them as written"):
-            expect(self.files["project/Main.dc.html"]).to(contain("<span>Show {<template></template>{Product}}</span>"))
+            expect(self.braced["project/Main.dc.html"]).to(contain("<span>Show {<template></template>{Product}}</span>"))
 
         with it("draws the story in its screen's panel the same way"):
-            expect(self.files["project/context/plan-catalog.dc.html"]).to(contain('<div class="cx-story cx-on">Show {<template></template>{Product}}</div>'))
+            expect(self.braced["project/context/plan-catalog.dc.html"]).to(contain('<div class="cx-story cx-on">Show {<template></template>{Product}}</div>'))

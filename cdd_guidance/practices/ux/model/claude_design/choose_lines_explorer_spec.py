@@ -90,7 +90,7 @@ with description("the story explorer drawn from pml-web's Choose Lines scenario 
 
     with it("should name an outline's rows for each class its step group links, titled by the outline"):
         voucher = next(story for story in self.choose_lines["s"] if story["n"] == "Apply Voucher")
-        named = voucher["c"][0]["t"][0]["e"]
+        named = voucher["c"][0]["t"][1]["e"]
         expect({key.rsplit(":", 1)[1]: [(self.examples[key][place]["t"], self.examples[key][place]["n"]) for place in places]
                 for key, places in named.items()}).to(equal({
                     name: [(voucher["c"][0]["n"], row) for row in ("ALL10", "CART10", "TRAVEL25")] for name in ("Cart", "AppliedVoucher")}))

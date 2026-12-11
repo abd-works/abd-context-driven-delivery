@@ -58,7 +58,8 @@ with story("Narrow A Class Box's Model To What Was Picked"):
             self.project = LinkedTermsProject()
             self.page = _explorer(self.project)
         with when("the Person picks that step, opens the term Cart and switches the filter to in scope only"):
-            self.used = _used_members(self.page, 0)
+            # The step group of the When realized as Catalog.open, Plan.list and Cart.add: the Givens are group 0.
+            self.used = _used_members(self.page, 1)
         with then("Cart's class box shows only its member add"):
             expect(self.used).to(equal(["+ add(line)"]))
             self.project.remove()
