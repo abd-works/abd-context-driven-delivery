@@ -1,5 +1,6 @@
 """A graph build, and where it runs: in this process, or in a worker process while a chat's call is being answered."""
 
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import shutil
@@ -218,13 +219,17 @@ def _answer_on_disk(folder: Path, name: str) -> Path:
     return path
 
 
-class _KeptWhileRemoved(type(Path())):
-    """An answer on disk whose removal lets another build take its answer meanwhile, as a build that let the reads go
-    takes its answer on its own thread while the graph removes the answers it replaced."""
+class _ReplacedUntilCleared(list):
+    """The answers a graph replaced, where another build takes its answers once the removal has gone through them and
+    before the list is cleared, as a build that let the reads go takes its answers on its own thread meanwhile."""
 
-    def unlink(self, missing_ok: bool = False) -> None:
-        super().unlink(missing_ok)
-        self.answer.keep(self.newer)
+    def __init__(self, replaced: list[Path], meanwhile: Callable[[], None]) -> None:
+        super().__init__(replaced)
+        self._meanwhile = meanwhile
+
+    def __iter__(self) -> Iterator[Path]:
+        yield from super().__iter__()
+        self._meanwhile()
 
 
 # Card 1e2693a5c20b: validate failed with FileNotFoundError on answer-11.json. A worker carried out an order from it,
@@ -249,36 +254,18 @@ with describe("an answer on disk that the graph replaces with a newer one"):
             _answered_another(self.answer, 0)
             expect(self.replaced.is_file()).to(equal(False))
 
-    with context("queued with another answer replaced after it"):
-        with it("is removed with the other, both at once"):
-            second = self.folder / "answer-2.json"
-            self.answer.keep(_answer_on_disk(self.folder, "answer-3.json"))
-            self.answer.drop_replaced()
-            expect([self.replaced.is_file(), second.is_file()]).to(equal([False, False]))
-
-    with context("that the graph holds again, as it does once it takes that answer back"):
-        with it("stays on disk, while the other replaced answer is removed"):
-            second = self.folder / "answer-2.json"
-            self.answer.keep(self.replaced)
-            self.answer.drop_replaced()
-            expect([self.replaced.is_file(), second.is_file()]).to(equal([True, False]))
-
-    with context("whose removal lets another build replace an answer meanwhile"):
+    # Card 4db3b4efe744: the removal went through the list, another build replaced answers, then the list was cleared,
+    # so those answers were never removed.
+    with context("that another build replaces answers after, once the removal has gone through the list"):
         with before.each:
-            replaced = _KeptWhileRemoved(self.folder / "answer-3.json")
-            replaced.write_text("{}", encoding="utf-8")
-            replaced.answer, replaced.newer = self.answer, _answer_on_disk(self.folder, "answer-4.json")
-            self.answer.keep(replaced)
-            self.meanwhile = _answer_on_disk(self.folder, "answer-5.json")
-            self.answer.keep(self.meanwhile)
+            held = self.folder / "answer-2.json"
+            later = [_answer_on_disk(self.folder, "answer-3.json"), _answer_on_disk(self.folder, "answer-4.json"), held]
+            self.answer._replaced = _ReplacedUntilCleared(self.answer._replaced, lambda: [self.answer.keep(answer) for answer in later])
             self.answer.drop_replaced()
 
-        with it("leaves the answer replaced meanwhile for the next build, not lost"):
-            expect(self.meanwhile.is_file()).to(equal(True))
-
-        with it("has the next build to take the worker's turn remove it"):
+        with it("has the next build remove them, all but the answer the graph holds again"):
             self.answer.drop_replaced()
-            expect(self.meanwhile.is_file()).to(equal(False))
+            expect(sorted(answer.name for answer in self.folder.iterdir())).to(equal(["answer-2.json"]))
 
 
 with describe("a worker's order that starts from an answer on disk"):
