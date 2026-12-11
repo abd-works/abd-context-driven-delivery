@@ -19,11 +19,13 @@ const SENTENCE_MARKS = /[.,;:!?]+$/
 /** Where a design canvas is published: as an artifact, or in Claude Design. */
 const DESIGN_CANVAS = /^https:\/\/claude\.ai\/(?:artifact|design)\//
 
-/** A node a question names by its path, as the canvas's story explorer rows write it (id:sell-books/fill-cart/add-book-to-cart). */
-const NODE_PATH = /\bid:([a-z0-9][a-z0-9-]*(?:\/[a-z0-9-]+)*)/i
+/** A node a question names by its path, as the canvas's story explorer rows write it (id:sell-books/fill-cart/add-book-to-cart):
+ * id: in lower case, then every character up to the next space, less the punctuation that ends a sentence or a bracket
+ * after it, so capitals and letters beyond ASCII keep the whole path and its key is the node's. */
+const NODE_PATH = /(?<![\p{L}\p{N}_])id:(\S*[^\s.,;:!?)\]'"])/u
 
-/** What the band says under a decision that links to a design canvas but names no node by its path: the canvas opens in
- * play mode on its story explorer, and the person opens the step's story there. A link that names its node opens the
+/** What the band says under a decision that links to a design canvas but names no node by its path: the canvas opens on
+ * its story explorer, and the person opens the step's story there. A link that names its node opens the
  * explorer at it, so nothing more is said. */
 export const DESIGN_CANVAS_HOW_TO = "The design canvas link opens its story explorer: open the step's story there to walk the step."
 

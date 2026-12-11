@@ -1734,6 +1734,32 @@ test('a design canvas link that names its node says nothing more under the quest
   expect([told.length, playMode.length]).toEqual([0, 0])
 })
 
+/** The links a waiting decision whose review step reads text draws. */
+async function canvasLinksOf($: TestEngine, on: TestOn, text: string) {
+  seedQueue(on, true, '', [{ id: 'c', text: 'Check the step', open_decisions: [1], steps: [{ text, state: 'pending' }] }] as Prompt[])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const links = (await ui.findAll({ type: 'Link' })).map(link => link.props.href)
+  await ui.unmount()
+  return links
+}
+
+const CANVAS = 'https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc'
+
+// Review of 464bc569a503, problem 8: NODE_PATH read id: in any case and stopped a path at its first capital or
+// non-ASCII letter, so the link opened the explorer at the key of part of the path.
+test('a node path with capitals links to the whole path as written', async ($, on) => {
+  expect(await canvasLinksOf($, on, `[human review] Walk id:Sell-Books/Fill-Cart/step-3 on ${CANVAS}.`))
+    .toEqual([`${CANVAS}#${nodeLinkName('Sell-Books/Fill-Cart/step-3')}`])
+})
+
+test('a node path with letters beyond ASCII links to the whole path, without the full stop that ends the sentence', async ($, on) => {
+  expect(await canvasLinksOf($, on, `[human review] Open ${CANVAS} at id:épicé/ü.`)).toEqual([`${CANVAS}#${nodeLinkName('épicé/ü')}`])
+})
+
+test('ID: in capitals names no node, as a node path is always written id:', async ($, on) => {
+  expect(await canvasLinksOf($, on, `[human review] Walk ID:sell-books on ${CANVAS}.`)).toEqual([CANVAS])
+})
+
 // The same paths and keys as NodeLink(path).name in story_canvas.py, its Python twin, checks.
 for (const [path, name] of [
   ['a', 'node~2o0ongoiv4rrg'],
