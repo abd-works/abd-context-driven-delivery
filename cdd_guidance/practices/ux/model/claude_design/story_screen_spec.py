@@ -83,8 +83,11 @@ with description("a story's prototype screen") as self:
             expect(self.script).to(contain("const kept = all[choice.id + '/' + choice.row] || all[choice.id] || [];"))
 
     with context("with its markup written from scratch"):
-        with it("should draw that markup inside the element that moves the explorer on a press"):
-            expect(self.html).to(contain('onClickCapture="{{ advance }}">\n<main>{{ cart.plan }}</main>\n</div>'))
+        with it("should draw that markup inside the screen's frame, which leaves every press to the markup's own controls"):
+            expect(self.html).to(contain('contain: layout paint">\n<main>{{ cart.plan }}</main>\n</div>'))
+
+        with it("should hand the markup no press that moves the explorer, so a control works on its own at any step"):
+            expect(("advance" in self.script, "onClickCapture" in self.html)).to(equal((False, False)))
 
     with context("drawn at its own size"):
         with it("should draw its markup in a frame a phone wide, centred, at least a phone tall"):

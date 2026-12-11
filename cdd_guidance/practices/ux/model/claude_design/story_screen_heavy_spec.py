@@ -1,6 +1,5 @@
 """Mamba spec for a story's prototype screen with its script run by Node: the position it shows for the step group on
-show, an outline row taking the outline's positions, and a press moving the explorer to the next step group. Heavy: runs
-Node."""
+show, an outline row taking the outline's positions, and a press leaving the explorer where it is. Heavy: runs Node."""
 
 import json
 import re
@@ -21,9 +20,10 @@ const moves = [];
 screen.props = Object.assign({ go: (...to) => moves.push(to) }, PROPS);
 screen.state = screen.fromFixture({ planRepository: { plans: 4 } }, '', {}, '', BOUND);
 const vals = screen.renderVals();
-vals.advance({ target: { closest: (selector) => PRESSED } });
+const pressed = PRESSED;
+if (vals.advance) vals.advance({ target: { closest: (selector) => pressed } });
 setTimeout(() => console.log(JSON.stringify({ position: vals.position, moves, cart: vals.cart ?? null, credentials: vals.credentials ?? null,
-  bound: vals.bound, repositories: vals.repositories, go: typeof vals.go })), 5);
+  bound: vals.bound, repositories: vals.repositories, go: typeof vals.go, advance: vals.advance ? typeof vals.advance : null })), 5);
 """
 
 
@@ -98,19 +98,10 @@ with description("a story's prototype screen, run") as self:
             shown = run(self.script, _props("Add Line To Cart", "Remove a line", 0, "choose-lines/add-line-to-cart/remove-a-line"))
             expect(shown["position"]).to(equal({"page": "home"}))
 
-    with context("when a button is pressed"):
-        with it("should move the explorer to the next step group before the scenario's last outcome, by path and place"):
+    with context("when a button is pressed before the scenario's last outcome"):
+        with it("should leave the explorer at its step group, so the press does only what the screen's own control does"):
             shown = run(self.script, _props("Add Line To Cart", "Add one more line", 0), pressed="({})")
-            expect(shown["moves"]).to(equal([["choose-lines/add-line-to-cart", "choose-lines/add-line-to-cart/add-one-more-line", -1, 1]]))
-
-        with it("should stay at the scenario's last outcome"):
-            shown = run(self.script, _props("Add Line To Cart", "Add one more line", 1), pressed="({})")
-            expect(shown["moves"]).to(equal([]))
-
-    with context("when the press lands on no button or link"):
-        with it("should leave the explorer where it is"):
-            shown = run(self.script, _props("Add Line To Cart", "Add one more line", 0), pressed="null")
-            expect(shown["moves"]).to(equal([]))
+            expect((shown["moves"], shown["advance"])).to(equal(([], None)))
 
 
 def states_reached(screen_html: str, cases: list) -> list:

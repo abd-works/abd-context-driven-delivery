@@ -3,8 +3,9 @@
 The screen loads the scenario the explorer picks through the bar, hands its markup every domain object the scenario
 bound, each under its own name (``cart``, ``credentials``, ``customerProfile``), and places the markup at the position
 its step group keeps (which page, whether a sheet or dialog is open). Every value the markup shows comes through those
-objects; positions hold only where the screen is. A press on a button or link before the scenario's last outcome moves the explorer on to
-the next step group, by the story's and the scenario's paths and the group's place.
+objects; positions hold only where the screen is. A press on a button or link does only what the markup's own control does,
+so a person clicks through any interaction the screen has, at any step; picking a step group in the explorer sets the screen
+to that group again.
 
 The markup has one of four sources, each a small class with the same two parts, its head and its body:
 
@@ -179,8 +180,7 @@ _SCENE = ("scenario", "states")
 _DATA_PROPS = re.compile(r"""\bdata-props=(?P<quote>["'])(?P<props>.*?)(?P=quote)""", re.DOTALL)
 
 
-# The screen's own methods: what it takes from the fixture, the position for the step group on show, and the press that
-# moves the explorer on; and the states the scenario's step groups reached, from its first group to the one on show,
+# The screen's own methods: what it takes from the fixture and the position for the step group on show; and the states the scenario's step groups reached, from its first group to the one on show,
 # each group's own state, a group that keeps none (as the Givens keep none) left out. Positions are kept by the scenario's path, and an outline's example row that keeps
 # positions of its own by the outline's path and the row's place ("<path>/<place>"); any other row takes the
 # outline's, so a project keeps them once per outline.
@@ -217,14 +217,6 @@ const groups = this.positionsFor(this.choice());
 if (!groups || !groups.length) return this.storyPosition();
 return groups[Math.min(Math.max(0, Number(this.props.stepIndex) || 0), groups.length - 1)];
 }
-advance(event) {
-const pressed = event && event.target && event.target.closest && event.target.closest('button, a');
-const groups = this.positionsFor(this.choice()) || [];
-if (!pressed || !this.props.go || (Number(this.props.stepIndex) || 0) >= groups.length - 1) return;
-const shown = this.choice();
-if (!shown) return;
-setTimeout(() => this.props.go(this.storyId(), shown.id, shown.row, (Number(this.props.stepIndex) || 0) + 1), 0);
-}
 '''
 
 
@@ -236,7 +228,7 @@ FRAME_STYLE = ("box-sizing: border-box; width: {width}px; min-height: {height}px
 
 
 # What the markup reads: each object the scenario bound under its own name, all of them as `bound`, the repositories its
-# Givens filled, the values of the outline row the explorer picked (`example`, by the Examples table's columns), the explorer's go, the path of the scenario on show (`scenario`), the states its step groups reached up to the one on show (`states`, each `{act: name}` as the UX map keeps it, none at the Givens), the step group's position, and the press that moves the explorer on.
+# Givens filled, the values of the outline row the explorer picked (`example`, by the Examples table's columns), the explorer's go, the path of the scenario on show (`scenario`), the states its step groups reached up to the one on show (`states`, each `{act: name}` as the UX map keeps it, none at the Givens), and the step group's position.
 _VALS = """...(st.bound || {}),
 bound: st.bound || {},
 repositories: st.repositories || {},
@@ -244,8 +236,7 @@ example: this.props.example || {},
 go: this.props.go || null,
 scenario: (this.choice() || {}).id || '',
 states: this.statesShown(),
-position: this.shownPosition(),
-advance: (event) => this.advance(event)"""
+position: this.shownPosition()"""
 
 
 @dataclass(frozen=True)
@@ -287,7 +278,7 @@ class StoryScreen:
     def html(self) -> str:
         frame = FRAME_STYLE.format(width=self.width, height=self.height)
         themed = f' data-theme="{self.theme}"' if self.theme else ""
-        body = (f'<div class="canvas-screen"{themed} style="{frame}" onClickCapture="{{{{ advance }}}}">\n'
+        body = (f'<div class="canvas-screen"{themed} style="{frame}">\n'
                 f'{self.markup.body_for(self.position_settings, self.theme)}\n</div>')
         own = (_OWN_METHODS.replace("__POSITIONS__", json.dumps(self.positions)).replace("__STORY_POSITION__", json.dumps(self.story_position))
                .replace("__STEP_GROUP_STATES__", json.dumps(self.step_group_states)))
