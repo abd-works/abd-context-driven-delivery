@@ -1,0 +1,12 @@
+# Overnight decisions, 2026-12-11 to 12
+
+Decisions the lead and the robots made while the person slept, each to be checked in the morning. Every entry says what was decided, why, and what to look at.
+
+## Critical review items
+
+1. **Robots doubled after the plugin reload.** The reload did not end the Analyst, Queue and Graph robots; the lead had started a second of each. Decided: keep the old Analyst (a1fe701d) on b5f1327aa861 and the old Graph robot (aeb9a9a2) on b9893a823107 and 71a2fc920b2c; keep the new Queue robot (a21146d5) on 0e1f63a4a6d0 and 06f195897b8e. The second Analyst and Graph robot changed no files. Check: nothing on those cards was done twice or lost.
+2. **Card 0e1f63a4a6d0 not sent to the old Queue robot**, though the hand-out named it, because the new Queue robot already had it. Check: the band focus fix lands once.
+3. **End-to-end test card d6f000ff505b waits on you**: its code fix is in 58f21cf90, but every headless chat fails to sign in ("this login reached its time limit"). Run `claude auth login`, then the Queue robot reruns prompt_queue_plugin_e2e_spec. prompt_queue_heavy_spec passes 21 of 21 after the title change.
+4. **Mockup starts when Analyst finishes b5f1327aa861**: the lead restarts the cdd server and starts Mockup on af298cf5d02d without asking; Mockup then walks every story, step and interaction on the regenerated canvas against the scenarios and the code model, enhancing the existing screens rather than redesigning them.
+
+## Decisions made after this point
