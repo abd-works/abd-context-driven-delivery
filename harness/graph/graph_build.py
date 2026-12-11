@@ -28,6 +28,7 @@ from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.document_links import LINKS, DocumentLinks
 from harness.graph.file_lines import BuildReads
 from harness.graph.graph_manifest import GraphManifest
+from harness.graph.json_parts import JsonParts
 from harness.graph.load_scope import LoadScope
 from harness.graph.rule_reach import RuleReach
 from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
@@ -170,6 +171,11 @@ class BuildTask:
     def document(self) -> BuildTaskDocument:
         checked = None if self.checked is None else self.checked.document
         return {"step": self.step.value, "saves": self.saves, "checked": checked, "checks": self.checks}
+
+
+# How deep an order's objects and arrays are written a part at a time: the order, the graph it holds when sent whole, a
+# practice of it, and its nodes, edges and violations, each of which is then encoded on its own (*JsonParts*).
+_ORDER_DEPTH = 5
 
 
 class BuildOrderDocument(TypedDict):
@@ -324,6 +330,11 @@ class BuildOrder:
     @property
     def text(self) -> str:
         return json.dumps(self._document, separators=(",", ":"))
+
+    def written_at(self, file: str | Path) -> Path:
+        """Write the order as the whole of file a part at a time (*JsonParts*), down to each node and edge of the graph
+        it holds when it is sent whole, so the server never holds that graph as one text: the text ``text`` holds."""
+        return JsonParts(self._document, _ORDER_DEPTH).written_at(file)
 
 
 class HeldAnswer:
@@ -492,7 +503,7 @@ class WorkerBuild:
             if self._held is not None:
                 self._held.drop_replaced()
             with SERVER_TURN:
-                Path(files[0]).write_text(ordered().text, encoding="utf-8")
+                ordered().written_at(files[0])
         except BaseException:
             self._worker_turn.release()
             raise

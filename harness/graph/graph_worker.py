@@ -66,13 +66,6 @@ def _registered(order: BuildOrder) -> None:
         import_registering_module(module)
 
 
-def _written_at(file: str, text: str) -> None:
-    """Write text, the graph a build answers or what it changed, at file, making its folder first: a temp folder
-    clean-up may have removed the graph's answers folder or the build's own folder since the server named the file."""
-    Path(file).parent.mkdir(parents=True, exist_ok=True)
-    Path(file).write_text(text, encoding="utf-8")
-
-
 class KeptGraph:
     """The graph a kept worker built last, the saved graph it answered for it, and the answer file that names it."""
 
@@ -89,16 +82,16 @@ class KeptGraph:
         if self._holds(order):
             built = self._graph.build.carry_out(order, from_held=True)
             if order.task.step is BuildStep.REFRESH:
-                _written_at(changes_file, GraphChanges.between(self._built, built).text)
+                GraphChanges.between(self._built, built).written_at(changes_file)
             else:
-                _written_at(result, built.text)
+                built.written_at(result)
         else:
             self._graph = Graph(order.held_practices())
             built = self._graph.build.carry_out(order)
-            _written_at(result, built.text)
+            built.written_at(result)
             changes = order.changes(built)
             if changes is not None:
-                _written_at(changes_file, changes.text)
+                changes.written_at(changes_file)
         self._built, self._answer = built, result
 
     def _holds(self, order: BuildOrder) -> bool:
@@ -110,7 +103,8 @@ def _failure_written_at(errors: str, failure: str) -> None:
     """Write failure, an order's traceback, at errors; when the write fails for any reason, report the failure as a
     progress line instead, so the worker still says it is done and the server does not wait on it for good."""
     try:
-        _written_at(errors, failure)
+        Path(errors).parent.mkdir(parents=True, exist_ok=True)
+        Path(errors).write_text(failure, encoding="utf-8")
     except OSError as refused:
         _report_line(f"could not write the order's failure to {errors} ({refused}); the failure: {failure}")
 
@@ -144,10 +138,10 @@ def main(arguments: list[str]) -> None:
     # The build is this process's one call; whoever started the worker reads its progress lines.
     with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=ThrottledReporter(_report_line))):
         built = Graph(order.held_practices()).build.carry_out(order)
-    _written_at(arguments[1], built.text)
+    built.written_at(arguments[1])
     changes = order.changes(built)
     if changes is not None:
-        _written_at(arguments[2], changes.text)
+        changes.written_at(arguments[2])
 
 
 if __name__ == "__main__":

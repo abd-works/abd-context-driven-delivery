@@ -16,6 +16,7 @@ from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeRecord
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
 from harness.graph.graph_rebuilt import GraphRebuilt
+from harness.graph.json_parts import JsonParts
 from harness.graph.location import Location
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.violation import Violation, ViolationData
@@ -80,6 +81,11 @@ class JudgmentRecord(TypedDict):
 
     made_from: str
     violations: list[ViolationData]
+
+
+# How deep a graph file's objects and arrays are written a part at a time: the file, its practices, one practice, and its
+# nodes, edges and violations, each of which is then encoded on its own (*JsonParts*).
+_RECORDS_DEPTH = 4
 
 
 class GraphDocument(TypedDict, total=False):
@@ -463,6 +469,11 @@ class SavedGraph:
     def text(self) -> str:
         return json.dumps(self.document, separators=(",", ":"))
 
+    def written_at(self, file: str | Path) -> Path:
+        """Write the graph as the whole of file, each node, edge and violation encoded on its own (*JsonParts*), so a
+        big graph is never held as one text: the text ``text`` holds, without holding it."""
+        return JsonParts(self.document, _RECORDS_DEPTH).written_at(file)
+
     @property
     def violated(self) -> SavedGraph:
         """This graph keeping, in each practice, only its violations and the nodes they were found on, with the overlays
@@ -821,7 +832,16 @@ class GraphChanges:
 
     @property
     def text(self) -> str:
-        return json.dumps({"practices": {key: changes.record for key, changes in self.practices.items()}}, separators=(",", ":"))
+        return json.dumps(self._document, separators=(",", ":"))
+
+    def written_at(self, file: str | Path) -> Path:
+        """Write the changes as the whole of file, each node and edge encoded on its own (*JsonParts*): the text ``text``
+        holds, without holding it."""
+        return JsonParts(self._document, _RECORDS_DEPTH).written_at(file)
+
+    @property
+    def _document(self) -> dict[str, Any]:
+        return {"practices": {key: changes.record for key, changes in self.practices.items()}}
 
 
 def _on_demand(node: Node) -> bool:
