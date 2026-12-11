@@ -2042,8 +2042,7 @@ class Graph(GraphExplorer):
                 # A change logged before changes named their practice, made on another practice's node.
                 log.passed(written, change.position)
                 continue
-            if format == node.lines_format and moved_on and change.operation in MOVES:
-                # Its own file holds the move, which the graph read there: the move is passed, never made twice.
+            if self._held_by_own_file(node, format, change, moved_on):
                 log.passed(written, change.position)
                 continue
             if not self._written_or_told(node, format, change):
@@ -2052,6 +2051,16 @@ class Graph(GraphExplorer):
             if log.position_of(written) < change.position:
                 break
         return len(behind) - len(log.waiting_for(written))
+
+    def _held_by_own_file(self, node: PersistentNode, format: str, change: NodeChange, moved_on: bool) -> bool:
+        """Whether format is the format of node's own file, which the graph read, and that file holds change already, so
+        the replay passes it rather than making it twice: a move the graph found node moved by (moved_on), or an
+        addition whose node the file holds at the path it gives (``PersistentNode.holds_addition``), as one written
+        there by hand while the addition's tool hung, which the edit would refuse as a second node of one name (issue
+        #202)."""
+        if format != node.lines_format:
+            return False
+        return (moved_on and change.operation in MOVES) or node.holds_addition(change)
 
     def _written_or_told(self, node: PersistentNode, format: str, change: NodeChange) -> bool:
         """Write change in format on node, replaying it in its own format; whether it went without raising. A write that

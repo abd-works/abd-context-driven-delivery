@@ -18,6 +18,7 @@ from harness.agent_tools import agent_tool
 from harness.agent_tools.agent_tools import tool_subject
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.annotations.annotation import hosted_only
+from harness.annotations.name import Name
 from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
 from harness.graph.edit_write import EditWrite
 from harness.graph.file_texts import FileChangedOutside, FileTexts
@@ -769,6 +770,27 @@ class PersistentNode(ModelNode):
             return True
         node.removed()
         return True
+
+    def holds_addition(self, change: NodeChange) -> bool:
+        """Whether this node's own file, as the graph read it, already holds the node change adds, an addition replayed
+        from the log: a node at the path the addition gives it, its name's kebab case under this node, or under this
+        node's parent for an addition made after it (``new_class_after``), written in this node's file, as a node
+        written there by hand while the addition's tool hung (issue #202). A node of that name under another parent is
+        at another path, so it does not hold it; an addition that names no node, as a step's words do, holds none."""
+        name = change.arguments.get("name")
+        if not change.operation.startswith("new_") or not isinstance(name, str) or not name:
+            return False
+        added = Name(name).kebab
+        return any(child.local_name == added and _written_in(child, self.change_file) for holder in self._holders_of(change) for child in holder.graph.edges.direct_children(holder))
+
+    def _holders_of(self, change: NodeChange) -> list[Node]:
+        """The nodes of this node's practice, as the graph read it, the node change adds would hang under: this node as
+        the graph read it from its file, or that node's parent for an addition made after it."""
+        in_graph = self.persisted_on.practices.of(self.practice_kind).reading.in_graph
+        held = [node for node in in_graph.nodes_at_path(self.read_path) if _written_in(node, self.change_file)]
+        if not change.operation.endswith("_after"):
+            return held
+        return [edge.parent for edge in (node.graph.edges.direct_edge(node) for node in held) if edge is not None]
 
     def _removal_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change, a removal, in format, from where the change keeps that format declared or drew the node, since
