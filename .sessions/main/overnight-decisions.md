@@ -255,3 +255,8 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - It writes enum prop options. Analyst's own convention: "scripted_in": ["ACTS", "STEP_ACTIONS"] makes the act list come from GuidancePage's own tables. Please check this convention.
     - Mockup has to add scripted_in to GuidancePage's act prop; this is added to its card cf3c0df94075.
     - Live after the next restart.
+87. **Review of e208ac102b89: 5 problems.** The lock can't be left behind by a crash, and there is no name matching. Fix cards queued for Graph, behind 6f44516a7acf:
+    - A renamed story file's new file isn't read. Gone-file specs are missing.
+    - A refused or busy save is never retried. JsonFileBusy can escape read().
+    - Reads hold the exclusive lock through a 100 MB parse.
+    - Analyst's three render heavy specs pass: story_explorer 84, screen_walk 19, ux_story_canvas_mcp 3.
