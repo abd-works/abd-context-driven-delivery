@@ -2151,7 +2151,10 @@ class Epic(CodeHeld):
     @agent_tool
     @persisted
     def new_epic(self, name: str) -> "StoryMap":
-        """Add a sub-epic called name after this epic's sub-epics; save its story map and return it."""
+        """Add a sub-epic called name after this epic's sub-epics; save its story map and return it. A name that gives
+        the path of a sub-epic this epic holds already is refused with StoryMapEditRefused
+        (``StoryMap.refuse_epic_named``)."""
+        self.story_map.refuse_epic_named(name, self, "new_epic")
         added = type(self)(name, len(self.epics) + 1)
         self.epics.append(added)
         return self.story_map.opened.save_added(added, self)
@@ -2516,7 +2519,9 @@ class StoryMap(StoryNode, FormatAdapter):
     @agent_tool
     @persisted
     def new_epic(self, name: str) -> "StoryMap":
-        """Add an epic called name after the map's epics; save the map and return it."""
+        """Add an epic called name after the map's epics; save the map and return it. A name that gives the path of an
+        epic the map holds already is refused with StoryMapEditRefused (``refuse_epic_named``)."""
+        self.refuse_epic_named(name, self, "new_epic")
         added = self.epic_class(name, len(self.epics) + 1)
         self.epics.append(added)
         return self.opened.save_added(added, self)
@@ -2601,6 +2606,16 @@ class StoryMap(StoryNode, FormatAdapter):
         read as one, and the second would no longer be reachable."""
         if any(isinstance(part, Story) and part is not node and part.name == name for part in self.written_parts):
             raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
+
+    def refuse_epic_named(self, name: str, holder: "StoryNode", operation: str) -> None:
+        """Refuse operation on holder, this map or one of its epics, with StoryMapEditRefused when holder already holds
+        an epic whose name gives the same path as name: the knowledge graph names an epic by its path, so a second one
+        there would be read as the first, and its stories would land under it."""
+        held = next((epic for epic in holder.epics if Name(epic.name).kebab == Name(name).kebab), None)
+        if held is None:
+            return
+        kind = "an epic" if holder is self else "a sub-epic"
+        raise StoryMapEditRefused(holder, operation, f"{holder.name} already holds {kind} called {held.name}: the knowledge graph names an epic by its path, so a second one there would be read as the first")
 
     def part_with(self, read_path: str) -> StoryNode:
         """The part of this map the knowledge graph held at read_path when the map was shown, the map itself for its

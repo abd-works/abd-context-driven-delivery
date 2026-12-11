@@ -262,3 +262,44 @@ with description("a story on the last line of an outline story map that lists ev
         with it("should move only its heading, to the line before that story, keeping its epic's heading on the last line"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(
                 "# (E) Sell Books\n## (E) Pay\n### (S) Shopper --> Pay By Card\n## (E) Fill Cart\n### (S) Shopper --> Wrap Book\n### (S) Shopper --> Add Book\n## (E) Gift Wrap\n"))
+
+
+_EPIC_ADDED_LAST = (
+    "# (E) Use Panel\n"
+    "## (E) Comment On Any Window\n"
+    "### (S) Person --> Comment On Node\n"
+    "\n"
+    "A person comments.\n"
+    "\n"
+    "### (S) Person --> Answer Comment\n"
+    "## (E) Review Violations\n"
+    "### (S) Person --> Review Violation\n"
+    "\n"
+    "## (E) Manage Comments\n"
+)
+
+
+with description("an epic just added on the last line of an outline story map, after the blank line that parts it"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "board" / ".context").mkdir(parents=True)
+        self.path = self.root / _MAP_FILE
+        self.path.write_text(_EPIC_ADDED_LAST, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE])
+        self.nodes = {node.name: node for node in self.graph.practices.named("stories").reading.in_graph.nodes()}
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("moved before an epic listed on the line after a story of the epic above it (card 87fa1ecc2ab3)"):
+        with before.each:
+            OutlineNodeLines(self.nodes["Manage Comments"], self.graph.file_texts).moved_before(self.nodes["Review Violations"])
+
+        with it("should put its heading on the line before that epic's, the story above staying in its own epic"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(
+                "# (E) Use Panel\n## (E) Comment On Any Window\n### (S) Person --> Comment On Node\n\nA person comments.\n\n"
+                "### (S) Person --> Answer Comment\n\n## (E) Manage Comments\n## (E) Review Violations\n### (S) Person --> Review Violation\n"))
+
+        with it("should give its heading's new line as where it is read from"):
+            expect(self.nodes["Manage Comments"].source.start_line).to(equal(9))

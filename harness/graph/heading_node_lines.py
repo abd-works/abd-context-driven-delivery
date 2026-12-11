@@ -128,12 +128,14 @@ class HeadingNodeLines(NodeLines):
             # above the blank line before other's heading, so the file ends as it did, on the lines above them; before
             # a heading on the file's first line, the blank line goes after them, between them and that heading. Listed
             # on the line after the node above it, there is no blank line above them to take: only its own lines move,
-            # never the heading above them (card 0d9abe774e6d).
+            # never the heading above them (card 0d9abe774e6d). Other's heading listed on the line after the node above
+            # it has no blank line before it: they go just before other's heading, their blank line parting them from
+            # that node, which stays where it is (card 87fa1ecc2ab3).
             if target == 1:
                 lines_written = self._file_lines
                 self._write([*block, lines_written[start - 2], *lines_written[:start - 2]], _ending_block_first(start, end))
             else:
-                self._move_block(start - 1, end, target - 1, [ending, *block])
+                self._move_block(start - 1, end, target if self._listed_above(lines, target) else target - 1, [ending, *block])
             return True
         self._move_block(start, end, target, block)
         return True

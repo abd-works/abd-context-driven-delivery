@@ -192,6 +192,40 @@ with description("a story map opened in a session, an edit of one of its nodes s
         with it("should write the new story's heading marked with its kind"):
             expect(self.project.text(_MAP_FILE).splitlines()).to(contain("### (S:technical) Cart --> Total Order"))
 
+    with context("of a sub-epic added under an epic that holds a sub-epic of that name (card 87fa1ecc2ab3)"):
+        with before.all:
+            self.project = _Project()
+            self.epic = self.project.story(_MAP_FILE, "Gift Order").parent.parent
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be refused, saying the sub-epic is already there"):
+            expect(lambda: self.epic.new_epic("Take Orders")).to(raise_error(StoryMapEditRefused, contain("Sell Books already holds a sub-epic called Take Orders")))
+
+        with it("should be refused for a name written otherwise that names the same path"):
+            expect(lambda: self.epic.new_epic("take orders")).to(raise_error(StoryMapEditRefused, contain("already holds a sub-epic called Take Orders")))
+
+        with it("should keep only the sub-epic already there"):
+            expect([sub_epic.name for sub_epic in self.epic.epics]).to(equal(["Take Orders"]))
+
+        with it("should leave the story map as it was"):
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP))
+
+    with context("of an epic added to a story map that holds an epic of that name"):
+        with before.all:
+            self.project = _Project()
+            self.story_map = self.project.story(_MAP_FILE, "Gift Order").story_map
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be refused, saying the epic is already there"):
+            expect(lambda: self.story_map.new_epic("Sell Books")).to(raise_error(StoryMapEditRefused, contain("already holds an epic called Sell Books")))
+
+        with it("should leave the story map as it was"):
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP))
+
     with context("of a step whose words are changed"):
         with before.all:
             self.project = _Project()
