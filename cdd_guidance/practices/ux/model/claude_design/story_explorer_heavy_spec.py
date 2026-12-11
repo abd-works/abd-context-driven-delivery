@@ -544,8 +544,9 @@ with description("a story explorer whose steps link domain terms to their classe
             box = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.language.map((line) => line.parts.map((part) => part.text).join('')).join(''), box.sections[0].members[0].parts.map((part) => part.text).join('')];")
             expect(box).to(equal(["A cart holds the lines a Customer picks.", "+ add(line)"]))
 
+        # The filter starts on and hides lines, a member the step does not use, so it is switched off to show every member.
         with it("should draw the class a member's own type edge names as a term naming that class's box"):
-            parts = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].sections[0].members[1].parts.filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
+            parts = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].sections[0].members[1].parts.filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
             expect([tuple(part) for part in parts]).to(equal([("Line", LINE_CARD)]))
 
         with it("should draw a class a member's line only says, with no edge of the member's own, as plain words"):
