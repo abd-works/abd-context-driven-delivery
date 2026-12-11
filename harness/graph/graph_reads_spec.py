@@ -172,6 +172,61 @@ def burst_behind_worker(graph: Graph, checked: Path) -> HeldWorkerBuild:
     return build
 
 
+class JoinedBuildLettingReadsGo(HeldWorkerBuild):
+    """A graph's build whose first run has the graph's worker until it is let go, as *HeldWorkerBuild*'s does, and whose
+    second run, the refresh the checks waiting behind it joined, lets the graph's reads go while it runs, as a check's
+    build does while its kept worker reads: meanwhile it gives the other checks that joined it a moment to answer."""
+
+    def __init__(self, graph: Graph) -> None:
+        super().__init__(graph)
+        self.answered: dict[str, bool] = {}
+        self.others_answered = threading.Event()
+        held = graph.build.run
+
+        def run(task, state=None) -> None:
+            if self.runs == 1:
+                reads = graph.reads.changing
+                with reads.let_go():
+                    self.others_answered.wait(0.05)
+            held(task, state)
+
+        graph.build.run = run
+
+    def answer(self, path: str, checked: Path) -> None:
+        """Note whether the check of path finds its checked file written as it answers."""
+        self.answered[path] = checked.is_file()
+        if len(self.answered) >= len(WAITING):
+            self.others_answered.set()
+
+
+def burst_behind_joined_build(graph: Graph, checked: Path) -> JoinedBuildLettingReadsGo:
+    """Refresh FIRST as an after-edit check whose build has the worker, and while it runs, each of WAITING as an
+    after-edit check that joins the next refresh, whose build lets the reads go; answer the build, once every check
+    has answered, with whether each found its checked file written as it answered."""
+    build = JoinedBuildLettingReadsGo(graph)
+
+    def refreshed(path: str) -> threading.Thread:
+        file = checked / f"{Path(path).stem}.json"
+
+        def check() -> None:
+            graph.reads.refreshed([path], file, joins=True)
+            if path != FIRST:
+                build.answer(path, file)
+
+        thread = threading.Thread(target=check)
+        thread.start()
+        return thread
+
+    first = refreshed(FIRST)
+    build.started.wait(10)
+    waiting = [refreshed(path) for path in WAITING]
+    build.waiting_for_worker.asked(1 + len(WAITING))
+    build.let_go()
+    for thread in [first, *waiting]:
+        thread.join(30)
+    return build
+
+
 # Defect #129: each after-edit check refreshed its file in a build of its own, and a burst of edits queued one build for
 # each behind the graph's lock; with the graph held over a whole checkout each build took minutes.
 with description("a graph's after-edit refreshes") as self:
@@ -221,6 +276,16 @@ with description("a graph's after-edit refreshes") as self:
         with it("should write each waiting check's file with the nodes of its own file"):
             written = {path: files_checked(self.checked / "behind-worker" / f"{Path(path).stem}.json") for path in WAITING}
             expect(written).to(equal({path: {path} for path in WAITING}))
+
+    # Board's finding on card e5986fc226b9: thirteen checks of the scenario files one robot wrote failed with
+    # FileNotFoundError reading their checked graphs: each joined a refresh another check had taken, whose build let
+    # the reads go while its worker ran, so each found the refresh taken and read its file before it was written.
+    with context("that joined a refresh whose build lets the graph's reads go while it runs"):
+        with before.all:
+            self.build = burst_behind_joined_build(shop(self.folder / "joined-reads-go"), self.checked / "joined-reads-go")
+
+        with it("should find each waiting check's file written as its check answers"):
+            expect(self.build.answered).to(equal({path: True for path in WAITING}))
 
 
 def counted(graph: Graph) -> HeldBuild:

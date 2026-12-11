@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, TypeVar
 
 from harness.agent_tools.progress import report_progress
-from harness.agent_tools.thread_waits import WaitedLock
+from harness.agent_tools.thread_waits import THREAD_WAITS, WaitedLock
 from harness.graph.change_log import ChangeLogUnreadable
 from harness.graph.explorer import GraphLoaded
 from harness.graph.file_lines import long_path
@@ -39,21 +39,31 @@ _LOG = logging.getLogger(__name__)
 class JoinedRefresh:
     """The after-edit refreshes waiting for one graph, built where apart says, carried out as one: the first of them to
     take the graph refreshes the files of every check that joined it (checks) in one build and answers each, so the
-    rest find it done (taken). A build that fails fails each of them (failure)."""
+    rest find it done (taken). A build that fails fails each of them (failure). A check that finds it taken waits until
+    the refresh has answered (``answered``): its build lets the graph's reads go while the worker runs, so a check that
+    took the reads meanwhile would read its checked file before the refresh wrote it."""
 
     def __init__(self, apart: bool) -> None:
         self.apart = apart
         self.checks: list[CheckedFiles] = []
         self.taken = False
         self.failure: Exception | None = None
+        self._answered = threading.Event()
 
     @property
     def paths(self) -> list[str]:
         """The files of every check that joined, each once."""
         return list(dict.fromkeys(path for check in self.checks for path in check.paths))
 
+    def answered(self) -> None:
+        """The refresh has written every check's file, or failed."""
+        self._answered.set()
+
     def answer(self) -> None:
-        """Pass on the failure of the build that carried the refresh out, when it failed."""
+        """Wait until the refresh has answered, then pass on the failure of the build that carried it out, when it
+        failed."""
+        with THREAD_WAITS.waiting():
+            self._answered.wait()
         if self.failure is not None:
             raise self.failure
 
@@ -704,6 +714,8 @@ class GraphReads:
                 check.write(self._graph)
         except Exception as failure:
             joined.failure = failure
+        finally:
+            joined.answered()
 
     def apply_overlays(self, overlays: list[str], apart: bool) -> Graph:
         """Apply pattern overlays and, when a folder is open with practices chosen, load it again with them; answer the
