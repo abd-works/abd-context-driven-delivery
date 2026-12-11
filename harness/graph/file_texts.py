@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from harness.graph.file_lines import long_path
+from harness.process.file_swap import FileSwap
 
 # The line ending a file that ends no line yet is written with.
 _NEW_LINE = "\n"
@@ -124,11 +125,11 @@ class FileTexts:
             held.written.append(path)
 
     def _written_once(self, resolved: Path, lines: list[str]) -> None:
-        """Write lines as the whole file at resolved, and keep them as its text, refused when it changed since."""
+        """Write lines as the whole file at resolved, and keep them as its text, refused when it changed since. The
+        file is staged beside and swapped in (*FileSwap*), so a process that maps it as it reads it, as ``git diff``
+        does, never refuses the write and leaves an edit half written across its files."""
         self._refused_if_changed(resolved)
-        long_path(resolved.parent).mkdir(parents=True, exist_ok=True)
-        with open(long_path(resolved), "w", encoding="utf-8", newline="") as file:
-            file.write("".join(lines))
+        FileSwap(long_path(resolved)).write_text("".join(lines), newline="")
         self._lines[resolved] = list(lines)
         self._stamps[resolved] = _stamp(resolved)
         self._written(resolved)

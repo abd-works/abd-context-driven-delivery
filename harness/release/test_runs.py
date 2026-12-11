@@ -350,10 +350,7 @@ class TestRunRecord:
     def _write(self, runs: dict) -> None:
         """Put the whole record in the file's place at once: written beside it, then moved over it, so a process
         reading at that moment gets the record before or the record after, never part of one."""
-        self.folder.mkdir(parents=True, exist_ok=True)
-        beside = self.path.with_name(f"{RECORD_FILE}.{os.getpid()}.writing")
-        beside.write_text(json.dumps(runs, indent=2), encoding="utf-8")
-        FileSwap(self.path, RECORD_BUSY_SECONDS, RECORD_BUSY_POLL_SECONDS).swap_in(beside)
+        FileSwap(self.path, RECORD_BUSY_SECONDS, RECORD_BUSY_POLL_SECONDS).write_text(json.dumps(runs, indent=2))
 
     def _while_busy(self, reach_file: Callable[[], str | None]) -> str | None:
         """What reach_file answers, tried again while Windows refuses the file because another process is putting a

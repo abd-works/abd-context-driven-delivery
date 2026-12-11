@@ -121,6 +121,8 @@ sandbox/
 # Saved graphs are a cache graph.load_working_copy writes; spec fixtures are kept
 **/.context/graph.json
 .sessions/**/graph.json
+# The nodes an after-edit check read, rewritten after every edit: git diff maps a tracked file as it reads it, and Windows then refuses its write.
+.sessions/**/edited-graph.json
 # The change log of each session's knowledge graph belongs to the session, never to the project's history.
 **/change-log.jsonl
 !**/fixtures/**/.context/graph.json

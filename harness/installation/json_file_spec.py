@@ -76,7 +76,7 @@ with description("a JSON file"):
                     raise failure
                 os_replace(staged, target)
 
-            with patch("harness.installation.json_file.os.replace", side_effect=refused_once):
+            with patch("harness.process.file_swap.os.replace", side_effect=refused_once):
                 self.file.write({"name": "beta"})
             expect(self.file.read()).to(equal({"name": "beta"}))
 

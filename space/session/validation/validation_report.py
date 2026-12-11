@@ -103,9 +103,7 @@ class ValidationReport:
     def write(self, text: str) -> None:
         """Write text as the report whole: into a file beside it, then put in its place, so a validate cut off while
         writing leaves the report saying it has not finished rather than half a result."""
-        written = self._file.with_name(f"{self._file.name}.writing")
-        written.write_text(text, encoding="utf-8")
-        FileSwap(self._file).swap_in(written)
+        FileSwap(self._file).write_text(text)
 
     @property
     def is_finished(self) -> bool:

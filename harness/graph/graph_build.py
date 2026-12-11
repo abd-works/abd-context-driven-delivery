@@ -31,6 +31,7 @@ from harness.graph.load_scope import LoadScope
 from harness.graph.rule_reach import RuleReach
 from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
+from harness.process.file_swap import FileSwap
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
 if TYPE_CHECKING:
@@ -116,9 +117,10 @@ class CheckedFiles:
         return {"paths": self.paths, "file": str(self.file)}
 
     def write(self, graph: Graph) -> None:
-        """Write the nodes graph read from these files, the edges between them, and their violations."""
-        self.file.parent.mkdir(parents=True, exist_ok=True)
-        self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+        """Write the nodes graph read from these files, the edges between them, and their violations: staged beside
+        the file and swapped in (*FileSwap*), so a process that maps it as it reads it, as ``git diff`` does, never
+        refuses the write."""
+        FileSwap(self.file).write_text(SavedGraph.from_graph(graph, self.paths).text)
 
 
 class BuildTaskDocument(TypedDict):

@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
 from pathlib import Path
 
 # How long a swap keeps trying while Windows refuses it, and how long apart its tries are.
 SWAP_SECONDS = 5.0
 SWAP_RETRY_SECONDS = 0.05
+# What ends the name of the text a write stages beside the file before renaming it over the file.
+STAGED_SUFFIX = ".tmp"
 
 
 class FileSwap:
@@ -19,6 +22,22 @@ class FileSwap:
         self._target = target
         self._seconds = seconds
         self._retry_seconds = retry_seconds
+
+    def write_text(self, text: str, newline: str | None = None) -> None:
+        """Write text, in UTF-8, as the whole target, making its folder when there is none: staged beside it, named for
+        this process and thread so two writers never share one, then swapped in. Opening target itself to write it
+        fails on Windows while another process maps it into memory, as ``git diff`` does each tracked file it reads,
+        with ``OSError [Errno 22] Invalid argument``; the swap is refused then instead, and tried again until it is
+        let go. newline, as ``open`` takes it, writes line endings as they are with ``""``."""
+        self._target.parent.mkdir(parents=True, exist_ok=True)
+        staged = self._target.with_name(f"{self._target.name}.{os.getpid()}.{threading.get_ident()}{STAGED_SUFFIX}")
+        with open(staged, "w", encoding="utf-8", newline=newline) as file:
+            file.write(text)
+        try:
+            self.swap_in(staged)
+        except OSError:
+            staged.unlink(missing_ok=True)
+            raise
 
     def swap_in(self, staged: Path) -> None:
         """Rename staged over the target."""

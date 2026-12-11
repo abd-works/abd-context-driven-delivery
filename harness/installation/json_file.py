@@ -2,26 +2,22 @@
 from __future__ import annotations
 
 import json
-import os
-import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
 from harness.process.answer_reads import ANSWER_READS, AnswersGiven
-from harness.process.file_swap import SWAP_RETRY_SECONDS, SWAP_SECONDS, FileSwap
+from harness.process.file_swap import STAGED_SUFFIX, SWAP_RETRY_SECONDS, SWAP_SECONDS, FileSwap
 from harness.process.lock_file import LockFile, LockFileHeld
 
 # How long a change waits for another holder of the file to let go.
 _HOLD_SECONDS = 30.0
 # What follows the file's name in the name of the lock file beside it.
 _LOCK_SUFFIX = ".lock"
-# What ends the name of the text a write stages beside the file before renaming it over the file.
-_STAGED_SUFFIX = ".tmp"
 # The files a write or a change leaves beside any JSON file, as .gitignore patterns: the staged text and the lock file.
 # A folder that is committed leaves both out, since git would add staged text that is renamed away as it reads it.
-LEFT_BESIDE = (f"*{_STAGED_SUFFIX}", f"*{_LOCK_SUFFIX}")
+LEFT_BESIDE = (f"*{STAGED_SUFFIX}", f"*{_LOCK_SUFFIX}")
 
 
 class JsonFileUnreadable(ValueError):
@@ -94,14 +90,7 @@ class JsonFile:
         text = (json.dumps(dict(json_object), separators=(",", ":")) if self._compact else json.dumps(dict(json_object), indent=2)) + "\n"
         if self._holds(text):
             return self.path
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        staged = self.path.with_name(f"{self.path.name}.{os.getpid()}.{threading.get_ident()}{_STAGED_SUFFIX}")
-        staged.write_text(text, encoding="utf-8")
-        try:
-            FileSwap(self.path).swap_in(staged)
-        except OSError:
-            staged.unlink(missing_ok=True)
-            raise
+        FileSwap(self.path).write_text(text)
         return self.path
 
     @contextmanager
