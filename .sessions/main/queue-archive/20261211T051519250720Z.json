@@ -1,0 +1,28 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:15:19.250720+00:00",
+  "prompts": [
+    {
+      "id": "07d7be0ffb42",
+      "text": "Comment 86272783, after Scribe's Create Session card: draw the create-session dialog in the Create Session scenes exactly as the running Kanban board shows it (open the board with app.open Kanban, open its create-session dialog, screenshot it), the roots set in it, nothing invented.",
+      "steps": [
+        {
+          "text": "Overlays: none (prototype). Open the running Kanban board, open its create-session dialog, screenshot each part (name, roots, overlays, formats)",
+          "state": "pending"
+        },
+        {
+          "text": "Draw the dialog in the Create Session scenes of GuidancePage.dc.html from those screenshots; node --check and renderVals over every scene",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] DECIDED 2026-12-10, the person answered 'no': \"please check Kanban Board for this under start ticket\". Draw Create Session's scenes from the running Kanban board's start-ticket flow (app.open the board, start a ticket, screenshot each state), not an invented dialog. Wait for Scribe's a64cdba5bf5b to rewrite the scenarios to that flow.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Mockup",
+      "waits_on_chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+      "title": "Draw the create-session dialog"
+    }
+  ]
+}

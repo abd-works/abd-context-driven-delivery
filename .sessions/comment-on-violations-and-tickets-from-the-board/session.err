@@ -1,0 +1,82 @@
+2026-12-11T10:32:56Z session graph warm GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 156, in _serve_orders
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 93, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 777, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 785, in _build
+    self._finish(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 793, in _finish
+    self.graph.save_json()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 2300, in save_json
+    path = self.saved_file.save(saved if self.manifest is None else saved.with_manifest(self.manifest))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\saved_graph.py", line 647, in save
+    written = self._file.write(merged.document)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\installation\json_file.py", line 94, in write
+    FileSwap(self.path).write_text(text)
+  File "C:\dev\abd-context-driven-delivery\harness\process\file_swap.py", line 37, in write_text
+  File "C:\dev\abd-context-driven-delivery\harness\process\file_swap.py", line 47, in swap_in
+    except OSError:
+            ^^^^^^^^
+PermissionError: [WinError 5] Access is denied: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\comment-on-violations-and-tickets-from-the-board\\graph.json.24320.60080.tmp' -> 'C:\\dev\\abd-context-driven-delivery\\.sessions\\comment-on-violations-and-tickets-from-the-board\\graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\session_graph.py", line 241, in _warmed
+    self._made_current(call, None)
+  File "C:\dev\abd-context-driven-delivery\space\session\session_graph.py", line 278, in _made_current
+    rebuilt = self.graph.load_json(self._session.work_root, call, practices, files)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 2275, in load_json
+    return self.reads.load_saved(Path(folder), _builds_apart(call), practices, files)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 187, in load_saved
+    return self.current(apart, practices, files)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 302, in current
+    rebuilt = self._made_current(apart, practices, files)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 373, in _made_current
+    self._rebuild(rebuilt, sources, check, apart)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 437, in _rebuild
+    self._read_whole(rebuilt, apart, manifest)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 234, in _read_whole
+    self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=apart))
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 776, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 693, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 732, in _run_apart
+    WorkerBuild(self.graph, self._worker, self._worker_turn, meanwhile, self._answer).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 540, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 156, in _serve_orders
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 93, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 777, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 785, in _build
+    self._finish(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 793, in _finish
+    self.graph.save_json()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 2300, in save_json
+    path = self.saved_file.save(saved if self.manifest is None else saved.with_manifest(self.manifest))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\saved_graph.py", line 647, in save
+    written = self._file.write(merged.document)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\installation\json_file.py", line 94, in write
+    FileSwap(self.path).write_text(text)
+  File "C:\dev\abd-context-driven-delivery\harness\process\file_swap.py", line 37, in write_text
+  File "C:\dev\abd-context-driven-delivery\harness\process\file_swap.py", line 47, in swap_in
+    except OSError:
+            ^^^^^^^^
+PermissionError: [WinError 5] Access is denied: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\comment-on-violations-and-tickets-from-the-board\\graph.json.24320.60080.tmp' -> 'C:\\dev\\abd-context-driven-delivery\\.sessions\\comment-on-violations-and-tickets-from-the-board\\graph.json'
+

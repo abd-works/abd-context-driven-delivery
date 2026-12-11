@@ -1,0 +1,31 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:15:13.031043+00:00",
+  "prompts": [
+    {
+      "id": "b6f1b5339488",
+      "text": "Scenes for Toggle Pane On Or Off, asked by Scribe [f7de029bd871]: three acts in GuidancePage.dc.html for the Knowledge Graph app's dot in the pane bar (ui.status.apps, label Graph \u2192 kg pane): kg-app-starting (pane just on, other panes as they were, Graph dot yellow, tip 'Knowledge Graph app: starting', pane empty), kg-app-running (same layout, dot green 'running', pane shows the story tree), kg-app-failed-to-start (dot red 'did not start', status row failure icon red holding 'The Knowledge Graph app did not start').",
+      "steps": [
+        {
+          "text": "Overlays: none (prototype). Added to SCENES in GuidancePage.dc.html (uncommitted, for review) and to the data-props act options: kg-app-starting (Board, Story UI and Knowledge Graph panes on, the Graph entry yellow 'starting', the Knowledge Graph pane empty), kg-app-running (green 'running', the pane shows the story tree of graph-fixes: Stories \u203a story-map.md \u203a Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a its stories), kg-app-failed-to-start (red 'did not start', status row failure icon red \u25b2 1 holding 'The Knowledge Graph app did not start', pane empty). Helpers KG_APP_UI, KG_APP_PANES, KG_STORY_TREE. ABD styling from card 4249e9da5ee9",
+          "state": "done"
+        },
+        {
+          "text": "node --check of the data-dc-script block passes; all 701 scenes and acts run through renderVals with no error; the three new acts checked: dot #F59E0B / #22C55E / #EF4444, failure icon only on failed",
+          "state": "done"
+        },
+        {
+          "text": "Told the lead the act names kg-app-starting, kg-app-running, kg-app-failed-to-start, for Scribe's screen.new_interaction on guidance-page/guidance-page-panes-on-and-off",
+          "state": "done"
+        },
+        {
+          "text": "Render, walk (the two 'Show a pane's app' Whens no longer leave the screen as it was) and publish once Scribe's interactions are in",
+          "state": "pending"
+        }
+      ],
+      "robot": "Mockup",
+      "waits_on_chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+      "title": "Draw the Toggle Pane On Or Off scenes"
+    }
+  ]
+}

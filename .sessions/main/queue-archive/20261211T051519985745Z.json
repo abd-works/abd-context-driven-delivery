@@ -1,0 +1,28 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:15:19.985745+00:00",
+  "prompts": [
+    {
+      "id": "3b897a0525ac",
+      "text": "Guidance page: no shadows. (Review of 88fcda286: the hover box's drop shadow and the failure icon's glowing pulse ring are gone; depth from borders only.)",
+      "steps": [
+        {
+          "text": "Removed both shadows. The failure icon now pulses with an outline that grows (gpFailPulse animates outline-offset 0 to 4px with the scale). The hover box has no box-shadow and a #9B9BA8 border. The File Explorer's pressed toggles use an outline ring, not a box-shadow. The only box-shadows left are inset bars, which explorer.dc.html also uses. Checks: node --check passes; renderVals 701 acts, 0 failed; 634 step scenes, 0 failed. Published as version 1796949893-8cfd.",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] No shadows: does the failure icon still pulse with no glow? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796952784-937d), play mode, Story explorer: Move Work Forward From Chat Bar \u203a Check CDD Server Health In Chat Bar \u203a Check CDD Server And Apps In Chat Bar \u203a Show Failure Icon In Status Row. Click Given, When, Then. \u2014 answered 2026-12-10: \"wow you just dont get it do you -lolat the current chat ui tyhere is an ICON there with no tgext ewxpcwet on tooltio, it pulses when a new error popus iut changes color, u click and fix test is shoewn like that but cliock shows fix repoirt!\"",
+          "state": "in_progress"
+        },
+        {
+          "text": "[interruption] Sent back, 2026-12-10. The person: \"look at the current chat UI: there is an icon there with no text except in its tooltip; it pulses when a new error pops up and changes colour; you click it and the fix report is shown\". Copy the real chat bar's failure icon into the canvas: harness/chat-ui/pane/hooks/error-display/failure-view.tsx and chat-bar/chat-bar-view.tsx (its test is failure-icon.test.tsx). That means:\n- an icon only, with no failure words beside it; the words appear only in its tooltip;\n- a pulse and a colour change when a new failure comes in;\n- a click opens the fix report panel, exactly as the chat UI draws it.\nDo this together with [a9bb288dec97], after Scribe [3ba17210fba2] re-pairs the steps. Then re-render, publish, mark the sent-back step done, and add a short [human review] step asking: does the failure icon look and act like the one in your chat bar?",
+          "state": "pending",
+          "title": "Copy the real chat bar's failure icon"
+        }
+      ],
+      "is_done": false,
+      "robot": "Mockup",
+      "title": "Remove shadows and copy the chat bar's failure icon"
+    }
+  ]
+}

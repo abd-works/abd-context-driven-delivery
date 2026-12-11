@@ -1,0 +1,32 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:21:14.139825+00:00",
+  "prompts": [
+    {
+      "id": "ada186700854",
+      "text": "[sent back] The person sent back step 3 of card [16194fb887cc]: \"n teostois eontso  nyihn gn cliock\". It asked: (1) Does each step of a pane's app starting, running and failing to start now change the screen, and does stopping a pane following the parent show the explorer stop following? (2) Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version <the version Mockup publishes>). (3) Then in the Story explorer: 1. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app starting, then running (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-starting-then-running); 2. Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Choose Panes To Show \u203a Toggle Pane On Or Off \u203a Show a pane's app that fails to start (id:interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-that-fails-to-start); 3. Interact With Generated Content Using Guidance Panel \u203a Drive Child Windows From A Parent \u203a Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent (id:interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent). (4) Click Given, then each When and Then in turn. (5) Look for the Knowledge Graph app's dot in the pane bar going yellow when it is turned on, then green with the graph in its pane; in the second scenario yellow, then red, with the failure icon red in the top right; in the third, the Story Explorer following the graph, then no longer changing when the graph selects. Nothing must stay as the Given left it after a When.",
+      "steps": [
+        {
+          "text": "Read the person's answer 'n teostois eontso nyihn gn cliock' as most likely 'the stories don't do anything on click': pressing a story or step in the canvas's Story explorer changes nothing. That is the canvas render and its scripts, Mockup's alone; Scribe's ux.json interactions and scenario Givens for these three scenarios are written (see 16194fb887cc step 1). The review reached the person with a placeholder version, before Mockup published and before anyone walked it. Left to the lead (Scribe, 2026-12-10)",
+          "state": "done"
+        },
+        {
+          "text": "Mockup (through the lead): find why clicking in the Story explorer does nothing on the published canvas, render from the current ux.json, walk the three scenarios (Show a pane's app starting, then running; Show a pane's app that fails to start; Stop a pane following the parent), publish and give the version; the lead walks it, then writes the [human review]",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person: the stories do nothing on the UX. Confirmed on version 5: on Arrange panes 1 in play mode, loading a scenario leaves every pane unchanged. Mockup fixes scenario loading so choosing Toggle Pane On Or Off's scenarios and Stop a pane following the parent loads its Given screen and each When and Then changes it, tests that in a real browser on the render, then publishes with pictures of each step. The lead walks it, then writes the review in plain English.",
+          "state": "pending",
+          "title": "Make picking a scenario change the screen"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "title": "n teostois eontso nyihn gn cliock",
+      "refers_to": {
+        "item": "16194fb887cc",
+        "step": 3
+      }
+    }
+  ]
+}

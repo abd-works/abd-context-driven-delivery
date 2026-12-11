@@ -42,3 +42,5 @@
 2026-12-02T16:52:11Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-2378
 2026-12-02T16:53:14Z tool prompt-queue.show 53fed799-044f-47c6-b6d0-2e04a31d6c16 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\53fed799-044f-47c6-b6d0-2e04a31d6c16.jsonl 1-2381
 2026-12-09T07:10:25Z graph rebuilt the whole graph: no graph is saved yet 53fed799-044f-47c6-b6d0-2e04a31d6c16
+2026-12-11T10:32:57Z error session graph warm C:\dev\abd-context-driven-delivery\.sessions\comment-on-violations-and-tickets-from-the-board\session.err 1 53fed799-044f-47c6-b6d0-2e04a31d6c16
+2026-12-11T10:57:25Z graph rebuilt the whole graph: the saved graph is in shape 8, not 9 53fed799-044f-47c6-b6d0-2e04a31d6c16

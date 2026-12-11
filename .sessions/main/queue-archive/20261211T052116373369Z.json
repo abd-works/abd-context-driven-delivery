@@ -1,0 +1,77 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:21:16.373369+00:00",
+  "prompts": [
+    {
+      "id": "0f57db52f228",
+      "text": "Canvas comments \u2014 whole canvas sweep (comment bb1f76cb): every '##### Example' block inside a scenario becomes its own scenario, and every step whose When leaves the screen as it was gets a screen state that shows it.",
+      "steps": [
+        {
+          "text": "Listed every Example block and every When that left the screen as it was (34)",
+          "state": "done"
+        },
+        {
+          "text": "Made the three 'another project' Example blocks scenarios of their own",
+          "state": "done"
+        },
+        {
+          "text": "Gave each unchanged When a new screen state",
+          "state": "done"
+        },
+        {
+          "text": "Re-rendered, walked (0 unchanged Whens), published 1796942523-0bcd, replied in bb1f76cb",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Does every Given, When and Then now change what the screen shows? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796942523-0bcd). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI \u203a Open another project's whiteboard board in Claude, then to Interact With Generated Content Using Guidance Panel \u203a Arrange Panes \u203a Lay Out Panes Under Guidance Panel \u203a Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane. Click each Given, When and Then in turn. Look for: the screen changes at each step, and no step leaves it as it was.",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Comment 72d8433e is done. The File Explorer lists the story map's whiteboard as a plain file, with no chips. Pressing it opens the board. A whiteboard that has no board is not listed. [human review] Does the File Explorer show a whiteboard as a plain file that opens its board, and leave out a whiteboard that has no board? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796943169-2611). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI, then to A whiteboard not on a board yet and to Open a whiteboard's board in Claude. Click each Given, When and Then. Look for: the whiteboard is listed by its file name only, pressing it opens the board, and a whiteboard with no board is not in the list.",
+          "state": "in_progress",
+          "title": "Does a whiteboard show as a plain file that opens its board?"
+        },
+        {
+          "text": "[interruption] Comment 9b1d14bd is done: the impossible scenario about a board address that is not a Claude address has been taken out. [human review] Is the impossible scenario gone? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796943444-46e0). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI and read its list of scenarios. Look for: no scenario named 'A board address that is no Claude address is never sent to the chat'.",
+          "state": "pending",
+          "title": "Is the impossible board-address scenario gone?"
+        },
+        {
+          "text": "[interruption] Comment d372edc0 is answered: the scenario now ends with the Person pressing the whiteboard, and the board opening in Claude's artifact panel. [human review] Does the board open when the Person presses the whiteboard? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796943444-46e0). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI \u203a Open the board from every session file. Click its last When and then its Then. Look for: the Person presses the whiteboard, and the board then opens in Claude's artifact panel.",
+          "state": "pending",
+          "title": "Does the board open when you press the whiteboard?"
+        },
+        {
+          "text": "[interruption] Comment c1f66480 is done. The scenario now says where billing-report comes from: another ticket on the same board, with its own story map in its own folder. Its Thens say that ticket's story map is not on the graph. The domain story tests pass. [human review] Is it clear where billing-report comes from, and why its story map stays off the graph? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796943718-3280). In the Story explorer go to Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI \u203a The ticket's graph widget opens the graph on the ticket's practice roots. Click each Given, When and Then. Look for: a Given saying billing-report is another ticket with its own story map, and a Then saying its story map is not on the graph.",
+          "state": "pending",
+          "title": "Is it clear where billing-report comes from?"
+        },
+        {
+          "text": "[interruption] Comment 7911bc3c is done: across the canvas the Knowledge Graph app is now its own app, not a view of the File Explorer. Steps that switched the file bar to the graph view now open the Knowledge Graph app. Three scenarios that only made sense with that switch are gone. The domain and server story tests pass. The browser tests still press today's graph button and are still to run. [human review] Is the Knowledge Graph app its own pane everywhere, with no switch on the file bar? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796944189-5069). In the Story explorer go to Interact With Knowledge Graph Using UI Components \u203a Explore Content With Practice Explorer \u203a Render Practice Graph In Practice Explorer. Click the steps of its scenarios. Look for: the Knowledge Graph app opens as its own pane, and the File Explorer has no button that turns it into the graph.",
+          "state": "pending",
+          "title": "Is the Knowledge Graph now its own app everywhere?"
+        },
+        {
+          "text": "[interruption] The person corrected the sweep: an '##### Examples' block is rows that flow through the scenario, not steps and not scenarios of their own. Undo the three 'another project' Example blocks made scenarios of their own, back as example rows of their outline, through the node tools, with ux.json links set through screen.set_interaction_pair. BLOCKED (Scribe): no node tool makes a scenario an outline or adds an Examples table, column or row (example.* only edits existing rows; scenario.rename writes plain text); sent to chat e0e3aa50 with the data. The three split scenarios: open_any_ui_story.test.md L76/L86 (Open a whiteboard's board in Claude / Open another project's whiteboard board in Claude), show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md L193/L201 (Show a design canvas in its design-canvas folder / Show another project's ...), render_practice_graph_in_practice_explorer_story.test.md L154/L160 (The Knowledge Graph app shows the practice trees the session reads / ... another project's practice trees). No ux.json link names the split scenarios; the outlines keep their step paths. No '##### Examples' table was split (30 at HEAD, 30 now). Still '##### Example: <name>' blocks holding steps, not split: list_session_files L74 (another project) and L90 (a plain folder), explore_content_with_practice_explorer L128, open_links_in_place_in_content_viewer L84, read_files_in_source_view L68, align_formats_in_files_app L30 (fill-cart), open_files_in_files_app L160.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Comment 4a1788c0 is done. The scenario names the class icon and the operation icon, with no kind word beside any node. The prototype now draws the Knowledge Graph app's own icons in place of the kind words. It has not been looked at in a browser yet. [human review] Does each node in the Knowledge Graph pane show its kind's icon, with no kind word beside it? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796944804-a8d2). In the Story explorer go to Interact With Knowledge Graph Using UI Components \u203a Explore Content With Practice Explorer \u203a Render Practice Graph In Practice Explorer \u203a Each node shows the mark of its kind. Click its Then. Look for: a class icon before each class and an operation icon before each operation in the Knowledge Graph pane, with no words such as 'class' or 'operation' beside them.",
+          "state": "pending",
+          "title": "Does each graph node show its kind's icon, with no kind word?"
+        },
+        {
+          "text": "[interruption] The person corrected the sweep: an '##### Examples' block is rows that flow through the scenario, not steps and not scenarios of their own. Undo the three 'another project' Example blocks that were made scenarios of their own: put each back as example rows of its outline through the node tools, set their ux.json links through screen.set_interaction_pair, then sweep the canvas for any other example block that was split. Any tool that fails goes to the Saving chat with the data to reproduce it, never by hand. Case A is planned and waits for the graph to build (NoStepPair, with e0e3aa50). The calls, in order:\n- scenario.make_outline on Open Any UI \u203a Open a whiteboard's board in Claude.\n- scenario.new_example 'this checkout': project 'the CDD checkout', session 'checkout-flow', whiteboard '.context/story-map.whiteboard', board 'the story map's board'.\n- scenario.new_example 'another project': project '++another project++', session 'design-review', whiteboard 'design/.context/story-map.whiteboard', board 'design-review's board, at the address that project keeps'.\n- step.rename of the Given to 'the {session} session of {project} holds `{whiteboard}`, and the file keeps its board's address'.\n- step.rename of the first Then to 'the File Explorer lists the file {whiteboard}, as it lists any other file'.\n- step.rename of the last Then to '{board} opens in Claude's artifact panel'.\n- scenario.remove of 'Open another project's whiteboard board in Claude'.\nCases B (Show only chosen stages and fidelities: Show a design canvas in its design-canvas folder) and C (Render practice graph: The Knowledge Graph app shows the practice trees the session reads) follow the same way.",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Case C done (Scribe, 2026-12-10, uncommitted): render_practice_graph_in_practice_explorer_story.test.md L154-166. Outline 'The Knowledge Graph app shows the practice trees the session reads' has rows 'this checkout' and 'another project'; the split scenario is removed. Code to follow (not Scribe's area): render-practice-graph-in-practice-explorer.story.shared.py L136-147. Validate stories-scenarios (report .sessions/main/validation-reports/stories-scenarios-20261211T045918.md): 50 graph hits in 4 rules, 1 judge candidate. From this merge: outline-requires-many-permutations ('needs more than two example rows (found 2)'), which conflicts with the session rule to fold splits into rows; a decision for the lead. Already in the file before: then-observes-an-example 20, code-steps-invoke-code 3, conforms-to-schema 26; but-marks-missing-state candidate 1. Reported, not fixed.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Scribe",
+      "title": "Turn example blocks into outlines across the canvas"
+    }
+  ]
+}

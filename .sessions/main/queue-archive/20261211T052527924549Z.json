@@ -1,0 +1,35 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:25:27.924549+00:00",
+  "prompts": [
+    {
+      "id": "467ebc9a51e4",
+      "text": "/actions-generate ux-mockup session=.sessions/main/session.json format=drawio,whiteboard overlays=cdd_architecture\n\nThe person asked to redo the ux-mockup generate now that ux.md says a screen is a unique combination of views (screen-is-a-combination-of-views), a story is a user goal whose user-facing When\u2192Then pairs are interactions (story-is-a-user-goal), and the prototype is built as the app is built (build-as-the-app-is-built). This replaces the hand fold of card 9c7906137067: the generate writes one screen per set of views, each step's state on the interaction that carries its pair. Use the node tools for every change and validate ux-mockup on the files written.",
+      "steps": [
+        {
+          "text": "Call generate.generate for ux-mockup and read its rules (done)",
+          "state": "done"
+        },
+        {
+          "text": "List the screens by their set of views and map the pairs (done: 32 screens, moves.json)",
+          "state": "done"
+        },
+        {
+          "text": "PAUSED by the lead (no ux.json edits until told). ux.json uncommitted. Written through node tools: (1) Mockup's 15 scenarios. Toggle Pane app pairs on 'Knowledge Graph \u2014 node editor'; Stop/Start following on explore-content-with-practice-explorer; Show Failure Icon (6) and Open Failure (9) on show-and-fix-errors-1, st-dc63f239-2 changed to status-row-shows-failures. Mockup confirmed these and has no more stories to send. (2) Moves, acts unchanged: every interaction off 'panes on and off' (now only 'keep the panel when every pane is off'), off 'panes below the panel' (6 left: share row, 2 resizes, turn-off-from-title, filter change, parent selects), off 'arranging panes' (2 stack pairs left); Select Parent's make-parent and Sync All's 2 pairs to filter-all-uis-by-stage-and-fidelity; Story Editor fold to new 'Story Editor alone' (region Story Editor added); 2 off 'edges in place', 1 off 'node editor'; new 'File Explorer alone' holds 1. STOPPED AT: moving 'Filter Other Practice Node Children...' (synced-pane outline, Cart, no class) from 'Story Explorer pane' to drive-child-windows-from-a-parent. Its batch failed at its first edit with OwnLinesNotWritten (screen.new_interaction on guidance-page/guidance-page-drive-child-windows-from-a-parent), so nothing was written; a graph.refresh of ux.json was running to retry it. BLOCKED: screen.new_region gives OwnLinesNotWritten on screens whose empty regions list has interactions after it (File Explorer alone, panes below the panel); sent to the lead for e0e3aa50. NOT DONE: regions and renames of the 4 regionless screens. OPEN: the 'A following pane shows what the parent selected' outline (8 pane pairs, one per example row) and 'A pane remembers the nodes open in it' (Knowledge Graph app + File Explorer, no screen with that set) are left where they were",
+          "state": "in_progress"
+        },
+        {
+          "text": "Validate ux-mockup on ux.json after each story (report .sessions/main/validation-reports/ux-mockup-20261211T051452.md, after the 15 scenarios): 34 graph hits in 3 rules, none on the written interactions. positions-hold-no-data 32 (screen-level act names such as sub-arrange-panes), every-scenario-has-a-state 1 (Work fidelity outputs in chat bar), screen-files-from-production 1. interaction-carries-a-whole-pair is now clear. Reported, not fixed",
+          "state": "pending"
+        },
+        {
+          "text": "Report the screens to the lead for the render and the lead's walk",
+          "state": "pending"
+        }
+      ],
+      "robot": "Mockup",
+      "title": "Regenerate the UX map at mockup under the new screen rules",
+      "is_open": true
+    }
+  ]
+}

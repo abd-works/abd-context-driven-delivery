@@ -1,0 +1,44 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:21:15.573570+00:00",
+  "prompts": [
+    {
+      "id": "6a77629b38cd",
+      "text": "Canvas comments \u2014 Track Changes In Git (epic), comment 8349d919: no commit viewer exists; add View Changes In Panel (as the File Viewer's changes filter and count icon do today), View Changes In each UI (File Explorer marks changed files orange, Content Viewer marks changed lines with a bar to the left, every viewer shows changes), and Push Change On Accept (an accepted change no longer shows as changed, the repo holds it); drop the commit-panel steps.",
+      "steps": [
+        {
+          "text": "Read the epic's stories and the Files app's This session filter, count, orange files and line marks",
+          "state": "done"
+        },
+        {
+          "text": "View Changes In Panel, View Changes In Every UI, Push Change On Accept on the map and in Increment 1 (md + drawio), with their scenarios",
+          "state": "done"
+        },
+        {
+          "text": "Commits pane taken out; Record Accepted Pass's Then names what the panes show",
+          "state": "done"
+        },
+        {
+          "text": "Scenes, a new screen track-changes-in-git-2, positions; walk finds every step",
+          "state": "done"
+        },
+        {
+          "text": "Republished 1796941062-ae19 and replied in 8349d919",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc \u2192 Story explorer \u203a Deliver Work With Context Guidance \u203a Track Changes In Git: click every step of View Changes In Panel (Changes 2, pressed, all again, 3), View Changes In Every UI (orange files, bar beside lines 12-14, Place Order marked in Story UI, Story Explorer and Knowledge Graph app) and Push Change On Accept (count 0, pushed card; refused push on the failure icon). Also \u203a Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI \u203a Open a whiteboard's board in Claude: the Formats row with \u25c7 diagrams selected (comment cad2bd2a).",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Comments cad2bd2a (Formats row with \u25c7 diagrams on the panel) and 33d1e8ef (whiteboard Then rewritten in plain steps) done, published 1796941465-b1b4. [human review] Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc \u2192 Story explorer \u203a Interact With Generated Content Using Guidance Panel \u203a Open UIs And Keep CDD Running \u203a Open Any UI \u203a Open a whiteboard's board in Claude.",
+          "state": "in_progress",
+          "title": "Does the guidance panel show diagrams in its Formats list?"
+        }
+      ],
+      "is_done": false,
+      "robot": "lead",
+      "title": "Add a commit viewer to Track Changes In Git"
+    }
+  ]
+}

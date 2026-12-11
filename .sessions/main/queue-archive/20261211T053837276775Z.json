@@ -1,0 +1,257 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:38:37.276775+00:00",
+  "prompts": [
+    {
+      "id": "4249e9da5ee9",
+      "text": "Canvas comment 3aa2e20a (on '\u25be Stories' in the Knowledge Graph pane): the guidance page's layout and formatting are better but ignore the ABD brand design system. Clone https://github.com/abd-works/abd-works-brand into C:\\dev\\abd-works-brand (a clone may have started before the interrupt; check the folder first) and build an ABD design system for Claude Design from it. Apply it to the guidance page prototype (harness/.context/ux/GuidancePage.dc.html) and its panes. Add an instruction to the session's guidance so design work uses it. Make the Knowledge Graph pane's story tree look much more like the story explorer the canvas uses now. Re-render, publish and reply in thread 3aa2e20a.",
+      "steps": [
+        {
+          "text": "Overlays: none (prototype and design system). C:\\dev\\abd-works-brand had only an empty .git from the interrupted clone; fetched and checked out main (7a09747, 1046 files). Source of truth: css/brand.css (tokens: --bg #F6F5F3, --surface #FFF, --raised #F0ECE4, --border #DDD8CF, --text #111113, --muted #595A61, --accent #E5531A, --accent-deep #C64514, --ai-accent #4FC3F7 for AI only; engineering dark theme via data-theme), Inter + JetBrains Mono, radius 0/4/12/pill, mono caps kickers with orange _ cursor, cards with border only and no shadows, .agents/skills/abd-visual-branding/SKILL.md, logo/*.svg",
+          "state": "done"
+        },
+        {
+          "text": "ABD design system for Claude Design: already exists, \"abd.works Design System\" (slug 50a1c304-4bbc-4250-9a18-8bdf0e03094a, https://claude.ai/artifact/AxVa2LCgZ2ehejazDSEtnM), synced from abd-works/abd-works-brand main@7a09747, the same commit as C:\\dev\\abd-works-brand. Its tokens match css/brand.css (executive/engineering themes), real Inter + JetBrains Mono fonts, logos, icons, 17 components (Panel, Card, Kicker, Badge, DataTable, Terminal...). Kept as is, no duplicate made. It has no app-UI tree or pane component: question for the person whether to add the explorer tree drawn in step 3 to it",
+          "state": "done"
+        },
+        {
+          "text": "GuidancePage.dc.html restyled in the abd.works engineering tokens (uncommitted, for the person's review; lead commits on acceptance): Inter + JetBrains Mono, bg #0B0B0B / surface #111113 / border #2A2A2A / text #E8E8ED / muted #9B9BA8, orange only for selection and action (old blue marks orange, blue is AI-only), brand success/warning/error, 4px radius, stage tabs as the mode-toggle pill group, mono caps labels, orange underline on open panes, orange primary buttons. Every tree pane draws its rows as explorer.dc.html does (treeRow/TREE_TEXT/treeChip): orange \u203a chevron, Graph app kind marks (Practice, File, Rule, plain circle added), practice roots and files mono, epic orange mono caps, sub-epic mono caps on #1A1A1E, story/class 14px 600, step mono, selection orange shade + #C64514 bar; practice filter chips drawn in their colour, not raw hex. Practice colours and Story UI stickies kept. 698 scenes/acts run with no error (node). Palette script: scratchpad/abd_restyle.py",
+          "state": "done"
+        },
+        {
+          "text": "Asked the lead (in Mockup's report) to add to the UX guidance source (cdd_guidance/practices/ux, ux.md mockup fidelity) and install: design work on this project's canvases and prototypes uses the abd.works Design System (https://claude.ai/artifact/AxVa2LCgZ2ehejazDSEtnM, from C:\\dev\\abd-works-brand), engineering mode for developer tools; orange only for selection and action, AI blue only for AI activity",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Does the guidance page look like an abd.works page, and does the Knowledge Graph pane's tree look like the canvas's own story explorer?\nOpen https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796946886-1b81 or later).\nStory explorer: Interact With Knowledge Graph Using UI Components \u203a Explore Content With Practice Explorer \u203a Render Practice Graph In Practice Explorer \u203a Opening a node shows one level of its children.\nClick: Given, When and Then.\nLook for: a dark page in Inter and JetBrains Mono, orange used only for what is selected and for buttons; in the Knowledge Graph pane, an orange \u203a before each node with children, the Graph app's icon before each name, epics in orange capitals, stories in larger semibold text.",
+          "state": "done"
+        },
+        {
+          "text": "[sent back] Commit 88fcda286, GuidancePage.dc.html: the dark surfaces, fonts, 4px corners, orange-only-when-chosen pills and the Story Explorer rows are right. Problems: (1) drop shadows on the hover block (line 181) and the failure icon's pulse ring (1027); (2) the parent pane drawn in orange (874/1016), though being the parent is not a selection or action; (3) the selection bar 4px against the explorer's 10px (347); (4) tree depth as margin, so hover and selection shading moves right each level (523\u2013524, 545); (5) treeRow indents 12px against 16px and adds a practice dot the explorer has not (542, 545); (6) every scenario semibold, where the explorer makes it semibold only when on or selected (507, 472); (7) a changed node in the Story Explorer forced to orange instead of the change colour #F2A07A (515, 524); (8) status blue #3B82F6 is no brand colour (892); (9) Story UI stickies still light-theme on the dark page (911); (10) greys outside brand.css tokens (37, 112, 174, 187, 905, 985; low). \u2014 answered 2026-12-10: \"i semt nu fixes to you'\" \u2192 card [861e8c31fdec]",
+          "state": "in_progress",
+          "title": "Mockup's review of the guidance page: fix these ten look problems?"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup",
+      "title": "Match the guidance page's layout and tree to the ABD look"
+    },
+    {
+      "id": "36afeab51f4f",
+      "text": "[sent back] The person sent back step 20 of card [464bc569a503]: \"ficx all u can\". It asked: The band no longer redraws in storms: drawing reads only stored values, and the robots at work are kept in their own list. The focus fix and the canvas node links are correct, and the old code is gone. Problems found, each queued as a fix card for Queue:\n(1) A failed check of the robot list stops all later checks, so a finished robot can stay orange forever.\n(2) A check can overwrite a launch or finish that lands while it waits, so robots show the wrong colour for up to 5 s.\n(3) The 5 s check is scheduled without a guard, so a clock error stops checks and skips recording launches.\n(4) The focus fix also blocks keyboard Tab through the band on the desktop.\n(5) The 100 ms press test measures nothing the person feels and can fail on a busy machine.\n(6) The killed-robot colour test was weakened to \"not orange\".\n(7) The timing log always runs and rewrites its file about once a second.\n(8) A canvas link with capitals or non-ASCII in its path quietly opens the wrong place.",
+      "steps": [
+        {
+          "text": "[sent back] All eight review problems are fixed and pushed (02550c269, 5b6eae073, e9a69321f, 91b64551b, efab54f17, 0807ac432). Reload plugins, then check: (1) launch a robot and let it finish: it goes orange, then grey within about 5 s, even if the engine was busy once; (2) on the desktop a click on a card title leaves no scrolling, and Tab still walks the band; (3) a decision whose step names id:<path> with capitals or accents opens the design canvas at that node; (4) the timing log stays off unless the chat starts with CDD_QUEUE_BAND_PERF=1 in its environment. Accept, or say what is wrong. \u2014 answered 2026-12-11: \"agreew wit all\" \u2192 card [95d06388655b]",
+          "state": "done",
+          "title": "Check the eight review fixes in the band after a plugin reload"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "ficx all u can",
+      "refers_to": {
+        "item": "464bc569a503",
+        "step": 20
+      }
+    },
+    {
+      "id": "5fa2adb6af51",
+      "text": "Review of 464bc569a503, problem 1: prompt-queue.ts:228-240 checkAgentsAtWork returns without scheduling the next check when $.agent.list() throws, leaving agentsAtWork stale. A robot can stay orange forever, including after a restart when the first check at chat start fails. Always schedule the next check, and on a failed read keep checking.",
+      "steps": [
+        {
+          "text": "Failing test: a throwing agent.list still schedules the next check, and a later good read clears a finished robot",
+          "state": "done"
+        },
+        {
+          "text": "Fix checkAgentsAtWork",
+          "state": "done"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Keep the robot check running after a failed engine call"
+    },
+    {
+      "id": "2d69b728246e",
+      "text": "Review of 464bc569a503, problem 2: checkAgentsAtWork awaits agent.list() then writes the list over agentsAtWork, wiping a noteAgentAtWork launch or bringing back a finishAgentTurn removal that landed meanwhile. Merge instead: keep launches and finishes recorded since the read began.",
+      "steps": [
+        {
+          "text": "Failing test: a launch and a finish during a pending check survive it",
+          "state": "done"
+        },
+        {
+          "text": "Merge the read into agentsAtWork instead of replacing it",
+          "state": "done"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Stop the robot check overwriting launches and finishes"
+    },
+    {
+      "id": "bb12ab2572a6",
+      "text": "Review of 464bc569a503, problem 3: scheduleAgentsCheck sets isAgentsCheckDue before $.clock.after with no try/catch, so a throw leaves the flag set forever and also aborts startRobotAgent (skipping noteRobotWorking, noteCardHanded, keepRobotKind). The direct check at session.start clears the flag while a timer is pending, which can leave two check chains running. Guard it as keepLine does, and keep one chain.",
+      "steps": [
+        {
+          "text": "Failing tests: no clock still records launches; session.start leaves one chain",
+          "state": "done"
+        },
+        {
+          "text": "Fix scheduleAgentsCheck and the session.start call",
+          "state": "done"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Guard the scheduling of the 5 s robot check"
+    },
+    {
+      "id": "940480cf89a2",
+      "text": "Review of 464bc569a503, problem 4: register.tsx:148-158 ui.focus guard swallows every focus move except to EDIT_BOX on the desktop, including keyboard Tab, so the band cannot be walked by keyboard and the ring stays on a closed edit box. Keep the ring still only for pointer presses.",
+      "steps": [
+        {
+          "text": "Failing test: a keyboard focus move reaches the next band element",
+          "state": "done"
+        },
+        {
+          "text": "Limit the guard to pointer presses",
+          "state": "done"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Let keyboard Tab move through the band again"
+    },
+    {
+      "id": "ca162f32b8d0",
+      "text": "Review of 464bc569a503, problem 5: band-speed.test.tsx PRESS_BUDGET_MS times presses in the test kit, where neither the desktop's work nor the redraw storm exists, and a 100 ms wall-clock limit in the unit tier is flaky. Replace it with a test that counts redraws per press, and per robot event while robots run, at about one.",
+      "steps": [
+        {
+          "text": "Write the redraw-count test",
+          "state": "done"
+        },
+        {
+          "text": "Remove the wall-clock budget test",
+          "state": "done"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Replace the press timing test with one that guards the storm"
+    },
+    {
+      "id": "9167b573e506",
+      "text": "Review of 464bc569a503, problem 6: register.test.tsx 'a robot whose sub-agent was killed is not orange' was weakened from exactly IDLE_GREY to just not orange. Restore the exact colour.",
+      "steps": [
+        {
+          "text": "Restore the exact IDLE_GREY expectation",
+          "state": "done"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Restore the exact colour check for a killed robot"
+    },
+    {
+      "id": "ddf152e82905",
+      "text": "Review of 464bc569a503, problem 7: band-perf.ts and the state.set hook time every state write, walk every draw's whole tree, and rewrite ~/.cdd/queue-band-perf.log about once a second on every desktop. Make it opt-in (an env var or a setting), off by default, so the shipped band does no timing work.",
+      "steps": [
+        {
+          "text": "Failing test: with the switch off, no timing work runs and no file is written",
+          "state": "done"
+        },
+        {
+          "text": "Add the switch",
+          "state": "done"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Put the band timing log behind a switch"
+    },
+    {
+      "id": "38550a302452",
+      "text": "Review of 464bc569a503, problem 8: decision-links.ts NODE_PATH matches case-insensitively and only ASCII, while the explorer's nodeKey is case-sensitive, so an id: with capitals hashes to an unknown key and a non-ASCII path is cut short, and the canvas quietly opens its default page. Match id: exactly and accept any non-space path characters.",
+      "steps": [
+        {
+          "text": "Failing tests: capitals and a non-ASCII path give the full path's key",
+          "state": "done"
+        },
+        {
+          "text": "Fix NODE_PATH",
+          "state": "done"
+        },
+        {
+          "text": "Run the plugin tests and commit",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue",
+      "title": "Match canvas node links case-sensitively and with any letters"
+    },
+    {
+      "id": "3dea36b985e8",
+      "text": "Root-cause and theme the design canvas issues",
+      "steps": [
+        {
+          "text": "Overlays: cdd_architecture. Gather every issue and problem to date: the canvas comments (claude-artifacts read_comments, slug ee95464a-d085-468c-b9c6-c083e97004f5), the removed cards in .sessions/main/canvas-issues-queue-20261211.json and canvas-issues-queue-20261211-b.json with the person's sent-back answers, the open GitHub issues, .sessions/main/debug/, every corrections.log, .sessions/main/session.err, refusals and tracebacks in ~/.cdd/server.log, and this card's interruption steps",
+          "state": "done"
+        },
+        {
+          "text": "Root-cause each one: trace it to the guidance (ux.md, the mockup fidelity's files, schema.yaml), the UX rules and validate checks, the render (ux.render_story_canvas), the node tools and format writers, the server, or the prototype. One line per issue: what the person saw, the cause, the file and line",
+          "state": "done"
+        },
+        {
+          "text": "Group the causes into themes, UX mockup tooling first, each with the issues it explains and the fix at its source. Write .sessions/main/issue-themes.md and report it to the lead, who shows it to the person",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Issues from Scribe's last pass on harness/.context/ux/ux.json (uncommitted):\n(1) Four screens without regions got no panes: panes below the panel, arranging panes, panes following a parent, and File Explorer alone. screen.new_region raises OwnLinesNotWritten when \"regions\": [] is empty and \"interactions\" follows it.\n(2) The three Filter Other Practice pairs stayed on \"Story Explorer pane\". screen.new_interaction raises OwnLinesNotWritten on drive-child-windows-from-a-parent, a screen with regions but no interactions key.\n(3) Two interactions match no screen. The outline \"A following pane shows what the parent selected\" shows a different pair of panes in each of its 8 example rows. \"A pane remembers the nodes open in it\" shows the Knowledge Graph app with the File Explorer, a set no screen has. The practice needs a rule for an outline whose rows change the views.\n(4) Eight screens folded into others stay in ux.json, empty, because no node tool moves a screen's story and scenario links.\n(5) The mockup fidelity's shared.md and schema.yaml still teach \"a screen is a user goal\" and \"tab states are separate screens\", against ux.md.\n(6) Folding split Examples back into one outline breaks outline-requires-many-permutations (2 rows, while the rule wants more than two).",
+          "state": "done",
+          "title": "Scribe's unfinished UX map moves and why"
+        },
+        {
+          "text": "[interruption] From Mockup, a render bug. After the restart, ux.render_story_canvas wrote harness/.context/ux/design-canvas/version-5 (uncommitted, unpublished). A screen's stepGroupStates holds one state per step row, not one per When\u2192Then pair. For \"Show a pane's app starting, then running\" it is [kg-app-starting, kg-app-starting, kg-app-running, kg-app-running], and statesShown slices it up to stepIndex. As a result the Givens get the first When's act instead of [], each act runs twice, and \"fails to start\" adds its failure twice. The \"screen stays as it was\" walk lines for Toggle Pane and the failure stories come from this. The fix belongs in the render, as Easel's card specified: one state per pair, [] at the Givens. Also: ux.json now holds 3 screen renames Mockup made through graph.batch (\"Board and Knowledge Graph app\", \"Board, File Explorer and Content Viewer\", \"every pane off\"), uncommitted.",
+          "state": "done",
+          "title": "The render passes one state per step row, not per pair"
+        },
+        {
+          "text": "[sent back] About 35 cited lines checked: the guidance, rules, name-match and slow-edit claims are true, and the 83-issue count adds up. Its weakness: it never checked recent commits, so some causes it lists as open are already fixed. Problems, each queued for Analyst:\n(1) Theme 5's stop-the-graph cause was fixed in b4e2136a8; the open question is whether the NoStepPair failures came from the edit-time check.\n(2) Theme 6's \"left out\" answer exists since 31c956233; only html lacks it.\n(3) Theme 4 blames the wrong function for each state running twice.\n(4) Theme 4 overstates the collapse; one grouping already exists.\n(5) Theme 1 cites ia.md:24 where the line is 17, and misses line 19.\n(6) Theme 1's real cause is two definitions of a screen, and its planned spec matches words.\n(7) Some bullets in themes 2, 6 and 10 are symptoms of theme 3.\n(8) The plan leaves out fixes its themes call for: #187, the server deaths, the write failures, Stories tools and checks.\n(9) It reverses the decision to serve stable from disk without saying so.\n(10) No check of issues against the commits since they were reported. \u2014 answered 2026-12-11: \"ok fix the report\" \u2192 card [85094160c55c]",
+          "state": "done",
+          "title": "Themes mostly right; 10 corrections queued for Analyst"
+        }
+      ],
+      "is_done": true,
+      "robot": "Analyst"
+    }
+  ]
+}

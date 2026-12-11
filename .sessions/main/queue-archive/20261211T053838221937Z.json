@@ -1,0 +1,16 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T05:38:38.221937+00:00",
+  "prompts": [
+    {
+      "id": "85094160c55c",
+      "text": "[sent back] The person sent back step 6 of card [3dea36b985e8]: \"ok fix the report\". It asked: About 35 cited lines checked: the guidance, rules, name-match and slow-edit claims are true, and the 83-issue count adds up. Its weakness: it never checked recent commits, so some causes it lists as open are already fixed. Problems, each queued for Analyst:\n(1) Theme 5's stop-the-graph cause was fixed in b4e2136a8; the open question is whether the NoStepPair failures came from the edit-time check.\n(2) Theme 6's \"left out\" answer exists since 31c956233; only html lacks it.\n(3) Theme 4 blames the wrong function for each state running twice.\n(4) Theme 4 overstates the collapse; one grouping already exists.\n(5) Theme 1 cites ia.md:24 where the line is 17, and misses line 19.\n(6) Theme 1's real cause is two definitions of a screen, and its planned spec matches words.\n(7) Some bullets in themes 2, 6 and 10 are symptoms of theme 3.\n(8) The plan leaves out fixes its themes call for: #187, the server deaths, the write failures, Stories tools and checks.\n(9) It reverses the decision to serve stable from disk without saying so.\n(10) No check of issues against the commits since they were reported.",
+      "robot": "Analyst",
+      "title": "ok fix the report",
+      "refers_to": {
+        "item": "3dea36b985e8",
+        "step": 6
+      }
+    }
+  ]
+}
