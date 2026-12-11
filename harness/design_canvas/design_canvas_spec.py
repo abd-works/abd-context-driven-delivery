@@ -32,6 +32,12 @@ with description("Design canvas") as self:
             expect(canvas["launch"]).to(equal({"view": "canvas", "page": "story-map"}))
             expect([page["name"] for page in canvas["pages"]]).to(equal(["Story map", "Screens"]))
 
+    with context("that launches in play mode on one of its artboards"):
+        with it("opens that artboard focused, on its page, as a link from outside the canvas finds it"):
+            self.canvas.launch_in_play("screens/pick-number.dc.html")
+            canvas = json.loads(self.canvas.files()["project/canvas.json"])
+            expect(canvas["launch"]).to(equal({"view": "focused", "page": "screens", "file": "screens/pick-number.dc.html"}))
+
     with context("artboard names"):
         with it("names a dc-import by the file's stem, and its live flag in camel case"):
             expect(artboard_stem("screens/verify-ported-number.dc.html")).to(equal("verify-ported-number"))

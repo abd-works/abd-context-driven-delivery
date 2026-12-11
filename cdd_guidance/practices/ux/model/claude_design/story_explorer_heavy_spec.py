@@ -12,6 +12,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, OUTLINE, OUTLINE_PATH, LinkedTermsProject
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
+from cdd_guidance.practices.ux.model.claude_design.story_canvas import NodeLink
 from cdd_guidance.practices.ux.model.nodes import Interaction, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import linked, path_of
@@ -290,10 +291,10 @@ with description("a story explorer that a screen moves") as self:
             answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)["step"]).to(equal("When the Customer removes the Atlas line\nThen the cart holds only Ace"))
 
-        with it("should open at the step group of the step a plain-name link names by path, from the address the canvas frame above it was opened at"):
+        with it("should open at the step group of the step a plain-name link names by its key, from the address the canvas frame above it was opened at"):
             files = GraphCanvas.of(_two_actions_map(), _two_actions_ux_map()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
-            run = _RUN.replace("window: { location: { hash: '' },", _opened_from_outside("story~" + (_TWO_ACTIONS + "/step-4").replace("/", "~"), 1000), 1)
+            run = _RUN.replace("window: { location: { hash: '' },", _opened_from_outside(NodeLink(_TWO_ACTIONS + "/step-4").name, 1000), 1)
             answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)["step"]).to(equal("When the Customer removes the Atlas line\nThen the cart holds only Ace"))
 
@@ -301,7 +302,7 @@ with description("a story explorer that a screen moves") as self:
             files = GraphCanvas.of(_two_actions_map(), _two_actions_ux_map()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
             clicked = f"story={_ADD_LINE}&scenario={_TWO_ACTIONS}&step=1&at=5000"
-            run = _RUN.replace("window: { location: { hash: '' },", _opened_from_outside("story~" + (_TWO_ACTIONS + "/step-4").replace("/", "~"), 1000), 1).replace(
+            run = _RUN.replace("window: { location: { hash: '' },", _opened_from_outside(NodeLink(_TWO_ACTIONS + "/step-4").name, 1000), 1).replace(
                 "localStorage: { getItem() { return null; } } }", "localStorage: { getItem() { return '" + clicked + "'; } } }", 1)
             answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)["step"].startswith("Given")).to(equal(True))

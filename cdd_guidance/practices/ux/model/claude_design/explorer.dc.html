@@ -475,16 +475,16 @@ const firstScenario = (g) => { const onScreen = S[g].c.findIndex(shown); return 
 const scenarioOf = (g, c) => (c >= 0 && S[g].c[c] && !S[g].c[c].b ? c : firstScenario(g));
 const startOpen = () => { const o = { e0: true }; S[first].p.forEach((k) => { o[k] = true; }); o['s' + first] = true; o['s' + first + '-' + firstScenario(first)] = true; return o; };
 const opened = (g, c, base) => { const o = Object.assign({}, base); S[g].p.concat(['s' + g, 's' + g + '-' + c]).forEach((k) => { o[k] = true; }); return o; };
-// A link from outside the canvas, such as a decision on the prompt queue, reaches it only as a plain name, #story~ and a
-// node's path with ~ for each / (#story~sell-books~fill-cart~add-book-to-cart~add-one-book~step-3), because the
-// artifact page passes on no #key=value; and the canvas writes its own page's name over it as it opens, so the address
-// each frame above this page was opened at, which its navigation entry keeps, is read too.
+// A link from outside the canvas, such as a decision on the prompt queue, reaches it only as a plain name of at most 128
+// characters, #node~ and the node's key (nodeKey), because the artifact page passes on no #key=value and no longer name;
+// the canvas opens in play mode on this explorer for a name it does not know, and writes its own name over it as it
+// opens, so the address each frame above this page was opened at, which its navigation entry keeps, is read too.
 const outsideLink = () => {
 let held = window;
 for (let up = 0; up < 8 && held; up += 1) {
 try {
 const opened = (held.performance && held.performance.getEntriesByType && held.performance.getEntriesByType('navigation')[0] || {}).name || '';
-const named = [(held.location.hash || '').slice(1), opened.indexOf('#') >= 0 ? opened.slice(opened.indexOf('#') + 1) : ''].find((one) => /^story~[A-Za-z0-9._~-]+$/.test(one));
+const named = [(held.location.hash || '').slice(1), opened.indexOf('#') >= 0 ? opened.slice(opened.indexOf('#') + 1) : ''].find((one) => /^node~[0-9a-z]+$/.test(one));
 if (named) return { hash: named, at: Number(held.performance && held.performance.timeOrigin) || 0 };
 } catch (e) { return null; }
 if (held.parent === held) return null;
@@ -500,10 +500,19 @@ const outside = outsideLink();
 const keptAt = Number((/(?:^|&)at=(\d+)/.exec(kept) || [])[1]) || 0;
 // The canvas's own #page- name says only which page is open, and a plain-name link is the outside link's to weigh.
 const own = (window.location.hash || '').slice(1);
-hash = (/^(page-|story~)/.test(own) ? '' : own) || (outside && outside.at > keptAt ? outside.hash : kept) || (outside ? outside.hash : '');
+hash = (/^(page-|node~)/.test(own) ? '' : own) || (outside && outside.at > keptAt ? outside.hash : kept) || (outside ? outside.hash : '');
 } catch (e) { hash = ''; }
-// A plain-name link names one node by its path: the story whose path it is or starts with, its scenario, and the step
-// group holding that step.
+// A node's key: the 64-bit FNV-1a hash of its path's UTF-8 bytes, in base 36, so a link names any node in 13 characters
+// or fewer however deep its path runs.
+const nodeKey = (path) => {
+let key = 0xcbf29ce484222325n;
+new TextEncoder().encode(path).forEach((byte) => { key = ((key ^ BigInt(byte)) * 0x100000001b3n) & 0xffffffffffffffffn; });
+return key.toString(36);
+};
+// The path of the story, scenario or step whose key is key.
+const pathOfKey = (key) => S.flatMap((s) => [s.a].concat(s.c.flatMap((sc) => [sc.a].concat((sc.t || []).flatMap((tp) => tp.a || [])))))
+.find((path) => path && nodeKey(path) === key) || '';
+// A path names one node: the story whose path it is or starts with, its scenario, and the step group holding that step.
 const linkedByPath = (path) => {
 const within = (a) => a && (path === a || path.indexOf(a + '/') === 0);
 const g = S.reduce((best, s, k) => (within(s.a) && (best < 0 || s.a.length > S[best].a.length) ? k : best), -1);
@@ -514,7 +523,7 @@ return { g: g, c: c, t: t, i: 0, hash: hash, open: opened(g, c, { e0: true }) };
 };
 const linked = (() => {
 if (!hash) return null;
-if (/^story~/.test(hash)) return linkedByPath(hash.slice('story~'.length).split('~').join('/'));
+if (/^node~/.test(hash)) return linkedByPath(pathOfKey(hash.slice('node~'.length)));
 const q = {};
 hash.split('&').forEach((pair) => { const at = pair.indexOf('='); if (at > 0) q[decodeURIComponent(pair.slice(0, at))] = decodeURIComponent(pair.slice(at + 1)); });
 // A link names its story and scenario by path and its step by its place in the scenario, counted from 1.

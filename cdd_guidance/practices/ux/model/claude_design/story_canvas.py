@@ -39,6 +39,35 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
 
 _EXPLORER_TEMPLATE = Path(__file__).with_name("explorer.dc.html")
+_FNV_OFFSET = 0xCBF29CE484222325
+_FNV_PRIME = 0x100000001B3
+_SIXTY_FOUR_BITS = (1 << 64) - 1
+_BASE_36 = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+@dataclass(frozen=True)
+class NodeLink:
+    """A link from outside a story canvas, such as a decision on the prompt queue, to one node of its story explorer:
+    a story, a scenario or a step, by its path. Claude Design passes a name of at most 128 characters on to the canvas,
+    and a step's path often runs longer, so the link names the node by its key: the 64-bit FNV-1a hash of its path's
+    UTF-8 bytes in base 36, which the explorer works out for each of its nodes too (``nodeKey`` in explorer.dc.html)."""
+    path: str
+
+    @property
+    def name(self) -> str:
+        """The address's name, ``node~`` and the node's key."""
+        key = _FNV_OFFSET
+        for byte in self.path.encode("utf-8"):
+            key = ((key ^ byte) * _FNV_PRIME) & _SIXTY_FOUR_BITS
+        digits = ""
+        while key:
+            key, digit = divmod(key, 36)
+            digits = _BASE_36[digit] + digits
+        return f"node~{digits or '0'}"
+
+    def on(self, canvas_url: str) -> str:
+        """The link to the node on the canvas at canvas_url."""
+        return f"{canvas_url}#{self.name}"
 # How far the context panel sets a sub-epic in for each level it is nested, in pixels.
 _SUB_EPIC_INDENT = 12
 _CONTEXT_PANEL_STYLE = (
@@ -241,6 +270,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
                                "title": "Story map", "is_interactive": True, "expand": "fill"})
         canvas.place(f"{self.screens_folder}/explorer.dc.html", {"x": 0, "y": 0, "w": self.explorer_width, "h": self.explorer_height, "page": self.screens_page,
                                                                  "title": "Story explorer", "is_interactive": True, "expand": "fill"}, self._explorer())
+        canvas.launch_in_play(f"{self.screens_folder}/explorer.dc.html")
         for name, board in self.screen_map.boards(self._screen_files(), reserved=2, sizes=self._screen_sizes()).items():
             canvas.place(name, board)
             self._add_context_panel(name)

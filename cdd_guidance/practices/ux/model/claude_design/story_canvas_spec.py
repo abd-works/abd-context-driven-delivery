@@ -10,7 +10,7 @@ from mamba import after, description, context, it, before
 from expects import be, contain, equal, expect, match
 
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
-from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStory, ClaudeDesignStoryMap
+from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStory, ClaudeDesignStoryMap, NodeLink
 from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import (
     ADD_OPERATION,
     CART_CARD,
@@ -127,6 +127,18 @@ def _scenario_shown(explorer: str, name: str) -> tuple:
     return found["b"], found["p"]
 
 
+with description("a link from outside a story canvas to one node of its explorer"):
+    with it("names the node by the 64-bit FNV-1a hash of its path, in base 36"):
+        expect(NodeLink("a").name).to(equal("node~2o0ongoiv4rrg"))
+
+    with it("names a node of any depth in at most 128 characters, the most Claude Design passes on to the canvas"):
+        deep = "/".join(["interact-with-generated-content-using-guidance-panel"] * 6) + "/step-2"
+        expect(len(NodeLink(deep).name) <= 128).to(equal(True))
+
+    with it("links to the node on the canvas by that name"):
+        expect(NodeLink("a").on("https://claude.ai/artifact/canvas")).to(equal("https://claude.ai/artifact/canvas#" + NodeLink("a").name))
+
+
 with description("a Claude Design story map") as self:
     # The first canvas a process draws reads the canvas's templates and imports its writers, which later draws use as
     # they are; draw one here, so the first example does not pay for that.
@@ -141,6 +153,9 @@ with description("a Claude Design story map") as self:
         with it("puts the story map, the story explorer and each screen on its own page"):
             expect([page["id"] for page in self.canvas["pages"]]).to(equal(["story-map", "screens", "screen-plan-catalog"]))
             expect(self.canvas["boards"]["screens/plan-catalog.dc.html"]["page"]).to(equal("screen-plan-catalog"))
+
+        with it("opens in play mode on the story explorer, where a link from outside the canvas finds its node"):
+            expect(self.canvas["launch"]).to(equal({"view": "focused", "page": "screens", "file": "screens/explorer.dc.html"}))
 
         with it("draws the whole story map on one artboard: epic, sub-epic and story cards"):
             story_map = self.files["project/Main.dc.html"]
