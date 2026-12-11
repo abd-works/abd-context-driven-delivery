@@ -1813,6 +1813,19 @@ test('a node path with letters beyond ASCII links to the whole path, without the
   expect(await canvasLinksOf($, on, `[human review] Open ${CANVAS} at id:épicé/ü.`)).toEqual([`${CANVAS}#${nodeLinkName('épicé/ü')}`])
 })
 
+// Review of 36afeab51f4f, problem 8: a path in backticks, as story_canvas.md and the board comments rule write it, kept the
+// closing backtick, and bold, an entity or a second path after a comma slipped in too.
+for (const [written, path] of [
+  ['`id:sell-books/fill-cart`', 'sell-books/fill-cart'],
+  ['**id:sell-books/fill-cart**', 'sell-books/fill-cart'],
+  ['id:sell-books/fill-cart&gt;', 'sell-books/fill-cart'],
+  ['id:sell-books,id:fill-cart', 'sell-books'],
+] as const) {
+  test(`a node path written ${written} links to ${path}`, async ($, on) => {
+    expect(await canvasLinksOf($, on, `[human review] Walk ${written} on ${CANVAS}.`)).toEqual([`${CANVAS}#${nodeLinkName(path)}`])
+  })
+}
+
 test('ID: in capitals names no node, as a node path is always written id:', async ($, on) => {
   expect(await canvasLinksOf($, on, `[human review] Walk ID:sell-books on ${CANVAS}.`)).toEqual([CANVAS])
 })

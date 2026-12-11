@@ -20,9 +20,11 @@ const SENTENCE_MARKS = /[.,;:!?]+$/
 const DESIGN_CANVAS = /^https:\/\/claude\.ai\/(?:artifact|design)\//
 
 /** A node a question names by its path, as the canvas's story explorer rows write it (id:sell-books/fill-cart/add-book-to-cart):
- * id: in lower case, then every character up to the next space, less the punctuation that ends a sentence or a bracket
- * after it, so capitals and letters beyond ASCII keep the whole path and its key is the node's. */
-const NODE_PATH = /(?<![\p{L}\p{N}_])id:(\S*[^\s.,;:!?)\]'"])/u
+ * id: in lower case, then every character up to a space, a backtick, an asterisk, an ampersand, a comma or an angle
+ * bracket, less the punctuation that ends a sentence or a bracket after it. So a path in backticks or bold, before an
+ * entity such as &gt;, or listed with another after a comma ends where it does, and capitals and letters beyond ASCII
+ * keep the whole path: its key is the node's. */
+const NODE_PATH = /(?<![\p{L}\p{N}_])id:([^\s`*&,<>]*[^\s`*&,<>.;:!?)\]'"])/u
 
 /** What the band says under a decision that links to a design canvas but names no node by its path: the canvas opens on
  * its story explorer, and the person opens the step's story there. A link that names its node opens the
