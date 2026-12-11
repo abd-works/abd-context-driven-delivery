@@ -36,17 +36,20 @@ def started(map_text: str, markdown_passed: int) -> tuple[Path, dict]:
     return root, json.loads(json.dumps(server.invoke("story-map.show", {"file": STORY_MAP}), default=data_of))
 
 
-def started_server(map_text: str, markdown_passed: int, change: NodeChange = NEW_STORY) -> tuple[Path, ProjectToolsets]:
-    """A cdd server started on a project holding map_text, whose log keeps change, the new story unless named, as change
-    5 and markdown at markdown_passed, with the session open and nothing loaded yet."""
+def started_server(map_text: str, markdown_passed: int, *changes: NodeChange, drawn_passed: int | None = None) -> tuple[Path, ProjectToolsets]:
+    """A cdd server started on a project holding map_text, whose log keeps changes, the new story as change 5 unless
+    named, and markdown at markdown_passed, with the session open and nothing loaded yet; with drawn_passed, the story map
+    is drawn in draw.io too, which has passed that position."""
     root = ThrowawayProject().root
     (root / ".git").mkdir()
     session = root / ".sessions" / SESSION
     session.mkdir(parents=True)
-    (session / "session.json").write_text(json.dumps({"name": SESSION}), encoding="utf-8")
+    formats = {"practices": {"stories": {"fidelities": {"story_map": {"formats": ["markdown", "drawio"]}}}}} if drawn_passed is not None else {}
+    (session / "session.json").write_text(json.dumps({"name": SESSION, **formats}), encoding="utf-8")
     (root / STORY_MAP).parent.mkdir(parents=True)
     (root / STORY_MAP).write_text(map_text, encoding="utf-8")
-    lines = [json.dumps({"last": 4}), change.line, json.dumps({"format": "markdown", "passed": markdown_passed})]
+    lines = [json.dumps({"last": 4}), *(change.line for change in changes or (NEW_STORY,)), json.dumps({"format": "markdown", "passed": markdown_passed})]
+    lines += [] if drawn_passed is None else [json.dumps({"format": "drawio", "passed": drawn_passed})]
     (session / CHANGE_LOG_FILE_NAME).write_text("\n".join(lines) + "\n", encoding="utf-8")
     server = ProjectToolsets(project=root)
     server.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
@@ -159,3 +162,44 @@ with description("a story map whose Change Log keeps an epic's move under anothe
         with it("should name the change markdown waits at and why, when synched"):
             waiting = self.synched["waiting"][0]
             expect([waiting["format"], waiting["position"], "pack-books" in waiting["failure"]]).to(equal(["stories/story_map/markdown", 5, True]))
+
+
+EPIC = "cdd_guidance.practices.stories.model.story_map.Epic"
+STORY = "cdd_guidance.practices.stories.model.story_map.Story"
+WRAP_MOVED = "# (E) Sell Books\n## (E) Pay\n### (S) Shopper --> Pay By Card\n## (E) Fill Cart\n### (S) Shopper --> Wrap Book\n### (S) Shopper --> Add Book\n## (E) Gift Wrap\n"
+FILL_BASKET = "# (E) Sell Books\n## (E) Fill Basket\n### (S) Shopper --> Wrap Book\n### (S) Shopper --> Add Book\n## (E) Pay\n### (S) Shopper --> Pay By Card\n"
+MOVED_AWAY = (
+    NodeChange(STORY, "sell-books/gift-wrap/wrap-book", STORY_MAP, "move_before", {"other": "sell-books/fill-cart/add-book"}, position=5, node_name="Wrap Book"),
+    NodeChange(EPIC, "sell-books/gift-wrap", STORY_MAP, "remove", {}, position=6, node_name="Gift Wrap"),
+    NodeChange(EPIC, "sell-books/fill-cart", STORY_MAP, "rename", {"name": "Fill Basket"}, position=7, node_name="Fill Cart"),
+    NodeChange(EPIC, "sell-books/fill-basket", STORY_MAP, "move_before", {"other": "sell-books/pay"}, position=8, node_name="Fill Basket"),
+)
+
+# Card 90b9ab83915e: a story moved before a story of another epic, whose old epic was then removed and whose new epic was
+# renamed and moved, failed for ever in every format as the server replayed it, found at neither the path it moved from
+# nor any path the renames alone gave it.
+with description("a story map whose Change Log keeps a story's move into another epic, that epic then renamed and moved, when the server starts") as self:
+    with context("that the story map's file already holds, though markdown has not passed it"):
+        with before.all:
+            self.root, server = started_server(FILL_BASKET, 4, *MOVED_AWAY)
+            server.invoke("story-map.show", {"file": STORY_MAP})
+            self.synched = json.loads(json.dumps(server.invoke("graph.synch", {}), default=data_of))
+
+        with it("should leave the file as it holds every change"):
+            expect((self.root / STORY_MAP).read_text(encoding="utf-8")).to(equal(FILL_BASKET))
+
+        with it("should leave no format waiting"):
+            expect(self.synched["waiting"]).to(equal([]))
+
+    with context("whose story's move the drawing beside it has not written"):
+        with before.all:
+            self.root, server = started_server(WRAP_MOVED, 5, MOVED_AWAY[0], drawn_passed=4)
+            server.invoke("story-map.show", {"file": STORY_MAP})
+            self.synched = json.loads(json.dumps(server.invoke("graph.synch", {}), default=data_of))
+
+        with it("should draw the story map with the story in its new epic"):
+            drawing = (self.root / ".context" / "story-map.drawio").read_text(encoding="utf-8")
+            expect(["Wrap Book" in drawing, "Fill Cart" in drawing]).to(equal([True, True]))
+
+        with it("should leave no format waiting"):
+            expect(self.synched["waiting"]).to(equal([]))
