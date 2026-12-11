@@ -36,9 +36,9 @@ def started(map_text: str, markdown_passed: int) -> tuple[Path, dict]:
     return root, json.loads(json.dumps(server.invoke("story-map.show", {"file": STORY_MAP}), default=data_of))
 
 
-def started_server(map_text: str, markdown_passed: int) -> tuple[Path, ProjectToolsets]:
-    """A cdd server started on a project holding map_text, whose log keeps the new story as change 5 and markdown at
-    markdown_passed, with the session open and nothing loaded yet."""
+def started_server(map_text: str, markdown_passed: int, change: NodeChange = NEW_STORY) -> tuple[Path, ProjectToolsets]:
+    """A cdd server started on a project holding map_text, whose log keeps change, the new story unless named, as change
+    5 and markdown at markdown_passed, with the session open and nothing loaded yet."""
     root = ThrowawayProject().root
     (root / ".git").mkdir()
     session = root / ".sessions" / SESSION
@@ -46,7 +46,7 @@ def started_server(map_text: str, markdown_passed: int) -> tuple[Path, ProjectTo
     (session / "session.json").write_text(json.dumps({"name": SESSION}), encoding="utf-8")
     (root / STORY_MAP).parent.mkdir(parents=True)
     (root / STORY_MAP).write_text(map_text, encoding="utf-8")
-    lines = [json.dumps({"last": 4}), NEW_STORY.line, json.dumps({"format": "markdown", "passed": markdown_passed})]
+    lines = [json.dumps({"last": 4}), change.line, json.dumps({"format": "markdown", "passed": markdown_passed})]
     (session / CHANGE_LOG_FILE_NAME).write_text("\n".join(lines) + "\n", encoding="utf-8")
     server = ProjectToolsets(project=root)
     server.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
@@ -128,3 +128,34 @@ with description("a story map whose Change Log keeps a new story the graph fails
 
         with it("should write the story once when synched"):
             expect(self.synched.count("Add Gift Card")).to(equal(1))
+
+
+# Card c04b9da1bfe9: a synch stopped by a restart had written an epic's move under another epic into the story map but
+# not passed it, so every replay looked for the epic where it was before the move, failed, and kept markdown and every
+# later edit waiting, while graph.synch answered that it wrote nothing and named no failure.
+SHIP_BOOKS = "# (E) Sell Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n# (E) Ship Books\n"
+FILL_CART_MOVED = "# (E) Sell Books\n# (E) Ship Books\n## (E) Fill Cart\n### (S) Shopper --> Add Book\n"
+MOVE_UNDER = NodeChange("cdd_guidance.practices.stories.model.story_map.Epic", "sell-books/fill-cart", STORY_MAP, "move_under", {"parent": "ship-books"}, position=5, node_name="Fill Cart")
+GONE_EPIC = NodeChange("cdd_guidance.practices.stories.model.story_map.Epic", "sell-books/pack-books", STORY_MAP, "move_under", {"parent": "ship-books"}, position=5, node_name="Pack Books")
+
+with description("a story map whose Change Log keeps an epic's move under another epic when the server starts") as self:
+    with context("that the story map's file already holds, though markdown has not passed it"):
+        with before.all:
+            self.root, server = started_server(FILL_CART_MOVED, 4, MOVE_UNDER)
+            server.invoke("story-map.show", {"file": STORY_MAP})
+            self.synched = json.loads(json.dumps(server.invoke("graph.synch", {}), default=data_of))
+
+        with it("should leave the file as it holds the move"):
+            expect((self.root / STORY_MAP).read_text(encoding="utf-8")).to(equal(FILL_CART_MOVED))
+
+        with it("should leave no format waiting"):
+            expect(self.synched["waiting"]).to(equal([]))
+
+    with context("whose epic the story map no longer holds anywhere"):
+        with before.all:
+            self.root, server = started_server(SHIP_BOOKS, 4, GONE_EPIC)
+            self.synched = json.loads(json.dumps(server.invoke("graph.synch", {}), default=data_of))
+
+        with it("should name the change markdown waits at and why, when synched"):
+            waiting = self.synched["waiting"][0]
+            expect([waiting["format"], waiting["position"], "pack-books" in waiting["failure"]]).to(equal(["stories/story_map/markdown", 5, True]))

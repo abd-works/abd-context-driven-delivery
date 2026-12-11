@@ -1875,7 +1875,7 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def synch(self, call: ToolCall | None = None) -> FormatsSynched:
-        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. Call it after fixing what a FailedWrite or HandEdit told the chat."""
+        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. The answer names, under waiting, each format still behind, the change it waits at and what failed there. Call it after fixing what a FailedWrite or HandEdit told the chat."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall
 
@@ -1890,7 +1890,10 @@ class Graph(GraphExplorer):
         while caught_up != 0:
             caught_up = sum(self._synched(each, call) for each in self.active_fidelity_formats)
             written += caught_up
-        return FormatsSynched(written, self.changes.last_position)
+        log = self.changes
+        behind = [(each, log.waiting_for(each)) for each in self.active_fidelity_formats]
+        waiting = [{"format": each.key, "position": changes[0].position, "failure": log.failure_of(each.format)} for each, changes in behind if changes]
+        return FormatsSynched(written, log.last_position, waiting)
 
     @mcp
     @agent_tool
@@ -1958,8 +1961,20 @@ class Graph(GraphExplorer):
                 if self._removal_written(change, format, call):
                     log.passed(written, change.position)
                     continue
-                self.failures_told.failed(FailedWrite(change, format, change.file, str(gone)))
-                break
+                node = self._moved_already(change, call)
+                if node is None:
+                    failed = FailedWrite(change, format, change.file, str(gone))
+                    log.failed(format, failed.said, Path(change.file))
+                    self.failures_told.failed(failed)
+                    break
+                if format == node.lines_format:
+                    # Its own file holds the move, which the graph read there: the move is passed, never made twice.
+                    log.passed(written, change.position)
+                    continue
+                node.write_in(format, change)
+                if log.position_of(written) < change.position:
+                    break
+                continue
             if written not in node.fidelity_formats_of(format):
                 # A change logged before changes named their practice, made on another practice's node.
                 log.passed(written, change.position)
@@ -1980,6 +1995,26 @@ class Graph(GraphExplorer):
 
         kind = PersistentNode.kinds.get(change.node_type)
         return change.operation == "remove" and kind is not None and kind.removal_replayed_in(self, change, format, call)
+
+    def _moved_already(self, change: NodeChange, call: ToolCall) -> PersistentNode | None:
+        """The node a move under another parent moved, found where the move put it, under the parent it names, at the
+        path the renames the log keeps after it give it: the graph read it there, so the files it was read from hold the
+        move, as a synch stopped before it passed the move leaves them (card c04b9da1bfe9). None for any other change,
+        or when the graph holds no node there."""
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import PersistentNode
+
+        kind = PersistentNode.kinds.get(change.node_type)
+        parent = change.arguments.get("parent")
+        if change.operation != "move_under" or kind is None or not isinstance(parent, str) or not parent:
+            return None
+        moved = replace(change, node_path=f"{parent}/{change.node_path.rpartition('/')[2]}")
+        for path in dict.fromkeys([moved.node_path, self._path_after_renames(moved)]):
+            try:
+                return kind.replayed_at(replace(moved, node_path=path), call)
+            except LookupError:
+                continue
+        return None
 
     def node_changed_by(self, change: NodeChange, call: ToolCall) -> PersistentNode:
         """The node change was made on, as the graph holds it now, found for call: at the path the change names, else at
