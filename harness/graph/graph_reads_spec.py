@@ -792,3 +792,62 @@ with description("a graph's refresh whose worker build other calls changed files
 
     with it("should keep that build in a worker however few the files"):
         expect(self.builds.started[1][1].stays_apart).to(equal(True))
+
+
+class BatchHoldingWrites:
+    """A node batch on another thread, holding the Change Log's turn and the writes it has made so far
+    (``FileTexts.held``), until let go."""
+
+    def __init__(self, graph: Graph, path: Path, lines: list[str]) -> None:
+        self._graph = graph
+        self._path, self._lines = path, lines
+        self._holding = threading.Event()
+        self._let_go = threading.Event()
+        self._thread = threading.Thread(target=self._held, daemon=True)
+        self._thread.start()
+        self._holding.wait(10)
+
+    def _held(self) -> None:
+        turns = self._graph.changes.taking_turns
+        turns.acquire()
+        writes = self._graph.file_texts.held()
+        writes.__enter__()
+        try:
+            self._graph.file_texts.write(self._path, self._lines)
+            self._holding.set()
+            self._let_go.wait(10)
+        finally:
+            writes.__exit__(None, None, None)
+            turns.release()
+
+    def released(self) -> None:
+        self._let_go.set()
+        self._thread.join(10)
+
+
+# Card b9cd2b3b9702 (Mockup, card 021408d03586): a check's refresh on another thread wrote the writes a batch on
+# ux.json held so far, half its edits, and cleared them from the batch, which then answered "dictionary changed size
+# during iteration" and lost links. A refresh writes the held writes only of a batch on its own thread.
+with description("a graph's refresh while a node batch on another thread holds its writes") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-refresh-beside-batch-"))
+        self.checked = Path(tempfile.mkdtemp(prefix="cdd-refresh-beside-batch-checked-"))
+        graph = shop(self.folder)
+        counted(graph)
+        self.file = self.folder / FIRST
+        self.as_before = self.file.read_text(encoding="utf-8")
+        batch = BatchHoldingWrites(graph, self.file, ["class First:\n", "    pass\n"])
+        graph.reads.refreshed([WAITING[0]], self.checked / "beside.json")
+        self.during_batch = self.file.read_text(encoding="utf-8")
+        batch.released()
+        self.after_batch = self.file.read_text(encoding="utf-8")
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+        shutil.rmtree(self.checked, ignore_errors=True)
+
+    with it("should leave the batch's file as it was while the batch holds its writes"):
+        expect(self.during_batch).to(equal(self.as_before))
+
+    with it("should leave the batch to write its file when it ends"):
+        expect(self.after_batch).to(equal("class First:\n    pass\n"))

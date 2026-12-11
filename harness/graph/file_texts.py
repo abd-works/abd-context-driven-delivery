@@ -4,6 +4,7 @@ without reading or rendering its whole file."""
 from __future__ import annotations
 
 import os
+import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -91,9 +92,11 @@ class FileTexts:
     def write_held(self) -> None:
         """Write now each file whose writes are held, as it reads, so a read of the files from disk, such as the
         graph's reading them again, reads what was written; writes made after are held again. Nothing while writes are
-        not held."""
+        not held, nor on another thread than the one holding them: a check's refresh on another thread wrote half a
+        batch's edits on ux.json and cleared them from the batch as it went on writing (card b9cd2b3b9702), so the
+        batch is left to write its own when it ends."""
         held = self._held
-        if held is None:
+        if held is None or held.thread != threading.get_ident():
             return
         for path, before in list(held.before.items()):
             self._held_written(held, path, before)
@@ -176,6 +179,8 @@ class HeldWrites:
         self.failed: dict[Path, OSError] = {}
         self.wrote = wrote
         """Told each file written while the writes are held, each time it is written."""
+        self.thread = threading.get_ident()
+        """The thread holding the writes, the only one that writes them before the block ends."""
 
 
 def _stamp(path: Path) -> tuple[int, int] | None:
