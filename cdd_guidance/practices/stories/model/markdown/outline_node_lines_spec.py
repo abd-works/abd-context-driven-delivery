@@ -229,3 +229,36 @@ with description("a story an outline story map lists on the line after another's
         with it("should list its heading on the line before the story it was moved before, one blank line left before the next epic"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_LISTED_STORIES.replace(
                 "## (S) Customer --> View Book\n", "## (S) Customer --> Rate Book\n## (S) Customer --> View Book\n")))
+
+
+_LISTED_EPICS = (
+    "# (E) Sell Books\n"
+    "## (E) Pay\n"
+    "### (S) Shopper --> Pay By Card\n"
+    "## (E) Fill Cart\n"
+    "### (S) Shopper --> Add Book\n"
+    "## (E) Gift Wrap\n"
+    "### (S) Shopper --> Wrap Book\n"
+)
+
+
+with description("a story on the last line of an outline story map that lists every heading on the line after another's"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "board" / ".context").mkdir(parents=True)
+        self.path = self.root / _MAP_FILE
+        self.path.write_text(_LISTED_EPICS, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE])
+        self.nodes = {node.name: node for node in self.graph.practices.named("stories").reading.in_graph.nodes()}
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("moved before a story of another epic (card 0d9abe774e6d)"):
+        with before.each:
+            OutlineNodeLines(self.nodes["Wrap Book"], self.graph.file_texts).moved_before(self.nodes["Add Book"])
+
+        with it("should move only its heading, to the line before that story, keeping its epic's heading on the last line"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(
+                "# (E) Sell Books\n## (E) Pay\n### (S) Shopper --> Pay By Card\n## (E) Fill Cart\n### (S) Shopper --> Wrap Book\n### (S) Shopper --> Add Book\n## (E) Gift Wrap\n"))

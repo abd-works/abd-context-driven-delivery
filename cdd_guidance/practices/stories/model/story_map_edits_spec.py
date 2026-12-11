@@ -197,6 +197,17 @@ def _changed(before: str, after: str) -> tuple[list[str], list[str]]:
     return removed, added
 
 
+LISTED_EPICS_MAP = (
+    "# (E) Sell Books\n"
+    "## (E) Pay\n"
+    "### (S) Shopper --> Pay By Card\n"
+    "## (E) Fill Cart\n"
+    "### (S) Shopper --> Add Book\n"
+    "## (E) Gift Wrap\n"
+    "### (S) Shopper --> Wrap Book\n"
+)
+
+
 class StoryMapProject:
     """A throwaway project holding the checkout-flow session and its story map, whose story map tools run on an
     ProjectToolsets, as the Story UI's server reaches them."""
@@ -1435,6 +1446,19 @@ with description("a story map edited through its tools") as self:
             expect(self.project.story_at(self.shown, "Trace Story Through Artifacts")["acceptance_tests"]).to(equal([]))
 
     # (S) Open Story UI On Ticket Scope: the story map says which part of it the ticket's session covers.
+    with context("listing every heading on the line after another's, its last story moved before a story of another epic, then that story's old epic removed (card 0d9abe774e6d)"):
+        with before.all:
+            self.project = StoryMapProject.fresh(LISTED_EPICS_MAP)
+            self.project.call("story.move_before", **self.project.named("Wrap Book"), other=self.project.named("Add Book"))
+            self.moved = self.project.text(MAP_FILE)
+            self.project.call("epic.remove", **self.project.named("Gift Wrap"))
+
+        with it("should keep its old epic's heading, moving only its own line to just before that story"):
+            expect(self.moved).to(equal("# (E) Sell Books\n## (E) Pay\n### (S) Shopper --> Pay By Card\n## (E) Fill Cart\n### (S) Shopper --> Wrap Book\n### (S) Shopper --> Add Book\n## (E) Gift Wrap\n"))
+
+        with it("should then take out the old epic's heading alone"):
+            expect(self.project.text(MAP_FILE)).to(equal("# (E) Sell Books\n## (E) Pay\n### (S) Shopper --> Pay By Card\n## (E) Fill Cart\n### (S) Shopper --> Wrap Book\n### (S) Shopper --> Add Book\n"))
+
     with context("opened in a session whose ticket links its stories"):
         with before.all:
             self.project = StoryMapProject.fresh(SPACED_MAP)

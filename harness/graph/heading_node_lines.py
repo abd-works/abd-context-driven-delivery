@@ -123,10 +123,12 @@ class HeadingNodeLines(NodeLines):
             return False
         ending = self._texts.new_line(self._path)
         block = [f"{self._shifted(line, heads[1] - heads[0])}{ending}" for line in lines[start - 1:end]]
-        if lines[end - 1].strip() and end == len(lines):
+        if lines[end - 1].strip() and end == len(lines) and not self._listed_above(lines, start):
             # Its lines end the file with no blank line after them: they move with the blank line above them, put in
             # above the blank line before other's heading, so the file ends as it did, on the lines above them; before
-            # a heading on the file's first line, the blank line goes after them, between them and that heading.
+            # a heading on the file's first line, the blank line goes after them, between them and that heading. Listed
+            # on the line after the node above it, there is no blank line above them to take: only its own lines move,
+            # never the heading above them (card 0d9abe774e6d).
             if target == 1:
                 lines_written = self._file_lines
                 self._write([*block, lines_written[start - 2], *lines_written[:start - 2]], _ending_block_first(start, end))
