@@ -49,7 +49,8 @@ _TOOLSETS = ("cdd_guidance.practices.clean_engineering.clean_engineering:CleanEn
 _VALIDATE_TOOLSETS = (*_TOOLSETS, "cdd_guidance.actions.validate.validate:Validate", "space.session.sessions:Sessions")
 _VALIDATED_GUIDANCE = "clean-engineering-code"
 _PRACTICE_KEYS = ("stories", "ddd", "ux", "clean_engineering", "bdd")
-_PRACTICES = {key: "cdd_guidance/practices" for key in _PRACTICE_KEYS}
+# Fewer classes than the practices folder holds, more than a build that read nothing of it saves.
+_CLASSES_READ_AT_LEAST = 100
 _PING_EVERY_SECONDS = 0.5
 # How many chats build a graph at once, each on a project of its own.
 _BUILDERS = 5
@@ -160,7 +161,12 @@ class Pinging:
 
 
 class BuildsWhilePinging:
-    """Several chats build the graph at once, each on a project of its own, while others ask the server small things."""
+    """Several chats build the graph at once, each on a project of its own, a copy of ``cdd_guidance/practices``, while
+    others ask the server small things. Each chat's call works in the session its project opens, as every chat's does
+    now that the server imports the session package with the guidance at start (6c7553188): the build reads the
+    session's project and saves its graph in the session's folder, ``.sessions/main/graph.json``. Before, the builders
+    loaded the repository's practices folder from an empty project, which a session reads nothing of, so each build
+    took seconds and saved its graph in the empty project's session."""
 
     def __init__(self, server: SpecServer) -> None:
         self.server = server
@@ -168,24 +174,24 @@ class BuildsWhilePinging:
         self.build_results: list[str] = []
         self.progress_reports = 0
 
-    def run(self, databases: list[Path]) -> None:
-        asyncio.run(self._run(databases))
+    def run(self, projects: list[Path]) -> None:
+        asyncio.run(self._run(projects))
 
-    async def _run(self, databases: list[Path]) -> None:
+    async def _run(self, projects: list[Path]) -> None:
         built = anyio.Event()
         async with anyio.create_task_group() as group:
-            group.start_soon(self._build_all, databases, built)
+            group.start_soon(self._build_all, projects, built)
             group.start_soon(self.pinging.ask_while, built)
 
-    async def _build_all(self, databases: list[Path], built: anyio.Event) -> None:
+    async def _build_all(self, projects: list[Path], built: anyio.Event) -> None:
         async with anyio.create_task_group() as builds:
-            for database in databases:
-                builds.start_soon(self._build, database)
+            for project in projects:
+                builds.start_soon(self._build, project)
         built.set()
 
-    async def _build(self, database: Path) -> None:
-        async with self.server.chat(_project("builder"), _BUILD_SECONDS) as builder:
-            arguments = {"folder": str(_REPO_ROOT), "practices": _PRACTICES, "database": str(database), "force": True}
+    async def _build(self, project: Path) -> None:
+        async with self.server.chat(project, _BUILD_SECONDS) as builder:
+            arguments = {"folder": str(project), "practices": {key: "." for key in _PRACTICE_KEYS}, "force": True}
             result = await builder.call_tool("graph.load_working_copy", arguments=arguments, progress_callback=self._heard)
             self.build_results.append(result.content[0].text)
 
@@ -317,7 +323,7 @@ class AllAtOnce:
 
     def __init__(self) -> None:
         self.builds_server = self._started(_TOOLSETS)
-        self.databases = [Path(tempfile.mkdtemp(prefix="cdd-graph-database-")) for _ in range(_BUILDERS)]
+        self.build_projects = [_practices_copy() for _ in range(_BUILDERS)]
         self.builds = BuildsWhilePinging(self.builds_server)
         self.refresh_server = self._started(_TOOLSETS)
         self.refresh_project = _practices_copy()
@@ -329,7 +335,7 @@ class AllAtOnce:
         self.roots = PracticeRootsLoad(self.roots_server)
         self.seconds: dict[str, float] = {}
         self.failures: dict[str, BaseException] = {}
-        runs = {"builds": lambda: self.builds.run(self.databases), "refreshes": self.refreshes.run, "validates": self.validates.run, "roots": self.roots.run}
+        runs = {"builds": lambda: self.builds.run(self.build_projects), "refreshes": self.refreshes.run, "validates": self.validates.run, "roots": self.roots.run}
         # The server each run calls, whose log a failed run's error carries.
         self._servers = {"builds": self.builds_server, "refreshes": self.refresh_server, "validates": self.validate_server, "roots": self.roots_server}
         threads = [threading.Thread(target=self._timed, args=(name, run), name=f"graph-build-{name}") for name, run in runs.items()]
@@ -377,6 +383,14 @@ def _all_at_once() -> AllAtOnce:
     return _ALL_AT_ONCE[0]
 
 
+def _classes_saved(saved: Path) -> int:
+    """How many classes Clean Engineering holds in the graph saved at saved; none when no graph is saved there."""
+    if not saved.is_file():
+        return 0
+    nodes = json.loads(saved.read_text(encoding="utf-8"))["practices"].get("clean_engineering", {}).get("nodes", [])
+    return sum(1 for node in nodes if node.get("type") == "OoadClass")
+
+
 def _project(role: str) -> Path:
     return Path(tempfile.mkdtemp(prefix=f"cdd-{role}-"))
 
@@ -394,20 +408,20 @@ with description("the cdd server while several chats build a graph at once") as 
     with before.all:
         runs = _all_at_once()
         self.server = runs.builds_server
-        self.databases = runs.databases
+        self.projects = runs.build_projects
         self.probe = runs.builds
         runs.outcome("builds")
 
     with after.all:
         self.server.stop()
-        for database in self.databases:
-            shutil.rmtree(database, ignore_errors=True)
+        for project in self.projects:
+            shutil.rmtree(project.parent, ignore_errors=True)
 
     with it("should finish every build"):
         expect(self.probe.build_results).to(equal([_LOADED] * _BUILDERS))
 
-    with it("should save each build's graph, which its worker writes"):
-        expect([(database / ".context" / "graph.json").is_file() for database in self.databases]).to(equal([True] * _BUILDERS))
+    with it("should save each build's graph in its session's folder, which its worker writes, holding the classes it read"):
+        expect([_classes_saved(project / ".sessions" / "main" / "graph.json") > _CLASSES_READ_AT_LEAST for project in self.projects]).to(equal([True] * _BUILDERS))
 
     with it("should be asked while the builds run"):
         expect(len(self.probe.pinging.answers)).to(be_above(4))
