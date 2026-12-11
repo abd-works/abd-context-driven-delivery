@@ -55,7 +55,7 @@ const BRIEF_LEVELS = [
 ]
 const JOINED_BRIEF = 'C:/Users/me/.claude/cdd-chats/chat-1/robot-brief.md'
 
-type Step = { text: string; state: 'pending' | 'in_progress' | 'done'; tool?: { action: string; fidelity: string; format: string; stage: string; practice: string; colour: string; words: string } }
+type Step = { text: string; state: 'pending' | 'in_progress' | 'done'; title?: string; tool?: { action: string; fidelity: string; format: string; stage: string; practice: string; colour: string; words: string } }
 type Prompt = { id: string; text: string; title?: string; is_open?: boolean; open_decisions?: number[]; steps?: Step[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string }
 
 /** A prompt as the cdd server answers it: with whether it waits to be done (neither done, asking a decision, waiting on
@@ -76,9 +76,9 @@ function answered(prompt: Prompt) {
  * sentence as its title and is open when the card lists its step among open_decisions, as item.set_decision_open keeps it. */
 function waitingDecisionsOf(prompt: Prompt) {
   if (prompt.is_done) return []
-  const decision = (step: number, question: string) => ({ item: prompt.id, step, question, title: question.split(/(?<=[.?!])\s/)[0]!, is_open: (prompt.open_decisions ?? []).includes(step) })
+  const decision = (step: number, question: string, title = question.split(/(?<=[.?!])\s/)[0]!) => ({ item: prompt.id, step, question, title, is_open: (prompt.open_decisions ?? []).includes(step) })
   const steps = (prompt.steps ?? []).flatMap((step, place) => step.text.startsWith('[human review]') && step.state !== 'done'
-    ? [decision(place + 1, step.text.slice('[human review]'.length).trim())] : [])
+    ? [decision(place + 1, step.text.slice('[human review]'.length).trim(), step.title)] : [])
   if (steps.length || !prompt.text.startsWith('[decision required]')) return steps
   return [decision(0, prompt.text.slice('[decision required]'.length).trim())]
 }
@@ -1331,14 +1331,98 @@ test('a card shows only its title until the person presses it open, and stays op
   expect([isTextShownClosed, isTextShownOpen, seeded.prompts[0]!.is_open]).toEqual([false, true, true])
 })
 
-// The person: an opened card's text wrapped in a narrow column far to the right, with an ellipsis floating beside it.
-test("an opened card's text starts at its steps' left edge, as wide as the band, its press cut off at its edge", async ($, on) => {
+// The person: every title folds and unfolds on a press of the title, ▸ folded and ▾ open, and starts folded.
+test("a decision starts folded, ▸, and a press on its title opens it, ▾, and a second press folds it again", async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'b', text: 'Write the scenarios', title: 'Write the scenarios', steps: [{ text: '[human review] Look at the story map. Check each epic.', state: 'pending' }] }])
+  const lineOf = async () => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    const line = (await ui.find({ type: 'Box', key: 'card-decision-b-1-line' }))?.text ?? ''
+    const answer = Boolean(await ui.find({ type: 'Button', key: 'decision-answer-card-b-1' }))
+    await ui.unmount()
+    return [line.trimStart().slice(0, 1), answer]
+  }
+  const press = async () => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await ui.press({ key: 'card-decision-b-1-fold' })
+    await ui.unmount()
+  }
+  const folded = await lineOf()
+  await press()
+  const opened = await lineOf()
+  await press()
+  const foldedAgain = await lineOf()
+
+  expect([folded, opened, foldedAgain]).toEqual([['▸', false], ['▾', true], ['▸', false]])
+})
+
+test("a decision in Outstanding decisions folds and unfolds on a press of its title, as under its card", async ($, on) => {
+  const seeded = seedQueue(on, true, '', [{ id: 'b', text: 'Write the scenarios', title: 'Write the scenarios', steps: [{ text: '[human review] Look at the story map. Check each epic.', state: 'pending' }] }])
+  seeded.stored.isDecisionsShown = { value: true, version: 1 }
+  const isOpen = async () => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    const open = Boolean(await ui.find({ type: 'Button', key: 'decision-answer-outstanding-b-1' }))
+    await ui.unmount()
+    return open
+  }
+  const press = async () => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await ui.press({ key: 'outstanding-decision-b-1-fold' })
+    await ui.unmount()
+  }
+  const states = [await isOpen()]
+  await press()
+  states.push(await isOpen())
+  await press()
+  states.push(await isOpen())
+
+  expect(states).toEqual([false, true, false])
+})
+
+test("every card, decision, robot and the Outstanding decisions box starts folded to its ▸ line", async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.expandedAgents = { value: [], version: 1 }
+  seeded.stored.queue = { value: { chat: CHAT, is_on: true, is_sub_agent_mode: true, prompts: [{ ...QUEUED[0], robot: 'Sparky', steps: [{ text: '[human review] Look at the story map', state: 'pending' }] }, { ...QUEUED[1], robot: 'Bolt' }].map(answered), waiting_decisions: [{ item: 'a', step: 1, question: 'Look at the story map', title: 'Look at the story map', is_open: false }] }, version: 2 }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const heading = (await ui.find({ type: 'Box', key: 'outstanding-decisions' }))?.text ?? ''
+  const robot = (await ui.find({ type: 'Box', key: 'agent-robot-row-1' }))?.text ?? ''
+  const column = await ui.find({ type: 'Box', key: 'agent-column-1' })
+  await ui.unmount()
+
+  expect([heading.trimStart().startsWith('▸'), robot.trimStart().startsWith('▸'), column]).toEqual([true, true, undefined])
+})
+
+test("a press on a robot's ▸ opens its cards under it, ▾, and a second press folds them", async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.expandedAgents = { value: [], version: 1 }
+  const press = async () => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await ui.press({ key: 'agent-fold-1' })
+    await ui.unmount()
+    return [...(seeded.stored.expandedAgents?.value as number[])]
+  }
+
+  expect([await press(), await press()]).toEqual([[0], []])
+})
+
+// A title the cdd server cut short with … still matched the start of the question, which then repeated it.
+test("an opened decision whose title was cut short with … shows its words once", async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'b', text: 'Write the scenarios', title: 'Write the scenarios', open_decisions: [1], steps: [{ text: '[human review] Commit 88fcda286, GuidancePage.dc.html: the dark surfaces now read as the brand. Look at them.', title: 'Commit 88fcda286, GuidancePage.dc.html: the dark surfaces…', state: 'pending' }] }])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const question = (await ui.find({ type: 'Box', key: 'card-decision-b-1-question' }))?.text ?? ''
+  await ui.unmount()
+
+  expect([question.includes('Commit 88fcda286'), question.includes('now read as the brand')]).toEqual([false, true])
+})
+
+// The person: an opened card's text wrapped in a narrow column far to the right.
+test("an opened card's text starts at its steps' left edge, as wide as the band, with its press over it", async ($, on) => {
   seedQueue(on, true, '', [{ id: 'a', text: 'Run the heavy tier. Then fix what fails.', title: 'Run the heavy tier', is_open: true }])
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const text = await ui.find({ type: 'Box', key: 'card-whole-text-a' })
+  const press = await ui.find({ type: 'Button', key: 'card-text-a' })
   await ui.unmount()
 
-  expect([text?.props.paddingLeft ?? 0, text?.props.width, text?.props.overflow]).toEqual([0, '100%', 'hidden'])
+  expect([text?.props.paddingLeft ?? 0, text?.props.width, text?.props.overflow, Boolean(press)]).toEqual([0, '100%', undefined, true])
 })
 
 test("a card's decision shows as its one-line title right under the card, its answer box only once opened", async ($, on) => {

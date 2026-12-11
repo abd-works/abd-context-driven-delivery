@@ -365,14 +365,13 @@ export function titleOf(prompt: QueuedPrompt): string {
 /** The most columns a title takes, as the cdd server cuts them (TITLE_COLUMNS in prompt_queue.py). */
 const TITLE_COLUMNS = 80
 
-/** An open card's whole text under its title, from the same left edge as its steps and as wide as the band, its press
- * cut off at the text's own edge; a press on it edits the card. Indented to the title's text, it wrapped in a narrow
- * column, and the press's blank label showed an ellipsis beside it. */
+/** An open card's whole text under its title, from the same left edge as its steps and as wide as the band, so it no
+ * longer wraps in a narrow column; a press on it, or on the … beside it, edits the card. */
 function CardTextView($: EngineInterface, e: AbovePromptEvent, state: QueueState, prompt: QueuedPrompt) {
   const { Box, Text } = $.ui.resolve(e)
   if (state.editing?.target === 'card' && state.editing.item === prompt.id) return null
   return (
-    <Box key={`card-whole-text-${prompt.id}`} position="relative" overflow="hidden" flexDirection="row" width="100%">
+    <Box key={`card-whole-text-${prompt.id}`} position="relative" flexDirection="row" width="100%">
       <Box flexGrow={1} flexShrink={1} minWidth={0}>
         <Text wrap="wrap" dimColor={Boolean(prompt.is_done)}>{prompt.text}</Text>
       </Box>
@@ -509,8 +508,8 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   )
 }
 
-/** One robot on its own line, read as name - topic - progress: the robot, which opens its queue under its line and
- * closes it again, its name and its topic in full, each of which a press opens a box to edit, how many of its items are
+/** One robot on its own line, read as ▸ name - topic - progress, folded until opened: ▸, ▾ while open, and the robot
+ * each open its queue under its line and close it again, its name and its topic in full, each of which a press opens a box to edit, how many of its items are
  * done, such as 3/5, which opens and closes its queue as the robot does, and where it stands, done, working or not
  * started, read from its cards (robotStateOf). While one of its cards has a decision waiting, a question or a review
  * summary, as the decisions listed at the top of the band are, its name and its robot turn yellow, the person's colour,
@@ -543,6 +542,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   return (
     <Box key={`agent-robot-${number}`} flexDirection="column" width="100%">
       <Box key={`agent-robot-row-${number}`} flexDirection="row" alignItems="center" gap={1} width="100%">
+        <Button key={`agent-fold-${number}`} plain label={isOpen ? '▾' : '▸'} onPress={() => toggleAgentQueue($, place)} />
         {ClippedPressView($, e, `robot-box-${number}`, `collapse-agent-${number}`, picture, () => toggleAgentQueue($, place))}
         {ClippedPressView($, e, `agent-name-box-${number}`, `agent-name-${number}`,
           <Text bold color={isAsking ? LOOK.human : isOpen ? LOOK.accent : LOOK.muted}>{name}</Text>, () => editRobotName($, name))}
@@ -623,8 +623,8 @@ function OutstandingDecisionsView($: EngineInterface, e: AbovePromptEvent, state
 }
 
 /** One decision waiting on the person, drawn the same under its card and in Outstanding decisions (scope keeps their
- * keys apart): ◆ and its one-sentence title, which a press opens to the rest of its question, indented under the title,
- * and its answer box; then ⧉ to copy the question and, for a human step, ✓ to tick the review, kept on the decision's
+ * keys apart): ▸ ◆ and its title, folded until a press on the title opens it, ▾, to the rest of its question, indented
+ * under the title, and its answer box, and a press folds it again; then ⧉ to copy the question and, for a human step, ✓ to tick the review, kept on the decision's
  * own line. It stays open or closed as the person left it, in both places. */
 function DecisionView($: EngineInterface, e: AbovePromptEvent, state: QueueState, decision: WaitingDecision, scope: string, where: string) {
   const elements = $.ui.resolve(e)
@@ -638,9 +638,8 @@ function DecisionView($: EngineInterface, e: AbovePromptEvent, state: QueueState
   return (
     <Box key={key} flexDirection="column" width="100%" paddingLeft={scope === 'card' ? TASK_BUTTON_COLUMNS + 2 : 0}>
       <Box key={`${key}-line`} flexDirection="row" gap={1} alignItems="flex-start" width="100%">
-        <Box flexShrink={0}><Text color={LOOK.human}>{HUMAN_STEP_MARK}</Text></Box>
-        <Box position="relative" overflow="hidden" flexGrow={1} flexShrink={1} minWidth={0}>
-          <Text wrap="wrap" color={LOOK.human} bold={Boolean(decision.is_open)}>{`${where}${title}`}</Text>
+        <Box position="relative" flexGrow={1} flexShrink={1} minWidth={0}>
+          <Text wrap="wrap" color={LOOK.human} bold={Boolean(decision.is_open)}>{`${decision.is_open ? '▾' : '▸'} ${HUMAN_STEP_MARK} ${where}${title}`}</Text>
           {PressAreaView($, e, `${key}-fold`, CARD_PRESS_AREA, () => toggleDecisionOpen($, decision))}
         </Box>
         <Box flexDirection="row" gap={1} flexShrink={0}>

@@ -57,10 +57,10 @@ function pushWords(parts: QuestionPart[], question: string, start: number, end: 
   if (end > start && words !== '') parts.push({ words })
 }
 
-/** Where a question's words go on past its title, when the question starts with it, spaces aside, so an opened decision
- * shows the title once; 0 when it does not start with its title. */
+/** Where a question's words go on past its title, when the question starts with it, spaces and a … ending a title cut
+ * short aside, so an opened decision shows the title once; 0 when it does not start with its title. */
 export function titleEndIn(question: string, title: string): number {
-  const wanted = title.replace(/\s+/g, '')
+  const wanted = title.replace(/…$/, '').replace(/\s+/g, '')
   let at = 0
   let matched = 0
   while (at < question.length && matched < wanted.length) {
