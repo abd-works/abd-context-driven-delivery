@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import threading
+from unittest.mock import patch
 
 from mamba import after, before, context, describe, it
 from expects import equal, expect
@@ -15,6 +16,7 @@ from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
 from harness.graph.saved_graph import GraphChanges, SavedGraph
 from harness.graph.load_scope import LoadScope
+from harness.graph.settled_heap import SETTLED_HEAP
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
 
@@ -683,3 +685,69 @@ with describe("a build carried out apart, on a graph whose explorer trees are st
     with it("should hold the change in that tree"):
         cart = next(node for node in self.graph.practices.named("clean_engineering").reading.in_graph.nodes() if node.name == "Cart")
         expect(sorted(child.name for child in cart.children)).to(equal(["count", "total"]))
+
+
+class _Settles:
+    """Each settle of the heap made while it is open: whole, or of only what was made since the last."""
+
+    def __init__(self) -> None:
+        self.made: list[str] = []
+
+    def __enter__(self) -> list[str]:
+        self._patches = [
+            patch.object(SETTLED_HEAP, "settle", lambda: self.made.append("whole")),
+            patch.object(SETTLED_HEAP, "settle_new", lambda: self.made.append("new")),
+            patch("harness.graph.graph_build.NODES_WORTH_SETTLING", 0),
+        ]
+        for each in self._patches:
+            each.start()
+        return self.made
+
+    def __exit__(self, *_exc) -> None:
+        for each in self._patches:
+            each.stop()
+
+
+def _built_apart(graph: Graph, answered: Callable[[WorkerBuild], None]) -> None:
+    """Have graph run a refresh apart whose worker answers as answered takes the answer."""
+    carry_out = WorkerBuild.carry_out
+    WorkerBuild.carry_out = lambda build, ordered, answer: answered(build)
+    try:
+        with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
+            graph.build.run(BuildTask(BuildStep.REFRESH, apart=True, stays_apart=True))
+    finally:
+        WorkerBuild.carry_out = carry_out
+
+
+# Card 6f44516a7acf: every build carried out apart gave the frozen graph back to the collector and walked it whole, 1.2 s
+# of a one-file check on this repository, for the few nodes the worker's changes replaced.
+with describe("the heap after a build carried out apart"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "src").mkdir()
+        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
+        self.graph = _loaded(self.root)
+        before_change = SavedGraph.from_graph(self.graph)
+        (self.root / "src" / "cart.ts").write_text(_CART_GROWN, encoding="utf-8")
+        self.changes = GraphChanges.between(before_change, SavedGraph.from_graph(_loaded(self.root)))
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("whose worker answered only the changes of a few nodes"):
+        with it("should settle only what was made since the last settle"):
+            with _Settles() as made:
+                _built_apart(self.graph, lambda build: build._take(self.changes))
+            expect(made).to(equal(["new"]))
+
+    with context("whose worker's changes, with those since the last whole settle, replaced more nodes than are worth keeping"):
+        with it("should settle the whole heap, so the nodes they replaced are freed"):
+            with _Settles() as made, patch("harness.graph.graph_build.NODES_REPLACED_WORTH_SETTLING", 1):
+                _built_apart(self.graph, lambda build: build._take(self.changes))
+            expect(made).to(equal(["whole"]))
+
+    with context("whose worker answered the whole graph"):
+        with it("should settle the whole heap"):
+            with _Settles() as made:
+                _built_apart(self.graph, lambda build: build._graph.practices.hold(SavedGraph.from_graph(self.graph)))
+            expect(made).to(equal(["whole"]))

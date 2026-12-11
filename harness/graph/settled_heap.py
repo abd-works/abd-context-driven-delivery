@@ -20,6 +20,13 @@ class SettledHeap:
         gc.collect()
         gc.freeze()
 
+    def settle_new(self) -> None:
+        """Collect what was made since the last settle and is no longer held, then freeze what of it is still held: the
+        frozen objects are left out of the collection, so it walks only the few a refresh's answer made. An object
+        frozen before and let go of since in a cycle waits for the next ``settle``."""
+        gc.collect()
+        gc.freeze()
+
     @property
     def frozen(self) -> int:
         """How many objects the collector does not walk."""

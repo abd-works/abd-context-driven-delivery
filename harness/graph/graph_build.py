@@ -72,6 +72,10 @@ FILES_REFRESHED_IN_PROCESS = 20
 # The fewest nodes a graph holds for the heap to be settled after it is built: a collection walking a graph the size of
 # this repository's (some 11,000 story nodes) held an edit for half a second, and one of a spec's graph for nothing.
 NODES_WORTH_SETTLING = 5000
+# The most nodes the answers of builds carried out apart replace, since the heap was last settled whole, before it is
+# settled whole again: until then only what each build made is settled (``SettledHeap.settle_new``), and the replaced
+# nodes, frozen with the graph, wait to be freed.
+NODES_REPLACED_WORTH_SETTLING = 20_000
 
 
 class BuildStep(str, Enum):
@@ -513,6 +517,9 @@ class WorkerBuild:
         self._held = held
         # What other calls change while the worker builds with the reads let go of; none for a build that keeps them.
         self._meanwhile = meanwhile
+        # How many nodes the answer taken replaced, when the worker answered only its changes; none when it answered the
+        # whole graph, which every node is made again from.
+        self.replaced: int | None = None
 
     def carry_out(self, ordered: Callable[[], BuildOrder], answer: Path) -> None:
         """Make the order and write it, run the worker on it, which writes the graph it built to answer, then have the
@@ -612,6 +619,7 @@ class WorkerBuild:
             practice.reading.in_graph.restore.links(record)
         for practice in changed:
             practice.reading.in_graph.put_in_source_order()
+        self.replaced = sum(len(record.dropped_nodes) + len(record.nodes) for record in changed.values())
         self._graph.practices.rebuild_trees(changed)
         self._graph.practices.place_trees(changed)
 
@@ -642,6 +650,8 @@ class GraphBuild:
         # Whether a worker is building for this graph now, while the call that asked for it waits: the graph does not
         # change until the worker answers, so an edit may change it in place meanwhile (``GraphReads.changed_in_place``).
         self.running_apart = False
+        # How many nodes the answers of builds carried out apart replaced since the heap was last settled whole.
+        self._replaced_since_settle = 0
 
     def stop_worker(self) -> None:
         """End the worker that holds this graph's last build, so a graph let go of frees the copy its worker holds at
@@ -691,20 +701,28 @@ class GraphBuild:
         named = self.graph.scope.named
         self._noted_meanwhile(None if named is None else list(named))
         if (task.apart or answers_a_chat()) and (task.stays_apart or not self._reads_a_few_files(task, state)):
-            self._run_apart(task, state)
-            self.heap_settled()
+            self.heap_settled(self._run_apart(task, state))
             return
         self._run_in_process(task, state)
         if task.step is BuildStep.READ:
             self.heap_settled()
 
-    def heap_settled(self) -> None:
+    def heap_settled(self, replaced: int | None = None) -> None:
         """Settle the heap when the graph holds enough nodes that a collection walking them would hold an edit, as after
         a build or once a saved graph is held; a smaller graph, such as a spec's, is not worth the collection a settle
-        makes."""
+        makes. After a worker's answer that replaced only a few nodes (replaced), only what was made since the last
+        settle is settled, since walking the whole heap again took a one-file check over a second (card 6f44516a7acf);
+        the whole heap is settled once the nodes replaced since it last was pass ``NODES_REPLACED_WORTH_SETTLING``, so
+        those nodes are freed."""
         held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
-        if held >= NODES_WORTH_SETTLING:
-            SETTLED_HEAP.settle()
+        if held < NODES_WORTH_SETTLING:
+            return
+        if replaced is not None and self._replaced_since_settle + replaced < NODES_REPLACED_WORTH_SETTLING:
+            self._replaced_since_settle += replaced
+            SETTLED_HEAP.settle_new()
+            return
+        self._replaced_since_settle = 0
+        SETTLED_HEAP.settle()
 
     def _reads_a_few_files(self, task: BuildTask, state: SavedGraph | None) -> bool:
         """Whether task refreshes only a few files of what the graph holds now and runs no rules: quick enough to read
@@ -723,19 +741,23 @@ class GraphBuild:
             return False
         return not any(practice.reading.reads_whole_for(files) for practice in self.graph.practices.opened.values())
 
-    def _run_apart(self, task: BuildTask, state: SavedGraph | None) -> None:
+    def _run_apart(self, task: BuildTask, state: SavedGraph | None) -> int | None:
+        """Have the worker carry task out and the graph take its answer; how many nodes the answer replaced, none when
+        it was the whole graph (*WorkerBuild* ``replaced``)."""
         # No tree still to place is placed for the worker: its answer rebuilds the trees of the practices it changes,
         # and every other tree is placed as before when a node's place in it is first read (card 6f44516a7acf).
         answer = self._answer.next_file()
         meanwhile = ChangedMeanwhile() if task.lets_reads_go else None
         self.running_apart = True
         try:
-            WorkerBuild(self.graph, self._worker, self._worker_turn, meanwhile, self._answer).carry_out(lambda: self._order(task, state), answer)
+            build = WorkerBuild(self.graph, self._worker, self._worker_turn, meanwhile, self._answer)
+            build.carry_out(lambda: self._order(task, state), answer)
         finally:
             self.running_apart = False
         self._answer.keep(answer)
         if meanwhile is not None:
             self._changed_meanwhile_kept(meanwhile)
+        return build.replaced
 
     def _changed_meanwhile_kept(self, meanwhile: ChangedMeanwhile) -> None:
         """Keep what other calls changed while a build's worker ran with the reads let go, since its answer was made

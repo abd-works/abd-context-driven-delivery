@@ -941,7 +941,7 @@ class NodeTree:
     def _holder_named(self, kind: str) -> Node | None:
         """The child holding the edges of kind, never a part that only shares its name, such as a class's property
         named properties, which would otherwise hold its siblings and itself."""
-        return next((child for child in self._node.children if child.name == kind and child.is_group), None)
+        return next((child for child in self._node._children if child.name == kind and child.is_group), None)
 
     def _written_at_home(self, seen: set[str], path: set[str]) -> list[ExplorerEntry]:
         """The entries the node writes under it at its home place: each child, and in place of the child named for a
