@@ -30,6 +30,7 @@ import {
 } from './queue/prompt-queue'
 import { QueueView } from './queue/queue-view'
 import { currentRobotBrief } from './queue/brief-client'
+import { BAND_PERF, noteDrawn, notePressEnded } from './queue/band-perf'
 import { PLAN_TOOL, PROMPT_QUEUE_TOOL, SET_STEPS_TOOL, WRAP_UP_TOOL } from './queue/plan-steps'
 
 /** Whether a tool call's answer says the call failed, such as the server refusing a prompt it does not hold. */
@@ -154,6 +155,19 @@ export const register: Register = on => {
     return {}
   })
 
+  // Each press on the band is timed, from the engine raising it to its handler returning, into the band's timing log.
+  on('ui.press', { component: 'AbovePrompt' }, async ($, e, next) => {
+    BAND_PERF.pressStarted(e.element)
+    try {
+      return await next(e)
+    } finally {
+      notePressEnded($, e.element)
+    }
+  })
+
+  // Each state write a press makes is timed too, by the value it writes, as every write draws the band again.
+  on('state.set', async ($, e, next) => BAND_PERF.timed(`set ${e.key}`, () => next(e)))
+
   // The queue's box goes first in the band, so it sits above the chat bar rather than among its rows.
   on('ui.render', { component: 'AbovePromptList' }, ($, e, next) => {
     const isQueue = (row: { plugin: string }) => row.plugin === 'prompt-queue'
@@ -168,7 +182,13 @@ export const register: Register = on => {
     }
 
     try {
-      return QueueView($, e, await currentQueue($), await currentRobotBrief($))
+      const startedAt = Date.now()
+      const [drawn, brief] = await Promise.all([currentQueue($), currentRobotBrief($)])
+      const readAt = Date.now()
+      const tree = QueueView($, e, drawn, brief)
+      const builtAt = Date.now()
+      noteDrawn($, [{ name: 'read', ms: readAt - startedAt }, { name: 'build', ms: builtAt - readAt }], tree)
+      return tree
     } catch (failure) {
       // A draw that throws shows why, in red, as the chat bar's does, instead of leaving no queue at all.
       const { Text } = $.ui.resolve(e)

@@ -1,5 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { AgentInfo, AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAttachment, ToolCallResult, UiCopyArgs } from 'claude-code'
+import { BAND_PERF } from './band-perf'
 
 import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
@@ -1628,7 +1629,7 @@ export async function toggleAgentQueue($: EngineInterface, place: number): Promi
   if (agentId === undefined) {
     return
   }
-  const shown = await $.ui.view(isOpening ? { agentId } : {})
+  const shown = await BAND_PERF.timed('ui.view', () => $.ui.view(isOpening ? { agentId } : {}))
   if (shown.deny !== undefined) {
     $.ui.toast(`${agentNameOf(robot!, place)}'s task is not shown: ${shown.deny}`)
   }

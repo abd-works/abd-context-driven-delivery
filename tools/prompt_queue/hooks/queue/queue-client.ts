@@ -1,5 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, McpToolResult } from 'claude-code'
+import { BAND_PERF } from './band-perf'
 
 import type { QueueJson } from '../../types'
 
@@ -53,7 +54,7 @@ export async function callCddServer($: EngineInterface, tool: string, args: Reco
   const answered = await read($, answeringServer)
   for (const server of answered ? [answered, ...SERVERS.filter(other => other !== answered)] : SERVERS) {
     try {
-      const result = await $.mcp.call(server, tool, args)
+      const result = await BAND_PERF.timed(`${server}:${tool}`, () => $.mcp.call(server, tool, args))
       if (server !== answered) await update($, answeringServer, () => server)
       return result
     } catch (unreached) {
