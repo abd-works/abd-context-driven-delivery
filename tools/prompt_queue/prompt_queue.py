@@ -1622,6 +1622,15 @@ class RobotSessionNotFound(LookupError):
         self.session_file = session_file
 
 
+class RobotNotFound(LookupError):
+    """A call named a robot no item, theme or kind on the queue has, so there is no robot to act on."""
+
+    def __init__(self, robot: str, known: list[str]) -> None:
+        super().__init__(f"{robot.strip()} is no robot on the queue: pause one of {', '.join(known) or 'none, as the queue has no robot'}")
+        self.robot = robot
+        self.known = known
+
+
 class RobotNameTaken(ValueError):
     """A robot was renamed to the name another robot on the queue has, matched with no regard to case, or to the
     lead's: two robots of one name would share their cards."""
@@ -2405,9 +2414,13 @@ class Queue:
             raise RobotNameTaken(robot, name)
 
     def pause_robot(self, robot: str) -> dict:
-        """Keep the bot named robot among the paused robots, once, as the queue spells it."""
+        """Keep the bot named robot among the paused robots, once, as the queue spells it; a name no item, theme or kind
+        has is refused with RobotNotFound, since a pause kept for it would pause a robot created later with that name."""
         with self._file.held():
             spelled = self._robot_as_spelled(robot)
+            known = [bot.name for bot in self.bots if not bot.is_lead]
+            if spelled.casefold() not in {name.casefold() for name in known}:
+                raise RobotNotFound(robot, known)
             self._keep_paused([*self._paused_without(spelled), spelled])
         return _ok()
 

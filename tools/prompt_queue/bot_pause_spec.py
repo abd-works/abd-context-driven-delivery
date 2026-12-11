@@ -2,10 +2,10 @@ import tempfile
 from pathlib import Path
 
 from mamba import before, context, describe, it
-from expects import be_false, be_true, equal, expect
+from expects import be_false, be_true, equal, expect, raise_error
 
 from harness.installation.data_class import data_of
-from tools.prompt_queue.prompt_queue import Queue
+from tools.prompt_queue.prompt_queue import Queue, RobotNotFound
 
 
 with describe("a robot the person pauses"):
@@ -79,6 +79,16 @@ with describe("a robot the person pauses"):
 
             with it("is handed its card to work again"):
                 expect([card["id"] for card in self.queue.hand_out({})["cards"] if card["bot"] == "Bolt"]).to(equal([self.card]))
+
+    with it("refuses to pause a name no robot on the queue has, naming it"):
+        expect(lambda: self.queue.bot("Rivet").pause()).to(raise_error(RobotNotFound, "Rivet is no robot on the queue: pause one of Bolt, Sparky"))
+
+    with it("keeps nothing paused for a name no robot has, so a robot created later with it does not start paused"):
+        try:
+            self.queue.bot("Rivet").pause()
+        except RobotNotFound:
+            pass
+        expect(self.queue.paused_robots).to(equal([]))
 
     with it("starting a robot that is not paused leaves it as it was"):
         self.queue.bot("Sparky").start()
