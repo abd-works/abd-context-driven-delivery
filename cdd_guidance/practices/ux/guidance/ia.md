@@ -4,7 +4,7 @@
 
 IA answers: what screens exist, how users move between them, and what's on each screen (named regions only — no control detail yet).
 
-1. **Start from the views the user sees together** — each screen is one combination of views (`screen-is-a-combination-of-views` in `ux.md`). Walk each story's scenarios and note which views they show at each When→Then pair; a pair that shows a set of views no screen has yet adds a screen, and one that shows a set a screen already has is a state of that screen.
+1. **Start from the views the user sees together** — each screen is one combination of views (`screen-is-a-combination-of-views` in `ux.md`). Walk each story's scenarios and note which page each When→Then pair happens on and which of its views are showing. A pair on a page no screen has yet adds a screen; a pair on a page a screen already has is a state of that screen, even when the person has turned other panes on or off there, so the screen's regions grow to hold every view the page can show.
 2. **Map the transitions** — how does the user get from one screen to another? Click a button, select a tab, follow a wizard step? Each transition is an explicit arc.
 3. **Name the regions** — each screen is divided into named areas: header, main content, sidebar, footer. At IA, these are just names — no control types yet.
 4. **Group system stories with visible triggers** — a system story (background sync, notification push) groups with the closest user-visible screen that triggers or displays it.

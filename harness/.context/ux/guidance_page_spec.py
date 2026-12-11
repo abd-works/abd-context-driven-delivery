@@ -20,6 +20,9 @@ RESTRICT = "interact-with-generated-content-using-guidance-panel/work-in-a-sessi
 LOCK = RESTRICT + "lock-tickets-that-are-not-the-active-session"
 # the panes an outline's example row lays out, as the canvas hands them to the page
 ROW_LAYOUT = {"panes on, left to right, with their share of the row": "Story UI 0.5, Content Viewer 0.5"}
+# A scenario whose Givens lay out no panes, of a story the page opens with the Board and the File Explorer on, and an act
+# of one of its steps; the one guidance page screen hands it no opening state of its own ('none')
+CHOOSE_ROOT = "interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-the-session-s-root"
 HEAL = "interact-with-generated-content-using-guidance-panel/show-and-fix-errors/heal-errors-with-healing-instructions/"
 HEALTH = "move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/"
 # The acts that change what their scenario's Givens set up, such as a failure the chat bar holds or the pane an outline's
@@ -98,6 +101,10 @@ class PageRuns:
         return json.loads(done.stdout)
 
 
+def _on(state: dict) -> list:
+    return [pane["kind"] for pane in state["panes"] if pane.get("on")]
+
+
 def _told(state: dict) -> list:
     return [pane["kind"] for pane in state["panes"] if pane.get("told")]
 
@@ -117,6 +124,8 @@ with description("the guidance page prototype's scripted states") as self:
             {"scenario": "", "paneLayout": ROW_LAYOUT, "states": [], "example": {}},
             {"scenario": "", "states": [], "act": "none", "example": {}},
             {"scenario": "", "states": [{"act": "none"}], "example": {}},
+            {"scenario": CHOOSE_ROOT, "states": [], "act": "none", "example": {}},
+            {"scenario": CHOOSE_ROOT, "states": [{"act": "ws-browse-src"}], "act": "ws-browse-src", "example": {}},
         ]
         asked.append({"scenario": "", "states": [], "example": {}})
         drawn = self.runs.drawn(asked)
@@ -124,7 +133,7 @@ with description("the guidance page prototype's scripted states") as self:
         self.before_act = dict(zip(self.options, drawn[:count]))
         self.by_act = dict(zip(self.options, drawn[count:2 * count]))
         (self.empty_states_with_act, self.lock_with_screen_state, self.lock_givens, self.row_with_screen_state, self.row_givens,
-         self.none_as_givens, self.none_as_when, self.seed) = drawn[2 * count:]
+         self.none_as_givens, self.none_as_when, self.story_opens_at_givens, self.story_opens_at_step, self.seed) = drawn[2 * count:]
 
     with after.all:
         for file in self.runs.folder.iterdir():
@@ -149,6 +158,12 @@ with description("the guidance page prototype's scripted states") as self:
 
     with it("should tell every pane on once when the Person opens the page"):
         expect(_told(self.none_as_when)).to(equal([pane["kind"] for pane in self.seed["panes"] if pane["on"]]))
+
+    with it("should open a scenario at its Givens with the panes its story opens the page with"):
+        expect(_on(self.story_opens_at_givens)).to(equal(["board", "files"]))
+
+    with it("should keep the panes its story opens the page with at a step after the Givens"):
+        expect(_on(self.story_opens_at_step)).to(equal(["board", "files"]))
 
     with it("should set up the Givens only of scenarios the UX map's screens link, each by its scenario's path"):
         linked = _linked_scenarios(UX_MAP)
