@@ -5,6 +5,7 @@ again (card c2d6d17c39bf, #183, as #185 asks of every move of story files)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.graph import WRITTEN_IN_FACT
@@ -61,11 +62,20 @@ class StoryBlockMovedInGraph:
         """Have each node taken read from own, at the line the block puts it on there; always taken."""
         for held in self._held:
             self._read_from_own(held)
+        for nodes in self._practices():
+            self._whole_file_nodes_given(nodes)
         for node, within in self._places:
             node.data[WRITTEN_IN_FACT] = {**(node.data.get(WRITTEN_IN_FACT) or {}), **{name: self._place_in_own(place) for name, place in within.items()}}
         for nodes in {id(held.nodes): held.nodes for held in self._held}.values():
             self._graph.practices.rebuild_trees([nodes.root.practice])
         return True
+
+    def _whole_file_nodes_given(self, nodes: PracticeNodes) -> None:
+        """Give own the node of each type nodes holds for the whole of shared, such as the spec a story test is, named
+        as own is: a read of own would make one, and a view that lists what a file holds finds own by it."""
+        for node in nodes.nodes():
+            if node.source is not None and node.source.file == self._shared and node.node_id.endswith(f":{self._shared}"):
+                nodes.add_file(node.type, self._own, Path(self._own).name if node.name == Path(self._shared).name else Path(self._own).stem)
 
     def _read_from_own(self, held: _Held) -> None:
         node = held.node

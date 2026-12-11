@@ -25,7 +25,7 @@ from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdi
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryMovedInGraph
 from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
 from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph
-from cdd_guidance.practices.stories.model.story_folder_moved import StoryFileInTheWay, StoryFolderMoved
+from cdd_guidance.practices.stories.model.story_folder_moved import SCRIPT_SUFFIXES, StoryFileInTheWay, StoryFolderMoved, relative_imports_moved
 from cdd_guidance.practices.stories.model.story_section_moved import StorySectionMoved
 from cdd_guidance.practices.stories.model.story_section_moved_in_graph import StorySectionMovedInGraph
 from cdd_guidance.practices.stories.model.story_block_moved_in_graph import StoryBlockMovedInGraph
@@ -453,12 +453,12 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         root = Path(self._practice.reading.in_graph.source_root)
         shared = [(node, place) for node, place in self.code_places_of(new_path, format) if (root / place.file).resolve().parent == folder]
         for node, place in shared:
-            self._story_block_moved(story, node, place, format)
+            self._story_block_moved(story, node, place, (old_path, new_path))
         return bool(shared)
 
-    def _story_block_moved(self, story: StoryNode, node: Node, place: Location, format: str) -> None:
-        """Move story's block written at place, node's place in a shared story test of format, as ``story_blocks_moved``
-        moves each."""
+    def _story_block_moved(self, story: StoryNode, node: Node, place: Location, paths: tuple[str, str]) -> None:
+        """Move story's block written at place, node's place in a shared story test, as ``story_blocks_moved`` moves
+        each; paths are the story's old and new path, whose folders a module the block's file imports moves between."""
         texts, root = self._session.graph.file_texts, Path(self._practice.reading.in_graph.source_root)
         shared = root / place.file
         own = self._session.paths.path_named(self.story_file_of(story.name, story.parent)).with_name(f"{Name(story.name).snake}{_code_suffix(shared.name)}")
@@ -466,7 +466,10 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             raise StoryMapEditRefused(self._model, "save", f"{own} is already there: the block of {story.name} in {shared} has nowhere to go")
         first, last = self._block_span(type(story), story.name, node, place)
         lines = list(texts.of(shared))
-        header = lines[:self._first_block_line(place.file, format) - 1]
+        header = lines[:self._first_block_line(place.file, Format.from_extension(shared.suffix).name) - 1]
+        if own.name.lower().endswith(SCRIPT_SUFFIXES):
+            folders = [folder.resolve().relative_to(self._story_tests_folder.resolve()).as_posix() for folder in (shared.parent, own.parent)]
+            header = relative_imports_moved("".join(header), *folders, *paths).splitlines(keepends=True)
         moved = StoryBlockMovedInGraph(self._session.graph, place.file, self._named_in_graph(own.resolve()), (first, last, len(header) + 1))
         moved.held()
         start = first

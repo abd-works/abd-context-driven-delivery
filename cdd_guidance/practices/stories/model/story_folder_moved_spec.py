@@ -64,3 +64,13 @@ with description("story files moved to the folder an epic's new path names"):
 
         with it("should rewrite only the link that reached another sub-epic's folder"):
             expect(self.moved.links_rewritten).to(equal({self.story_tests / "shop/fill-cart/fill_cart_story.test.md": {"../pay/pay_story.test.md": "../../sell/pay/pay_story.test.md"}}))
+
+    with context("its story test in TypeScript moved one level deeper (card c13e024f9ee0)"):
+        with before.each:
+            self.test = 'import { scenario, story } from "../../story-test";\nimport { cart } from "./cart-examples";\nimport { pay } from "../pay/pay-steps";\n'
+            (self.story_tests / "sell/fill-cart/fill_cart_story.test.ts").write_text(self.test, encoding="utf-8")
+            StoryFolderMoved(self.story_tests, "sell/fill-cart", "shop/basket/fill-cart", ".ts").moved()
+
+        with it("should import each module by a path reaching it from the new folder, one the move took beside it as it was"):
+            expect((self.story_tests / "shop/basket/fill-cart/fill_cart_story.test.ts").read_text(encoding="utf-8")).to(equal(self.test.replace(
+                '"../../story-test"', '"../../../story-test"').replace('"../pay/pay-steps"', '"../../../sell/pay/pay-steps"')))

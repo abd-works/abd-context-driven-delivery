@@ -1,7 +1,8 @@
 """StoryFolderMoved: the story files of one format moved from the folder under story_tests that an epic's old path names
 to the folder its path names now, so the folder still gives each file its path (the graph-identity rule): a move of an
 epic under another epic moves the story files under it, each format its own files. A markdown file moved has each
-relative link it writes rewritten to reach what it reached from its old folder."""
+relative link it writes rewritten to reach what it reached from its old folder, and a TypeScript or JavaScript file each
+module it imports by a relative path."""
 
 from __future__ import annotations
 
@@ -17,6 +18,10 @@ from harness.graph.file_lines import long_path
 # A markdown link's target written relative to the file: not an anchor in the file, an address, or a path from the root.
 RELATIVE_LINK = re.compile(r"\]\((?P<target>(?![#/]|[A-Za-z][A-Za-z0-9+.-]*:)[^)\s#]+)(?P<anchor>#[^)\s]*)?\)")
 _MARKDOWN_SUFFIXES = (".md", ".markdown")
+# A module a TypeScript or JavaScript file imports by a path relative to its own folder: `from "../../story-test"`,
+# `import "./setup"`, `require('../steps')`, `import("./lazy")`.
+RELATIVE_IMPORT = re.compile(r"""(?P<lead>\bfrom\s+|\brequire\(\s*|\bimport\s*\(\s*|\bimport\s+)(?P<quote>["'])(?P<target>\.{1,2}/[^"'\n]*)(?P=quote)""")
+SCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")
 
 
 def relative_links_moved(text: str, old_folder: str, new_folder: str, old_base: str, new_base: str) -> tuple[str, dict[str, str]]:
@@ -36,6 +41,22 @@ def relative_links_moved(text: str, old_folder: str, new_folder: str, old_base: 
         return f"]({moved}{link.group('anchor') or ''})"
 
     return RELATIVE_LINK.sub(reached_from_there, text), rewritten
+
+
+def relative_imports_moved(text: str, old_folder: str, new_folder: str, old_base: str, new_base: str) -> str:
+    """text, TypeScript or JavaScript in old_folder, as written in new_folder, both from story_tests: each module it
+    imports by a relative path imported from new_folder as it was from old_folder, a module under old_base, a folder a
+    move takes to new_base, imported at its new place."""
+
+    def imported_from_there(found: re.Match) -> str:
+        reached = posixpath.normpath(posixpath.join(old_folder, found.group("target")))
+        if reached == old_base or reached.startswith(f"{old_base}/"):
+            reached = new_base + reached[len(old_base):]
+        moved = posixpath.relpath(reached, new_folder)
+        moved = moved if moved.startswith(".") else f"./{moved}"
+        return f"{found.group('lead')}{found.group('quote')}{moved}{found.group('quote')}"
+
+    return RELATIVE_IMPORT.sub(imported_from_there, text)
 
 
 class StoryFileInTheWay(FileExistsError):
@@ -84,10 +105,12 @@ class StoryFolderMoved:
         """What file holds once at there: as it is, but for a markdown file, whose relative links each reach from there
         what they reached from file's folder, a target the move takes too reached at its new place."""
         held = long_path(file).read_bytes()
-        if not file.name.lower().endswith(_MARKDOWN_SUFFIXES):
-            return held
         old_base, new_base = (folder.relative_to(self._story_tests).as_posix() for folder in (self._old, self._new))
         old_folder, new_folder = (folder.relative_to(self._story_tests).as_posix() for folder in (file.parent, there.parent))
+        if file.name.lower().endswith(SCRIPT_SUFFIXES):
+            return relative_imports_moved(held.decode("utf-8"), old_folder, new_folder, old_base, new_base).encode("utf-8")
+        if not file.name.lower().endswith(_MARKDOWN_SUFFIXES):
+            return held
         changed, rewritten = relative_links_moved(held.decode("utf-8"), old_folder, new_folder, old_base, new_base)
         if rewritten:
             self.links_rewritten[there] = rewritten

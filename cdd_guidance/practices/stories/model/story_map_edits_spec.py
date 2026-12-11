@@ -96,6 +96,14 @@ _SHARED_STORY_TEST_HEAD = "# Sub-epic: Integrate Practice Content Editor Apps In
 _STORY_UI_BLOCK = '# Story: Open Story UI Side Panel From Chat Bar\nwith story("Open Story UI Side Panel From Chat Bar"):\n    with scenario("Press opens the editor"):\n        with when("the Person presses the story ui panel"):\n            pass\n'
 _KANBAN_BLOCK = '# Story: Open Kanban Side Panel From Chat Bar\nwith story("Open Kanban Side Panel From Chat Bar"):\n    with scenario("Press opens the board"):\n        with when("the Person presses the wide panel"):\n            pass\n'
 SHARED_STORY_TEST = _SHARED_STORY_TEST_HEAD + _STORY_UI_BLOCK + "\n" + _KANBAN_BLOCK
+# The same two stories' story test in a brace language, its step library imported by a path relative to it.
+def _brace_story_test(library: str) -> tuple[str, str, str]:
+    """The head, the Story UI story's block and the Kanban story's block of the shared story test importing library."""
+    head = f'import {{ scenario, story }} from "{library}";\n\n'
+    blocks = tuple(f'/**\n * Story: {story}\n */\nstory("{story}", () => {{\n  scenario("{scenario}", ({{ when }}) => {{\n    when("{step}", () => {{\n    }});\n  }});\n}});\n' for story, scenario, step in (("Open Story UI Side Panel From Chat Bar", "Press opens the editor", "the Person presses the story ui panel"), ("Open Kanban Side Panel From Chat Bar", "Press opens the board", "the Person presses the wide panel")))
+    return head, *blocks
+
+
 # Where the sub-epic's scenarios file is once the sub-epic is renamed Open Editor Apps In Chat Bar: a rename is a move.
 STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py"
 STORY_TEST = """from story_test import given, scenario, story
@@ -279,6 +287,10 @@ class StoryMapProject:
         written = sorted(set(self._files()) - set(self._first_files))
         for path in written:
             path.unlink()
+        # The graph keeps the text of each file a context wrote: told it is gone, a later context may write it anew.
+        texts = ToolCall({}, self.root).session.graph.file_texts
+        for path in written:
+            texts.of(path)
         for folder in sorted((path for path in self.root.rglob("*") if path.is_dir()), key=lambda path: len(path.parts), reverse=True):
             if folder.parts[len(self.root.parts)] != ".git" and not any(folder.iterdir()):
                 folder.rmdir()
@@ -2250,6 +2262,13 @@ with description("a story map edited through its tools") as self:
             with it("should hold the example it took under the story, read from its own file"):
                 expect(_scenario_files(self.project, f"{self.story}/story-ui-panel")).to(equal([self.own]))
 
+            with it("should hold its own scenarios file as a File node of the knowledge graph"):
+                expect(self.stories.file_node(self.own)).not_to(equal(None))
+
+            with it("should hold its own story test as a spec of the knowledge graph, as the shared story test is"):
+                bdd = ToolCall({}, self.project.root).session.graph.practices.named("bdd").reading.in_graph
+                expect([node.type for node in bdd.nodes() if node.source is not None and node.source.file == self.own_test]).to(equal(["Spec"]))
+
             with it("should hold nothing of the story read from the shared file"):
                 expect([node.node_id for node in self.stories.nodes() if node.source is not None and node.source.file == SCENARIO_FILE and node.path.startswith(self.story)]).to(equal([]))
 
@@ -2270,6 +2289,72 @@ with description("a story map edited through its tools") as self:
             with it("should hold the other story's scenario at its line in the shared file"):
                 held = [node.source.start_line for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER.split('/')[0]}/integrate-practice-content-editor-apps-in-chat-bar/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]
                 expect(held).to(equal([self.project.text(SCENARIO_FILE).splitlines().index("#### Scenario: Press opens the board") + 1]))
+
+        with context("with a story moved one level deeper, under a sub-epic of another epic, out of the story test in TypeScript it shares with its sub-epic's other stories (card c13e024f9ee0)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.head, self.moved_block, self.kept_block = _brace_story_test("../../../story-test")
+                self.shared = SHARED_STORY_TEST_FILE.replace(".py", ".ts")
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.write(self.shared, self.head + self.moved_block + "\n" + self.kept_block)
+                self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity="acceptance_tests", format="typescript", is_chosen=True)
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.project.call("epic.new_epic", **self.project.named("Deploy Story UI App"), name="Host Apps")
+                self.project.call("epic.new_story", **self.project.named("Host Apps"), name="Host The App", actor="Person")
+                with _no_file_read_again():
+                    self.project.call_from_chat("story.move_before", **self.project.named("Open Story UI Side Panel From Chat Bar"), other=self.project.named("Host The App"))
+                self.own = "story_tests/deploy-story-ui-app/host-apps/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.ts"
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in TypeScript for nothing"):
+                expect(self.changes.failure_of("typescript")).to(equal(""))
+
+            with it("should write its block in its own story test, its step library imported from the new folder"):
+                expect(self.project.text(self.own)).to(equal(self.head.replace("../../../story-test", "../../../../story-test") + self.moved_block))
+
+            with it("should leave in the shared story test only the other story's block"):
+                expect(self.project.text(self.shared)).to(equal(self.head + self.kept_block))
+
+            with it("should hold its scenario in the knowledge graph written in its own story test"):
+                stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+                places = [node.places.get("typescript") for node in stories.nodes_at_path("deploy-story-ui-app/host-apps/open-story-ui-side-panel-from-chat-bar/press-opens-the-editor")]
+                expect([(place.file, place.line) for place in places if place is not None]).to(equal([(self.own, 7)]))
+
+        with context("with a story moved before a story of another epic out of the story test in JavaScript it shares with its sub-epic's other stories (card c13e024f9ee0)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.head, self.moved_block, self.kept_block = _brace_story_test("../../../story-test.js")
+                self.shared = SHARED_STORY_TEST_FILE.replace(".py", ".js")
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.write(self.shared, self.head + self.moved_block + "\n" + self.kept_block)
+                self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity="acceptance_tests", format="javascript", is_chosen=True)
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.project.call("epic.new_story", **self.project.named("Deploy Story UI App"), name="Host The App", actor="Person")
+                with _no_file_read_again():
+                    self.project.call_from_chat("story.move_before", **self.project.named("Open Story UI Side Panel From Chat Bar"), other=self.project.named("Host The App"))
+                self.own = "story_tests/deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.js"
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in JavaScript for nothing"):
+                expect(self.changes.failure_of("javascript")).to(equal(""))
+
+            with it("should write its block in its own story test, below the shared story test's import"):
+                expect(self.project.text(self.own)).to(equal(self.head + self.moved_block))
+
+            with it("should leave in the shared story test only the other story's block"):
+                expect(self.project.text(self.shared)).to(equal(self.head + self.kept_block))
+
+        with context("with the same story moved again once the project is put back, the files the first move wrote gone"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.project.call("epic.new_story", **self.project.named("Deploy Story UI App"), name="Host The App", actor="Person")
+                with _no_file_read_again():
+                    self.project.call_from_chat("story.move_before", **self.project.named("Open Story UI Side Panel From Chat Bar"), other=self.project.named("Host The App"))
+
+            with it("should write its section in its own file as the first move did"):
+                expect(self.project.text("story_tests/deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md")).to(equal(SHARED_STORY_OWN_FILE))
 
         with context("with a story moved before a story of another epic, its story test in Python in its own folder"):
             with before.all:
