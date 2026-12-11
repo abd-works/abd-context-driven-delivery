@@ -14,7 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from expects import be_below, be_true, expect
+from expects import be_above, be_below, be_true, expect
 from mamba import after, before, description, it
 
 from harness.graph.graph import Graph
@@ -27,6 +27,8 @@ _SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
 _WARMED_WITH = "harness/graph/saved_graph.py"
 _CHECKED = "harness/graph/json_parts.py"
 _CHECK_BUDGET_SECONDS = 10.0
+# Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not read whole.
+_NODES_OF_THE_REPOSITORY = 50_000
 
 
 class _CheckOfOneFile:
@@ -40,12 +42,19 @@ class _CheckOfOneFile:
         self.graph = Graph()
         self.graph.kept_in = self.kept
         self.graph.reads.open_saved(_REPOSITORY)
-        if not (self.kept / "graph.json").is_file():
+        if self.held_nodes < _NODES_OF_THE_REPOSITORY:
+            # No saved graph, or one of an older shape, which is read as none: build the working copy, so the check is
+            # timed on the repository's whole graph, never on an empty one.
             self.graph.reads.current(True)
+        self.held = self.held_nodes
         self._checked(_WARMED_WITH, "warm.json")
         started = time.monotonic()
         self.checked_file = self._checked(_CHECKED, "checked.json")
         self.seconds = time.monotonic() - started
+
+    @property
+    def held_nodes(self) -> int:
+        return sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
 
     def _checked(self, path: str, name: str) -> Path:
         checked = self.kept / name
@@ -64,8 +73,11 @@ with description("the check after an edit of one file, on this repository's grap
     with after.all:
         self.run.leave()
 
+    with it("should hold the repository's whole graph as the check starts"):
+        expect(self.run.held).to(be_above(_NODES_OF_THE_REPOSITORY))
+
     with it("should write the nodes read from the checked file"):
         expect(_CHECKED in self.run.checked_file.read_text(encoding="utf-8")).to(be_true)
 
-    with it(f"should take under {_CHECK_BUDGET_SECONDS:.0f} seconds"):
+    with it("should take under the budget a check of one file has, 10 seconds"):
         expect(self.run.seconds).to(be_below(_CHECK_BUDGET_SECONDS))
