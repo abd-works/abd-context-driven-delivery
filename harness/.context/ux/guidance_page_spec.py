@@ -25,11 +25,13 @@ ROW_LAYOUT = {"panes on, left to right, with their share of the row": "Story UI 
 CHOOSE_ROOT = "interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-session-root-and-practice-roots/choose-the-session-s-root"
 HEAL = "interact-with-generated-content-using-guidance-panel/show-and-fix-errors/heal-errors-with-healing-instructions/"
 HEALTH = "move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/"
+RIGHT_PANEL = "interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/"
 # The acts that change what their scenario's Givens set up, such as a failure the chat bar holds or the pane an outline's
 # row names, each with that scenario and row: over the plain page there is nothing for them to change.
 ON_ITS_GIVENS = {
     "close-failure-dashboard": (HEALTH + "open-failure-from-its-icon/close-the-failure-dashboard-from-its-icon", {}),
     "status-row-shows-failures": (HEALTH + "show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon", {}),
+    "mc-close-right": (RIGHT_PANEL + "open-reports-in-one-right-panel/give-the-right-panel-s-width-back-when-it-is-closed", {}),
     "he-one-1": (HEAL + "heal-one-error-with-the-common-instructions-and-those-of-its-type", {}),
     "he-every-1": (HEAL + "heal-every-error-at-once", {}),
     "he-replace-1": (HEAL + "heal-an-error-whose-type-s-instructions-replace-the-common-ones", {}),

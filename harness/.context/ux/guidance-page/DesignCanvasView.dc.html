@@ -14,14 +14,14 @@
 body{margin:0}
 </style>
 </helmet>
-<!-- DesignCanvasView: the UX design canvas in a pane, the screen it shows and its regions -->
+<!-- DesignCanvasView: the UX design canvas in a pane, the screen it shows and its regions, each control with the node status of the step it shows, drawn by NodeStatusView -->
 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0">
 <span style="font-weight: 600">{{screen}}</span>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px">
 <sc-for list="{{regions}}" as="region" hint-placeholder-count="2">
 <div style="border: 1px dashed #2A2A2A; border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 2px; min-width: 0">
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 9px; color: #9B9BA8">{{region.name}}</span>
-<sc-for list="{{region.items}}" as="item" hint-placeholder-count="2"><span style="{{item.style}}">{{item.text}}</span></sc-for>
+<sc-for list="{{region.items}}" as="item" hint-placeholder-count="2"><div style="display: flex; align-items: center; gap: 4px; min-width: 0"><sc-if value="{{item.hasStatus}}" hint-placeholder-val="{{false}}"><dc-import name="NodeStatusView" status="{{item.status}}" hint-size="96px,16px"></dc-import></sc-if><span style="{{item.style}}">{{item.text}}</span></div></sc-for>
 </div>
 </sc-for>
 </div>
@@ -38,7 +38,7 @@ class Component extends DCLogic {
     const v = this.props.view || {};
     return {
       screen: v.screen || '',
-      regions: (v.regions || []).map(r => ({ name: r.name, items: (r.items || []).map(i => ({ text: i.text || i, style: 'font-size: 11px; ' + (LINE_LOOK[i.mark] || LINE_LOOK['']) })) }))
+      regions: (v.regions || []).map(r => ({ name: r.name, items: (r.items || []).map(i => ({ text: i.text || i, hasStatus: !!i.status, status: i.status || {}, style: 'font-size: 11px; ' + (LINE_LOOK[i.mark] || LINE_LOOK['']) })) }))
     };
   }
 }

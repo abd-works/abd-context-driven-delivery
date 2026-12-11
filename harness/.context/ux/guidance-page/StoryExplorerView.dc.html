@@ -25,7 +25,7 @@ body{margin:0}
 </div></sc-if>
 <div style="{{treeStyle}}">
 <sc-for list="{{rows}}" as="line" hint-placeholder-count="4">
-<div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
+<div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><sc-if value="{{line.hasStatus}}" hint-placeholder-val="{{false}}"><dc-import name="NodeStatusView" status="{{line.status}}" hint-size="96px,16px"></dc-import></sc-if><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
 </sc-for>
 </div>
 </div>
@@ -169,6 +169,9 @@ function explorerRow(all, i) {
     chips: (nodeKindOf(l.chips) ? l.chips.slice(1) : l.chips).filter(c => !EXPLORER_LABELS.test(c)).map(treeChip),
   };
 }
+// Each row's node status beside its chevron, drawn by NodeStatusView the same way in every pane: the status the page
+// read from the queue for the row's node path, when the row names one
+const withStatus = (rows, lines) => rows.map((r, i) => Object.assign({}, r, { hasStatus: !!(lines[i] && lines[i].status), status: (lines[i] && lines[i].status) || {} }));
 class Component extends DCLogic {
   renderVals() {
     const lines = this.props.lines || [];
@@ -178,7 +181,7 @@ class Component extends DCLogic {
     // story hierarchy on the right; the Story Editor pane is the hierarchy alone
     const screen = this.props.screen || {};
     const hasScreen = kind === 'explorer';
-    return { rows: lines.map((l, i, all) => kind === 'explorer' && l.mark !== 'menu' ? explorerRow(all, i) : plainRow(kind, l, colors)),
+    return { rows: withStatus(lines.map((l, i, all) => kind === 'explorer' && l.mark !== 'menu' ? explorerRow(all, i) : plainRow(kind, l, colors)), lines),
       hasScreen, screenTitle: 'live screen · ' + (screen.title || 'Guidance page'), screenPanes: screen.panes && screen.panes.length ? screen.panes : ['Guidance panel', 'Board'],
       treeStyle: 'display: flex; flex-direction: column; gap: 0; min-width: 0; ' + (hasScreen ? 'flex: 1 1 0;' : 'flex: 1 1 auto;') };
   }

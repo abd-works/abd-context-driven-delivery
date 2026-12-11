@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Node status</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.ns-tip{display:none}
+.ns:hover .ns-tip{display:flex}
+</style>
+</helmet>
+<!-- NodeStatusView: one node's status in its top left corner, drawn the same way in every pane: the changed mark while the node changed since the last commit, and its stage counts, (triage) (backlog) (in progress) (done), while any card on the queue is about it; pointing at the counts lists those cards by their titles, and pressing them opens the right panel on that node's cards. A node with neither draws nothing. -->
+<span class="ns" style="position: relative; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0">
+<sc-if value="{{isChanged}}" hint-placeholder-val="{{true}}">
+<span role="img" aria-label="Changed since the last commit" title="Changed since the last commit" style="{{changedStyle}}">●</span>
+</sc-if>
+<sc-if value="{{hasCounts}}" hint-placeholder-val="{{true}}">
+<button type="button" aria-label="{{countsLabel}}" onClick="{{open}}" style="{{countsStyle}}"><sc-for list="{{counts}}" as="count" hint-placeholder-count="4"><span title="{{count.stage}}" style="{{count.style}}">({{count.n}})</span></sc-for></button>
+<div role="tooltip" class="ns-tip" style="{{tipStyle}}">
+<span style="{{tipHeadStyle}}">{{tipHead}}</span>
+<sc-for list="{{titles}}" as="title" hint-placeholder-count="2"><span style="{{title.style}}">{{title.text}}</span></sc-for>
+</div>
+</sc-if>
+</span>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"status": {"editor": null}, "$preview": {"width": 260, "height": 140}}'>
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+// The four queue stages in the order the counts are drawn, each in its colour: triage waits on the lead, so it is the
+// warning colour; backlog is plain text; in progress is a robot's step under way, so AI blue; done is the success colour.
+const STAGES = [['triage', BRAND.warning], ['backlog', BRAND.text], ['in progress', BRAND.aiAccent], ['done', BRAND.success]];
+const MONO = "font-family: 'JetBrains Mono', ui-monospace, monospace; ";
+// what a node shows on an artboard of its own: changed, with cards in three stages
+const EXAMPLE = { changed: true, counts: [1, 0, 1, 0], titles: ['Name whose cart it is', "Show the cart's total"] };
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.props.status || EXAMPLE;
+    const counts = s.counts || [0, 0, 0, 0];
+    const hasCounts = counts.some(n => n > 0);
+    return {
+      isChanged: !!s.changed,
+      changedStyle: 'font-size: 9px; line-height: 1; color: ' + BRAND.accentSoft + ';',
+      hasCounts,
+      counts: STAGES.map(([stage, colour], i) => ({ stage, n: counts[i] || 0, style: 'color: ' + (counts[i] ? colour : BRAND.muted) + ';' + (counts[i] ? ' font-weight: 600;' : ' opacity: 0.6;') })),
+      countsLabel: 'Cards about this node: ' + STAGES.map(([stage], i) => (counts[i] || 0) + ' ' + stage).join(', ') + '. Press to open them in the right panel',
+      countsStyle: MONO + 'display: inline-flex; gap: 2px; font-size: 10px; line-height: 1.2; padding: 0 3px; border-radius: 4px; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';',
+      open: () => s.open && s.open(s.path),
+      tipStyle: 'position: absolute; top: 100%; left: 0; z-index: 20; margin-top: 2px; min-width: 200px; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 4px; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';' + (s.hover ? ' display: flex;' : ''),
+      tipHeadStyle: MONO + 'font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: ' + BRAND.muted + ';',
+      tipHead: (s.titles || []).length + ' queued ' + ((s.titles || []).length === 1 ? 'card' : 'cards'),
+      titles: (s.titles || []).map(text => ({ text, style: 'font-size: 12px; color: ' + BRAND.text + '; white-space: nowrap;' })),
+    };
+  }
+}
+</script>
+</body>
+</html>

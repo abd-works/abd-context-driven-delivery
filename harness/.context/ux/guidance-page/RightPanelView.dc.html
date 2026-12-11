@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Cards</title>
+<title>Right panel</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -14,8 +14,27 @@
 body{margin:0}
 </style>
 </helmet>
-<!-- CardsColumnView: what the panel opened, in a column beside the main view, which narrows to make room: the failure dashboard, the health panel, a dialog, a picker -->
-<div style="flex: 0 0 360px; width: 360px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto">
+<!-- RightPanelView: the one column at the right of the page, the whole height under the guidance panel, beside the panes, which share the width it leaves: what it shows, one at a time, under its title and ✕ (a practice's violations report, or the chat's queued cards, drawn by QueuedCardsView), or the errors (the failure dashboard); and under them what else the panel opened, a dialog or a picker -->
+<div style="flex: 0 0 360px; width: 360px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0">
+<sc-if value="{{hasShown}}" hint-placeholder-val="{{true}}">
+<div role="complementary" aria-label="{{shownTitle}}" style="background: #111113; border: 1px solid #2A2A2A; border-radius: 4px; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0">
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #2A2A2A">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{shownTitle}}</span>
+<span style="flex-grow: 1"></span>
+<button type="button" aria-label="Close the right panel" onClick="{{close}}" style="color: #9B9BA8; background: transparent; border: 0; padding: 0 2px">✕</button>
+</div>
+<sc-if value="{{notAnswering}}" hint-placeholder-val="{{false}}"><span role="status" style="margin: 8px 12px 0; color: #EF4444; font-size: 12px; background: rgba(239,68,68,0.08); border-left: 3px solid #EF4444; border-radius: 4px; padding: 6px 10px">▲ The cdd server is not answering: the cards below may not be current.</span></sc-if>
+<sc-if value="{{isReport}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 8px 12px">
+<span style="font-size: 12px; color: #E8E8ED">{{reportSummary}}</span>
+<sc-for list="{{reportRules}}" as="rule" hint-placeholder-count="3"><div style="display: flex; gap: 8px; align-items: baseline; font-size: 12px; padding: 3px 0; border-bottom: 1px solid #1A1A1E"><span style="color: #EF4444; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; width: 18px; text-align: right">{{rule.count}}</span><span style="color: #E8E8ED; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{rule.name}}</span></div></sc-for>
+</div>
+</sc-if>
+<sc-if value="{{isQueuedCards}}" hint-placeholder-val="{{true}}">
+<dc-import name="QueuedCardsView" queue="{{queue}}" panel="{{panel}}" controls="{{controls}}" hint-size="100%,420px"></dc-import>
+</sc-if>
+</div>
+</sc-if>
 <sc-if value="{{hasDashboard}}" hint-placeholder-val="{{false}}">
 <dc-import name="FailureDashboardView" failures="{{failures}}" buttons="{{failuresButtons}}" controls="{{controls}}" hint-size="100%,320px"></dc-import>
 </sc-if>
@@ -55,7 +74,7 @@ body{margin:0}
 </sc-for>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"ui": {"editor": null}, "dashboardOpen": {"editor": null}, "controls": {"editor": null}, "$preview": {"width": 360, "height": 600}}'>
+<script type="text/x-dc" data-dc-script data-props='{"ui": {"editor": null}, "dashboardOpen": {"editor": null}, "panel": {"editor": null}, "queue": {"editor": null}, "controls": {"editor": null}, "$preview": {"width": 360, "height": 600}}'>
 // The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
 // colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
 // changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
@@ -79,7 +98,20 @@ class Component extends DCLogic {
       hasError: !!c.error, error: c.error || '',
       buttons: (c.buttons || []).map(button),
     }));
+    // RightPanel: what it shows, one at a time; the errors are the failure dashboard, which draws its own title and ✕
+    const panel = this.props.panel || {};
+    const shown = panel.shown || '';
+    const report = panel.report || {};
+    const queue = this.props.queue || {};
+    const c = this.props.controls || {};
     return {
+      hasShown: shown === 'report' || shown === 'queued-cards',
+      shownTitle: shown === 'report' ? (report.title || 'Violations report') : panel.nodeName ? 'Cards about ' + panel.nodeName : 'Queued cards · ' + (queue.chat || 'lens-chat'),
+      close: () => c.closeRightPanel && c.closeRightPanel(),
+      notAnswering: shown === 'queued-cards' && !!queue.notAnswering,
+      isReport: shown === 'report', reportSummary: (report.rules || []).reduce((n, r) => n + r.count, 0) + ' violations of ' + (report.subject || 'the story map'),
+      reportRules: report.rules || [],
+      isQueuedCards: shown === 'queued-cards', queue, panel,
       hasDashboard: !!this.props.dashboardOpen,
       failures: ui.failures || [],
       failuresButtons: ui.failuresButtons || [],

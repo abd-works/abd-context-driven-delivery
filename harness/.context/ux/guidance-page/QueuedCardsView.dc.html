@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Queued cards</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<!-- QueuedCardsView: the chat's queued cards in the right panel, as the queue page draws them but as controls on the live queue: in sub-agent mode each robot with its cards under it, else one list; each card with its title, its stage, its steps and the decisions waiting on the person. It offers only what the person decides, Accept on a review and an answer to a question or a review, and no way to add, move, remove or reassign a card or to change a robot. With no card waiting it says the chat has none. -->
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 8px 12px; min-height: 0">
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<span style="color: #9B9BA8; font-size: 12px">{{emptySaid}}</span>
+</sc-if>
+<sc-for list="{{groups}}" as="group" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-if value="{{group.hasName}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; align-items: center; gap: 6px"><span style="{{group.dotStyle}}"></span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #E8E8ED">{{group.name}}</span><span style="font-size: 11px; color: #9B9BA8">{{group.theme}}</span></div>
+</sc-if>
+<sc-for list="{{group.cards}}" as="card" hint-placeholder-count="1">
+<div role="article" aria-label="{{card.title}}" style="{{card.style}}">
+<div style="display: flex; align-items: center; gap: 6px; min-width: 0"><span style="font-weight: 600; font-size: 13px; color: #E8E8ED; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{card.title}}</span><span style="flex-grow: 1"></span><span style="{{card.stageStyle}}">{{card.stage}}</span></div>
+<sc-if value="{{card.hasNode}}" hint-placeholder-val="{{false}}"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #9B9BA8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{card.node}}</span></sc-if>
+<sc-for list="{{card.steps}}" as="step" hint-placeholder-count="2"><div style="display: flex; gap: 6px; font-size: 12px; align-items: baseline"><span style="{{step.glyphStyle}}">{{step.glyph}}</span><span style="{{step.textStyle}}">{{step.text}}</span></div></sc-for>
+<sc-for list="{{card.decisions}}" as="decision" hint-placeholder-count="1">
+<div style="{{decision.style}}">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8">{{decision.kind}}</span>
+<span style="font-size: 12px; color: #E8E8ED">{{decision.text}}</span>
+<sc-if value="{{decision.hasField}}" hint-placeholder-val="{{false}}"><span style="{{decision.fieldStyle}}">{{decision.field}}</span></sc-if>
+<sc-if value="{{decision.hasError}}" hint-placeholder-val="{{false}}"><span style="color: #EF4444; font-size: 11px">{{decision.error}}</span></sc-if>
+<sc-if value="{{decision.hasSaid}}" hint-placeholder-val="{{false}}"><span style="{{decision.saidStyle}}">{{decision.said}}</span></sc-if>
+<div style="display: flex; gap: 6px; justify-content: flex-end"><sc-for list="{{decision.buttons}}" as="button" hint-placeholder-count="1"><button type="button" onClick="{{button.press}}" style="{{button.style}}">{{button.label}}</button></sc-for></div>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</sc-for>
+<sc-if value="{{hasNote}}" hint-placeholder-val="{{false}}">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #9B9BA8">{{note}}</span>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"queue": {"editor": null}, "panel": {"editor": null}, "controls": {"editor": null}, "$preview": {"width": 360, "height": 520}}'>
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+const MONO = "font-family: 'JetBrains Mono', ui-monospace, monospace; ";
+// A card's queue stage in the colour its count has in the node's corner (NodeStatusView)
+const STAGE_COLOUR = { triage: BRAND.warning, backlog: BRAND.text, 'in progress': BRAND.aiAccent, done: BRAND.success };
+const STEP_GLYPH = { done: ['✓', BRAND.success], in_progress: ['▸', BRAND.aiAccent], pending: ['○', BRAND.muted] };
+const KIND_SAID = { review: 'Human review', summary: 'Review summary', question: 'Question' };
+// lens-chat's queue in sub-agent mode, as an artboard of its own
+const EXAMPLE = { chat: 'lens-chat', subAgent: true, robots: ['Scribe', 'Pixel'], themes: { Scribe: 'the story map and the scenarios', Pixel: 'the UX map and its screens' },
+  cards: [{ id: 'a', title: 'Name whose cart it is', robot: 'Scribe', stage: 'in progress', steps: [{ text: 'Write the scenarios', state: 'in_progress' }, { text: '[human review] Do the scenarios read right?', state: 'pending' }],
+    decisions: [{ kind: 'review', text: 'Do the scenarios read right?', step: 2 }] }, { id: 'b', title: 'Ask before removing the last book', robot: 'Pixel', stage: 'backlog', steps: [] }] };
+const button = (label, primary, press) => ({ label, press: press || (() => {}), style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (primary ? ('color: ' + BRAND.bg + '; background: ' + BRAND.accent + '; border: 1px solid ' + BRAND.accent + '; font-weight: 600;') : ('color: ' + BRAND.text + '; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';')) });
+class Component extends DCLogic {
+  renderVals() {
+    const q = this.props.queue || EXAMPLE;
+    const panel = this.props.panel || {};
+    const c = this.props.controls || {};
+    const waiting = card => (card.decisions || []).some(d => !d.state);
+    // the cards it lists: those not done, and a done card while a review summary on it waits; only those about the node
+    // whose counts opened the panel, when one did
+    const listed = (q.cards || []).filter(card => (!card.done || waiting(card)) && (!panel.node || card.node === panel.node));
+    const decision = (card, d) => {
+      const answered = d.state === 'answered', accepted = d.state === 'accepted', sentBack = d.state === 'sent back', gone = d.state === 'gone';
+      const open = !d.state || d.state === 'refused';
+      const field = d.draft != null ? d.draft : '';
+      return {
+        kind: KIND_SAID[d.kind] || 'Decision', text: d.text,
+        style: 'display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 4px; background: ' + BRAND.bg + '; border: 1px solid ' + (open ? BRAND.accent : BRAND.border) + ';' + (open ? '' : ' opacity: 0.8;'),
+        hasField: open && d.kind !== 'summary', field: field || 'Your answer…',
+        fieldStyle: 'border: 1px solid ' + (d.state === 'refused' ? BRAND.error : BRAND.border) + '; border-radius: 4px; padding: 3px 8px; font-size: 12px; color: ' + (field.trim() ? BRAND.text : BRAND.muted) + '; white-space: pre;',
+        hasError: d.state === 'refused', error: d.error || 'An answer needs words.',
+        hasSaid: !open, said: accepted ? '✓ Accepted' + (d.said ? ' · ' + d.said : '') : answered ? '✓ Answered “' + d.answer + '”' + (d.said ? ' · ' + d.said : '') : sentBack ? '↩ Sent back: “' + d.answer + '”' + (d.said ? ' · ' + d.said : '') : gone ? (d.said || 'No longer waiting: already accepted in the queue band') : '',
+        saidStyle: 'font-size: 11px; color: ' + (gone ? BRAND.warning : BRAND.success) + ';',
+        buttons: !open ? [] : (d.kind === 'question' ? [button('Send answer', true, () => c.answer && c.answer(card.id, d.step))]
+          : d.kind === 'summary' ? [button('Accept', true, () => c.acceptReview && c.acceptReview(card.id, d.step))]
+          : [button('Send back', false, () => c.answer && c.answer(card.id, d.step)), button('Accept', true, () => c.acceptReview && c.acceptReview(card.id, d.step))]),
+      };
+    };
+    const cardView = card => ({
+      title: card.title, stage: card.stage,
+      stageStyle: MONO + 'font-size: 10px; padding: 0 5px; border-radius: 4px; border: 1px solid ' + BRAND.border + '; color: ' + (STAGE_COLOUR[card.stage] || BRAND.muted) + ';',
+      style: 'display: flex; flex-direction: column; gap: 5px; padding: 8px 10px; border-radius: 4px; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + '; border-left: 3px solid ' + (waiting(card) ? BRAND.accent : STAGE_COLOUR[card.stage] || BRAND.border) + ';' + (card.isNew ? ' outline: 2px solid ' + BRAND.success + ';' : ''),
+      hasNode: !!card.nodeSaid, node: card.nodeSaid || '',
+      steps: (card.steps || []).map(st => { const g = STEP_GLYPH[st.state] || STEP_GLYPH.pending; return { glyph: g[0], glyphStyle: 'width: 12px; flex-shrink: 0; color: ' + g[1] + ';', text: st.text, textStyle: 'color: ' + (st.state === 'pending' ? BRAND.muted : BRAND.text) + ';' + (st.state === 'in_progress' ? ' font-weight: 600;' : '') }; }),
+      decisions: (card.decisions || []).map(d => decision(card, d)),
+    });
+    const group = (name, cards, theme) => ({ name, hasName: !!name, theme: theme || '', cards: cards.map(cardView),
+      dotStyle: 'width: 8px; height: 8px; border-radius: 50%; background: ' + (name === 'No robot' || name === 'Lead' ? BRAND.muted : BRAND.aiAccent) + ';' });
+    const robots = q.robots || [];
+    const groups = q.subAgent
+      ? robots.concat(listed.map(card => card.robot).filter(r => r && r !== 'lead' && !robots.includes(r))).map(r => group(r, listed.filter(card => card.robot === r), (q.themes || {})[r]))
+          .concat([group('Lead', listed.filter(card => card.robot === 'lead'), 'worked in ' + (q.chat || 'lens-chat') + ' itself'), group('No robot', listed.filter(card => !card.robot), 'waiting for the lead to triage')])
+          .filter(g => g.cards.length)
+      : (listed.length ? [group('', listed)] : []);
+    return {
+      groups,
+      isEmpty: !listed.length,
+      emptySaid: panel.node ? 'No card on the queue is about ' + (panel.nodeName || 'this node') + '.' : (q.chat || 'lens-chat') + ' has no cards waiting.',
+      hasNote: !!panel.note, note: panel.note || '',
+    };
+  }
+}
+</script>
+</body>
+</html>

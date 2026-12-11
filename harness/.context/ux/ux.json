@@ -127,7 +127,19 @@
         "[Show Only Chosen Stages And Fidelities In Every Open UI](#interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui)",
         "[Select Parent UI To Drive Synchronization](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization)",
         "[Enable Or Disable Synchronization Across UIs](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis)",
-        "[Sync All Panes With Parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent)"
+        "[Sync All Panes With Parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent)",
+        "[Accept Review In Right Panel](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel)",
+        "[Answer Decision In Right Panel](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel)",
+        "[Keep Right Panel Up To Date](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date)",
+        "[List Queued Cards By Robot In Right Panel](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel)",
+        "[Open Reports In One Right Panel](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel)",
+        "[Queue Sent Comment As Card](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card)",
+        "[Resolve Comment To Its Node](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node)",
+        "[Triage Comment Card To Robot](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot)",
+        "[Draw Node Status Through Common View Methods](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods)",
+        "[List Queued Cards Of Node On Hover](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/list-queued-cards-of-node-on-hover)",
+        "[Open Queued Cards Of Node In Right Panel](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/open-queued-cards-of-node-in-right-panel)",
+        "[See Queue Stage Counts On Node](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node)"
       ],
       "scenario_keys": [
         "[Show Guidance Panel Across The Top \u203a Open the page with the panel above every pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/open-the-page-with-the-panel-above-every-pane)",
@@ -303,7 +315,44 @@
         "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent)",
         "[Enable Or Disable Synchronization Across UIs \u203a Start a pane following the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent)",
         "[Sync All Panes With Parent \u203a Make every pane follow the parent at once](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once)",
-        "[Sync All Panes With Parent \u203a Offer no Sync all while no pane is the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent)"
+        "[Sync All Panes With Parent \u203a Offer no Sync all while no pane is the parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent)",
+        "[Accept Review In Right Panel \u203a Accept a human review step](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/accept-a-human-review-step)",
+        "[Accept Review In Right Panel \u203a Accept a review summary](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/accept-a-review-summary)",
+        "[Accept Review In Right Panel \u203a Refuse a review already accepted in the queue band](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/refuse-a-review-already-accepted-in-the-queue-band)",
+        "[Answer Decision In Right Panel \u203a Answer a question waiting on the person](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/answer-a-question-waiting-on-the-person)",
+        "[Answer Decision In Right Panel \u203a Send a review back for further work](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/send-a-review-back-for-further-work)",
+        "[Answer Decision In Right Panel \u203a Send the answer to the lead when the card's robot has no sub-agent](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/send-the-answer-to-the-lead-when-the-card-s-robot-has-no-sub-agent)",
+        "[Answer Decision In Right Panel \u203a Refuse an empty answer](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/refuse-an-empty-answer)",
+        "[Keep Right Panel Up To Date \u203a Show a robot's step as it starts](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/show-a-robot-s-step-as-it-starts)",
+        "[Keep Right Panel Up To Date \u203a Take off a decision answered in the queue band](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/take-off-a-decision-answered-in-the-queue-band)",
+        "[Keep Right Panel Up To Date \u203a Show a new comment card as it is queued](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/show-a-new-comment-card-as-it-is-queued)",
+        "[Keep Right Panel Up To Date \u203a Say the cdd server is not answering, and catch up when it is back](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/say-the-cdd-server-is-not-answering-and-catch-up-when-it-is-back)",
+        "[List Queued Cards By Robot In Right Panel \u203a List the queued cards under their robots](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/list-the-queued-cards-under-their-robots)",
+        "[List Queued Cards By Robot In Right Panel \u203a List the queued cards as one list while sub-agent mode is off](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/list-the-queued-cards-as-one-list-while-sub-agent-mode-is-off)",
+        "[List Queued Cards By Robot In Right Panel \u203a Say the queue is empty](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/say-the-queue-is-empty)",
+        "[Open Reports In One Right Panel \u203a Open the violations report in the right panel](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/open-the-violations-report-in-the-right-panel)",
+        "[Open Reports In One Right Panel \u203a Show the error list in the right panel in place of the report](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/show-the-error-list-in-the-right-panel-in-place-of-the-report)",
+        "[Open Reports In One Right Panel \u203a Give the right panel's width back when it is closed](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/give-the-right-panel-s-width-back-when-it-is-closed)",
+        "[Queue Sent Comment As Card \u203a Queue a sent comment as a card while the queue is on](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/queue-a-sent-comment-as-a-card-while-the-queue-is-on)",
+        "[Queue Sent Comment As Card \u203a Put a sent comment in the prompt box as a draft while the queue is off](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/put-a-sent-comment-in-the-prompt-box-as-a-draft-while-the-queue-is-off)",
+        "[Resolve Comment To Its Node \u203a Resolve a comment made on a node in the Knowledge Graph app](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/resolve-a-comment-made-on-a-node-in-the-knowledge-graph-app)",
+        "[Resolve Comment To Its Node \u203a Resolve a comment on lines a practice reads to the node written there](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/resolve-a-comment-on-lines-a-practice-reads-to-the-node-written-there)",
+        "[Resolve Comment To Its Node \u203a Keep a comment on lines of a file no practice reads on its lines](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/keep-a-comment-on-lines-of-a-file-no-practice-reads-on-its-lines)",
+        "[Resolve Comment To Its Node \u203a Refuse a comment on a node that is gone](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/refuse-a-comment-on-a-node-that-is-gone)",
+        "[Triage Comment Card To Robot \u203a Give a comment card to the robot whose theme covers its node](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/give-a-comment-card-to-the-robot-whose-theme-covers-its-node)",
+        "[Triage Comment Card To Robot \u203a Give a comment card to a new robot when no robot's theme covers its node](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/give-a-comment-card-to-a-new-robot-when-no-robot-s-theme-covers-its-node)",
+        "[Triage Comment Card To Robot \u203a Keep a comment card on the lead when no robot's theme covers its node](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/keep-a-comment-card-on-the-lead-when-no-robot-s-theme-covers-its-node)",
+        "[Triage Comment Card To Robot \u203a Leave a comment card on the chat's own queue while sub-agent mode is off](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/leave-a-comment-card-on-the-chat-s-own-queue-while-sub-agent-mode-is-off)",
+        "[Draw Node Status Through Common View Methods \u203a Show one node's status the same way in every pane](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/show-one-node-s-status-the-same-way-in-every-pane)",
+        "[Draw Node Status Through Common View Methods \u203a Show no status on a node that has none](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/show-no-status-on-a-node-that-has-none)",
+        "[Draw Node Status Through Common View Methods \u203a Show a node's status in a pane opened later](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/show-a-node-s-status-in-a-pane-opened-later)",
+        "[List Queued Cards Of Node On Hover \u203a List the cards about a node in a tooltip](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/list-queued-cards-of-node-on-hover/list-the-cards-about-a-node-in-a-tooltip)",
+        "[List Queued Cards Of Node On Hover \u203a List no cards on a node no card is about](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/list-queued-cards-of-node-on-hover/list-no-cards-on-a-node-no-card-is-about)",
+        "[Open Queued Cards Of Node In Right Panel \u203a Open the right panel on the cards about a node](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/open-queued-cards-of-node-in-right-panel/open-the-right-panel-on-the-cards-about-a-node)",
+        "[Open Queued Cards Of Node In Right Panel \u203a Show another node's cards in the open right panel](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/open-queued-cards-of-node-in-right-panel/show-another-node-s-cards-in-the-open-right-panel)",
+        "[See Queue Stage Counts On Node \u203a Show how many cards about a node stand in each stage](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node/show-how-many-cards-about-a-node-stand-in-each-stage)",
+        "[See Queue Stage Counts On Node \u203a Show no counts on a node no card is about](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node/show-no-counts-on-a-node-no-card-is-about)",
+        "[See Queue Stage Counts On Node \u203a Count a card about a node only on that node](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node/count-a-card-about-a-node-only-on-that-node)"
       ],
       "domain_terms": [
         "PaneLayout",
@@ -476,6 +525,118 @@
           "area": "beside",
           "view": "guidance-page/FailureDashboardView.dc.html",
           "controls": []
+        },
+        {
+          "type": "Region",
+          "name": "Right panel",
+          "area": "beside",
+          "view": "guidance-page/RightPanelView.dc.html",
+          "controls": [
+            {
+              "type": "Control",
+              "name": "Close right panel",
+              "control_type": "button",
+              "label": "Close right panel",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "story_keys": [],
+              "scenario_keys": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Violations report",
+              "control_type": "frame",
+              "label": "Violations report",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "story_keys": [],
+              "scenario_keys": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Queued cards",
+              "control_type": "list",
+              "label": "Queued cards",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "story_keys": [],
+              "scenario_keys": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Accept review",
+              "control_type": "button",
+              "label": "Accept review",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "story_keys": [],
+              "scenario_keys": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Answer",
+              "control_type": "field",
+              "label": "Answer",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "story_keys": [],
+              "scenario_keys": [],
+              "interactions": []
+            }
+          ]
+        },
+        {
+          "type": "Region",
+          "name": "Node status",
+          "area": "node corner",
+          "view": "guidance-page/NodeStatusView.dc.html",
+          "controls": [
+            {
+              "type": "Control",
+              "name": "Changed mark",
+              "control_type": "badge",
+              "label": "Changed mark",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "story_keys": [],
+              "scenario_keys": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Stage counts",
+              "control_type": "badge",
+              "label": "Stage counts",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "story_keys": [],
+              "scenario_keys": [],
+              "interactions": []
+            },
+            {
+              "type": "Control",
+              "name": "Queued cards tooltip",
+              "control_type": "tooltip",
+              "label": "Queued cards tooltip",
+              "bound_field": "",
+              "bound_property": "",
+              "states": [],
+              "story_keys": [],
+              "scenario_keys": [],
+              "interactions": []
+            }
+          ]
         }
       ],
       "interactions": [
@@ -7071,6 +7232,633 @@
           },
           "state": {
             "act": "ec-rename-observation"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Accept a human review step",
+          "trigger": "Accept a human review step",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Accept Review In Right Panel \u203a Accept a human review step \u203a the Person accepts that review](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/accept-a-human-review-step/step-2)",
+            "thens": [
+              "[Accept Review In Right Panel \u203a Accept a human review step \u203a the step is marked done on the card](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/accept-a-human-review-step/step-3)",
+              "[Accept Review In Right Panel \u203a Accept a human review step \u203a the review leaves the ++waiting decisions++ in the right panel and in the queue band](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/accept-a-human-review-step/step-3/step-1)",
+              "[Accept Review In Right Panel \u203a Accept a human review step \u203a Scribe goes on to the card's next step](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/accept-a-human-review-step/step-3/step-2)"
+            ]
+          },
+          "state": {
+            "act": "mc-accept-review"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Accept a review summary",
+          "trigger": "Accept a review summary",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Accept Review In Right Panel \u203a Accept a review summary \u203a the Person accepts that review summary](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/accept-a-review-summary/step-2)",
+            "thens": [
+              "[Accept Review In Right Panel \u203a Accept a review summary \u203a it leaves the ++waiting decisions++ in the right panel and in the queue band](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/accept-a-review-summary/step-3)",
+              "[Accept Review In Right Panel \u203a Accept a review summary \u203a the card stays done, and no robot is started](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/accept-a-review-summary/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-accept-summary"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Refuse a review already accepted in the queue band",
+          "trigger": "Refuse a review already accepted in the queue band",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Accept Review In Right Panel \u203a Refuse a review already accepted in the queue band \u203a the Person accepts that review in the right panel](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/refuse-a-review-already-accepted-in-the-queue-band/step-2)",
+            "thens": [
+              "[Accept Review In Right Panel \u203a Refuse a review already accepted in the queue band \u203a the right panel says the review is no longer waiting](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/refuse-a-review-already-accepted-in-the-queue-band/step-3)",
+              "[Accept Review In Right Panel \u203a Refuse a review already accepted in the queue band \u203a it shows the step as done](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/refuse-a-review-already-accepted-in-the-queue-band/step-3/step-1)",
+              "[Accept Review In Right Panel \u203a Refuse a review already accepted in the queue band \u203a the step is not marked done a second time](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/accept-review-in-right-panel/refuse-a-review-already-accepted-in-the-queue-band/step-3/step-2)"
+            ]
+          },
+          "state": {
+            "act": "mc-accept-refused"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Answer a question waiting on the person",
+          "trigger": "Answer a question waiting on the person",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Answer Decision In Right Panel \u203a Answer a question waiting on the person \u203a the Person answers *the signed-in customer; a guest has no cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/answer-a-question-waiting-on-the-person/step-2)",
+            "thens": [
+              "[Answer Decision In Right Panel \u203a Answer a question waiting on the person \u203a the card keeps that ++answer++ with today's date](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/answer-a-question-waiting-on-the-person/step-3)",
+              "[Answer Decision In Right Panel \u203a Answer a question waiting on the person \u203a the question leaves the ++waiting decisions++ in the right panel and in the queue band](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/answer-a-question-waiting-on-the-person/step-3/step-1)",
+              "[Answer Decision In Right Panel \u203a Answer a question waiting on the person \u203a Scribe's sub-agent is sent the answer](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/answer-a-question-waiting-on-the-person/step-3/step-2)"
+            ]
+          },
+          "state": {
+            "act": "mc-answer-question"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Send a review back for further work",
+          "trigger": "Send a review back for further work",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Answer Decision In Right Panel \u203a Send a review back for further work \u203a the Person answers *add a scenario for a guest's cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/send-a-review-back-for-further-work/step-2)",
+            "thens": [
+              "[Answer Decision In Right Panel \u203a Send a review back for further work \u203a the review leaves the ++waiting decisions++](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/send-a-review-back-for-further-work/step-3)",
+              "[Answer Decision In Right Panel \u203a Send a review back for further work \u203a the queue holds a ++sent back card++ for Scribe, holding *add a scenario for a guest's cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/send-a-review-back-for-further-work/step-3/step-1)",
+              "[Answer Decision In Right Panel \u203a Send a review back for further work \u203a the review step is not marked done](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/send-a-review-back-for-further-work/step-3/step-2)"
+            ]
+          },
+          "state": {
+            "act": "mc-send-back"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Send the answer to the lead when the card's robot has no sub-agent",
+          "trigger": "Send the answer to the lead when the card's robot has no sub-agent",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Answer Decision In Right Panel \u203a Send the answer to the lead when the card's robot has no sub-agent \u203a the Person answers *the signed-in customer; a guest has no cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/send-the-answer-to-the-lead-when-the-card-s-robot-has-no-sub-agent/step-2)",
+            "thens": [
+              "[Answer Decision In Right Panel \u203a Send the answer to the lead when the card's robot has no sub-agent \u203a the card keeps that ++answer++ with today's date](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/send-the-answer-to-the-lead-when-the-card-s-robot-has-no-sub-agent/step-3)",
+              "[Answer Decision In Right Panel \u203a Send the answer to the lead when the card's robot has no sub-agent \u203a lens-chat, the lead, is sent the answer to act on](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/send-the-answer-to-the-lead-when-the-card-s-robot-has-no-sub-agent/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-answer-to-lead"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Refuse an empty answer",
+          "trigger": "Refuse an empty answer",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Answer Decision In Right Panel \u203a Refuse an empty answer \u203a the Person answers with nothing but spaces](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/refuse-an-empty-answer/step-2)",
+            "thens": [
+              "[Answer Decision In Right Panel \u203a Refuse an empty answer \u203a the right panel says an answer needs words](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/refuse-an-empty-answer/step-3)",
+              "[Answer Decision In Right Panel \u203a Refuse an empty answer \u203a the question stays among the ++waiting decisions++](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/refuse-an-empty-answer/step-3/step-1)",
+              "[Answer Decision In Right Panel \u203a Refuse an empty answer \u203a nothing is sent to Scribe or the lead](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/answer-decision-in-right-panel/refuse-an-empty-answer/step-3/step-2)"
+            ]
+          },
+          "state": {
+            "act": "mc-answer-empty"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Show a robot's step as it starts",
+          "trigger": "Show a robot's step as it starts",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Keep Right Panel Up To Date \u203a Show a robot's step as it starts \u203a Scribe starts the step *Write the scenarios* of *Name whose cart it is*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/show-a-robot-s-step-as-it-starts/step-1)",
+            "thens": [
+              "[Keep Right Panel Up To Date \u203a Show a robot's step as it starts \u203a the right panel shows that step under way, without a reload](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/show-a-robot-s-step-as-it-starts/step-2)",
+              "[Keep Right Panel Up To Date \u203a Show a robot's step as it starts \u203a *Add Book To Cart*'s ++stage counts++ become (0) (0) (1) (0)](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/show-a-robot-s-step-as-it-starts/step-2/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-step-starts"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Take off a decision answered in the queue band",
+          "trigger": "Take off a decision answered in the queue band",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Keep Right Panel Up To Date \u203a Take off a decision answered in the queue band \u203a the Person accepts that review in the queue band](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/take-off-a-decision-answered-in-the-queue-band/step-2)",
+            "thens": [
+              "[Keep Right Panel Up To Date \u203a Take off a decision answered in the queue band \u203a the review leaves the right panel's ++waiting decisions++, without a reload](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/take-off-a-decision-answered-in-the-queue-band/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-band-accepts"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Show a new comment card as it is queued",
+          "trigger": "Show a new comment card as it is queued",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Keep Right Panel Up To Date \u203a Show a new comment card as it is queued \u203a the Person sends the comment *show the cart's total* on *Add Book To Cart* while lens-chat's queue is on](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/show-a-new-comment-card-as-it-is-queued/step-1)",
+            "thens": [
+              "[Keep Right Panel Up To Date \u203a Show a new comment card as it is queued \u203a the right panel lists the new card *Show the cart's total*, without a reload](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/show-a-new-comment-card-as-it-is-queued/step-2)",
+              "[Keep Right Panel Up To Date \u203a Show a new comment card as it is queued \u203a *Add Book To Cart*'s ++stage counts++ become (1) (1) (0) (0)](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/show-a-new-comment-card-as-it-is-queued/step-2/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-new-comment-card"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Say the cdd server is not answering, and catch up when it is back",
+          "trigger": "Say the cdd server is not answering, and catch up when it is back",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Keep Right Panel Up To Date \u203a Say the cdd server is not answering, and catch up when it is back \u203a the right panel next reads the queue](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/say-the-cdd-server-is-not-answering-and-catch-up-when-it-is-back/step-2)",
+            "thens": [
+              "[Keep Right Panel Up To Date \u203a Say the cdd server is not answering, and catch up when it is back \u203a it says the cdd server is not answering, rather than showing the cards as current](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/say-the-cdd-server-is-not-answering-and-catch-up-when-it-is-back/step-3)",
+              "[Keep Right Panel Up To Date \u203a Say the cdd server is not answering, and catch up when it is back \u203a once the server answers again, it shows the queue as it stands then](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/keep-right-panel-up-to-date/say-the-cdd-server-is-not-answering-and-catch-up-when-it-is-back/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-server-down"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "List the queued cards under their robots",
+          "trigger": "List the queued cards under their robots",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[List Queued Cards By Robot In Right Panel \u203a List the queued cards under their robots \u203a the Person opens lens-chat's queued cards in the ++right panel++](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/list-the-queued-cards-under-their-robots/step-2)",
+            "thens": [
+              "[List Queued Cards By Robot In Right Panel \u203a List the queued cards under their robots \u203a the right panel lists *Name whose cart it is* under Scribe, with its two steps and the ++waiting decision++ *Do the scenarios read right?*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/list-the-queued-cards-under-their-robots/step-3)",
+              "[List Queued Cards By Robot In Right Panel \u203a List the queued cards under their robots \u203a it lists *Ask before removing the last book* under Pixel](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/list-the-queued-cards-under-their-robots/step-3/step-1)",
+              "[List Queued Cards By Robot In Right Panel \u203a List the queued cards under their robots \u203a it offers no way to add, move, remove or reassign a card, or to change a robot](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/list-the-queued-cards-under-their-robots/step-3/step-2)"
+            ]
+          },
+          "state": {
+            "act": "mc-list-by-robot"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "List the queued cards as one list while sub-agent mode is off",
+          "trigger": "List the queued cards as one list while sub-agent mode is off",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[List Queued Cards By Robot In Right Panel \u203a List the queued cards as one list while sub-agent mode is off \u203a the Person opens lens-chat's queued cards in the ++right panel++](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/list-the-queued-cards-as-one-list-while-sub-agent-mode-is-off/step-2)",
+            "thens": [
+              "[List Queued Cards By Robot In Right Panel \u203a List the queued cards as one list while sub-agent mode is off \u203a the right panel lists *Name whose cart it is* then *Show the cart's total* as one list, under no robot](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/list-the-queued-cards-as-one-list-while-sub-agent-mode-is-off/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-list-one"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Say the queue is empty",
+          "trigger": "Say the queue is empty",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[List Queued Cards By Robot In Right Panel \u203a Say the queue is empty \u203a the Person opens lens-chat's queued cards in the ++right panel++](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/say-the-queue-is-empty/step-2)",
+            "thens": [
+              "[List Queued Cards By Robot In Right Panel \u203a Say the queue is empty \u203a the right panel says lens-chat has no cards waiting](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/list-queued-cards-by-robot-in-right-panel/say-the-queue-is-empty/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-list-empty"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Open the violations report in the right panel",
+          "trigger": "Open the violations report in the right panel",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Open Reports In One Right Panel \u203a Open the violations report in the right panel \u203a the Person opens the story map's violations report](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/open-the-violations-report-in-the-right-panel/step-2)",
+            "thens": [
+              "[Open Reports In One Right Panel \u203a Open the violations report in the right panel \u203a the right panel opens at the right of the page, the whole height under the guidance panel, showing that report](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/open-the-violations-report-in-the-right-panel/step-3)",
+              "[Open Reports In One Right Panel \u203a Open the violations report in the right panel \u203a the Knowledge Graph app and the Story UI share the width left beside it](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/open-the-violations-report-in-the-right-panel/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-open-report"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Show the error list in the right panel in place of the report",
+          "trigger": "Show the error list in the right panel in place of the report",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Open Reports In One Right Panel \u203a Show the error list in the right panel in place of the report \u203a the Person opens the error list](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/show-the-error-list-in-the-right-panel-in-place-of-the-report/step-2)",
+            "thens": [
+              "[Open Reports In One Right Panel \u203a Show the error list in the right panel in place of the report \u203a the right panel shows the error list in place of the violations report](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/show-the-error-list-in-the-right-panel-in-place-of-the-report/step-3)",
+              "[Open Reports In One Right Panel \u203a Show the error list in the right panel in place of the report \u203a no second panel opens](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/show-the-error-list-in-the-right-panel-in-place-of-the-report/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-open-errors"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Give the right panel's width back when it is closed",
+          "trigger": "Give the right panel's width back when it is closed",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Open Reports In One Right Panel \u203a Give the right panel's width back when it is closed \u203a the Person closes the right panel](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/give-the-right-panel-s-width-back-when-it-is-closed/step-2)",
+            "thens": [
+              "[Open Reports In One Right Panel \u203a Give the right panel's width back when it is closed \u203a the Knowledge Graph app and the Story UI share the whole width of the page again](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/accept-reviews-and-decide-in-right-panel/open-reports-in-one-right-panel/give-the-right-panel-s-width-back-when-it-is-closed/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-close-right"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Queue a sent comment as a card while the queue is on",
+          "trigger": "Queue a sent comment as a card while the queue is on",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Queue Sent Comment As Card \u203a Queue a sent comment as a card while the queue is on \u203a the Person sends the comment](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/queue-a-sent-comment-as-a-card-while-the-queue-is-on/step-2)",
+            "thens": [
+              "[Queue Sent Comment As Card \u203a Queue a sent comment as a card while the queue is on \u203a lens-chat's prompt queue holds a new ++card++ whose text is *name whose cart it is* with its node's details and the node's path *id:sell-books/fill-cart/add-book-to-cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/queue-a-sent-comment-as-a-card-while-the-queue-is-on/step-3)",
+              "[Queue Sent Comment As Card \u203a Queue a sent comment as a card while the queue is on \u203a the card is titled by what the comment asks](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/queue-a-sent-comment-as-a-card-while-the-queue-is-on/step-3/step-1)",
+              "[Queue Sent Comment As Card \u203a Queue a sent comment as a card while the queue is on \u203a the comment shows as sent](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/queue-a-sent-comment-as-a-card-while-the-queue-is-on/step-3/step-2)",
+              "[Queue Sent Comment As Card \u203a Queue a sent comment as a card while the queue is on \u203a lens-chat's prompt box holds no ++draft++ of it](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/queue-a-sent-comment-as-a-card-while-the-queue-is-on/step-3/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-send-comment-queued"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Put a sent comment in the prompt box as a draft while the queue is off",
+          "trigger": "Put a sent comment in the prompt box as a draft while the queue is off",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Queue Sent Comment As Card \u203a Put a sent comment in the prompt box as a draft while the queue is off \u203a the Person sends the comment](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/put-a-sent-comment-in-the-prompt-box-as-a-draft-while-the-queue-is-off/step-2)",
+            "thens": [
+              "[Queue Sent Comment As Card \u203a Put a sent comment in the prompt box as a draft while the queue is off \u203a lens-chat's prompt box holds a ++draft++ of *name whose cart it is* with its node's details, as it does today](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/put-a-sent-comment-in-the-prompt-box-as-a-draft-while-the-queue-is-off/step-3)",
+              "[Queue Sent Comment As Card \u203a Put a sent comment in the prompt box as a draft while the queue is off \u203a the comment shows as sent](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/put-a-sent-comment-in-the-prompt-box-as-a-draft-while-the-queue-is-off/step-3/step-1)",
+              "[Queue Sent Comment As Card \u203a Put a sent comment in the prompt box as a draft while the queue is off \u203a lens-chat's prompt queue holds no new ++card++](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/queue-sent-comment-as-card/put-a-sent-comment-in-the-prompt-box-as-a-draft-while-the-queue-is-off/step-3/step-2)"
+            ]
+          },
+          "state": {
+            "act": "mc-send-comment-draft"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Resolve a comment made on a node in the Knowledge Graph app",
+          "trigger": "Resolve a comment made on a node in the Knowledge Graph app",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Resolve Comment To Its Node \u203a Resolve a comment made on a node in the Knowledge Graph app \u203a the Person comments *name whose cart it is* on that story](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/resolve-a-comment-made-on-a-node-in-the-knowledge-graph-app/step-2)",
+            "thens": [
+              "[Resolve Comment To Its Node \u203a Resolve a comment made on a node in the Knowledge Graph app \u203a the session keeps a ++node comment++ on *sell-books/fill-cart/add-book-to-cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/resolve-a-comment-made-on-a-node-in-the-knowledge-graph-app/step-3)",
+              "[Resolve Comment To Its Node \u203a Resolve a comment made on a node in the Knowledge Graph app \u203a its ++node's details++ are the practice *Stories*, the level *story*, the name *Add Book To Cart*, the fidelity *story map* and the format *knowledge graph*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/resolve-a-comment-made-on-a-node-in-the-knowledge-graph-app/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-resolve-kg"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Resolve a comment on lines a practice reads to the node written there",
+          "trigger": "Resolve a comment on lines a practice reads to the node written there",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Resolve Comment To Its Node \u203a Resolve a comment on lines a practice reads to the node written there \u203a the Person comments *name whose cart it is* on lines 40 to 41](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/resolve-a-comment-on-lines-a-practice-reads-to-the-node-written-there/step-2)",
+            "thens": [
+              "[Resolve Comment To Its Node \u203a Resolve a comment on lines a practice reads to the node written there \u203a the session keeps a ++node comment++ on *sell-books/fill-cart/add-book-to-cart*, not on lines 40 to 41](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/resolve-a-comment-on-lines-a-practice-reads-to-the-node-written-there/step-3)",
+              "[Resolve Comment To Its Node \u203a Resolve a comment on lines a practice reads to the node written there \u203a its ++node's details++ are the practice *Stories*, the level *story*, the name *Add Book To Cart*, the fidelity *story map* and the format *markdown*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/resolve-a-comment-on-lines-a-practice-reads-to-the-node-written-there/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-resolve-lines"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Keep a comment on lines of a file no practice reads on its lines",
+          "trigger": "Keep a comment on lines of a file no practice reads on its lines",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Resolve Comment To Its Node \u203a Keep a comment on lines of a file no practice reads on its lines \u203a the Person comments *say how to install* on lines 3 to 5](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/keep-a-comment-on-lines-of-a-file-no-practice-reads-on-its-lines/step-2)",
+            "thens": [
+              "[Resolve Comment To Its Node \u203a Keep a comment on lines of a file no practice reads on its lines \u203a the session keeps a ++lines comment++ on *README.md:L3-L5*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/keep-a-comment-on-lines-of-a-file-no-practice-reads-on-its-lines/step-3)",
+              "[Resolve Comment To Its Node \u203a Keep a comment on lines of a file no practice reads on its lines \u203a the comment carries no ++node's details++](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/keep-a-comment-on-lines-of-a-file-no-practice-reads-on-its-lines/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-keep-lines"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Refuse a comment on a node that is gone",
+          "trigger": "Refuse a comment on a node that is gone",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Resolve Comment To Its Node \u203a Refuse a comment on a node that is gone \u203a the Person comments *name whose cart it is* on that story](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/refuse-a-comment-on-a-node-that-is-gone/step-2)",
+            "thens": [
+              "[Resolve Comment To Its Node \u203a Refuse a comment on a node that is gone \u203a the pane tells the Person the story *Add Book To Cart* is no longer on the story map](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/refuse-a-comment-on-a-node-that-is-gone/step-3)",
+              "[Resolve Comment To Its Node \u203a Refuse a comment on a node that is gone \u203a the session keeps no ++comment++ for it](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/resolve-comment-to-its-node/refuse-a-comment-on-a-node-that-is-gone/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-refuse-gone"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Give a comment card to the robot whose theme covers its node",
+          "trigger": "Give a comment card to the robot whose theme covers its node",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Triage Comment Card To Robot \u203a Give a comment card to the robot whose theme covers its node \u203a the ++lead++ triages the comment card](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/give-a-comment-card-to-the-robot-whose-theme-covers-its-node/step-2)",
+            "thens": [
+              "[Triage Comment Card To Robot \u203a Give a comment card to the robot whose theme covers its node \u203a the card is Scribe's](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/give-a-comment-card-to-the-robot-whose-theme-covers-its-node/step-3)",
+              "[Triage Comment Card To Robot \u203a Give a comment card to the robot whose theme covers its node \u203a Pixel is given nothing](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/give-a-comment-card-to-the-robot-whose-theme-covers-its-node/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-triage-scribe"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Give a comment card to a new robot when no robot's theme covers its node",
+          "trigger": "Give a comment card to a new robot when no robot's theme covers its node",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Triage Comment Card To Robot \u203a Give a comment card to a new robot when no robot's theme covers its node \u203a the ++lead++ triages the comment card to a new robot](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/give-a-comment-card-to-a-new-robot-when-no-robot-s-theme-covers-its-node/step-2)",
+            "thens": [
+              "[Triage Comment Card To Robot \u203a Give a comment card to a new robot when no robot's theme covers its node \u203a lens-chat has a new robot, whose theme covers the story map](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/give-a-comment-card-to-a-new-robot-when-no-robot-s-theme-covers-its-node/step-3)",
+              "[Triage Comment Card To Robot \u203a Give a comment card to a new robot when no robot's theme covers its node \u203a the card is that new robot's](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/give-a-comment-card-to-a-new-robot-when-no-robot-s-theme-covers-its-node/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-triage-new"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Keep a comment card on the lead when no robot's theme covers its node",
+          "trigger": "Keep a comment card on the lead when no robot's theme covers its node",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Triage Comment Card To Robot \u203a Keep a comment card on the lead when no robot's theme covers its node \u203a the ++lead++ triages the comment card to itself](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/keep-a-comment-card-on-the-lead-when-no-robot-s-theme-covers-its-node/step-2)",
+            "thens": [
+              "[Triage Comment Card To Robot \u203a Keep a comment card on the lead when no robot's theme covers its node \u203a the card stays with the lead, to be worked in lens-chat itself](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/keep-a-comment-card-on-the-lead-when-no-robot-s-theme-covers-its-node/step-3)",
+              "[Triage Comment Card To Robot \u203a Keep a comment card on the lead when no robot's theme covers its node \u203a Pixel is given nothing](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/keep-a-comment-card-on-the-lead-when-no-robot-s-theme-covers-its-node/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-triage-lead"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Leave a comment card on the chat's own queue while sub-agent mode is off",
+          "trigger": "Leave a comment card on the chat's own queue while sub-agent mode is off",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Triage Comment Card To Robot \u203a Leave a comment card on the chat's own queue while sub-agent mode is off \u203a the ++lead++ triages the comment card](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/leave-a-comment-card-on-the-chat-s-own-queue-while-sub-agent-mode-is-off/step-2)",
+            "thens": [
+              "[Triage Comment Card To Robot \u203a Leave a comment card on the chat's own queue while sub-agent mode is off \u203a the card stays on lens-chat's own queue, given to no ++robot++](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/triage-comment-card-to-robot/leave-a-comment-card-on-the-chat-s-own-queue-while-sub-agent-mode-is-off/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-triage-own"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Show one node's status the same way in every pane",
+          "trigger": "Show one node's status the same way in every pane",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Draw Node Status Through Common View Methods \u203a Show one node's status the same way in every pane \u203a the Person looks at *Add Book To Cart* in each pane](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/show-one-node-s-status-the-same-way-in-every-pane/step-2)",
+            "thens": [
+              "[Draw Node Status Through Common View Methods \u203a Show one node's status the same way in every pane \u203a each pane marks it as changed since the last commit, in the same way](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/show-one-node-s-status-the-same-way-in-every-pane/step-3)",
+              "[Draw Node Status Through Common View Methods \u203a Show one node's status the same way in every pane \u203a each pane shows the stage counts (1) (0) (1) (0) in its top left corner, in the same way](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/show-one-node-s-status-the-same-way-in-every-pane/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-status-every-pane"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Show no status on a node that has none",
+          "trigger": "Show no status on a node that has none",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Draw Node Status Through Common View Methods \u203a Show no status on a node that has none \u203a the Person looks at *Add Book To Cart* in each pane](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/show-no-status-on-a-node-that-has-none/step-2)",
+            "thens": [
+              "[Draw Node Status Through Common View Methods \u203a Show no status on a node that has none \u203a no pane marks it as changed](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/show-no-status-on-a-node-that-has-none/step-3)",
+              "[Draw Node Status Through Common View Methods \u203a Show no status on a node that has none \u203a no pane shows stage counts on it](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/show-no-status-on-a-node-that-has-none/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-status-none"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Show a node's status in a pane opened later",
+          "trigger": "Show a node's status in a pane opened later",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Draw Node Status Through Common View Methods \u203a Show a node's status in a pane opened later \u203a the Person opens the UX Mockup pane on the screen that shows *Add Book To Cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/show-a-node-s-status-in-a-pane-opened-later/step-2)",
+            "thens": [
+              "[Draw Node Status Through Common View Methods \u203a Show a node's status in a pane opened later \u203a the UX Mockup pane marks *Add Book To Cart* as changed and shows its stage counts (1) (0) (1) (0), as the other panes do](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/draw-node-status-through-common-view-methods/show-a-node-s-status-in-a-pane-opened-later/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-status-opened-later"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "List the cards about a node in a tooltip",
+          "trigger": "List the cards about a node in a tooltip",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[List Queued Cards Of Node On Hover \u203a List the cards about a node in a tooltip \u203a the Person asks what the counts stand for, by pointing at them](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/list-queued-cards-of-node-on-hover/list-the-cards-about-a-node-in-a-tooltip/step-2)",
+            "thens": [
+              "[List Queued Cards Of Node On Hover \u203a List the cards about a node in a tooltip \u203a a tooltip lists the cards *Name whose cart it is* and *Show the cart's total*, each by its title](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/list-queued-cards-of-node-on-hover/list-the-cards-about-a-node-in-a-tooltip/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-hover-cards"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "List no cards on a node no card is about",
+          "trigger": "List no cards on a node no card is about",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[List Queued Cards Of Node On Hover \u203a List no cards on a node no card is about \u203a the Person points at the story's top left corner](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/list-queued-cards-of-node-on-hover/list-no-cards-on-a-node-no-card-is-about/step-2)",
+            "thens": [
+              "[List Queued Cards Of Node On Hover \u203a List no cards on a node no card is about \u203a no tooltip of cards shows](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/list-queued-cards-of-node-on-hover/list-no-cards-on-a-node-no-card-is-about/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-hover-none"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Open the right panel on the cards about a node",
+          "trigger": "Open the right panel on the cards about a node",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Open Queued Cards Of Node In Right Panel \u203a Open the right panel on the cards about a node \u203a the Person opens the cards about *Add Book To Cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/open-queued-cards-of-node-in-right-panel/open-the-right-panel-on-the-cards-about-a-node/step-2)",
+            "thens": [
+              "[Open Queued Cards Of Node In Right Panel \u203a Open the right panel on the cards about a node \u203a the right panel opens, listing *Show the cart's total* under Scribe and *Name whose cart it is* under no robot](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/open-queued-cards-of-node-in-right-panel/open-the-right-panel-on-the-cards-about-a-node/step-3)",
+              "[Open Queued Cards Of Node In Right Panel \u203a Open the right panel on the cards about a node \u203a it lists no card that is not about *Add Book To Cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/open-queued-cards-of-node-in-right-panel/open-the-right-panel-on-the-cards-about-a-node/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-open-node-cards"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Show another node's cards in the open right panel",
+          "trigger": "Show another node's cards in the open right panel",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[Open Queued Cards Of Node In Right Panel \u203a Show another node's cards in the open right panel \u203a the Person opens the cards about *Remove Book From Cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/open-queued-cards-of-node-in-right-panel/show-another-node-s-cards-in-the-open-right-panel/step-2)",
+            "thens": [
+              "[Open Queued Cards Of Node In Right Panel \u203a Show another node's cards in the open right panel \u203a the right panel lists *Ask before removing the last book* under Pixel in place of the cards about *Add Book To Cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/open-queued-cards-of-node-in-right-panel/show-another-node-s-cards-in-the-open-right-panel/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-open-other-node-cards"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Show how many cards about a node stand in each stage",
+          "trigger": "Show how many cards about a node stand in each stage",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[See Queue Stage Counts On Node \u203a Show how many cards about a node stand in each stage \u203a the Person looks at *Add Book To Cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node/show-how-many-cards-about-a-node-stand-in-each-stage/step-2)",
+            "thens": [
+              "[See Queue Stage Counts On Node \u203a Show how many cards about a node stand in each stage \u203a its top left corner shows the ++stage counts++ {counts}](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node/show-how-many-cards-about-a-node-stand-in-each-stage/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-counts"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Show no counts on a node no card is about",
+          "trigger": "Show no counts on a node no card is about",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[See Queue Stage Counts On Node \u203a Show no counts on a node no card is about \u203a the Person looks at *Add Book To Cart*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node/show-no-counts-on-a-node-no-card-is-about/step-2)",
+            "thens": [
+              "[See Queue Stage Counts On Node \u203a Show no counts on a node no card is about \u203a its top left corner shows no ++stage counts++](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node/show-no-counts-on-a-node-no-card-is-about/step-3)"
+            ]
+          },
+          "state": {
+            "act": "mc-counts-none"
+          }
+        },
+        {
+          "type": "Interaction",
+          "name": "Count a card about a node only on that node",
+          "trigger": "Count a card about a node only on that node",
+          "effect": "",
+          "destination": null,
+          "pair": {
+            "when": "[See Queue Stage Counts On Node \u203a Count a card about a node only on that node \u203a the Person looks at *Add Book To Cart* and at *Add one book*](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node/count-a-card-about-a-node-only-on-that-node/step-2)",
+            "thens": [
+              "[See Queue Stage Counts On Node \u203a Count a card about a node only on that node \u203a *Add one book* shows the stage counts (1) (0) (0) (0)](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node/count-a-card-about-a-node-only-on-that-node/step-3)",
+              "[See Queue Stage Counts On Node \u203a Count a card about a node only on that node \u203a *Add Book To Cart* shows no stage counts](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/show-queued-work-on-each-node/see-queue-stage-counts-on-node/count-a-card-about-a-node-only-on-that-node/step-3/step-1)"
+            ]
+          },
+          "state": {
+            "act": "mc-counts-own-node"
           }
         }
       ]

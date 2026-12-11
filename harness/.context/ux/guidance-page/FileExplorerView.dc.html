@@ -33,7 +33,7 @@ body{margin:0}
 </sc-if>
 <div style="display: flex; flex-direction: column; gap: 0; min-width: 0">
 <sc-for list="{{rows}}" as="line" hint-placeholder-count="4">
-<div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span aria-label="{{chip.label}}" style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
+<div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><sc-if value="{{line.hasStatus}}" hint-placeholder-val="{{false}}"><dc-import name="NodeStatusView" status="{{line.status}}" hint-size="96px,16px"></dc-import></sc-if><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span aria-label="{{chip.label}}" style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
 </sc-for>
 </div>
 <div style="display: flex; flex-direction: column; gap: 2px; border-top: 1px solid #2A2A2A; padding-top: 4px; font-size: 11px">
@@ -184,6 +184,9 @@ function fileBarRow(l, colors) {
     chips: l.chips.map(toggle),
   };
 }
+// Each row's node status beside its chevron, drawn by NodeStatusView the same way in every pane: the status the page
+// read from the queue for the row's node path, when the row names one
+const withStatus = (rows, lines) => rows.map((r, i) => Object.assign({}, r, { hasStatus: !!(lines[i] && lines[i].status), status: (lines[i] && lines[i].status) || {} }));
 class Component extends DCLogic {
   renderVals() {
     const lines = this.props.lines || [];
@@ -200,7 +203,7 @@ class Component extends DCLogic {
       crossStyle: ('border-radius: 4px; padding: 0 6px; border: 1px solid ' + BRAND.border + '; color: ') + (head.crossFile ? (BRAND.text + '; background: ' + BRAND.raised + ';') : (BRAND.muted + ';')),
       diagnose: head.diagnose || 'Diagnose', alignment: head.alignment || '',
       hasViolations: !!violations, violationsTitle: violations ? 'Violations of ' + violations.path : '', violations: violations ? violations.rules : [],
-      rows: lines.map((l, i, all) => l.bar ? fileBarRow(l, colors) : isFileTreeLine('files', l) ? fileTreeRow(l) : plainRow(kind, l, colors)),
+      rows: withStatus(lines.map((l, i, all) => l.bar ? fileBarRow(l, colors) : isFileTreeLine('files', l) ? fileTreeRow(l) : plainRow(kind, l, colors)), lines),
       // the Knowledge Graph app beside the list: a tree per practice the panel has on, in its colour
       trees: (head.practices || ['Stories', 'Clean Engineering']).map(name => ({ name, style: 'padding-left: 4px; border-left: 3px solid ' + (colors[name] || BRAND.muted) + ('; color: ' + BRAND.text + ';') })),
     };

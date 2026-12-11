@@ -14,7 +14,7 @@
 body{margin:0}
 </style>
 </helmet>
-<!-- StoryUiView: the Story UI app's story map as a pane (cdd_guidance/practices/stories/app/story-map, StoryMapToolbar and SaveStatusView): its toolbar's brand, the open file, the theme and whether its edits are saved, then an epic per column with its stories under it. As a pane it leaves out the format toggles, the ticket scope toggle and its own failure band -->
+<!-- StoryUiView: each story with its node status in its top left corner, drawn by NodeStatusView; the Story UI app's story map as a pane (cdd_guidance/practices/stories/app/story-map, StoryMapToolbar and SaveStatusView): its toolbar's brand, the open file, the theme and whether its edits are saved, then an epic per column with its stories under it. As a pane it leaves out the format toggles, the ticket scope toggle and its own failure band -->
 <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0">
 <div style="display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 11px">
 <span style="font-weight: 700; color: #E8E8ED; letter-spacing: 0.02em">abd<span style="color: #E5531A">.</span>works</span>
@@ -28,7 +28,7 @@ body{margin:0}
 <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 0">
 <span style="{{epic.style}}">{{epic.name}}</span>
 <sc-for list="{{epic.stories}}" as="story" hint-placeholder-count="3">
-<span style="{{story.style}}">{{story.name}}</span>
+<div style="display: flex; align-items: center; gap: 4px; min-width: 0"><sc-if value="{{story.hasStatus}}" hint-placeholder-val="{{false}}"><dc-import name="NodeStatusView" status="{{story.status}}" hint-size="96px,16px"></dc-import></sc-if><span style="{{story.style}}">{{story.name}}</span></div>
 </sc-for>
 </div>
 </sc-for>
@@ -56,7 +56,7 @@ class Component extends DCLogic {
       saved,
       savedDot: 'width: 6px; height: 6px; border-radius: 50%; background: ' + (saved === 'saved' ? BRAND.success : saved === 'not saved' ? BRAND.error : BRAND.warning) + ';',
       epics: (v.epics || OWN_MAP).map(e => ({ name: e.name, style: ('font-weight: 700; font-size: 11px; padding: 3px 6px; border-radius: 4px; background: ' + BRAND.raised + '; border: 1px solid ') + (e.sel ? BRAND.accent : BRAND.border) + ';',
-          stories: (e.stories || []).map(st => ({ name: st.name, style: ('font-size: 11px; padding: 3px 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(245,158,11,0.16); color: ' + BRAND.text + '; border-left: 3px solid ' + BRAND.warning + '; ') + (st.sel ? ('outline: 2px solid ' + BRAND.accent + ';') : '') + (st.mark === 'gone' ? 'opacity: 0.35; text-decoration: line-through;' : st.mark === 'new' ? ('outline: 2px solid ' + BRAND.success + ';') : st.mark === 'chg' ? ('outline: 2px solid ' + BRAND.accentSoft + '; border-left: 4px solid ' + BRAND.accentSoft + ';') : '') , changed: !!st.changed})) }))
+          stories: (e.stories || []).map(st => ({ name: st.name, hasStatus: !!st.status, status: st.status || {}, style: ('font-size: 11px; padding: 3px 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(245,158,11,0.16); color: ' + BRAND.text + '; border-left: 3px solid ' + BRAND.warning + '; ') + (st.sel ? ('outline: 2px solid ' + BRAND.accent + ';') : '') + (st.mark === 'gone' ? 'opacity: 0.35; text-decoration: line-through;' : st.mark === 'new' ? ('outline: 2px solid ' + BRAND.success + ';') : st.mark === 'chg' ? ('outline: 2px solid ' + BRAND.accentSoft + '; border-left: 4px solid ' + BRAND.accentSoft + ';') : '') , changed: !!st.changed})) }))
     };
   }
 }
