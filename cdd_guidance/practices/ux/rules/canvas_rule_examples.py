@@ -7,6 +7,8 @@ from __future__ import annotations
 import json
 from typing import Optional
 
+from harness.graph.graph import Graph
+from harness.graph.rule_context import RuleCheckContext
 from harness.graph.rule_fixture import RuleFixture
 from harness.annotations.name import Name
 
@@ -170,6 +172,22 @@ def stale_shown_link_json() -> str:
     return shown.replace(f"#{_ADD_LINE}/add-the-first-line)", f"#{_ADD_LINE}/add-a-first-line)")
 
 
+SCOPE = "[Choose Lines](#choose-lines)"
+
+
+def scoped_ux_map_json(shown: str = "", scope: str = SCOPE) -> str:
+    """The UX map whose scope links scope, the epic of Add Line To Cart by its path, with one Cart screen that shows
+    the story when shown is "story", only its first scenario when shown is "scenario", and nothing else otherwise."""
+    if shown == "story":
+        document = json.loads(paired_ux_map_json({}))
+    elif shown == "scenario":
+        document = json.loads(paired_ux_map_json({}, SCENARIOS[0]))
+    else:
+        document = json.loads(viewed_ux_map_json({"Cart": {}}))
+    document["scope"] = scope
+    return json.dumps(document, indent=2) + "\n"
+
+
 def step_served_alone_json() -> str:
     """The UX map whose Cart screen still links the first scenario's When on its own, in an old record's step_keys."""
     document = json.loads(paired_ux_map_json({"Add the first line": {"lines": 1}}))
@@ -189,6 +207,17 @@ class CanvasExample:
     def violations(self, rule) -> list[str]:
         """What the rule reports where validate runs it."""
         return RuleFixture(Ux, self.files, beside=(Stories,)).hits(rule)
+
+    def violations_on_its_save(self, rule) -> list[str]:
+        """What the rule finds when it checks the graph a restarted server opens from its save, as a worker build
+        checks it too: each node a plain node with only its saved facts and edges. The rule checks each node of its
+        types afresh, since the save keeps what the live load found."""
+        fixture = RuleFixture(Ux, self.files, beside=(Stories,))
+        fixture.practice.reading.graph.save_json()
+        reopened = Graph()
+        reopened.reads.open_saved(fixture.root)
+        context = RuleCheckContext(reopened.practices.named("ux"))
+        return [finding.message for kind in rule.node_types for node in context.nodes(kind) for finding in rule.check(node, context)]
 
 
 class CanvasPair:

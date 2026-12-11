@@ -2,6 +2,7 @@
 
 from cdd_guidance.practices.ux.rules.canvas_rules import (
     EveryScenarioHasAState,
+    EveryScenarioInScopeReachesAScreen,
     EveryScenarioOfAShownStoryReachesAScreen,
     ScenarioListedOnce,
     ScreenFollowsScenario,
@@ -25,6 +26,7 @@ RULES: tuple = (
     ScreenFollowsScenario(),
     EveryScenarioHasAState(),
     EveryScenarioOfAShownStoryReachesAScreen(),
+    EveryScenarioInScopeReachesAScreen(),
     ScenarioListedOnce(),
     ScreenFilesFromProduction(),
     PositionsHoldNoData(),

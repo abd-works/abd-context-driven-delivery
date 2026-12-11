@@ -13,7 +13,11 @@ if str(_REPO) not in sys.path:
 
 import cdd_guidance.practices  # noqa: F401,E402
 from cdd_guidance.practices.ux.rules import canvas_rule_examples as canvas  # noqa: E402
-from cdd_guidance.practices.ux.rules.canvas_rules import EveryScenarioHasAState, EveryScenarioOfAShownStoryReachesAScreen  # noqa: E402
+from cdd_guidance.practices.ux.rules.canvas_rules import (  # noqa: E402
+    EveryScenarioHasAState,
+    EveryScenarioInScopeReachesAScreen,
+    EveryScenarioOfAShownStoryReachesAScreen,
+)
 from cdd_guidance.practices.ux.rules.screen_rules import InteractionNamesAreUnique, ScreenIsACombinationOfViews  # noqa: E402
 from cdd_guidance.practices.ux.rules.canvas_source_rules import ColoursFromTheTheme, colours_in  # noqa: E402
 
@@ -53,6 +57,72 @@ with description("a screen checked against the every-scenario-has-a-state rule")
     with context("that shows one scenario, which sets off an interaction keeping a state"):
         with it("should pass, leaving the story's other scenario to the screens that show it"):
             expect(_found({"Add the first line": {"lines": 1}}, shown_scenario="Add the first line")).to(equal([]))
+
+    # Card 1a452b144575: 166 plays on 53 stories never changed screen, and the rule saw none of them.
+    with context("whose story's scenarios set off no interaction at all"):
+        with it("should report each scenario on its own, carrying the When no interaction carries"):
+            expect(_found({})).to(equal([
+                "Screen 'Cart' shows Add Line To Cart › Add the first line, whose When sets off no interaction that keeps a state: "
+                "the Customer adds a line. Give each When an interaction that carries out its When→Then pair and keeps where the "
+                "screen is (screen.new_interaction or control.new_interaction), or the screen stays as it was at every step.",
+                "Screen 'Cart' shows Add Line To Cart › Add one more line, whose When sets off no interaction that keeps a state: "
+                "the Customer adds one more line. Give each When an interaction that carries out its When→Then pair and keeps "
+                "where the screen is (screen.new_interaction or control.new_interaction), or the screen stays as it was at every step."]))
+
+    with context("whose second scenario's interaction keeps a state whose act is 'none'"):
+        with it("should name the When, as an act of 'none' leaves the screen as it was"):
+            found = _found({"Add the first line": {"lines": 1}, "Add one more line": {"act": "none"}})
+            expect(found).to(have_len(1))
+            expect(found[0]).to(contain("Add Line To Cart › Add one more line, whose When sets off no interaction that keeps a state: "
+                                        "the Customer adds one more line (its interaction's act is 'none')"))
+
+    with context("on the graph a restarted server or a worker build opens from its save, holding plain nodes"):
+        with it("should still reach the shown story's scenarios through the graph's links and name the When no interaction carries"):
+            written = {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}})}
+            found = canvas.CanvasExample(written).violations_on_its_save(EveryScenarioHasAState())
+            expect(found).to(have_len(1))
+            expect(found[0]).to(contain("Add Line To Cart › Add one more line"))
+
+
+def _in_scope(shown: str = "", scope: str = canvas.SCOPE, saved: bool = False) -> list[str]:
+    example = canvas.CanvasExample({canvas.UX_MAP: canvas.scoped_ux_map_json(shown, scope)})
+    rule = EveryScenarioInScopeReachesAScreen()
+    return example.violations_on_its_save(rule) if saved else example.violations(rule)
+
+
+_UNSHOWN = ["The canvas's scope holds Add Line To Cart › {0} (choose-lines/choose-lines/add-line-to-cart/{1}), which shows on no "
+            "screen, so the story explorer plays it on none: show it, or its story, on the screen that carries it out."]
+
+
+def _unshown(*scenarios: str) -> list[str]:
+    return [_UNSHOWN[0].format(scenario, scenario.lower().replace(" ", "-")) for scenario in scenarios]
+
+
+# Card 1a452b144575: 8 scenarios the canvas lists, such as Decouple UIs › Refactor Kanban Board, showed on no screen.
+with description("a UX map checked against the every-scenario-in-scope-reaches-a-screen rule"):
+    with context("whose scope reaches a story no screen shows"):
+        with it("should name each of its scenarios by its path"):
+            expect(_in_scope()).to(equal(_unshown(*canvas.SCENARIOS)))
+
+    with context("whose screen shows the story"):
+        with it("should pass"):
+            expect(_in_scope("story")).to(equal([]))
+
+    with context("whose screen shows one scenario of the story"):
+        with it("should pass, leaving the story's other scenario to every-scenario-of-a-shown-story-reaches-a-screen"):
+            expect(_in_scope("scenario")).to(equal([]))
+
+    with context("whose scope links nothing"):
+        with it("should pass, as the canvas draws no story then"):
+            expect(_in_scope(scope="")).to(equal([]))
+
+    with context("whose scope links a path that names nothing"):
+        with it("should say the scope reaches nothing"):
+            expect(_in_scope(scope="[Gone](#gone)")[0]).to(contain("The UX map's scope links #gone, which names no epic and no increment"))
+
+    with context("on the graph opened from its save, holding plain nodes"):
+        with it("should name each scenario of the story no screen shows"):
+            expect(_in_scope(saved=True)).to(equal(_unshown(*canvas.SCENARIOS)))
 
 
 def _reached(shown_scenario: str = "") -> list[str]:

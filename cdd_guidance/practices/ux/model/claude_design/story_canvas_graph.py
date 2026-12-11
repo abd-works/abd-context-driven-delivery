@@ -149,20 +149,29 @@ class StoryCanvasGraph:
         return [link.group("path") for link in _SCOPE_LINK.finditer(self.scope)]
 
     @cached_property
+    def stories_in_scope(self) -> List[Node]:
+        """The stories the scope reaches, each once, in the order the scope links them; none when the scope links
+        nothing. Stops with *ScopeLinkReachesNothing* when a link names no epic and no increment."""
+        if not self.scope_links or self.tree is None:
+            return []
+        reached = {story.node_id: story for path in self.scope_links for story in self._stories_linked_at(path)}
+        return list(reached.values())
+
+    @cached_property
     def _scoped_stories(self) -> Optional[Set[str]]:
         """The node ids of the stories the scope reaches; none when the scope links nothing, for the whole map."""
         if not self.scope_links or self.tree is None:
             return None
-        return {story for path in self.scope_links for story in self._stories_linked_at(path)}
+        return {story.node_id for story in self.stories_in_scope}
 
-    def _stories_linked_at(self, path: str) -> List[str]:
-        """The node ids of the stories under the epic at path, or in the increment at path; stops with
-        *ScopeLinkReachesNothing* when path names neither."""
+    def _stories_linked_at(self, path: str) -> List[Node]:
+        """The stories under the epic at path, or in the increment at path; stops with *ScopeLinkReachesNothing* when
+        path names neither."""
         node = self.tree.stories.in_graph.node_at_path(path)
         if node is not None and self.tree.is_epic(node):
-            return [story.node_id for story in self._stories_within(node)]
+            return self._stories_within(node)
         if node is not None and node.type == "Increment":
-            return [edge.child.node_id for edge in self.graph.edges.from_parent("stories", node)]
+            return [edge.child for edge in self.graph.edges.from_parent("stories", node)]
         raise ScopeLinkReachesNothing(
             f"The UX map's scope links #{path}, which names no epic and no increment of the story map; link the "
             f"increment or each epic the canvas draws by its path: [Epic](#epic-path) or [Increment](#increments/increment-name).")

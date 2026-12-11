@@ -27,6 +27,7 @@ map:
     - in-scope-epics-only
     - story-domain-js-imported
     - scenario-listed-once
+    - every-scenario-in-scope-reaches-a-screen
     - screen-files-from-production
     - positions-hold-no-data
     - colours-from-the-theme

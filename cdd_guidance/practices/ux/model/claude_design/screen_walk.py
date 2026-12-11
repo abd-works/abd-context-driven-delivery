@@ -45,6 +45,8 @@ BESIDE_SUFFIX = ".beside.dc.html"
 _DIFFERENCE_LINES = 6
 # What the miss of an action that leaves its screen as it was names before the action.
 STILL = "(screen stays as it was after)"
+# What the miss of a play whose screen is the same at every step names.
+UNCHANGING = "(screen is the same at every step)"
 
 
 class ScreenWalkUnavailable(RuntimeError):
@@ -175,27 +177,32 @@ def _cell(text: str) -> str:
 
 
 class ScreenWalkReport:
-    """What a walk found, step by step, each action whose screen stays as it was (*stills*), each step where a
+    """What a walk found, step by step, each play whose screen is the same at every step (*unchanging*), each action
+    whose screen stays as it was in a play that changes elsewhere (*stills*), each step where a
     production view shows other text than the prototype it stands in for (*differences*), and each warning the
     screens' scripts gave while they rendered (*warnings*, once each), such as a fixtures bundle that could not load a
     story, which names why a screen draws no data. Its ``misses`` are what ``CanvasVersion.publish_at`` refuses to
     publish over; the differences and the warnings are for the person to read."""
 
     def __init__(self, steps: Sequence[WalkedStep], stills: Sequence["StillAction"] = (), differences: Sequence["ScreenDifference"] = (),
-                 warnings: Sequence[str] = ()) -> None:
+                 warnings: Sequence[str] = (), unchanging: Sequence["UnchangingPlay"] = ()) -> None:
         self.steps = list(steps)
         self.stills = list(stills)
+        self.unchanging = list(unchanging)
         self.differences = list(differences)
         self.warnings = list(warnings)
 
     @property
     def misses(self) -> List[str]:
         """Each value a screen leaves out, once, as ``Story › Scenario › value``; a screen that did not render is one
-        miss at its scenario; and each action that leaves its screen as it was, as ``Story › Scenario › STILL: When …``."""
+        miss at its scenario; each play whose screen is the same at every step, as ``Story › Scenario › UNCHANGING``; and
+        each action that leaves its screen as it was, as ``Story › Scenario › STILL: When …``."""
         found: dict[str, None] = {}
         for step in self.steps:
             for value in ([UNRENDERED] if step.error else step.missing):
                 found.setdefault(f"{step.place}{KEY_SEPARATOR}{value}", None)
+        for play in self.unchanging:
+            found.setdefault(play.miss, None)
         for still in self.stills:
             found.setdefault(still.miss, None)
         return list(found)
@@ -206,6 +213,10 @@ class ScreenWalkReport:
         for step in self.steps:
             missing = f"{UNRENDERED[:-1]}: {step.error})" if step.error else ", ".join(step.missing)
             lines.append(f"| {_cell(step.place)} | {_cell(step.screen)} | {_cell(step.step)} | {_cell(', '.join(step.found))} | {_cell(missing)} |")
+        if self.unchanging:
+            lines += ["", "Plays whose screen is the same at every step, so a reader who steps through the scenario sees nothing happen:", "",
+                      "| Story › Scenario | Screen |", "| --- | --- |"]
+            lines += [f"| {_cell(play.place)} | {_cell(play.screen)} |" for play in self.unchanging]
         if self.stills:
             lines += ["", "Actions that leave the screen as it was, so a reader who presses on the screen sees nothing happen:", "",
                       "| Story › Scenario | Screen | Action |", "| --- | --- | --- |"]
@@ -290,7 +301,8 @@ class StoryCanvasWalk:
         rendered = self._rendered(stops)
         steps = [step for stop, text in zip(stops, rendered) for step in _checked(stop, text)]
         warnings = list(dict.fromkeys(warning for result in rendered for warning in result.get("warnings", [])))
-        return ScreenWalkReport([*unmatched, *steps], _still_actions(stops, rendered), self._differences(stops, rendered, beside or {}), warnings)
+        return ScreenWalkReport([*unmatched, *steps], _still_actions(stops, rendered), self._differences(stops, rendered, beside or {}), warnings,
+                                _unchanging_plays(stops, rendered))
 
     def _differences(self, stops: Sequence[_Stop], rendered: Sequence[dict], beside: Mapping[str, str]) -> List["ScreenDifference"]:
         """Each step where a production view and the prototype it stands in for show other text. The prototype is
@@ -439,11 +451,12 @@ def _still_actions(stops: Sequence["_Stop"], rendered: Sequence[dict]) -> List[S
     outcome, is shown after on that group and before on the one ahead of it. An action with no group on one side has no
     state of its own, so the screen stays as it was too. The scenario's first action, right after its Givens, is
     compared with the screen those Givens leave showing, which is another screen than the one the scenario plays, so it
-    changes the screen. A screen that did not render is reported by the value check."""
+    changes the screen. A play whose screen is the same at every step is reported once, as a whole
+    (``_unchanging_plays``), not action by action. A screen that did not render is reported by the value check."""
     stills: List[StillAction] = []
     for (story, scenario, screen, _), shown in _plays(stops, rendered):
         by_index = {index: result for index, _, result in shown}
-        if any("error" in result for result in by_index.values()):
+        if any("error" in result for result in by_index.values()) or _same_at_every_step(by_index):
             continue
         groups = [lines for _, lines, _ in sorted(shown, key=lambda each: each[0])]
         indexes = sorted(by_index)
@@ -455,6 +468,43 @@ def _still_actions(stops: Sequence["_Stop"], rendered: Sequence[dict]) -> List[S
             if before not in by_index or after not in by_index or by_index[before]["text"] == by_index[after]["text"]:
                 stills.append(StillAction(story, scenario, screen, action.step))
     return stills
+
+
+@dataclass(frozen=True)
+class UnchangingPlay:
+    """A play of a scenario on its screen whose screen shows the same text at every step group the explorer lists for
+    it, so a reader who steps through the scenario sees nothing happen, its first action included."""
+
+    story: str
+    scenario: str
+    screen: str
+
+    @property
+    def place(self) -> str:
+        return f"{self.story}{KEY_SEPARATOR}{self.scenario}"
+
+    @property
+    def miss(self) -> str:
+        return f"{self.place}{KEY_SEPARATOR}{UNCHANGING}"
+
+
+def _same_at_every_step(by_index: Mapping[int, dict]) -> bool:
+    """Whether a play of two or more rendered step groups shows the same text at each; a play of one group has no other
+    step to compare."""
+    texts = {result.get("text") for result in by_index.values()}
+    return len(by_index) > 1 and len(texts) == 1
+
+
+def _unchanging_plays(stops: Sequence["_Stop"], rendered: Sequence[dict]) -> List[UnchangingPlay]:
+    """Each play, of each scenario a screen plays, whose screen is the same at every step group: the walk counts a
+    scenario's first action as a change, as it opens the screen, so a scenario with one action whose screen never
+    changes is found here. A screen that did not render is reported by the value check."""
+    unchanging: List[UnchangingPlay] = []
+    for (story, scenario, screen, _), shown in _plays(stops, rendered):
+        by_index = {index: result for index, _, result in shown}
+        if not any("error" in result for result in by_index.values()) and _same_at_every_step(by_index):
+            unchanging.append(UnchangingPlay(story, scenario, screen))
+    return unchanging
 
 
 @dataclass(frozen=True)
@@ -511,3 +561,4 @@ def _text_lines(text: str) -> List[str]:
         if line:
             found.setdefault(line, None)
     return list(found)
+

@@ -79,6 +79,9 @@ EXAMPLE_PAIRS = {
     "every-scenario-of-a-shown-story-reaches-a-screen": canvas.CanvasPair(
         BY_SLUG["every-scenario-of-a-shown-story-reaches-a-screen"],
         {canvas.UX_MAP: canvas.paired_ux_map_json({}, shown_scenario="Add the first line")}, {canvas.UX_MAP: canvas.paired_ux_map_json({})}).check,
+    "every-scenario-in-scope-reaches-a-screen": canvas.CanvasPair(
+        BY_SLUG["every-scenario-in-scope-reaches-a-screen"], {canvas.UX_MAP: canvas.scoped_ux_map_json()},
+        {canvas.UX_MAP: canvas.scoped_ux_map_json("story")}).check,
     "screen-is-a-combination-of-views": canvas.CanvasPair(
         BY_SLUG["screen-is-a-combination-of-views"],
         {**canvas.VIEW_FILES, canvas.UX_MAP: canvas.viewed_ux_map_json({"Cart": {"Lines": "views/LinesView.dc.html", "Total": "views/TotalView.dc.html"},
