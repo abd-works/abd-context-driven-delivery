@@ -51,13 +51,9 @@ WITHOUT_A_PAIR = {
     "bdd": [],
     "tdd": [],
 }
-# Example pairs that do not hold today. Both Stories folders hold an examples file and no story test that imports it,
-# so the read finds no Example for the rule to judge: the rules were moved onto Example nodes and the folders were not.
+# Example pairs that do not hold today.
 PAIRS_THAT_DO_NOT_HOLD = {
-    "stories": [
-        "domain-fixture-example-files: domain-fixture-example-files: expected violations on the failing fixture, got none",
-        "examples-export-data-not-repository: examples-export-data-not-repository: expected violations on the failing fixture, got none",
-    ],
+    "stories": [],
     "ddd": [],
     "ux": [],
     "bdd": [],
