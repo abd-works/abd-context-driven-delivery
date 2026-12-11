@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import re
 import stat
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
@@ -195,6 +196,10 @@ class ReportReadings:
     def __init__(self) -> None:
         # For each report file, each question's answer with the time and size the file had when it was read.
         self._kept: dict[Path, dict[str, tuple[tuple[int, int], bool]]] = {}
+        # Held for each change to what is kept and for each look through it, never while a file is read or a path
+        # resolved: the board's readings run on the server's threads at once, and a look through the kept reports
+        # while another reading kept one more failed with "dictionary changed size during iteration" (board.overview).
+        self._changing = threading.Lock()
 
     def answer(self, file: Path, question: str, read: Callable[[], bool]) -> bool:
         """What read answers about file, asked as question, from what was kept while file is unchanged; false when file
@@ -203,15 +208,17 @@ class ReportReadings:
         try:
             status = file.stat()
         except FileNotFoundError:
-            self._kept.pop(file, None)
+            with self._changing:
+                self._kept.pop(file, None)
             return False
         version = (status.st_mtime_ns, status.st_size)
-        answers = self._kept.setdefault(file, {})
-        kept = answers.get(question)
+        with self._changing:
+            kept = self._kept.get(file, {}).get(question)
         if kept is not None and kept[0] == version and is_settled(status.st_mtime_ns):
             return kept[1]
         answer = read()
-        answers[question] = (version, answer)
+        with self._changing:
+            self._kept.setdefault(file, {})[question] = (version, answer)
         return answer
 
     def forget_gone(self, folder: Path, names: list[str]) -> None:
@@ -220,8 +227,12 @@ class ReportReadings:
         resolved, since a report may have been asked by another path to the same folder."""
         listed = set(names)
         resolved = folder.resolve()
-        for file in [kept for kept in self._kept if kept.name not in listed and kept.parent.resolve() == resolved]:
-            del self._kept[file]
+        with self._changing:
+            kept = list(self._kept)
+        gone = [file for file in kept if file.name not in listed and file.parent.resolve() == resolved]
+        with self._changing:
+            for file in gone:
+                self._kept.pop(file, None)
 
 
 REPORT_READINGS = ReportReadings()

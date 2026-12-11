@@ -4,6 +4,7 @@ to it, and a fidelity's latest report is found by reading from the newest back, 
 
 import os
 import tempfile
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -200,3 +201,46 @@ with description("a session's validation reports folder holding many reports") a
         with it("should answer that report, so the board says its validate did not finish"):
             claimed = _fidelity(self.folder, "ddd-model").session_output.validation_reports.new()
             expect(ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model")).file).to(equal(claimed.file))
+
+
+# How long the board's other reading may take to ask about its report while the kept reports are looked through.
+ASKING_SECONDS = 5
+
+
+class _NamedWhileAnotherReadingAsks(Path):
+    """A report's path whose name, read as the kept reports are looked through for the ones gone, first has another
+    thread ask about a report, as the board's other readings do on the server's other threads (board.overview,
+    2026-12-11: RuntimeError: dictionary changed size during iteration)."""
+
+    asking: tuple[validation_report.ReportReadings, Path] | None = None
+
+    @property
+    def name(self) -> str:
+        if self.asking is not None:
+            readings, asked = self.asking
+            self.asking = None
+            reading = threading.Thread(target=readings.answer, args=(asked, "is_finished", lambda: True))
+            reading.start()
+            reading.join(timeout=ASKING_SECONDS)
+        return super().name
+
+
+with description("the report readings kept for the board, while another reading asks about a report as the removed ones are forgotten") as self:
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp())
+        self.readings = validation_report.ReportReadings()
+        self.removed = _NamedWhileAnotherReadingAsks(_report(self.folder, "stories-scenarios", 1))
+        self.readings.answer(self.removed, "is_finished", lambda: True)
+        self.asked = _report(self.folder, "stories-scenarios", 2)
+        _all_settled(self.folder)
+        self.removed.asking = (self.readings, self.asked)
+        self.removed.unlink()
+        self.forgetting = lambda: self.readings.forget_gone(self.folder, [self.asked.name])
+
+    with it("should forget the removed report without failing"):
+        self.forgetting()
+        expect(self.readings.answer(self.removed, "is_finished", lambda: True)).to(equal(False))
+
+    with it("should keep the answer the other reading was given"):
+        self.forgetting()
+        expect(self.readings.answer(self.asked, "is_finished", lambda: False)).to(equal(True))
