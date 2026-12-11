@@ -85,13 +85,29 @@ class McpDaemon(ServerDaemon):
         if status is None and self.running() is not None:
             self._let_running_calls_end()
             super().stop("restarting it behind a front door")
-        elif status is not None and status.version != FrontDoorScript(self.home.front_door_script).version:
+        elif status is not None and self._runs_older_code(status):
             super().stop("its front door runs older code")
         running = super().ensure()
         if self.front_door.status() is None:
             return running
         self.servers.swap_in()
         return self.ensure()
+
+    @property
+    def front_door_runs_older_code(self) -> bool:
+        """Whether the lane's front door runs an older copy of its own code than the lane's folder holds, as after an
+        install copied a new one; false when no front door answers."""
+        status = self.front_door.status()
+        return status is not None and self._runs_older_code(status)
+
+    def renew_front_door(self) -> None:
+        """Stop the lane's front door and start it again on the copy of its code the lane's folder holds, leaving the
+        server behind it running; the new door forwards to that server, with the sessions the old one kept."""
+        super().stop("its front door runs older code")
+        super().ensure()
+
+    def _runs_older_code(self, status: FrontDoorStatus) -> bool:
+        return status.version != FrontDoorScript(self.home.front_door_script).version
 
     def stop(self, reason: str = "asked to stop") -> None:
         """Stop the lane: the server behind the front door, then the front door."""

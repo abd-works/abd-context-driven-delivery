@@ -35,6 +35,9 @@ class ServersSwapped:
     def swap_in_for_this_server(self) -> SimpleNamespace:
         return SimpleNamespace(ping=lambda: {"tools": 0, "exceptions": []})
 
+    def restart_answered(self) -> None:
+        pass
+
 
 with description("a cdd home's Claude Code plugins") as self:
     with before.each:

@@ -996,10 +996,14 @@ class McpHost:
         # refused, and this server keeps serving the code it loaded.
         if self._home.is_installed and self._home.mode == self._home.CHECKOUT:
             self._home.check_served()
-        started = self._lanes.lane_of(self._home).daemon.servers.swap_in_for_this_server()
-        self._publish_mods()
-        answer = started.ping() or {}
-        return {"is_restarted": True, "tools": answer.get("tools", 0), "exceptions": answer.get("exceptions", [])}
+        servers = self._lanes.lane_of(self._home).daemon.servers
+        started = servers.swap_in_for_this_server()
+        try:
+            self._publish_mods()
+            answer = started.ping() or {}
+            return {"is_restarted": True, "tools": answer.get("tools", 0), "exceptions": answer.get("exceptions", [])}
+        finally:
+            servers.restart_answered()
 
     def close_for_stop(self, wait_seconds: float) -> int:
         """Take no new calls, and wait up to wait_seconds for the running ones to end, before this server's process is

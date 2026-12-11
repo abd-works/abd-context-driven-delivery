@@ -7,12 +7,13 @@ import uuid
 from typing import TYPE_CHECKING
 
 from harness.mcp.front_door import BackServer, Heartbeat
+from harness.mcp.lane_front_door import FrontDoorRefused
 from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
 from harness.process.lock_file import LockFile
-from harness.process.launcher import LaunchedProcess
-from harness.process.process import RunningProcess
+from harness.process.launcher import LaunchedProcess, OutsideJobStartFailed
+from harness.process.process import ProcessNotStopped, RunningProcess
 from harness.process.process_ending import PROCESS_ENDING
-from harness.process.server_daemon import ServerDidNotStart, ServerFolderMissing
+from harness.process.server_daemon import ServerDidNotStart, ServerFolderMissing, ServerPortHeldByAnother
 
 if TYPE_CHECKING:
     from harness.mcp.mcp_daemon import McpDaemon
@@ -23,6 +24,15 @@ _POLL_SECONDS = 0.2
 _LOG_LINES_SHOWN = 20
 # How long a retired server's process has to end once it is stopped.
 _STOP_SECONDS = 10.0
+# How long the server answering cdd.restart gives the front door to pass its answer on to the chat before that door is
+# stopped, when the door runs older code and is started again: the answer is a few kilobytes on the loopback.
+_ANSWER_PASSED_ON_SECONDS = 1.0
+# How long the front door waits to be started again for cdd.restart to be answered, which publishes the mods first; past
+# it the door is started again anyway, so a restart that failed after the new server started still moves the lane on.
+_ANSWER_WAIT_SECONDS = 60.0
+# How a front door started again on its new code fails: its process does not stop, the new one does not start or answer,
+# or another program holds the lane's port.
+_DOOR_NOT_RENEWED = (ProcessNotStopped, OutsideJobStartFailed, ServerDidNotStart, ServerPortHeldByAnother, ServerFolderMissing, OSError)
 
 
 class ServersBehind:
@@ -36,6 +46,11 @@ class ServersBehind:
         self._heartbeats = daemon.home.folder / "heartbeats"
         # How long a server swapped away from is given to finish its calls; a spec gives it less.
         self.restart_wait_seconds = RESTART_WAIT_SECONDS
+        # How long the front door is given to pass cdd.restart's answer on before it is started again; a spec gives none.
+        self.answer_passed_on_seconds = _ANSWER_PASSED_ON_SECONDS
+        # The thread that retires the server asking for cdd.restart, once its calls end; none before it is asked.
+        self.retiring: threading.Thread | None = None
+        self._restart_answered = threading.Event()
 
     def ensure(self) -> None:
         """Start a server behind the door when it has none, or only a dead one; one start at a time across processes."""
@@ -57,12 +72,52 @@ class ServersBehind:
     def swap_in_for_this_server(self) -> BackServer:
         """``swap_in``, asked by the server the door forwards to, as ``cdd.restart`` asks it: that server is retired on
         a thread of its own, once its calls end, the restart among them, so it answers the restart first; then its
-        process ends, since no process stops itself through its pid file."""
+        process ends, since no process stops itself through its pid file. A front door running an older copy of its
+        own code than the lane's folder holds, as after an install that copied a new one, is started again on the new
+        copy first, on that thread, once the restart is answered, and the new door swaps to the new server; the old
+        door never swaps, so its code, whatever it does at a swap, runs no more (card fe762bc7ebbd)."""
         started = self._started()
+        if self._daemon.front_door_runs_older_code:
+            self._retire_on_own_thread(self._behind_new_front_door_then_ended, started)
+            return started
         previous = self._daemon.front_door.swap(started)
         if previous is not None:
-            threading.Thread(target=self._retire_this_process, args=(previous,), name="cdd-server-retiring", daemon=True).start()
+            self._retire_on_own_thread(self._retire_this_process, previous)
         return started
+
+    def restart_answered(self) -> None:
+        """Say that the server asking for cdd.restart has its answer, so a front door to start again is stopped only
+        once it has passed that answer on to the chat."""
+        self._restart_answered.set()
+
+    def swap_behind_new_front_door(self, started: BackServer) -> BackServer | None:
+        """Start the lane's front door again on the copy of its code the lane's folder holds, once cdd.restart is
+        answered and the door has passed the answer on, then have the new door forward to started; answers the server
+        it forwarded to before. The new door reads the sessions and the server the old one kept from the lane's folder, so every chat
+        keeps its session; a call under way through the old door when it stops is cut off. A door that does not start
+        again is logged, and started is swapped in on whichever door answers then."""
+        self._restart_answered.wait(_ANSWER_WAIT_SECONDS)
+        time.sleep(self.answer_passed_on_seconds)
+        try:
+            self._daemon.renew_front_door()
+        # started is still swapped in, so the lane serves the new code either way.
+        except _DOOR_NOT_RENEWED as failed:
+            self._daemon.log.write_line(f"the front door on port {self._daemon.port} was not started again on its new code: {failed}")
+        return self._daemon.front_door.swap(started)
+
+    def _behind_new_front_door_then_ended(self, started: BackServer) -> None:
+        try:
+            previous = self.swap_behind_new_front_door(started)
+        # Nothing waits on this thread to hear it, so the failure goes to the lane's log, and this server keeps serving.
+        except (FrontDoorRefused, OSError) as failed:
+            self._daemon.log.write_line(f"{started} was not swapped in behind the front door on port {self._daemon.port}: {failed}")
+            return
+        if previous is not None:
+            self._retire_this_process(previous)
+
+    def _retire_on_own_thread(self, retiring, server: BackServer) -> None:
+        self.retiring = threading.Thread(target=retiring, args=(server,), name="cdd-server-retiring", daemon=True)
+        self.retiring.start()
 
     def stop(self, reason: str) -> None:
         """Stop the server behind the door at once, as a stop of the whole lane does."""
