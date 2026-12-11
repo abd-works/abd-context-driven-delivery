@@ -242,10 +242,13 @@ class PracticeReading:
         what that file changes, not every practice's whole read: a practice that reads none of them, such as Clean
         Engineering for a story map or a drawio (#127), keeps its nodes and edges as they are. A practice that can tell
         by a file's name and place answers without listing its candidate files; a file whose nodes the practice held is
-        read again whatever this says."""
+        read again whatever this says. A file that is gone is among no candidate files, so this reading, which tells by
+        listing them, may have read it when it was there and says it may."""
         root = self.in_graph.source_root_path or (self.graph.scope.folder if self.graph is not None else None)
         if root is None or not files:
             return False
+        if any(not Path(file).exists() for file in files):
+            return True
         named = {Path(file) for file in files}
         return any(path in named or not named.isdisjoint(path.parents) for path in (_absolute(candidate) for candidate in self.files_read(root)))
 

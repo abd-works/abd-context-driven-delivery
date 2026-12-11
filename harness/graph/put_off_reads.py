@@ -15,7 +15,9 @@ class PutOffReads:
     domain's only once the graph read it. The call answers from what the graph holds at once; one thread of the graph's
     own refreshes every file put off by then in one refresh, built in a worker process, taking the graph as any other
     read does, until nothing is left. The thread answers no call, so a build it asked for would otherwise run in the cdd
-    server's own interpreter, which answers every chat."""
+    server's own interpreter, which answers every chat. A read runs the rules on its files when any file it takes was put
+    off asking for them; files put off for a view, such as those a restarted server finds changed in a practice it
+    checks, ask for none, since a view shows no violations and the rules take minutes on a large graph."""
 
     def __init__(self, reads: GraphReads) -> None:
         self._reads = reads
@@ -24,6 +26,9 @@ class PutOffReads:
         self._waiting: dict[str, None] = {}
         # The files the read under way is reading.
         self._taken: list[str] = []
+        # Whether a file waiting, or taken for the read under way, was put off asking for the rules to run on it.
+        self._checks_waiting = False
+        self._checks_taken = False
         self._read = threading.Event()
         self._read.set()
 
@@ -33,11 +38,12 @@ class PutOffReads:
         with self._guard:
             return list(dict.fromkeys([*self._taken, *self._waiting]))
 
-    def add(self, paths: list[str]) -> None:
+    def add(self, paths: list[str], checks: bool = True) -> None:
         """Read paths into the graph after this call answers, with whatever else is put off by the time the read
-        starts."""
+        starts, running the rules on them unless checks is off."""
         with self._guard:
             self._waiting.update(dict.fromkeys(paths))
+            self._checks_waiting = self._checks_waiting or checks
             if not self._read.is_set():
                 return
             self._read.clear()
@@ -66,7 +72,7 @@ class PutOffReads:
         files put off since wait for the next call that puts one off."""
         try:
             while self._take():
-                self._reads.refresh(self._taken, apart=True)
+                self._reads.refresh(self._taken, apart=True, checks=self._checks_taken)
         except BaseException:
             with self._guard:
                 self._taken = []
@@ -78,6 +84,7 @@ class PutOffReads:
         file put off from now on starts a thread of its own."""
         with self._guard:
             self._taken, self._waiting = list(self._waiting), {}
+            self._checks_taken, self._checks_waiting = self._checks_waiting, False
             if not self._taken:
                 self._read.set()
                 return False

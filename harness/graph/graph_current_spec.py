@@ -54,6 +54,8 @@ class _RecordingBuild:
         self.fails = False
         # The changes counted, each step run counted as one, as a real build changes what the graph holds.
         self.revision = 0
+        # A recording build never builds in a worker, so a refresh beside it never reads in the server's turn.
+        self.running_apart = False
 
     def changed(self) -> None:
         """What the graph holds changed; a recording build keeps no answer that could stop standing for it."""
@@ -293,6 +295,62 @@ with description("a graph made current before it is read"):
 
             with it("should no longer keep the story map in its manifest"):
                 expect(".context/story-map.md" in self.graph.manifest.file_key.paths).to(equal(False))
+
+    # Seen on main, 2026-12-11 (card b9893a823107): after a restart a step.rename waited four minutes, while its load of
+    # the story map checked every story file and a worker read again the story tests changed and deleted elsewhere.
+    with context("held as saved, with two story files changed since, and a chat's node load naming one of them"):
+
+        with before.each:
+            (self.folder / ".context").mkdir()
+            (self.folder / "story_tests").mkdir()
+            _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n\n## Return Item\n")
+            _write(self.folder, "story_tests/sell_item_story.test.md", "## Story: Sell Item\n")
+            _write(self.folder, "story_tests/return_item_story.test.md", "## Story: Return Item\n")
+            self.graph, self.build = _held_as_saved(self.folder, _CODE_AND_STORIES)
+            self.named = self.folder / "story_tests" / "sell_item_story.test.md"
+            _write(self.folder, "story_tests/sell_item_story.test.md", "## Story: Sell Item\n\n### Scenario: Sell one\n")
+            _write(self.folder, "story_tests/return_item_story.test.md", "## Story: Return Item\n\n### Scenario: Return one\n")
+            with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                self.graph.load_json(self.folder, None, ["stories"], [self.named])
+                self.read_before_answer = [run.named for run in self.build.runs]
+            self.graph.reads.put_off.wait_until_read()
+
+        with it("should read the file it names before it answers"):
+            expect("story_tests/sell_item_story.test.md" in self.read_before_answer[0]).to(equal(True))
+
+        with it("should not read the other changed file before it answers"):
+            expect(any("story_tests/return_item_story.test.md" in named for named in self.read_before_answer)).to(equal(False))
+
+        with it("should read the other changed file after it answers, with no rules"):
+            later = [(run.checks, "story_tests/return_item_story.test.md" in run.named) for run in self.build.runs[len(self.read_before_answer):]]
+            expect(later).to(equal([(False, True)]))
+
+        with context("then a chat's view of the stories practice"):
+
+            with before.each:
+                self.build.runs.clear()
+                with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
+                    self.graph.load_json(self.folder, None, ["stories"], [self.named])
+
+            with it("should run no build, the practice checked once"):
+                expect(self.build.runs).to(equal([]))
+
+    with context("held as saved, with two story files changed since, and a node load naming one of them for no chat"):
+
+        with before.each:
+            (self.folder / ".context").mkdir()
+            (self.folder / "story_tests").mkdir()
+            _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n\n## Return Item\n")
+            _write(self.folder, "story_tests/sell_item_story.test.md", "## Story: Sell Item\n")
+            _write(self.folder, "story_tests/return_item_story.test.md", "## Story: Return Item\n")
+            self.graph, self.build = _held_as_saved(self.folder, _CODE_AND_STORIES)
+            _write(self.folder, "story_tests/sell_item_story.test.md", "## Story: Sell Item\n\n### Scenario: Sell one\n")
+            _write(self.folder, "story_tests/return_item_story.test.md", "## Story: Return Item\n\n### Scenario: Return one\n")
+            self.graph.load_json(self.folder, None, ["stories"], [self.folder / "story_tests" / "sell_item_story.test.md"])
+
+        with it("should read both changed files before it answers, as a spec's or a command's next read must find them read"):
+            named = self.build.runs[0].named
+            expect(["story_tests/sell_item_story.test.md" in named, "story_tests/return_item_story.test.md" in named]).to(equal([True, True]))
 
     with context("read whole, with one file added and another removed since"):
 

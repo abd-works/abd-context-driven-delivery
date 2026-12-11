@@ -15,13 +15,17 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 
 STORY_MAP = ".context/story-map.md"
 CART = "shop/cart.py"
+STORY_TEST = "story_tests/buy_thing_1_story.test.md"
 
 
 def _project(folder: Path) -> None:
-    """A story map of two epics and a shop of three classes, each calling the next."""
+    """A story map of two epics, a story test of one of its stories, and a shop of three classes, each calling the
+    next."""
     stories = [f"### (S) Shopper --> Buy Thing {index}" for index in range(6)]
     (folder / ".context").mkdir(parents=True)
     (folder / STORY_MAP).write_text("# Story Map\n\n# (E) Shop\n\n## (E) Buy\n\n" + "\n".join(stories) + "\n", encoding="utf-8")
+    (folder / "story_tests").mkdir()
+    (folder / STORY_TEST).write_text("## Story: Buy Thing 1\n\n### Scenario: Buy one\n", encoding="utf-8")
     (folder / "shop").mkdir()
     for name, called in (("cart", "till"), ("till", "receipt"), ("receipt", "cart")):
         text = f"class {name.title()}:\n    def total(self, other: '{called.title()}') -> int:\n        return other.total(self)\n"
@@ -87,3 +91,21 @@ with description("a graph's refresh") as self:
 
         with it("should read Stories again too, as it reads after Clean Engineering"):
             expect(self.reads.times.get("stories", 0)).to(equal(1))
+
+    # Seen on main, 2026-12-11 (card b9893a823107): two story tests deleted while no server held the graph made the
+    # refresh after a restart read every practice again, in a worker, for minutes.
+    with context("of a story test that is gone"):
+        with before.all:
+            (self.folder / STORY_TEST).unlink()
+            self.reads.times.clear()
+            self.graph.refresh([str(self.folder / STORY_TEST)])
+
+        with it("should read Stories again"):
+            expect(self.reads.times.get("stories", 0)).to(equal(1))
+
+        with it("should run none of Clean Engineering's passes over its classes"):
+            expect(self.reads.times.get("clean_engineering", 0)).to(equal(0))
+
+        with it("should hold no scenario of the story test"):
+            names = {node.name for node in self.graph.practices.opened["stories"].reading.in_graph.nodes("Scenario")}
+            expect("Buy one" in names).to(equal(False))

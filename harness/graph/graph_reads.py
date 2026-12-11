@@ -296,7 +296,9 @@ class GraphReads:
         With practices named, as a view drawing one practice names its own, only the files those practices read are
         checked, and only those changed are read again: a repin that changed code reads nothing for the story map. The
         other files stay as the manifest kept them, so the next current naming no practice finds them changed and reads
-        them. The whole working copy is still read again when what the graph was read from changed."""
+        them. The whole working copy is still read again when what the graph was read from changed. A practice held as
+        it was saved is checked whole the first time one is named; for a chat's call naming files, only the changed
+        files among those it names are read before it answers, and the rest after (``_read_changed_of``)."""
         rebuilt = self._made_current(apart, practices, files)
         self._replayed_once(apart)
         return rebuilt
@@ -346,8 +348,6 @@ class GraphReads:
             # refresh, or when a view shows a file changed by hand (``read_changed_by_hand``). A graph held as it was
             # saved is checked once for each practice, every file of it.
             return None
-        if practices is not None and self._unchecked.intersection(practices):
-            files = None
         if self.changing.is_held_elsewhere and self.holds_whole_read:
             report_progress("Reading the graph as last held, while another call changes it")
             return None
@@ -359,7 +359,9 @@ class GraphReads:
             report_progress("Checking the files the graph was read from")
             rebuilt = self._stale_because or self._hold_manifest(sources.key)
             if rebuilt is None and practices is not None:
-                rebuilt = self._read_changed_of(practices, sources, apart, files)
+                # A practice held as it was saved is checked whole once, whatever files the view names.
+                checks_every = bool(self._unchecked.intersection(practices))
+                rebuilt = self._read_changed_of(practices, sources, apart, files, checks_every)
                 if rebuilt is None:
                     self._unchecked -= set(practices)
                     return None
@@ -434,29 +436,46 @@ class GraphReads:
         manifest = check.manifest if check is not None and check.manifest is not None else GraphManifest.made(folder, sources.key, sources.files)
         self._read_whole(rebuilt, apart, manifest)
 
-    def _read_changed_of(self, practices: list[str], sources: GraphSources, apart: bool, files: list[Path] | None = None) -> GraphRebuilt | None:
+    def _read_changed_of(self, practices: list[str], sources: GraphSources, apart: bool, files: list[Path] | None = None, checks_every: bool = False) -> GraphRebuilt | None:
         """Read again the files the practices keyed practices read that changed since the manifest kept them, hashed
         before the read, running no rules on them, since a view of those practices shows no violations; why the whole graph is read again instead, when it was read from other practices, roots or
         overlays. The manifest keeps every other file as it was, and keeps those read, a file added since it was made
         too, so the next read of the practices does not find it added and read it again; a file it kept that is gone is
-        read again too, so its nodes go, and the manifest no longer keeps it."""
+        read again too, so its nodes go, and the manifest no longer keeps it.
+
+        A view names files, the files of the nodes it shows, and only those are checked, unless checks_every says the
+        practices are held as they were saved and not checked since: every file of theirs is checked then. For a chat's
+        call only the changed files among those it names are read now, and the others are read after it answers
+        (*PutOffReads*), so a node load after a restart never waits on a worker reading what changed elsewhere while no
+        server held the graph, which on a repository this size takes minutes (card b9893a823107)."""
         graph = self._graph
         reasons = sources.key.differences_from(graph.manifest.graph_key)
         if reasons:
             return GraphRebuilt.from_reasons(reasons)
         project = graph.manifest.project
-        if files is not None:
+        if files is not None and not checks_every:
             # A view checks only the files of the nodes it shows, as the Story UI shows the map's epics and stories.
             changed = graph.manifest.file_key.changed_among(files)
         else:
             listed = sources.files_of(practices)
             changed = [*graph.manifest.file_key.changed_among(listed), *graph.manifest.file_key.gone_outside(listed)]
-        read = sources.read_by(practices, [project / name for name in changed])
+        read, later = self._read_now_or_later(sources.read_by(practices, [project / name for name in changed]), files)
+        if later:
+            self.put_off.add([str(path) for path in later], checks=False)
         if read:
             kept = graph.manifest.read_with_added(read)
             self._refresh([str(path) for path in read], BuildTask(BuildStep.REFRESH, apart=apart, checks=False), kept)
             graph.manifest = kept
         return None
+
+    def _read_now_or_later(self, changed: list[Path], named: list[Path] | None) -> tuple[list[Path], list[Path]]:
+        """changed split into the files to read now and those to read after the call answers: for a chat's call that
+        names files, those among named now and the rest later; every one now for a call that names none, or for no
+        chat, as a spec's or a command's, whose next read must find them read."""
+        if named is None or not answers_a_chat():
+            return changed, []
+        shown = {Path(path).resolve() for path in named}
+        return [path for path in changed if path.resolve() in shown], [path for path in changed if path.resolve() not in shown]
 
     def _read_changed(self, check: ManifestCheck, apart: bool) -> None:
         """Read again the files check found changed, added, or removed, in one refresh whose save, with the manifest

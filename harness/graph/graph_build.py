@@ -808,11 +808,14 @@ class GraphBuild:
         dropped (changed), each that may read one of files (``PracticeReading.may_read``), and each that reads after one
         of those, whose links to it are worked out again. Every other practice keeps what it holds, since its read would
         give it again: a refresh of a story map runs none of Clean Engineering's passes over every class (Ripple-3), and
-        a render of a drawio file never links all its code again (#127). A file that is gone reaches every practice: no
-        practice can tell by its name that it read none of it, and one may have read it into the facts of a node of
-        another file, as a module's facts name the files in its folder."""
+        a render of a drawio file never links all its code again (#127). A file that is gone reaches the practices that
+        may read a file of its name and place, as each tells by name alone (a practice that cannot tell says it may), so
+        a story test deleted since a restarted server's graph was saved reads no code again (card b9893a823107); a
+        practice may have read it into the facts of a node of another file, as a module's facts name the code files in
+        its folder, and such a practice reads a file of that name. A folder that is gone reaches every practice, since
+        what was under it is no longer there to name."""
         ordered = self._in_reading_order()
-        if any(not Path(path).exists() for path in files):
+        if any(not Path(path).exists() and not Path(path).suffix for path in files):
             return ordered
         read: list[PracticeGuidance] = []
         for practice in ordered:
