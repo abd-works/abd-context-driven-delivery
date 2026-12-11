@@ -44,11 +44,19 @@
 *Then* Bolt works ++Add the pause button++ in ++pause-button++'s worktree, on its branch  
   *And* Bolt writes its Stories under ++story_tests/queue-prompts-for-later++, and every other practice under its default root
 
-#### Scenario: The Person closes a robot's session when its work is done
+#### Scenario: The Person chooses how robots close their sessions when switching session per robot on
 
-*Given* Bolt has finished its cards in ++pause-button++, open in its own worktree
-*When* the Person closes Bolt's session
-*Then* the close dialog opens for ++pause-button++, offering a handoff, commit, push, merge, delete the branch and delete the worktree, none chosen
-*When* the Person chooses commit, push, merge, delete the branch and delete the worktree, and confirms
-*Then* ++pause-button++'s work is merged into main, its branch and worktree are gone, its session is closed, and Bolt has no session  
-  *And* had the Person chosen none of them, the session alone would close, and ++pause-button++'s branch and worktree would stay as they were
+*Given* sub-agent mode is on, and session per robot is off
+*When* the Person switches session per robot on
+*Then* a dialog opens offering what closing a robot's session does, as the close dialog offers it: a handoff, commit, push, merge, delete the branch and delete the worktree, none chosen
+*When* the Person chooses a handoff, commit, push and merge, and confirms
+*Then* session per robot is on, and every robot keeps those close choices
+
+#### Scenario: A robot closes its session with the close choices when its work is done
+
+*Given* session per robot is on with the close choices a handoff, commit, push and merge  
+  *And* Bolt's session is ++pause-button++, open in its own worktree
+*When* Bolt finishes its last card in ++pause-button++
+*Then* Bolt closes ++pause-button++ as ticket.close does with those choices, asking nothing: a handoff written, its work committed, pushed and merged into main  
+  *And* ++pause-button++'s branch and worktree stay, since deleting them was not chosen  
+  *And* Bolt has no session
