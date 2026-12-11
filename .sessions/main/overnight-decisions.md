@@ -178,3 +178,8 @@ Decisions the lead and the robots made while the person slept, each to be checke
     **Reading 29abf656bc6d done** (ba3d34472). graph_reading 77 pass; 114 in the related rule specs.
     - **A real bug found:** a file that once failed to parse stayed listed as unparseable on its folder for good, even after it was fixed and refreshed. CodeFolders.forget_unreadable now drops the entries for files this read decides again, or that are gone.
     - **Still to run:** graph_incremental_heavy, after Graph's card.
+65. **Reading 73e32fe5b805 and 886337061b2a done** (e48f1c3c5, dc77e2a4b). 206 examples pass.
+    - **73e32fe5b805:** an example now proves a deleted unparseable file drops off its folder.
+    - **886337061b2a:** each unparseable file is kept as {file, reason}, not as one 'path: reason' line, so no path is read back out of text anywhere. Reading wrote no fallback for the old string form. No example uses a path with ': ', because Windows refuses ':' in a file name.
+    - **Lead's decision:** Graph bumps SAVED_SHAPE_VERSION, so an old saved graph with string entries rebuilds instead of failing.
+    - **Reading** has no cards left. graph_incremental_heavy still to run.
