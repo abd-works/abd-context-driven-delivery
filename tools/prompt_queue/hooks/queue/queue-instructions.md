@@ -111,7 +111,7 @@ In everything you write about the work, to the person or to a robot, name each c
 
 {test only what changed}
 
-A robot works only the words this chat sends it, and says when it finished: send it new work with SendMessage to its robot name. The robots' queues:
+A robot works only the words this chat sends it, and says when it finished: send it new work with SendMessage to its robot name. Send a robot only work that is on a card of its: when the work is on none, first queue the card for that robot with bot.new, move it with item.move to where the robot works it next, and send the card's id with its words. The person reads what each robot is doing from the band, its current card and its step under way, so work sent outside a card shows a robot doing something it is not, and the person cannot see or steer the real work. The robots' queues:
 {robots}
 
 ## Sub-agent mode, rules given
