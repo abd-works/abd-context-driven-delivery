@@ -1383,7 +1383,7 @@ class Bot:
 
 @identity("id")
 class DonePromptBrief:
-    """A done item as the queue's answer brings it: its id, its text, that it is done, its bot and its steps, so the pane draws
+    """A done item as the queue's answer brings it: its id, its text, its title, that it is done, its bot and its steps, so the pane draws
     it dim in its place with the work it did and its bot keeps its row. Its files stay in the queue's file, where reopen
     and a handoff read them, and only the latest done items come, so the answer stays short however many are done."""
 
@@ -1399,6 +1399,12 @@ class DonePromptBrief:
     @data_field
     def text(self) -> str:
         return self._prompt.text
+
+    @property
+    @data_field
+    def title(self) -> str:
+        """Its title, which the band shows for it as for an open card."""
+        return self._prompt.title
 
     @property
     @data_field

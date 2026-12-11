@@ -453,6 +453,19 @@ with describe(Queue):
         with it("takes each bot's theme from the file"):
             expect(self.queue.themes).to(equal({"Gizmo": "Files menu"}))
 
+        with context("with a done card in the file"):
+            with before.each:
+                self.other.new_item("Check the menu again", title="Check the menu again")
+                self.other.prompts[1].done()
+                self.other.save_to_file(str(self.saved))
+                self.queue.load_from_file(str(self.saved))
+
+            with it("keeps every card's title, the done card's too"):
+                expect([item.title for item in self.queue.prompts]).to(equal(["Fix the Files app", "Check the menu again"]))
+
+            with it("answers the done card's title in the whole queue, so the band shows it titled"):
+                expect([card.get("title") for card in data_of(self.queue.show_whole())["prompts"]]).to(equal(["Fix the Files app", "Check the menu again"]))
+
         with it("keeps a copy of the queue it replaced in the chat's queue archive"):
             copies = list((self.folder / "queue-archive").glob("prompt-queue-*.json"))
             expect([[card["text"] for card in json.loads(copy.read_text(encoding="utf-8"))["prompts"]] for copy in copies]).to(equal([["Write the scenarios", "Run the unit tier"]]))
@@ -1906,9 +1919,9 @@ with describe(Queue):
             opened = [prompt for prompt in self.answer["prompts"] if not prompt["is_done"]]
             expect([len(prompt["steps"]) for prompt in opened]).to(equal([2, 2, 2]))
 
-        with it("answers only the latest ten done prompts, each as its id, text, that it is done, its robot and its steps"):
+        with it("answers only the latest ten done prompts, each as its id, text, title, that it is done, its robot and its steps"):
             done = [prompt for prompt in self.answer["prompts"] if prompt["is_done"]]
-            expect([(prompt["id"], sorted(prompt)) for prompt in done]).to(equal([(f"done{place:08d}", ["id", "is_done", "robot", "steps", "text"]) for place in range(90, 100)]))
+            expect([(prompt["id"], sorted(prompt)) for prompt in done]).to(equal([(f"done{place:08d}", ["id", "is_done", "robot", "steps", "text", "title"]) for place in range(90, 100)]))
 
         # Card 837b2f905d8b: the person's tick of a card's last review step marks it done, and its steps vanished from the band.
         with it("answers each of the latest done prompts with its steps, so the band still shows the work it did"):
