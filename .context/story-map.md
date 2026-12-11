@@ -3200,6 +3200,14 @@ Built (2026-11-24, commit b123d6925; `register.test.tsx` "pressing a closed robo
 
 Built (2026-11-26, commit 019bbd4a4), not seen: the person selects cards in the queue band, done or not, and sends them to another chat picked from the list of chats (`queue.send_to_chat`); the other chat files each under its robot or on its own main queue, and the sent cards leave this queue, a copy kept in the queue archive. Hardened (2026-11-26, exploratory-testing defects rivet-1, 4, 5): the cards leave this queue before the message is sent and come back if the send fails, a card of several lines reads as one card, and a robot's theme goes with it whatever its spelling.
 
+### (S) Person --> [Start And Pause Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/start-and-pause-robot/start_and_pause_robot_story.test.md#story-start-and-pause-robot)
+
+Requested (2026-12-11, card 227abb888015, the person: "start and pause per bot button and action - so we can pause a bot until we want it to start"), not built: each robot's line in the queue band has a start and pause button, and the queue has the same as an action (`bot.pause`, `bot.start`), so a robot can be held back until the person wants it working. A paused robot is handed no card and its sub-agent is not started or sent its next card; the card it is on keeps its steps as they stand. Starting it again hands it the card it was on, at the step it stood at. Whether a robot is paused is kept on the cdd server's queue, so a reload or a chat restart finds it as the person left it.
+
+### (S) Person --> [Open Session For Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/open-session-for-robot/open_session_for_robot_story.test.md#story-open-session-for-robot)
+
+Requested (2026-12-11, card a739ba6b8d96, the person: "dedicated session per bot in command bar at bottom", then: "session per bot cause a bot to open the session create window eg specify new existing branch; create worktree specify the root and root of practices"), not built: the command bar at the bottom of a robot's queue opens the session window for that robot, where the person picks a new or an existing branch, whether to make a worktree for it, its root folder and the roots of its practices. The robot then works its cards in that session alone, on that branch and in that folder, and its line in the band names the session and branch.
+
 ## (E) [Guide Robots Through Cards](../story_tests/queue-prompts-for-later/guide-robots-through-cards/) 
 
 The rules the hand-out gives each robot on how to work its card, test, report and leave a record a later robot can pick up. Source: the review of running a pool of coding robots against published practice (`.sessions/main/agent-pool-review.md`, sections 5 and 6), queued as Gears's cards on 2026-12-08. Kept apart from Share Queue Among Robots, which holds how the queue is shared among robots, as that sub-epic would have grown past nine stories. 
@@ -3223,6 +3231,10 @@ Requested 2026-12-08 (card 12297b0be37e): every prompt queue tool answered the w
 ### (S) Agent --> [Load Queue From File](../story_tests/queue-prompts-for-later/build-queue-in-one-call/load-queue-from-file/load_queue_from_file_story.test.md#story-load-queue-from-file)
 
 ### (S) Cdd Server --> [Answer Queue Change With Success Only](../story_tests/queue-prompts-for-later/build-queue-in-one-call/answer-queue-change-with-success-only/answer_queue_change_with_success_only_story.test.md#story-answer-queue-change-with-success-only)
+
+### (S) Agent --> [Give Each Task Its CDD Direction](../story_tests/queue-prompts-for-later/build-queue-in-one-call/give-each-task-its-cdd-direction/give_each_task_its_cdd_direction_story.test.md#story-give-each-task-its-cdd-direction)
+
+Requested (2026-12-11, card 9a9da22e4a1e, the person: "assess on every task what cdd tools should be used ... make cdd usage a property of the task: a cdd direction object has a collection of practices, fidelities, formats and actions", and "when creating items you assign it in a type safe way into the data"), not built: when the agent queues a card or a step it gives it a CDD direction, the practices, fidelities, formats and actions the work uses, as typed fields of the card, not words in its text. The queue refuses a direction naming a practice, fidelity, format or action CDD does not have, and the band shows each step's direction as its CDD marks.
 
 # (E) Draw Practice Models On Claude Whiteboard
 
