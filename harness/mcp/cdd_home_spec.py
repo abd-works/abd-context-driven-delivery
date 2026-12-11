@@ -18,6 +18,7 @@ from mamba import after, before, context, description, it
 from harness.installation.repository_toolsets import RepositoryToolsets
 from harness.mcp.cdd_home import CddHome, RuntimeNotInstalled, RuntimeRecordUnreadable
 from harness.mcp.claude_marketplace import ClaudeMarketplace
+from harness.mcp.front_door import FrontDoorScript
 from harness.mcp.cdd_home_checkout_examples import BOARD_MOD, QUEUE_MOD, checkout_with_board_mod
 from harness.mcp.runtime_build import BuildNotChecked
 from harness.mcp.server_lanes import ServerLanes
@@ -151,6 +152,20 @@ with description("a cdd home's Claude Code plugins") as self:
 
             with it("should take the checkout's copy into the home, for the front door to start from"):
                 expect(self.home.front_door_script.read_text(encoding="utf-8")).to(equal("# the front door as the checkout holds it now\n"))
+
+        # A front door's version is a hash of its file's bytes, so a copy whose line endings differ from the checkout's
+        # runs as another version than the checkout's (older_front_door_heavy_spec, after 6c7553188 wrote the file with
+        # LF on Windows).
+        with context("whose front door has the line endings the checkout's file was written with"):
+            with before.each:
+                self.home.front_door_script.write_text("# the front door as the install copied it\n", encoding="utf-8")
+                self.changed = self.checkout / "harness" / "mcp" / self.home.front_door_script.name
+                self.changed.parent.mkdir(parents=True, exist_ok=True)
+                self.changed.write_bytes(b"# the front door\n# as the checkout holds it now\n")
+                self.home.take_front_door_from_source()
+
+            with it("should copy it byte for byte, so the front door runs as the checkout's version"):
+                expect(FrontDoorScript(self.home.front_door_script).version).to(equal(FrontDoorScript(self.changed).version))
 
         with context("that holds no front door"):
             with before.each:

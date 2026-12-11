@@ -190,10 +190,12 @@ class CddHome:
             self._place(served, self.front_door_script)
 
     def _place(self, script: Path, placed: Path) -> None:
-        """Copy script to placed, unless placed already holds the same text."""
-        text = script.read_text(encoding="utf-8")
-        if not placed.is_file() or placed.read_text(encoding="utf-8") != text:
-            placed.write_text(text, encoding="utf-8")
+        """Copy script to placed byte for byte, unless placed already holds the same bytes: a front door's version is a
+        hash of its file's bytes, so a copy written as text, whose line endings Windows changes, ran as another version
+        than the checkout's."""
+        written = script.read_bytes()
+        if not placed.is_file() or placed.read_bytes() != written:
+            placed.write_bytes(written)
 
     def pin(self, checkout: Path | str, keeps_edits: bool = True) -> str:
         """Serve ``checkout``'s current commit from a checked build of its own (``build``, ``switch_to``); a commit with a
