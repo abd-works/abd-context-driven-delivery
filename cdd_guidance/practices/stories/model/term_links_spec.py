@@ -40,6 +40,18 @@ _LINKED_CART_TABLE = {_ADD_BOOK: (
     "#### [cart](../../../.context/domain-model.md#cart-aggregate-root-entity)\n\n"
     "| cart | example | [lines](../../../.context/domain-model.md#cartline-value-object) | total |",
 )}
+# The same table with no group heading, its first column's header linked to the Cart and its lines column to the Cart
+# Line.
+_FIRST_COLUMN_CART_TABLE = {_ADD_BOOK: (
+    "| cart | example | lines | total |",
+    "| [cart](../../../.context/domain-model.md#cart-aggregate-root-entity) | example | "
+    "[lines](../../../.context/domain-model.md#cartline-value-object) | total |",
+)}
+# The same table with only its lines column's header linked, to the Cart Line.
+_LINES_COLUMN_TABLE = {_ADD_BOOK: (
+    "| cart | example | lines | total |",
+    "| cart | example | [lines](../../../.context/domain-model.md#cartline-value-object) | total |",
+)}
 
 
 def _named_by(project: BookshopProject, step) -> list[str]:
@@ -137,14 +149,32 @@ with description("an examples table whose headings link a domain term to its hea
             self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten=_LINKED_CART_TABLE)
             self.row = self.project.node_named("Example", "cart with Tiny Tales", _ADD_BOOK)[0]
 
-        with it("should have each row of the table demonstrate the class each heading's link names"):
-            expect(_demonstrated_by(self.project, self.row)).to(equal([_CART, _CART_LINE]))
+        # Card 786ec81ea814: a table is the examples of one class, so the class a column's header links names what
+        # that column holds, and no row of the table is an example of it.
+        with it("should have each row of the table demonstrate the class its group heading's link names alone"):
+            expect(_demonstrated_by(self.project, self.row)).to(equal([_CART]))
 
         with it("should keep on the class's edge to the row the group heading that links it"):
             expect(_shown_under(self.project, _CART, self.row)).to(equal(["cart"]))
 
-        with it("should keep on the class's edge to the row the column header that links it"):
-            expect(_shown_under(self.project, _CART_LINE, self.row)).to(equal(["lines"]))
+    with context("with no group heading linked, its first column's header linked to the Cart and another to the Cart Line"):
+        with before.all:
+            self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten=_FIRST_COLUMN_CART_TABLE)
+            self.row = self.project.node_named("Example", "cart with Tiny Tales", _ADD_BOOK)[0]
+
+        with it("should have each row of the table demonstrate the class its first column's header links alone"):
+            expect(_demonstrated_by(self.project, self.row)).to(equal([_CART]))
+
+        with it("should keep on the class's edge to the row the first column's header that links it"):
+            expect(_shown_under(self.project, _CART, self.row)).to(equal(["cart"]))
+
+    with context("with only a column's header linked, not its first column's"):
+        with before.all:
+            self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten=_LINES_COLUMN_TABLE)
+            self.row = self.project.node_named("Example", "cart with Tiny Tales", _ADD_BOOK)[0]
+
+        with it("should have no row of the table demonstrate the class that column's header links"):
+            expect(_demonstrated_by(self.project, self.row)).to(be_empty)
 
     with context("with headings that name a class by their words alone"):
         with before.all:

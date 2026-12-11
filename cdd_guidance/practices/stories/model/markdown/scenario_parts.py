@@ -119,7 +119,8 @@ class RealizationFence:
 class ExamplesTable:
     """The examples tables under an Examples heading: its heading level, the header row of the table being read, and
     the group heading above it; and the links to a model's headings each of those headings writes, by its words, so a
-    row of the table is linked to the class a heading's own link names, never to one its words happen to name."""
+    row of the table is linked to the class its table's heading links (*heading_links*), never to one its words happen
+    to name."""
 
     def __init__(self) -> None:
         self.open = False
@@ -146,11 +147,14 @@ class ExamplesTable:
 
     @property
     def heading_links(self) -> Dict[str, List[str]]:
-        """The links the group heading and the header row of the table being read write, by the heading's words, as
-        written (``[cart](../../.context/domain-model.md#cart-entity)``); only the headings that write one."""
-        found = {self.group: self._group_links} if self._group_links else {}
-        found.update(self._header_links)
-        return found
+        """The links of the heading that names the class the table being read is the examples of, by the heading's
+        words, as written (``[cart](../../.context/domain-model.md#cart-entity)``): its group heading's, else its first
+        column's header's; none when that heading writes no link. A table holds the examples of one class, so a link in
+        another column's header names what that column holds and makes no row an example of it."""
+        if self._group_links:
+            return {self.group: self._group_links}
+        first = self.headers[0] if self.headers else None
+        return {first: self._header_links[first]} if first in self._header_links else {}
 
     def row(self, raw: str) -> Optional[dict]:
         """The example a table line gives, by header, with its group; none for a line that is no example row."""

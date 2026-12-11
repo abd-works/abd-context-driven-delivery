@@ -188,7 +188,8 @@ example:
   retrievedUsing: [operation | property]
   refersTo?: [example]
   where:
-    - row holds the value of each column of its examples table, by the column's name
+    - row holds the value of each column of its examples table, by the column's name, its rationale column among them
+    - demonstrates is the one class its table is the examples of, the class its group heading links, else the class its first column's header links, and each class a step links straight before linking the example by path
     - demonstrates and retrievedUsing are required only where a model is written for the story's area of the map
     - refersTo is each example a cell of its table links by path (example-cells-link-the-examples-they-name); a name with no link refers to nothing
   rules:

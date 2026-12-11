@@ -80,8 +80,8 @@ class ExampleRowLine(NamedTuple):
 class MarkdownExample(Example):
     """An example read from a row of a markdown examples table. It keeps the row's line and its table's headers, so an
     unchanged example is written back as read, an edited one changes only the cells the edit changed, and one taken off
-    its scope writes no line. The links its table's headings write save with the graph (``heading_links``), so the
-    example is linked to the class each one names, and so do the paths of the examples its cells link
+    its scope writes no line. The links of the heading that names its table's class save with the graph
+    (``heading_links``), so the example is linked to that class alone, and so do the paths of the examples its cells link
     (``example_links``), so it refers to each of them."""
 
     graph_facts = (*Example.graph_facts, "heading_links", "example_links")
@@ -93,7 +93,8 @@ class MarkdownExample(Example):
 
     @property
     def heading_links(self) -> Dict[str, List[str]]:
-        """The links to a model's headings its table's group heading and header row write, by the heading's words."""
+        """The links to a model's heading the heading that names its table's class writes, by the heading's words: its
+        group heading, else its first column's header (*ExamplesTable.heading_links*)."""
         return self.read.links
 
     @property
