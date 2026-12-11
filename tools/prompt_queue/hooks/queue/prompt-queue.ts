@@ -1053,9 +1053,9 @@ export async function finishAgentTurn($: EngineInterface, agentId: string, isAbo
 
 /** A robot's sub-agent ended a turn with the card it was handed done: before the card counts as done, this chat is
  * asked, once for that card, to have a short-lived reviewer read only that card's commits and to put its summary on
- * the card as a [review summary] step, which opens the card again until the person ticks it; a summary asks nothing,
- * so the cdd server never lists it among the decisions waiting and puts no [decision required] mark on the card, yet
- * answers the card as not waiting to be done (is_waiting), so the pointer and the check on a stopped robot pass it. */
+ * the card as a [review summary] step, which leaves the card done and lists the summary among the decisions waiting
+ * until the person ticks or answers it; the cdd server puts no [decision required] mark on the card for it, and a flush
+ * keeps the card until the summary is ticked. */
 async function askForReview($: EngineInterface, agentId: string): Promise<void> {
   const robot = Object.entries(await read($, robotAgents)).find(([, agent]) => agent === agentId)?.[0]
   const card = robot ? (await read($, sentCards))[robot] : undefined

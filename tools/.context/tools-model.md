@@ -155,7 +155,7 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + next: Item | None
 	// the first item that waits (Item.is_waiting), where the queue's pointer stands
 + waiting_decisions: list[WaitingDecision]
-	// every decision waiting on the person, in queue order: each [human review] step not done on an open item, and each open item asking a decision ([decision required]) that has no such step and does not wait at a human step; each {item, step (0 for the item itself), question}; the band lists them in one place. A [review summary] step is a human step the person ticks, but asks nothing, so it is never listed
+	// every decision waiting on the person, in queue order: each [human review] step not done on an open item, and each open item asking a decision ([decision required]) that has no such step and does not wait at a human step; and each [review summary] step not ticked, on an open or a done item; each {item, step (0 for the item itself), question}; the band lists them in one place
 ----
 + load(chat: str, call: ToolCall): Queue
 	// another chat the chats folder keeps no folder for raises ChatNotKnown
@@ -182,7 +182,7 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + switch_sub_agent_mode_off(): dict
 	// every card keeps its robot, so switching it on again finds the robots as they were
 + flush(): dict
-	// takes off the done items only, archived; every open item and every bot's theme stay; with none done, nothing is taken off; the queue band's flush button calls it
+	// takes off the finished items only (Item.is_finished), archived; every open item, every done item whose [review summary] waits on the person's tick, and every bot's theme stay; with none done, nothing is taken off; the queue band's flush button calls it
 + take_off_items(taken: Callable[[Item], bool]): dict
 	// the items taken picks go into the archive, their files deleted; flush, bot.flush and bot.clear go through it
 + clear(): dict
@@ -279,7 +279,7 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 	// its items go back to no bot, keeping their work; its theme and kind come off
 	-> Queue.remove_bot
 + flush(): dict
-	// takes off its done items only, archived, as queue.flush does for the whole queue; its open items and its theme stay; the robot line's flush button calls it
+	// takes off its finished items only (Item.is_finished), archived, as queue.flush does for the whole queue; its open items and its theme stay; the robot line's flush button calls it
 	-> Queue.take_off_items
 + clear(): dict
 	// the lead's MCP tool alone, never a button: takes off every item of it, done or not, archived; it keeps its theme
@@ -316,7 +316,9 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + is_waiting: bool
 	// neither done, nor asking a decision ([decision required]), nor waiting on the person by its steps (ItemSteps.waits_on_person) whatever its text now says, nor waiting on another chat; so the queue's pointer, the hand-out and the check on a stopped robot pass over a card at a human step or with a review summary not ticked
 + waiting_decisions: list[WaitingDecision]
-	// while open: each [human review] step not ticked, with its question; with none, and not waiting at a human step, itself when it asks a decision, as step 0; a [review summary] step is never one
+	// while open: each [human review] step reached and each [review summary] step not ticked, with its question; with none, and not waiting at a human step, itself when it asks a decision, as step 0; done: only each [review summary] step not ticked
++ is_finished: bool
+	// done, with no [review summary] waiting on the person's tick: what a flush takes off
 + run_outcome: str
 	// how a robot's run on it ended: done, waiting on the person, waiting on another chat, or stopped, card not done
 + brief: list[str]
@@ -351,7 +353,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + add_interruption(text: str): dict
 	-> Queue.change
 + add_step(text: str): dict
-	// the person's words as its last step, not started; a done item opens again; text of only spaces adds nothing
+	// the person's words as its last step, not started; a done item opens again, except for a reviewer's [review summary], which leaves it done and waits among the decisions; text of only spaces adds nothing
 	-> Queue.change
 + split(): dict
 	// each [interruption] step not done becomes an item of its own right after it, given its bot
@@ -425,7 +427,9 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 + human_steps: list[int]
 	// the number, from 1, of each step whose text starts with [human review] or [review summary]
 + decision_steps_not_done: list[tuple[int, str]]
-	// each [human review] step not ticked: its number and its question, the text after the mark; a [review summary] step asks nothing and is left out
+	// each [human review] step not ticked that the work reached, and each [review summary] step not ticked: its number and its question, the text after the mark
++ review_summaries_not_done: list[tuple[int, str]]
+	// each [review summary] step not ticked, the only decisions a done item still waits on
 + is_at_human_step: bool
 + awaits_review_tick: bool
 	// a [review summary] step is not ticked: the work waits on the person's tick, but asks nothing; added only once the robot called its card done, so a step the robot left unticked before it is no work to do

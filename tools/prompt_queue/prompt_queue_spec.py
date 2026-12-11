@@ -1016,9 +1016,36 @@ with describe(Queue):
                 self.queue.item(self.goal).wait_on_person()
                 expect(self.queue.prompts[0].text).to(equal("Write the scenarios"))
 
-            with it("waits to be done again once the person ticks the summary"):
+            # Card 855678f71fcb (2026-12-11): each reviewer's summary opened its done card again, so cards done hours
+            # before were listed as open work by queue.show.
+            with it("leaves the card done"):
+                expect(self.queue.prompts[0].is_done).to(equal(True))
+
+            with it("lists the summary among the decisions waiting on the person"):
+                expect([(decision["item"], decision["step"]) for decision in self.queue.waiting_decisions]).to(equal([(self.goal, 3)]))
+
+            with it("says its robot needs a review"):
+                expect(self.queue.robots_asking).to(equal({"Atlas": "please review"}))
+
+            with it("lists the card as no work to do in the queue's brief"):
+                expect(self.queue.show()).not_to(contain(self.goal))
+
+            with it("keeps the card on a flush until the person ticks the summary"):
+                self.queue.flush()
+                expect([prompt.id for prompt in self.queue.prompts]).to(contain(self.goal))
+
+            with it("takes the person's approval of the summary, the card still done"):
+                self.queue.item(self.goal).answer(3, "Yes, looks good")
+                expect([self.queue.prompts[0].is_done, self.queue.waiting_decisions]).to(equal([True, []]))
+
+            with it("stays done once the person ticks the summary"):
                 self.queue.item(self.goal).step(3).review_done()
-                expect(self.queue.prompts[0].is_waiting).to(equal(True))
+                expect([self.queue.prompts[0].is_done, self.queue.prompts[0].is_waiting]).to(equal([True, False]))
+
+            with it("comes off on a flush once the person ticked the summary"):
+                self.queue.item(self.goal).step(3).review_done()
+                self.queue.flush()
+                expect([prompt.id for prompt in self.queue.prompts]).not_to(contain(self.goal))
 
         with context("with the lead's card sent to the lead"):
             with before.each:

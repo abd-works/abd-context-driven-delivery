@@ -496,6 +496,13 @@ class ItemSteps:
         return [(number, _after_mark(step["text"])) for number, step in enumerate(self._steps, start=1)
                 if step["state"] != "done" and (step["text"].startswith(REVIEW_SUMMARY_MARK) or self._is_question_reached(number))]
 
+    @property
+    def review_summaries_not_done(self) -> list[tuple[int, str]]:
+        """Each reviewer's [review summary] the person has not ticked: its number, from 1, and its words after the mark.
+        These are the only decisions a done item still waits on, as a reviewer adds its summary after the work is done."""
+        return [(number, _after_mark(step["text"])) for number, step in enumerate(self._steps, start=1)
+                if step["state"] != "done" and step["text"].startswith(REVIEW_SUMMARY_MARK)]
+
     def _is_question_reached(self, number: int) -> bool:
         """Whether step number is a [human review] question every step of work before it is done for; the person's own
         steps before it, done or not, hold nothing back."""
@@ -789,6 +796,12 @@ class Item:
         return bool(self._is_done)
 
     @property
+    def is_finished(self) -> bool:
+        """Whether it is done with nothing left for the person: no reviewer's [review summary] waits on their tick, so a
+        flush may take it off without losing a decision."""
+        return self.is_done and not self.steps.awaits_review_tick
+
+    @property
     @data_field
     def robot(self) -> str:
         """The bot it is given to in sub-agent mode; empty for none."""
@@ -808,15 +821,22 @@ class Item:
 
     @property
     def waiting_decisions(self) -> list[WaitingDecision]:
-        """The decisions it waits on the person for, while it is open: each human step not ticked, a [human review]
+        """The decisions it waits on the person for: while it is open, each human step not ticked, a [human review]
         question or a [review summary], with its words; with none, itself when its text starts with [decision
-        required], its question the text after the mark, unless it waits at a human step."""
+        required], its question the text after the mark, unless it waits at a human step. Done, only each reviewer's
+        [review summary] not ticked, as the summary comes after the work."""
+        steps = [self._decision(number, question) for number, question in self._decision_steps]
         if self.is_done:
-            return []
-        steps = [self._decision(number, question) for number, question in self.steps.decision_steps_not_done]
+            return steps
         if steps or self.steps.is_at_human_step or not self._text.startswith(DECISION_MARK):
             return steps
         return [self._decision(0, self._text[len(DECISION_MARK):].strip())]
+
+    @property
+    def _decision_steps(self) -> list[tuple[int, str]]:
+        """The human steps not ticked that wait on the person: every one reached while it is open; done, only a
+        reviewer's [review summary]."""
+        return self.steps.review_summaries_not_done if self.is_done else self.steps.decision_steps_not_done
 
     def _decision(self, step: int, question: str) -> WaitingDecision:
         title = self.steps.title_of(step) if step else self._title
@@ -826,9 +846,9 @@ class Item:
     def asks_person(self) -> str:
         """What it waits on the person for, while it is open: a decision (ASKS_DECISION) when its text starts with
         [decision required] or the work has reached a [human review] question; a review (ASKS_REVIEW) when only a
-        [review summary] is not ticked; empty when it waits on the person for nothing."""
+        [review summary] is not ticked, done or not; empty when it waits on the person for nothing."""
         if self.is_done:
-            return ""
+            return ASKS_REVIEW if self.steps.awaits_review_tick else ""
         if self._text.startswith(DECISION_MARK) or self.steps.is_question_reached:
             return ASKS_DECISION
         return ASKS_REVIEW if self.steps.awaits_review_tick else ""
@@ -958,7 +978,7 @@ class Item:
     @mcp
     @agent_tool
     def add_step(self, text: str, title: str = "") -> dict:
-        """Add the person's words of text as this item's last step, not started, with title, a short statement in plain words, for a [human review] question or a [review summary] the decision's title the band shows, keeping every step it had in the state it was: a done item opens again, since it has work again. Text that is only spaces adds nothing and opens nothing. Answers only that it worked."""
+        """Add the person's words of text as this item's last step, not started, with title, a short statement in plain words, for a [human review] question or a [review summary] the decision's title the band shows, keeping every step it had in the state it was: a done item opens again, since it has work again, except for a reviewer's [review summary], which leaves it done and waits among the decisions for the person's tick. Text that is only spaces adds nothing and opens nothing. Answers only that it worked."""
         return self._held_queue.change(self._id, lambda found: found._add_step(text, title))
 
     @mcp
@@ -1034,7 +1054,7 @@ class Item:
         either way the decision closes, and an answer that is no approval names card, the card opened for its work."""
         if not step:
             return self._answer_own_decision(answer, on)
-        if self.is_done or not self.steps.asks(step):
+        if not any(asking == step for asking, _ in self._decision_steps):
             raise DecisionNotWaiting(self._id, step)
         if answer.is_approval:
             self.steps.keep_answer(step, answer, on)
@@ -1098,7 +1118,8 @@ class Item:
             return
         self.steps.add(words, title)
         self._has_steps = True
-        self._is_done = False
+        if not words.startswith(REVIEW_SUMMARY_MARK):
+            self._is_done = False
 
     def _attach(self, file: Path) -> None:
         self._attachments = [*(self._attachments or []), str(file)]
@@ -1342,7 +1363,7 @@ class Bot:
     @agent_tool
     def flush(self) -> dict:
         """Take this bot's done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, as queue.flush does for the whole queue; its items still to do, its theme and every other item stay. Answers only that it worked."""
-        return self._queue.take_off_items(lambda item: item.is_done and self._holds(item))
+        return self._queue.take_off_items(lambda item: item.is_finished and self._holds(item))
 
     @mcp
     @agent_tool
@@ -1879,8 +1900,8 @@ class Queue:
     @mcp
     @agent_tool
     def flush(self) -> dict:
-        """Take the done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, and leave the work still to do and every bot's theme. With no item done, nothing is taken off: every open item stays, so a flush never takes off work a bot may be doing. Answers only that it worked."""
-        return self.take_off_items(lambda item: item.is_done)
+        """Take the done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, and leave the work still to do, every done item whose reviewer's [review summary] still waits on the person's tick, and every bot's theme. With no item done, nothing is taken off: every open item stays, so a flush never takes off work a bot may be doing. Answers only that it worked."""
+        return self.take_off_items(lambda item: item.is_finished)
 
     def take_off_items(self, taken: Callable[[Item], bool]) -> dict:
         """Take the items taken picks off the queue into its archive, deleting their files, holding the queue's file from
