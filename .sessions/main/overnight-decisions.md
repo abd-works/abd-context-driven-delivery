@@ -165,3 +165,12 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **The two "over 2 s" answers** were machine load: two runs overlapped. Run alone, the slowest answers were 1.56 s and 1.69 s.
     - **Graph's decision:** the 2 s budget stays. Busy overnight runs may miss it now and then.
     - **Graph** is on 60058fc5eccd next, then 345c0526461c.
+63. **Analyst e2fc71b7fec8 done** (aad1286f6, 536aab566, 1d39fb671, 3870b5578, 4c100d12a). Goes live at the next restart.
+    - **Changes:**
+      - screen-story-budget counts only screens with no linked views (0 findings, was 6);
+      - screens with no regions are reported (5);
+      - colours-from-the-theme accepts the practices' colours and checks explorer.dc.html (14 pages, was 29);
+      - a new rule, interaction-names-are-unique, finds 8 duplicate names on 7 screens.
+    - **Analyst's decision:** the brand copy keeps its own variable names, because 44 templates use them, but its colours now match css/brand.css. --info #3B82F6 was removed.
+    - **Lead's decision:** "every pane off" gets a region for the empty frame it draws, rather than a rule exception. Sent to Mockup with the colour and duplicate-name findings.
+    - **Reading df1f8e4d6e28 done** (39408af9c): a lost-edge example now fails when the unlinked_files & held part of RelinkedFiles is removed. 75 pass.
