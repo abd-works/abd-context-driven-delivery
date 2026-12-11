@@ -1,6 +1,8 @@
 """How Clean Engineering reads code into its graph: each class's properties and operations, and the edges that say which
 class a property's value is and which parameters an operation takes."""
 
+import os
+
 from expects import be_true, contain, equal, expect, have_key
 from mamba import before, context, description, it
 
@@ -19,6 +21,9 @@ _CART = (
     "    def __init__(self) -> None:\n"
     "        self.lines = []\n"
 )
+# A till whose documentation carries an internal-design heading, and the same file at the same size without it.
+_TILL = '"""The till.\n\n## Internal\n\nHow takings are kept."""\n\n\nclass Till:\n    pass\n'
+_TILL_UNNOTED = _TILL.replace("## Internal", "## Overview")
 
 
 # A Clean Engineering class model of the shop folder, describing a ledger no code declares yet.
@@ -282,7 +287,7 @@ with description("Clean Engineering reading code into its graph"):
             self.fixture = practice_from_files({
                 "shop/.context/module-context.md": "# Shop\n",
                 "shop/cart.py": _CART,
-                "shop/till.py": '"""The till.\n\n## Internal\n\nHow takings are kept."""\n\n\nclass Till:\n    pass\n',
+                "shop/till.py": _TILL,
             })
             (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
             formats = self.fixture.practice.formats
@@ -301,6 +306,51 @@ with description("Clean Engineering reading code into its graph"):
 
         with it("should keep what the unchanged files document"):
             expect(self.shop.get_fact("public_source_internal")).to(equal("heading"))
+
+    # Card 6f0dc3a37b1d: the documentation a sibling wrote is kept only while the file is as the read that parsed it
+    # found it, so an edit the kept time and size cannot tell apart, or one made while a read parsed the file, is read.
+    with context("with a sibling edited while a read parses it"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/till.py": _TILL})
+            till = self.fixture.root / "shop/till.py"
+            till.write_text(_TILL + "\n", encoding="utf-8")
+            formats = self.fixture.practice.formats
+            for_file = type(formats).for_file
+            edit = lambda path: till.write_text(_TILL_UNNOTED + "\n\n# edited while parsed\n", encoding="utf-8") if path.name == "till.py" else None
+            type(formats).for_file = lambda held, path: (edit(path), for_file(held, path))[1]
+            try:
+                self.fixture.practice.reading.graph.refresh([str(till)])
+            finally:
+                type(formats).for_file = for_file
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should read what the sibling documents now at the next refresh"):
+            expect(self.shop.get_fact("public_source_internal")).to(equal(""))
+
+    with context("with a sibling rewritten at the same size and modification time"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/till.py": _TILL})
+            till = self.fixture.root / "shop/till.py"
+            stamp = till.stat()
+            till.write_text(_TILL_UNNOTED, encoding="utf-8")
+            os.utime(till, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+            (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should read what the sibling documents now"):
+            expect(self.shop.get_fact("public_source_internal")).to(equal(""))
+
+    with context("with a sibling deleted and refreshed"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/till.py": _TILL})
+            self.till = (self.fixture.root / "shop/till.py").resolve()
+            self.till.unlink()
+            self.fixture.practice.reading.graph.refresh([str(self.till)])
+
+        with it("should keep no documentation of the file deleted"):
+            expect(self.till in self.fixture.practice.reading.kept_documentation).to(equal(False))
 
     # Card 3010252d6928 (#187): a refresh linked the type of every property, operation and parameter the practice holds
     # again, about 2 s of each one-file refresh of this repository; it links again only those of the files it links

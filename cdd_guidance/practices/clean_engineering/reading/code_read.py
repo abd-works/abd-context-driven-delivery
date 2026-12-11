@@ -5,6 +5,7 @@ read (``GraphReading.read_working_copy``), so nothing one read finds stays on th
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from pathlib import Path, PurePosixPath
@@ -78,6 +79,8 @@ class CodeRead:
         self._tried: dict[Path, Module | None] = {}
         self._modules: dict[Path, Module] = {}
         self._unreadable: dict[Path, str] = {}
+        # The digest of the text each file this read parsed was parsed from, by its resolved path (*KeptDocumentation*).
+        self._parsed_texts: dict[Path, str] = {}
 
     def read(self) -> None:
         """Parse the files, add the folders, classes, and members they hold, join or add each class a model document
@@ -124,6 +127,7 @@ class CodeRead:
         text = self._text_of(file)
         if text is None:
             return None
+        self._parsed_texts[file.resolve()] = text_digest(text)
         try:
             parsed = self._reading.practice.formats.for_file(file).parse(text)
         except UnreadableSource as unreadable:
@@ -148,22 +152,25 @@ class CodeRead:
 
     def _record_public_sources(self) -> None:
         """Give each folder the documentation of its own public source files: each one this read parsed, and each one
-        an edited-file scope left out, as an earlier read kept it while the file has not changed since, else read now
-        (*KeptDocumentation*). A file that cannot be read counts as a file with no documentation."""
+        an edited-file scope left out, as an earlier read kept it while the file holds the text that read parsed, else
+        read now (*KeptDocumentation*). A file that cannot be read counts as a file with no documentation. What was kept
+        for a file no longer in its folder is dropped."""
         kept = self._reading.kept_documentation
-        for folder, paths in self._folders.public_files():
+        for folder, directory, paths in self._folders.public_files():
+            kept.forget_all_in_but(directory.resolve(), {path.resolve() for path in paths})
             folder.source_facts.take_public_sources([self._documentation_of(path, kept) for path in paths])
 
     def _documentation_of(self, path: Path, kept: "KeptDocumentation") -> str:
         """The documentation the public source file at path writes: from this read's parse when it parsed the file, else
-        as kept while the file has not changed since, else from a parse now; kept for the next read either way. A file
-        that does not parse is kept on its folder with the reason either way."""
+        as kept while the file holds the text it was parsed from, else from a parse now; kept for the next read either
+        way, under the digest of the text the parse read. A file that does not parse is kept on its folder with the
+        reason either way."""
         resolved = path.resolve()
         found = kept.of(resolved) if resolved not in self._tried else None
         if found is None:
             module = self._module_of(path)
             found = (module.documentation if module is not None else "", self._unreadable.get(path))
-            kept.keep(resolved, *found)
+            kept.keep(resolved, self._parsed_texts.get(resolved), *found)
         elif found[1] is not None:
             self._unreadable[path] = found[1]
         return found[0]
@@ -171,33 +178,48 @@ class CodeRead:
 
 class KeptDocumentation:
     """The documentation each public source file wrote when a read last parsed it, and the reason it did not parse
-    when it did not, with the file's modification time and size then, kept on the practice's reading from one read to
-    the next. A folder's facts count the documentation of every public source file in it, and keep each one that does
-    not parse, so a refresh of one file parsed each of its siblings again, about 1.3 s of each one-file refresh of this
-    repository (#187); a sibling is parsed again only when it changed since."""
+    when it did not, with the digest of the text that read parsed, kept on the practice's reading from one read to the
+    next. A folder's facts count the documentation of every public source file in it, and keep each one that does not
+    parse, so a refresh of one file parsed each of its siblings again, about 1.3 s of each one-file refresh of this
+    repository (#187); a sibling is parsed again only when its text is no longer the text parsed. The text, not the
+    file's modification time and size, says so: an edit made while a read parsed the file, or one of the same size
+    within the time the file system can tell apart, leaves the time and size as they were kept."""
 
     def __init__(self) -> None:
-        self._kept: dict[Path, tuple[tuple[int, int], str, str | None]] = {}
+        self._kept: dict[Path, tuple[str, str, str | None]] = {}
 
-    def keep(self, file: Path, documentation: str, unreadable: str | None) -> None:
-        stamp = _stamp(file)
-        if stamp is not None:
-            self._kept[file] = (stamp, documentation, unreadable)
+    def __contains__(self, file: Path) -> bool:
+        return file in self._kept
+
+    def keep(self, file: Path, parsed_text: str | None, documentation: str, unreadable: str | None) -> None:
+        """Keep what the file at file documents, parsed from the text whose digest is parsed_text; nothing for a file
+        whose text no read could take, which is read again each time."""
+        if parsed_text is not None:
+            self._kept[file] = (parsed_text, documentation, unreadable)
 
     def of(self, file: Path) -> tuple[str, str | None] | None:
-        """The documentation kept for the file at file, with the reason it did not parse or none, while it has the time
-        and size it had then; none otherwise."""
+        """The documentation kept for the file at file, with the reason it did not parse or none, while it holds the
+        text it was parsed from; none otherwise."""
         kept = self._kept.get(file)
-        return (kept[1], kept[2]) if kept is not None and kept[0] == _stamp(file) else None
+        return (kept[1], kept[2]) if kept is not None and kept[0] == _digest_of(file) else None
+
+    def forget_all_in_but(self, directory: Path, files: set[Path]) -> None:
+        """Drop what is kept for each file of directory but files, the ones still in it."""
+        for gone in [file for file in self._kept if file.parent == directory and file not in files]:
+            del self._kept[gone]
 
 
-def _stamp(file: Path) -> tuple[int, int] | None:
-    """The file's modification time and size; none for a file that is not there."""
+def text_digest(text: str) -> str:
+    """A digest of a source file's text, which tells two texts apart wherever they differ."""
+    return hashlib.blake2b(text.encode("utf-8"), digest_size=16).hexdigest()
+
+
+def _digest_of(file: Path) -> str | None:
+    """The digest of the text the file holds now; none for a file the disk cannot give as text."""
     try:
-        status = file.stat()
-    except OSError:
+        return text_digest(file.read_text(encoding=SOURCE_ENCODING))
+    except (OSError, UnicodeDecodeError):
         return None
-    return status.st_mtime_ns, status.st_size
 
 
 class OutsideScope:
@@ -597,13 +619,13 @@ class CodeFolders:
         self._nodes: "dict[str, Node]" = {}
         self._imports: dict[str, list[str]] = {relative: [] for relative in self._modules}
 
-    def public_files(self) -> list[tuple[Module, list[Path]]]:
-        """Each folder's Module with its own public source files."""
+    def public_files(self) -> list[tuple[Module, Path, list[Path]]]:
+        """Each folder's Module with its directory and its own public source files."""
         found = []
         for relative, folder in self._modules.items():
             directory = self._root / relative
             paths = (path for path in directory.iterdir() if path.is_file() and path.suffix.lower() in self._suffixes)
-            found.append((folder, sorted(path for path in paths if self._is_public_source(path.name))))
+            found.append((folder, directory, sorted(path for path in paths if self._is_public_source(path.name))))
         return found
 
     def _is_public_source(self, file_name: str) -> bool:
