@@ -465,11 +465,13 @@ function MarkerView($: EngineInterface, e: AbovePromptEvent, key: string, isOpen
 }
 
 /** A line's controls, in a box of one width at the line's right end, in one order on every line: …, then ⧉ and ✓ or ☑
- * and 📎, so the … of every line stands at one x. */
-function ControlsView($: EngineInterface, e: AbovePromptEvent, key: string, controls: RenderChildren[]) {
+ * and 📎, so the … of every line stands at one x. In the Outstanding box, which is narrower by its border, the box is
+ * that width at least and grows to its controls, taking the room from the title, so the last control stays inside the
+ * border: staying inside it comes before lining up with the cards. */
+function ControlsView($: EngineInterface, e: AbovePromptEvent, key: string, controls: RenderChildren[], isFixed = true) {
   const { Box } = $.ui.resolve(e)
   return (
-    <Box key={key} width={CONTROLS_COLUMNS} flexShrink={0} flexDirection="row" alignItems="center" gap={1}>
+    <Box key={key} width={isFixed ? CONTROLS_COLUMNS : undefined} minWidth={isFixed ? undefined : CONTROLS_COLUMNS} flexShrink={0} flexDirection="row" alignItems="center" gap={1}>
       {controls}
     </Box>
   )
@@ -619,7 +621,7 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
 
 /** One robot on one line, from the band's left edge: its picture, how many of its cards are done, such as 0/8, its
  * name and its topic dim and cut to the line, and in the controls box at the line's end, flush. The picture and the
- * name are coloured by where it stands (robotStandingOf): orange while it works a card, yellow, the person's colour,
+ * name are coloured by where it stands (robotStandingOf): orange while its sub-agent runs, yellow, the person's colour,
  * while one of its cards has a decision waiting, a question or a review summary, as the decisions listed at the top of
  * the band are, grey while it is idle. A press on the picture or the count opens its queue under its line and closes
  * it again; a press on its name or its topic opens a box to edit it. */
@@ -630,9 +632,10 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
   const name = agentNameOf(task, place)
   const items = robotPromptsOf(state.queue.prompts, task, place)
   const kind = byRobotName(state.kinds, name) as RobotKind
-  const progress = robotStateOf(items, state.startedRobots.includes(name))
+  const progress = robotStateOf(items, state.workingRobots.includes(name))
   const standing = robotStandingOf(progress, state.waitingDecisions.some(decision => items.some(item => item.id === decision.item)))
   const colour = STANDING_COLOURS[standing]
+  const standingTip = standingTipOf(standing, items)
   const picture = 'Svg' in elements
     ? <elements.Svg key={`robot-${number}`} source={robotOfKindSvgOf(kind, place, standing)} alt={`${name}, a ${kind ? `${kind} ` : ''}robot`} width={ROBOT_PIXELS} height={ROBOT_PIXELS} />
     : <Text key={`robot-${number}`} color={colour}>🤖</Text>
@@ -649,13 +652,15 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
     <Box key={`agent-robot-${number}`} flexDirection="column" width="100%">
       <Box key={`agent-robot-row-${number}`} flexDirection="row" alignItems="center" gap={1} width="100%" hover={{ backgroundColor: HOVER_TINT }}>
         <Box key={`robot-box-${number}`} flexShrink={0}>
-          <Button key={`collapse-agent-${number}`} plain label={name} onPress={() => toggleAgentQueue($, place)}>{picture}</Button>
+          {TipView(elements, `collapse-agent-${number}`, standingTip,
+            <Button key={`collapse-agent-${number}`} plain label={name} onPress={() => toggleAgentQueue($, place)}>{picture}</Button>)}
         </Box>
         <Box key={`agent-progress-box-${number}`} flexShrink={0}>
           {QuietButtonView(elements, `agent-progress-${number}`, count, robotCountTipOf(items, progress), () => toggleAgentQueue($, place))}
         </Box>
         <Box key={`agent-name-box-${number}`} flexShrink={0}>
-          {PressedWordsView($, e, `agent-name-${number}`, name, <Text bold color={colour}>{name}</Text>, () => editRobotName($, name))}
+          {TipView(elements, `agent-name-${number}`, standingTip,
+            PressedWordsView($, e, `agent-name-${number}`, name, <Text bold color={colour}>{name}</Text>, () => editRobotName($, name)))}
         </Box>
         <Box key={`agent-theme-box-${number}`} flexGrow={1} flexShrink={1} minWidth={0}>
           {PressedWordsView($, e, `agent-theme-${number}`, topic || 'add a topic',
@@ -673,11 +678,23 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
 }
 
 /** Where a robot stands, as its picture and name are coloured: asking while one of its cards has a decision waiting,
- * whatever else is so; working while it works its cards; idle otherwise. */
+ * whatever else is so; working while its sub-agent is in a turn; idle otherwise, cards under way or not. */
 function robotStandingOf(progress: string, isAsking: boolean): RobotStanding {
   if (isAsking) return 'asking'
   return progress === WORKING ? 'working' : 'idle'
 }
+
+/** The tip on a robot's picture and name, naming where it stands in the words of its colour: Working on the card it
+ * works, its first card not done, by its title cut to a short line; Waiting for your decision; or Not working. */
+function standingTipOf(standing: RobotStanding, items: QueuedPrompt[]): string {
+  if (standing === 'asking') return 'Waiting for your decision'
+  if (standing === 'idle') return 'Not working'
+  const card = items.find(item => !item.is_done && (item.steps ?? []).some(step => step.state === 'in_progress')) ?? items.find(item => !item.is_done)
+  return card ? `Working on ${cutAtWord(shownTitleOf(titleOf(card)), STANDING_TIP_COLUMNS)}` : 'Working'
+}
+
+/** The most columns of a card's title a robot's tip names, so the tip stays one short line over the band. */
+const STANDING_TIP_COLUMNS = 50
 
 /** The colour of a robot's name for where it stands, the same as its picture's. */
 const STANDING_COLOURS: Record<RobotStanding, string> = { working: LOOK.accent, asking: LOOK.human, idle: IDLE_GREY }
@@ -707,24 +724,30 @@ function shownTopicOf(topic: string): string {
   return cutAtWord(topic, TOPIC_SHOWN_COLUMNS)
 }
 
-/** Where a robot stands, read from its own cards: done once every card is done; working while the queue saw its
- * sub-agent launched or one of its open cards has a step done or under way, since a robot launched before the queue
- * could see it still moves its cards; not started only when none of that is so. */
-function robotStateOf(items: { is_done?: boolean; steps?: { state: string }[] }[], isLaunched: boolean): string {
+/** Where a robot stands: working only while its sub-agent is in a turn, a live run, since nothing else moves its
+ * cards; otherwise done once every card is done, paused while one of its open cards has a step done or under way, and
+ * not started when none has. A card in progress with no sub-agent running is a robot stopped, not one at work. */
+function robotStateOf(items: { is_done?: boolean; steps?: { state: string }[] }[], isRunning: boolean): string {
+  if (isRunning) return WORKING
   if (items.length > 0 && items.every(item => item.is_done)) return DONE
   const hasBegun = items.some(item => !item.is_done && (item.steps ?? []).some(step => step.state !== 'pending'))
-  return isLaunched || hasBegun ? WORKING : NOT_STARTED
+  return hasBegun ? PAUSED : NOT_STARTED
 }
 
 /** Beside a robot whose cards are all done. */
 const DONE = 'done'
-/** Beside a robot that is working its cards. */
+/** Beside a robot whose sub-agent is in a turn now. */
 const WORKING = 'working'
+/** Beside a robot with a card under way and no sub-agent running: it was stopped, or ended its turn short. */
+const PAUSED = 'paused'
 /** Beside a robot with cards to do that nothing has begun: a name on a card is not a robot that runs. */
 const NOT_STARTED = 'not started'
 
 /** About two lines tall, in the desktop's pixels: a robot stands out over its column. */
 const ROBOT_PIXELS = 28
+
+/** The cells left empty between the Outstanding box's last control and its right border, so ✓ never meets the border. */
+const OUTSTANDING_RIGHT_SPACE = 1
 
 /** Every decision waiting on the person, in one section at the top of the band: one box, outlined in the person's
  * colour, holding its heading, ▸ Outstanding decisions (3), and, once opened, each decision under the heading in its
@@ -735,7 +758,7 @@ function OutstandingDecisionsView($: EngineInterface, e: AbovePromptEvent, state
   const label = `Outstanding decisions (${count})`
 
   return (
-    <Box key="outstanding-decisions" flexDirection="column" width="100%" rowGap="sm" paddingLeft={1}
+    <Box key="outstanding-decisions" flexDirection="column" rowGap="sm" paddingLeft={1} paddingRight={OUTSTANDING_RIGHT_SPACE}
       borderStyle="round" borderColor={LOOK.human}>
       <Box key="outstanding-decisions-heading" flexDirection="row" alignItems="center" gap={1} width="100%">
         {MarkerView($, e, 'outstanding-decisions-marker', state.isDecisionsShown, () => toggleOutstandingDecisions($))}
@@ -782,7 +805,7 @@ function DecisionView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue
           decision.step > 0 && place !== -1
             ? QuietButtonView(elements, `${key}-review`, '✓', 'Done', () => reviewStepDone($, prompts[place]!, decision.step - 1))
             : null,
-        ])}
+        ], !isOutstanding)}
       </Box>
       {isOpen && (
         <Box key={`${key}-opened`} flexDirection="column" width="100%" rowGap="sm" paddingLeft={BODY_INDENT} paddingRight={CONTROLS_COLUMNS}>

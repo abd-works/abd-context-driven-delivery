@@ -193,8 +193,9 @@ export type QueueState = {
   /** Each robot's kind, strategic or tactical, by its name as the queue spells it: a strategic robot is drawn with its
    * own detailed robot, any other with today's. */
   kinds: Record<string, string>
-  /** The robots whose sub-agent an Agent call launched: any other robot on the queue shows it has not started. */
-  startedRobots: string[]
+  /** The robots whose sub-agent is in a turn now, a live run: only these are drawn working; a robot with cards under
+   * way and no sub-agent running is idle, since nothing moves its cards. */
+  workingRobots: string[]
   notice: string
   /** The cards selected to send to another chat. */
   selected: string[]
@@ -224,11 +225,11 @@ export type ChatChoice = { id: string; name: string }
 export async function currentQueue($: EngineInterface): Promise<QueueState> {
   // Every value is read at once, and the queue only once: each read is a call to the engine that copies what it holds,
   // and the queue is the size of every card's text, so reading it again for each field it gives made a draw slow.
-  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened, outstandingOpened, chosenLine] = await Promise.all([
+  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened, outstandingOpened, chosenLine, inTurn] = await Promise.all([
     heldQueue($), read($, isExpanded), read($, isPlaying), read($, editing), read($, openSteps), read($, shownDoneSteps),
     read($, expandedAgents), read($, tasks), read($, robotAgents), read($, notice), read($, selected), read($, answeredDecisions),
     read($, isDecisionsShown), read($, fullRunTiers), read($, chatChoices), read($, openCards), read($, openDecisions), read($, outstandingOpen),
-    read($, toolbarLine),
+    read($, toolbarLine), read($, workingAgents),
   ])
   const prompts = withCardsOpened(held.prompts, cardsOpened)
   return {
@@ -245,7 +246,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     tasks: robotsOf(prompts, described),
     themes: held.themes ?? {},
     kinds: held.kinds ?? {},
-    startedRobots: Object.keys(robots),
+    workingRobots: Object.keys(robots).filter(robot => inTurn.includes(robots[robot]!)),
     notice: shownNotice,
     selected: selectedOn(prompts, chosen),
     waitingDecisions: withDecisionsOpened(notAnswered(held.waiting_decisions ?? [], answered), decisionsOpened),

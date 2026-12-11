@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { INSTRUCTIONS_FILE } from './queue/queue-instructions'
 import { QUEUE_INSTRUCTIONS_COPY } from './queue/queue-instructions.test.fixture'
 import { IDLE_GREY, LOOK, robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
-import { storyPathRuns } from './queue/queue-view'
+import { shownTitleOf, storyPathRuns, titleOf } from './queue/queue-view'
 
 const BAND = {
   plugin: 'prompt-queue',
@@ -1553,6 +1553,45 @@ test("Outstanding decisions is one box, its heading at the top and its decisions
   const inside = JSON.stringify(section)
   expect([section?.props.borderStyle, heading?.text.replace(/\s+/g, ' '), inside.includes('"outstanding-decisions-list"'), ((list?.children as { props: Record<string, unknown> }[])[0]!.props.width as number) > 0, JSON.stringify(list).includes('◆'), JSON.stringify(list).includes('#E5B81A')])
     .toEqual(['round', '▾Outstanding decisions (2)', true, true, false, true])
+})
+
+/** The fewest columns a drawn element needs, as a terminal lays it out: a box of a fixed width takes that width, one
+ * that may shrink to nothing (minWidth 0) takes none, a row its children side by side with their gaps, a column its
+ * widest child, each with its padding and border; a box placed out of the flow, such as a tip, takes none. */
+function leastColumnsOf(node: unknown): number {
+  if (typeof node === 'string' || typeof node === 'number') return [...String(node)].length
+  if (typeof node !== 'object' || node === null) return 0
+  const { type, props = {}, children = [] } = node as DrawnNode
+  if (props.position === 'absolute' || props.display === 'none') return 0
+  if (typeof props.width === 'number') return props.width
+  if (props.minWidth === 0) return 0
+  if (type === 'Text') return String(props.wrap ?? '').startsWith('truncate') ? 1 : children.reduce<number>((sum, child) => sum + leastColumnsOf(child), 0)
+  if (type === 'Button' && children.length === 0) return [...String(props.label ?? '')].length
+  const drawn = children.map(leastColumnsOf)
+  const gap = typeof props.gap === 'number' ? props.gap : 0
+  const content = props.flexDirection === 'column' ? Math.max(0, ...drawn) : drawn.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, drawn.length - 1)
+  const padding = (Number(props.paddingLeft ?? props.paddingX ?? 0)) + (Number(props.paddingRight ?? props.paddingX ?? 0))
+  const border = props.borderStyle ? 2 : 0
+  return Math.max(content + padding + border, typeof props.minWidth === 'number' ? props.minWidth : 0)
+}
+
+// The person, 2026-12-10 ("doh"): in the Outstanding box the decision's ✓ sat on and past the box's right border, the
+// rounded corner running through it. The box takes its width from the band, never 100% beside its own border, keeps a
+// cell before its right border, and lets its controls grow into the title's room rather than past the border.
+test('nothing in the Outstanding box is wider than its inner width, and its last control keeps a cell before the border', async ($, on) => {
+  const seeded = seedQueue(on, true, '', DECIDING)
+  seeded.stored.isDecisionsShown = { value: true, version: 1 }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const section = await ui.find({ type: 'Box', key: 'outstanding-decisions' }) as DrawnNode | undefined
+  const controls = (await ui.findAll({ type: 'Box' })).filter(box => String(box.props.key ?? box.key ?? '').match(/^outstanding-decision-.*-controls$/))
+  await ui.unmount()
+
+  const BAND_COLUMNS = 50
+  const props = section?.props ?? {}
+  const inner = BAND_COLUMNS - 2 - 2 - Number(props.paddingLeft ?? 0) - Number(props.paddingRight ?? 0)
+  const widest = Math.max(...(section?.children ?? []).map(leastColumnsOf))
+  expect([props.width, Number(props.paddingRight ?? 0) >= 1, widest <= inner, controls.length > 0, controls.every(box => box.props.width === undefined && typeof box.props.minWidth === 'number')])
+    .toEqual([undefined, true, true, true, true])
 })
 
 test("folded, the Outstanding decisions box holds its heading alone", async ($, on) => {
@@ -3415,9 +3454,10 @@ test('an Agent call that returned a launched agent starts its robot', async ($, 
 
 // The person: "orange is working, yellow waiting for decision, grey both with grey title not working, paused or not
 // started". A robot's picture and name take the colour of where it stands.
-test('a robot whose sub-agent was launched is orange, picture and name, and one not started is grey', async ($, on) => {
+test('a robot whose sub-agent is in a turn is orange, picture and name, and one not started is grey', async ($, on) => {
   const seeded = groupedQueue(on)
   seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  seeded.stored.workingAgents = { value: ['s1'], version: 1 }
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const [sparky, bolt] = [await ui.find({ type: 'Text', text: 'Sparky' }), await ui.find({ type: 'Text', text: 'Bolt' })]
@@ -3428,9 +3468,59 @@ test('a robot whose sub-agent was launched is orange, picture and name, and one 
     .toEqual([LOOK.accent, true, IDLE_GREY, true])
 })
 
-/** Bolt's one card, 'b', changed as given, and the text of Bolt's line on the robot list. */
-async function boltLineWith($: TestEngine, on: TestOn, card: Record<string, unknown>): Promise<[string, unknown]> {
+// The person, 2026-12-10, with only Queue running: "OK, then all other bots and their names should be grey!" Working
+// is a live run, Bolt's sub-agent in a turn, never a card in progress or a robot once launched.
+test('a robot launched once whose sub-agent is not in a turn now is grey, picture and name', async ($, on) => {
   const seeded = groupedQueue(on)
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  seeded.stored.workingAgents = { value: ['some-other-agent'], version: 1 }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const sparky = await ui.find({ type: 'Text', text: 'Sparky' })
+  const sparkyRobot = JSON.stringify(await ui.find({ type: 'Box', key: 'robot-box-1' }))
+  await ui.unmount()
+
+  expect([sparky?.props.color, sparkyRobot.includes(JSON.stringify(robotSvgOf(0, 'idle')).slice(1, -1))]).toEqual([IDLE_GREY, true])
+})
+
+/** The tip on Sparky's picture and on its name, its sub-agent s1 in a turn when isRunning, and Sparky's first card. */
+async function sparkyTips($: TestEngine, on: TestOn, isRunning: boolean, waiting: { item: string; step: number; question: string; title: string; is_open: boolean }[] = []) {
+  const seeded = groupedQueue(on)
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  seeded.stored.workingAgents = { value: isRunning ? ['s1'] : [], version: 1 }
+  if (waiting.length > 0) {
+    const held = seeded.stored.queue!.value as Record<string, unknown>
+    seeded.stored.queue = { value: { ...held, waiting_decisions: waiting }, version: 2 }
+  }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const boxes = [await ui.find({ type: 'Box', key: 'collapse-agent-1-tip' }), await ui.find({ type: 'Box', key: 'agent-name-1-tip' })]
+  await ui.unmount()
+  // A tip is the last child of its control's box, placed out of the flow: its words, apart from the control's own.
+  return boxes.map(box => JSON.stringify((box?.children as unknown[] | undefined)?.at(-1) ?? '').match(/"children":\["([^"]*)"\]/)?.[1] ?? '')
+}
+
+// The person, 2026-12-10: "and the tooltip should say not working". The picture and the name name where the robot stands.
+test("a grey robot's picture and name say Not working in their tip", async ($, on) => {
+  expect(await sparkyTips($, on, false)).toEqual(['Not working', 'Not working'])
+})
+
+test("an orange robot's picture and name say Working on its card's title in their tip", async ($, on) => {
+  const working = `Working on ${shownTitleOf(titleOf(QUEUED[0] as never))}`
+  expect(await sparkyTips($, on, true)).toEqual([working, working])
+})
+
+test("a yellow robot's picture and name say Waiting for your decision in their tip", async ($, on) => {
+  expect(await sparkyTips($, on, true, [{ item: 'a', step: 1, question: 'Look at it', title: 'Look at it', is_open: false }])).toEqual(['Waiting for your decision', 'Waiting for your decision'])
+})
+
+/** Bolt's one card, 'b', changed as given, and the text of Bolt's line on the robot list; Bolt's sub-agent, b1, in a
+ * turn now when isRunning. */
+async function boltLineWith($: TestEngine, on: TestOn, card: Record<string, unknown>, isRunning = false): Promise<[string, unknown]> {
+  const seeded = groupedQueue(on)
+  if (isRunning) {
+    seeded.stored.robotAgents = { value: { Bolt: 'b1' }, version: 1 }
+    seeded.stored.workingAgents = { value: ['b1'], version: 1 }
+  }
   const held = seeded.stored.queue!.value as { prompts: Record<string, unknown>[] }
   seeded.stored.queue = { value: { ...held, prompts: held.prompts.map(prompt => prompt.id === 'b' ? { ...prompt, ...card } : prompt) }, version: 2 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -3446,9 +3536,14 @@ test('a robot whose cards are all done counts them all and is grey, as it works 
   expect(await boltLineWith($, on, { is_done: true })).toEqual(['1/1', IDLE_GREY])
 })
 
-test('a robot with a step under way is orange, working, though the queue never saw its sub-agent launched', async ($, on) => {
+test('a robot with a card in progress and no live run is grey: nothing moves its card', async ($, on) => {
   const steps = [{ text: 'Run it', state: 'done' }, { text: 'Fix it', state: 'in_progress' }]
-  expect(await boltLineWith($, on, { steps, step_pointer: 1 })).toEqual(['0/1', LOOK.accent])
+  expect(await boltLineWith($, on, { steps, step_pointer: 1 })).toEqual(['0/1', IDLE_GREY])
+})
+
+test('a robot with a card in progress whose sub-agent is in a turn is orange, working', async ($, on) => {
+  const steps = [{ text: 'Run it', state: 'done' }, { text: 'Fix it', state: 'in_progress' }]
+  expect(await boltLineWith($, on, { steps, step_pointer: 1 }, true)).toEqual(['0/1', LOOK.accent])
 })
 
 // Asked 2026-12-01: the handoff's cards came onto the queue for the lead, given to no robot, and play then showed them
