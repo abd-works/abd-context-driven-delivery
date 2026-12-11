@@ -12,7 +12,7 @@ from mamba import after, before, context, description, it
 from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, OUTLINE, OUTLINE_PATH, LinkedTermsProject
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
-from cdd_guidance.practices.ux.model.nodes import Screen
+from cdd_guidance.practices.ux.model.nodes import Interaction, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import linked, path_of
 
@@ -93,6 +93,23 @@ def _two_actions_ux_map() -> UxMap:
     return ux_map
 
 
+def _paired_ux_map() -> UxMap:
+    """The screen carries out both When→Then pairs of the scenario with two actions, so each pair is a step group: the
+    Given, the first When and its Then; then the second When and its Then."""
+    screen = Screen("Cart", 1)
+    screen.prototype = "screens/add-line-to-cart.dc.html"
+    screen.show_story(linked(_LINE_EPICS, "Add Line To Cart"))
+    scenario = "Add Line To Cart › Add a line, then remove one"
+    for name, (when, then) in (("add a line", ((2, "the Customer adds a line on plan Ace"), (3, "the cart holds Atlas and Ace"))),
+                               ("remove a line", ((4, "the Customer removes the Atlas line"), (5, "the cart holds only Ace")))):
+        interaction = Interaction(name, len(screen.interactions))
+        interaction.pair_with(linked(_LINE_EPICS, f"{scenario} › {when[1]}", when[0]), [linked(_LINE_EPICS, f"{scenario} › {then[1]}", then[0])])
+        screen.append_interaction(interaction)
+    ux_map = UxMap.create()
+    ux_map.append_screen(screen)
+    return ux_map
+
+
 def _explored(story_map: StoryMap, ux_map: UxMap, *calls: list) -> dict:
     files = GraphCanvas.of(story_map, ux_map).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
@@ -115,6 +132,43 @@ def _rows(story_map: StoryMap, open_all: bool = False) -> list:
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
     answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
     return [tuple(row) for row in json.loads(answer.stdout)]
+
+
+def _every_row(story_map: StoryMap) -> list:
+    """Every row the explorer's tree draws for story_map, every row opened, each as its label, its level in the tree, the
+    indent it is drawn with, whether it is set in as an And or But, and the path ids it ends with."""
+    run = _RUN.replace("const shown = explorer.renderVals();", (
+        "for (let round = 0; round < 10; round += 1) explorer.renderVals().rows.filter((row) => row.mark === '›' && row.markCls === 'sm-chev').forEach((row) => row.pick());\n"
+        "const shown = explorer.renderVals();")).replace(
+        "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
+        "console.log(JSON.stringify(shown.rows.map((row) => [row.label, row.level, row.indent, / sm-and/.test(row.cls), row.anchor])));")
+    files = GraphCanvas.of(story_map, UxMap.create()).files()
+    code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+    answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
+    return [tuple(row) for row in json.loads(answer.stdout)]
+
+
+def _continued_map() -> StoryMap:
+    """Add Line To Cart under Choose Lines › Choose Lines, its scenario's Given continued by an And and its Then by a
+    But."""
+    story_map = StoryMap()
+    epic, sub_epic = Epic("Choose Lines", 1), Epic("Choose Lines", 1)
+    story = Story("Add Line To Cart", 1)
+    scenario = Scenario("Add one more line", 1)
+    given = Step("the Customer has a cart", StepType.GIVEN, 1)
+    given.keyword = "Given"
+    given.continue_with("And", "the cart holds one Atlas line")
+    when = Step("the Customer adds one more line on plan Ace", StepType.WHEN, 2)
+    when.keyword = "When"
+    then = Step("the cart holds Atlas and Ace", StepType.THEN, 3)
+    then.keyword = "Then"
+    then.continue_with("But", "the cart holds no Data Freedom line")
+    scenario.steps.extend([given, when, then])
+    story.scenarios.append(scenario)
+    sub_epic.stories.append(story)
+    epic.epics.append(sub_epic)
+    story_map.epics.append(epic)
+    return story_map
 
 
 def _story_with_a_scenario(name: str) -> Story:
@@ -245,6 +299,17 @@ with description("a story explorer that a screen moves") as self:
             answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)["step"].startswith("Given")).to(equal(True))
 
+    with context("whose step rows a reader picks, one row for each step of a When→Then pair"):
+        with it("should show the pair's screen state from any row of the pair: the Given, When and Then of the first, the When and Then of the next"):
+            run = _RUN.replace("const shown = explorer.renderVals();", (
+                "const picked = explorer.renderVals().rows.filter((row) => / sm-k4/.test(row.cls)).map((row) => { row.pick(); return explorer.renderVals().stepIndex; });\n"
+                "const shown = explorer.renderVals();")).replace(
+                "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));", "console.log(JSON.stringify(picked));")
+            files = GraphCanvas.of(_two_actions_map(), _paired_ux_map()).files()
+            code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+            answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
+            expect(json.loads(answer.stdout)).to(equal([0, 0, 0, 1, 1]))
+
     with context("whose outline's example rows run as '<outline>: <row>'"):
         with it("should list each row under the outline, so the screen loads that row's fixture"):
             run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => " + _rows_of(_ONE_MORE, "Add one more line: Ace", "Add one more line: Atlas") + " };\nconst explorer = new Component();").replace(
@@ -298,18 +363,40 @@ with description("a story explorer that a screen moves") as self:
             epic.stories.append(_story_with_a_scenario("Display Plans"))
             epic.stories.append(_story_with_a_scenario("View Cart"))
             story_map.epics.append(epic)
-            expect(_rows(story_map)).to(equal([("Choose Lines", "margin-left: 0px"), ("Display Plans", "margin-left: 0px"), ("View Cart", "margin-left: 0px")]))
+            expect(_rows(story_map)).to(equal([("Choose Lines", "margin-left: 0px"), ("Display Plans", "margin-left: 16px"), ("View Cart", "margin-left: 16px")]))
 
     with context("whose story map nests epics three deep"):
-        with it("should draw each level once, set in by its depth below the first sub-epic, and open and close at every level"):
+        with it("should draw each level once, each one indent further than the level above it, and open and close at every level"):
             story_map = StoryMap()
             epic, sub_epic, inner = Epic("Onboard A Customer", 1), Epic("Choose Lines", 1), Epic("Pick Plans", 1)
             inner.stories.append(_story_with_a_scenario("Display Plans"))
             sub_epic.epics.append(inner)
             epic.epics.append(sub_epic)
             story_map.epics.append(epic)
-            expect(_rows(story_map)).to(equal([("Onboard A Customer", "margin-left: 0px"), ("Choose Lines", "margin-left: 0px"),
-                                               ("Pick Plans", "margin-left: 10px"), ("Display Plans", "margin-left: 10px")]))
+            expect(_rows(story_map)).to(equal([("Onboard A Customer", "margin-left: 0px"), ("Choose Lines", "margin-left: 16px"),
+                                               ("Pick Plans", "margin-left: 32px"), ("Display Plans", "margin-left: 48px")]))
+
+    with context("whose scenario continues its Given with an And and its Then with a But"):
+        with before.all:
+            self.rows = _every_row(_continued_map())
+            self.scenario = path_of(_LINE_EPICS, "Add Line To Cart › Add one more line")
+
+        with it("should set each level of the tree one level further in than the level above it: epic, sub-epic, story, scenario, step, then an And or But under its step"):
+            expect([(row[0], row[1]) for row in self.rows]).to(equal([
+                ("Choose Lines", 0), ("Choose Lines", 1), ("Add Line To Cart", 2), ("Add one more line", 3),
+                ("Given the Customer has a cart", 4), ("And the cart holds one Atlas line", 5),
+                ("When the Customer adds one more line on plan Ace", 4),
+                ("Then the cart holds Atlas and Ace", 4), ("But the cart holds no Data Freedom line", 5)]))
+
+        with it("should draw the epic, sub-epic, story and scenario rows one indent further each, and the step rows inside the scenario's box"):
+            expect([row[2] for row in self.rows]).to(equal(
+                ["margin-left: 0px", "margin-left: 16px", "margin-left: 32px"] + ["margin-left: 48px"] * 6))
+
+        with it("should give each step a row of its own, ending with its own step's path"):
+            expect([row[4] for row in self.rows[4:]]).to(equal([f"id:{self.scenario}/{step}" for step in ("step-1", "step-1/step-1", "step-2", "step-3", "step-3/step-1")]))
+
+        with it("should set an And or But in under the step it continues, by its path"):
+            expect([row[3] for row in self.rows[4:]]).to(equal([False, True, False, False, True]))
 
         with it("should close a nested epic's stories away when that epic is closed"):
             story_map = StoryMap()
@@ -330,7 +417,7 @@ with description("a story explorer that a screen moves") as self:
     with context("whose outline has a row picked"):
         with it("should show the picked row's values in the steps, as its Examples table gives them"):
             shown = _outline_steps([_CREDENTIALS, _INVALID, 1])
-            expect({"steps": shown["steps"], "step": shown["step"]}).to(equal({"steps": ["Given the Customer has entered password missing letters\nWhen the Customer registers the credentials\nThen the password rule message is shown"], "step": "Given the Customer has entered password missing letters\nWhen the Customer registers the credentials\nThen the password rule message is shown"}))
+            expect({"steps": shown["steps"], "step": shown["step"]}).to(equal({"steps": ["Given the Customer has entered password missing letters", "Then the password rule message is shown"], "step": "Given the Customer has entered password missing letters\nWhen the Customer registers the credentials\nThen the password rule message is shown"}))
 
         with it("should hand the screen the picked row's values, as its Examples table gives them, so the screen starts from them"):
             expect(_outline_steps([_CREDENTIALS, _INVALID, 1])["example"]).to(equal({"message": "password rule"}))
@@ -353,7 +440,7 @@ with description("a story explorer whose steps link domain terms to their classe
         self.project.remove()
 
     with it("should draw each linked term in a step as a part naming the class card its own link names, and a word said without a link as plain words"):
-        parts = _clicked(self.explorer, "return steps()[1].parts.filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
+        parts = _clicked(self.explorer, "return steps().slice(2).flatMap((step) => step.parts).filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
         expect([tuple(part) for part in parts]).to(equal([("cart", CART_CARD), ("line", LINE_CARD), ("cart", LINE_CARD), ("cart", CART_CARD)]))
 
     with it("should draw an epic, story or scenario name as plain words, with no term"):
@@ -363,7 +450,7 @@ with description("a story explorer whose steps link domain terms to their classe
     with context("that a reader clicks a term in a step"):
         with before.all:
             self.shown = _clicked(self.explorer, (
-                "const before = explorer.renderVals().stepIndex; steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const shown = explorer.renderVals();"
+                "const before = explorer.renderVals().stepIndex; steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const shown = explorer.renderVals();"
                 "return { open: shown.boxesOpen, titles: titles(), style: shown.dockStyle, before: before, after: shown.stepIndex };"))
 
         with it("should open that term's class box in the dock"):
@@ -376,85 +463,85 @@ with description("a story explorer whose steps link domain terms to their classe
             expect(self.shown["style"]).to(equal("height: 240px"))
 
         with it("should show the class's language and its model in the box apart"):
-            box = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.language.map((part) => part.text).join(''), box.sections[0].members[0].parts.map((part) => part.text).join('')];")
+            box = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.language.map((part) => part.text).join(''), box.sections[0].members[0].parts.map((part) => part.text).join('')];")
             expect(box).to(equal(["A cart holds the lines a Customer picks.", "+ add(line)"]))
 
         with it("should draw the class a member's own type edge names as a term naming that class's box"):
-            parts = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].sections[0].members[1].parts.filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
+            parts = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].sections[0].members[1].parts.filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
             expect([tuple(part) for part in parts]).to(equal([("Line", LINE_CARD)]))
 
         with it("should draw a class a member's line only says, with no edge of the member's own, as plain words"):
-            parts = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return box.sections[0].members[0].parts.concat(box.language).filter((part) => part.isTerm).length;")
+            parts = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return box.sections[0].members[0].parts.concat(box.language).filter((part) => part.isTerm).length;")
             expect(parts).to(equal(0))
 
     with context("that a reader clicks one term, then another"):
         with it("should open the second term's box to the right of the first"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); return titles();")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); return titles();")
             expect(shown).to(equal(["Cart «Aggregate Root» «Entity»", "Line «Entity»"]))
 
         with it("should keep one box for a term clicked twice, where it is"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return titles();")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return titles();")
             expect(shown).to(equal(["Cart «Aggregate Root» «Entity»", "Line «Entity»"]))
 
     with context("that a reader clicks a class inside a box"):
         with it("should open that class's box to the right, as a click on it in a step would"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-term', '" + LINE_CARD + "')); return titles();")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-term', '" + LINE_CARD + "')); return titles();")
             expect(shown).to(equal(["Cart «Aggregate Root» «Entity»", "Line «Entity»"]))
 
     with context("that a reader closes a box"):
         with it("should close that box alone, with its ×"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-close', '" + CART_CARD + "')); return titles();")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-close', '" + CART_CARD + "')); return titles();")
             expect(shown).to(equal(["Line «Entity»"]))
 
         with it("should close the dock with its last box"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-close', '" + CART_CARD + "')); return explorer.renderVals().boxesOpen;")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-close', '" + CART_CARD + "')); return explorer.renderVals().boxesOpen;")
             expect(shown).to(equal(False))
 
     with context("whose box's sections are folded"):
         with it("should open each box with its Language, Examples and Model sections unfolded"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.languageOpen, box.examplesOpen, box.modelOpen, box.examplesMark];")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const box = boxes()[0]; return [box.languageOpen, box.examplesOpen, box.modelOpen, box.examplesMark];")
             expect(shown).to(equal([True, True, True, "▾"]))
 
         with it("should fold only the section whose heading is clicked"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'examples " + CART_CARD + "')); const box = boxes()[0]; return [box.languageOpen, box.examplesOpen, box.modelOpen, box.examplesMark];")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'examples " + CART_CARD + "')); const box = boxes()[0]; return [box.languageOpen, box.examplesOpen, box.modelOpen, box.examplesMark];")
             expect(shown).to(equal([True, False, True, "▸"]))
 
         with it("should unfold a folded section when its heading is clicked again"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const fold = () => explorer.renderVals().pickInDock(click('sm-card-section', 'model " + CART_CARD + "')); fold(); fold(); return boxes()[0].modelOpen;")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const fold = () => explorer.renderVals().pickInDock(click('sm-card-section', 'model " + CART_CARD + "')); fold(); fold(); return boxes()[0].modelOpen;")
             expect(shown).to(equal(True))
 
         with it("should leave the same section of another box as it was"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'language " + CART_CARD + "')); return boxes().map((box) => box.languageOpen);")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'language " + CART_CARD + "')); return boxes().map((box) => box.languageOpen);")
             expect(shown).to(equal([False, True]))
 
     with context("whose box's model has concepts and members"):
         with it("should show each concept unfolded and each member's lines folded at first"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); const concept = boxes()[0].sections[0]; return [concept.name, concept.open, concept.mark, concept.members[0].hasDetail, concept.members[0].open, concept.members[0].mark];")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const concept = boxes()[0].sections[0]; return [concept.name, concept.open, concept.mark, concept.members[0].hasDetail, concept.members[0].open, concept.members[0].mark];")
             expect(shown).to(equal(["Lines", True, "▾", True, False, "▸"]))
 
         with it("should fold a concept when its heading is clicked"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-fold-line', boxes()[0].sections[0].fold)); return boxes()[0].sections[0].open;")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-fold-line', boxes()[0].sections[0].fold)); return boxes()[0].sections[0].open;")
             expect(shown).to(equal(False))
 
         with it("should unfold a member's lines when the member is clicked"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-fold-line', boxes()[0].sections[0].members[0].fold)); const member = boxes()[0].sections[0].members[0]; return [member.open, member.mark, member.detail.map((part) => part.text).join('')];")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-fold-line', boxes()[0].sections[0].members[0].fold)); const member = boxes()[0].sections[0].members[0]; return [member.open, member.mark, member.detail.map((part) => part.text).join('')];")
             expect(shown).to(equal([True, "▾", "    // the total grows by the line's price"]))
 
     with context("whose box's right-hand edge is dragged"):
         with it("should open each box 360px wide"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].style;")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].style;")
             expect(shown).to(equal("width: 360px; flex-basis: 360px"))
 
         with it("should make the box wider by as much as its edge is dragged right"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); boxes()[0].startResize({ clientX: 500, preventDefault() {} }); listeners.pointermove({ clientX: 640 }); return boxes()[0].style;")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); boxes()[0].startResize({ clientX: 500, preventDefault() {} }); listeners.pointermove({ clientX: 640 }); return boxes()[0].style;")
             expect(shown).to(equal("width: 500px; flex-basis: 500px"))
 
         with it("should keep the box no narrower than 240px"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); boxes()[0].startResize({ clientX: 500, preventDefault() {} }); listeners.pointermove({ clientX: 0 }); return boxes()[0].style;")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); boxes()[0].startResize({ clientX: 500, preventDefault() {} }); listeners.pointermove({ clientX: 0 }); return boxes()[0].style;")
             expect(shown).to(equal("width: 240px; flex-basis: 240px"))
 
         with it("should widen only the box whose edge is dragged"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); boxes()[1].startResize({ clientX: 500, preventDefault() {} }); listeners.pointermove({ clientX: 540 }); listeners.pointerup(); return boxes().map((box) => box.style);")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); boxes()[1].startResize({ clientX: 500, preventDefault() {} }); listeners.pointermove({ clientX: 540 }); listeners.pointerup(); return boxes().map((box) => box.style);")
             expect(shown).to(equal(["width: 360px; flex-basis: 360px", "width: 400px; flex-basis: 400px"]))
 
     with context("whose dock's divider is dragged"):
@@ -476,16 +563,16 @@ with description("a story explorer whose steps link domain terms to their classe
 
     with context("whose filter shows everything"):
         with it("should list every example of the class across all stories, whatever step the term is clicked in"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
             expect(shown).to(equal(["in every story", [["Cart", ["cart", "empty cart", "none", "cart", "one Atlas line", "Line 1 - Atlas"]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
 
         with it("should say a class has no examples in any story"):
-            shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.noExamples, box.examplesNote];")
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.noExamples, box.examplesNote];")
             expect(shown).to(equal([True, "No examples of Line in any story"]))
 
     with context("whose filter is on, so the box shows the examples of what the reader picked"):
         with it("should show the examples a step names when its term is clicked in it"):
-            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
+            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return [boxes()[0].scope, rowsOf(boxes()[0])];")
             expect(shown).to(equal(["in this step", [["Cart", ["cart", "empty cart", "none"]]]]))
 
         with it("should show the story's examples of a step that names none of its own, saying so"):
@@ -493,11 +580,11 @@ with description("a story explorer whose steps link domain terms to their classe
             expect(shown).to(equal(["in Choose Plan, since this step names none", [["Cart", ["cart", "empty cart", "none", "cart", "one Atlas line", "Line 1 - Atlas"]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
 
         with it("should show every example of the story when the story is picked"):
-            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); row('Choose Plan').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
+            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); row('Choose Plan').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
             expect(shown).to(equal(["in Choose Plan", [["Cart", ["cart", "empty cart", "none", "cart", "one Atlas line", "Line 1 - Atlas"]], [OUTLINE, ["one line", "Line 1", "two lines", "Line 1, Line 2"]]]]))
 
         with it("should show only the outline's row picked when an outline's example is picked"):
-            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); row('" + OUTLINE + "').pick(); row('two lines').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
+            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); row('" + OUTLINE + "').pick(); row('two lines').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
             expect(shown).to(equal(["for two lines", [[OUTLINE, ["two lines", "Line 1, Line 2"]]]]))
 
         with it("should follow Reset to the step it shows, not keep the outline's step and row picked before"):
@@ -505,7 +592,7 @@ with description("a story explorer whose steps link domain terms to their classe
             expect(shown).to(equal(["in this step", "in Choose Plan, since this step names none"]))
 
         with it("should say a class has no examples where the reader picked none of its"):
-            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.noExamples, box.examplesNote];")
+            shown = _clicked(self.explorer, "explorer.renderVals().toggleScope(); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.noExamples, box.examplesNote];")
             expect(shown).to(equal([True, "No examples of Line in Choose Plan, since this step names none"]))
 
     # The person's request (2026-12-01, from the pml-web chat): a filter toggle; when on, each class box shows only what
@@ -520,19 +607,23 @@ with description("a story explorer whose steps link domain terms to their classe
             expect(shown).to(equal([["+ add(line)"]]))
 
         with it("should hide a member the picked step does not use, and say so"):
-            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers, box.membersNote];")
+            shown = _clicked(self.explorer, "steps()[2].pick(plain); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers, box.membersNote];")
             expect(shown).to(equal([0, True, "No member of Line used in this step"]))
 
         with it("should hide every member of a class the picked step neither invokes nor reads through its examples, as the Thens use none of Cart's"):
-            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers];")
+            shown = _clicked(self.explorer, "steps()[2].pick(plain); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers];")
             expect(shown).to(equal([0, True]))
 
         with it("should show every member again once switched off"):
             shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.length);")
             expect(shown).to(equal([2]))
 
-    with context("whose step group has a realization"):
-        with it("should show a closed realization toggle under the group"):
+    with context("whose steps have a realization"):
+        with it("should show each step's own realization in that step's row"):
+            shown = _clicked(self.explorer, "return steps().slice(0, 2).map((step) => step.realization);")
+            expect(shown).to(equal(["Cart.create()", "Catalog.open()\n  -> Plan.list()\n  -> Cart.add(line)"]))
+
+        with it("should show a closed realization toggle under the step"):
             shown = _clicked(self.explorer, "const step = steps()[0]; return [step.hasRealization, step.realizationToggle, step.realizationOpen];")
             expect(shown).to(equal([True, "▸ realization", False]))
 
@@ -541,7 +632,7 @@ with description("a story explorer whose steps link domain terms to their classe
             expect(shown).to(equal([True, "▾ realization"]))
 
         with it("should not select the step on a click of the toggle"):
-            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[0].pick(click('sm-real-toggle')); return explorer.renderVals().stepIndex;")
+            shown = _clicked(self.explorer, "steps()[2].pick(plain); steps()[0].pick(click('sm-real-toggle')); return explorer.renderVals().stepIndex;")
             expect(shown).to(equal(1))
 
         with it("should close the realization on a second click"):
@@ -549,12 +640,12 @@ with description("a story explorer whose steps link domain terms to their classe
             expect(shown).to(equal(False))
 
         with it("should not select the step on a click inside the open realization"):
-            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[0].pick(click('sm-real-toggle')); steps()[0].pick(click('sm-real')); return [explorer.renderVals().stepIndex, steps()[0].realizationOpen];")
+            shown = _clicked(self.explorer, "steps()[2].pick(plain); steps()[0].pick(click('sm-real-toggle')); steps()[0].pick(click('sm-real')); return [explorer.renderVals().stepIndex, steps()[0].realizationOpen];")
             expect(shown).to(equal([1, True]))
 
-    with context("whose step group has no realization"):
+    with context("whose step has no realization"):
         with it("should show no realization toggle"):
-            expect(_clicked(self.explorer, "return steps()[1].hasRealization;")).to(equal(False))
+            expect(_clicked(self.explorer, "return steps()[2].hasRealization;")).to(equal(False))
 
 
 # Runs the explorer's Component in Node with the test build stood in for (CanvasTests answering mode's results, or no

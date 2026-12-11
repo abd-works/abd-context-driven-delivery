@@ -591,8 +591,8 @@ def _examples_quoted(text: str) -> str:
 
 class _StepGroup:
     """The steps the explorer lists as one group, being gathered: each step, its line in plain words (an And or But set
-    in), its phase, the realization each realized step's call graph gives, under its line, and the images of the screen
-    the group ends on."""
+    in), its phase, the realization its call graph gives (empty for a step with none), and the images of the screen the
+    group ends on."""
 
     def __init__(self) -> None:
         self.steps: List[Step] = []
@@ -606,8 +606,7 @@ class _StepGroup:
         self.steps.append(step)
         self.lines.append(("    " if step.keyword in ("And", "But") else "") + line)
         self.phases.append(phase)
-        if step.call_graph:
-            self.realized.append(f"{line}\n{step.call_graph.block()}")
+        self.realized.append(step.call_graph.block() if step.call_graph else "")
 
     def take_all(self, later: "_StepGroup") -> None:
         """Take the steps of later, which end on no screen, after this group's own."""
@@ -617,11 +616,11 @@ class _StepGroup:
         self.realized += later.realized
 
     def entry(self) -> dict:
-        """The group as the explorer's tree holds it: its text (``x``), images (``i``) and kind (``k``), and its
-        realizations (``z``), when it has any."""
+        """The group as the explorer's tree holds it: its text (``x``), images (``i``) and kind (``k``), and, when a
+        step of it is realized, each step's realization line for line (``z``), so each step's row shows its own."""
         entry = {"x": "\n".join(self.lines), "i": self.images, "k": _kind_of(self.phases)}
-        if self.realized:
-            entry["z"] = "\n\n".join(self.realized)
+        if any(self.realized):
+            entry["z"] = list(self.realized)
         return entry
 
 

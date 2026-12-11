@@ -22,9 +22,13 @@ body{margin:0}
 .sm-k1{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;background:#1A1A1E}
 .sm-k2{font-weight:600}
 .sm-k2.sm-on{color:#F2A07A}
-.sm-k3{padding-left:16px;font-size:13px}
+.sm-k3{font-size:13px}
 .sm-k3.sm-on{font-weight:600}
-.sm-ex{padding-left:28px;color:#F2A07A}
+/* Each level of the tree sets its text one indent (16px) further in than the level above: a scenario's text starts 48px
+   into its row, past its chevron and icon, so an example row's icon sits at 42px and its text, like a step's, at 64px,
+   and an And or But at 80px. Rows inside the scenario's box take the scenario's margin and set themselves in by
+   padding, so the box's edges stay straight. */
+.sm-ex{padding-left:42px;color:#F2A07A}
 .sm-nomark{display:none}
 .sm-line{display:flex;align-items:stretch}
 .sm-line>.sm-row{flex:1 1 auto;min-width:0}
@@ -53,7 +57,11 @@ body{margin:0}
    and a light orange shading, with no lines across, so it stands apart from the box's other rows; the box keeps its
    right-hand edge. */
 .sm-row.sm-box.sm-step-on,.sm-row.sm-box.sm-step-on:hover{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #B8420F,inset -1px 0 0 #E5531A}
-.sm-k4{padding-left:34px;white-space:pre-wrap;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:18px;color:#9B9BA8}
+.sm-k4{padding-left:64px;white-space:pre-wrap;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:18px;color:#9B9BA8}
+.sm-k4.sm-and{padding-left:80px}
+/* The first step of each When→Then pair after the scenario's first stands a little apart, so the reader sees where one
+   pair's steps end and the next pair's begin. */
+.sm-k4.sm-pair{padding-top:11px}
 .sm-sel{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #B8420F;color:#E8E8ED;font-weight:600}
 .sm-sel:hover{background:rgba(229,83,26,0.16)}
 .sm-dot{display:inline-block;width:10px;flex-shrink:0;color:#4A4A52}
@@ -320,10 +328,6 @@ at = found.index + found[1].length;
 if (at < text.length) parts.push({ text: text.slice(at), isText: true, isTerm: false });
 return parts;
 }
-stepParts(text, lines) {
-// A step group's text, line for line, each line with the terms its own step links (l), each opening its own class.
-return text.split('\n').flatMap((line, k) => [...(k ? [{ text: '\n', isText: true, isTerm: false }] : []), ...this.termParts(line, (lines || [])[k] || [])]);
-}
 componentDidMount() {
 this.followHash = () => this.forceUpdate();
 window.addEventListener('hashchange', this.followHash);
@@ -419,11 +423,12 @@ if (!this.testsShown) return { canTest: false };
 const cls = shown.mark === '✓' ? 'sm-result sm-result-pass' : shown.mark === '✗' ? 'sm-result sm-result-fail' : 'sm-result sm-result-none';
 return { canTest: true, resultMark: shown.mark, resultTitle: shown.title, resultCls: cls, testTitle: 'Run the Thens of ' + label + ' on this canvas', test: run };
 }
-checksOf(scenario, at) {
-// Each Then a test ran, under the step group holding the step at the Then's place in the scenario, counted from 1: each
-// group holds as many steps as it carries paths. A Then the test build gives no place goes under the last group.
-const groupOf = (then) => { let passed = 0; const found = scenario.t.findIndex((group) => (passed += group.a.length) >= then.place); return then.place > 0 && found >= 0 ? found : scenario.t.length - 1; };
-return this.testOf(scenario).thens.filter((then) => groupOf(then) === at).map((then) => ({
+checksOf(scenario, place) {
+// Each Then a test ran, under the row of the step at the Then's place in the scenario, counted from 1: each step group
+// holds as many steps as it carries paths. A Then the test build gives no place goes under the scenario's last step.
+const steps = scenario.t.reduce((count, group) => count + group.a.length, 0);
+const rowOf = (then) => (then.place > 0 && then.place <= steps ? then.place : steps);
+return this.testOf(scenario).thens.filter((then) => rowOf(then) === place).map((then) => ({
 cls: 'sm-check ' + (then.passed ? 'sm-check-pass' : 'sm-check-fail'),
 text: (then.passed ? '✓ ' : '✗ ') + (then.example ? then.example + ' › ' : '') + then.step + (then.passed ? '' : ': ' + then.message)
 }));
@@ -505,15 +510,16 @@ const filled = (text, values) => (values ? text.replace(/\$\{([^}]+)\}|\{([^}]+)
 const rows = [];
 // Each row ends with the path of each node it shows (id:sell-books/fill-cart/add-book-to-cart), so a comment on the row names the node by it.
 const ids = (a) => [].concat(a || []).filter(Boolean).map((one) => 'id:' + one).join(' ');
-// A step row draws its linked terms and its realization toggle. A click on a term shows that term's class card and a
-// click on the toggle or the realization opens or closes it; neither selects the step. The open state is per row.
-const stepRow = (row, tp, key, place) => {
+// A step row draws the terms its own step links (links) and its own step's realization toggle. A click on a term shows
+// that term's class card and a click on the toggle or the realization opens or closes it; neither selects the step. The
+// open state is per row.
+const stepRow = (row, links, realization, key, place) => {
 const pick = row.pick;
 const realized = () => (this.state && this.state.realized) || {};
 return Object.assign(row, {
-parts: this.stepParts(row.label, tp.l),
-hasRealization: Boolean(tp.z),
-realization: tp.z || '',
+parts: this.termParts(row.label, links || []),
+hasRealization: Boolean(realization),
+realization: realization || '',
 realizationOpen: Boolean(realized()[key]),
 realizationToggle: realized()[key] ? '▾ realization' : '▸ realization',
 pick: (event) => {
@@ -535,29 +541,49 @@ pick(event);
 }
 });
 };
-// Each epic's row, then, when it is open, its sub-epics' and its stories' rows, at the depth the story map nests them;
-// a row below the first sub-epic level is set in by its depth.
-const indent = (depth) => 'margin-left: ' + 10 * Math.max(0, depth - 1) + 'px';
+// Each row stands at its level in the tree, each level one further in than the one above: an epic at its depth in the
+// story map, its stories one below it, a story's scenarios one below that, a scenario's example rows and steps one
+// below the scenario, and an And or But one below the step it continues. A row outside a scenario's box is set in by
+// its level; a row inside the box keeps the scenario's margin and its class sets it in, so the box's edges stay
+// straight.
+const indent = (level) => 'margin-left: ' + 16 * level + 'px';
+// An And or But is found by its path, which continues the path of the step it follows (step-3/step-1), never by its words.
+const continues = (path) => /\/step-\d+\/step-\d+$/.test(path || '');
+const unindented = (line) => line.replace(/^\s+/, '');
+// A scenario's steps, each on its own row, ending with its own step's path, in the step groups the screens show: every
+// row of a group picks that group, the When→Then pair whose state the screen keeps while it runs.
+const stepRows = (sc, g, ci, level) => {
+const box = g === st.g && ci === st.c;
+const last = sc.t.reduce((count, tp) => count + tp.a.length, 0);
+let place = 0;
+sc.t.forEach((tp, ti) => tp.x.split('\n').forEach((line, k) => {
+place += 1;
+const path = tp.a[k];
+const and = continues(path);
+const shape = 'sm-row sm-k4' + (and ? ' sm-and' : '') + (k === 0 && ti > 0 ? ' sm-pair' : '');
+const row = sc.b ? { label: unindented(line), cls: shape + ' sm-given', pick: () => {} }
+: { label: unindented(box ? filled(line, valuesOf(g, ci)) : line), cls: shape + (box ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (place === last ? ' sm-box-bottom' : '') : ''), checks: this.checksOf(sc, place), pick: () => go(g, ci, ti, box ? st.x : null) };
+rows.push(stepRow(Object.assign(row, { anchor: ids(path), level: level + (and ? 1 : 0), indent: indent(level - 1), mark: '', markCls: 'sm-nomark' }), (tp.l || [])[k], (tp.z || [])[k], 'r' + g + '-' + ci + '-' + ti + '-' + k, { kind: 'step', g: g, c: ci, t: ti }));
+}));
+};
 const epicRows = (e, key, depth) => {
-rows.push(Object.assign({ label: e.n, anchor: ids(e.a), is_epic: depth === 0, is_subEpic: depth > 0, indent: indent(depth), cls: depth ? 'sm-row sm-k1' : 'sm-row sm-k0', pick: toggle(key) }, chev(st.open[key])));
+rows.push(Object.assign({ label: e.n, anchor: ids(e.a), is_epic: depth === 0, is_subEpic: depth > 0, level: depth, indent: indent(depth), cls: depth ? 'sm-row sm-k1' : 'sm-row sm-k0', pick: toggle(key) }, chev(st.open[key])));
 if (!st.open[key]) return;
 (e.e || []).forEach((sub, k) => epicRows(sub, key + '.' + k, depth + 1));
 (e.s || []).forEach((s) => {
 const g = storyAt.get(s);
-const from = rows.length;
 (() => {
 const sk = 's' + g;
-rows.push(Object.assign({ label: s.n, anchor: ids(s.a), is_story: true, ...this.testControls(this.storyTest(S[g]), s.n, () => this.testStory(S[g])), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? this.setState({ hash: hash, open: Object.assign({}, st.open, { [sk]: false }), scope: { kind: 'story', g: g } }) : go(g, scenarioOf(g, 0), 0, null, { kind: 'story', g: g })) }, chev(st.open[sk])));
+rows.push(Object.assign({ label: s.n, anchor: ids(s.a), is_story: true, level: depth + 1, indent: indent(depth + 1), ...this.testControls(this.storyTest(S[g]), s.n, () => this.testStory(S[g])), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? this.setState({ hash: hash, open: Object.assign({}, st.open, { [sk]: false }), scope: { kind: 'story', g: g } }) : go(g, scenarioOf(g, 0), 0, null, { kind: 'story', g: g })) }, chev(st.open[sk])));
 if (!st.open[sk]) return;
 s.c.forEach((sc, ci) => {
 const ck = sk + '-' + ci;
-rows.push(Object.assign({ label: sc.n, anchor: ids(sc.a), is_background: Boolean(sc.b), is_scenario: !sc.b, ...(sc.b ? {} : this.testControls(this.testOf(sc), sc.n, () => this.testScenario(s, sc))), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
+rows.push(Object.assign({ label: sc.n, anchor: ids(sc.a), is_background: Boolean(sc.b), is_scenario: !sc.b, level: depth + 2, indent: indent(depth + 2), ...(sc.b ? {} : this.testControls(this.testOf(sc), sc.n, () => this.testScenario(s, sc))), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
 if (!st.open[ck]) return;
-this.outlineRows(s, sc).forEach((ex) => rows.push({ label: ex.label, anchor: ids((sc.ri || {})[ex.label]), is_example: true, cls: 'sm-row sm-k3 sm-ex' + (g === st.g && ci === st.c ? ' sm-box' + (ex.row === (exampleOf(g, ci) || {}).row ? ' sm-step-on' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, 0, ex.row, { kind: 'example', g: g, c: ci, x: ex.row }) }));
-sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, anchor: ids(tp.a), cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, anchor: ids(tp.a), cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', checks: this.checksOf(sc, ti), pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti, { kind: 'step', g: g, c: ci, t: ti })));
+this.outlineRows(s, sc).forEach((ex) => rows.push({ label: ex.label, anchor: ids((sc.ri || {})[ex.label]), is_example: true, level: depth + 3, indent: indent(depth + 2), cls: 'sm-row sm-k3 sm-ex' + (g === st.g && ci === st.c ? ' sm-box' + (ex.row === (exampleOf(g, ci) || {}).row ? ' sm-step-on' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, 0, ex.row, { kind: 'example', g: g, c: ci, x: ex.row }) }));
+stepRows(sc, g, ci, depth + 3);
 });
 })();
-rows.slice(from).forEach((row) => { row.indent = indent(depth); });
 });
 };
 T.forEach((e, ei) => epicRows(e, 'e' + ei, 0));

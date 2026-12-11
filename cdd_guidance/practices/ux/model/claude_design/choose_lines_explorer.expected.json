@@ -21,7 +21,12 @@
         "../shots/display-plans.jpg"
        ],
        "k": "when",
-       "z": "Given the Customer has no account\ncart = new Cart(null, cart_empty_cart)\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\n\nWhen the Customer opens My Paradise\nplans = PlanRepository.list()",
+       "z": [
+        "cart = new Cart(null, cart_empty_cart)\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)",
+        "",
+        "",
+        "plans = PlanRepository.list()"
+       ],
        "a": [
         "choose-lines/display-plans/see-the-plan-catalog/step-1",
         "choose-lines/display-plans/see-the-plan-catalog/step-1/step-1",
@@ -101,7 +106,10 @@
         "../shots/display-plans.jpg"
        ],
        "k": "when",
-       "z": "Given the Customer has an empty cart\ncart = new Cart(null, cart_empty_cart)\n\nWhen the Customer continues from the plan catalog\ncart.continueFromCatalog()\n  <- CartException(continueFromCatalog, Add at least one line to continue.)",
+       "z": [
+        "cart = new Cart(null, cart_empty_cart)",
+        "cart.continueFromCatalog()\n  <- CartException(continueFromCatalog, Add at least one line to continue.)"
+       ],
        "a": [
         "choose-lines/display-plans/continue-with-no-line-in-the-cart/step-1",
         "choose-lines/display-plans/continue-with-no-line-in-the-cart/step-2"
@@ -142,7 +150,10 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "when",
-       "z": "Given the Customer has an empty cart\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_empty_cart)\n\nWhen the Customer adds a line on plan Atlas\nplan = PlanRepository.loadByName(Atlas)\nline = cart.addLine(plan)",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_empty_cart)",
+        "plan = PlanRepository.loadByName(Atlas)\nline = cart.addLine(plan)"
+       ],
        "a": [
         "choose-lines/add-line-to-cart/add-the-first-line/step-1",
         "choose-lines/add-line-to-cart/add-the-first-line/step-2"
@@ -206,7 +217,10 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "when",
-       "z": "Given the Customer has a cart with one Atlas line\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\n\nWhen the Customer adds one more line on plan Ace\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)",
+        "plan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)"
+       ],
        "a": [
         "choose-lines/add-line-to-cart/add-one-more-line/step-1",
         "choose-lines/add-line-to-cart/add-one-more-line/step-2"
@@ -266,7 +280,10 @@
         "../shots/add-line-to-cart.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds one line set up for Me\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_one_line_set_up_for_me)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer adds a line on plan Ace to the cart\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nCartRepository.update(cart)",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_one_line_set_up_for_me)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)",
+        "plan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nCartRepository.update(cart)"
+       ],
        "a": [
         "choose-lines/add-line-to-cart/add-a-line-from-the-order-checklist/step-1",
         "choose-lines/add-line-to-cart/add-a-line-from-the-order-checklist/step-2"
@@ -409,7 +426,10 @@
         "../shots/view-cart.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds one Atlas line with TRAVEL25 (Atlas with TRAVEL25)\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_atlas_with_travel25)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nvoucher = AppliedVoucherRepository.forCode(TRAVEL25, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(TRAVEL25)\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)\n\nWhen the Customer views the cart\nsummary = cart.orderSummary()",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_atlas_with_travel25)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nvoucher = AppliedVoucherRepository.forCode(TRAVEL25, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(TRAVEL25)\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)",
+        "summary = cart.orderSummary()"
+       ],
        "a": [
         "choose-lines/view-cart/view-the-cart-with-a-voucher/step-1",
         "choose-lines/view-cart/view-the-cart-with-a-voucher/step-2"
@@ -469,7 +489,10 @@
         "../shots/view-cart.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds Atlas and Ace lines\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_atlas_and_ace_lines)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\n\nWhen the Customer views the cart\nsummary = cart.orderSummary()",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_atlas_and_ace_lines)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)",
+        "summary = cart.orderSummary()"
+       ],
        "a": [
         "choose-lines/view-cart/view-the-cart-with-several-lines/step-1",
         "choose-lines/view-cart/view-the-cart-with-several-lines/step-2"
@@ -512,7 +535,10 @@
         "../shots/view-cart.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds one line set up for Me\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_one_line_set_up_for_me)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer views the cart from the order checklist\ncart = CartRepository.load(customerProfile)\nsummary = cart.orderSummary()",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_one_line_set_up_for_me)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)",
+        "cart = CartRepository.load(customerProfile)\nsummary = cart.orderSummary()"
+       ],
        "a": [
         "choose-lines/view-cart/view-the-cart-from-the-order-checklist/step-1",
         "choose-lines/view-cart/view-the-cart-from-the-order-checklist/step-2"
@@ -630,7 +656,10 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds Atlas and Ace lines\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_atlas_and_ace_lines)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\n\nWhen the Customer removes Line 2 · Ace\nline = cart.lines.find(position 2)\ncart.removeLine(line)",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_atlas_and_ace_lines)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)",
+        "line = cart.lines.find(position 2)\ncart.removeLine(line)"
+       ],
        "a": [
         "choose-lines/remove-line-from-cart/remove-a-line-from-the-cart/step-1",
         "choose-lines/remove-line-from-cart/remove-a-line-from-the-cart/step-2"
@@ -681,7 +710,10 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds lines set up for Me and Sam\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer removes Sam's line and confirms the remove line question\nline = cart.lines.find(nickname Sam)\nnumber = line.number\ncart.removeLine(line)\n  -> number.makeAvailable()\nNumberInventoryRepository.update(number)\nCartRepository.update(cart)",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)",
+        "line = cart.lines.find(nickname Sam)\nnumber = line.number\ncart.removeLine(line)\n  -> number.makeAvailable()\nNumberInventoryRepository.update(number)\nCartRepository.update(cart)"
+       ],
        "a": [
         "choose-lines/remove-line-from-cart/remove-a-set-up-line-from-the-order/step-1",
         "choose-lines/remove-line-from-cart/remove-a-set-up-line-from-the-order/step-2"
@@ -812,7 +844,10 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds lines set up for Me and Sam\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer removes Sam's line and confirms the remove line question\nline = cart.lines.find(nickname Sam)\nnumber = line.number\ncart.removeLine(line)\n  -> number.makeAvailable()\nNumberInventoryRepository.update(number)\nCartRepository.update(cart)",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)",
+        "line = cart.lines.find(nickname Sam)\nnumber = line.number\ncart.removeLine(line)\n  -> number.makeAvailable()\nNumberInventoryRepository.update(number)\nCartRepository.update(cart)"
+       ],
        "a": [
         "choose-lines/remove-line-from-cart/removing-a-line-releases-its-number/step-1",
         "choose-lines/remove-line-from-cart/removing-a-line-releases-its-number/step-2"
@@ -941,7 +976,11 @@
         "../shots/remove-line-from-cart.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds lines set up for Me and Sam\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)\n\nWhen the Customer starts to remove Sam's line\nline = cart.lines.find(nickname Sam)\nline.removeQuestion\nCart.messages.removeLineWarning",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncredentials = CredentialsRepository.new()\ncustomerProfile = new CustomerProfile(credentials, customer_cart_lines_set_up_for_me_and_sam)\nCustomerProfileRepository.update(customerProfile)\nNumberInventoryRepository.update(new NumberInventory(4415550106, \"\", available))\nNumberInventoryRepository.update(new NumberInventory(4415550107, \"\", available))\ncart = CartRepository.create(customerProfile)\nplan = PlanRepository.loadByName(Data Freedom)\nline = cart.addLine(plan)\nline.nameLine(Me, false)\nnumber = NumberInventoryRepository.load(4415550106)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nplan = PlanRepository.loadByName(Ace)\nline = cart.addLine(plan)\nline.nameLine(Sam, false)\nnumber = NumberInventoryRepository.load(4415550107)\nnumber.hold()\nNumberInventoryRepository.update(number)\nline.recordHeldNumbers([number])\nnumber.reserve()\nNumberInventoryRepository.update(number)\nline.reserveSelectedNumber(number)\nline.selectSim(new Sim(eSIM))\nCartRepository.update(cart)",
+        "line = cart.lines.find(nickname Sam)\nline.removeQuestion\nCart.messages.removeLineWarning",
+        ""
+       ],
        "a": [
         "choose-lines/remove-line-from-cart/keep-the-line/step-1",
         "choose-lines/remove-line-from-cart/keep-the-line/step-2",
@@ -1074,7 +1113,10 @@
         "../shots/apply-family-discount.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds family of three\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_family_of_three)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Data Freedom)\ncart.addLine(plan)\n\nWhen My Paradise prices the cart\nsummary = cart.orderSummary()",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_family_of_three)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Data Freedom)\ncart.addLine(plan)",
+        "summary = cart.orderSummary()"
+       ],
        "a": [
         "choose-lines/apply-family-discount/a-third-line-earns-the-family-discount/step-1",
         "choose-lines/apply-family-discount/a-third-line-earns-the-family-discount/step-2"
@@ -1134,7 +1176,10 @@
         "../shots/apply-family-discount.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds {lines}\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_empty_cart | cart_one_atlas_line | cart_atlas_and_ace_lines)\nfor each plan name of {lines}: Atlas, then Ace\n  plan = PlanRepository.loadByName(name)\n  cart.addLine(plan)\n\nWhen My Paradise prices the cart\nsummary = cart.orderSummary()",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\ncart = new Cart(null, cart_empty_cart | cart_one_atlas_line | cart_atlas_and_ace_lines)\nfor each plan name of {lines}: Atlas, then Ace\n  plan = PlanRepository.loadByName(name)\n  cart.addLine(plan)",
+        "summary = cart.orderSummary()"
+       ],
        "a": [
         "choose-lines/apply-family-discount/fewer-than-three-lines-get-a-nudge-not-a-discount/step-1",
         "choose-lines/apply-family-discount/fewer-than-three-lines-get-a-nudge-not-a-discount/step-2"
@@ -1228,7 +1273,11 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
-       "z": "Given the Customer has a cart with one Atlas line\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\n\nWhen the Customer applies {voucher}\nvoucher = AppliedVoucherRepository.forCode({voucher}, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor({voucher})\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)",
+        "",
+        "voucher = AppliedVoucherRepository.forCode({voucher}, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor({voucher})\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)"
+       ],
        "a": [
         "choose-lines/apply-voucher/apply-a-voucher-to-one-line/step-1",
         "choose-lines/apply-voucher/apply-a-voucher-to-one-line/step-1/step-1",
@@ -1334,7 +1383,10 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds family of three\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_family_of_three)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Data Freedom)\ncart.addLine(plan)\n\nWhen the Customer applies {voucher}\nvoucher = AppliedVoucherRepository.forCode({voucher}, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor({voucher})\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_family_of_three)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Ace)\ncart.addLine(plan)\nplan = PlanRepository.loadByName(Data Freedom)\ncart.addLine(plan)",
+        "voucher = AppliedVoucherRepository.forCode({voucher}, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor({voucher})\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)"
+       ],
        "a": [
         "choose-lines/apply-voucher/a-voucher-stacks-with-the-family-discount/step-1",
         "choose-lines/apply-voucher/a-voucher-stacks-with-the-family-discount/step-2"
@@ -1426,7 +1478,11 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
-       "z": "Given the Customer has a cart with one Atlas line\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\n\nWhen the Customer applies the unknown code\nvoucher = AppliedVoucherRepository.forCode(HELLO5, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(HELLO5)\n  <- VoucherException(enter, HELLO5, invalid code)",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_one_atlas_line)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)",
+        "",
+        "voucher = AppliedVoucherRepository.forCode(HELLO5, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(HELLO5)\n  <- VoucherException(enter, HELLO5, invalid code)"
+       ],
        "a": [
         "choose-lines/apply-voucher/an-unknown-code-is-refused/step-1",
         "choose-lines/apply-voucher/an-unknown-code-is-refused/step-1/step-1",
@@ -1494,7 +1550,10 @@
         "../shots/apply-voucher.jpg"
        ],
        "k": "when",
-       "z": "Given the cart holds the applied voucher TRAVEL25\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_atlas_with_travel25)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nvoucher = AppliedVoucherRepository.forCode(TRAVEL25, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(TRAVEL25)\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)\n\nWhen the Customer removes the voucher\ncart.removeVoucher()",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_atlas_with_travel25)\nplan = PlanRepository.loadByName(Atlas)\ncart.addLine(plan)\nvoucher = AppliedVoucherRepository.forCode(TRAVEL25, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(TRAVEL25)\ncart.applyVoucher(voucher)\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)",
+        "cart.removeVoucher()"
+       ],
        "a": [
         "choose-lines/apply-voucher/remove-an-applied-voucher/step-1",
         "choose-lines/apply-voucher/remove-an-applied-voucher/step-2"
@@ -1580,7 +1639,11 @@
         "../shots/unlock-promo-plan.jpg"
        ],
        "k": "when",
-       "z": "Given the plan catalog hides plan Promo\nPlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_empty_cart)\n\nWhen the Customer applies voucher PROMO30\nvoucher = AppliedVoucherRepository.forCode(PROMO30, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(PROMO30)\ncart.applyVoucher(voucher)\n  -> cart.addLine(plan) for the unsellable Promo plan in voucher.plans\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)",
+       "z": [
+        "PlanRepository._seed(Atlas, Ace, Data Freedom, Essentials, Promo)\nCatalogVoucherRepository._seedTerms(code, terms) for each code in voucher.json: TRAVEL25, ALL10, CART10, PROMO30, PARTNER20, EXPIRED, USED\ncart = new Cart(null, cart_empty_cart)",
+        "",
+        "voucher = AppliedVoucherRepository.forCode(PROMO30, planId => PlanRepository.load(planId))\n  -> CatalogVoucherRepository.termsFor(PROMO30)\ncart.applyVoucher(voucher)\n  -> cart.addLine(plan) for the unsellable Promo plan in voucher.plans\n  -> voucher.redeem(plans)\nAppliedVoucherRepository.update(voucher)"
+       ],
        "a": [
         "choose-lines/unlock-promo-plan/promo30-unlocks-the-promo-plan/step-1",
         "choose-lines/unlock-promo-plan/promo30-unlocks-the-promo-plan/step-1/step-1",
