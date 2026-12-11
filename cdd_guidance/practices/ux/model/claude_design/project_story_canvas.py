@@ -276,13 +276,17 @@ class RenderedStoryCanvas:
                 *(f"  - {difference.line}" for difference in self.walk.differences)]
 
     def _publish_lines(self) -> List[str]:
-        """How to publish the version: the files changed since its last publish, else whole under its own title."""
+        """What is ready to publish, the files changed since the version's last publish, else the whole version under its
+        own title, and that nothing is published until the person says so in chat: a render never publishes, and an
+        agent that read these lines as a step to take published canvases nobody had asked to see."""
         if self.version.link is None:
-            return [f"Publish it as a new canvas titled exactly {self.version.title!r} and keep its link with version.publish_at."]
+            return [f"Ready to publish as a new canvas titled exactly {self.version.title!r}. Do not publish it until the person "
+                    f"says so in chat; when they do, publish it under that title and keep its link with version.publish_at."]
         changed = self.changed
-        return [f"Publish the {len(changed)} file(s) that changed since the last publish to {self.version.link}, the canvas this "
-                f"project keeps updating in place: first read that canvas's live canvas.json for edits people made there, "
-                f"then publish exactly these and record the link again with version.publish_at:",
+        return [f"The {len(changed)} file(s) that changed since the last publish to {self.version.link}, the canvas this project "
+                f"keeps updating in place, are ready to publish. Do not publish them until the person says so in chat; when "
+                f"they do, first read that canvas's live canvas.json for edits people made there, then publish exactly these "
+                f"and record the link again with version.publish_at:",
                 *(f"  - project/{path}" for path in changed)]
 
     def print_summary(self, out: Optional[TextIO] = None) -> None:

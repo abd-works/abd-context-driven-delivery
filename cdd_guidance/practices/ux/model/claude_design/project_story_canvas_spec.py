@@ -214,8 +214,11 @@ with description("a project's story canvas rendered in one call") as self:
                                graph=self.graph, fixtures=RecordedFixtures(), walk_type=BesideWalk).render({"order-plan": production})
             expect((list(handed), "<main>prototype</main>" in handed["order-plan"])).to(equal((["order-plan"], True)))
 
-        with it("should say to publish it titled exactly as the canvas and its version are named, ux-mockup.version-1"):
-            expect(self.rendered.summary()).to(contain("titled exactly 'ux-mockup.version-1'"))
+        with it("should say it is ready to publish titled exactly as the canvas and its version are named, ux-mockup.version-1"):
+            expect(self.rendered.summary()).to(contain("Ready to publish as a new canvas titled exactly 'ux-mockup.version-1'"))
+
+        with it("should say not to publish it until the person says so in chat"):
+            expect(self.rendered.summary()).to(contain("Do not publish it until the person says so in chat"))
 
         with it("should render into the working version of the UX root's design canvas"):
             expect(self.rendered.version.folder).to(equal(self.root / "ux" / "design-canvas" / "version-1"))
@@ -511,7 +514,11 @@ with description("a project's story canvas rendered in one call") as self:
 
             with it("should name exactly the files that differ from the publish, to publish those"):
                 expect(self.again.changed).to(equal(["screens/order-plan.dc.html"]))
-                expect(self.again.summary()).to(contain("Publish the 1 file(s) that changed since the last publish"))
+                expect(self.again.summary()).to(contain("The 1 file(s) that changed since the last publish"))
+                expect(self.again.summary()).to(contain("are ready to publish"))
+
+            with it("should say not to publish those files until the person says so in chat"):
+                expect(self.again.summary()).to(contain("Do not publish them until the person says so in chat"))
                 expect(self.again.summary()).to(contain("  - project/screens/order-plan.dc.html"))
 
         # Card 1c5dc90f214d: a screen taken off ux.json kept its page on the published canvas, and Mockup deleted

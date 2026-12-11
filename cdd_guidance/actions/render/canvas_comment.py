@@ -47,8 +47,8 @@ class AnchorCarriesNoPath(LookupError):
     def __init__(self, board: str, anchor: str) -> None:
         super().__init__(
             f"The anchor {anchor!r} of the comment on {board} carries no path: pass the row's text as the comment shows "
-            "it, with the id: the row ends with; a canvas published before its rows carried paths is rendered and "
-            "published again first")
+            "it, with the id: the row ends with; a canvas published before its rows carried paths is rendered again "
+            "first, and published again only when the person says so in chat")
         self.board = board
         self.anchor = anchor
 

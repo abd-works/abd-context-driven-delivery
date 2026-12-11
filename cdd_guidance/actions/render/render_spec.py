@@ -1674,6 +1674,9 @@ with description("A comment a person left on a published design canvas") as self
         with it("should name the UX practice's render_story_canvas as the MCP tool that renders the canvas again"):
             expect(self.text).to(contain("Use MCP tool: `ux.render_story_canvas"))
 
+        with it("should say the canvas rendered again is ready to publish, and not to publish it until the person says so in chat"):
+            expect(self.text).to(contain("ready to publish; do not publish it until the person says so in chat"))
+
     with context("anchored to a scenario's name"):
         with before.all:
             self.text = self.answer("List every book id:sell-books/browse-books/browse-book-list/list-every-book")
