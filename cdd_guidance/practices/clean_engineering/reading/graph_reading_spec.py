@@ -625,11 +625,12 @@ with description("Clean Engineering reading code into its graph"):
         with it("should link the till's file again"):
             expect(self.fixture.practice.reading.relinked_files.files).to(contain("pos/till.py"))
 
-        with it("should keep the relationship the person wrote"):
-            expect(_relationships_of_till(self.fixture)).to(contain(("aggregation", "Line", "shop/cart.py")))
+        # Card 30f81e1f461f: exactly the written aggregation, so a relationship read again beside it fails the example.
+        with it("should keep only the relationship the person wrote"):
+            expect(_relationship_marks_of_till(self.fixture.practice.reading, "Line")).to(equal([("aggregation", [])]))
 
         with it("should read again the relationship the till's other field gives it"):
-            expect(_relationships_of_till(self.fixture)).to(contain(("association", "Basket", "shop/basket.py")))
+            expect(_relationship_marks_of_till(self.fixture.practice.reading, "Basket")).to(equal([("association", [REACHED_FACT, THROUGH_FACT])]))
 
     # Card 2d981fb8cda1: the read found the till's association with Line first, then a person wrote that same
     # relationship on the till's model. The written relationship is one edge with the read one, and keeps no read mark,
@@ -658,8 +659,6 @@ with description("Clean Engineering reading code into its graph"):
 
     # Card eb658b554046: the read found the till's association with Line, then a person wrote a composition between the
     # same two classes. The written one stands for the pair, so the read association goes as soon as the model is read.
-    # A refresh that links the till again drops every relationship read from its fields whether or not a person wrote
-    # one, so only the graph read straight after the model shows what the written one does (card a3a5677d42c4).
     with context("with a relationship of another kind a person writes on a class after the read found one"):
         with before.all:
             self.written = _WrittenAfterTheRead("<< composition >> line: Line")
@@ -672,6 +671,13 @@ with description("Clean Engineering reading code into its graph"):
 
         with it("should save only the composition the person wrote"):
             expect(self.written.saved).to(equal([("composition", [])]))
+
+        # Card 30f81e1f461f: not a3717d1e1's fix, which acts when the model is read. The refresh of the basket links the
+        # till again: it drops the till's relationships read from its fields, reads the fields again, and makes none for
+        # a pair a person wrote a relationship on, whatever its kind (FieldLinks), so no association comes back beside
+        # the composition.
+        with it("should keep only the composition the person wrote through a refresh that links the till again"):
+            expect(_relationship_marks_of_till(self.written.fixture.practice.reading, "Line")).to(equal([("composition", [])]))
 
     # Card af27ad3fcfee: a person wrote two relationships of different kinds between the till and Line, the association
     # the read found first among them. Each written kind stands, so the read association keeps its place before Basket.
