@@ -209,7 +209,7 @@ class BackServer:
         """Open record's session on this server, as the chat opened it on the first one, and answer the id this server
         gave it; raises *_SessionNotReplayed* when it does not open it."""
         headers = {**record.headers, "Accept": _MCP_ACCEPT, "Content-Type": "application/json"}
-        status, answered, text = self._local.exchange("POST", MCP_PATH, record.initialize.encode("utf-8"), headers, WAIT_FOR_SERVER_SECONDS)
+        status, answered, text = self._local.exchange("POST", MCP_PATH, record.initialize_sent.encode("utf-8"), headers, WAIT_FOR_SERVER_SECONDS)
         session = answered.get(SESSION_HEADER, "")
         if status != 200 or not session:
             raise _SessionNotReplayed(f"{self} did not open the session again: status {status}: {text[:200]}")
@@ -255,6 +255,10 @@ class FrontDoor:
         # Sessions opened before this front door knew them, such as those a chat opened with a server from before there
         # was a front door: the chat may hold no tools, so it is told they changed once it opens its stream.
         self._resumed: set[str] = set()
+        # One lock for each session being opened on a server, so a chat's call and its stream that both name it first
+        # after a swap open it once.
+        self._opening: dict[str, threading.Lock] = {}
+        self._opening_guard = threading.Lock()
 
     def serve(self) -> None:
         """Own the port and answer every request until this process is stopped; a second front door exits at once."""
@@ -267,8 +271,11 @@ class FrontDoor:
         _Server(listener, self).serve_forever()
 
     def swap(self, back: BackServer) -> BackServer | None:
-        """Forward to back from now on, once it answers: every session is opened on it first, while requests wait. The
-        chats are told their tools changed only when back lists other tools. Answers the server swapped away from."""
+        """Forward to back from now on, once it answers. Each session is opened on back the first time its chat names it
+        after the swap (``_back_session``), never all of them while requests wait: the front door keeps every session a
+        chat ever opened, hundreds after a few days, and opening each on the new server held every call for most of a
+        minute, past the time a call waits, so calls made during a swap failed (card cc4c9a772047). The chats are told
+        their tools changed only when back lists other tools. Answers the server swapped away from."""
         with self._swap_lock:
             answer = back.ping()
             if answer is None:
@@ -277,7 +284,7 @@ class FrontDoor:
             try:
                 previous = self._state.back
                 tools_changed = previous is None or (previous.ping() or {}).get("tools_version") != answer.get("tools_version")
-                self._state.swapped_to(back, self._sessions_opened_on(back))
+                self._state.swapped_to(back, {})
             finally:
                 self._set_swapping(False)
         self._log.write(f"forwarding to {back}" + (f" in place of {previous}" if previous else ""))
@@ -326,22 +333,23 @@ class FrontDoor:
         named = self._state.back_sessions.get(session)
         if named and back is self._state.back:
             return named
-        record = self._state.sessions.get(session)
-        if record is None:
-            record = _SessionRecord(json.dumps(_RESUMED_INITIALIZE), _SessionRecord.replayed_headers(headers))
-            self._resumed.add(session)
-        return self._state.opened(session, record, back, back._opened(record))
-
-    def _sessions_opened_on(self, back: BackServer) -> dict[str, str]:
-        """Every session opened on back, by the id the chat names it with; a session back does not open is left out and
-        opened when the chat next names it."""
-        opened: dict[str, str] = {}
-        for session, record in list(self._state.sessions.items()):
+        with self._opening_lock(session):
+            named = self._state.back_sessions.get(session)
+            if named and back is self._state.back:
+                return named
+            record = self._state.sessions.get(session)
+            if record is None:
+                record = _SessionRecord(json.dumps(_RESUMED_INITIALIZE), _SessionRecord.replayed_headers(headers))
+                self._resumed.add(session)
             try:
-                opened[session] = back._opened(record)
-            except (OSError, http.client.HTTPException, _SessionNotReplayed) as failure:
-                self._log.write(f"the session {session[:12]} was not opened on {back} at the swap: {failure}")
-        return opened
+                return self._state.opened(session, record, back, back._opened(record))
+            except _SessionNotReplayed as failure:
+                self._log.write(f"the session {session[:12]} was not opened on {back}: {failure}")
+                raise
+
+    def _opening_lock(self, session: str) -> threading.Lock:
+        with self._opening_guard:
+            return self._opening.setdefault(session, threading.Lock())
 
     def _replace_when_dead(self, back: BackServer | None) -> None:
         """Have the lane's connect script start a server and swap to it, when back is dead or none is there; at most
@@ -393,6 +401,20 @@ class _SessionRecord:
         self.headers = headers
 
     @classmethod
+    def of_opening(cls, body: bytes, headers: dict[str, str]) -> _SessionRecord | None:
+        """The record of a session a chat's request opened, when the request is an ``initialize``; none for any other,
+        such as the ``server/discover`` probe Claude Code sends first, which the server refuses with a session id of its
+        own that no chat uses: kept, it was replayed at each swap and refused again (card cc4c9a772047)."""
+        text = body.decode("utf-8", errors="replace")
+        return cls(text, cls.replayed_headers(headers)) if _is_initialize(text) else None
+
+    @property
+    def initialize_sent(self) -> str:
+        """The request that opens the session on a server: the chat's own initialize, or, for a record kept from a
+        request that was none, the front door's own, with the chat's headers."""
+        return self.initialize if _is_initialize(self.initialize) else json.dumps(_RESUMED_INITIALIZE)
+
+    @classmethod
     def replayed_headers(cls, headers: dict[str, str]) -> dict[str, str]:
         """The headers of a chat's request worth sending again when its session is replayed."""
         return {name: value for name, value in headers.items() if name.lower() not in _NOT_REPLAYED_HEADERS and name.lower() not in _CONNECTION_HEADERS}
@@ -400,6 +422,15 @@ class _SessionRecord:
     @property
     def as_data(self) -> dict[str, Any]:
         return {"initialize": self.initialize, "headers": self.headers}
+
+
+def _is_initialize(text: str) -> bool:
+    """Whether text is a JSON-RPC ``initialize`` request."""
+    try:
+        sent = json.loads(text)
+    except ValueError:
+        return False
+    return isinstance(sent, dict) and sent.get("method") == "initialize"
 
 
 class _SessionNotReplayed(Exception):
@@ -669,8 +700,9 @@ class _Request(BaseHTTPRequestHandler):
             headers[SESSION_HEADER] = door._back_session(session, back, headers)
             connection, answer = back.kept.asked(self.command, self.path, body, headers)
         opened = answer.getheader(SESSION_HEADER)
-        if not session and opened and self.command == "POST":
-            door._state.opened(opened, _SessionRecord(body.decode("utf-8"), _SessionRecord.replayed_headers(headers)), back, opened)
+        record = _SessionRecord.of_opening(body, headers) if not session and opened and self.command == "POST" and answer.status == 200 else None
+        if record is not None:
+            door._state.opened(opened, record, back, opened)
         return answer, connection
 
     def _forwarded_headers(self) -> dict[str, str]:
