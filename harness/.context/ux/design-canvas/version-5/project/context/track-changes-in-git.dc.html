@@ -7,7 +7,7 @@
 </head>
 <body>
 <x-dc>
-<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#4A4A52;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
+<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#595A61;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#595A61;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
 <div style="position: relative; width: 560px; height: 900px; background: #0B0B0B">
 <div style="position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 20px 20px 40px; background: #111113; border-left: 1px solid #2A2A2A">
 <div class="cx-epic">Build Guideline</div>
@@ -19,16 +19,120 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-epic">Deliver Work With Context Guidance</div>
-<div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
+<div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
+<div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
+<div class="cx-story">Create Session</div>
+<div class="cx-story">Choose Session Root And Practice Roots</div>
+<div class="cx-story">Select Session Branch And Worktree</div>
+<div class="cx-story">Switch Session</div>
+<div class="cx-story">Hand Off Session</div>
+<div class="cx-story">Restrict Actions To Active Session</div>
+<div class="cx-sub" style="padding-left: 12px">Track And Sync Changes In Git</div>
+<div class="cx-story cx-on">Push Work</div>
+<div class="cx-scenario">Push the session&#x27;s changes with a message</div>
+<div class="cx-steps">Given the session checkout-flow works in checkout-flow&#x27;s worktree
+    And its working tree holds changes to src/checkout/order.py and .context/story-map.md, not committed
+When the Person pushes the session&#x27;s work with the message Place order refuses an empty cart
+Then the branch checkout-flow has a new commit with the message Place order refuses an empty cart, holding order.py and story-map.md
+    And origin&#x27;s checkout-flow holds that commit
+    And the guidance panel shows that commit
+    And the working tree holds nothing uncommitted</div>
+<div class="cx-scenario">Refuse a push with no message</div>
+<div class="cx-steps">Given checkout-flow&#x27;s working tree holds a change to src/checkout/order.py, not committed
+When the Person pushes the session&#x27;s work with an empty message
+Then the guidance panel shows the failure commit message is required
+    But no commit is made or pushed, and order.py stays uncommitted</div>
+<div class="cx-scenario">Refuse a push with nothing changed</div>
+<div class="cx-steps">Given checkout-flow&#x27;s working tree holds no change
+When the Person pushes the session&#x27;s work with the message Place order refuses an empty cart
+Then the guidance panel shows the failure nothing to commit in C:\dev\shop-checkout-flow: its working tree has no changes
+    But the branch checkout-flow stays on the commit it had</div>
+<div class="cx-scenario">Push a worktree part way through merging main</div>
+<div class="cx-steps">Given a merge of main into the branch checkout-flow stopped on a conflict in a.py, which the Person has since resolved
+When the Person pushes the session&#x27;s work with the message Merge main into checkout-flow
+Then the new commit on checkout-flow concludes the merge, with main as its second parent
+    And origin&#x27;s checkout-flow holds the merge</div>
+<div class="cx-scenario">Push the session&#x27;s work when the Person chose</div>
+<div class="cx-steps">Given checkout-flow&#x27;s working tree holds a change to src/checkout/order.py, not committed
+    And the guidance panel&#x27;s push choice is {choice}
+When {moment}
+Then origin&#x27;s checkout-flow holds a commit with order.py</div>
+<div class="cx-scenario">Push nothing on its own while the push choice is manual</div>
+<div class="cx-steps">Given the guidance panel&#x27;s push choice is manually
+    And checkout-flow&#x27;s working tree holds a change to src/checkout/order.py, not committed
+When lens-chat&#x27;s turn on checkout-flow ends
+Then order.py stays uncommitted
+    And origin&#x27;s checkout-flow stays on the commit it had</div>
+<div class="cx-story cx-on">Push Session To Main</div>
+<div class="cx-scenario">Push the session&#x27;s work and merge it to main</div>
+<div class="cx-steps">Given the session checkout-flow works in checkout-flow&#x27;s worktree, holding a change to src/checkout/order.py not committed
+    And the main clone is on main
+When the Person pushes checkout-flow to main from the guidance panel
+Then the guidance panel asks Push checkout-flow and merge it to origin/main?, saying Commits the work, pushes its branch, merges it into the default branch and pushes that. The version is not raised; run /version first for a release.
+When the Person confirms
+Then the branch checkout-flow holds the change to order.py in a new commit, pushed to origin
+    And main on origin holds the change
+    And the main clone is on main again, and checkout-flow&#x27;s worktree on checkout-flow
+    And the version in pyproject.toml is not raised</div>
+<div class="cx-scenario">Cancel the push to main</div>
+<div class="cx-steps">Given the guidance panel asks Push checkout-flow and merge it to origin/main?
+When the Person cancels
+Then the question closes
+    But nothing is committed, pushed or merged</div>
+<div class="cx-scenario">Push main itself</div>
+<div class="cx-steps">Given the session main works in the main clone, holding a change to README.md not committed
+When the Person pushes the session main to main from the guidance panel and confirms
+Then main on origin holds the change to README.md</div>
+<div class="cx-scenario">Merge into the default branch the repository names</div>
+<div class="cx-steps">Given origin&#x27;s HEAD names master as the repository&#x27;s default branch
+    And checkout-flow holds a change to src/checkout/order.py not committed
+When the Person pushes checkout-flow to main from the guidance panel and confirms
+Then master on origin holds the change to order.py</div>
+<div class="cx-scenario">Keep the main clone&#x27;s own changes beside the work</div>
+<div class="cx-steps">Given the main clone holds a change to .sessions/checkout-flow/session.log not committed
+When the Person pushes checkout-flow to main from the guidance panel and confirms
+Then main holds the change to session.log beside checkout-flow&#x27;s work</div>
+<div class="cx-scenario">Catch up with origin when origin has commits the branch lacks</div>
+<div class="cx-steps">Given origin&#x27;s checkout-flow holds a commit Billing totals that checkout-flow&#x27;s worktree lacks
+When the Person pushes checkout-flow to main from the guidance panel and confirms
+Then the branch checkout-flow holds Billing totals and the session&#x27;s work, pushed to origin
+    And main on origin holds both</div>
+<div class="cx-scenario">Refuse a branch that does not merge into main</div>
+<div class="cx-steps">Given checkout-flow and main both changed the same lines of src/checkout/order.py
+When the Person pushes checkout-flow to main from the guidance panel and confirms
+Then the guidance panel shows The push to main failed, with the reason checkout-flow does not merge into main; the merge was undone and nothing changed. Merge main into checkout-flow where checkout-flow is checked out, settle what they disagree on there, and try again. and git&#x27;s own words
+    But main is not changed</div>
+<div class="cx-story cx-on">Pull Latest</div>
+<div class="cx-scenario">Pull origin&#x27;s commits into the session&#x27;s checkout</div>
+<div class="cx-steps">Given the session checkout-flow works in checkout-flow&#x27;s worktree
+    And origin&#x27;s checkout-flow holds a commit Billing totals that the worktree lacks
+When the Person pulls the latest work from the guidance panel
+Then checkout-flow&#x27;s worktree holds Billing totals
+    And the guidance panel shows the commit the branch is now on</div>
+<div class="cx-scenario">Pull when the branch already holds every commit of origin&#x27;s</div>
+<div class="cx-steps">Given checkout-flow&#x27;s worktree holds every commit of origin&#x27;s checkout-flow
+When the Person pulls the latest work from the guidance panel
+Then the branch checkout-flow stays on the commit it had</div>
+<div class="cx-scenario">Undo a pull that does not merge</div>
+<div class="cx-steps">Given origin&#x27;s checkout-flow and checkout-flow&#x27;s worktree both changed the same lines of src/checkout/order.py
+When the Person pulls the latest work from the guidance panel
+Then the guidance panel shows the failure, naming origin/checkout-flow and checkout-flow, with git&#x27;s own words
+    But checkout-flow&#x27;s worktree is as it was, with no merge left half done</div>
+<div class="cx-scenario">Send a pull that would overwrite uncommitted work to the chat</div>
+<div class="cx-steps">Given checkout-flow&#x27;s worktree holds a change to src/checkout/order.py, not committed
+    And origin&#x27;s checkout-flow changed src/checkout/order.py too
+When the Person pulls the latest work from the guidance panel
+Then the guidance panel raises the error, with git&#x27;s own words, for the chat to fix as any other error
+    But the uncommitted change to order.py is kept</div>
+<div class="cx-scenario">Say why a pull did not reach origin</div>
+<div class="cx-steps">Given origin cannot be reached from checkout-flow&#x27;s worktree
+When the Person pulls the latest work from the guidance panel
+Then the guidance panel shows the failure, with git&#x27;s own words
+    But checkout-flow&#x27;s worktree stays as it is</div>
 <div class="cx-story cx-on">Record Accepted Pass Changes In Its Commit</div>
 <div class="cx-scenario">Background</div>
 <div class="cx-steps">Given the sketch pass was made by the chat 95015c6b with the tools sketch.save_sketch and grill-context.write_grill_answer
-    And it changed .context/main-sketch.md lines 57 to 80 and .context/grill-answers.md lines 210 to 214, uncommitted
-Given the session checkout-flow changed src/order.py lines 12 to 14 and .context/story-map.md lines 40 to 52 since its last commit
-Given the session checkout-flow changed src/order.py lines 12 to 14 and the story Place Order in .context/story-map.md since its last commit
-Given the session checkout-flow changed src/order.py lines 12 to 14 since its last commit
-    And the panel&#x27;s Changes button shows 1</div>
+    And it changed .context/main-sketch.md lines 57 to 80 and .context/grill-answers.md lines 210 to 214, uncommitted</div>
 <div class="cx-scenario">The accepted pass is one commit carrying its change record</div>
 <div class="cx-steps">When the Person accepts the pass
 Then the two files no longer show as changed in any pane, and the panel&#x27;s Changes count drops by 2
@@ -67,21 +171,58 @@ Then the branch has the generate pass as one commit
     And the correction as the next, with Cdd-Correction: don&#x27;t add that story, split the one above instead and Cdd-Corrects naming the pass&#x27;s commit
     And either commit can be reverted on its own
     But no corrections.log is written</div>
-<div class="cx-story">View Changes In Panel</div>
-<div class="cx-story">View Changes In Every UI</div>
-<div class="cx-story">Push Change On Accept</div>
-<div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
-<div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
-<div class="cx-story">Create Session</div>
-<div class="cx-story">Choose Session Root And Practice Roots</div>
-<div class="cx-story">Select Session Branch And Worktree</div>
-<div class="cx-story">Switch Session</div>
-<div class="cx-story">Hand Off Session</div>
-<div class="cx-story">Restrict Actions To Active Session</div>
-<div class="cx-sub" style="padding-left: 12px">Sync Session Branch With Git</div>
-<div class="cx-story">Push Work</div>
-<div class="cx-story">Push Session To Main</div>
-<div class="cx-story">Pull Latest</div>
+<div class="cx-story cx-on">View Changes In Panel</div>
+<div class="cx-scenario">Background</div>
+<div class="cx-steps">Given the session checkout-flow changed src/order.py lines 12 to 14 and .context/story-map.md lines 40 to 52 since its last commit</div>
+<div class="cx-scenario">The panel counts the session&#x27;s changed files</div>
+<div class="cx-steps">When the guidance panel shows the session checkout-flow
+Then its Changes button shows 2, the number of files changed since the last commit</div>
+<div class="cx-scenario">Show only the changes in every pane</div>
+<div class="cx-steps">When the Person presses Changes on the guidance panel
+Then the File Explorer lists only src/order.py and .context/story-map.md
+    And the Story UI and the Story Explorer show only the stories whose lines changed
+    And the Changes button shows it is on</div>
+<div class="cx-scenario">Show everything again</div>
+<div class="cx-steps">Given the Person turned Changes on
+When the Person presses Changes again
+Then every pane shows all its content again</div>
+<div class="cx-scenario">The count follows each new change</div>
+<div class="cx-steps">When the chat writes src/cart.py lines 3 to 8
+Then the Changes button shows 3</div>
+<div class="cx-story cx-on">View Changes In Every UI</div>
+<div class="cx-scenario">Background</div>
+<div class="cx-steps">Given the session checkout-flow changed src/order.py lines 12 to 14 and the story Place Order in .context/story-map.md since its last commit</div>
+<div class="cx-scenario">The File Explorer shows changed files in orange</div>
+<div class="cx-steps">When the File Explorer shows the folder src
+Then src/order.py shows in orange
+    And the folder src shows in orange, as it holds a changed file
+    And src/cart.py, unchanged, shows as before</div>
+<div class="cx-scenario">The Content Viewer marks each changed line with a bar to its left</div>
+<div class="cx-steps">When the Person opens src/order.py in the Content Viewer
+Then lines 12 to 14 show a bar on their left
+    And the lines they replaced show on hover over the bar</div>
+<div class="cx-scenario">The Story UI and the Story Explorer mark the changed story</div>
+<div class="cx-steps">When the Story UI and the Story Explorer show the epic Sell Books
+Then the story Place Order shows the changed mark in both
+    And the stories beside it show none</div>
+<div class="cx-scenario">The Knowledge Graph app marks the changed nodes</div>
+<div class="cx-steps">When the Knowledge Graph app shows the story Place Order and the class Order
+Then both nodes show the changed mark</div>
+<div class="cx-story cx-on">Push Change On Accept</div>
+<div class="cx-scenario">Background</div>
+<div class="cx-steps">Given the session checkout-flow changed src/order.py lines 12 to 14 since its last commit
+    And the panel&#x27;s Changes button shows 1</div>
+<div class="cx-scenario">Accepting a change commits and pushes it</div>
+<div class="cx-steps">When the Person accepts the change
+Then src/order.py no longer shows as changed in the File Explorer or the Content Viewer
+    And the Changes button shows 0
+    And the branch checkout-flow on origin holds the change&#x27;s commit</div>
+<div class="cx-scenario">Say why the push did not go</div>
+<div class="cx-steps">Given origin refuses the push, as the branch moved on there
+When the Person accepts the change
+Then the failure icon shows &quot;The push of checkout-flow was refused&quot; in red
+    And the change is committed on the branch, so it no longer shows as changed
+    But the branch on origin does not hold it yet</div>
 <div class="cx-sub" style="padding-left: 12px">Filter All UIs By Stage And Fidelity</div>
 <div class="cx-story">Toggle Stages</div>
 <div class="cx-story">Toggle Fidelities</div>
@@ -113,9 +254,91 @@ Then the branch has the generate pass as one commit
 <div class="cx-story">Drive The Design Canvas From Another Pane</div>
 <div class="cx-story">Select A Node From A Design Canvas Screen</div>
 <div class="cx-sub" style="padding-left: 12px">Send Work To Chat</div>
-<div class="cx-story">Choose Chat For Messages</div>
-<div class="cx-story">Send To Chat Directly Or To Prompt First</div>
-<div class="cx-story">Add File Or Selection To Chat Context</div>
+<div class="cx-story cx-on">Choose Chat For Messages</div>
+<div class="cx-scenario">Send every window&#x27;s messages to the chat chosen</div>
+<div class="cx-steps">Given the chats checkout-chat and billing-chat have checked in
+    And the guidance panel was opened from checkout-chat
+When the Person chooses billing-chat for messages in the guidance panel
+Then the guidance panel shows billing-chat as the chat chosen
+When the Person sends a comment on order.py lines 12 to 14 from the Content Viewer
+Then billing-chat&#x27;s queue holds the comment
+    But checkout-chat&#x27;s queue does not</div>
+<div class="cx-scenario">Choose the chat that opened the page until the Person chooses another</div>
+<div class="cx-steps">Given the chats checkout-chat and billing-chat have checked in
+    But no chat was chosen for messages
+When the Person opens the guidance panel from checkout-chat
+Then the guidance panel shows checkout-chat as the chat chosen</div>
+<div class="cx-scenario">Hold the chat chosen in every open window</div>
+<div class="cx-steps">Given the guidance panel and the CDD Kanban are open, with checkout-chat chosen for messages
+When the Person chooses billing-chat for messages in the guidance panel
+Then within a second, with no press on the CDD Kanban, its chat picker shows billing-chat</div>
+<div class="cx-scenario">Mark a chat that is running a turn</div>
+<div class="cx-steps">Given billing-chat has checked in and is running a turn
+When the Person opens the chat picker in the guidance panel
+Then the picker lists billing-chat (busy)</div>
+<div class="cx-scenario">Say no chat is connected</div>
+<div class="cx-steps">Given no chat has checked in
+When the Person opens the chat picker in the guidance panel
+Then the guidance panel says No chat connected: load the cdd-board mod in a chat to send commands</div>
+<div class="cx-scenario">Choose a chat again when it reconnects</div>
+<div class="cx-steps">Given billing-chat is chosen for messages
+    But billing-chat has stopped checking in
+When the Person sends a comment on order.py lines 12 to 14 from the Content Viewer
+Then nothing is sent, and the guidance panel says Pick the chat to send to in the chat list first.
+When billing-chat checks in again
+Then the guidance panel shows billing-chat as the chat chosen</div>
+<div class="cx-story cx-on">Send To Chat Directly Or To Prompt First</div>
+<div class="cx-scenario">Put a message in the chat&#x27;s prompt while Send directly is off</div>
+<div class="cx-steps">Given checkout-chat is chosen for messages
+    And Send directly is off, as it is until a person turns it on
+When the Person runs sketch on the story map from the guidance panel
+Then checkout-chat&#x27;s prompt holds /actions-sketch stories-story-map, for the Person to edit and send
+    And the guidance panel says Queued for the prompt of checkout-chat, for you to review: /actions-sketch stories-story-map</div>
+<div class="cx-scenario">Send a message straight to the chat while Send directly is on</div>
+<div class="cx-steps">Given checkout-chat is chosen for messages
+    And Send directly is on
+When the Person runs sketch on the story map from the guidance panel
+Then checkout-chat receives the command /actions-sketch stories-story-map
+    And the guidance panel says Sent to checkout-chat: /actions-sketch stories-story-map</div>
+<div class="cx-scenario">Every message a window sends follows the switch</div>
+<div class="cx-steps">Given checkout-chat is chosen for messages, with Send directly off
+When the Person sends {message} from the {window}
+Then checkout-chat&#x27;s prompt holds {message}, for the Person to edit and send
+    But checkout-chat has not received it as a command</div>
+<div class="cx-scenario">Turn the switch once for every window</div>
+<div class="cx-steps">Given the guidance panel, the CDD Kanban and the File Explorer are open, with Send directly off
+When the Person turns Send directly on in the guidance panel
+Then the CDD Kanban&#x27;s Send fixes directly switch shows on
+    And the File Explorer&#x27;s switch shows on</div>
+<div class="cx-scenario">Hold a message for the prompt until the chat&#x27;s turn ends</div>
+<div class="cx-steps">Given checkout-chat is chosen for messages and is running a turn, with Send directly off
+When the Person runs sketch on the story map from the guidance panel
+Then the guidance panel says Queued for the prompt of checkout-chat, for you to review: /actions-sketch stories-story-map It goes in when this turn ends.
+    And checkout-chat&#x27;s prompt receives it once the turn has ended</div>
+<div class="cx-scenario">Send nothing while no chat is chosen</div>
+<div class="cx-steps">Given checkout-chat and billing-chat have checked in
+    But no chat is chosen for messages
+When the Person runs sketch on the story map from the guidance panel
+Then nothing is sent
+    And the guidance panel says Pick the chat to send to in the chat list first.</div>
+<div class="cx-story cx-on">Add File Or Selection To Chat Context</div>
+<div class="cx-scenario">Add a file to the chat&#x27;s context</div>
+<div class="cx-steps">Given the Files app was opened from the chat checkout-chat, which has checked in
+    And it lists order.py
+When the Person adds order.py to the chat&#x27;s context
+Then the checkout-chat queue holds a fill that reads @src/checkout/order.py 
+    And the fill waits in checkout-chat&#x27;s prompt box, to go with the person&#x27;s next prompt</div>
+<div class="cx-scenario">Add selected lines to the chat&#x27;s context</div>
+<div class="cx-steps">Given the Files app was opened from checkout-chat, which has checked in
+    And it shows order.py with lines 12 to 14 selected
+When the Person adds the selection to the chat&#x27;s context
+Then the checkout-chat queue holds a fill that reads:
+    And the fill waits in checkout-chat&#x27;s prompt box, to go with the person&#x27;s next prompt</div>
+<div class="cx-scenario">Say so when the chat is not connected</div>
+<div class="cx-steps">Given the Files app was opened from checkout-chat
+    But checkout-chat has not checked in
+When the Person adds order.py to the chat&#x27;s context
+Then a toast says chat &#x27;checkout-chat&#x27; is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it</div>
 <div class="cx-sub" style="padding-left: 12px">Show And Fix Errors</div>
 <div class="cx-story">Display Error In Every UI</div>
 <div class="cx-story">List Every Error From Error Icon</div>

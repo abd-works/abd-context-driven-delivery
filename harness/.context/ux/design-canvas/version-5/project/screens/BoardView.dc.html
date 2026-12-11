@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<!-- BoardView: the kanban app's board as a pane (space/kanban/app board-header-view, board-columns-view, ticket-card-view): its brand mark and ticket count, + Ticket, the chat's messages, then Backlog, the stages and Complete, each ticket a card with Handoff and Close. As a pane it leaves out the page's own switches, chat picker, Graph and Update -->
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px">
+<span title="abd.works" style="width: 14px; height: 14px; border-radius: 3px; background: #E5531A; flex-shrink: 0"></span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; letter-spacing: 0.08em; color: #E8E8ED">BOARD<span style="color: #E5531A">_</span></span>
+<span style="color: #9B9BA8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{meta}}</span>
+<span style="flex-grow: 1"></span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #9B9BA8; white-space: nowrap">{{messages}}</span>
+<button type="button" title="Open a new ticket" style="font-size: 11px; color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 4px; padding: 2px 8px">+ Ticket</button>
+</div>
+<div style="{{boardStyle}}">
+<sc-for list="{{columns}}" as="column" hint-placeholder-count="6">
+<div style="background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 4px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; color: #9B9BA8; padding: 2px 2px 4px"><span>{{column.name}}</span><span>{{column.count}}</span></span>
+<sc-for list="{{column.tickets}}" as="ticket" hint-placeholder-count="2">
+<div style="{{ticket.style}}"><span style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ticket.title}}</span>
+<span style="display: flex; gap: 3px; flex-wrap: wrap"><sc-for list="{{ticket.dots}}" as="dot" hint-placeholder-count="2"><span style="{{dot.style}}">{{dot.text}}</span></sc-for></span>
+<span style="display: flex; gap: 4px"><button type="button" title="Write a handoff for this session" style="font-size: 10px; color: #E8E8ED; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px">Handoff</button><button type="button" title="Close this session" style="font-size: 10px; color: #E8E8ED; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px">Close</button></span></div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view": {"editor": null}, "$preview": {"width": 640, "height": 320}}'>
+// The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
+// colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
+// changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+const TONE = { red: BRAND.error, yellow: BRAND.warning, green: BRAND.success, blue: BRAND.accent, grey: BRAND.muted, orange: BRAND.accent };
+const tone = name => TONE[name] || TONE.grey;
+// the board's columns, as space/kanban's Board lays them out: Backlog, each stage, Complete
+const COLUMN_NAMES = ['Backlog', 'Discovery', 'Specification', 'Implementation', 'Hardening', 'Complete'];
+// a ticket's mark on a step that changes it: new, changed or gone
+const MARK = { new: ('outline: 2px solid ' + BRAND.success + ';'), chg: ('outline: 2px solid ' + BRAND.accentSoft + ';'), gone: 'opacity: 0.35; text-decoration: line-through;' };
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.view || {};
+    const given = v.columns || [];
+    const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+    const extra = given.filter(c => !COLUMN_NAMES.some(n => same(n, c.name)));
+    const columns = COLUMN_NAMES.map(name => Object.assign({ tickets: [] }, given.find(c => same(c.name, name)) || {}, { name: name.toUpperCase() })).concat(extra);
+    const count = columns.reduce((n, c) => n + (c.tickets || []).length, 0);
+    const active = columns.flatMap(c => c.tickets || []).find(k => k.sel);
+    return {
+      meta: (v.project || 'abd-cdd') + ' · ' + count + ' ticket' + (count === 1 ? '' : 's') + ' · active: ' + (active ? active.title : 'none'),
+      messages: v.messages || 'no messages yet',
+      boardStyle: 'display: grid; grid-template-columns: repeat(' + columns.length + ', minmax(0, 1fr)); gap: 4px; min-height: 0',
+      columns: columns.map(c => ({ name: c.name, count: (c.tickets || []).length, tickets: (c.tickets || []).map(k => ({ title: k.title,
+          style: ('border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: ' + BRAND.text + '; ') + (k.sel ? ('background: rgba(229,83,26,0.16); border: 1px solid ' + BRAND.accent + ';') : ('background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';')) + (MARK[k.mark] || ''),
+          dots: (k.dots || []).map(d => ({ text: d.text, style: ('font-size: 9px; border-radius: 4px; padding: 0 4px; color: ' + BRAND.bg + '; background: ') + (BRAND.practices[d.practice] || tone(d.tone)) + ';' })) })) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

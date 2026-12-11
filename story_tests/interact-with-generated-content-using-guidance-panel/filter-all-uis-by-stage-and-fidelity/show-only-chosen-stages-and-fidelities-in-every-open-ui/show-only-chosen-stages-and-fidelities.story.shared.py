@@ -80,13 +80,12 @@ shared_stories = SharedStories("Show Only Chosen Stages And Fidelities In Every 
 # --- Moved from explore-graph-in-files-app.story.shared.py --------------------------------------------------------
 
 
-TICKET_LISTED = [STORY_MAP, TICKET_CODE]
 
 
 # Seed: the Files app listing ticket.py but not board.py.
 @shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "Choosing a node type keeps only those nodes")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph with Clean Engineering on")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph with Clean Engineering on")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 
@@ -110,7 +109,7 @@ def _(s):
 
 @shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "Choosing a connector keeps the nodes on that edge")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph filtered to operations")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph filtered to operations")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 
@@ -121,38 +120,6 @@ def _(s):
     @s.then("the tree holds Ticket.delete and Board.reread, but not Ticket.activate or Ticket.close")
     def _(world):
         expect(world.operations).to(equal({"delete", "reread"}))
-
-
-@shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "A node filter narrows only the files listed")
-def _(s):
-    @s.given("the Files app lists ticket.py but not board.py")
-    def _(world):
-        seed_checkout_flow_with_graph_files(world)
-
-    @s.when("the Person filters the graph to operations")
-    def _(world):
-        world.operations = names_read_from(world, "Operation", TICKET_LISTED, OPERATIONS)
-
-    @s.then("the Clean Engineering tree holds Ticket.activate, Ticket.close and Ticket.delete, but not Board.reread")
-    def _(world):
-        expect(world.operations).to(equal({"activate", "close", "delete"}))
-
-
-@shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "Changing the file list keeps the node filter")
-def _(s):
-    @s.given("the graph is filtered to operations and the Files app lists ticket.py alone")
-    def _(world):
-        seed_checkout_flow_with_graph_files(world)
-        names_read_from(world, "Operation", TICKET_LISTED, OPERATIONS)
-
-    @s.when("the Person lists board.py too")
-    def _(world):
-        world.operations = names_read_from(world, "Operation", LISTED, OPERATIONS)
-        world.parameters = names_read_from(world, "Parameter", LISTED, OPERATIONS)
-
-    @s.then("Board.reread joins the Clean Engineering tree, and the graph stays filtered to operations")
-    def _(world):
-        expect((world.operations, world.parameters)).to(equal(({"activate", "close", "delete", "reread"}, set())))
 
 
 @shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "None clears a filter list")
@@ -167,7 +134,7 @@ def _(s):
         world.classes = names_read_from(world, "OoadClass", LISTED, NO_NODE_FILTER)
         world.parameters = names_read_from(world, "Parameter", LISTED, NO_NODE_FILTER)
 
-    @s.then("the graph view holds every node of the files listed again")
+    @s.then("the Knowledge Graph app holds every node of the files listed again")
     def _(world):
         expect((world.classes, world.parameters)).to(equal(({"Ticket", "Board"}, {"board"})))
 
@@ -246,7 +213,7 @@ def names_in(world, paths: list[str]) -> list[str]:
 
 @shared_stories.scenario("Show Only Chosen Stages And Fidelities In Every Open UI", "The Changed button keeps only the nodes of changed files")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph with Clean Engineering on")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph with Clean Engineering on")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 

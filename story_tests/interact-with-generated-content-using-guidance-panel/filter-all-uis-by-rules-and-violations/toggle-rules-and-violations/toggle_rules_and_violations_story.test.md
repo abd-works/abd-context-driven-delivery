@@ -8,8 +8,8 @@ section: body
 ### Domain terms
 
 - ++Files app++ — the page beside the chat that lists the files a link names and shows the open ones in the source view (`harness/files_app/`).
-- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders, or the session's graph in the graph view.
-- ++graph view++ — the file bar showing the practice trees of the session's graph, holding only the nodes of the files the file list would show.
+- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders.
+- ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's practice roots and narrowed by the session's filters, apart from the File Explorer.
 - ++guidance selection++ — the stages, practices and format groups the session has selected, which the Files app's buttons and the chat bar's dots and chips show (`Session.guidance_selection`).
 - ++node++ — a class, operation, story or other element the session's graph reads from a file, with the lines it covers.
 
@@ -51,9 +51,9 @@ section: body
 | the person, 2026-11-20 | "Which callouts show follows the file view's filters: the practices chosen and the graph's connectors." |
 | the person, 2026-11-20, third wave | Which callouts a file shows is decided in Python by the same filter that narrows the knowledge graph, as `session.graph_trees` applies it with the node filter and the file list. The page sends its filter with the read of the file and draws what comes back. |
 | `harness/graph/graph.py` `Filter`, `space/session/files/file_view_filter.py` `FileViewFilter` | the graph's filter, narrowed by the files listed and the node filter, decides each callout |
-| walk of the Files app on a copy of round 3's combined project, 2026-11-20 (`round-3-fix-shots/pixel-wave3/`) | Observed: with DDD turned off the scenario's callouts into the domain model leave the rendered view and the source view, and come back with DDD on; with observes left out of the graph view's connectors the steps no longer carry the examples they observe, and carry them again once no connector is left out. |
+| walk of the Files app on a copy of round 3's combined project, 2026-11-20 (`round-3-fix-shots/pixel-wave3/`) | Observed: with DDD turned off the scenario's callouts into the domain model leave the rendered view and the source view, and come back with DDD on; with observes left out of the Knowledge Graph app's connectors the steps no longer carry the examples they observe, and carry them again once no connector is left out. |
 
-The file view's filters are the files the page lists for the stages, practices and formats chosen, and the graph view's node filter. The page sends both with each read of a file (`session.file` `paths` and `node_filter`), and the session answers only the callouts they show. The page's part, sending them and reading the open files again when one changes: `harness/files_app/app/files/file-callouts.spec.ts`, `files-page.spec.ts`; in a real browser: `switch-files-app-between-files-and-graph.story.ui_e2e_spec.py`.
+The file view's filters are the files the page lists for the stages, practices and formats chosen, and the Knowledge Graph app's node filter. The page sends both with each read of a file (`session.file` `paths` and `node_filter`), and the session answers only the callouts they show. The page's part, sending them and reading the open files again when one changes: `harness/files_app/app/files/file-callouts.spec.ts`, `files-page.spec.ts`; in a real browser: `switch-files-app-between-files-and-graph.story.ui_e2e_spec.py`.
 
 #### Scenario: A practice turned off leaves out the callouts into its files
 
@@ -90,6 +90,6 @@ A file that is not there is in no list of files, so no filter hides the callout 
 
 An agent, or a page that lists no session's files, reads a file without the file view's filters.
 
-*Given* the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test
+*Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test
 *When* an agent reads the shared story test, sending no files listed and no node filter
 *Then* the When's line carries delete and the Then's line carries CHECKOUT_TICKET

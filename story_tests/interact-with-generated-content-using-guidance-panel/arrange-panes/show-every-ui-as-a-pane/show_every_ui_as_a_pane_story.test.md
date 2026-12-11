@@ -33,7 +33,7 @@ Each UI is a pane below the guidance panel, housed in its own app and drawn with
 | `space/guidance_panel/.context/guidance-panel-model.md`, StoryExplorerPane, StoryPlace | A step group selected in the explorer is kept on the Session by the steps' identities; a selection moves the explorer by identity through its `go`, never by name |
 | `.context/story-map.md`, Show Story Explorer As Pane, the person, 2026-12-07 | "the mockup needs a component to wrap the syncing and orchestration with other views so the story explorer is also a UI, not a rendered design canvas" |
 | `.context/story-map.md`, Show Design Canvas As A Pane, and `cdd_guidance/practices/ux/.context/ux-model.md`, UxMockupApp, UxMockupView, DesignCanvasSync | The UX Mockup pane frames the design canvas when it can, and otherwise opens it as its own window and syncs with it the same way; the canvas keeps no selection of its own |
-| `harness/files_app/app/files/files-link.ts`, `files-page.ts` (Built, not walked) | `?window=explorer` shows the file bar and graph view and opens no file; `?window=viewer` shows only the open files |
+| `harness/files_app/app/files/files-link.ts`, `files-page.ts` (Built, not walked) | `?window=explorer` shows the file bar and Knowledge Graph app and opens no file; `?window=viewer` shows only the open files |
 
 ---
 
@@ -107,7 +107,7 @@ Each UI is a pane below the guidance panel, housed in its own app and drawn with
 *And* the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Content Viewer is on, beside it
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
-*Then* the File Explorer shows the session's files and the graph view, and opens no file itself
+*Then* the File Explorer shows the session's files and the Knowledge Graph app, and opens no file itself
 *And* the Content Viewer shows only the open files, beside it
 *And* the File Explorer keeps its title, its scope toggles, the Cross-file read toggle, the theme, the violations panel, the format alignment and the graph's node filter
 *But* neither pane draws stage, practice or format toggles, a Rules toggle, a Send fixes directly switch, a failure band or a sync bar of its own

@@ -7,7 +7,7 @@
 </head>
 <body>
 <x-dc>
-<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#4A4A52;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
+<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#595A61;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#595A61;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
 <div style="position: relative; width: 560px; height: 900px; background: #0B0B0B">
 <div style="position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 20px 20px 40px; background: #111113; border-left: 1px solid #2A2A2A">
 <div class="cx-epic">Build Guideline</div>
@@ -19,14 +19,6 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-epic">Deliver Work With Context Guidance</div>
-<div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
-<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
-<div class="cx-story">Record Action Changes In Its Commit</div>
-<div class="cx-story">Record Correction In Its Own Commit</div>
-<div class="cx-story">View Changes In Panel</div>
-<div class="cx-story">View Changes In Every UI</div>
-<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
@@ -35,10 +27,16 @@
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
 <div class="cx-story">Restrict Actions To Active Session</div>
-<div class="cx-sub" style="padding-left: 12px">Sync Session Branch With Git</div>
+<div class="cx-sub" style="padding-left: 12px">Track And Sync Changes In Git</div>
 <div class="cx-story">Push Work</div>
 <div class="cx-story">Push Session To Main</div>
 <div class="cx-story">Pull Latest</div>
+<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
+<div class="cx-story">Record Action Changes In Its Commit</div>
+<div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-sub" style="padding-left: 12px">Filter All UIs By Stage And Fidelity</div>
 <div class="cx-story">Toggle Stages</div>
 <div class="cx-story">Toggle Fidelities</div>
@@ -56,9 +54,88 @@
 <div class="cx-story">Open Violations Window</div>
 <div class="cx-sub" style="padding-left: 12px">Comment On Any Window</div>
 <div class="cx-story cx-on">Add Comment To Node Or Edge In Any Window</div>
+<div class="cx-scenario">Mark a comment beside the selection&#x27;s first line</div>
+<div class="cx-steps">Given the Files app shows order.py of checkout-flow
+    And the Person has selected lines 12 to 14
+When the Person adds the file comment an empty cart should say which cart and why to the selection
+Then a comment marker shows beside line 12, not sent
+    And checkout-flow&#x27;s file comments hold order.py:L12-L14 with that comment
+    And the Person can Send File Comments To Chat with it</div>
+<div class="cx-scenario">Comment on text selected in the rendered view</div>
+<div class="cx-steps">Given the Files app shows story-review&#x27;s story map review/.context/story-map.md rendered as the page it describes
+    And the Person has selected the text from Handle Ticket Deletion to Delete Ticket, drawn from lines 6 and 7
+When the Person adds the file comment name these as person goals to the selection
+Then story-review&#x27;s file comments hold review/.context/story-map.md:L6-L7 with that comment, the same comment the source view keeps for those lines
+    And a comment marker shows beside Handle Ticket Deletion on the rendered page, not sent
+    And the Person can open, edit, delete and send it from that marker as from the source view&#x27;s
+    But text selected inside a callout opened in place offers no comment, since it shows another file&#x27;s lines</div>
+<div class="cx-scenario">Keep file comments when the page reloads</div>
+<div class="cx-steps">Given checkout-flow&#x27;s file comments hold order.py:L12-L14
+When the Person views order.py again after the Files app reloads
+Then the comment marker still shows beside line 12</div>
 <div class="cx-story cx-on">Edit And Delete Comment On Node Or Edge</div>
+<div class="cx-scenario">Open a file comment from its marker</div>
+<div class="cx-steps">Given checkout-flow&#x27;s file comments hold order.py:L12-L14, an empty cart should say which cart and why
+When the Person opens the comment at the marker beside line 12
+Then the Files app shows an empty cart should say which cart and why under lines 12 to 14, with its state</div>
+<div class="cx-scenario">Edit a file comment</div>
+<div class="cx-steps">Given checkout-flow&#x27;s file comments hold order.py:L12-L14, an empty cart should say which cart and why, not sent
+When the Person edits that comment to read say which cart is empty and why
+Then checkout-flow&#x27;s file comments hold order.py:L12-L14 reading say which cart is empty and why, not sent</div>
+<div class="cx-scenario">Delete a file comment</div>
+<div class="cx-steps">Given checkout-flow&#x27;s file comments hold order.py:L12-L14, not sent
+When the Person deletes that comment
+Then no comment marker shows beside line 12
+    And checkout-flow&#x27;s file comments no longer hold order.py:L12-L14</div>
 <div class="cx-story cx-on">Send Comments To Chat As Draft</div>
-<div class="cx-story">Keep A Node Comment When Its Lines Move</div>
+<div class="cx-scenario">Add a comment to the chat&#x27;s queue</div>
+<div class="cx-steps">Given the Files app was opened from the chat checkout-chat, which has checked in
+    And checkout-flow&#x27;s file comments hold order.py:L12-L14, an empty cart should say which cart and why, not sent
+When the Person sends that comment to the chat
+Then the checkout-chat queue holds a fill that reads:
+    And the comment marker beside line 12 shows the comment as sent
+    And the chat can Mark File Comment Processed once it has worked on it</div>
+<div class="cx-scenario">Send every open comment at once</div>
+<div class="cx-steps">Given the Files app was opened from checkout-chat, which has checked in
+    And checkout-flow&#x27;s file comments hold order.py:L12-L14 and order.py:L30-L31, both not sent
+    And order.py:L40-L41 already sent
+When the Person sends checkout-flow&#x27;s open file comments to the chat
+Then the checkout-chat queue holds one fill naming order.py:12-14 and order.py:30-31, each with its lines and comment
+    And the markers beside lines 12 and 30 show their comments as sent
+    But order.py:L40-L41 is not sent again</div>
+<div class="cx-scenario">Send a comment straight to the chat while fixes send directly</div>
+<div class="cx-steps">Given the Files app was opened from checkout-chat, which has checked in
+    And the Person turned Send fixes directly on, in the Files app&#x27;s head or the CDD Kanban&#x27;s, which is one setting for the repository
+    And checkout-flow&#x27;s file comments hold order.py:L12-L14, not sent
+When the Person sends that comment to the chat
+Then the checkout-chat queue holds a command reading the comment&#x27;s lines and words, sent to run without editing, not a fill
+    And the comment marker beside line 12 shows the comment as sent
+    But once the Person turns Send fixes directly off again, the next comment sent waits in checkout-chat&#x27;s prompt as a fill</div>
+<div class="cx-scenario">Keep the comment unsent when the chat is not connected</div>
+<div class="cx-steps">Given the Files app was opened from checkout-chat
+    And checkout-flow&#x27;s file comments hold order.py:L12-L14, not sent
+    But checkout-chat has not checked in
+When the Person sends the comment order.py:L12-L14 to the chat
+Then a toast says chat &#x27;checkout-chat&#x27; is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it
+    And the comment marker beside line 12 shows the comment as not sent</div>
+<div class="cx-story cx-on">Keep A Node Comment When Its Lines Move</div>
+<div class="cx-scenario">A comment on a story is kept on the story in every pane</div>
+<div class="cx-steps">Given the Story Explorer shows the story Add Book To Cart
+When the Person comments split this by payment on it
+Then the story carries the comment, not sent
+    And the Content Viewer shows it on the story&#x27;s line of the story map
+    And the Knowledge Graph shows it on the story&#x27;s node</div>
+<div class="cx-scenario">A node comment stays on its node when lines above it are added</div>
+<div class="cx-steps">Given the story Add Book To Cart carries the comment split this by payment
+    And a story was added above it, moving it down 3 lines
+When the Content Viewer shows .context/story-map.md
+Then the comment sits on the story&#x27;s new line</div>
+<div class="cx-scenario">A comment on a node the graph no longer holds is refused</div>
+<div class="cx-steps">Given the story Add Book To Cart carries a comment
+    And the story was removed from the map
+When the Content Viewer shows .context/story-map.md
+Then the comment is listed as naming no node, with the path it was made on
+    But it sits on no line</div>
 <div class="cx-story">Comment On Lines Of A Plain File</div>
 <div class="cx-sub" style="padding-left: 12px">Drive Child Windows From A Parent</div>
 <div class="cx-story">Enable Or Disable Synchronization Across UIs</div>

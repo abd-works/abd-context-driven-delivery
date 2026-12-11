@@ -22,8 +22,8 @@ a.button-primary{display:inline-flex;align-items:center;justify-content:center;t
 </select>
 <sc-if value="{{inExplorer}}" hint-placeholder-val="{{ false }}"><a href="/screens/arrange-panes-1.dc.html" title="Edit this screen on its own artboard" style="padding: 6px 10px; border: 1px solid #E5531A; border-radius: 4px; background: #E5531A; color: #0B0B0B; text-decoration: none">Edit</a></sc-if>
 </div>
-<div class="canvas-screen" style="box-sizing: border-box; width: 1600px; min-height: 900px; margin: 0 auto; position: relative; container-type: inline-size; container-name: canvas-screen; contain: layout paint" onClickCapture="{{ advance }}">
-<dc-import name="GuidancePage" paneLayout="{{ paneLayout }}" session="{{ session }}" example="{{ example }}" act="{{ position.act }}" hint-size="100%,100%"></dc-import>
+<div class="canvas-screen" data-theme="engineering" style="box-sizing: border-box; width: 1600px; min-height: 900px; margin: 0 auto; position: relative; container-type: inline-size; container-name: canvas-screen; contain: layout paint" onClickCapture="{{ advance }}">
+<dc-import name="GuidancePage" theme="engineering" paneLayout="{{ paneLayout }}" session="{{ session }}" example="{{ example }}" scenario="{{ scenario }}" states="{{ states }}" act="{{ position.act }}" hint-size="100%,100%"></dc-import>
 </div>
 </div>
 </x-dc>
@@ -181,10 +181,21 @@ source: (this.state && this.state.source) || 'no fixture loaded'
 };
 }
 positions() {
-return {};
+return {"interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/put-guidance-panel-on-chat-bar/show-the-panel-s-choices-on-the-chat-bar": [{"act": "sub-arrange-panes"}, {"act": "gp-discovery-on"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/put-guidance-panel-on-chat-bar/keep-the-chat-bar-s-own-buttons-beside-the-panel-s-choices": [{"act": "sub-arrange-panes"}, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-board-as-pane/show-the-board-under-the-panel-with-its-columns-and-cards": [{"act": "sub-arrange-panes"}, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-ui-as-pane/show-the-story-ui-under-the-panel-without-its-own-filters": [{"act": "sub-arrange-panes"}, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-ui-as-pane/narrow-the-story-ui-to-the-ticket-with-active-session-only-in-the-panel": [{"act": "sub-arrange-panes"}, {"act": "story-ui-active-session-only"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-file-explorer-and-content-viewer-as-panes/show-the-file-list-and-the-open-files-as-two-panes": [{"act": "sub-arrange-panes"}, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-file-explorer-and-content-viewer-as-panes/choose-several-formats-while-the-file-explorer-is-the-parent": [{"act": "sub-arrange-panes"}, {"act": "formats-markdown-and-code"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-file-explorer-and-content-viewer-as-panes/choose-one-format-at-a-time-while-another-pane-is-the-parent": [{"act": "sub-arrange-panes"}, {"act": "formats-code-only"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-explorer-as-pane/show-the-canvas-s-story-explorer-as-a-pane": [{"act": "sub-arrange-panes"}, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-explorer-as-pane/keep-a-step-group-selected-in-the-explorer-on-the-session": [{"act": "sub-arrange-panes"}, {"act": "explorer-selects-add-one-book-step-group"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-explorer-as-pane/move-the-explorer-to-a-scenario-by-its-identity-not-its-name": [{"act": "sub-arrange-panes"}, {"act": "graph-selects-wish-list-add-one-book"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-kg-app-as-pane/show-the-knowledge-graph-app-under-the-panel-with-the-panel-s-practices": [{"act": "sub-arrange-panes"}, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-kg-app-as-pane/load-the-graph-of-the-session-the-panel-switches-to": [{"act": "sub-arrange-panes"}, {"act": "switch-to-main-session"}]};
 }
 storyPosition() {
 return {"act": "sub-arrange-panes"};
+}
+stepGroupStates() {
+return {"interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/put-guidance-panel-on-chat-bar/show-the-panel-s-choices-on-the-chat-bar": [null, {"act": "gp-discovery-on"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/put-guidance-panel-on-chat-bar/keep-the-chat-bar-s-own-buttons-beside-the-panel-s-choices": [null, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-board-as-pane/show-the-board-under-the-panel-with-its-columns-and-cards": [null, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-ui-as-pane/show-the-story-ui-under-the-panel-without-its-own-filters": [null, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-ui-as-pane/narrow-the-story-ui-to-the-ticket-with-active-session-only-in-the-panel": [null, {"act": "story-ui-active-session-only"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-file-explorer-and-content-viewer-as-panes/show-the-file-list-and-the-open-files-as-two-panes": [null, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-file-explorer-and-content-viewer-as-panes/choose-several-formats-while-the-file-explorer-is-the-parent": [null, {"act": "formats-markdown-and-code"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-file-explorer-and-content-viewer-as-panes/choose-one-format-at-a-time-while-another-pane-is-the-parent": [null, {"act": "formats-code-only"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-explorer-as-pane/show-the-canvas-s-story-explorer-as-a-pane": [null, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-explorer-as-pane/keep-a-step-group-selected-in-the-explorer-on-the-session": [null, {"act": "explorer-selects-add-one-book-step-group"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-story-explorer-as-pane/move-the-explorer-to-a-scenario-by-its-identity-not-its-name": [null, {"act": "graph-selects-wish-list-add-one-book"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-kg-app-as-pane/show-the-knowledge-graph-app-under-the-panel-with-the-panel-s-practices": [null, {"act": "none"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-kg-app-as-pane/load-the-graph-of-the-session-the-panel-switches-to": [null, {"act": "switch-to-main-session"}]};
+}
+statesShown() {
+const choice = this.choice();
+if (!choice) return [];
+const all = this.stepGroupStates();
+const kept = all[choice.id + '/' + choice.row] || all[choice.id] || [];
+const at = Math.max(0, Number(this.props.stepIndex) || 0);
+return kept.slice(0, at + 1).filter(Boolean);
 }
 fromFixture(repositories, scenario, examples, step, bindings) {
 return { bound: Object.assign({}, bindings || {}), repositories: repositories || {} };
@@ -218,6 +229,8 @@ bound: st.bound || {},
 repositories: st.repositories || {},
 example: this.props.example || {},
 go: this.props.go || null,
+scenario: (this.choice() || {}).id || '',
+states: this.statesShown(),
 position: this.shownPosition(),
 advance: (event) => this.advance(event)
 });

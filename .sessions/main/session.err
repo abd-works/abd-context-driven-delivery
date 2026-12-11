@@ -28240,3 +28240,204 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 320, in load
     raise PersistentNodeNotFound(file, read_path, cls)
 harness.graph.persistent_node.PersistentNodeNotFound: no UxMap at 'pml-web-screens-leo-s-multi-line-prototype' in C:/dev/paradise-mobile/pml-web/ux/ux.json, as the knowledge graph reads it
+2026-12-11T15:59:34Z item-step.on PromptHandedOff: 57990e958372 went with the handoff handoff-20261211T155835.md from chat 95015c6b-888e-4799-97a9-8ae0278642ef, and the chat that takes the handoff up works it now: stop its work, keep what is done, and report what you changed
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 972, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 902, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1197, in load
+    return Queue.load(chat, call=call).item(item).step(step)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1681, in item
+    return self._found(self.prompts, item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2203, in _found
+    raise PromptHandedOff(prompt, self._chat, handed_off["handoff"])
+tools.prompt_queue.prompt_queue.PromptHandedOff: 57990e958372 went with the handoff handoff-20261211T155835.md from chat 95015c6b-888e-4799-97a9-8ae0278642ef, and the chat that takes the handoff up works it now: stop its work, keep what is done, and report what you changed
+2026-12-11T15:59:35Z item-step.on PromptHandedOff: 57990e958372 went with the handoff handoff-20261211T155835.md from chat 95015c6b-888e-4799-97a9-8ae0278642ef, and the chat that takes the handoff up works it now: stop its work, keep what is done, and report what you changed
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 972, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 902, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1197, in load
+    return Queue.load(chat, call=call).item(item).step(step)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1681, in item
+    return self._found(self.prompts, item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2203, in _found
+    raise PromptHandedOff(prompt, self._chat, handed_off["handoff"])
+tools.prompt_queue.prompt_queue.PromptHandedOff: 57990e958372 went with the handoff handoff-20261211T155835.md from chat 95015c6b-888e-4799-97a9-8ae0278642ef, and the chat that takes the handoff up works it now: stop its work, keep what is done, and report what you changed
+2026-12-11T15:59:36Z item-step.on PromptHandedOff: 57990e958372 went with the handoff handoff-20261211T155835.md from chat 95015c6b-888e-4799-97a9-8ae0278642ef, and the chat that takes the handoff up works it now: stop its work, keep what is done, and report what you changed
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 972, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 902, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1197, in load
+    return Queue.load(chat, call=call).item(item).step(step)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1681, in item
+    return self._found(self.prompts, item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 2203, in _found
+    raise PromptHandedOff(prompt, self._chat, handed_off["handoff"])
+tools.prompt_queue.prompt_queue.PromptHandedOff: 57990e958372 went with the handoff handoff-20261211T155835.md from chat 95015c6b-888e-4799-97a9-8ae0278642ef, and the chat that takes the handoff up works it now: stop its work, keep what is done, and report what you changed
+2026-12-11T16:11:21Z queue.show TypeError: Queue.show() got an unexpected keyword argument 'item'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 972, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: Queue.show() got an unexpected keyword argument 'item'
+2026-12-11T16:19:33Z item-step.done HumanStepIsThePersons: step "[review summary] Mostly sound, no blockers. delete_unheld clears flags and retries; held files are left in place and the fresh copy writes over them. No rmtree(ignore_errors) is left, and nothing slows a normal restart. Problems: (1) cdd_home_spec.py ~193-217: the new examples set the read-only flag on folders only, which on Windows doesn't block deletion, so they would pass without the fix. They need read-only files, an assertion that those files are gone, and a run that fails at HEAD~1. (2) claude_marketplace.py:255-256: if a withdrawn plugin is only partly deleted and loses its manifest, it is never withdrawn again, and nothing logs the failed delete. (3) claude_marketplace.py:256: _withdraw_all_but uses the full delete(), which falls back to takeown/icacls/PowerShell on a held file, so a restart that withdraws a plugin can be slow." of item '52198710329b' is a human step: stop, tell the person what to look at or decide, and wait for their answer; the person ticks it done in the queue band
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 972, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1203, in done
+    return self._changing(lambda steps: steps.done(self._number))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1248, in _changing
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1976, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1248, in <lambda>
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1079, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1203, in <lambda>
+    return self._changing(lambda steps: steps.done(self._number))
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 536, in done
+    self._refuse_human_step(number)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 652, in _refuse_human_step
+    raise HumanStepIsThePersons(self._prompt, step["text"])
+tools.prompt_queue.prompt_queue.HumanStepIsThePersons: step "[review summary] Mostly sound, no blockers. delete_unheld clears flags and retries; held files are left in place and the fresh copy writes over them. No rmtree(ignore_errors) is left, and nothing slows a normal restart. Problems: (1) cdd_home_spec.py ~193-217: the new examples set the read-only flag on folders only, which on Windows doesn't block deletion, so they would pass without the fix. They need read-only files, an assertion that those files are gone, and a run that fails at HEAD~1. (2) claude_marketplace.py:255-256: if a withdrawn plugin is only partly deleted and loses its manifest, it is never withdrawn again, and nothing logs the failed delete. (3) claude_marketplace.py:256: _withdraw_all_but uses the full delete(), which falls back to takeown/icacls/PowerShell on a held file, so a restart that withdraws a plugin can be slow." of item '52198710329b' is a human step: stop, tell the person what to look at or decide, and wait for their answer; the person ticks it done in the queue band
+2026-12-11T16:20:19Z item-step.done HumanStepIsThePersons: step "[review summary] On the JSON path the commit does what it says: read_served keeps the old fields, served_record writes them back, the slice sets them, and the rule reports each one. Specs pass: json_ux_map 25, screen_rules 6, graph_reading 69, plus canvas_rules and whiteboard_ux_map. The rule is silent on a screen with no old field, its example pair is honest, and nothing is matched by words.\n(1) ux_map.py:216,243: _screen_copy and _control_copy use show_what (nodes.py:280), which doesn't copy steps_served_alone. So a format trip to drawio or whiteboard, or any UxMap copy, silently loses the field.\n(2) ux_map.py:311,318: keep_served_by drops it the same way when a screen is rendered onto an existing file.\n(3) The drawio and whiteboard readers still raise StepServedAlone (nodes.py:297-298; drawio_ux_map_spec:214, served_spec:32 expect it), so formats behave differently. ux/.context/module-context.md:20 and model/.context/ux-model.md:107 are stale.\n(4) Missing specs: a Control with the field; fields other than step_keys, including dict-valued step_states (screen_rules.py:95); a format trip or copy holding the field; a round trip through the graph slice.\n(5) Unused StepServedAlone imports remain in json_ux_map_spec.py:18 and graph_reading_spec.py:23.\nA fix card is queued for Analyst." of item 'c2c04bc8625d' is a human step: stop, tell the person what to look at or decide, and wait for their answer; the person ticks it done in the queue band
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 972, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 905, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1203, in done
+    return self._changing(lambda steps: steps.done(self._number))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1248, in _changing
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1976, in change
+    change(self._found(held, item))
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1248, in <lambda>
+    return self._queue.change(self._item, lambda found: found._change_steps(change))
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1079, in _change_steps
+    change(self.steps)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1203, in <lambda>
+    return self._changing(lambda steps: steps.done(self._number))
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 536, in done
+    self._refuse_human_step(number)
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 652, in _refuse_human_step
+    raise HumanStepIsThePersons(self._prompt, step["text"])
+tools.prompt_queue.prompt_queue.HumanStepIsThePersons: step "[review summary] On the JSON path the commit does what it says: read_served keeps the old fields, served_record writes them back, the slice sets them, and the rule reports each one. Specs pass: json_ux_map 25, screen_rules 6, graph_reading 69, plus canvas_rules and whiteboard_ux_map. The rule is silent on a screen with no old field, its example pair is honest, and nothing is matched by words.\n(1) ux_map.py:216,243: _screen_copy and _control_copy use show_what (nodes.py:280), which doesn't copy steps_served_alone. So a format trip to drawio or whiteboard, or any UxMap copy, silently loses the field.\n(2) ux_map.py:311,318: keep_served_by drops it the same way when a screen is rendered onto an existing file.\n(3) The drawio and whiteboard readers still raise StepServedAlone (nodes.py:297-298; drawio_ux_map_spec:214, served_spec:32 expect it), so formats behave differently. ux/.context/module-context.md:20 and model/.context/ux-model.md:107 are stale.\n(4) Missing specs: a Control with the field; fields other than step_keys, including dict-valued step_states (screen_rules.py:95); a format trip or copy holding the field; a round trip through the graph slice.\n(5) Unused StepServedAlone imports remain in json_ux_map_spec.py:18 and graph_reading_spec.py:23.\nA fix card is queued for Analyst." of item 'c2c04bc8625d' is a human step: stop, tell the person what to look at or decide, and wait for their answer; the person ticks it done in the queue band
+2026-12-11T16:43:50Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 673, in refreshed
+    self._graph.build.wait_for_worker()
+    ^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 697, in _carry_out_joined
+    checks = joined.checks
+            ^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 731, in _refresh
+    built (``_changed_meanwhile``), each time in a build of their own, as task builds (``BuildTask.reading_again``),
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 762, in _refreshed_once
+    graph.scope = refreshing
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 776, in _build_or_mark_stale
+    """Carry the refresh task out; when it fails, mark the graph stale with the reason before passing the failure on,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 706, in run
+    that writes a story's lines asks, since a worker takes the whole graph and hands it back for a read of
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 756, in _run_apart
+    it was the whole graph (*WorkerBuild* ``replaced``)."""
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 547, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended

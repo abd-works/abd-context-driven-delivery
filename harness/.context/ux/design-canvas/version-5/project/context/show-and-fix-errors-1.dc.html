@@ -7,7 +7,7 @@
 </head>
 <body>
 <x-dc>
-<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#4A4A52;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
+<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#595A61;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#595A61;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
 <div style="position: relative; width: 560px; height: 900px; background: #0B0B0B">
 <div style="position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 20px 20px 40px; background: #111113; border-left: 1px solid #2A2A2A">
 <div class="cx-epic">Build Guideline</div>
@@ -17,16 +17,86 @@
 <div class="cx-epic">Move Work Forward From Chat Bar</div>
 <div class="cx-sub" style="padding-left: 12px">Check CDD Server Health In Chat Bar</div>
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
-<div class="cx-story">Show Failure Icon In Status Row</div>
-<div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-epic">Deliver Work With Context Guidance</div>
-<div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
-<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
-<div class="cx-story">Record Action Changes In Its Commit</div>
-<div class="cx-story">Record Correction In Its Own Commit</div>
-<div class="cx-story">View Changes In Panel</div>
-<div class="cx-story">View Changes In Every UI</div>
-<div class="cx-story">Push Change On Accept</div>
+<div class="cx-story cx-on">Show Failure Icon In Status Row</div>
+<div class="cx-scenario">Show a failure nobody sent to be fixed as a red icon</div>
+<div class="cx-steps">Given the chat bar holds the failure &quot;The Story UI did not open&quot; with the context &quot;Pressing the Story UI on the health panel&quot;
+    But nobody has sent the failure to the chat to be fixed
+When the chat bar shows its status row
+Then the failure icon shows in red in the top right corner of the screen, with no words beside it
+    And the dot before the Story UI in the pane bar shows red too
+    But no failure dashboard shows until the Person opens it
+When the Person points at the failure icon
+Then the failure icon&#x27;s tooltip says &quot;The Story UI did not open&quot;</div>
+<div class="cx-scenario">Show a failure the chat is fixing as a yellow icon</div>
+<div class="cx-steps">Given the chat bar holds the failure &quot;The Story UI did not open&quot; with the context &quot;Pressing the Story UI on the health panel&quot;
+    And the chat reports it is fixing the failure
+When the chat bar shows its status row
+Then the failure icon shows in yellow in the top right corner of the screen, with no words beside it
+    And the dot before the Story UI in the pane bar shows yellow too
+When the Person points at the failure icon
+Then the failure icon&#x27;s tooltip says &quot;The Story UI did not open&quot;</div>
+<div class="cx-scenario">Pulse the failure icon and change its colour when a new failure happens</div>
+<div class="cx-steps">Given the failure icon shows in yellow in the top right corner of the screen while the chat fixes &quot;The Story UI did not open&quot;
+When the Person reads the board and it fails with the failure &quot;The board did not load&quot;
+Then the failure icon pulses
+    And it changes from yellow to red, still with no words beside it
+    And the dot before the Board in the pane bar shows red
+When the Person opens the failure dashboard from the failure icon
+Then the failure icon stops pulsing
+    And the failure dashboard lists &quot;The board did not load&quot; on top with the red ▲ raised icon, above &quot;The Story UI did not open&quot; with the yellow ⋯ fixing icon</div>
+<div class="cx-story cx-on">Open Failure From Its Icon</div>
+<div class="cx-scenario">Open the failure dashboard from the failure icon</div>
+<div class="cx-steps">Given the chat bar holds the failure &quot;The Story UI did not open&quot; with the context &quot;Pressing the Story UI on the health panel&quot;
+    But nobody has sent it to the chat to be fixed
+When the Person opens the failure dashboard from its failure icon
+Then the failure dashboard opens on the right, listing every failure the chat bar holds, one row each, the most recent on top
+    And the failure&#x27;s row shows the red ▲ raised icon and the failure&#x27;s full text &quot;The Story UI did not open&quot;
+    And the row shows the context &quot;Pressing the Story UI on the health panel&quot; beneath it
+    And the row&#x27;s status says not sent, and the row offers Send</div>
+<div class="cx-scenario">A failure the chat is fixing shows its root cause in its row</div>
+<div class="cx-steps">Given the chat bar holds the failure &quot;The Story UI did not open&quot; with the context &quot;Pressing the Story UI on the health panel&quot;
+    And the chat reports the fix stage fixing, with the root cause &quot;the Story UI&#x27;s start script names a port another app holds&quot;
+When the Person opens the failure dashboard from its failure icon
+Then the failure&#x27;s row in the failure dashboard shows the yellow ⋯ fixing icon and the failure&#x27;s full text &quot;The Story UI did not open&quot;
+    And the row&#x27;s status says The chat is fixing this.
+    And the row shows Root cause: the Story UI&#x27;s start script names a port another app holds, and the context &quot;Pressing the Story UI on the health panel&quot;
+    But the row does not offer Send, since the failure was sent to the chat</div>
+<div class="cx-scenario">Close the failure dashboard from its icon</div>
+<div class="cx-steps">Given the failure dashboard is open on the right, listing &quot;The Story UI did not open&quot;
+When the Person closes the failure dashboard from the failure icon
+Then the failure dashboard no longer shows
+    And the failure icon still shows in red, with no words beside it</div>
+<div class="cx-scenario">A newer failure goes on top of the failure dashboard</div>
+<div class="cx-steps">Given the chat bar holds the failure &quot;The Story UI did not open&quot;, not sent to the chat
+When the Person reads the board and it fails with the failure &quot;The board did not load&quot;, with the context &quot;Reading the board&quot;
+Then the failure icon shows red, with no words beside it
+    And no failure dashboard opens until the Person opens it
+When the Person opens the failure dashboard from its failure icon
+Then the top row of the failure dashboard shows the red ▲ raised icon and the full text &quot;The board did not load&quot;, with the context &quot;Reading the board&quot;
+    And the row below it shows the red ▲ raised icon and &quot;The Story UI did not open&quot;</div>
+<div class="cx-scenario">A new failure goes on top of the open failure dashboard</div>
+<div class="cx-steps">Given the failure dashboard is open on the right, listing &quot;The Story UI did not open&quot;
+When the Person reads the board and it fails with the failure &quot;The board did not load&quot;, with the context &quot;Reading the board&quot;
+Then the failure dashboard stays open, its top row showing the red ▲ raised icon and the full text &quot;The board did not load&quot;, with the context &quot;Reading the board&quot;
+    And the row below it shows &quot;The Story UI did not open&quot;
+    And the failure icon pulses in red</div>
+<div class="cx-scenario">Open the failure dashboard while its icon pulses</div>
+<div class="cx-steps">Given the Person sent &quot;The Story UI did not open&quot; to the chat from its row and the chat did not take the prompt
+    And the failure icon pulses with the new failure &quot;The fix did not reach the chat&quot;
+When the Person opens the failure dashboard from its failure icon
+Then the top row of the failure dashboard shows the red ▲ raised icon and the full text &quot;The fix did not reach the chat&quot;
+    And the row below it shows &quot;The Story UI did not open&quot;</div>
+<div class="cx-scenario">Send a failure to the chat from its row</div>
+<div class="cx-steps">Given the failure dashboard is open, listing &quot;The Story UI did not open&quot; with the context &quot;Pressing the Story UI on the health panel&quot;
+    And its row shows the red ▲ raised icon, its status says not sent, and the row offers Send
+When the Person sends the failure to the chat from its row
+Then the chat is sent &quot;The Story UI did not open&quot; with its context, to be fixed
+    And the row&#x27;s status says sent to the chat, and its icon turns to the yellow ⋯ fixing icon
+    But the row no longer offers Send</div>
+<div class="cx-scenario">Each failure&#x27;s row shows the icon of how far its fix has come</div>
+<div class="cx-steps">Given the chat bar holds the failure &quot;{failure}&quot;, and its fix stage is {fix stage}
+When the Person opens the failure dashboard from its failure icon
+Then the failure&#x27;s row shows the {colour} {icon} icon and the failure&#x27;s full text &quot;{failure}&quot;</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
@@ -35,10 +105,16 @@
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
 <div class="cx-story">Restrict Actions To Active Session</div>
-<div class="cx-sub" style="padding-left: 12px">Sync Session Branch With Git</div>
+<div class="cx-sub" style="padding-left: 12px">Track And Sync Changes In Git</div>
 <div class="cx-story">Push Work</div>
 <div class="cx-story">Push Session To Main</div>
 <div class="cx-story">Pull Latest</div>
+<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
+<div class="cx-story">Record Action Changes In Its Commit</div>
+<div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-sub" style="padding-left: 12px">Filter All UIs By Stage And Fidelity</div>
 <div class="cx-story">Toggle Stages</div>
 <div class="cx-story">Toggle Fidelities</div>
@@ -162,9 +238,73 @@ Then the error &quot;.context/thin-slice.md could not be shown&quot; shows red, 
 When the Person opens the Story UI again and it fails with the same error
 Then the error shows blue, saying to reload the page to get the fix
     But lens-chat is not sent its fix command a second time</div>
-<div class="cx-story">Define Common Healing Instructions</div>
-<div class="cx-story">Define Error Specific Healing Instructions</div>
-<div class="cx-story">Heal Errors With Healing Instructions</div>
+<div class="cx-story cx-on">Define Common Healing Instructions</div>
+<div class="cx-scenario">Write the common healing instructions into the repository&#x27;s .cdd folder</div>
+<div class="cx-steps">Given the repository of ticket bookshop has a .cdd/ folder
+    But it keeps no common healing instructions yet
+When the Person writes the common healing instructions Read the cdd server&#x27;s log first, then fix the cause and add a test that fails without the fix
+Then the repository&#x27;s .cdd/ folder keeps those instructions, beside its robot briefs
+    And every chat on the repository heals an error with those same instructions</div>
+<div class="cx-scenario">Change the common healing instructions for every chat at once</div>
+<div class="cx-steps">Given the repository&#x27;s .cdd/ folder keeps the common healing instructions Read the cdd server&#x27;s log first, then fix the cause and add a test that fails without the fix
+    And lens-chat and atlas-chat both work on the repository
+When the Person changes the common healing instructions to Read the session&#x27;s log first, then fix the cause
+Then the .cdd/ folder keeps the new instructions in place of the old
+    And the next error lens-chat or atlas-chat heals is healed with the new instructions</div>
+<div class="cx-story cx-on">Define Error Specific Healing Instructions</div>
+<div class="cx-scenario">Write the healing instructions of one error type</div>
+<div class="cx-steps">Given the repository&#x27;s .cdd/ folder keeps the common healing instructions Read the cdd server&#x27;s log first, then fix the cause and add a test that fails without the fix
+    But it keeps no entry for the error type StoryMapEditRefused
+When the Person writes the healing instructions of StoryMapEditRefused: Read the rule the refusal names, fix the story map under the story map rules, then call graph.synch
+Then the .cdd/ folder keeps an entry named StoryMapEditRefused holding those instructions, beside the common ones
+    And its instructions are set to add or replace: add, so they follow the common ones
+    And send right away is off for StoryMapEditRefused
+    And the common healing instructions are kept as they were</div>
+<div class="cx-scenario">Keep each error type&#x27;s instructions in an entry of its own</div>
+<div class="cx-steps">Given the repository&#x27;s .cdd/ folder keeps an entry for the error type StoryMapEditRefused
+When the Person writes the healing instructions of FileCommentNoLongerOnItsLinesError: Find the comment&#x27;s lines again by its text and move the comment there
+Then the .cdd/ folder keeps an entry named FileCommentNoLongerOnItsLinesError holding those instructions
+    And the entry for StoryMapEditRefused is kept as it was</div>
+<div class="cx-scenario">Send an error type&#x27;s fixes to the chat right away</div>
+<div class="cx-steps">Given the repository&#x27;s .cdd/ folder keeps an entry for the error type StoryMapEditRefused, with send right away off
+When the Person turns send right away on for StoryMapEditRefused
+Then the entry for StoryMapEditRefused keeps send right away on, beside its instructions
+    And every other error type&#x27;s entry keeps its own setting</div>
+<div class="cx-scenario">Set an error type&#x27;s instructions to replace the common ones</div>
+<div class="cx-steps">Given the repository&#x27;s .cdd/ folder keeps an entry for the error type StoryMapEditRefused, set to add to the common healing instructions
+When the Person sets the instructions of StoryMapEditRefused to replace the common ones
+Then the entry for StoryMapEditRefused is set to add or replace: replace
+    And the common healing instructions are kept as they were, for every other error type</div>
+<div class="cx-story cx-on">Heal Errors With Healing Instructions</div>
+<div class="cx-scenario">Background</div>
+<div class="cx-steps">Given the repository of ticket bookshop keeps in its .cdd/ folder the common healing instructions Read the cdd server&#x27;s log first, then fix the cause and add a test that fails without the fix
+    And it keeps the error specific healing instructions of StoryMapEditRefused: Read the rule the refusal names, fix the story map under the story map rules, then call graph.synch, set to add to the common ones
+    And lens-chat is the chosen chat
+    And the error list holds the error &quot;The move of Ship Order was refused: verb-noun-format&quot;, of type StoryMapEditRefused, raised in the Story UI
+    And it holds the error &quot;.context/thin-slice.md could not be shown&quot;, of type FileNotFoundError, raised in the Content Viewer</div>
+<div class="cx-scenario">Heal one error with the common instructions and those of its type</div>
+<div class="cx-steps">Given Send fixes directly is on
+When the Person heals &quot;The move of Ship Order was refused: verb-noun-format&quot; from its line in the error list
+Then lens-chat is sent that error, its context, the common healing instructions and then the healing instructions of StoryMapEditRefused
+    And that error shows yellow, as sent to the chat
+    But &quot;.context/thin-slice.md could not be shown&quot; is not sent and stays red</div>
+<div class="cx-scenario">Heal every error at once</div>
+<div class="cx-steps">Given Send fixes directly is on
+When the Person heals every error in the error list
+Then lens-chat is sent &quot;The move of Ship Order was refused: verb-noun-format&quot; with the common healing instructions and those of StoryMapEditRefused
+    And it is sent &quot;.context/thin-slice.md could not be shown&quot; with the common healing instructions alone, since FileNotFoundError has no entry of its own
+    And both errors show yellow, as sent to the chat</div>
+<div class="cx-scenario">Heal an error into the chat&#x27;s prompt while fixes wait there</div>
+<div class="cx-steps">Given Send fixes directly is off
+When the Person heals &quot;.context/thin-slice.md could not be shown&quot; from its line in the error list
+Then the error, its context and the common healing instructions are put in lens-chat&#x27;s prompt for the Person to edit and send
+    And the error list says the heal waits in the chat&#x27;s prompt</div>
+<div class="cx-scenario">Heal an error whose type&#x27;s instructions replace the common ones</div>
+<div class="cx-steps">Given Send fixes directly is on
+    And the entry for StoryMapEditRefused is set to add or replace: replace
+When the Person heals &quot;The move of Ship Order was refused: verb-noun-format&quot; from its line in the error list
+Then lens-chat is sent that error, its context and the healing instructions of StoryMapEditRefused
+    But it is not sent the common healing instructions</div>
 <div class="cx-sub" style="padding-left: 12px">Open UIs And Keep CDD Running</div>
 <div class="cx-story">Open Any UI</div>
 <div class="cx-story">Reconnect And Restart CDD</div>

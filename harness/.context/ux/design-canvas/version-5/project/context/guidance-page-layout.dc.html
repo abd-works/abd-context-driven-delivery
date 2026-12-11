@@ -7,7 +7,7 @@
 </head>
 <body>
 <x-dc>
-<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#4A4A52;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
+<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#595A61;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#595A61;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
 <div style="position: relative; width: 560px; height: 900px; background: #0B0B0B">
 <div style="position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 20px 20px 40px; background: #111113; border-left: 1px solid #2A2A2A">
 <div class="cx-epic">Build Guideline</div>
@@ -19,14 +19,6 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-epic">Deliver Work With Context Guidance</div>
-<div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
-<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
-<div class="cx-story">Record Action Changes In Its Commit</div>
-<div class="cx-story">Record Correction In Its Own Commit</div>
-<div class="cx-story">View Changes In Panel</div>
-<div class="cx-story">View Changes In Every UI</div>
-<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
@@ -35,10 +27,16 @@
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
 <div class="cx-story">Restrict Actions To Active Session</div>
-<div class="cx-sub" style="padding-left: 12px">Sync Session Branch With Git</div>
+<div class="cx-sub" style="padding-left: 12px">Track And Sync Changes In Git</div>
 <div class="cx-story">Push Work</div>
 <div class="cx-story">Push Session To Main</div>
 <div class="cx-story">Pull Latest</div>
+<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
+<div class="cx-story">Record Action Changes In Its Commit</div>
+<div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-sub" style="padding-left: 12px">Filter All UIs By Stage And Fidelity</div>
 <div class="cx-story">Toggle Stages</div>
 <div class="cx-story">Toggle Fidelities</div>
@@ -161,9 +159,72 @@ Then the board stops at 0.9 of the row, and the Knowledge Graph app keeps 0.1, t
 <div class="cx-story">Reorder Panes</div>
 <div class="cx-story">Stack Panes</div>
 <div class="cx-sub" style="padding-left: 24px">Choose Panes To Show</div>
-<div class="cx-story">Toggle Pane On Or Off</div>
+<div class="cx-story cx-on">Toggle Pane On Or Off</div>
+<div class="cx-scenario">Turn a pane on from the panel</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on
+    And the Story UI is on
+    And the Knowledge Graph app is on
+    And the File Explorer is off
+When the Person turns the File Explorer pane on in the guidance panel
+Then the File Explorer shows at the end of the row, after the Knowledge Graph app, the four panes each taking an equal share of the row
+    And the pane layout keeps the File Explorer on, so it is on when the guidance page opens next time</div>
+<div class="cx-scenario">Turn a pane off from its title</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on, first
+    And the Story UI is on, second
+    And the Knowledge Graph app is on, third
+When the Person turns the Story UI pane off from its own title
+Then the Story UI leaves the row, and its switch in the guidance panel shows it off
+    And the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion</div>
+<div class="cx-scenario">Show a pane&#x27;s app starting, then running</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd, with that repo&#x27;s session ‘graph-fixes’ open
+    And the Knowledge Graph app pane is off, and its app is not running
+When the Person turns the Knowledge Graph app pane on in the guidance panel
+Then the Knowledge Graph app&#x27;s entry in the pane bar shows a yellow dot, saying its app is starting
+When the Knowledge Graph app finishes starting
+Then the Knowledge Graph app&#x27;s entry shows a green dot, saying its app is running, and its pane shows the graph</div>
+<div class="cx-scenario">Show a pane&#x27;s app that fails to start</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd, with that repo&#x27;s session ‘graph-fixes’ open
+    And the Knowledge Graph app pane is off, and its app is not running
+    And the Knowledge Graph app&#x27;s start script names a port another app holds
+When the Person turns the Knowledge Graph app pane on in the guidance panel
+Then the Knowledge Graph app&#x27;s entry in the pane bar shows a yellow dot, saying its app is starting
+When the Knowledge Graph app fails to start
+Then the Knowledge Graph app&#x27;s entry shows a red dot, saying its app did not start
+    And the status row shows the failure icon in red, holding the failure &quot;The Knowledge Graph app did not start&quot;</div>
 <div class="cx-story">Turn On Practice With Its Pane</div>
-<div class="cx-story">Notify Panes Of Change</div>
+<div class="cx-story cx-on">Notify Panes Of Change</div>
+<div class="cx-scenario">Tell every pane when a filter changes</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘filtered to Discovery’ is open, showing only Discovery work, with Stories and Clean Engineering on
+    And the board pane is on
+    And the Knowledge Graph app is on
+When the Person turns the Specification stage on in the guidance panel, changing the session&#x27;s filter
+Then the session tells the board and the Knowledge Graph app once each that its filter changed
+    And the board and the Knowledge Graph app each show Discovery and Specification work, the two stages now on
+    But the board and the Knowledge Graph app send each other nothing</div>
+<div class="cx-scenario">Tell the following panes when the parent selects</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on
+    And the Knowledge Graph app is on
+    And the Knowledge Graph app is the parent
+    And the board is synchronized with it
+When the Person selects the story Toggle Formats in the Knowledge Graph app, the parent pane
+Then the session&#x27;s selection holds Toggle Formats, and the session tells the board once that its selection changed
+    And the board marks the ticket graph-fixes, whose scope holds Toggle Formats</div>
+<div class="cx-scenario">Tell every pane when the graph is edited</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on
+    And the Story UI is on, showing the story Toggle Formats
+    And the Knowledge Graph app is on, showing the story Toggle Formats
+When the Person renames the story Toggle Formats to Choose Formats To Show in the story map
+Then the session tells the board, the Story UI and the Knowledge Graph app once each that the graph changed
+    And the Story UI and the Knowledge Graph app show the story as Choose Formats To Show</div>
 <div class="cx-epic">Interact With Knowledge Graph Using UI Components</div>
 <div class="cx-sub" style="padding-left: 12px">Explore Content With Practice Explorer</div>
 <div class="cx-story">Render Practice Graph In Practice Explorer</div>

@@ -8,7 +8,7 @@ from space.kanban.story_test import load_shared, replay
 # The domain tier proves every scenario's behaviour; this tier proves the cdd tools reach it, so it replays only the
 # fewest scenarios that between them call each tool these scenarios use, and pass a node filter through, once.
 WIRING = [
-    "An overlay taken off leaves the graph view",
+    "An overlay taken off leaves the Knowledge Graph app",
 ]
 
 globals().update(replay(load_shared(__file__, "toggle-practices-and-patterns"), ServerTier(), only=WIRING))

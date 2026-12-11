@@ -50,7 +50,7 @@ PROCESS_TICKET_ARCHIVE_LINES = f"{STORY_MAP}:5-5"
 HANDLE_TICKET_DELETION_LINES = f"{STORY_MAP}:6-6"
 
 
-# Interaction: the graph view's node filter keeping only the Stories practice's stories that break a rule, which leaves
+# Interaction: the Knowledge Graph app's node filter keeping only the Stories practice's stories that break a rule, which leaves
 # out Remove Tickets, an epic, and Ticket.activate's parameter x, a Clean Engineering node.
 VIOLATING_STORIES_ONLY = {**VIOLATIONS, "practices": ["stories"], "types": ["Story"]}
 
@@ -72,7 +72,7 @@ def fills_of(world) -> list[str]:
 
 
 def story_id(world, name: str) -> str:
-    """The id of the story named name in the graph view of the story map."""
+    """The id of the story named name in the Knowledge Graph app of the story map."""
     return next(node_sent(entry)["node_id"] for entry in entries_in(world, LISTED, VIOLATIONS) if node_sent(entry)["type"] == "Story" and node_sent(entry)["name"] == name)
 
 
@@ -112,9 +112,9 @@ def _(s):
         expect((world.fix.startswith("Fix these 2 violations"), PROCESS_TICKET_ARCHIVE_LINES in world.fix, HANDLE_TICKET_DELETION_LINES in world.fix)).to(equal((True, True, True)))
 
 
-@shared_stories.scenario("Correct Violations", "Fixing all sends every violation the graph view shows")
+@shared_stories.scenario("Correct Violations", "Fixing all sends every violation the Knowledge Graph app shows")
 def _(s):
-    @s.given("the graph view shows only the Stories practice's 2 violations")
+    @s.given("the Knowledge Graph app shows only the Stories practice's 2 violations")
     def _(world):
         seed_checkout_flow_with_violations_in_two_practices(world)
 
@@ -126,7 +126,7 @@ def _(s):
     def _(world):
         expect((world.fix.startswith("Fix these 2 violations"), "Node: Process Ticket Archive (Story)" in world.fix, "Node: Handle Ticket Deletion (Story)" in world.fix)).to(equal((True, True, True)))
 
-    @s.but_("not for the Clean Engineering violation, which the graph view does not show")
+    @s.but_("not for the Clean Engineering violation, which the Knowledge Graph app does not show")
     def _(world):
         expect("(Parameter)" in world.fix).to(equal(False))
 
@@ -189,7 +189,7 @@ def _(s):
         expect((len(fills), [f"Rule: {found['violation']['rule']}" in fills[0] for found in world.broken].count(False), len(world.broken) > 2)).to(equal((1, 0, True)))
 
 
-@shared_stories.scenario("Correct Violations", "A fixed violation leaves the graph view once its file is read again")
+@shared_stories.scenario("Correct Violations", "A fixed violation leaves the Knowledge Graph app once its file is read again")
 def _(s):
     @s.given("the chat has worked on the fix for Process Ticket Archive name")
     def _(world):
@@ -201,7 +201,7 @@ def _(s):
     def _(world):
         world.violating = names_of(world, "Story", LISTED, VIOLATIONS)
 
-    @s.then("Process Ticket Archive name leaves the graph view")
+    @s.then("Process Ticket Archive name leaves the Knowledge Graph app")
     def _(world):
         expect("Process Ticket Archive" in world.violating).to(equal(False))
 

@@ -10,7 +10,7 @@ Map: [story-map.md](../../../../.context/story-map.md#e-review-files-in-files-ap
 ### Domain terms
 
 - failure: something a person ran that did not work, as a person sees it: what failed with the reason it gave, and the context it failed in (`tools/error_display/failure.py` *Failure*).
-- failure kind: the kind of failure a page or an action met, which holds the causes that kind most often has, the likeliest first: a file that cannot be shown, a link to a file or heading that is not there, a graph view that fails, a render action that fails, a generate action that fails, session roots that are wrong or missing (*FailureKind*, `FAILURE_KINDS`).
+- failure kind: the kind of failure a page or an action met, which holds the causes that kind most often has, the likeliest first: a file that cannot be shown, a link to a file or heading that is not there, the Knowledge Graph app that fails, a render action that fails, a generate action that fails, session roots that are wrong or missing (*FailureKind*, `FAILURE_KINDS`).
 - fix command: what Fix sends to the chat, the debug session command with the fix chosen and, as its details, the failure, its context and its kind's causes to check first (`Failure.fix_command`, `space/session` `debug_session`).
 - Send fixes directly: the repository's one switch, in the CDD Kanban's header and the Files app's, for how a fix or a comment reaches a chat: off, as it is until someone turns it on, it goes into the chat's prompt for the person to edit and send; on, it is sent to the chat (`space/session/fix_sending.py` *FixSending*, `board.set_sends_fixes_directly`).
 - failure band: the band under the Files page's head that keeps each failure the page met, with Fix and its dismiss, until a person dismisses it (`harness/files_app/app/files/failure-band-view.tsx`, `failure-fixes.ts` *FailureFixes*).
@@ -71,7 +71,7 @@ Requested 2026-11-20, the person: "error in display or rendering / generation ac
 
 #### Scenario: Refuse a kind no failure has
 
-*Given* the failure kinds are a file that cannot be shown, a missing link, a graph view, a render, a generate and the session's roots
+*Given* the failure kinds are a file that cannot be shown, a missing link, the Knowledge Graph app, a render, a generate and the session's roots
 *When* a failure is described with the kind weather
 *Then* the failure is refused, naming weather and the kinds there are
 *But* a failure described with no kind lists no causes, and its fix command still holds the failure and its context

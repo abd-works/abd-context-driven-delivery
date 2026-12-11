@@ -68,7 +68,7 @@ shared_stories = SharedStories("Render Practice Graph In Practice Explorer")
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "Opening a node shows one level of its children")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph with the Clean Engineering tree collapsed")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph with the Clean Engineering tree collapsed")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 
@@ -87,7 +87,7 @@ def _(s):
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "An operation lists the operations it invokes")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph with Ticket opened")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph with Ticket opened")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 
@@ -133,19 +133,25 @@ def names_above(world, name: str, paths: list[str]) -> list[str]:
     return opened_entry_named(world, name, paths)[1]
 
 
-@shared_stories.scenario("Render Practice Graph In Practice Explorer", "The graph view shows the practice trees of the listed files")
+@shared_stories.scenario("Render Practice Graph In Practice Explorer", "The Knowledge Graph app shows the practice trees the session reads")
 def _(s):
-    @s.given("the Files app lists checkout-flow's Stories and Clean Engineering files")
+    # examples: this checkout, another project
+    # outline-examples: {"this checkout": {"example": "this checkout", "project": "the CDD checkout", "ticket operations": "Ticket.activate, Ticket.close and Ticket.delete"}, "another project": {"example": "another project", "project": "++another project++", "ticket operations": "Ticket.close and Ticket.delete alone, not the CDD checkout's Ticket"}}
+    @s.given("the guidance page is open on {project}, whose checkout-flow session reads its Stories and Clean Engineering files")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 
-    @s.when("the Person switches the file bar to the graph view")
+    @s.when("the Person opens the Knowledge Graph app")
     def _(world):
         world.names = names_in(world, LISTED)
 
-    @s.then("the file bar shows the Stories and Clean Engineering practice trees")
+    @s.then("the Knowledge Graph app shows the Stories and Clean Engineering practice trees")
     def _(world):
         expect(world.names).to(contain("stories", "clean_engineering", "Delete Ticket", "Ticket", "Board"))
+
+    @s.and_("they are the graph of {project}, whose class Ticket holds {ticket operations}")
+    def _(world):
+        pass
 
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "The Stories tree holds the project's story map")
@@ -154,7 +160,7 @@ def _(s):
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 
-    @s.when("the Person switches the file bar to the graph view")
+    @s.when("the Person opens the Knowledge Graph app")
     def _(world):
         world.names = names_in(world, [STORY_MAP])
 
@@ -169,7 +175,7 @@ def _(s):
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 
-    @s.when("the Person switches the file bar to the graph view")
+    @s.when("the Person opens the Knowledge Graph app")
     def _(world):
         # Delete Ticket's story tests in code are its with-block test and Remove Tickets' shared story test, which both
         # write a ticket is deleted; the session's whole graph places that scenario's Python in the shared one.
@@ -191,11 +197,11 @@ def _(s):
         seed_checkout_flow_with_graph_files(world)
         world.project.seed_file(STORY_MAP, STORY_MAP_TEXT + "(E) Plan Releases\n    (S) Person --> Cut Release\n")
 
-    @s.and_("the Files app lists the story map with Delete Ticket's and Restore Ticket's story tests")
+    @s.and_("the session reads the story map with Delete Ticket's and Restore Ticket's story tests")
     def _(world):
         world.listed = [STORY_MAP, STORY_TEST, SHARED_STORY, RESTORE_TEST]
 
-    @s.when("the Person switches the file bar to the graph view")
+    @s.when("the Person opens the Knowledge Graph app")
     def _(world):
         world.names = names_in(world, world.listed)
 
@@ -215,12 +221,12 @@ def _(s):
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "A story map listed in markdown and drawio is read once, from its markdown")
 def _(s):
-    @s.given("the Files app lists checkout-flow's story map in markdown and in drawio")
+    @s.given("the session reads checkout-flow's story map in markdown and in drawio")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
         world.project.seed_file(".context/story-map.drawio", world.project.root.joinpath(STORY_MAP).read_text(encoding="utf-8").replace("Manage Tickets", "Manage Tickets In Drawio"))
 
-    @s.when("the Person switches the file bar to the graph view")
+    @s.when("the Person opens the Knowledge Graph app")
     def _(world):
         world.names = names_in(world, [STORY_MAP, ".context/story-map.drawio"])
 
@@ -231,11 +237,11 @@ def _(s):
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "The Stories tree holds a story's scenarios listed in markdown")
 def _(s):
-    @s.given("the Files app lists only the markdown formats: checkout-flow's story map and Delete Ticket's scenarios")
+    @s.given("the session's format filter chooses only the markdown formats, and the session reads checkout-flow's story map and Delete Ticket's scenarios")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 
-    @s.when("the Person switches the file bar to the graph view")
+    @s.when("the Person opens the Knowledge Graph app")
     def _(world):
         world.names = names_in(world, [STORY_MAP, SCENARIOS])
 
@@ -246,12 +252,12 @@ def _(s):
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "A story map listed with only markdown chosen holds no scenario only code holds")
 def _(s):
-    @s.given("the Files app chooses only the markdown formats and lists checkout-flow's story map and Delete Ticket's scenarios")
+    @s.given("the session's format filter chooses only the markdown formats, and the session reads checkout-flow's story map and Delete Ticket's scenarios")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
         session_of(world).guidance.select(None, None, ["markdown"])
 
-    @s.when("the Person switches the file bar to the graph view")
+    @s.when("the Person opens the Knowledge Graph app")
     def _(world):
         world.names = names_in(world, [STORY_MAP, SCENARIOS])
 
@@ -271,11 +277,11 @@ def _(s):
         seed_checkout_flow_with_graph_files(world)
         seed_story_map_drawing(world)
 
-    @s.and_("the Files app chooses only the diagram formats and lists the story map's drawio")
+    @s.and_("the session's format filter chooses only the diagram formats, and the session reads the story map's drawio")
     def _(world):
         session_of(world).guidance.select(None, None, ["diagram"])
 
-    @s.when("the Person switches the file bar to the graph view")
+    @s.when("the Person opens the Knowledge Graph app")
     def _(world):
         world.names = names_in(world, [STORY_MAP_DRAWIO])
 
@@ -290,14 +296,14 @@ def _(s):
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "A story map listed with code chosen holds its scenarios and its story tests")
 def _(s):
-    @s.given("the Files app chooses the markdown and code formats and lists checkout-flow's story map, Delete Ticket's scenarios and its story tests in code")
+    @s.given("the session's format filter chooses the markdown and code formats, and the session reads checkout-flow's story map, Delete Ticket's scenarios and its story tests in code")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
         # The scenarios and the story tests are the Specification and Implementation stages' fidelities, which offer code.
         session_of(world).guidance.select(["specification", "implementation"], None, ["markdown", "code"])
         world.listed = [STORY_MAP, SCENARIOS, STORY_TEST, SHARED_STORY, STEP_STORY]
 
-    @s.when("the Person switches the file bar to the graph view")
+    @s.when("the Person opens the Knowledge Graph app")
     def _(world):
         world.names = names_in(world, world.listed)
 
@@ -308,7 +314,7 @@ def _(s):
 
 @shared_stories.scenario("Render Practice Graph In Practice Explorer", "A story listed only by its story map holds its scenarios")
 def _(s):
-    @s.given("the Files app lists only checkout-flow's story map, .context/story-map.md")
+    @s.given("the session reads only checkout-flow's story map, .context/story-map.md")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 
@@ -316,7 +322,7 @@ def _(s):
     def _(world):
         pass
 
-    @s.when("the Person switches the file bar to the graph view")
+    @s.when("the Person opens the Knowledge Graph app")
     def _(world):
         world.names = names_in(world, [STORY_MAP])
 

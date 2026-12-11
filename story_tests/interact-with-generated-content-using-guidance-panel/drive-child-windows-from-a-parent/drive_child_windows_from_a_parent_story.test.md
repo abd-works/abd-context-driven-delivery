@@ -121,7 +121,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane) is on, showing the story Toggle Stages
 *And* the Story Explorer is on, showing the story Toggle Stages
 *And* the Knowledge Graph app is the parent
-*And* the Story Explorer is synchronized with it
+*And* the Story Explorer is synchronized with it, as the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads the explorer](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-leads-the-explorer) holds
 *When* the Person stops syncing the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) with the parent, with the Story Explorer's sync button in the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
 *Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Story Explorer as keeping what it shows, no longer following the Knowledge Graph app
 *When* the Person selects the story Toggle Formats in the Knowledge Graph app, the parent [pane](../../../harness/panes/.context/panes-model.md#pane)
@@ -136,7 +136,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane) is on, showing the story Toggle Formats
 *And* the Story Explorer is on, showing the story Toggle Stages
 *And* the Knowledge Graph app is the parent
-*And* the Story Explorer is not synchronized
+*And* the Story Explorer is not synchronized, as the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [explorer not following](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/explorer-not-following) holds
 *When* the Person syncs the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) with the parent, with the Story Explorer's sync button in the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
 *Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Story Explorer as following the Knowledge Graph app
 *And* the Story Explorer shows Toggle Formats, the story the parent has selected

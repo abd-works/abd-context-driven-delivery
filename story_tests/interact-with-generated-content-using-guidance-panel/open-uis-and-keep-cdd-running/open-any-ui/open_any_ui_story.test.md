@@ -73,41 +73,37 @@ Requested 2026-11-16, the person: "Same with whiteboard — if the diagram filte
 
 Requested 2026-11-18 (Nov 18 demo fixes): "Whiteboard entry opens as an external link, not a canvas."
 
-#### Scenario: Open a whiteboard's board in Claude
+#### Scenario Outline: Open a whiteboard's board in Claude
 
-*Given* the session of ticket checkout-flow holds `.context/story-map.whiteboard`, and the file keeps its board's address
+*Given* the {session} session of {project} holds `{whiteboard}`, and the file keeps its board's address
 *And* the diagram chip ◇ is selected
 *When* the file bar lists the Stories story map's files
-*Then* the whiteboard is listed as story-map, marked as a whiteboard
-*And* pressing it opens its board at its board's address, in Claude's artifact panel when a chat opened the page and in a browser tab when none did, never a drawing or the text of the file
-*And* the board in Claude is a press away, at its board's address, opening in Claude's artifact panel
+*Then* the File Explorer lists the file {whiteboard}, as it lists any other file
+*When* the Person presses story-map.whiteboard
+*Then* {board} opens in Claude's artifact panel
+*But* the text of {whiteboard} does not open
 
-##### Example: another project
+##### Examples
 
-*Given* the Files app is opened on ++another project++, whose design-review session holds `design/.context/story-map.whiteboard`, and the file keeps its board's address
-*And* the diagram chip ◇ is selected
-*When* the file bar lists the Stories story map's files
-*Then* the whiteboard is listed as story-map, marked as a whiteboard
-*And* its board is at the address that project keeps, not one the CDD checkout keeps
+| example | project | session | whiteboard | board |
+| --- | --- | --- | --- | --- |
+| this checkout | the CDD checkout | checkout-flow | .context/story-map.whiteboard | the story map's board |
+| another project | ++another project++ | design-review | design/.context/story-map.whiteboard | design-review's board, at the address that project keeps |
 
 #### Scenario: A whiteboard not on a board yet
 
 *Given* `.context/story-map.whiteboard` was never published, so no address is kept for it
-*When* the file bar lists it
-*Then* it is listed as a whiteboard not on a board in Claude yet
-
-#### Scenario: A board address that is no Claude address is never sent to the chat
-
-*Given* `.context/story-map.whiteboard` keeps, as its board's address, text that is no address in Claude, such as another site, a script link, or an address followed by more lines, as a hand edit or a pulled branch can leave it
-*When* the Person presses the whiteboard in the Files app opened from a chat
-*Then* the chat is sent nothing, since the ask to open a board reaches it as the Person's own message
-*And* the whiteboard is listed as not on a board in Claude yet
+*When* the file bar lists the Stories story map's files
+*Then* the File Explorer lists story-map.md and story-map.drawio
+*But* not story-map.whiteboard, since it has no board to open
 
 #### Scenario: Open the board from every session file
 
 *Given* the board's address is kept for `.context/story-map.whiteboard`
 *When* the Files app lists every file under the session's root
-*Then* the whiteboard file is listed with its board's address, so it opens the board there too
+*Then* the File Explorer lists the file story-map.whiteboard there too
+*When* the Person presses it
+*Then* the story map's board opens in Claude's artifact panel
 
 ### Evidence
 
@@ -165,16 +161,17 @@ Requested 2026-11-18 (Nov 18 demo fixes): "Whiteboard entry opens as an external
 #### Scenario: The ticket's graph widget opens the graph on the ticket's practice roots
 
 *Given* ++checkout-flow++'s practice roots are harness/.context/stories, harness/.context/ux and harness/.context  
+  *And* ++billing-report++, another ticket on the same board, keeps its own story map under its practice roots billing/.context/stories and billing/.context  
 *When* the Person opens the knowledge graph from ++checkout-flow++'s graph widget  
 *Then* the Graph app opens on ++checkout-flow++'s practice roots: harness/.context/stories, harness/.context/ux and harness/.context  
-  *And* no folder of ++billing-report++ is loaded
+  *And* no folder of ++billing-report++ is loaded, so its story map is not on the graph
 
 #### Scenario: Another ticket's graph widget rescopes the open graph
 
 *Given* the knowledge graph is open on ++checkout-flow++'s practice roots  
 *When* the Person opens the knowledge graph from ++billing-report++'s graph widget  
 *Then* the Graph app shows ++billing-report++'s practice roots: billing/.context/stories and billing/.context  
-  *And* no folder of ++checkout-flow++ is loaded
+  *And* no folder of ++checkout-flow++ is loaded, so its story map is not on the graph
 
 ### Evidence
 

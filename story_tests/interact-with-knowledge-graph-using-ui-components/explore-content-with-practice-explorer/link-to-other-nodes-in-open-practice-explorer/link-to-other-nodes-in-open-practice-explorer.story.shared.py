@@ -219,7 +219,7 @@ def _(s):
 
 @shared_stories.scenario("Link To Other Nodes In Open Practice Explorer", "A story test's callouts sit on the step that invokes them")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose docstring names the class Ticket")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose docstring names the class Ticket")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
         session_of(world).graph_trees(paths=STEP_LISTED)

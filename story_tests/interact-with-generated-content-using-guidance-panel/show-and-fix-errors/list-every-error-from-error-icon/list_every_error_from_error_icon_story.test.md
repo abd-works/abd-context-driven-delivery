@@ -30,12 +30,12 @@ section: body
 
 *Given* the session of ticket bookshop holds the ++error++ "`.context/thin-slice.md` could not be shown", raised in the Content Viewer  
   *And* it holds the error "The Story UI did not open", raised in the Story UI  
-  *And* it holds the error "The graph view did not load", raised in the KG App  
+  *And* it holds the error "The Knowledge Graph app did not load", raised in the KG App  
 *When* the Person expands the ++error icon++  
 *Then* the ++error list++ shows all three errors, each in the colour of its fix stage  
   *And* it names the Content Viewer beside "`.context/thin-slice.md` could not be shown"  
   *And* it names the Story UI beside "The Story UI did not open"  
-  *And* it names the KG App beside "The graph view did not load"
+  *And* it names the KG App beside "The Knowledge Graph app did not load"
 
 #### Scenario Outline: Each error in the list takes the colour of how far its fix has come
 
@@ -50,6 +50,6 @@ section: body
 | --- | --- | --- | --- | --- |
 | `.context/thin-slice.md` could not be shown | Content Viewer | not sent to the chat | red | ▲ raised |
 | The Story UI did not open | Story UI | sent to the chat, fixing | yellow | ⋯ fixing |
-| The graph view did not load | KG App | fixed | green | ✓ fixed |
+| The Knowledge Graph app did not load | KG App | fixed | green | ✓ fixed |
 | The Story UI did not open | Story UI | reload | blue | ↻ reload the page |
 | The Story UI did not open | Story UI | reinstall | blue | ⬇ reinstall CDD |

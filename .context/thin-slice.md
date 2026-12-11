@@ -232,6 +232,9 @@ section: body
 - *Place Parent At Leftmost Child Stage*
 - *Show Agent's Ticket Changes On Board*
 - *Save Story Map Edit Through Domain*
+- *Edit Descriptions And Increments On Story Map*
+- *Link Story To Its Acceptance Tests*
+- *Edit Scenario Files Through Story Model*
 - *Record Code Metrics As Node Facts*
 - *Record Module Measures As Node Facts*
 - *Check Code Metrics Against Clean Engineering Limits*
@@ -558,6 +561,7 @@ section: body
 - *Select Session Branch And Worktree*
 - *Switch Session*
 - *Create Session*
+- *Choose Session Root And Practice Roots*
 - *Restrict Actions To Active Session*
 - *Hand Off Session*
 - *Toggle Stages*
@@ -631,9 +635,6 @@ section: body
 - *Refactor KG App To Use Practice Model Shaped UI Components*
 - *Edit DDD Node In Practice Explorer*
 - *Edit BDD Node In Practice Explorer*
-- *Edit Descriptions And Increments On Story Map*
-- *Link Story To Its Acceptance Tests*
-- *Edit Scenario Files Through Story Model*
 - *Push Work*
 - *Push Session To Main*
 - *Pull Latest*
@@ -653,6 +654,9 @@ section: body
 - *Record Accepted Pass Changes In Its Commit*
 - *Record Action Changes In Its Commit*
 - *Record Correction In Its Own Commit*
+- *View Changes In Panel*
+- *View Changes In Every UI*
+- *Push Change On Accept*
 
 **Merged on 2026-12-10**, at the person's request: Increment 3 (Graph And Model Shaped UI Components) and Increment 15 (Track Changes In Git) are worked together with this increment, so their stories and notes are part of it now.
 

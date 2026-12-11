@@ -7,7 +7,7 @@
 </head>
 <body>
 <x-dc>
-<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#4A4A52;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
+<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#595A61;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#595A61;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
 <div style="position: relative; width: 560px; height: 900px; background: #0B0B0B">
 <div style="position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 20px 20px 40px; background: #111113; border-left: 1px solid #2A2A2A">
 <div class="cx-epic">Build Guideline</div>
@@ -19,14 +19,6 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-epic">Deliver Work With Context Guidance</div>
-<div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
-<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
-<div class="cx-story">Record Action Changes In Its Commit</div>
-<div class="cx-story">Record Correction In Its Own Commit</div>
-<div class="cx-story">View Changes In Panel</div>
-<div class="cx-story">View Changes In Every UI</div>
-<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
@@ -35,10 +27,16 @@
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
 <div class="cx-story">Restrict Actions To Active Session</div>
-<div class="cx-sub" style="padding-left: 12px">Sync Session Branch With Git</div>
+<div class="cx-sub" style="padding-left: 12px">Track And Sync Changes In Git</div>
 <div class="cx-story">Push Work</div>
 <div class="cx-story">Push Session To Main</div>
 <div class="cx-story">Pull Latest</div>
+<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
+<div class="cx-story">Record Action Changes In Its Commit</div>
+<div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-sub" style="padding-left: 12px">Filter All UIs By Stage And Fidelity</div>
 <div class="cx-story">Toggle Stages</div>
 <div class="cx-story">Toggle Fidelities</div>
@@ -191,10 +189,40 @@ Then the page says no fidelity the session shows declares notes.md</div>
 <div class="cx-epic">Read Files In Content Viewer</div>
 <div class="cx-sub" style="padding-left: 12px">Open Links In Place In Content Viewer</div>
 <div class="cx-story">Open Any Edge In Place</div>
-<div class="cx-story">Follow A Callout Across Practices</div>
+<div class="cx-story cx-on">Follow A Callout Across Practices</div>
+<div class="cx-scenario">Following a callout selects its node for every pane</div>
+<div class="cx-steps">Given the Content Viewer is the parent pane
+    And the line of the story Add Book To Cart carries a callout for Cart.add
+    And the Class Explorer follows the parent
+When the Person follows the callout
+Then cart.py opens beside the story map at Cart.add
+    And the Class Explorer selects Cart.add</div>
 <div class="cx-sub" style="padding-left: 12px">Show Callouts Beside Content</div>
-<div class="cx-story">See Edge Callouts Beside Node Content</div>
-<div class="cx-story">See Stories And Classes Beside Content</div>
+<div class="cx-story cx-on">See Edge Callouts Beside Node Content</div>
+<div class="cx-scenario">Label each edge of a node beside its line</div>
+<div class="cx-steps">Given the story Add Book To Cart is written on its line of .context/story-map.md
+    And the story has scenarios in add_book_to_cart_story.test.md, is realized by the operation Cart.add, and is shown on the Cart screen
+When the Person opens .context/story-map.md in the Content Viewer
+Then the story&#x27;s line carries a mark beside it, its node callouts closed
+    And the labels after the line name each edge by its kind and the node it reaches: scenarios Add Book To Cart, realized by Cart.add, shown on Cart</div>
+<div class="cx-scenario">Say beside the line what an edge names that is not there</div>
+<div class="cx-steps">Given the story Add Book To Cart is written on its line of .context/story-map.md
+    And the story is realized by the operation Cart.remove, which no file holds
+When the Person opens .context/story-map.md in the Content Viewer
+Then the story&#x27;s line carries a node callout labelled realized by Cart.remove
+    And it says Cart.remove is not there, in place of the operation&#x27;s lines</div>
+<div class="cx-scenario">A node with no edges carries no callout</div>
+<div class="cx-steps">Given the story Browse Books is written on its line of .context/story-map.md
+    But it has no scenarios, realizes nothing and is shown on no screen
+When the Person opens .context/story-map.md in the Content Viewer
+Then the line of Browse Books carries no mark and no label</div>
+<div class="cx-story cx-on">See Stories And Classes Beside Content</div>
+<div class="cx-scenario">The callouts beside a line name the stories and classes its node reaches</div>
+<div class="cx-steps">Given {node} is written on its line of {file}
+    And {node} reaches {reached} by its {edge} edge
+When the Person opens {file} in the Content Viewer
+Then the line of {node} carries a node callout labelled {edge} {reached}
+    And the callout holds the lines of {reached} as {reached file} holds them now</div>
 <div class="cx-epic">Author Story Maps</div>
 <div class="cx-sub" style="padding-left: 12px">Save And Share Changes</div>
 <div class="cx-story">Read Saved Story Map From Current Graph</div>

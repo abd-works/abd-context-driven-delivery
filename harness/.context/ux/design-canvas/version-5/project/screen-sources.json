@@ -3,8 +3,56 @@
     "from": ".",
     "kind": "fixtures"
   },
+  "screens/BoardView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/BoardView.dc.html",
+    "kind": "copy"
+  },
+  "screens/CardsColumnView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/CardsColumnView.dc.html",
+    "kind": "copy"
+  },
+  "screens/ContentViewerView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/ContentViewerView.dc.html",
+    "kind": "copy"
+  },
+  "screens/DesignCanvasView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/DesignCanvasView.dc.html",
+    "kind": "copy"
+  },
+  "screens/FailureDashboardView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/FailureDashboardView.dc.html",
+    "kind": "copy"
+  },
+  "screens/FileExplorerView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/FileExplorerView.dc.html",
+    "kind": "copy"
+  },
   "screens/GuidancePage.dc.html": {
     "from": "harness/.context/ux/GuidancePage.dc.html",
+    "kind": "copy"
+  },
+  "screens/GuidancePanelView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/GuidancePanelView.dc.html",
+    "kind": "copy"
+  },
+  "screens/KnowledgeGraphView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/KnowledgeGraphView.dc.html",
+    "kind": "copy"
+  },
+  "screens/LinesView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/LinesView.dc.html",
+    "kind": "copy"
+  },
+  "screens/PaneView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/PaneView.dc.html",
+    "kind": "copy"
+  },
+  "screens/StoryExplorerView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/StoryExplorerView.dc.html",
+    "kind": "copy"
+  },
+  "screens/StoryUiView.dc.html": {
+    "from": "harness/.context/ux/guidance-page/StoryUiView.dc.html",
     "kind": "copy"
   }
 }

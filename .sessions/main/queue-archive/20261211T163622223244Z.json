@@ -1,0 +1,11 @@
+{
+  "chat": "0a80d446-fe48-41ab-a04f-c7a5e8c2eb5b",
+  "taken_off": "2026-12-11T16:36:22.223244+00:00",
+  "prompts": [
+    {
+      "id": "e0bbfa4de42a",
+      "text": "A dummy card to test the queue bar loads.",
+      "title": "Dummy task 2"
+    }
+  ]
+}

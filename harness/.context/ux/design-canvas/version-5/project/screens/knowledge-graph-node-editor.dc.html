@@ -22,8 +22,8 @@ a.button-primary{display:inline-flex;align-items:center;justify-content:center;t
 </select>
 <sc-if value="{{inExplorer}}" hint-placeholder-val="{{ false }}"><a href="/screens/knowledge-graph-node-editor.dc.html" title="Edit this screen on its own artboard" style="padding: 6px 10px; border: 1px solid #E5531A; border-radius: 4px; background: #E5531A; color: #0B0B0B; text-decoration: none">Edit</a></sc-if>
 </div>
-<div class="canvas-screen" style="box-sizing: border-box; width: 1600px; min-height: 900px; margin: 0 auto; position: relative; container-type: inline-size; container-name: canvas-screen; contain: layout paint" onClickCapture="{{ advance }}">
-<dc-import name="GuidancePage" paneLayout="{{ paneLayout }}" session="{{ session }}" example="{{ example }}" act="{{ position.act }}" hint-size="100%,100%"></dc-import>
+<div class="canvas-screen" data-theme="engineering" style="box-sizing: border-box; width: 1600px; min-height: 900px; margin: 0 auto; position: relative; container-type: inline-size; container-name: canvas-screen; contain: layout paint" onClickCapture="{{ advance }}">
+<dc-import name="GuidancePage" theme="engineering" paneLayout="{{ paneLayout }}" session="{{ session }}" example="{{ example }}" scenario="{{ scenario }}" states="{{ states }}" act="{{ position.act }}" hint-size="100%,100%"></dc-import>
 </div>
 </div>
 </x-dc>
@@ -181,10 +181,21 @@ source: (this.state && this.state.source) || 'no fixture loaded'
 };
 }
 positions() {
-return {"interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/add-child-to-offers-only-the-child-types-the-schema-allows": [{"act": "kg-add-child-menu"}, {"act": "kg-add-child-menu"}, {"act": "kg-add-child-menu"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-child-added-goes-through-the-practice-s-own-operation": [{"act": "kg-gift-wrap-added"}, {"act": "kg-gift-wrap-added"}, {"act": "kg-gift-wrap-added"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-type-the-schema-does-not-allow-is-refused": [{"act": "kg-story-under-step-refused"}, {"act": "kg-story-under-step-refused"}, {"act": "kg-story-under-step-refused"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/the-story-explorer-adds-and-removes-through-the-same-operations": [{"act": "explorer-add-two-books"}, {"act": "explorer-add-two-books"}, {"act": "explorer-add-two-books"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-node-s-allowed-properties/a-property-the-schema-allows-is-saved-through-the-practice-s-operation": [{"act": "kg-actor-customer"}, {"act": "kg-actor-customer"}, {"act": "kg-actor-customer"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-node-s-allowed-properties/a-property-no-operation-changes-shows-read-only": [{"act": "kg-detail-read-only"}, {"act": "kg-detail-read-only"}, {"act": "kg-detail-read-only"}]};
+return {"interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-starting-then-running": [{"act": "kg-shows-sell-books"}, {"act": "kg-app-starting"}, {"act": "kg-app-running"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-that-fails-to-start": [{"act": "kg-shows-sell-books"}, {"act": "kg-app-starting"}, {"act": "kg-app-failed-to-start"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/add-child-to-offers-only-the-child-types-the-schema-allows": [{"act": "kg-shows-sell-books"}, {"act": "kg-add-child-menu"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-child-added-goes-through-the-practice-s-own-operation": [{"act": "kg-shows-sell-books"}, {"act": "kg-gift-wrap-added"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-type-the-schema-does-not-allow-is-refused": [{"act": "kg-shows-sell-books"}, {"act": "kg-story-under-step-refused"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-node-s-allowed-properties/a-property-the-schema-allows-is-saved-through-the-practice-s-operation": [{"act": "kg-shows-sell-books"}, {"act": "kg-actor-customer"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-node-s-allowed-properties/a-property-no-operation-changes-shows-read-only": [{"act": "kg-shows-sell-books"}, {"act": "kg-detail-read-only"}]};
 }
 storyPosition() {
 return {"act": "kg-shows-sell-books"};
+}
+stepGroupStates() {
+return {"interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-starting-then-running": [null, {"act": "kg-app-starting"}, {"act": "kg-app-running"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/show-a-pane-s-app-that-fails-to-start": [null, {"act": "kg-app-starting"}, {"act": "kg-app-failed-to-start"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/add-child-to-offers-only-the-child-types-the-schema-allows": [null, {"act": "kg-add-child-menu"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-child-added-goes-through-the-practice-s-own-operation": [null, {"act": "kg-gift-wrap-added"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node/a-type-the-schema-does-not-allow-is-refused": [null, {"act": "kg-story-under-step-refused"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-node-s-allowed-properties/a-property-the-schema-allows-is-saved-through-the-practice-s-operation": [null, {"act": "kg-actor-customer"}], "interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-node-s-allowed-properties/a-property-no-operation-changes-shows-read-only": [null, {"act": "kg-detail-read-only"}]};
+}
+statesShown() {
+const choice = this.choice();
+if (!choice) return [];
+const all = this.stepGroupStates();
+const kept = all[choice.id + '/' + choice.row] || all[choice.id] || [];
+const at = Math.max(0, Number(this.props.stepIndex) || 0);
+return kept.slice(0, at + 1).filter(Boolean);
 }
 fromFixture(repositories, scenario, examples, step, bindings) {
 return { bound: Object.assign({}, bindings || {}), repositories: repositories || {} };
@@ -218,6 +229,8 @@ bound: st.bound || {},
 repositories: st.repositories || {},
 example: this.props.example || {},
 go: this.props.go || null,
+scenario: (this.choice() || {}).id || '',
+states: this.statesShown(),
 position: this.shownPosition(),
 advance: (event) => this.advance(event)
 });

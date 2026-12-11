@@ -49,11 +49,11 @@ def seed_step_story_graph(world) -> None:
 
 @shared_stories.scenario("Filter Step Callouts By Node Filter", "A connector left out of the node filter leaves out what a step reaches by it")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete and whose Then observes CHECKOUT_TICKET")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete and whose Then observes CHECKOUT_TICKET")
     def _(world):
         seed_step_story_graph(world)
 
-    @s.when("the Person views the shared story test with observes left out of the graph view's connectors, then with invokes left out instead")
+    @s.when("the Person views the shared story test with observes left out of the Knowledge Graph app's connectors, then with invokes left out instead")
     def _(world):
         world.without_observes = reached_by_steps(world, node_filter={"relationships": ["invokes"]})
         world.without_invokes = reached_by_steps(world, node_filter={"relationships": ["observes"]})
@@ -69,7 +69,7 @@ def _(s):
 
 @shared_stories.scenario("Filter Step Callouts By Node Filter", "A node type left out of the node filter leaves out the nodes of that type a step reaches")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete, an operation, and whose Then observes CHECKOUT_TICKET, an example")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete, an operation, and whose Then observes CHECKOUT_TICKET, an example")
     def _(world):
         seed_step_story_graph(world)
 
@@ -84,7 +84,7 @@ def _(s):
 
 @shared_stories.scenario("Filter Step Callouts By Node Filter", "A step keeps what it reaches in the files listed with it")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET in ticket_story_examples.py, the examples file Stories declares")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET in ticket_story_examples.py, the examples file Stories declares")
     def _(world):
         seed_step_story_graph(world)
 

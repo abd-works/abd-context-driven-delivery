@@ -7,7 +7,7 @@
 </head>
 <body>
 <x-dc>
-<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#4A4A52;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
+<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#595A61;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#595A61;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
 <div style="position: relative; width: 560px; height: 900px; background: #0B0B0B">
 <div style="position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 20px 20px 40px; background: #111113; border-left: 1px solid #2A2A2A">
 <div class="cx-epic">Build Guideline</div>
@@ -19,14 +19,6 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-epic">Deliver Work With Context Guidance</div>
-<div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
-<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
-<div class="cx-story">Record Action Changes In Its Commit</div>
-<div class="cx-story">Record Correction In Its Own Commit</div>
-<div class="cx-story">View Changes In Panel</div>
-<div class="cx-story">View Changes In Every UI</div>
-<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story cx-on">Create Session</div>
@@ -64,7 +56,42 @@ Then the guidance panel shows Billing report was not created, with the reason a 
 When the Person creates a session titled {title} in the guidance panel
 Then the guidance panel shows that the session was not created, with the reason {reason}
     But no session folder, file or branch is made</div>
-<div class="cx-story">Choose Session Root And Practice Roots</div>
+<div class="cx-story cx-on">Choose Session Root And Practice Roots</div>
+<div class="cx-scenario">Choose the session&#x27;s root</div>
+<div class="cx-steps">Given the session pet-visits works on the whole repository shop
+    And the repository shop has src/billing and src/visits under src
+When the Person browses src for pet-visits&#x27; root in the guidance panel
+Then the roots dialog lists src/billing and src/visits
+When the Person chooses src/visits as pet-visits&#x27; root
+Then the roots dialog shows pet-visits&#x27; root as src/visits
+    And each practice&#x27;s root is its default under src/visits</div>
+<div class="cx-scenario">Choose one practice&#x27;s root and go back to its default</div>
+<div class="cx-steps">Given the session pet-visits works on src/visits
+    And its Stories practice writes under its default root
+When the Person chooses story_tests/visits as Stories&#x27; root in the guidance panel
+Then the roots dialog shows Stories&#x27; root as story_tests/visits, chosen
+    And every other practice stays on its default root
+When the Person puts Stories back on its default root
+Then the roots dialog shows Stories&#x27; root as its default again</div>
+<div class="cx-scenario">Open the roots dialog for a session whose roots are not set</div>
+<div class="cx-steps">Given the repository shop has the session gift-cards, whose root and practice roots are not set
+When the Person switches to gift-cards in the guidance panel
+Then the roots dialog opens on gift-cards, its root the whole repository and each practice on its default
+    But no pane shows gift-cards&#x27; files until the Person closes the dialog</div>
+<div class="cx-scenario">Have the session&#x27;s chat propose the roots, then confirm them</div>
+<div class="cx-steps">Given the session refund-order names the Refund aggregate
+    And its branch changed domain/orders/refund/refund.py and story_tests/manage-orders/refund-order/refund-order.story.shared.py
+When the Person asks the session&#x27;s chat to set up the roots from the guidance panel
+Then the chat shows DDD rooted at domain/orders/refund and Stories at story_tests/manage-orders/refund-order for the Person to confirm
+When the Person confirms them
+Then the roots dialog shows those roots, each chosen</div>
+<div class="cx-scenario">Refuse a file or an empty path as the folder a practice writes under</div>
+<div class="cx-steps">Given the session refund-order&#x27;s Stories practice is rooted at story_tests/manage-orders/refund-order
+When the Person chooses the file domain/orders/refund/refund.py as the folder Stories writes under
+Then the roots dialog refuses it, saying domain/orders/refund/refund.py is a file
+When the Person chooses an empty path as Stories&#x27; root
+Then the roots dialog refuses it, saying an empty path names no folder
+    And Stories stays rooted at story_tests/manage-orders/refund-order</div>
 <div class="cx-story cx-on">Select Session Branch And Worktree</div>
 <div class="cx-scenario">Name the open session, its branch and its worktree</div>
 <div class="cx-steps">Given the session checkout-flow is open, on its branch checkout-flow in its worktree C:\dev\shop-checkout-flow
@@ -102,12 +129,107 @@ When the Person opens the details of the open session in the guidance panel
 Then harness is listed once, beside the first fidelity
     And every fidelity of Discovery is still listed</div>
 <div class="cx-story cx-on">Switch Session</div>
-<div class="cx-story">Hand Off Session</div>
+<div class="cx-scenario">Work on the ticket from a chat in its worktree</div>
+<div class="cx-steps">Given billing-report is open in its own worktree
+When a chat in that worktree asks which session it works on
+Then the answer is billing-report</div>
+<div class="cx-scenario">Start the ticket&#x27;s new chat on the ticket&#x27;s session</div>
+<div class="cx-steps">Given billing-report is open in its own worktree and no chat works on it
+When the main chat starts a new chat for billing-report in that worktree
+Then the new chat&#x27;s first step is to switch to the session billing-report
+    And its chat bar shows billing-report, not main</div>
+<div class="cx-scenario">Switching a chat in a ticket&#x27;s worktree always opens that ticket&#x27;s session</div>
+<div class="cx-steps">Given billing-report is open in its own worktree
+When a chat in that worktree switches session, naming no session, main, or another ticket
+Then the session it opens is billing-report
+    And when it named another session, it is told that its worktree belongs to billing-report</div>
+<div class="cx-scenario">Refuse to switch a chat to a session nobody has</div>
+<div class="cx-steps">Given the repository has the sessions main and billing-report
+When a chat switches to billng-report
+Then the switch is refused, naming main and billing-report as the sessions there are
+    And no session folder or card is made for billng-report
+    And the chat keeps the session it had open
+When the chat switches to billng-report, asking for a new session
+Then billng-report is made and is the chat&#x27;s open session</div>
+<div class="cx-scenario">Make a session asked for by a name nobody has</div>
+<div class="cx-steps">Given the repository has the sessions main and billing-report
+When a chat switches to pet-visits, asking for a new session (sessions.switch name=pet-visits create=true)
+Then .sessions/pet-visits holds pet-visits&#x27; session.json
+    And the board shows pet-visits as a ticket
+    And pet-visits is the chat&#x27;s open session</div>
+<div class="cx-story cx-on">Hand Off Session</div>
+<div class="cx-scenario">Ask the chat to write a handoff</div>
+<div class="cx-steps">Given the session checkout-flow is open
+    And the chat checkout-chat is chosen and connected, with Send directly off
+When the Person hands off checkout-flow from the guidance panel
+Then checkout-chat&#x27;s prompt holds Write a handoff for ticket checkout-flow with /space-session-handoff-session.
+    And the guidance panel says Queued for the prompt, for you to review</div>
+<div class="cx-scenario">Hold the handoff until the chat&#x27;s turn ends</div>
+<div class="cx-steps">Given the chat checkout-chat is chosen and is running a turn
+When the Person hands off checkout-flow from the guidance panel
+Then the guidance panel says the request goes in when this turn ends
+    And checkout-chat&#x27;s prompt receives it once the turn has ended</div>
+<div class="cx-scenario">Keep Hand off off with no chat connected</div>
+<div class="cx-steps">Given the session checkout-flow is open
+    But no chat is connected
+When the Person opens the guidance panel
+Then Hand off is off
+    And the guidance panel says No chat connected: load the cdd-board mod in a chat to send commands</div>
+<div class="cx-scenario">Show the latest handoff of the session opened</div>
+<div class="cx-steps">Given checkout-flow&#x27;s session folder holds handoff-20261106T120000.md and the earlier handoff-20261105T090000.md
+When the Person opens checkout-flow in the guidance panel
+Then the guidance panel reads Latest handoff: .sessions/checkout-flow/handoff-20261106T120000.md, with that handoff&#x27;s next step and open violations
+When the Person opens the handoff
+Then the Content Viewer shows handoff-20261106T120000.md, its text starting # Handoff</div>
+<div class="cx-scenario">Say a session has no handoff yet</div>
+<div class="cx-steps">Given billing-report&#x27;s session folder holds no handoff
+When the Person opens billing-report in the guidance panel
+Then the guidance panel says No handoff yet
+    But it offers no handoff to open</div>
 <div class="cx-story cx-on">Restrict Actions To Active Session</div>
-<div class="cx-sub" style="padding-left: 12px">Sync Session Branch With Git</div>
+<div class="cx-scenario">Lock tickets that are not the active session</div>
+<div class="cx-steps">Given Active session only is on
+    And checkout-flow is the active ticket
+When the session board draws billing-report&#x27;s card and tiles
+Then billing-report&#x27;s Run next, Run, practice switches, Split, and Handoff are off
+    And billing-report&#x27;s Run next says Activate this session to run its next step
+    And checkout-flow&#x27;s actions stay on</div>
+<div class="cx-scenario">Keep information and moves open on a locked ticket</div>
+<div class="cx-steps">Given Active session only is on
+    And billing-report is not the active ticket
+When the Person opens billing-report&#x27;s files
+Then the Files app opens on billing-report&#x27;s files
+When the Person moves billing-report to Specification
+Then billing-report moves to Specification
+    And Activate stays on for billing-report</div>
+<div class="cx-scenario">Unlock every ticket</div>
+<div class="cx-steps">Given Active session only is on
+When the Person turns Active session only off
+Then billing-report&#x27;s actions are on like the active ticket&#x27;s</div>
+<div class="cx-scenario">Every pane shows the active session while Active session only is on</div>
+<div class="cx-steps">Given checkout-flow is the active session, in its worktree C:\dev\shop-checkout-flow
+    And Active session only is on in the guidance panel
+When the Person opens the {pane}
+Then the {pane} shows {content} of checkout-flow</div>
+<div class="cx-scenario">Every pane follows the session the Person switches to</div>
+<div class="cx-steps">Given Active session only is on, and every pane shows checkout-flow
+When the Person switches to the session billing-report in the guidance panel
+Then within a second every open pane shows billing-report, read from C:\dev\shop-billing-report</div>
+<div class="cx-scenario">Every pane shows the main checkout while Active session only is off</div>
+<div class="cx-steps">Given checkout-flow is the active session
+When the Person turns Active session only off in the guidance panel
+Then the File Explorer, the Content Viewer, the Knowledge Graph app, the Story UI and the Story Explorer show the main checkout C:\dev\shop
+    And the CDD Kanban&#x27;s actions are on for every ticket</div>
+<div class="cx-sub" style="padding-left: 12px">Track And Sync Changes In Git</div>
 <div class="cx-story">Push Work</div>
 <div class="cx-story">Push Session To Main</div>
 <div class="cx-story">Pull Latest</div>
+<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
+<div class="cx-story">Record Action Changes In Its Commit</div>
+<div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-sub" style="padding-left: 12px">Filter All UIs By Stage And Fidelity</div>
 <div class="cx-story">Toggle Stages</div>
 <div class="cx-story">Toggle Fidelities</div>

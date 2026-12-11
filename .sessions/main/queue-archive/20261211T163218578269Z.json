@@ -1,0 +1,10 @@
+{
+  "chat": "a80651f3-a22e-4c65-a4be-e776b5fca1d7",
+  "taken_off": "2026-12-11T16:32:18.578269+00:00",
+  "prompts": [
+    {
+      "id": "5438e5337624",
+      "text": "[decision required] DUMMY: Warn on unsaved changes when closing a window"
+    }
+  ]
+}

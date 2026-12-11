@@ -10,8 +10,8 @@ section: body
 ### Domain terms
 
 - ++Files app++ — the page beside the chat that lists the files a link names and shows the open ones in the source view (`harness/files_app/`).
-- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders, or the session's graph in the graph view.
-- ++graph view++ — the file bar showing the practice trees of the session's graph, holding only the nodes of the files the file list would show.
+- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders.
+- ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's practice roots and narrowed by the session's filters, apart from the File Explorer.
 - ++guidance selection++ — the stages, practices and format groups the session has selected, which the Files app's buttons and the chat bar's dots and chips show (`Session.guidance_selection`).
 - ++node++ — a class, operation, story or other element the session's graph reads from a file, with the lines it covers.
 - [Content Viewer](../../../harness/content_viewer/.context/content-viewer-model.md#contentviewerview) — the pane that shows the files of the nodes open in it, the selected node's file first, at the node's lines.
@@ -135,21 +135,21 @@ callouts = file.callouts
 
 #### Scenario: A connector left out of the node filter leaves out what a step reaches by it
 
-*Given* the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete and whose Then observes CHECKOUT_TICKET
-*When* the Person views the shared story test with observes left out of the graph view's connectors
+*Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete and whose Then observes CHECKOUT_TICKET
+*When* the Person views the shared story test with observes left out of the Knowledge Graph app's connectors
 *Then* the When's line carries delete, and the Then's line carries nothing
 *When* the Person leaves invokes out instead
 *Then* the Then's line carries CHECKOUT_TICKET, and the When's line carries nothing
 
 #### Scenario: A node type left out of the node filter leaves out the nodes of that type a step reaches
 
-*Given* the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete, an operation, and whose Then observes CHECKOUT_TICKET, an example
+*Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete, an operation, and whose Then observes CHECKOUT_TICKET, an example
 *When* the Person views the shared story test with the node filter narrowed to operations
 *Then* the When's line carries delete, and the Then's line carries nothing
 
 #### Scenario: A step keeps what it reaches in the files listed with it
 
-*Given* the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET in ticket_story_examples.py, the examples file Stories declares
+*Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET in ticket_story_examples.py, the examples file Stories declares
 *When* the Person views the shared story test with the story test and its examples file listed
 *Then* the Then's line carries CHECKOUT_TICKET
   *But* the When's line carries nothing, since ticket.py is Clean Engineering's and is not listed

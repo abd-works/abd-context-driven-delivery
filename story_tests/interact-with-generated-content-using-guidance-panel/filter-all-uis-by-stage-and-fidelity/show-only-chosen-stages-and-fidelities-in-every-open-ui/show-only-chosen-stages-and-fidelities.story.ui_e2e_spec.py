@@ -58,21 +58,3 @@ with description("Story: Filter Graph By Node Type And Connector In Files App") 
             expected = ["Operation close", "Operation delete", "Operation reread"]
             expect(settled(lambda: node_titles(self.page, "Operation"), lambda shown: shown == expected)).to(equal(expected))
 
-    with context("Scenario: Changing the file list keeps the node filter"):
-        with before.all:
-            self.page = self.stack.open(CHECKOUT_FLOW.name, FIDELITIES)
-            self.page.get_by_role("button", name="Graph", exact=True).click()
-            self.page.locator("ul.graph-tree").wait_for(timeout=GRAPH_READ_MILLISECONDS)
-            filter_to_operations(self.page)
-            self.page.get_by_role("button", name="All session files").click()
-            self.page.locator("ul.graph-tree").wait_for(timeout=GRAPH_READ_MILLISECONDS)
-            open_branches(self.page, "clean_engineering", "space/kanban", "Board")
-
-        with after.all:
-            self.page.close()
-
-        with it("Then Board.reread joins the Clean Engineering tree"):
-            expect(settled(lambda: node_titles(self.page, "Operation"), lambda shown: shown == ["Operation reread"])).to(equal(["Operation reread"]))
-
-        with it("And the graph stays filtered to operations"):
-            expect(self.page.locator('[data-testid="filter-node"]').evaluate("select => [...select.selectedOptions].map(option => option.value)")).to(equal(["Operation"]))

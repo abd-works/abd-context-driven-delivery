@@ -7,7 +7,7 @@
 </head>
 <body>
 <x-dc>
-<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#4A4A52;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
+<helmet><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap"><style>body{margin:0;background:#0B0B0B}.cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#595A61;padding:4px 0}.cx-sub{padding-left:12px}.cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#595A61;padding:2px 0 2px 24px}.cx-story.cx-on{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 #E5531A;margin-top:6px}.cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}.cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}</style></helmet>
 <div style="position: relative; width: 560px; height: 900px; background: #0B0B0B">
 <div style="position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 20px 20px 40px; background: #111113; border-left: 1px solid #2A2A2A">
 <div class="cx-epic">Build Guideline</div>
@@ -19,14 +19,6 @@
 <div class="cx-sub" style="padding-left: 24px">Check CDD Server And Apps In Chat Bar</div>
 <div class="cx-story">Show Failure Icon In Status Row</div>
 <div class="cx-story">Open Failure From Its Icon</div>
-<div class="cx-epic">Deliver Work With Context Guidance</div>
-<div class="cx-sub" style="padding-left: 12px">Track Changes In Git</div>
-<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
-<div class="cx-story">Record Action Changes In Its Commit</div>
-<div class="cx-story">Record Correction In Its Own Commit</div>
-<div class="cx-story">View Changes In Panel</div>
-<div class="cx-story">View Changes In Every UI</div>
-<div class="cx-story">Push Change On Accept</div>
 <div class="cx-epic">Interact With Generated Content Using Guidance Panel</div>
 <div class="cx-sub" style="padding-left: 12px">Work In A Session</div>
 <div class="cx-story">Create Session</div>
@@ -35,10 +27,16 @@
 <div class="cx-story">Switch Session</div>
 <div class="cx-story">Hand Off Session</div>
 <div class="cx-story">Restrict Actions To Active Session</div>
-<div class="cx-sub" style="padding-left: 12px">Sync Session Branch With Git</div>
+<div class="cx-sub" style="padding-left: 12px">Track And Sync Changes In Git</div>
 <div class="cx-story">Push Work</div>
 <div class="cx-story">Push Session To Main</div>
 <div class="cx-story">Pull Latest</div>
+<div class="cx-story">Record Accepted Pass Changes In Its Commit</div>
+<div class="cx-story">Record Action Changes In Its Commit</div>
+<div class="cx-story">Record Correction In Its Own Commit</div>
+<div class="cx-story">View Changes In Panel</div>
+<div class="cx-story">View Changes In Every UI</div>
+<div class="cx-story">Push Change On Accept</div>
 <div class="cx-sub" style="padding-left: 12px">Filter All UIs By Stage And Fidelity</div>
 <div class="cx-story cx-on">Toggle Stages</div>
 <div class="cx-scenario">Choose a second stage beside the first</div>
@@ -129,16 +127,11 @@ Then the Knowledge Graph app holds every node of the files listed again</div>
 When the Files app shows its format chips
 Then the canvas chip ▦ is among them, standing for claude_design, because the UX mockup writes a design canvas</div>
 <div class="cx-scenario">Show a design canvas in its design-canvas folder</div>
-<div class="cx-steps">Given the UX root of checkout-flow holds design-canvas/version-2/project/canvas.json, published at its link in design-canvas/versions.json
+<div class="cx-steps">Given the UX root of the {session} session of {project} holds {canvas}, published at its link in {versions}
     And the canvas chip ▦ is selected
 When the file bar shows its files in their folders
-Then the design canvas is listed by the title it is published under, such as ux-mockup.version-2, in the design-canvas folder, beside versions.json, not three folders down in version-2/project
-    And pressing it opens the design canvas at its link in a tab of its own, not the text of canvas.json</div>
-<div class="cx-scenario">Show another project&#x27;s design canvas in its design-canvas folder</div>
-<div class="cx-steps">Given the Files app is opened on another project, whose design-review session holds design/ux/design-canvas/version-1/project/canvas.json, published at its link in design/ux/design-canvas/versions.json
-When the file bar lists design-review&#x27;s UX mockup and story map files
-Then the design canvas is listed by the title it is published under, ux-mockup.version-1, marked as a design canvas
-    And pressing it opens the design canvas at the link that project keeps, not the text of canvas.json</div>
+Then the design canvas is listed by the title it is published under, {title}, in the design-canvas folder, beside versions.json, not three folders down in its version&#x27;s project folder
+    And pressing it opens the design canvas at {link} in a tab of its own, not the text of canvas.json</div>
 <div class="cx-scenario">List the canvas a session folder or the root holds</div>
 <div class="cx-steps">Given the session&#x27;s root holds a published design canvas the UX mockup does not name, such as one under a finished session&#x27;s folder
 When the Files app lists every file under the session&#x27;s root
@@ -224,9 +217,102 @@ Then the Knowledge Graph app holds only the Stories tree</div>
 <div class="cx-story">Keep A Node Comment When Its Lines Move</div>
 <div class="cx-story">Comment On Lines Of A Plain File</div>
 <div class="cx-sub" style="padding-left: 12px">Drive Child Windows From A Parent</div>
-<div class="cx-story">Enable Or Disable Synchronization Across UIs</div>
-<div class="cx-story">Select Parent UI To Drive Synchronization</div>
-<div class="cx-story">Sync All Panes With Parent</div>
+<div class="cx-story cx-on">Enable Or Disable Synchronization Across UIs</div>
+<div class="cx-scenario">Stop a pane following the parent</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the Knowledge Graph app pane is on, showing the story Toggle Stages
+    And the Story Explorer is on, showing the story Toggle Stages
+    And the Knowledge Graph app is the parent
+    And the Story Explorer is synchronized with it, as the pane layout ‘graph leads the explorer’ holds
+When the Person stops syncing the Story Explorer pane with the parent, with the Story Explorer&#x27;s sync button in the sync row of the guidance panel
+Then the sync row of the guidance panel marks the Story Explorer as keeping what it shows, no longer following the Knowledge Graph app
+When the Person selects the story Toggle Formats in the Knowledge Graph app, the parent pane
+Then the session&#x27;s selection holds Toggle Formats, and the Knowledge Graph app shows it
+    But the Story Explorer still shows Toggle Stages, since it no longer follows the parent</div>
+<div class="cx-scenario">Start a pane following the parent</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the Knowledge Graph app pane is on, showing the story Toggle Formats
+    And the Story Explorer is on, showing the story Toggle Stages
+    And the Knowledge Graph app is the parent
+    And the Story Explorer is not synchronized, as the pane layout ‘explorer not following’ holds
+When the Person syncs the Story Explorer pane with the parent, with the Story Explorer&#x27;s sync button in the sync row of the guidance panel
+Then the sync row of the guidance panel marks the Story Explorer as following the Knowledge Graph app
+    And the Story Explorer shows Toggle Formats, the story the parent has selected</div>
+<div class="cx-story cx-on">Select Parent UI To Drive Synchronization</div>
+<div class="cx-scenario">Make a pane the parent</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on
+    And the Story UI is on
+    And the Knowledge Graph app is on
+    And the board is the parent
+    And the Story UI is synchronized with it
+    And the Knowledge Graph app is synchronized with it
+When the Person toggles parent on for the Knowledge Graph app pane, with a double click on the Knowledge Graph app&#x27;s button in the sync row of the guidance panel
+Then the sync row of the guidance panel marks the Knowledge Graph app as the parent
+    And it marks the board and the Story UI as following the Knowledge Graph app
+    But it no longer marks the board as the parent</div>
+<div class="cx-scenario">A following pane shows what the parent selected</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And ${parent} is on, showing the story Toggle Formats
+    And ${child} is on, showing the story Toggle Formats
+    And ${parent} is the parent
+    And ${child} is synchronized with it
+When the Person selects ${selected} in ${parent}, the parent pane
+Then the session&#x27;s selection holds ${selected}
+    And ${child}, following ${parent}, shows ${shown}</div>
+<div class="cx-scenario">A synced pane moves the parent and every other synced pane</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the Knowledge Graph app pane is on, showing the story Toggle Formats
+    And the Story Explorer is on, showing the story Toggle Formats
+    And the Story UI is on, showing the story Toggle Formats
+    And the Knowledge Graph app is the parent
+    And the Story Explorer is synchronized with it
+    And the Story UI is synchronized with it
+When the Person selects the story Toggle Stages in the Story Explorer, a pane synchronized with the parent
+Then the session&#x27;s selection holds Toggle Stages
+    And the Knowledge Graph app, the parent, shows Toggle Stages
+    And the Story UI, synchronized with the parent, shows Toggle Stages
+    And the sync row still marks the Knowledge Graph app as the parent</div>
+<div class="cx-story cx-on">Sync All Panes With Parent</div>
+<div class="cx-scenario">Make every pane follow the parent at once</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on
+    And the Story UI is on
+    And the Knowledge Graph app is on, showing the story Toggle Formats
+    And the Knowledge Graph app is the parent
+    And the board is not synchronized
+    And the Story UI is not synchronized
+When the Person makes every pane follow the parent with Sync all in the guidance panel
+Then the sync row of the guidance panel marks the board and the Story UI as following the Knowledge Graph app
+    And the Story UI shows Toggle Formats, the story the parent has selected
+    And the sync row still marks the Knowledge Graph app as the parent</div>
+<div class="cx-scenario">Offer no Sync all while no pane is the parent</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on
+    And the Story UI is on
+    And the Knowledge Graph app is on
+    And no pane is the parent
+When the Person opens the guidance page
+Then the sync row of the guidance panel offers to make the board, the Story UI or the Knowledge Graph app the parent
+    But the sync row holds no Sync all</div>
+<div class="cx-scenario">The parent puts the selected node and the path to it on the session</div>
+<div class="cx-steps">Given the Story Explorer pane is the parent
+    And the Class Explorer and the Knowledge Graph app are on
+When the Person selects the story Add Book To Cart under the epic Sell Books in the Story Explorer
+Then the session&#x27;s selection is Add Book To Cart, with its path stories, Sell Books, Add Book To Cart</div>
+<div class="cx-scenario">A pane with sync off keeps what it shows</div>
+<div class="cx-steps">Given the Story Explorer pane is the parent
+    And the Class Explorer shows the class Till selected
+    But the Class Explorer does not follow the parent
+When the Person selects the story Add Book To Cart in the Story Explorer
+Then the Class Explorer still shows Till selected</div>
 <div class="cx-story">Filter Node Children To Edges From Selected Node In Explorer UI</div>
 <div class="cx-story">Filter Other Practice Node Children To Items Linked To Parent UI Selected Node</div>
 <div class="cx-story">Sync And Filter Across Stories UX And Clean Engineering Practice Views</div>
@@ -260,15 +346,121 @@ Then the Knowledge Graph app holds only the Stories tree</div>
 <div class="cx-story">Refactor Every Window Head Onto The Guidance Panel</div>
 <div class="cx-story">Refactor Error Display And Fixes Into One Errors Package</div>
 <div class="cx-sub" style="padding-left: 24px">Lay Out Panes Under Guidance Panel</div>
-<div class="cx-story">Show Guidance Panel Across The Top</div>
-<div class="cx-story">Show Panes Left To Right</div>
+<div class="cx-story cx-on">Show Guidance Panel Across The Top</div>
+<div class="cx-scenario">Open the page with the panel above every pane</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, at the Specification stage, with Stories and Clean Engineering enabled and UX, DDD and BDD disabled
+    And the board pane is on
+    And the Story UI is on
+    And the Knowledge Graph app is on
+    And the File Explorer is off
+    And the Content Viewer is off
+    And the Story Explorer is off
+When the Person opens the guidance page
+Then the guidance panel spans the full width of the page, above every pane
+    And the panel shows the selected repo abd-cdd, its open session graph-fixes and its stage Specification
+    And it shows Stories and Clean Engineering enabled and on, and UX, DDD and BDD disabled and dimmed, as the session saved them
+    And it shows the switches of the board, the Story UI and the Knowledge Graph app on, and of the File Explorer, the Content Viewer and the Story Explorer off
+    And the board, the Story UI and the Knowledge Graph app show below the panel
+    But none of them draws its own top bar, with the session picker and filters each app shows when it is opened on its own</div>
+<div class="cx-scenario">Keep the panel when every pane is off</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, at the Specification stage, with Stories and Clean Engineering enabled and UX, DDD and BDD disabled
+    And every pane is off
+When the Person opens the guidance page
+Then the guidance panel spans the top of the page with the selected repo abd-cdd, its open session graph-fixes, its stage Specification, Stories and Clean Engineering enabled, and UX, DDD and BDD disabled
+    And it shows the switches of all six panes off
+    And the space below the panel says no pane is on</div>
+<div class="cx-story cx-on">Show Panes Left To Right</div>
+<div class="cx-scenario">Lay out the panes that are on in their order</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on, first
+    And the Story UI is on, second
+    And the Knowledge Graph app is on, third
+When the Person opens the guidance page
+Then the board, the Story UI and the Knowledge Graph app show below the guidance panel from left to right
+    And the board takes 0.4 of the row, the Story UI 0.3 and the Knowledge Graph app 0.3</div>
+<div class="cx-scenario">Share the row among the panes still on</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on, at 0.4 of the row
+    And the Knowledge Graph app is on, at 0.3 of the row
+    And the Story UI is off
+When the Person opens the guidance page
+Then the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion of 0.4 to 0.3</div>
 <div class="cx-story">Resize Pane</div>
-<div class="cx-story">Reorder Panes</div>
+<div class="cx-story cx-on">Reorder Panes</div>
+<div class="cx-scenario">Move a pane before another</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on, first
+    And the Story UI is on, second
+    And the Knowledge Graph app is on, third
+When the Person moves the Knowledge Graph app pane before the board
+Then the row shows, from left to right, the Knowledge Graph app, the board and the Story UI</div>
+<div class="cx-scenario">Move a pane one place along</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on, first
+    And the Story UI is on, second
+    And the Knowledge Graph app is on, third
+When the Person moves the board pane one place to the right, after the Story UI
+Then the row shows, from left to right, the Story UI, the board and the Knowledge Graph app</div>
 <div class="cx-story">Stack Panes</div>
 <div class="cx-sub" style="padding-left: 24px">Choose Panes To Show</div>
 <div class="cx-story">Toggle Pane On Or Off</div>
-<div class="cx-story">Turn On Practice With Its Pane</div>
-<div class="cx-story">Notify Panes Of Change</div>
+<div class="cx-story cx-on">Turn On Practice With Its Pane</div>
+<div class="cx-scenario">Turn on Stories with the Story UI</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘Stories disabled’ is open, with Stories disabled
+    And every pane is off
+When the Person turns the Story UI pane on in the guidance panel
+Then the Story UI shows, alone in the row
+    And the session enables Stories and turns it on, as the Stories button in the guidance panel shows</div>
+<div class="cx-scenario">Turn on Stories with the Story Explorer</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘Stories disabled’ is open, with Stories disabled
+    And every pane is off
+When the Person turns the Story Explorer pane on in the guidance panel
+Then the Story Explorer shows, alone in the row
+    And the session enables Stories and turns it on, as the Stories button in the guidance panel shows</div>
+<div class="cx-scenario">Turn on no practice with a pane that shows every practice</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘Stories disabled’ is open, with Stories disabled
+    And every pane is off
+When the Person turns the File Explorer pane on in the guidance panel
+Then the File Explorer shows, alone in the row
+    But the session keeps Stories disabled, as the Stories button in the guidance panel shows, because the File Explorer shows every practice</div>
+<div class="cx-story cx-on">Notify Panes Of Change</div>
+<div class="cx-scenario">Tell every pane when a filter changes</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘filtered to Discovery’ is open, showing only Discovery work, with Stories and Clean Engineering on
+    And the board pane is on
+    And the Knowledge Graph app is on
+When the Person turns the Specification stage on in the guidance panel, changing the session&#x27;s filter
+Then the session tells the board and the Knowledge Graph app once each that its filter changed
+    And the board and the Knowledge Graph app each show Discovery and Specification work, the two stages now on
+    But the board and the Knowledge Graph app send each other nothing</div>
+<div class="cx-scenario">Tell the following panes when the parent selects</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on
+    And the Knowledge Graph app is on
+    And the Knowledge Graph app is the parent
+    And the board is synchronized with it
+When the Person selects the story Toggle Formats in the Knowledge Graph app, the parent pane
+Then the session&#x27;s selection holds Toggle Formats, and the session tells the board once that its selection changed
+    And the board marks the ticket graph-fixes, whose scope holds Toggle Formats</div>
+<div class="cx-scenario">Tell every pane when the graph is edited</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the board pane is on
+    And the Story UI is on, showing the story Toggle Formats
+    And the Knowledge Graph app is on, showing the story Toggle Formats
+When the Person renames the story Toggle Formats to Choose Formats To Show in the story map
+Then the session tells the board, the Story UI and the Knowledge Graph app once each that the graph changed
+    And the Story UI and the Knowledge Graph app show the story as Choose Formats To Show</div>
 <div class="cx-epic">Interact With Knowledge Graph Using UI Components</div>
 <div class="cx-sub" style="padding-left: 12px">Explore Content With Practice Explorer</div>
 <div class="cx-story">Render Practice Graph In Practice Explorer</div>

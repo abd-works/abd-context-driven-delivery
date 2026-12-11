@@ -22,8 +22,8 @@ a.button-primary{display:inline-flex;align-items:center;justify-content:center;t
 </select>
 <sc-if value="{{inExplorer}}" hint-placeholder-val="{{ false }}"><a href="/screens/guidance-page-ux-mockup.dc.html" title="Edit this screen on its own artboard" style="padding: 6px 10px; border: 1px solid #E5531A; border-radius: 4px; background: #E5531A; color: #0B0B0B; text-decoration: none">Edit</a></sc-if>
 </div>
-<div class="canvas-screen" style="box-sizing: border-box; width: 1600px; min-height: 900px; margin: 0 auto; position: relative; container-type: inline-size; container-name: canvas-screen; contain: layout paint" onClickCapture="{{ advance }}">
-<dc-import name="GuidancePage" paneLayout="{{ paneLayout }}" session="{{ session }}" example="{{ example }}" act="{{ position.act }}" hint-size="100%,100%"></dc-import>
+<div class="canvas-screen" data-theme="engineering" style="box-sizing: border-box; width: 1600px; min-height: 900px; margin: 0 auto; position: relative; container-type: inline-size; container-name: canvas-screen; contain: layout paint" onClickCapture="{{ advance }}">
+<dc-import name="GuidancePage" theme="engineering" paneLayout="{{ paneLayout }}" session="{{ session }}" example="{{ example }}" scenario="{{ scenario }}" states="{{ states }}" act="{{ position.act }}" hint-size="100%,100%"></dc-import>
 </div>
 </div>
 </x-dc>
@@ -181,10 +181,21 @@ source: (this.state && this.state.source) || 'no fixture loaded'
 };
 }
 positions() {
-return {"interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane/the-canvas-moves-to-the-screen-of-the-scenario-the-parent-selected": [{"act": "mockup-plays-add-one-book"}, {"act": "mockup-plays-add-one-book"}, {"act": "mockup-plays-add-one-book"}], "interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen/a-screen-opened-on-the-canvas-selects-its-stories-for-the-other-panes": [{"act": "explorer-selects-checkout-stories"}, {"act": "explorer-selects-checkout-stories"}, {"act": "explorer-selects-checkout-stories"}]};
+return {"interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane/the-canvas-moves-to-the-screen-of-the-scenario-the-parent-selected": [{"act": "mockup-follows-explorer"}, {"act": "mockup-plays-add-one-book"}], "interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen/a-screen-opened-on-the-canvas-selects-its-stories-for-the-other-panes": [{"act": "mockup-follows-explorer"}, {"act": "explorer-selects-checkout-stories"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-design-canvas-as-a-pane/frame-the-design-canvas-under-the-panel": [{"act": "mockup-follows-explorer"}, {"act": "mockup-pane-framed"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-design-canvas-as-a-pane/open-a-canvas-that-cannot-be-framed-in-its-own-window-synced-the-same-way": [{"act": "mockup-follows-explorer"}, {"act": "mockup-opens-own-window"}]};
 }
 storyPosition() {
 return {"act": "mockup-follows-explorer"};
+}
+stepGroupStates() {
+return {"interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane/the-canvas-moves-to-the-screen-of-the-scenario-the-parent-selected": [null, {"act": "mockup-plays-add-one-book"}], "interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen/a-screen-opened-on-the-canvas-selects-its-stories-for-the-other-panes": [null, {"act": "explorer-selects-checkout-stories"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-design-canvas-as-a-pane/frame-the-design-canvas-under-the-panel": [null, {"act": "mockup-pane-framed"}], "interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-design-canvas-as-a-pane/open-a-canvas-that-cannot-be-framed-in-its-own-window-synced-the-same-way": [null, {"act": "mockup-opens-own-window"}]};
+}
+statesShown() {
+const choice = this.choice();
+if (!choice) return [];
+const all = this.stepGroupStates();
+const kept = all[choice.id + '/' + choice.row] || all[choice.id] || [];
+const at = Math.max(0, Number(this.props.stepIndex) || 0);
+return kept.slice(0, at + 1).filter(Boolean);
 }
 fromFixture(repositories, scenario, examples, step, bindings) {
 return { bound: Object.assign({}, bindings || {}), repositories: repositories || {} };
@@ -218,6 +229,8 @@ bound: st.bound || {},
 repositories: st.repositories || {},
 example: this.props.example || {},
 go: this.props.go || null,
+scenario: (this.choice() || {}).id || '',
+states: this.statesShown(),
 position: this.shownPosition(),
 advance: (event) => this.advance(event)
 });

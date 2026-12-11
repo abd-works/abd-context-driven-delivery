@@ -72,7 +72,7 @@ section: body
 | `space/session/practices/.context/practices-model.md`, FormatGroup and GuidanceSelection | choosing a group chooses its formats on every selected fidelity that offers them; every change tells the Session, whose version every pane follows |
 | `space/session/practices/guidance_selection.py` `format_groups_of` | the format groups chosen are what a page lists a fidelity's files in |
 | `.context/main-sketch.md`, Content Viewer and panes | every explorer shows only what the session's guidance selection lets through; no pane keeps its own copy of the selection |
-| `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md` | Observed in the Files app: a chip turned on the chat bar shows in the Files app within a second, with no press there; the graph view holds only the nodes of the files listed |
+| `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md` | Observed in the Files app: a chip turned on the chat bar shows in the Files app within a second, with no press there; the Knowledge Graph app holds only the nodes of the files listed |
 
 Intended: the File Explorer and the Knowledge Graph app follow the guidance panel's formats once they are panes under it; today the Files app follows the chat bar's chips.
 

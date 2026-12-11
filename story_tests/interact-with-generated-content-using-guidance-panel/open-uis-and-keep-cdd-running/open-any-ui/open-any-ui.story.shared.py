@@ -57,6 +57,9 @@ def _(s):
     @s.given("checkout-flow's practice roots are harness/.context/stories, harness/.context/ux and harness/.context")
     def _(world):
         CHECKOUT_FLOW.seed_into(world.project)
+
+    @s.and_("billing-report, another ticket on the same board, keeps its own story map under its practice roots billing/.context/stories and billing/.context")
+    def _(world):
         BILLING_REPORT.seed_into(world.project)
 
     @s.when("the Person opens the knowledge graph from checkout-flow's graph widget")
@@ -68,7 +71,7 @@ def _(s):
     def _(world):
         expect(roots_loaded(world.graph, world.project.root)).to(equal(CHECKOUT_FLOW.roots))
 
-    @s.and_("no folder of billing-report is loaded")
+    @s.and_("no folder of billing-report is loaded, so its story map is not on the graph")
     def _(world):
         expect(files_read(world.graph, world.project.root)).to(equal([f"{CHECKOUT_FLOW.roots['stories']}/story-map.md"]))
 
@@ -90,7 +93,7 @@ def _(s):
     def _(world):
         expect(roots_loaded(world.graph, world.project.root)).to(equal(BILLING_REPORT.roots))
 
-    @s.and_("no folder of checkout-flow is loaded")
+    @s.and_("no folder of checkout-flow is loaded, so its story map is not on the graph")
     def _(world):
         expect(files_read(world.graph, world.project.root)).to(equal([f"{BILLING_REPORT.roots['stories']}/story-map.md"]))
 

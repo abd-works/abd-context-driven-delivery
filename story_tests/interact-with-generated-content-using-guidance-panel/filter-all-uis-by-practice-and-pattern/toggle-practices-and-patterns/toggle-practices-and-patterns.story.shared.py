@@ -35,14 +35,14 @@ from space.kanban.graph_view_rule_examples import (
 shared_stories = SharedStories("Toggle Practices And Patterns")
 
 
-@shared_stories.scenario("Toggle Practices And Patterns", "The graph view shows the overlays the session chose")
+@shared_stories.scenario("Toggle Practices And Patterns", "The Knowledge Graph app shows the overlays the session chose")
 def _(s):
     @s.given("checkout-flow's session has the LERN overlay chosen on the chat bar")
     def _(world):
         seed_checkout_flow_with_both_tickets(world)
         world.Ticket.load(CHECKOUT_FLOW_WITH_DDD.name).choose_overlays(overlays=[LERN])
 
-    @s.when("the Person switches the file bar to the graph view")
+    @s.when("the Person opens the Knowledge Graph app")
     def _(world):
         world.on_typescript = rule_slugs_on(world, "Ticket", TICKET_DOMAIN_TIER, LISTED_WITH_DOMAIN_TIER)
         world.on_python = rule_slugs_on(world, "Ticket", TICKET_CODE, LISTED_WITH_DOMAIN_TIER)
@@ -52,9 +52,9 @@ def _(s):
         expect((world.on_typescript.issuperset(LERN_DOMAIN_TIER_RULES), world.on_python & set(LERN_DOMAIN_TIER_RULES))).to(equal((True, set())))
 
 
-@shared_stories.scenario("Toggle Practices And Patterns", "An overlay taken off leaves the graph view")
+@shared_stories.scenario("Toggle Practices And Patterns", "An overlay taken off leaves the Knowledge Graph app")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph with LERN applied")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph with LERN applied")
     def _(world):
         seed_checkout_flow_with_both_tickets(world)
         world.Ticket.load(CHECKOUT_FLOW_WITH_DDD.name).choose_overlays(overlays=[LERN])
@@ -64,7 +64,7 @@ def _(s):
     def _(world):
         world.chips = world.data_of(world.Ticket.load(CHECKOUT_FLOW_WITH_DDD.name).choose_overlays(overlays=[]))
 
-    @s.then("the LERN rules on Ticket in ticket.ts leave the graph view")
+    @s.then("the LERN rules on Ticket in ticket.ts leave the Knowledge Graph app")
     def _(world):
         after = rule_slugs_on(world, "Ticket", TICKET_DOMAIN_TIER, LISTED_WITH_DOMAIN_TIER)
         expect((world.before.issuperset(LERN_DOMAIN_TIER_RULES), after & set(LERN_DOMAIN_TIER_RULES))).to(equal((True, set())))

@@ -6,8 +6,9 @@
  },
  "title": "ux-mockup.version-5",
  "launch": {
-  "view": "canvas",
-  "page": "story-map"
+  "view": "focused",
+  "page": "screens",
+  "file": "screens/explorer.dc.html"
  },
  "pages": [
   {
@@ -20,142 +21,138 @@
   },
   {
    "id": "screen-guidance-page-layout",
-   "name": "Guidance page layout"
+   "name": "Guidance page — Board and Knowledge Graph app"
   },
   {
    "id": "screen-guidance-page-arrange",
-   "name": "Guidance page arrange"
+   "name": "Guidance page — Board, File Explorer and Content Viewer"
   },
   {
    "id": "screen-guidance-page-panes",
-   "name": "Guidance page panes"
+   "name": "Guidance page — every pane off"
   },
   {
-   "id": "screen-guidance-page-following",
-   "name": "Guidance page following"
-  },
-  {
-   "id": "screen-guidance-page-story-explorer",
-   "name": "Guidance page story explorer"
+   "id": "screen-guidance-page-story-editor-alone",
+   "name": "Guidance page — Story Editor alone"
   },
   {
    "id": "screen-guidance-page-ux-mockup",
-   "name": "Guidance page ux mockup"
+   "name": "Guidance page — UX Mockup pane"
   },
   {
    "id": "screen-knowledge-graph-node-editor",
-   "name": "Knowledge graph node editor"
+   "name": "Knowledge Graph — node editor"
   },
   {
    "id": "screen-content-viewer-edges",
-   "name": "Content viewer edges"
+   "name": "Content Viewer — edges in place"
   },
   {
    "id": "screen-work-in-a-session-1",
-   "name": "Work in a session 1"
-  },
-  {
-   "id": "screen-work-in-a-session-2",
-   "name": "Work in a session 2"
+   "name": "Guidance page — Board and File Explorer"
   },
   {
    "id": "screen-filter-all-uis-by-stage-and-fidel",
-   "name": "Filter all uis by stage and fidelity"
-  },
-  {
-   "id": "screen-filter-all-uis-by-practice-and-pa",
-   "name": "Filter all uis by practice and pattern"
+   "name": "Guidance page — Board, Story UI and Knowledge Graph Explorer"
   },
   {
    "id": "screen-filter-all-uis-by-format",
-   "name": "Filter all uis by format"
+   "name": "Guidance page — Content Viewer, File Explorer and Knowledge Graph Explorer"
   },
   {
    "id": "screen-filter-all-uis-by-rules-and-viola",
-   "name": "Filter all uis by rules and violations"
-  },
-  {
-   "id": "screen-send-work-to-chat",
-   "name": "Send work to chat"
+   "name": "Guidance page — Knowledge Graph Explorer and Content Viewer"
   },
   {
    "id": "screen-show-and-fix-errors-1",
-   "name": "Show and fix errors 1"
-  },
-  {
-   "id": "screen-show-and-fix-errors-2",
-   "name": "Show and fix errors 2"
+   "name": "Guidance page — Board and Content Viewer"
   },
   {
    "id": "screen-open-uis-and-keep-cdd-running",
-   "name": "Open uis and keep cdd running"
+   "name": "Guidance page — Board, Story UI, Knowledge Graph Explorer and File Explorer"
   },
   {
    "id": "screen-arrange-panes-1",
-   "name": "Arrange panes 1"
-  },
-  {
-   "id": "screen-arrange-panes-2",
-   "name": "Arrange panes 2"
+   "name": "Guidance page — Board, Story UI, Story Explorer and Knowledge Graph Explorer"
   },
   {
    "id": "screen-explore-content-with-practice-exp",
-   "name": "Explore content with practice explorer"
-  },
-  {
-   "id": "screen-edit-nodes-in-practice-windows-1",
-   "name": "Edit nodes in practice windows 1"
-  },
-  {
-   "id": "screen-edit-nodes-in-practice-windows-2",
-   "name": "Edit nodes in practice windows 2"
-  },
-  {
-   "id": "screen-drive-child-windows-from-a-parent",
-   "name": "Drive child windows from a parent"
+   "name": "Guidance page — Story Explorer and Knowledge Graph Explorer"
   },
   {
    "id": "screen-comment-on-any-window",
-   "name": "Comment on any window"
-  },
-  {
-   "id": "screen-show-callouts-beside-content",
-   "name": "Show callouts beside content"
-  },
-  {
-   "id": "screen-check-cdd-server-health-in-chat-b",
-   "name": "Check cdd server health in chat bar"
-  },
-  {
-   "id": "screen-generate-ui-components",
-   "name": "Generate ui components"
+   "name": "Guidance page — Content Viewer, Story Explorer and Knowledge Graph Explorer"
   },
   {
    "id": "screen-work-fidelity-outputs-in-chat-bar",
-   "name": "Work fidelity outputs in chat bar"
-  },
-  {
-   "id": "screen-sync-session-branch-with-git",
-   "name": "Sync session branch with git"
+   "name": "Guidance page — Story Editor and Content Viewer"
   },
   {
    "id": "screen-track-changes-in-git",
-   "name": "Track changes in git"
+   "name": "Guidance page — File Explorer and Content Viewer"
   },
   {
-   "id": "screen-track-changes-in-git-2",
-   "name": "Track changes in git 2"
+   "id": "screen-guidance-page-file-explorer-alone",
+   "name": "Guidance page — File Explorer alone"
+  },
+  {
+   "id": "screen-BoardView",
+   "name": "Boardview"
+  },
+  {
+   "id": "screen-CardsColumnView",
+   "name": "Cardscolumnview"
+  },
+  {
+   "id": "screen-ContentViewerView",
+   "name": "Contentviewerview"
+  },
+  {
+   "id": "screen-DesignCanvasView",
+   "name": "Designcanvasview"
+  },
+  {
+   "id": "screen-FailureDashboardView",
+   "name": "Failuredashboardview"
+  },
+  {
+   "id": "screen-FileExplorerView",
+   "name": "Fileexplorerview"
   },
   {
    "id": "screen-GuidancePage",
    "name": "Guidancepage"
+  },
+  {
+   "id": "screen-GuidancePanelView",
+   "name": "Guidancepanelview"
+  },
+  {
+   "id": "screen-KnowledgeGraphView",
+   "name": "Knowledgegraphview"
+  },
+  {
+   "id": "screen-LinesView",
+   "name": "Linesview"
+  },
+  {
+   "id": "screen-PaneView",
+   "name": "Paneview"
+  },
+  {
+   "id": "screen-StoryExplorerView",
+   "name": "Storyexplorerview"
+  },
+  {
+   "id": "screen-StoryUiView",
+   "name": "Storyuiview"
   }
  ],
  "boards": {
   "Main.dc.html": {
    "x": 0,
    "y": 0,
-   "w": 18488,
+   "w": 18468,
    "h": 490,
    "page": "story-map",
    "title": "Story map",
@@ -178,7 +175,7 @@
    "w": 1600,
    "h": 900,
    "page": "screen-guidance-page-layout",
-   "title": "Guidance page layout",
+   "title": "Guidance page — Board and Knowledge Graph app",
    "is_interactive": true
   },
   "context/guidance-page-layout.dc.html": {
@@ -195,7 +192,7 @@
    "w": 1600,
    "h": 900,
    "page": "screen-guidance-page-arrange",
-   "title": "Guidance page arrange",
+   "title": "Guidance page — Board, File Explorer and Content Viewer",
    "is_interactive": true
   },
   "context/guidance-page-arrange.dc.html": {
@@ -212,7 +209,7 @@
    "w": 1600,
    "h": 900,
    "page": "screen-guidance-page-panes",
-   "title": "Guidance page panes",
+   "title": "Guidance page — every pane off",
    "is_interactive": true
   },
   "context/guidance-page-panes.dc.html": {
@@ -223,38 +220,21 @@
    "page": "screen-guidance-page-panes",
    "title": "Stories"
   },
-  "screens/guidance-page-following.dc.html": {
+  "screens/guidance-page-story-editor-alone.dc.html": {
    "x": 0,
    "y": 0,
    "w": 1600,
    "h": 900,
-   "page": "screen-guidance-page-following",
-   "title": "Guidance page following",
+   "page": "screen-guidance-page-story-editor-alone",
+   "title": "Guidance page — Story Editor alone",
    "is_interactive": true
   },
-  "context/guidance-page-following.dc.html": {
+  "context/guidance-page-story-editor-alone.dc.html": {
    "x": 1680,
    "y": 0,
    "w": 560,
    "h": 900,
-   "page": "screen-guidance-page-following",
-   "title": "Stories"
-  },
-  "screens/guidance-page-story-explorer.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-guidance-page-story-explorer",
-   "title": "Guidance page story explorer",
-   "is_interactive": true
-  },
-  "context/guidance-page-story-explorer.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-guidance-page-story-explorer",
+   "page": "screen-guidance-page-story-editor-alone",
    "title": "Stories"
   },
   "screens/guidance-page-ux-mockup.dc.html": {
@@ -263,7 +243,7 @@
    "w": 1600,
    "h": 900,
    "page": "screen-guidance-page-ux-mockup",
-   "title": "Guidance page ux mockup",
+   "title": "Guidance page — UX Mockup pane",
    "is_interactive": true
   },
   "context/guidance-page-ux-mockup.dc.html": {
@@ -280,7 +260,7 @@
    "w": 1600,
    "h": 900,
    "page": "screen-knowledge-graph-node-editor",
-   "title": "Knowledge graph node editor",
+   "title": "Knowledge Graph — node editor",
    "is_interactive": true
   },
   "context/knowledge-graph-node-editor.dc.html": {
@@ -297,7 +277,7 @@
    "w": 1600,
    "h": 900,
    "page": "screen-content-viewer-edges",
-   "title": "Content viewer edges",
+   "title": "Content Viewer — edges in place",
    "is_interactive": true
   },
   "context/content-viewer-edges.dc.html": {
@@ -314,7 +294,7 @@
    "w": 1600,
    "h": 900,
    "page": "screen-work-in-a-session-1",
-   "title": "Work in a session 1",
+   "title": "Guidance page — Board and File Explorer",
    "is_interactive": true
   },
   "context/work-in-a-session-1.dc.html": {
@@ -325,30 +305,13 @@
    "page": "screen-work-in-a-session-1",
    "title": "Stories"
   },
-  "screens/work-in-a-session-2.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-work-in-a-session-2",
-   "title": "Work in a session 2",
-   "is_interactive": true
-  },
-  "context/work-in-a-session-2.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-work-in-a-session-2",
-   "title": "Stories"
-  },
   "screens/filter-all-uis-by-stage-and-fidelity.dc.html": {
    "x": 0,
    "y": 0,
    "w": 1600,
    "h": 900,
    "page": "screen-filter-all-uis-by-stage-and-fidel",
-   "title": "Filter all uis by stage and fidelity",
+   "title": "Guidance page — Board, Story UI and Knowledge Graph Explorer",
    "is_interactive": true
   },
   "context/filter-all-uis-by-stage-and-fidelity.dc.html": {
@@ -359,30 +322,13 @@
    "page": "screen-filter-all-uis-by-stage-and-fidel",
    "title": "Stories"
   },
-  "screens/filter-all-uis-by-practice-and-pattern.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-filter-all-uis-by-practice-and-pa",
-   "title": "Filter all uis by practice and pattern",
-   "is_interactive": true
-  },
-  "context/filter-all-uis-by-practice-and-pattern.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-filter-all-uis-by-practice-and-pa",
-   "title": "Stories"
-  },
   "screens/filter-all-uis-by-format.dc.html": {
    "x": 0,
    "y": 0,
    "w": 1600,
    "h": 900,
    "page": "screen-filter-all-uis-by-format",
-   "title": "Filter all uis by format",
+   "title": "Guidance page — Content Viewer, File Explorer and Knowledge Graph Explorer",
    "is_interactive": true
   },
   "context/filter-all-uis-by-format.dc.html": {
@@ -399,7 +345,7 @@
    "w": 1600,
    "h": 900,
    "page": "screen-filter-all-uis-by-rules-and-viola",
-   "title": "Filter all uis by rules and violations",
+   "title": "Guidance page — Knowledge Graph Explorer and Content Viewer",
    "is_interactive": true
   },
   "context/filter-all-uis-by-rules-and-violations.dc.html": {
@@ -410,30 +356,13 @@
    "page": "screen-filter-all-uis-by-rules-and-viola",
    "title": "Stories"
   },
-  "screens/send-work-to-chat.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-send-work-to-chat",
-   "title": "Send work to chat",
-   "is_interactive": true
-  },
-  "context/send-work-to-chat.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-send-work-to-chat",
-   "title": "Stories"
-  },
   "screens/show-and-fix-errors-1.dc.html": {
    "x": 0,
    "y": 0,
    "w": 1600,
    "h": 900,
    "page": "screen-show-and-fix-errors-1",
-   "title": "Show and fix errors 1",
+   "title": "Guidance page — Board and Content Viewer",
    "is_interactive": true
   },
   "context/show-and-fix-errors-1.dc.html": {
@@ -444,30 +373,13 @@
    "page": "screen-show-and-fix-errors-1",
    "title": "Stories"
   },
-  "screens/show-and-fix-errors-2.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-show-and-fix-errors-2",
-   "title": "Show and fix errors 2",
-   "is_interactive": true
-  },
-  "context/show-and-fix-errors-2.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-show-and-fix-errors-2",
-   "title": "Stories"
-  },
   "screens/open-uis-and-keep-cdd-running.dc.html": {
    "x": 0,
    "y": 0,
    "w": 1600,
    "h": 900,
    "page": "screen-open-uis-and-keep-cdd-running",
-   "title": "Open uis and keep cdd running",
+   "title": "Guidance page — Board, Story UI, Knowledge Graph Explorer and File Explorer",
    "is_interactive": true
   },
   "context/open-uis-and-keep-cdd-running.dc.html": {
@@ -484,7 +396,7 @@
    "w": 1600,
    "h": 900,
    "page": "screen-arrange-panes-1",
-   "title": "Arrange panes 1",
+   "title": "Guidance page — Board, Story UI, Story Explorer and Knowledge Graph Explorer",
    "is_interactive": true
   },
   "context/arrange-panes-1.dc.html": {
@@ -495,30 +407,13 @@
    "page": "screen-arrange-panes-1",
    "title": "Stories"
   },
-  "screens/arrange-panes-2.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-arrange-panes-2",
-   "title": "Arrange panes 2",
-   "is_interactive": true
-  },
-  "context/arrange-panes-2.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-arrange-panes-2",
-   "title": "Stories"
-  },
   "screens/explore-content-with-practice-explorer.dc.html": {
    "x": 0,
    "y": 0,
    "w": 1600,
    "h": 900,
    "page": "screen-explore-content-with-practice-exp",
-   "title": "Explore content with practice explorer",
+   "title": "Guidance page — Story Explorer and Knowledge Graph Explorer",
    "is_interactive": true
   },
   "context/explore-content-with-practice-explorer.dc.html": {
@@ -529,64 +424,13 @@
    "page": "screen-explore-content-with-practice-exp",
    "title": "Stories"
   },
-  "screens/edit-nodes-in-practice-windows-1.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-edit-nodes-in-practice-windows-1",
-   "title": "Edit nodes in practice windows 1",
-   "is_interactive": true
-  },
-  "context/edit-nodes-in-practice-windows-1.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-edit-nodes-in-practice-windows-1",
-   "title": "Stories"
-  },
-  "screens/edit-nodes-in-practice-windows-2.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-edit-nodes-in-practice-windows-2",
-   "title": "Edit nodes in practice windows 2",
-   "is_interactive": true
-  },
-  "context/edit-nodes-in-practice-windows-2.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-edit-nodes-in-practice-windows-2",
-   "title": "Stories"
-  },
-  "screens/drive-child-windows-from-a-parent.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-drive-child-windows-from-a-parent",
-   "title": "Drive child windows from a parent",
-   "is_interactive": true
-  },
-  "context/drive-child-windows-from-a-parent.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-drive-child-windows-from-a-parent",
-   "title": "Stories"
-  },
   "screens/comment-on-any-window.dc.html": {
    "x": 0,
    "y": 0,
    "w": 1600,
    "h": 900,
    "page": "screen-comment-on-any-window",
-   "title": "Comment on any window",
+   "title": "Guidance page — Content Viewer, Story Explorer and Knowledge Graph Explorer",
    "is_interactive": true
   },
   "context/comment-on-any-window.dc.html": {
@@ -597,82 +441,14 @@
    "page": "screen-comment-on-any-window",
    "title": "Stories"
   },
-  "screens/show-callouts-beside-content.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-show-callouts-beside-content",
-   "title": "Show callouts beside content",
-   "is_interactive": true
-  },
-  "context/show-callouts-beside-content.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-show-callouts-beside-content",
-   "title": "Stories"
-  },
-  "screens/check-cdd-server-health-in-chat-bar.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-check-cdd-server-health-in-chat-b",
-   "title": "Check cdd server health in chat bar",
-   "is_interactive": true
-  },
-  "context/check-cdd-server-health-in-chat-bar.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-check-cdd-server-health-in-chat-b",
-   "title": "Stories"
-  },
-  "screens/generate-ui-components.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-generate-ui-components",
-   "title": "Generate ui components",
-   "is_interactive": true
-  },
-  "context/generate-ui-components.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-generate-ui-components",
-   "title": "Stories"
-  },
   "screens/work-fidelity-outputs-in-chat-bar.dc.html": {
    "x": 0,
    "y": 0,
    "w": 1600,
    "h": 900,
    "page": "screen-work-fidelity-outputs-in-chat-bar",
-   "title": "Work fidelity outputs in chat bar",
+   "title": "Guidance page — Story Editor and Content Viewer",
    "is_interactive": true
-  },
-  "screens/sync-session-branch-with-git.dc.html": {
-   "x": 0,
-   "y": 0,
-   "w": 1600,
-   "h": 900,
-   "page": "screen-sync-session-branch-with-git",
-   "title": "Sync session branch with git",
-   "is_interactive": true
-  },
-  "context/sync-session-branch-with-git.dc.html": {
-   "x": 1680,
-   "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-sync-session-branch-with-git",
-   "title": "Stories"
   },
   "screens/track-changes-in-git.dc.html": {
    "x": 0,
@@ -680,7 +456,7 @@
    "w": 1600,
    "h": 900,
    "page": "screen-track-changes-in-git",
-   "title": "Track changes in git",
+   "title": "Guidance page — File Explorer and Content Viewer",
    "is_interactive": true
   },
   "context/track-changes-in-git.dc.html": {
@@ -691,22 +467,76 @@
    "page": "screen-track-changes-in-git",
    "title": "Stories"
   },
-  "screens/track-changes-in-git-2.dc.html": {
+  "screens/guidance-page-file-explorer-alone.dc.html": {
    "x": 0,
    "y": 0,
    "w": 1600,
    "h": 900,
-   "page": "screen-track-changes-in-git-2",
-   "title": "Track changes in git 2",
+   "page": "screen-guidance-page-file-explorer-alone",
+   "title": "Guidance page — File Explorer alone",
    "is_interactive": true
   },
-  "context/track-changes-in-git-2.dc.html": {
+  "context/guidance-page-file-explorer-alone.dc.html": {
    "x": 1680,
    "y": 0,
    "w": 560,
    "h": 900,
-   "page": "screen-track-changes-in-git-2",
+   "page": "screen-guidance-page-file-explorer-alone",
    "title": "Stories"
+  },
+  "screens/BoardView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 640,
+   "h": 320,
+   "page": "screen-BoardView",
+   "title": "Boardview",
+   "is_interactive": true
+  },
+  "screens/CardsColumnView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 600,
+   "page": "screen-CardsColumnView",
+   "title": "Cardscolumnview",
+   "is_interactive": true
+  },
+  "screens/ContentViewerView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 640,
+   "h": 400,
+   "page": "screen-ContentViewerView",
+   "title": "Contentviewerview",
+   "is_interactive": true
+  },
+  "screens/DesignCanvasView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 480,
+   "h": 320,
+   "page": "screen-DesignCanvasView",
+   "title": "Designcanvasview",
+   "is_interactive": true
+  },
+  "screens/FailureDashboardView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 360,
+   "h": 480,
+   "page": "screen-FailureDashboardView",
+   "title": "Failuredashboardview",
+   "is_interactive": true
+  },
+  "screens/FileExplorerView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 480,
+   "h": 320,
+   "page": "screen-FileExplorerView",
+   "title": "Fileexplorerview",
+   "is_interactive": true
   },
   "screens/GuidancePage.dc.html": {
    "x": 0,
@@ -717,13 +547,59 @@
    "title": "Guidancepage",
    "is_interactive": true
   },
-  "context/work-fidelity-outputs-in-chat-bar.dc.html": {
-   "x": 1680,
+  "screens/GuidancePanelView.dc.html": {
+   "x": 0,
    "y": 0,
-   "w": 560,
-   "h": 900,
-   "page": "screen-work-fidelity-outputs-in-chat-bar",
-   "title": "Stories"
+   "w": 1580,
+   "h": 200,
+   "page": "screen-GuidancePanelView",
+   "title": "Guidancepanelview",
+   "is_interactive": true
+  },
+  "screens/KnowledgeGraphView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 480,
+   "h": 320,
+   "page": "screen-KnowledgeGraphView",
+   "title": "Knowledgegraphview",
+   "is_interactive": true
+  },
+  "screens/LinesView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 480,
+   "h": 320,
+   "page": "screen-LinesView",
+   "title": "Linesview",
+   "is_interactive": true
+  },
+  "screens/PaneView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 480,
+   "h": 600,
+   "page": "screen-PaneView",
+   "title": "Paneview",
+   "is_interactive": true
+  },
+  "screens/StoryExplorerView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 480,
+   "h": 320,
+   "page": "screen-StoryExplorerView",
+   "title": "Storyexplorerview",
+   "is_interactive": true
+  },
+  "screens/StoryUiView.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 640,
+   "h": 320,
+   "page": "screen-StoryUiView",
+   "title": "Storyuiview",
+   "is_interactive": true
   }
  },
  "order": [
@@ -735,10 +611,8 @@
   "context/guidance-page-arrange.dc.html",
   "screens/guidance-page-panes.dc.html",
   "context/guidance-page-panes.dc.html",
-  "screens/guidance-page-following.dc.html",
-  "context/guidance-page-following.dc.html",
-  "screens/guidance-page-story-explorer.dc.html",
-  "context/guidance-page-story-explorer.dc.html",
+  "screens/guidance-page-story-editor-alone.dc.html",
+  "context/guidance-page-story-editor-alone.dc.html",
   "screens/guidance-page-ux-mockup.dc.html",
   "context/guidance-page-ux-mockup.dc.html",
   "screens/knowledge-graph-node-editor.dc.html",
@@ -747,53 +621,40 @@
   "context/content-viewer-edges.dc.html",
   "screens/work-in-a-session-1.dc.html",
   "context/work-in-a-session-1.dc.html",
-  "screens/work-in-a-session-2.dc.html",
-  "context/work-in-a-session-2.dc.html",
   "screens/filter-all-uis-by-stage-and-fidelity.dc.html",
   "context/filter-all-uis-by-stage-and-fidelity.dc.html",
-  "screens/filter-all-uis-by-practice-and-pattern.dc.html",
-  "context/filter-all-uis-by-practice-and-pattern.dc.html",
   "screens/filter-all-uis-by-format.dc.html",
   "context/filter-all-uis-by-format.dc.html",
   "screens/filter-all-uis-by-rules-and-violations.dc.html",
   "context/filter-all-uis-by-rules-and-violations.dc.html",
-  "screens/send-work-to-chat.dc.html",
-  "context/send-work-to-chat.dc.html",
   "screens/show-and-fix-errors-1.dc.html",
   "context/show-and-fix-errors-1.dc.html",
-  "screens/show-and-fix-errors-2.dc.html",
-  "context/show-and-fix-errors-2.dc.html",
   "screens/open-uis-and-keep-cdd-running.dc.html",
   "context/open-uis-and-keep-cdd-running.dc.html",
   "screens/arrange-panes-1.dc.html",
   "context/arrange-panes-1.dc.html",
-  "screens/arrange-panes-2.dc.html",
-  "context/arrange-panes-2.dc.html",
   "screens/explore-content-with-practice-explorer.dc.html",
   "context/explore-content-with-practice-explorer.dc.html",
-  "screens/edit-nodes-in-practice-windows-1.dc.html",
-  "context/edit-nodes-in-practice-windows-1.dc.html",
-  "screens/edit-nodes-in-practice-windows-2.dc.html",
-  "context/edit-nodes-in-practice-windows-2.dc.html",
-  "screens/drive-child-windows-from-a-parent.dc.html",
-  "context/drive-child-windows-from-a-parent.dc.html",
   "screens/comment-on-any-window.dc.html",
   "context/comment-on-any-window.dc.html",
-  "screens/show-callouts-beside-content.dc.html",
-  "context/show-callouts-beside-content.dc.html",
-  "screens/check-cdd-server-health-in-chat-bar.dc.html",
-  "context/check-cdd-server-health-in-chat-bar.dc.html",
-  "screens/generate-ui-components.dc.html",
-  "context/generate-ui-components.dc.html",
   "screens/work-fidelity-outputs-in-chat-bar.dc.html",
-  "screens/sync-session-branch-with-git.dc.html",
-  "context/sync-session-branch-with-git.dc.html",
   "screens/track-changes-in-git.dc.html",
   "context/track-changes-in-git.dc.html",
-  "screens/track-changes-in-git-2.dc.html",
-  "context/track-changes-in-git-2.dc.html",
+  "screens/guidance-page-file-explorer-alone.dc.html",
+  "context/guidance-page-file-explorer-alone.dc.html",
+  "screens/BoardView.dc.html",
+  "screens/CardsColumnView.dc.html",
+  "screens/ContentViewerView.dc.html",
+  "screens/DesignCanvasView.dc.html",
+  "screens/FailureDashboardView.dc.html",
+  "screens/FileExplorerView.dc.html",
   "screens/GuidancePage.dc.html",
-  "context/work-fidelity-outputs-in-chat-bar.dc.html"
+  "screens/GuidancePanelView.dc.html",
+  "screens/KnowledgeGraphView.dc.html",
+  "screens/LinesView.dc.html",
+  "screens/PaneView.dc.html",
+  "screens/StoryExplorerView.dc.html",
+  "screens/StoryUiView.dc.html"
  ],
  "notes": {},
  "designSystems": []

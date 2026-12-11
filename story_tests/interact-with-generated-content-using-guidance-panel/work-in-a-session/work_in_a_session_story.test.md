@@ -100,6 +100,63 @@ The guidance panel names the open session and lets the Person create, choose and
 | *ペットの訪問* | *the title 'ペットの訪問' gives no name: a title needs at least one letter a to z or one digit* |
 | a title whose name is 70 characters long | *the title ... makes a name of 70 characters; shorten it to 64 or fewer* |
 
+## Story: Choose Session Root And Practice Roots
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.context/story-map.md`, Choose Session Root And Practice Roots | Requested 2026-12-10 (design canvas comment): the panel chooses the session's root and each practice's root, as the CDD Kanban does today |
+| `space/kanban/app/src/kanban/ticket/root-choice-view.tsx` | Observed: the roots dialog shows the Session root and, under PRACTICES, each practice's root marked chosen or default, each with Change, a chosen one with Use default; Change browses folders with Up, Cancel and Use; Set up with the chat asks the chat to propose roots; Done closes it |
+| `story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md`, Choose Ticket Workpath And Roots | the scenarios brought here, with the panel as the place they run |
+| `story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md`, Choose Session And Practice Roots | the chat proposes roots for the pieces the session works on, set once the Person confirms; a file or an empty path is refused as the folder a practice writes under |
+| `.context/story-map.md`, Choose Session Folders From Chat Bar | requested 2026-11-10: a session created, or switched to, with its roots not set opens the roots dialog |
+
+#### Scenario: Choose the session's root
+
+*Given* the [session](../../../space/session/.context/session-model.md#session) *pet-visits* works on the whole repository shop  
+  *And* the repository shop has *src/billing* and *src/visits* under *src*  
+*When* the **Person** browses *src* for *pet-visits*' root in the guidance panel  
+*Then* the roots dialog lists *src/billing* and *src/visits*  
+*When* the **Person** chooses *src/visits* as *pet-visits*' root  
+*Then* the roots dialog shows *pet-visits*' root as *src/visits*  
+  *And* each practice's root is its default under *src/visits*
+
+#### Scenario: Choose one practice's root and go back to its default
+
+*Given* the [session](../../../space/session/.context/session-model.md#session) *pet-visits* works on *src/visits*  
+  *And* its Stories practice writes under its default root  
+*When* the **Person** chooses *story_tests/visits* as Stories' root in the guidance panel  
+*Then* the roots dialog shows Stories' root as *story_tests/visits*, chosen  
+  *And* every other practice stays on its default root  
+*When* the **Person** puts Stories back on its default root  
+*Then* the roots dialog shows Stories' root as its default again
+
+#### Scenario: Open the roots dialog for a session whose roots are not set
+
+*Given* the repository shop has the [session](../../../space/session/.context/session-model.md#session) *gift-cards*, whose root and practice roots are not set  
+*When* the **Person** switches to *gift-cards* in the guidance panel  
+*Then* the roots dialog opens on *gift-cards*, its root the whole repository and each practice on its default  
+  *But* no pane shows *gift-cards*' files until the Person closes the dialog
+
+#### Scenario: Have the session's chat propose the roots, then confirm them
+
+*Given* the [session](../../../space/session/.context/session-model.md#session) *refund-order* names the Refund aggregate  
+  *And* its branch changed *domain/orders/refund/refund.py* and *story_tests/manage-orders/refund-order/refund-order.story.shared.py*  
+*When* the **Person** asks the session's chat to set up the roots from the guidance panel  
+*Then* the chat shows DDD rooted at *domain/orders/refund* and Stories at *story_tests/manage-orders/refund-order* for the Person to confirm  
+*When* the **Person** confirms them  
+*Then* the roots dialog shows those roots, each chosen
+
+#### Scenario: Refuse a file or an empty path as the folder a practice writes under
+
+*Given* the [session](../../../space/session/.context/session-model.md#session) *refund-order*'s Stories practice is rooted at *story_tests/manage-orders/refund-order*  
+*When* the **Person** chooses the file *domain/orders/refund/refund.py* as the folder Stories writes under  
+*Then* the roots dialog refuses it, saying *domain/orders/refund/refund.py is a file*  
+*When* the **Person** chooses an empty path as Stories' root  
+*Then* the roots dialog refuses it, saying *an empty path names no folder*  
+  *And* Stories stays rooted at *story_tests/manage-orders/refund-order*
+
 ## Story: Select Session Branch And Worktree
 
 ### Evidence

@@ -9,7 +9,7 @@ section: body
 
 - ++live graph++ — the session's knowledge graph as it stands now, read again for a file when that file changes (`SessionGraph.alone`), holding every violation found in the files read.
 - ++violation++ — a rule a node breaks, with its practice, file and the lines it covers.
-- ++graph view++ — the Files app's file bar showing the practice trees of the session's graph for the files it lists.
+- ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's practice roots and narrowed by the session's filters, apart from the File Explorer.
 - ++fix++ — the action the chat runs for a violation, a rule, or every violation shown, with the node, file and lines, rule, excerpt and message.
 - ++fidelity dot++ — a coloured square on the chat bar for a fidelity of the stages shown; a red number on it is its violation count.
 
@@ -27,7 +27,7 @@ section: body
 | ++Handle Ticket Deletion name++ | Stories | story-name-captures-system-mechanic | .context/story-map.md | 315 to 317 |
 | ++Activate Ticket name++ | Clean Engineering | use-intention-revealing-names | space/kanban/ticket.py | 460 to 460 |
 
-*Move Ticket size*, a right-size-story-nodes example, and *Ticket details budget*, a screen-story-budget example drawn in the information architecture's diagram, whose reader records no stories per screen, left the examples on 2026-11-17 (decided by the person): the switch is shown with the three above. *Handle Ticket Deletion name* and *Process Ticket Archive name* are the verb-noun-format examples since 2026-11-16 (decided by the person): the real check passes *Delete Ticket*, a verb and a noun, and also an opening word it does not list, such as *Ticket*, so the examples open with a generic verb (handle, process), which the graph lists for the judgment. Since 2026-11-22 verb-noun-format passes a generic verb and the judged rule story-name-captures-system-mechanic lists the story as a candidate, so these two are its examples: the graph view shows each as a candidate, not as an error.
+*Move Ticket size*, a right-size-story-nodes example, and *Ticket details budget*, a screen-story-budget example drawn in the information architecture's diagram, whose reader records no stories per screen, left the examples on 2026-11-17 (decided by the person): the switch is shown with the three above. *Handle Ticket Deletion name* and *Process Ticket Archive name* are the verb-noun-format examples since 2026-11-16 (decided by the person): the real check passes *Delete Ticket*, a verb and a noun, and also an opening word it does not list, such as *Ticket*, so the examples open with a generic verb (handle, process), which the graph lists for the judgment. Since 2026-11-22 verb-noun-format passes a generic verb and the judged rule story-name-captures-system-mechanic lists the story as a candidate, so these two are its examples: the Knowledge Graph app shows each as a candidate, not as an error.
 
 ### checkout-flow violation counts
 
@@ -59,12 +59,12 @@ section: body
 *When* the Person fixes the rule story-name-captures-system-mechanic  
 *Then* the chat receives one fix for both story-name-captures-system-mechanic candidates
 
-#### Scenario: Fixing all sends every violation the graph view shows
+#### Scenario: Fixing all sends every violation the Knowledge Graph app shows
 
-*Given* the graph view shows only the Stories practice's 2 violations  
+*Given* the Knowledge Graph app shows only the Stories practice's 2 violations  
 *When* the Person fixes all  
 *Then* the chat receives one fix for Process Ticket Archive name and Handle Ticket Deletion name  
-  *But* not for the Clean Engineering violation, which the graph view does not show
+  *But* not for the Clean Engineering violation, which the Knowledge Graph app does not show
 
 #### Scenario: Fixing a rule in the file view comments on each place it breaks
 
@@ -85,9 +85,9 @@ section: body
 *When* the Person fixes all in the file view  
 *Then* the checkout-chat queue holds one fill with a fix comment on every place a rule breaks the story map
 
-#### Scenario: A fixed violation leaves the graph view once its file is read again
+#### Scenario: A fixed violation leaves the Knowledge Graph app once its file is read again
 
 *Given* the chat has worked on the fix for Process Ticket Archive name  
 *When* the Files app reads story-map.md again  
-*Then* Process Ticket Archive name leaves the graph view  
+*Then* Process Ticket Archive name leaves the Knowledge Graph app  
   *And* Handle Ticket Deletion name stays

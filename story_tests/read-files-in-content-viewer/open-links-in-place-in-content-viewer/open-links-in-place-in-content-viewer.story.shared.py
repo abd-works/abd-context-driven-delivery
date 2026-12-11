@@ -137,7 +137,7 @@ def missing_of(world, path: str) -> list[tuple[int, str]]:
 
 @shared_stories.scenario("Open Calls Across Files In Files App", "A call to an operation in another file opens in place")
 def _(s):
-    @s.given("the Files app shows checkout-flow's graph and ticket.py is open")
+    @s.given("the Knowledge Graph app shows checkout-flow's graph and ticket.py is open")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
         session_of(world).graph_trees(paths=LISTED)
@@ -157,7 +157,7 @@ def _(s):
 
 @shared_stories.scenario("Open Calls Across Files In Files App", "Calls open in place only once the graph is read")
 def _(s):
-    @s.given("the Files app lists checkout-flow's files and the graph view was never shown")
+    @s.given("the Knowledge Graph app was never opened on checkout-flow")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
 
@@ -180,7 +180,7 @@ def _(s):
     def _(world):
         _seed_bookshop_model(world)
 
-    @s.when("the Person opens Cart in the graph view's Clean Engineering tree")
+    @s.when("the Person opens Cart in the Knowledge Graph app's Clean Engineering tree")
     def _(world):
         world.cart = _class_opened(world, "Cart")
 
@@ -204,7 +204,7 @@ def _(s):
     def _(world):
         _seed_bookshop_model(world)
 
-    @s.when("the Person opens Line in the graph view's Clean Engineering tree")
+    @s.when("the Person opens Line in the Knowledge Graph app's Clean Engineering tree")
     def _(world):
         world.line = _class_opened(world, "Line")
 

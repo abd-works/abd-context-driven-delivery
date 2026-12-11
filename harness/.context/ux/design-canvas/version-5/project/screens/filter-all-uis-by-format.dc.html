@@ -22,8 +22,8 @@ a.button-primary{display:inline-flex;align-items:center;justify-content:center;t
 </select>
 <sc-if value="{{inExplorer}}" hint-placeholder-val="{{ false }}"><a href="/screens/filter-all-uis-by-format.dc.html" title="Edit this screen on its own artboard" style="padding: 6px 10px; border: 1px solid #E5531A; border-radius: 4px; background: #E5531A; color: #0B0B0B; text-decoration: none">Edit</a></sc-if>
 </div>
-<div class="canvas-screen" style="box-sizing: border-box; width: 1600px; min-height: 900px; margin: 0 auto; position: relative; container-type: inline-size; container-name: canvas-screen; contain: layout paint" onClickCapture="{{ advance }}">
-<dc-import name="GuidancePage" paneLayout="{{ paneLayout }}" session="{{ session }}" example="{{ example }}" act="{{ position.act }}" hint-size="100%,100%"></dc-import>
+<div class="canvas-screen" data-theme="engineering" style="box-sizing: border-box; width: 1600px; min-height: 900px; margin: 0 auto; position: relative; container-type: inline-size; container-name: canvas-screen; contain: layout paint" onClickCapture="{{ advance }}">
+<dc-import name="GuidancePage" theme="engineering" paneLayout="{{ paneLayout }}" session="{{ session }}" example="{{ example }}" scenario="{{ scenario }}" states="{{ states }}" act="{{ position.act }}" hint-size="100%,100%"></dc-import>
 </div>
 </div>
 </x-dc>
@@ -181,10 +181,21 @@ source: (this.state && this.state.source) || 'no fixture loaded'
 };
 }
 positions() {
-return {"interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/keep-two-format-presses-made-at-the-same-moment": [{"act": "st-7fff5c44-1"}, {"act": "st-7fff5c44-2"}, {"act": "st-7fff5c44-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/refuse-a-format-press-no-chip-stands-for": [{"act": "st-94694905-1"}, {"act": "st-94694905-2"}, {"act": "st-94694905-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/turn-off-a-format-chip-that-holds-a-fidelity-s-only-format": [{"act": "st-674e36a9-1"}, {"act": "st-674e36a9-2"}, {"act": "st-674e36a9-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/keep-chosen-formats-across-actions/the-picked-formats-stay-picked-when-the-action-changes": [{"act": "st-9c13f9b9-1"}, {"act": "st-9c13f9b9-2"}, {"act": "st-9c13f9b9-3"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/keep-chosen-formats-across-actions/turning-a-format-off-applies-to-every-later-action": [{"act": "st-858c3e6f-1"}, {"act": "st-858c3e6f-2"}, {"act": "st-858c3e6f-3"}]};
+return {"interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/keep-two-format-presses-made-at-the-same-moment": [{"act": "sub-filter-all-uis-by-format"}, {"act": "st-7fff5c44-2"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/refuse-a-format-press-no-chip-stands-for": [{"act": "sub-filter-all-uis-by-format"}, {"act": "st-94694905-2"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/turn-off-a-format-chip-that-holds-a-fidelity-s-only-format": [{"act": "sub-filter-all-uis-by-format"}, {"act": "st-674e36a9-2"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/keep-chosen-formats-across-actions/the-picked-formats-stay-picked-when-the-action-changes": [{"act": "sub-filter-all-uis-by-format"}, {"act": "st-9c13f9b9-2"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/keep-chosen-formats-across-actions/turning-a-format-off-applies-to-every-later-action": [{"act": "sub-filter-all-uis-by-format"}, {"act": "st-858c3e6f-2"}]};
 }
 storyPosition() {
 return {"act": "sub-filter-all-uis-by-format"};
+}
+stepGroupStates() {
+return {"interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/keep-two-format-presses-made-at-the-same-moment": [null, {"act": "st-7fff5c44-2"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/refuse-a-format-press-no-chip-stands-for": [null, {"act": "st-94694905-2"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/toggle-formats/turn-off-a-format-chip-that-holds-a-fidelity-s-only-format": [null, {"act": "st-674e36a9-2"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/keep-chosen-formats-across-actions/the-picked-formats-stay-picked-when-the-action-changes": [null, {"act": "st-9c13f9b9-2"}], "interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/keep-chosen-formats-across-actions/turning-a-format-off-applies-to-every-later-action": [null, {"act": "st-858c3e6f-2"}]};
+}
+statesShown() {
+const choice = this.choice();
+if (!choice) return [];
+const all = this.stepGroupStates();
+const kept = all[choice.id + '/' + choice.row] || all[choice.id] || [];
+const at = Math.max(0, Number(this.props.stepIndex) || 0);
+return kept.slice(0, at + 1).filter(Boolean);
 }
 fromFixture(repositories, scenario, examples, step, bindings) {
 return { bound: Object.assign({}, bindings || {}), repositories: repositories || {} };
@@ -218,6 +229,8 @@ bound: st.bound || {},
 repositories: st.repositories || {},
 example: this.props.example || {},
 go: this.props.go || null,
+scenario: (this.choice() || {}).id || '',
+states: this.statesShown(),
 position: this.shownPosition(),
 advance: (event) => this.advance(event)
 });

@@ -5,13 +5,13 @@ format: md
 section: body
 ---
 
-Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](../render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md): the stories of what a node selected in the graph view opens in the file view. Their steps are in `switch-files-app-between-files-and-graph.story.shared.py`, replayed by that folder's domain and server specs.
+Grouped on 2026-11-24 from [Switch Files App Between Files And Graph](../render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md): the stories of what a node selected in the Knowledge Graph app opens in the file view. Their steps are in `switch-files-app-between-files-and-graph.story.shared.py`, replayed by that folder's domain and server specs.
 
 ### Domain terms
 
 - ++Files app++ — the page beside the chat that lists the files a link names and shows the open ones in the source view (`harness/files_app/`).
-- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders, or the session's graph in the graph view.
-- ++graph view++ — the file bar showing the practice trees of the session's graph, holding only the nodes of the files the file list would show.
+- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders.
+- ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's practice roots and narrowed by the session's filters, apart from the File Explorer.
 - ++guidance selection++ — the stages, practices and format groups the session has selected, which the Files app's buttons and the chat bar's dots and chips show (`Session.guidance_selection`).
 - ++node++ — a class, operation, story or other element the session's graph reads from a file, with the lines it covers.
 
@@ -128,7 +128,7 @@ Requested 2026-11-16: selecting STORY_MAP in a step's observes group opened the 
 
 #### Scenario: A story test's callouts sit on the step that invokes them
 
-*Given* the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose docstring names the class Ticket  
+*Given* the Knowledge Graph app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose docstring names the class Ticket  
 *When* the Person views the shared story test  
 *Then* the line of the When that calls Ticket.delete carries a callout titled Ticket.delete, the operation it invokes  
   *But* the Given's line, calling only its seed, and the docstring's line carry none

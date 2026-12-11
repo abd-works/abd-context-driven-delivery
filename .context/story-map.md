@@ -783,6 +783,8 @@ Requested (2026-12-08, "errors display a red, yellow, or green icon (use an app 
 
 Requested (2026-12-08, "clicking shows the message"): pressing the failure icon opens the failure's whole message above the bar, with its context, the stage of its fix and its root cause, Fix and ✕, as the failure line shows them today; pressing it again closes the message.
 
+Requested (2026-12-10, design canvas comment 4d62228c): the failure's words become the failure icon's tooltip, and pressing the icon opens the failure list to its right instead of one message: one column, as the validation report lists its findings, the newest failure on top, each row one failure with its status, and a failure not yet sent can be sent to the chat from its row.
+
 ### (E) Keep CDD Version Current In Chat Bar
 
 The version badge, the next version a person sets, and the update the badge runs. Grouped on 2026-11-24 from Check CDD Server Health In Chat Bar; these stories have no scenarios yet.
@@ -1233,9 +1235,65 @@ Observed: `PromptNotify.on_pre_tool_use` on `preToolUse` (`tools/prompt_notify/p
 
 Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, `preToolUse`, `subagentStart` and `afterAgentResponse` to record what Cursor sends the model; `@Hooks(disabled=True)` keeps it from installing today (`tools/prompt_log/prompt_log.py`).
 
-## (E) Track Changes In Git 
+# (E) Interact With Generated Content Using Guidance Panel
+
+The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it, housed in its own app (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes, housed in different apps; we don't need windows or tabs"). It replaces the head each app draws for itself today (2026-12-07).
+
+The panel gathers the operations every UI shared, each written once: choosing the session, filtering every open pane by stage, fidelity, practice, pattern, format and rules, sending work to a chat, showing and fixing errors, and turning the other panes on and off. A choice made in the panel updates what every open pane shows: a change notifies each pane, which reads the state again from CDD, so nothing is sent between panes but the notice (2026-12-07, "messaging across should be a simple notify on change").
+
+## (E) Work In A Session
+
+### (S) Person --> Create Session
+
+Requested (2026-12-07, "create also like the chat ui does").
+
+Replaces Create New Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> [Choose Session Root And Practice Roots](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/work_in_a_session_story.test.md#story-choose-session-root-and-practice-roots)
+
+Requested (2026-12-10, design canvas comment, "specifying the session root and session practice roots ... move scenarios and UI to here"): the guidance panel chooses the open session's root and each practice's root, as the CDD Kanban's roots dialog does today (`space/kanban/app/src/kanban/ticket/root-choice-view.tsx`), and opens that dialog when a session is created, or switched to, with its roots not set. Brings into the panel [Choose Ticket Workpath And Roots](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/open-ticket-sessions/open_ticket_sessions_story.test.md#story-choose-ticket-workpath-and-roots), [Choose Session And Practice Roots](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-session-and-practice-roots) and Choose Session Folders From Chat Bar.
+
+### (S) Person --> Select Session Branch And Worktree
+
+Requested (2026-12-07, "displays session, branch, work tree"): the panel names the open session, its branch and its worktree, as the Files app's head does today (`abd-cdd-graph-fixes · graph-fixes · C:\dev\abd-cdd-graph-fixes`).
+
+Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Switch Session
+
+Requested (2026-12-07, "change, select ... like the chat ui does").
+
+Replaces [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose_and_hand_off_session_story.test.md#story-switch-session), [Open Session](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-open-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Hand Off Session
+
+Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Restrict Actions To Active Session
+
+Requested (2026-12-07, the chat bar's Active session only).
+
+Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose_and_hand_off_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> List Session Files
+
+## (E) Choose And Hand Off Session
+
+## (E) Track And Sync Changes In Git
 
 Requested (2026-12-09, Increment 3 sketch, "track the change in git; paths to context files, chat id and line number; cdd tools used; that way later on an agent can analyze, its easy to revert a change"): every accepted pass, action or correction is one commit whose trailers name its chats, tools, action, changed line ranges and the correction it makes (`Session.commit_pass`, *ChangeRecord*, `space/repo`). Git is the one record of change; corrections are kept there and no longer in `corrections.log`. 
+
+### (S) Person --> [Push Work](../space/repo/session_to_main_spec.py)
+
+Observed (2026-11-14): the ⤴ icon, first of the session buttons, calls `repo.push_work` (`Repo.push_work`) for the folder the chat works in: the checkout commits its work on its branch and pushes the branch; nothing is merged. Was Requested (2026-11-10): a Push button pushes the active session's branch. Commit Work is folded in (the person, 2026-12-10, "commit also pushes: use push instead"): the panel has Push, which commits with a message and pushes, on every session, main included; its scenarios hold the old Commit button's. Requested (2026-12-10): a choice of when work is pushed, manually (the Push button, the default), every turn, on acceptance of a pass, or on session close.
+
+### (S) Person --> [Push Session To Main](../space/repo/session_to_main_heavy_spec.py)
+
+Observed (2026-11-14): the ⇪ icon after ⤴, "push & merge to origin/main", asks "Push <session> and merge it to origin/main?", and yes calls `repo.push_to_main` (`Repo.push_to_main`) for the folder the chat works in, whichever repository holds it: the checkout commits its work on its branch and pushes the branch, the main clone merges that branch into the repository's default branch (`Branch.merge_into_default`; `Repo.default_branch` is the branch origin's HEAD names, else main or master), pushes it, and goes back to the branch it had. On main itself it commits and pushes main. The version is not raised; `/version` does that when the person chooses. `repo.merge_to_main` does the same without pushing, for an agent; the chat bar has no button for it (2026-11-14: "we only need the other button").
+
+### (S) Person --> Pull Latest
+
+Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Pull button pulls the latest commits into the active session's checkout (`Repo.pull` in `space/repo/repo.py`).
 
 ### (S) Person --> Record Accepted Pass Changes In Its Commit 
 
@@ -1251,59 +1309,17 @@ Requested (2026-12-09, "for when I say hey don't do that; do this"): the pass as
 
 Replaces [Offer Correction Log Entry](../story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/capture-session-knowledge/capture_session_knowledge_story.test.md#story-offer-correction-log-entry) (2026-12-09, "why do we need a correction log if we are putting it in git"). 
 
-# (E) Interact With Generated Content Using Guidance Panel
+### (S) Person --> [View Changes In Panel](../story_tests/deliver-work-with-context-guidance/track-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-panel)
 
-The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it, housed in its own app (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes, housed in different apps; we don't need windows or tabs"). It replaces the head each app draws for itself today (2026-12-07).
+Requested (2026-12-10, canvas comment 8349d919): the guidance panel shows how many files the session changed since its last commit, as the Files app's This session button does today, and pressing it filters every open pane to the changes.
 
-The panel gathers the operations every UI shared, each written once: choosing the session, filtering every open pane by stage, fidelity, practice, pattern, format and rules, sending work to a chat, showing and fixing errors, and turning the other panes on and off. A choice made in the panel updates what every open pane shows: a change notifies each pane, which reads the state again from CDD, so nothing is sent between panes but the notice (2026-12-07, "messaging across should be a simple notify on change").
+### (S) Person --> [View Changes In Every UI](../story_tests/deliver-work-with-context-guidance/track-changes-in-git/track_changes_in_git_story.test.md#story-view-changes-in-every-ui)
 
-## (E) Work In A Session
+Requested (2026-12-10, canvas comment 8349d919, "ALL viewers now need to show changes"): every pane marks what changed since the last commit, as the Files app does today: the File Explorer shows a changed file and the folders above it in orange, the Content Viewer marks each changed line with a bar on its left, and the Story UI, the Story Explorer and the Knowledge Graph app mark each changed node.
 
-### (S) Person --> Create Session
+### (S) Person --> [Push Change On Accept](../story_tests/deliver-work-with-context-guidance/track-changes-in-git/track_changes_in_git_story.test.md#story-push-change-on-accept)
 
-Requested (2026-12-07, "create also like the chat ui does").
-
-Replaces Create New Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Select Session Branch And Worktree
-
-Requested (2026-12-07, "displays session, branch, work tree"): the panel names the open session, its branch and its worktree, as the Files app's head does today (`abd-cdd-graph-fixes · graph-fixes · C:\dev\abd-cdd-graph-fixes`).
-
-Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Switch Session
-
-Requested (2026-12-07, "change, select ... like the chat ui does").
-
-Replaces [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md#story-switch-session), [Open Session](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-open-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Hand Off Session
-
-Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Restrict Actions To Active Session
-
-Requested (2026-12-07, the chat bar's Active session only).
-
-Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> List Session Files
-
-## (E) Choose And Hand Off Session
-
-## (E) Sync Session Branch With Git
-
-### (S) Person --> [Push Work](../space/repo/session_to_main_spec.py)
-
-Observed (2026-11-14): the ⤴ icon, first of the session buttons, calls `repo.push_work` (`Repo.push_work`) for the folder the chat works in: the checkout commits its work on its branch and pushes the branch; nothing is merged. Was Requested (2026-11-10): a Push button pushes the active session's branch. Commit Work is folded in (the person, 2026-12-10, "commit also pushes: use push instead"): the panel has Push, which commits with a message and pushes, on every session, main included; its scenarios hold the old Commit button's. Requested (2026-12-10): a choice of when work is pushed, manually (the Push button, the default), every turn, on acceptance of a pass, or on session close.
-
-### (S) Person --> [Push Session To Main](../space/repo/session_to_main_heavy_spec.py)
-
-Observed (2026-11-14): the ⇪ icon after ⤴, "push & merge to origin/main", asks "Push <session> and merge it to origin/main?", and yes calls `repo.push_to_main` (`Repo.push_to_main`) for the folder the chat works in, whichever repository holds it: the checkout commits its work on its branch and pushes the branch, the main clone merges that branch into the repository's default branch (`Branch.merge_into_default`; `Repo.default_branch` is the branch origin's HEAD names, else main or master), pushes it, and goes back to the branch it had. On main itself it commits and pushes main. The version is not raised; `/version` does that when the person chooses. `repo.merge_to_main` does the same without pushing, for an agent; the chat bar has no button for it (2026-11-14: "we only need the other button").
-
-### (S) Person --> Pull Latest
-
-Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Pull button pulls the latest commits into the active session's checkout (`Repo.pull` in `space/repo/repo.py`).
+Requested (2026-12-10, canvas comment 8349d919): accepting a change commits and pushes it, so it stops showing as changed in every pane and the repository holds it; there is no commit panel.
 
 ## (E) Filter All UIs By Stage And Fidelity
 
@@ -1367,7 +1383,7 @@ Replaces Open Validation Report From Violation Count; their scenarios move here,
 
 Comments are a global function: a comment goes on any node, edge or part of any open window and is sent to the chat (2026-12-06).
 
-### (S) Person --> [Add Comment To Node Or Edge In Any Window](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-add-comment-to-node-or-edge-in-any-window)
+### (S) Person --> [Add Comment To Node Or Edge In Any Window](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-add-comment-to-node-or-edge-in-any-window)
 
 Was Add Comment To File Selection; replaces Comment On A Story Card and Comment On A Story In Story UI (2026-12-06).
 
@@ -1375,31 +1391,31 @@ Increment Decoupled And Synchronized UIs (Add Comment To Node Or Edge In Any UI)
 
 Observed (2026-11-14): select lines, right-click, Add comment; Enter adds the comment and sends it, Add keeps it unsent; a marker shows beside the selection's first line (`comment-box-view.tsx`, `file-comments.add`). The menu opened from the keyboard (Shift+F10); a right-click from the browser tool closed it at once, not yet checked by hand.
 
-### (S) Person --> [Edit And Delete Comment On Node Or Edge](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-edit-and-delete-comment-on-node-or-edge)
+### (S) Person --> [Edit And Delete Comment On Node Or Edge](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-edit-and-delete-comment-on-node-or-edge)
 
 Increment Decoupled And Synchronized UIs (Edit Comment On Node Or Edge, Delete Comment On Node Or Edge): extends this from a file selection to a node, an edge or any other part of any UI.
 
 Observed (2026-11-14): a press on the marker opens the comment under its lines with its state; Save keeps an edited comment, not sent again; Delete removes it.
 
-### (S) Person --> [Send Comments To Chat As Draft](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-send-comments-to-chat-as-draft)
+### (S) Person --> [Send Comments To Chat As Draft](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-send-comments-to-chat-as-draft)
 
 Increment Decoupled And Synchronized UIs (Send Comments To Chat As Draft): extends this from a file selection to a node, an edge or any other part of any UI.
 
 Observed (2026-11-14): a sent comment lands in the prompt box of the chat that opened the page, with its file, lines and session (`file-comments.send`, a fill); Send all open comments sends every comment not yet sent in one message.
 
-### (S) Chat --> [Mark Comment Processed](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-mark-comment-processed)
+### (S) Chat --> [Mark Comment Processed](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-mark-comment-processed)
 
 Built: a sent comment is processed once the chat's turn that worked on it has ended; the page reads the open file again every two seconds while a comment on it is sent (`SENT_REFRESH_MILLISECONDS`).
 
-### (S) Person --> [Clear Processed Comments](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-clear-processed-comments)
+### (S) Person --> [Clear Processed Comments](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-clear-processed-comments)
 
 Built: Clear processed removes the processed comments and keeps the ones not sent or still sent. Not walked: no comment was processed on 2026-11-14.
 
-### (S) Files App --> [Show Changed File After Comment](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-changed-file-after-comment)
+### (S) Files App --> [Show Changed File After Comment](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-show-changed-file-after-comment)
 
 Built: when a comment on the open file is processed, the page shows the file as the chat changed it.
 
-### (S) Files App --> [Show AI Changes As Diff](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-ai-changes-as-diff)
+### (S) Files App --> [Show AI Changes As Diff](../story_tests/interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment_on_any_window_story.test.md#story-show-ai-changes-as-diff)
 
 Intended: the page marks what the chat changed in the file, as VS Code and Cursor do (`SessionFile.changes`); the board's panel draws it, the Files app does not yet.
 
@@ -3098,6 +3114,8 @@ Built (2026-11-17, commit c2cff7454): a card's open steps have a pointer of thei
 ### (S) Agent --> [Stop At Human Step](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/stop-at-human-step/stop_at_human_step_story.test.md#story-stop-at-human-step) 
 
 Built (2026-12-08, card dad31d39f135): a step whose text starts with [human review] is the person's; when a card reaches it the card waits on the person, the agent stops and says what to look at or decide, and only the person's tick from the band (`item-step.review_done`) marks it done (`HUMAN_STEP_MARK`, `HumanStepIsThePersons`). 
+
+### (S) Agent --> Title Card When Queued
 
 ## (E) [Track Working Prompt From Chat](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md)
 

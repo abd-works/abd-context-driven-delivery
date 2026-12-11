@@ -22,8 +22,8 @@ a.button-primary{display:inline-flex;align-items:center;justify-content:center;t
 </select>
 <sc-if value="{{inExplorer}}" hint-placeholder-val="{{ false }}"><a href="/screens/comment-on-any-window.dc.html" title="Edit this screen on its own artboard" style="padding: 6px 10px; border: 1px solid #E5531A; border-radius: 4px; background: #E5531A; color: #0B0B0B; text-decoration: none">Edit</a></sc-if>
 </div>
-<div class="canvas-screen" style="box-sizing: border-box; width: 1600px; min-height: 900px; margin: 0 auto; position: relative; container-type: inline-size; container-name: canvas-screen; contain: layout paint" onClickCapture="{{ advance }}">
-<dc-import name="GuidancePage" paneLayout="{{ paneLayout }}" session="{{ session }}" example="{{ example }}" act="{{ position.act }}" hint-size="100%,100%"></dc-import>
+<div class="canvas-screen" data-theme="engineering" style="box-sizing: border-box; width: 1600px; min-height: 900px; margin: 0 auto; position: relative; container-type: inline-size; container-name: canvas-screen; contain: layout paint" onClickCapture="{{ advance }}">
+<dc-import name="GuidancePage" theme="engineering" paneLayout="{{ paneLayout }}" session="{{ session }}" example="{{ example }}" scenario="{{ scenario }}" states="{{ states }}" act="{{ position.act }}" hint-size="100%,100%"></dc-import>
 </div>
 </div>
 </x-dc>
@@ -181,10 +181,21 @@ source: (this.state && this.state.source) || 'no fixture loaded'
 };
 }
 positions() {
-return {};
+return {"interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/mark-a-comment-beside-the-selection-s-first-line": [{"act": "sub-comment-on-any-window"}, {"act": "cm-mark-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/comment-on-text-selected-in-the-rendered-view": [{"act": "sub-comment-on-any-window"}, {"act": "st-39244591-2"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/keep-file-comments-when-the-page-reloads": [{"act": "sub-comment-on-any-window"}, {"act": "cm-reload-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/edit-and-delete-comment-on-node-or-edge/open-a-file-comment-from-its-marker": [{"act": "sub-comment-on-any-window"}, {"act": "cm-open-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/edit-and-delete-comment-on-node-or-edge/edit-a-file-comment": [{"act": "sub-comment-on-any-window"}, {"act": "cm-edit-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/edit-and-delete-comment-on-node-or-edge/delete-a-file-comment": [{"act": "sub-comment-on-any-window"}, {"act": "cm-delete-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/add-a-comment-to-the-chat-s-queue": [{"act": "sub-comment-on-any-window"}, {"act": "cm-queue-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-every-open-comment-at-once": [{"act": "sub-comment-on-any-window"}, {"act": "cm-send-all-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-a-comment-straight-to-the-chat-while-fixes-send-directly": [{"act": "sub-comment-on-any-window"}, {"act": "st-a39cd554-2"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/keep-the-comment-unsent-when-the-chat-is-not-connected": [{"act": "sub-comment-on-any-window"}, {"act": "cm-unsent-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-story-is-kept-on-the-story-in-every-pane": [{"act": "sub-comment-on-any-window"}, {"act": "comment-on-story-everywhere"}]};
 }
 storyPosition() {
 return {"act": "sub-comment-on-any-window"};
+}
+stepGroupStates() {
+return {"interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/mark-a-comment-beside-the-selection-s-first-line": [null, {"act": "cm-mark-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/comment-on-text-selected-in-the-rendered-view": [null, {"act": "st-39244591-2"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/add-comment-to-node-or-edge-in-any-window/keep-file-comments-when-the-page-reloads": [null, {"act": "cm-reload-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/edit-and-delete-comment-on-node-or-edge/open-a-file-comment-from-its-marker": [null, {"act": "cm-open-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/edit-and-delete-comment-on-node-or-edge/edit-a-file-comment": [null, {"act": "cm-edit-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/edit-and-delete-comment-on-node-or-edge/delete-a-file-comment": [null, {"act": "cm-delete-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/add-a-comment-to-the-chat-s-queue": [null, {"act": "cm-queue-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-every-open-comment-at-once": [null, {"act": "cm-send-all-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/send-a-comment-straight-to-the-chat-while-fixes-send-directly": [null, {"act": "st-a39cd554-2"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/send-comments-to-chat-as-draft/keep-the-comment-unsent-when-the-chat-is-not-connected": [null, {"act": "cm-unsent-1"}], "interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move/a-comment-on-a-story-is-kept-on-the-story-in-every-pane": [null, {"act": "comment-on-story-everywhere"}]};
+}
+statesShown() {
+const choice = this.choice();
+if (!choice) return [];
+const all = this.stepGroupStates();
+const kept = all[choice.id + '/' + choice.row] || all[choice.id] || [];
+const at = Math.max(0, Number(this.props.stepIndex) || 0);
+return kept.slice(0, at + 1).filter(Boolean);
 }
 fromFixture(repositories, scenario, examples, step, bindings) {
 return { bound: Object.assign({}, bindings || {}), repositories: repositories || {} };
@@ -218,6 +229,8 @@ bound: st.bound || {},
 repositories: st.repositories || {},
 example: this.props.example || {},
 go: this.props.go || null,
+scenario: (this.choice() || {}).id || '',
+states: this.statesShown(),
 position: this.shownPosition(),
 advance: (event) => this.advance(event)
 });

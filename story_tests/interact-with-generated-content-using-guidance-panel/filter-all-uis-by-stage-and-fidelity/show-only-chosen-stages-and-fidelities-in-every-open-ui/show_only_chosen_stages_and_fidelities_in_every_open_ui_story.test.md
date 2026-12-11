@@ -7,8 +7,8 @@ section: body
 
 ### Domain terms
 
-- ++graph view++ — the Files app's file bar showing the practice trees of the session's graph, holding only the nodes of the files the file list would show.
-- ++practice tree++ — one practice's nodes in the graph view, nested as the Graph app nests them, each practice collapsed until opened.
+- ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's practice roots and narrowed by the session's filters, apart from the File Explorer.
+- ++practice tree++ — one practice's nodes in the Knowledge Graph app, nested as the Graph app nests them, each practice collapsed until opened.
 - ++relationship group++ — the nodes a node relates to by one kind of edge, such as the operations an operation invokes, shown as a child of the node.
 - ++overlay++ — a pattern such as LERN laid over the session's practices, adding its own nodes and rules; the session holds the overlays chosen (`ticket.choose_overlays`).
 - ++load step++ — the step the session's graph is on while it loads, as the Graph app shows it (`graph/query-progress.ts`).
@@ -18,7 +18,7 @@ section: body
 
 > The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
 
-> Evidence: every scenario here is Intended (requested 2026-11-15), except Expand Practice Tree In Files App, Show Graph Load Steps In Files App's load step scenario and Open Calls Across Files In Files App, Built on the file-manager branch on 2026-11-15, not walked, and held by `harness/files_app/app/files/files-graph.spec.ts` (the page) and `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers). Each brings in a Graph app story that is Observed in the Graph app (`.context/story-map.md`, Explore Graph In Graph App and Filter Graph In Graph App); the Files app has no graph view yet.
+> Evidence: every scenario here is Intended (requested 2026-11-15), except Expand Practice Tree In Files App, Show Graph Load Steps In Files App's load step scenario and Open Calls Across Files In Files App, Built on the file-manager branch on 2026-11-15, not walked, and held by `harness/files_app/app/files/files-graph.spec.ts` (the page) and `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers). Each brings in a Graph app story that is Observed in the Graph app (`.context/story-map.md`, Explore Graph In Graph App and Filter Graph In Graph App); the Files app has no Knowledge Graph app yet.
 
 ## Examples
 
@@ -101,8 +101,8 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 ### Domain terms
 
 - ++Files app++ — the page beside the chat that lists the files a link names and shows the open ones in the source view (`harness/files_app/`).
-- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders, or the session's graph in the graph view.
-- ++graph view++ — the file bar showing the practice trees of the session's graph, holding only the nodes of the files the file list would show.
+- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders.
+- ++Knowledge Graph app++ — the pane of its own on the guidance page that shows the practice trees of the session's graph, read from the session's practice roots and narrowed by the session's filters, apart from the File Explorer.
 - ++guidance selection++ — the stages, practices and format groups the session has selected, which the Files app's buttons and the chat bar's dots and chips show (`Session.guidance_selection`).
 - ++node++ — a class, operation, story or other element the session's graph reads from a file, with the lines it covers.
 
@@ -150,51 +150,37 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 > Requested 2026-11-16, not walked.
 
-*Given* the Person never opened the graph view's filters in this browser  
-*When* the Person switches the file bar to the graph view  
-*Then* the graph view shows one closed Filters toggle above the practice trees  
+*Given* the Person never opened the Knowledge Graph app's filters in this browser  
+*When* the Person opens the Knowledge Graph app  
+*Then* the Knowledge Graph app shows one closed Filters toggle above the practice trees  
   *But* not the node type, connector and rule lists or the Violations switch, so the trees get the space
 
 #### Scenario: Pressing Filters opens the node filter, and the browser remembers it
 
-*Given* the graph view shows its Filters toggle closed  
+*Given* the Knowledge Graph app shows its Filters toggle closed  
 *When* the Person presses Filters  
 *Then* the node type, connector and rule lists and the Violations switch show above the trees  
-  *And* the graph view opens with them shown the next time this browser opens it, until the Person presses Filters again
+  *And* the Knowledge Graph app opens with them shown the next time this browser opens it, until the Person presses Filters again
 
 #### Scenario: Choosing a node type keeps only those nodes
 
-*Given* the Files app shows checkout-flow's graph with Clean Engineering on  
+*Given* the Knowledge Graph app shows checkout-flow's graph with Clean Engineering on  
 *When* the Person filters the graph to operations  
 *Then* the Clean Engineering tree holds Ticket.activate, Ticket.close, Ticket.delete and Board.reread  
   *And* the connectors and rules offered narrow to the ones operations carry
 
 #### Scenario: Choosing a connector keeps the nodes on that edge
 
-*Given* the Files app shows checkout-flow's graph filtered to operations  
+*Given* the Knowledge Graph app shows checkout-flow's graph filtered to operations  
 *When* the Person filters the graph to the invokes connector  
 *Then* the tree holds Ticket.delete and Board.reread  
   *But* not Ticket.activate or Ticket.close, which invoke none of the operations listed
-
-#### Scenario: A node filter narrows only the files listed
-
-*Given* the Files app lists ticket.py but not board.py  
-*When* the Person filters the graph to operations  
-*Then* the Clean Engineering tree holds Ticket.activate, Ticket.close and Ticket.delete  
-  *But* not Board.reread, whose file the list leaves out
-
-#### Scenario: Changing the file list keeps the node filter
-
-*Given* the graph is filtered to operations and the Files app lists ticket.py alone  
-*When* the Person lists board.py too  
-*Then* Board.reread joins the Clean Engineering tree  
-  *And* the graph stays filtered to operations
 
 #### Scenario: None clears a filter list
 
 *Given* the graph is filtered to operations  
 *When* the Person clears the node types with None  
-*Then* the graph view holds every node of the files listed again
+*Then* the Knowledge Graph app holds every node of the files listed again
 
 Requested 2026-11-16, the person: "Make sure design canvas is a filter option for UX, and that if selected a design canvas entry appears in the folder tree at the location where design canvas files / pointers live locally."
 
@@ -204,20 +190,20 @@ Requested 2026-11-16, the person: "Make sure design canvas is a filter option fo
 *When* the Files app shows its format chips
 *Then* the canvas chip ▦ is among them, standing for claude_design, because the UX mockup writes a design canvas
 
-#### Scenario: Show a design canvas in its design-canvas folder
+#### Scenario Outline: Show a design canvas in its design-canvas folder
 
-*Given* the UX root of checkout-flow holds `design-canvas/version-2/project/canvas.json`, published at its link in `design-canvas/versions.json`
+*Given* the UX root of the {session} session of {project} holds `{canvas}`, published at its link in `{versions}`
 *And* the canvas chip ▦ is selected
 *When* the file bar shows its files in their folders
-*Then* the design canvas is listed by the title it is published under, such as ux-mockup.version-2, in the `design-canvas` folder, beside `versions.json`, not three folders down in `version-2/project`
-*And* pressing it opens the design canvas at its link in a tab of its own, not the text of `canvas.json`
+*Then* the design canvas is listed by the title it is published under, {title}, in the `design-canvas` folder, beside `versions.json`, not three folders down in its version's `project` folder
+*And* pressing it opens the design canvas at {link} in a tab of its own, not the text of `canvas.json`
 
-##### Example: another project
+##### Examples
 
-*Given* the Files app is opened on ++another project++, whose design-review session holds `design/ux/design-canvas/version-1/project/canvas.json`, published at its link in `design/ux/design-canvas/versions.json`
-*When* the file bar lists design-review's UX mockup and story map files
-*Then* the design canvas is listed by the title it is published under, ux-mockup.version-1, marked as a design canvas
-*And* pressing it opens the design canvas at the link that project keeps, not the text of `canvas.json`
+| example | project | session | canvas | versions | title | link |
+| --- | --- | --- | --- | --- | --- | --- |
+| this checkout | the CDD checkout | checkout-flow | design-canvas/version-2/project/canvas.json | design-canvas/versions.json | ux-mockup.version-2 | its link |
+| another project | ++another project++ | design-review | design/ux/design-canvas/version-1/project/canvas.json | design/ux/design-canvas/versions.json | ux-mockup.version-1 | the link that project keeps |
 
 #### Scenario: List the canvas a session folder or the root holds
 
@@ -268,7 +254,7 @@ Found by the hardening regression run, 2026-11-26 (`bolt-2-format-press-dropped-
 
 #### Scenario: Turn a practice off before any stage is selected
 
-Round 3 of exploratory testing (r3-lens-05): with no stage selected yet the page listed every fidelity its link names, whatever practices were on, so a practice turned off kept its files in the list and its tree in the graph view. The page: `harness/files_app/app/files/files-page.spec.ts`.
+Round 3 of exploratory testing (r3-lens-05): with no stage selected yet the page listed every fidelity its link names, whatever practices were on, so a practice turned off kept its files in the list and its tree in the Knowledge Graph app. The page: `harness/files_app/app/files/files-page.spec.ts`.
 
 *Given* the Files app's link names stories-story-map and ddd-bounded-context, and no stage was selected for checkout-flow yet
 *When* the Person turns DDD off
@@ -296,31 +282,31 @@ Round 3 of exploratory testing (r3-lens-05): with no stage selected yet the page
 | user request, 2026-11-15 | "graph filtered like file filter is" |
 | `files-page.ts` `filesShown`, `file-bar.ts` `entries` | the filters the file list applies today |
 
-#### Scenario: A practice turned off leaves the graph view
+#### Scenario: A practice turned off leaves the Knowledge Graph app
 
-*Given* the Files app shows checkout-flow's graph with Stories and Clean Engineering on  
+*Given* the Knowledge Graph app shows checkout-flow's graph with Stories and Clean Engineering on  
 *When* the Person turns Clean Engineering off  
-*Then* the graph view holds only the Stories tree  
+*Then* the Knowledge Graph app holds only the Stories tree  
   *And* the file list, switched back, lists only story-map.md
 
-#### Scenario: Every practice turned off leaves the graph view with no tree
+#### Scenario: Every practice turned off leaves the Knowledge Graph app with no tree
 
-Round 3 of exploratory testing (r3-lens-06): with no practice on, the graph was still built, by a worker that took no practice for every practice, and the graph view showed its traceback. Acceptance tests: `space/session/session_graph_spec.py`, and with a real worker `space/session/session_graph_heavy_spec.py`.
+Round 3 of exploratory testing (r3-lens-06): with no practice on, the graph was still built, by a worker that took no practice for every practice, and the Knowledge Graph app showed its traceback. Acceptance tests: `space/session/session_graph_spec.py`, and with a real worker `space/session/session_graph_heavy_spec.py`.
 
-*Given* the Files app shows checkout-flow's graph
+*Given* the Knowledge Graph app shows checkout-flow's graph
 *When* the Person turns every practice off
-*Then* the graph view holds no tree, since no practice reads the files listed
+*Then* the Knowledge Graph app holds no tree, since no practice reads the files listed
   *But* shows no failure
 
 #### Scenario: The Changed button keeps only the nodes of changed files
 
-*Given* the Files app shows checkout-flow's graph with Clean Engineering on  
+*Given* the Knowledge Graph app shows checkout-flow's graph with Clean Engineering on  
 *When* the Person narrows the files to those the branch changed  
 *Then* the Clean Engineering tree holds Ticket and its operations  
   *But* not Board, since board.py is unchanged on the branch
 
 #### Scenario: The chat bar's selected dots narrow the graph
 
-*Given* the Files app shows checkout-flow's graph with Stories and Clean Engineering on  
+*Given* the Knowledge Graph app shows checkout-flow's graph with Stories and Clean Engineering on  
 *When* the Person selects only the Stories dot on the chat bar  
-*Then* the graph view holds only the Stories tree
+*Then* the Knowledge Graph app holds only the Stories tree
