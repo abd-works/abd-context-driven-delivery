@@ -351,8 +351,9 @@ class ProjectStoryCanvas:
         if not story_graph.scope_links:
             raise UxMapScopesNothing(
                 f"The UX map ({self._ux_map_file}) links no increment and no epic in its scope, so the canvas would draw the "
-                f"whole story map: link the increment or the epics this canvas is for by their paths in ux.json's scope, "
-                f"\"[Increment](#increments/increment-name)\" or \"[Epic](#epic-path)\", then render again.")
+                f"whole story map: link the increment or the epics this canvas is for by their paths in the map's scope, "
+                f"\"[Increment](#increments/increment-name)\" or \"[Epic](#epic-path)\", with ux-map.edit_field (field "
+                f"scope), then render again.")
         return story_graph
 
     def _screens_drawn(self, ux_map: UxMap, screens: Optional[Mapping[str, StoryScreen]]) -> Dict[str, StoryScreen]:

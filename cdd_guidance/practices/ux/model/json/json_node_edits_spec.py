@@ -150,6 +150,21 @@ with description("a node of a UX map edited in its JSON document"):
         with it("should leave the graph as a fresh read of the file holds it"):
             expect(self.map.as_fresh_read()).to(be_true)
 
+    # Card a4bbd6153448: the story canvas draws only the epics or increment the map's scope links, and no node tool set it.
+    with context("the map's scope edited"):
+        with before.all:
+            self.map = _EditedMap()
+            self.map.ux_map().edit_field("scope", "[Shop](#shop)")
+
+        with it("should give the graph's map the scope"):
+            expect(self.map.ux_map().get_fact("scope")).to(equal("[Shop](#shop)"))
+
+        with it("should write the scope in the map's file"):
+            expect(json.loads("\n".join(self.map.lines))["scope"]).to(equal("[Shop](#shop)"))
+
+        with it("should leave the graph as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
     with context("the map's production views edited with text that is no JSON object"):
         with before.all:
             self.map = _EditedMap()

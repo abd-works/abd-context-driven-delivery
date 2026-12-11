@@ -55,7 +55,7 @@ class UxMap(UxNode, FormatAdapter):
 
     _semantic_type_name = "UxMap"
     graph_facts = ("scope", "position_settings", "theme", "theme_tokens", "prototype_screen", "production_views")
-    editable_fields = ("theme", "theme_tokens", "prototype_screen", "production_views")
+    editable_fields = ("scope", "theme", "theme_tokens", "prototype_screen", "production_views")
     # The fields the map keeps as a mapping, whose edit's text is that mapping written as a JSON object.
     MAPPING_FIELDS = ("prototype_screen", "production_views")
 
@@ -100,7 +100,8 @@ class UxMap(UxNode, FormatAdapter):
     @agent_tool
     @persisted
     def edit_field(self, field: str, text: str) -> UxMap:
-        """Write text as the map's field in its file, and answer the map (``UxNode.field_edited``): its theme, the one
+        """Write text as the map's field in its file, and answer the map (``UxNode.field_edited``): its scope, the
+        markdown links to the epics or the increment the story canvas draws, such as ``[Shop](#shop)``; its theme, the one
         theme of the design system every screen is drawn in; its theme_tokens, the path from the map's folder of the
         stylesheet that holds that theme's design tokens, such as the brand's, whose colours a screen draws with
         (``colours-from-the-theme``); or one of the story canvas's settings, each a mapping written as a JSON object:
