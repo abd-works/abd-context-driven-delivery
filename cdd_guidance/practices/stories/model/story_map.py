@@ -1868,11 +1868,11 @@ class Story(CodeHeld):
             node.set_fact(NOT_ON_STORY_MAP, True)
         else:
             recording.graph.edges.link("decomposedInto", parent, node)
-        self._record_backgrounds(recording, node)
+        self.record_backgrounds(recording, node)
         for scenario in self.scenarios:
             scenario.record(recording, self, node)
 
-    def _record_backgrounds(self, recording: StoryRecording, node: "Node") -> None:
+    def record_backgrounds(self, recording: StoryRecording, node: "Node") -> None:
         """Record under node, this story's, each Background it holds that has steps, and the examples of each
         Background's own Examples table."""
         held, held_in = self._backgrounds_recorded()

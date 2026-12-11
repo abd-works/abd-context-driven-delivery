@@ -19,6 +19,25 @@ RELATIVE_LINK = re.compile(r"\]\((?P<target>(?![#/]|[A-Za-z][A-Za-z0-9+.-]*:)[^)
 _MARKDOWN_SUFFIXES = (".md", ".markdown")
 
 
+def relative_links_moved(text: str, old_folder: str, new_folder: str, old_base: str, new_base: str) -> tuple[str, dict[str, str]]:
+    """text, markdown written in old_folder, as written in new_folder, both from story_tests: each relative link reaches
+    from new_folder what it reached from old_folder, a target under old_base, a folder a move takes to new_base, reached
+    at its new place; with each target rewritten, old to new."""
+    rewritten: dict[str, str] = {}
+
+    def reached_from_there(link: re.Match) -> str:
+        target = link.group("target")
+        reached = posixpath.normpath(posixpath.join(old_folder, target))
+        if reached == old_base or reached.startswith(f"{old_base}/"):
+            reached = new_base + reached[len(old_base):]
+        moved = posixpath.relpath(reached, new_folder)
+        if moved != target:
+            rewritten[target] = moved
+        return f"]({moved}{link.group('anchor') or ''})"
+
+    return RELATIVE_LINK.sub(reached_from_there, text), rewritten
+
+
 class StoryFileInTheWay(FileExistsError):
     """A story file is already at the place a move would put another, with other text: moving over it would lose it."""
 
@@ -67,22 +86,9 @@ class StoryFolderMoved:
         held = long_path(file).read_bytes()
         if not file.name.lower().endswith(_MARKDOWN_SUFFIXES):
             return held
-        text = held.decode("utf-8")
-        rewritten: dict[str, str] = {}
         old_base, new_base = (folder.relative_to(self._story_tests).as_posix() for folder in (self._old, self._new))
         old_folder, new_folder = (folder.relative_to(self._story_tests).as_posix() for folder in (file.parent, there.parent))
-
-        def reached_from_there(link: re.Match) -> str:
-            target = link.group("target")
-            reached = posixpath.normpath(posixpath.join(old_folder, target))
-            if reached == old_base or reached.startswith(f"{old_base}/"):
-                reached = new_base + reached[len(old_base):]
-            moved = posixpath.relpath(reached, new_folder)
-            if moved != target:
-                rewritten[target] = moved
-            return f"]({moved}{link.group('anchor') or ''})"
-
-        changed = RELATIVE_LINK.sub(reached_from_there, text)
+        changed, rewritten = relative_links_moved(held.decode("utf-8"), old_folder, new_folder, old_base, new_base)
         if rewritten:
             self.links_rewritten[there] = rewritten
         return changed.encode("utf-8")

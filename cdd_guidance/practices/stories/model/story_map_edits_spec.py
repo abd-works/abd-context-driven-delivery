@@ -72,6 +72,24 @@ SCENARIO_FILE = f"story_tests/{CHAT_BAR_FOLDER}/integrate_practice_content_edito
 # The chat bar's scenarios file beside the snapshot of this repository's story map, in the folders of the epics that
 # hold its stories there, so its stories are the map's by their path.
 SNAPSHOT_SCENARIO_FILE = "story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md"
+# The chat bar's scenarios file shared by two stories, each linking a domain term and an example table above them, one
+# term and one table linked by both, under a Background both start from (card c2d6d17c39bf).
+_SHARED_TERMS = "- ++[Side Panel](../../../harness/chat-ui/.context/domain-model.md#side-panel)++ — the pane beside the chat.\n"
+_STORY_UI_TERM = "- ++[Story UI](../../../harness/chat-ui/.context/domain-model.md#story-ui)++ — the story editor app.\n"
+_KANBAN_TERM = "- ++[Kanban](../../../harness/chat-ui/.context/domain-model.md#kanban)++ — the board app.\n"
+_EDITOR_TABLE = "### editor panels\n\n| panel | app |\n| --- | --- |\n| story ui panel | Story UI |\n\n"
+_PANEL_TABLE = "### panels\n\n| panel | width |\n| --- | --- |\n| wide panel | 400 |\n\n"
+_BACKGROUND = "### Background\n\n*Given* the Person works in a chat with the chat bar\n\n"
+_STORY_UI_SECTION = f"## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the [story ui panel](#{CHAT_BAR_FOLDER}/story-ui-panel) in the [wide panel](#{CHAT_BAR_FOLDER}/wide-panel)\n*Then* the ++[Story UI](../../../harness/chat-ui/.context/domain-model.md#story-ui)++ opens beside the ++[Side Panel](../../../harness/chat-ui/.context/domain-model.md#side-panel)++\n\n"
+_KANBAN_SECTION = f"## Story: Open Kanban Side Panel From Chat Bar\n\n#### Scenario: Press opens the board\n\n*When* the Person presses the [wide panel](#{CHAT_BAR_FOLDER}/wide-panel)\n*Then* the ++[Kanban](../../../harness/chat-ui/.context/domain-model.md#kanban)++ opens beside the ++[Side Panel](../../../harness/chat-ui/.context/domain-model.md#side-panel)++\n"
+_SHARED_HEAD = "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n### Domain terms\n\n"
+SHARED_SCENARIOS = _SHARED_HEAD + _SHARED_TERMS + _STORY_UI_TERM + _KANBAN_TERM + "\n## Examples\n\n" + _EDITOR_TABLE + _PANEL_TABLE + _BACKGROUND + _STORY_UI_SECTION + _KANBAN_SECTION
+SHARED_SCENARIOS_LEFT = _SHARED_HEAD + _SHARED_TERMS + _KANBAN_TERM + "\n## Examples\n\n" + _PANEL_TABLE + _BACKGROUND + _KANBAN_SECTION
+SHARED_STORY_OWN_FILE = (
+    "## Story: Open Story UI Side Panel From Chat Bar\n\n### Domain terms\n\n" + _SHARED_TERMS + _STORY_UI_TERM + "\n"
+    + "### Examples\n\n" + _EDITOR_TABLE.replace("### ", "#### ") + _PANEL_TABLE.replace("### ", "#### ") + _BACKGROUND
+    + "#### Scenario: Press opens the editor\n\n*When* the Person presses the [story ui panel](#deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/story-ui-panel) in the [wide panel](#deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/wide-panel)\n*Then* the ++[Story UI](../../../harness/chat-ui/.context/domain-model.md#story-ui)++ opens beside the ++[Side Panel](../../../harness/chat-ui/.context/domain-model.md#side-panel)++\n"
+)
 # Where the sub-epic's scenarios file is once the sub-epic is renamed Open Editor Apps In Chat Bar: a rename is a move.
 STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py"
 STORY_TEST = """from story_test import given, scenario, story
@@ -2195,6 +2213,37 @@ with description("a story map edited through its tools") as self:
             with it("should hold the step in the knowledge graph with the link as its file now writes it"):
                 stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
                 expect([node.get_fact("written_text") for node in stories.nodes_at_path(f"{self.scenario}/step-1")]).to(equal(["the Person presses the side panel button of the [Repo](../../../../space/repo/.context/repo-model.md#repo)"]))
+
+        with context("with a story moved before a story of another epic out of the scenarios file it shares with its sub-epic's other stories (card c2d6d17c39bf)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, SHARED_SCENARIOS)
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.project.call("epic.new_story", **self.project.named("Deploy Story UI App"), name="Host The App", actor="Person")
+                with _no_file_read_again():
+                    self.project.call_from_chat("story.move_before", **self.project.named("Open Story UI Side Panel From Chat Bar"), other=self.project.named("Host The App"))
+                self.own = "story_tests/deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md"
+                self.story = "deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar"
+                self.stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+
+            with it("should write its section in its own file under its new path, with the term, the table and the Background it uses"):
+                expect(self.project.text(self.own)).to(equal(SHARED_STORY_OWN_FILE))
+
+            with it("should leave in the shared file only the other story and what it uses"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(SHARED_SCENARIOS_LEFT))
+
+            with it("should hold its scenario in the knowledge graph read from its own file"):
+                expect(_scenario_files(self.project, f"{self.story}/press-opens-the-editor")).to(equal([self.own]))
+
+            with it("should hold the example it took under the story, read from its own file"):
+                expect(_scenario_files(self.project, f"{self.story}/story-ui-panel")).to(equal([self.own]))
+
+            with it("should hold nothing of the story read from the shared file"):
+                expect([node.node_id for node in self.stories.nodes() if node.source is not None and node.source.file == SCENARIO_FILE and node.path.startswith(self.story)]).to(equal([]))
+
+            with it("should hold the other story's scenario at its line in the shared file"):
+                held = [node.source.start_line for node in self.stories.nodes_at_path(f"{CHAT_BAR_FOLDER.split('/')[0]}/integrate-practice-content-editor-apps-in-chat-bar/open-kanban-side-panel-from-chat-bar/press-opens-the-board")]
+                expect(held).to(equal([self.project.text(SCENARIO_FILE).splitlines().index("#### Scenario: Press opens the board") + 1]))
 
         with context("with a story moved before a story of another epic, its story test in Python in its own folder"):
             with before.all:

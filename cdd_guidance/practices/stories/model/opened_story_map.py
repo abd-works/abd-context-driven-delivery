@@ -22,10 +22,12 @@ from harness.markdown.format import Format
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
-from cdd_guidance.practices.stories.model.moved_in_graph import StoryMovedInGraph
+from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryMovedInGraph
 from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
 from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph
 from cdd_guidance.practices.stories.model.story_folder_moved import StoryFileInTheWay, StoryFolderMoved
+from cdd_guidance.practices.stories.model.story_section_moved import StorySectionMoved
+from cdd_guidance.practices.stories.model.story_section_moved_in_graph import StorySectionMovedInGraph
 from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
 
 if TYPE_CHECKING:
@@ -303,7 +305,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             self._refused_off_own_lines()
         old_path, new_path = moved.read_path, self._path_under(before.read_path.rpartition("/")[0], moved)
         shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.read_path, before.read_path)))
-        return self._shown_as_held() if self.story_folder_moved(old_path, new_path, Format("markdown").extension) else shown
+        folder_moved = self.story_folder_moved(old_path, new_path, Format("markdown").extension)
+        return self._shown_as_held() if self.story_sections_moved(moved, old_path, new_path) or folder_moved else shown
 
     def _is_step_left_here(self, part: StoryNode) -> bool:
         """Whether part is a step a scenario of this file opened a line with until it left its scenario's steps."""
@@ -398,6 +401,54 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         if held:
             self._session.session_graph.changed_in_place([place for pair in held for place in pair], in_graph.made)
         return bool(moved)
+
+    def story_sections_moved(self, story: StoryNode, old_path: str, new_path: str) -> bool:
+        """Move story's section out of each markdown scenarios file it shares with the other stories of the sub-epic its
+        old path names, the file in that sub-epic's folder under story_tests that heads it, into its own scenarios file
+        under the folder its new path names, with what the shared file writes above its stories that the section links
+        (*StorySectionMoved*), and have the knowledge graph take the move in place (*StorySectionMovedInGraph*); whether
+        any section moved. Refused (*StoryMapEditRefused*) when the story's own file is already there."""
+        story_tests = self._story_tests_folder
+        in_graph = self._practice.reading.in_graph
+        node = next((each for each in in_graph.nodes_at_path(new_path) if each.type == "Story"), None)
+        if story_tests is None or node is None or old_path == new_path:
+            return False
+        root, old_parent = Path(in_graph.source_root), old_path.rpartition("/")[0]
+        shared = [(file, line) for file, line in node.get_fact("headed_in") or [] if file.endswith(Format("markdown").extension) and (root / file).resolve().parent == (story_tests / old_parent).resolve()]
+        for file, line in shared:
+            self._story_section_moved(story, (file, line), (old_parent, old_path, new_path))
+        return bool(shared)
+
+    def _story_section_moved(self, story: StoryNode, heading: tuple[str, int], paths: tuple[str, str, str]) -> None:
+        """Move story's section headed at heading, a file named from the source root and a line, as
+        ``story_sections_moved`` moves each."""
+        in_graph, texts = self._practice.reading.in_graph, self._session.graph.file_texts
+        root, story_tests = Path(in_graph.source_root), self._story_tests_folder
+        shared, own = root / heading[0], self._session.paths.path_named(self.story_file_of(story.name, story.parent))
+        if long_path(own).exists():
+            raise StoryMapEditRefused(self._model, "save", f"{own} is already there: the section of {story.name} in {shared} has nowhere to go")
+        folders = tuple(folder.resolve().relative_to(story_tests.resolve()).as_posix() for folder in (shared.parent, own.parent))
+        moved = StorySectionMoved("".join(texts.of(shared)), heading[1], paths, folders, self._shared_examples(heading[0]))
+        held = in_graph.file_node(heading[0])
+        for first, last in moved.taken_out:
+            lines = list(texts.of(shared))
+            NodeLines(held, texts).rewrite_file("".join(lines[:first - 1] + lines[last:]))
+        long_path(own.parent).mkdir(parents=True, exist_ok=True)
+        texts.write(own, moved.own_file.splitlines(keepends=True))
+        made = StorySectionMovedInGraph(in_graph, self._practice, paths[2], (heading[0], self._named_in_graph(own.resolve()), moved.own_heading_line), moved.examples_taken_out)
+        self._session.session_graph.changed_in_place([shared, own], made.made)
+
+    def _shared_examples(self, file: str) -> dict[str, list[str]]:
+        """The examples the scenarios file named file writes above its stories, by the heading of the table each is a
+        row of, each by the last name of its path, as the file reads now."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Example, Scenario, Story
+
+        found: dict[str, list[str]] = {}
+        for part in FileAsItReads(self._practice.reading.in_graph, file).story_map().written_parts:
+            if isinstance(part, Example) and not isinstance(part.scope, (Story, Scenario)):
+                found.setdefault(part.value.get("group", ""), []).append(part.path_by(None).rsplit("/", 1)[-1])
+        return found
 
     def save_story_tests_moved(self, part: StoryNode, old_path: str) -> StoryMap:
         """Save the move of part's markdown story files, its scenarios files, from the folder old_path names under the
