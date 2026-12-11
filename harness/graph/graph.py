@@ -1251,14 +1251,16 @@ class PracticeNodes:
         """Make node one of the practice's nodes, called node_id, at the lines location names in its file; the node the practice already
         calls node_id when there is one. A parsed object leaves the throwaway graph its parser built it in. It keeps the
         parent its parser gave it only when that parent is one of the practice's nodes too, such as an operation's class;
-        the tree itself is built from the practice's edges."""
+        the tree itself is built from the practice's edges, so the parent is read as the parser left it, never through
+        ``Node.parent``, which places the practice's whole tree first: a code file read back after a member write adds
+        one node per operation, and each add would rebuild the tree again (#203)."""
         existing = self._by_id.get(node_id)
         if existing is not None:
             return existing
         self._release_from_its_practice(node)
         node.practice = self.practice
         node.node_id = node_id
-        parent = node.parent
+        parent = node._parent
         if parent is None or self._by_id.get(getattr(parent, "node_id", "")) is not parent:
             node.parent = None
         node.place(location)

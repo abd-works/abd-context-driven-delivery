@@ -8,7 +8,7 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
 
-from expects import be, be_a, be_above, be_none, contain, equal, expect, raise_error
+from expects import be, be_a, be_above, be_below, be_none, contain, equal, expect, raise_error
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.graph.spec_support import node_sent
 from mamba import after, before, context, description, it
@@ -1329,6 +1329,31 @@ with description("a graph's practice"):
     with context("that extends another practice"):
         with it("should hold the practice it extends, the one its graph holds"):
             expect(self.graph.practices.named("ddd").working_set.extended).to(be(self.graph.practices.held["clean_engineering"]))
+
+
+# Issue 203: a Clean Engineering member write read its operations back from the code file, and each added node read its
+# parser's parent through Node.parent, which placed the practice's whole explorer tree first: each read-back marks the
+# tree to place again, so N added nodes rebuilt the tree N times while holding the interpreter.
+with description("a practice's nodes"):
+    with context("added one by one while its explorer tree waits to be placed again after each"):
+        with before.each:
+            self.graph = Graph()
+            part = self.graph.practices.named("clean_engineering").reading.in_graph
+            self.rebuilds = []
+            from harness.graph.graph import NodeTree
+
+            rebuild = NodeTree.rebuild
+            self.restore = lambda: setattr(NodeTree, "rebuild", rebuild)
+            NodeTree.rebuild = lambda tree: (self.rebuilds.append(tree), rebuild(tree))[1]
+            try:
+                for index in range(20):
+                    self.graph.practices.rebuild_trees([part.root.practice])
+                    part.add_file("Operation", f"step{index}.py")
+            finally:
+                self.restore()
+
+        with it("should rebuild the tree no more than once"):
+            expect(len(self.rebuilds)).to(be_below(2))
 
 
 with description("a graph given practices"):
