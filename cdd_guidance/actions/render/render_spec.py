@@ -1677,6 +1677,13 @@ with description("A comment a person left on a published design canvas") as self
         with it("should say the canvas rendered again is ready to publish, and not to publish it until the person says so in chat"):
             expect(self.text).to(contain("ready to publish; do not publish it until the person says so in chat"))
 
+    with context("anchored to a step's row whose path the comment writes in brackets, before the row's location"):
+        with before.all:
+            self.text = self.answer("Given the shelf holds two books (id:sell-books/browse-books/browse-book-list/list-every-book/step-1) — Story explorer, row 7 of 12")
+
+        with it("should name the step at the path in the brackets"):
+            expect(self.text).to(contain("Step 'Given the shelf holds two books' of scenario 'List every book' in story 'Browse Book List'"))
+
     with context("anchored to a scenario's name"):
         with before.all:
             self.text = self.answer("List every book id:sell-books/browse-books/browse-book-list/list-every-book")
