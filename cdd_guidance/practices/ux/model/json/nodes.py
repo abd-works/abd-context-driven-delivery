@@ -170,6 +170,7 @@ class JsonRecordNode:
             "put_before": lambda: self._held_put_before(record, arguments["path"], arguments["before"]),
             "put_in": lambda: self._part_put_in_record(record, read.records_read, dict(arguments)),
             "set_interaction_pair": lambda: self._interaction_pair_written(record, arguments),
+            "set_shown": lambda: self._shown_written(record, arguments),
             "take_interaction_out": lambda: record.interactions.remove(self._interaction_in(record, arguments["interaction"], "take_interaction_out")),
         }
         if operation not in edits or record is None:
@@ -209,6 +210,14 @@ class JsonRecordNode:
         found.step_pair = arguments["step_pair"]
         found.state = arguments["state"]
 
+    def _shown_written(self, read: Any, arguments: dict[str, Any]) -> None:
+        """Write the story and scenario links arguments name as what read, the screen or control's record, shows, in
+        place of the links it showed."""
+        read._story_links = []
+        for kind, fact in (("Story", "story_keys"), ("Scenario", "scenario_keys")):
+            for written in arguments[fact]:
+                read.show(kind, written)
+
     def _interaction_in(self, read: Any, key: str, operation: str) -> Any:
         """The interaction of read, the screen or control's record, that key names (``ServesStories._interaction_key``):
         the one set off by the When at the path key, else, for one that names no When, the one whose path ends in key;
@@ -243,6 +252,17 @@ class JsonRecordNode:
             moved.fact_given(interaction, "step_pair", arguments["step_pair"])
             moved.fact_given(interaction, "state", arguments["state"])
             interaction.practice.reading.pair_linked(interaction)
+            return
+        if operation == "set_shown":
+            node = self._graph_node
+            # A parsed screen or control keeps what it shows as its links; a node a saved graph made, as its facts.
+            if isinstance(node, ServesStories):
+                self._shown_written(node, arguments)
+            else:
+                node.set_fact("story_keys", list(arguments["story_keys"]))
+                node.set_fact("scenario_keys", list(arguments["scenario_keys"]))
+            node.forget_rules()
+            node.practice.reading.shown_relinked(node)
             return
         if operation == "take_interaction_out":
             interaction = self.interaction_named(arguments["interaction"])

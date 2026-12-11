@@ -218,9 +218,9 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
     holds_whole_map = False
     # The facts of a node the format does not hold, so an edit of one alone passes it (``PersistentNode.edit_left_out_by``):
     # a screen's layout, description, image and prototype, and a control's label and interactions, as the fidelity's
-    # ``leaves_out`` says, and the order of screens, regions and controls, since the board keeps each element where it
-    # was placed.
-    facts_left_out = ("interactions", "description", "image", "prototype", "layout", "label", "order")
+    # ``leaves_out`` says, the order of screens, regions and controls, since the board keeps each element where it
+    # was placed, and the stories and scenarios a screen shows, which the board draws no callout for.
+    facts_left_out = ("interactions", "description", "image", "prototype", "layout", "label", "order", "shown")
     first_left = 80
     first_top = 120
 

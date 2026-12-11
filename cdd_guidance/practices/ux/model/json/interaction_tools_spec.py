@@ -12,7 +12,7 @@ from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import Control, InteractionNameShared, InteractionNameTaken, InteractionNotFound, Screen
+from cdd_guidance.practices.ux.model.nodes import Control, InteractionNameShared, InteractionNameTaken, InteractionNotFound, LinkNotShown, Screen
 from cdd_guidance.practices.ux.model.story_link import NoStepPair, StepPlaceOutOfRange
 from harness.graph.graph import Graph
 
@@ -48,6 +48,10 @@ _MAP = {"name": "Shop", "screens": [{
 
 # The map as the JSON adapter writes it, every field of every record on a line of its own.
 _MAP_WRITTEN = JsonUxMap().parse(json.dumps(_MAP)).save()
+# The map with a second screen, Book Details, which shows nothing yet.
+_TWO_SCREENS_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [
+    {**_MAP["screens"][0], "scenario_keys": [f"[Browse Book List › Pick a book](#{_SCENARIO})"]},
+    {"name": "Book Details", "state": {"page": "book"}}]})).save()
 # The map whose screen carries out both of the scenario's pairs under one name, as a hand or a regeneration wrote it.
 _SHARED_NAME_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [{**_MAP["screens"][0], "interactions": [
     {"name": "the Customer acts", "pair": {"when": _OPENS, "thens": [_LISTED, _SORTED]}, "state": {"page": "list"}},
@@ -262,6 +266,39 @@ with description("an interaction given its When→Then pair through a node tool"
         with it("should refuse it, naming the interaction that has the name and its When"):
             expect(lambda: _new_interaction(self.screen, "the Customer acts", _PICKS, [_SHOWN])).to(
                 raise_error(InteractionNameTaken, contain(f"{_SCENARIO}/step-2")))
+
+        with it("should leave the file as it was"):
+            expect(self.shop.text).to(equal(self.text))
+
+    with context("a screen's story and scenario links moved to another screen through its tool"):
+        with before.all:
+            self.shop = _Shop(map_written=_TWO_SCREENS_WRITTEN)
+            self.text = self.shop.text
+            screen, details = self.shop.node("Screen", "Book List"), self.shop.node("Screen", "Book Details")
+            inspect.unwrap(Screen.move_shown_to)(screen, details, [f"[Browse Book List](#{_BROWSE})", f"[Browse Book List › Pick a book](#{_SCENARIO})"])
+            self.screens = json.loads(self.shop.text)["screens"]
+
+        with it("should take the links off the screen's record"):
+            expect((self.screens[0]["story_keys"], self.screens[0]["scenario_keys"])).to(equal(([], [])))
+
+        with it("should write them on the other screen's record"):
+            expect((self.screens[1]["story_keys"], self.screens[1]["scenario_keys"])).to(equal((
+                [f"[Browse Book List](#{_BROWSE})"], [f"[Browse Book List › Pick a book](#{_SCENARIO})"])))
+
+        with it("should show the story and the scenario on the other screen on the graph, and on it alone"):
+            stories = self.shop.graph.practices.named("stories").reading.in_graph
+            shown_on = lambda path: sorted(edge.child.name for node in stories.nodes_at_path(path) for edge in self.shop.graph.edges.from_parent("shownOn", node))
+            expect((shown_on(_BROWSE), shown_on(_SCENARIO))).to(equal((["Book Details"], ["Book Details"])))
+
+    with context("a link moved that the screen does not show"):
+        with before.all:
+            self.shop = _Shop(map_written=_TWO_SCREENS_WRITTEN)
+            self.text = self.shop.text
+            self.move = lambda: inspect.unwrap(Screen.move_shown_to)(
+                self.shop.node("Screen", "Book Details"), self.shop.node("Screen", "Book List"), [f"[Browse Book List](#{_BROWSE})"])
+
+        with it("should refuse it, naming what the screen shows"):
+            expect(self.move).to(raise_error(LinkNotShown))
 
         with it("should leave the file as it was"):
             expect(self.shop.text).to(equal(self.text))

@@ -220,6 +220,11 @@ class UxReading(PracticeReading):
         ``whenStep`` and ``thenSteps`` edges and each step's ``pairedOn`` back, as a read of its file links them."""
         _InteractionPairLinks(self).relinked(interaction)
 
+    def shown_relinked(self, node: Node) -> None:
+        """Link node, a screen or control, to the stories and scenarios it now shows, in place of those it showed: its
+        ``shows`` and ``showsScenarios`` edges and each shown node's ``shownOn`` it, as a read of its file links them."""
+        _ServedStoryLinks(self).relinked(node)
+
     def pair_unlinked(self, interaction: Node) -> None:
         """Drop interaction's links to its When→Then pair, and each step's ``pairedOn`` it, as it is taken out."""
         _InteractionPairLinks(self).unlinked(interaction)
@@ -598,6 +603,17 @@ class _ServedStoryLinks(_LinksAcrossPractices):
         for node_type in _SERVING_TYPES:
             for node in self._reading.in_graph.nodes(node_type):
                 self._link_served(node)
+
+    def relinked(self, node: Node) -> None:
+        """node's edges to what it shows, and each shown node's ``shownOn`` it, dropped, then linked again to the links
+        its facts now hold."""
+        ux_edges = self._reading.in_graph.edge_index
+        shown = [edge.child for _, kind, _ in _SHOWN for edge in ux_edges.from_parent(kind, node)]
+        ux_edges.drop(lambda edge: edge.kind in {kind for _, kind, _ in _SHOWN} and edge.parent is node)
+        # Each shown node keeps its shownOn edge on its own practice's edges.
+        for practice in {id(each.practice): each.practice for each in shown}.values():
+            self._graph.practices.part_of(practice).edge_index.drop(lambda edge: edge.kind == "shownOn" and edge.child is node)
+        self._link_served(node)
 
     def _link_served(self, node: Node) -> None:
         without_path: list[str] = []

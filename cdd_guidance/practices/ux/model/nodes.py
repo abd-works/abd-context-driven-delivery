@@ -145,6 +145,19 @@ class InteractionNotFound(ValueError):
         super().__init__(f"{holder.name!r} has no interaction {interaction!r}; its interactions are {names}")
 
 
+class LinkNotShown(ValueError):
+    """A move names a story or scenario link the screen does not show."""
+
+    def __init__(self, holder: "ServesStories", written: str) -> None:
+        node = holder._graph_node
+        shown = [link for fact in _SHOWN_FACTS.values() for link in node.get_fact(fact) or []]
+        super().__init__(f"{holder.name!r} does not show {written!r}; it shows {', '.join(shown) or 'nothing'}")
+
+
+# The fact each kind a screen or control shows is kept in, as every format writes it.
+_SHOWN_FACTS = {"Story": "story_keys", "Scenario": "scenario_keys"}
+
+
 class InteractionNameShared(ValueError):
     """An edit names an interaction by a name two or more interactions of the screen or control share, each set off by
     its own When, so the name says nothing about which: the edit names it by its When's path instead."""
@@ -209,7 +222,9 @@ class ServesStories(UxNode):
     def fact_edited(self, change: Any) -> str:
         """The one fact change edits: its interactions, for each tool that adds, pairs or takes out one; else as every
         node's."""
-        return "interactions" if change.operation in INTERACTION_EDITS else super().fact_edited(change)
+        if change.operation in INTERACTION_EDITS:
+            return "interactions"
+        return "shown" if change.operation == "move_shown_to" else super().fact_edited(change)
 
     def lines_written_in(self, format: str, change: Any) -> bool:
         """Write change in format: an interaction edit in a format besides its own file's that holds the map's screens
@@ -297,6 +312,26 @@ class ServesStories(UxNode):
         self._graph_node.practice.reading.pair_checked(f"{self.change_file}, interaction {found.name}", pair)
         return self.rendered("set_interaction_pair", interaction=self._interaction_key(found), step_pair=pair.as_record(),
                              state=dict(state) if state else None)
+
+    def shown_moved_to(self, other: "ServesStories", shown: List[str]) -> "ServesStories":
+        """Move each story and scenario link of shown, a markdown link this node shows, found by its path, to other,
+        after the links other shows: written on both records and linked on the knowledge graph as a read links them,
+        each moved story and scenario then shownOn other alone of the two; answer this node. A link this node does not
+        show is refused before any line is written (*LinkNotShown*)."""
+        held = {kind: list(self._graph_node.get_fact(fact) or []) for kind, fact in _SHOWN_FACTS.items()}
+        moving = {kind: [] for kind in _SHOWN_FACTS}
+        for written in shown:
+            path = _when_named(written)
+            kind = next((kind for kind, links in held.items() if any(_when_named(link) == path for link in links)), None)
+            if kind is None:
+                raise LinkNotShown(self, written)
+            moving[kind] += [link for link in held[kind] if _when_named(link) == path and link not in moving[kind]]
+        kept = {kind: [link for link in links if link not in moving[kind]] for kind, links in held.items()}
+        theirs = {kind: list(other._graph_node.get_fact(fact) or []) for kind, fact in _SHOWN_FACTS.items()}
+        added = {kind: theirs[kind] + [link for link in moving[kind] if _when_named(link) not in map(_when_named, theirs[kind])] for kind in _SHOWN_FACTS}
+        self.rendered("set_shown", story_keys=kept["Story"], scenario_keys=kept["Scenario"])
+        other.rendered("set_shown", story_keys=added["Story"], scenario_keys=added["Scenario"])
+        return self
 
     def interaction_taken_out(self, interaction: str) -> "ServesStories":
         """Take this node's interaction (its When's path, a link to its When, its name or its path's last part) out of its
@@ -649,6 +684,16 @@ class Screen(ServesStories):
         When, else by its name; a name interactions with other Whens share is refused (*InteractionNameShared*), and
         *InteractionNotFound* answers for none."""
         return self.interaction_taken_out(interaction)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_shown_to(self, other: Screen, shown: list[str]) -> Screen:
+        """Move each story and scenario this screen shows, of shown, each a markdown link to its path such as
+        ``[Browse Books](#shop/browse-books)``, to other, a screen of the same map, after the links other shows: written
+        on both screens' records and on the knowledge graph, each moved one then shown on other; answer this screen. A
+        link this screen does not show is refused before any line is written (*LinkNotShown*)."""
+        return self.shown_moved_to(other, shown)
 
     @mcp
     @agent_tool
