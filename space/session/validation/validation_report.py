@@ -6,7 +6,6 @@ from __future__ import annotations
 import os
 import re
 import stat
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
@@ -15,6 +14,7 @@ from harness.graph.location import Location
 from harness.graph.saved_graph import GRAPH_FILE_NAME
 from harness.installation.context_config import CONTEXT_FOLDER
 from harness.graph.violation import FoundBy, FoundOn, Violation
+from harness.process.file_settling import is_settled
 from harness.process.file_swap import FileSwap
 from harness.process.log_timestamp import REPORT_DATE_FORMAT, LogTimestamp
 from space.session.validation.validation_judgment import JUDGMENT_SECTION, ReportJudgment
@@ -43,9 +43,6 @@ UNFINISHED_TEXT = (
     "cut off before it finished, such as by its cdd server restarting. Validate again to get its result.\n"
 )
 _UNFINISHED_START = UNFINISHED_HEADING.encode("utf-8")
-# How long after a file was written its time is trusted to show the next write: a file changed more recently may change
-# again within the same moment its time can show, so what was kept for it is read again.
-SETTLE_SECONDS = 2
 LINKED_LINE = re.compile(r"#L(?P<line>\d+)$")
 SUBJECT = re.compile(r"^(?P<subject>\w+ `[^`]+`): (?P<message>.*)$")
 
@@ -176,11 +173,12 @@ class ReportsFolderListings:
         if not stat.S_ISDIR(status.st_mode):
             return []
         kept = self._kept.get(folder)
-        if kept and kept[0] == status.st_mtime_ns and _is_settled(status.st_mtime_ns):
+        if kept and kept[0] == status.st_mtime_ns and is_settled(status.st_mtime_ns):
             return kept[1]
         with os.scandir(folder) as entries:
             names = sorted(entry.name for entry in entries if entry.name.endswith(".md"))
         self._kept[folder] = (status.st_mtime_ns, names)
+        REPORT_READINGS.forget_gone(folder, names)
         return names
 
 
@@ -195,30 +193,36 @@ class ReportReadings:
     to show a second write."""
 
     def __init__(self) -> None:
-        self._kept: dict[tuple[Path, str], tuple[tuple[int, int], bool]] = {}
+        # For each report file, each question's answer with the time and size the file had when it was read.
+        self._kept: dict[Path, dict[str, tuple[tuple[int, int], bool]]] = {}
 
     def answer(self, file: Path, question: str, read: Callable[[], bool]) -> bool:
         """What read answers about file, asked as question, from what was kept while file is unchanged; false when file
-        is not there, as a report Validate never claimed is neither finished nor judged."""
+        is not there, as a report Validate never claimed is neither finished nor judged, and what was kept for it is
+        forgotten, so a report written later under its name is read."""
         try:
             status = file.stat()
         except FileNotFoundError:
+            self._kept.pop(file, None)
             return False
         version = (status.st_mtime_ns, status.st_size)
-        kept = self._kept.get((file, question))
-        if kept is not None and kept[0] == version and _is_settled(status.st_mtime_ns):
+        answers = self._kept.setdefault(file, {})
+        kept = answers.get(question)
+        if kept is not None and kept[0] == version and is_settled(status.st_mtime_ns):
             return kept[1]
         answer = read()
-        self._kept[(file, question)] = (version, answer)
+        answers[question] = (version, answer)
         return answer
+
+    def forget_gone(self, folder: Path, names: list[str]) -> None:
+        """Forget what was kept for each report in folder that is not among names, the reports the folder now lists, so
+        a report removed holds nothing here, and one written later under its name is read."""
+        listed = set(names)
+        for file in [kept for kept in self._kept if kept.parent == folder and kept.name not in listed]:
+            del self._kept[file]
 
 
 REPORT_READINGS = ReportReadings()
-
-
-def _is_settled(modified_ns: int) -> bool:
-    """Whether a file or folder written at modified_ns was written long enough ago for its time to show the next write."""
-    return time.time_ns() - modified_ns >= SETTLE_SECONDS * 1_000_000_000
 
 
 class ValidationReports:

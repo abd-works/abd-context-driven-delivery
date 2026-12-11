@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Iterator, Mapping
 
 from harness.process.answer_reads import ANSWER_READS, AnswersGiven
+from harness.process.file_settling import is_settled
 from harness.process.file_swap import STAGED_SUFFIX, SWAP_RETRY_SECONDS, SWAP_SECONDS, FileSwap
 from harness.process.lock_file import LockFile, LockFileHeld
 
@@ -127,7 +128,9 @@ class HeldJsonFile:
     """A *JsonFile* that many reads ask in quick succession, such as a session's ``session.json``, which one board read
     asks thousands of times. It holds what it read and reads the file again only once the file's last-written time or
     size changes, so a change another process writes is still seen, at the cost of one ``stat`` per read, or one per
-    answer for a holder handed the answers its reader gives."""
+    answer for a holder handed the answers its reader gives. A file written within the last moments (*is_settled*) may be
+    written again in the same moment with as many bytes, leaving its time and size as they were, so it is read again on
+    every read, or once for each answer."""
 
     def __init__(self, file: JsonFile, answers: AnswersGiven | None = None) -> None:
         self._file = file
@@ -139,6 +142,8 @@ class HeldJsonFile:
         self._answers = answers
         # The answer the file's time and size were last asked in, and what they were.
         self._checked: tuple[int, tuple[int, int] | None] | None = None
+        # The answer the file was last read in; none when it was read outside an answer.
+        self._read_in: int | None = None
 
     @property
     def path(self) -> Path:
@@ -150,16 +155,27 @@ class HeldJsonFile:
         held = self._held
         if version is None:
             return {}
-        if held is None or held[0] != version:
+        if held is None or held[0] != version or not self._is_trusted(version):
             held = (version, self._file.read())
             self._held = held
+            self._read_in = self._answer
         return dict(held[1])
+
+    def _is_trusted(self, version: tuple[int, int]) -> bool:
+        """Whether what was read at version still answers: the file was written long enough ago, or it was read in the
+        answer being given, which reads it once."""
+        return is_settled(version[0]) or (self._answer is not None and self._read_in == self._answer)
+
+    @property
+    def _answer(self) -> int | None:
+        return self._answers.current if self._answers is not None else None
 
     def write(self, json_object: Mapping[str, Any]) -> Path:
         """Write json_object as the whole file and begin a new answer, so no read in this process, through this holder
         or another of the same file, answers what the file held before."""
         self._held = None
         self._checked = None
+        self._read_in = None
         try:
             return self._file.write(json_object)
         finally:
@@ -167,7 +183,7 @@ class HeldJsonFile:
 
     def _version(self) -> tuple[int, int] | None:
         """The file's last-written time and size, asked once for the answer being given, else on every read."""
-        answer = self._answers.current if self._answers is not None else None
+        answer = self._answer
         checked = self._checked
         if answer is not None and checked is not None and checked[0] == answer:
             return checked[1]

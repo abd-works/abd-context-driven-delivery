@@ -51,6 +51,12 @@ def _all_settled(folder: Path) -> None:
     _settled(folder)
 
 
+def _claimed_as_long_as(size: int) -> bytes:
+    """A report Validate claimed and has not finished, of size bytes."""
+    claimed = validation_report.UNFINISHED_HEADING.encode("utf-8")
+    return (claimed + b"\n" * size)[:size]
+
+
 def _opened_by(read) -> set[str]:
     """The names of the files read opened."""
     opened.clear()
@@ -146,15 +152,21 @@ with description("a session's validation reports folder holding many reports") a
         with it("should open no report file to find it again"):
             expect(_opened_by(lambda: ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model")))).to(equal(set()))
 
-        with context("that its newest report has since been given its result"):
-            with before.each:
-                newest = self.folder / f"ddd-model-20261204T{REPORTS_PER_FIDELITY + 2:06d}.md"
-                newest.write_text("# Graph rule validation\n\nwith its result\n", encoding="utf-8")
-                newest.with_suffix(".json").write_text("{}", encoding="utf-8")
+    # A report removed is forgotten, so one written again under its name later, even with the time and size the first
+    # had, is read again.
+    with context("whose newest report was found finished, then removed and claimed again with the time and size it had"):
+        with before.each:
+            _all_settled(self.folder)
+            self.newest = self.folder / f"stories-scenarios-20261204T{REPORTS_PER_FIDELITY:06d}.md"
+            finished = self.newest.stat()
+            ReportFile.from_fidelity(_fidelity(self.folder, "stories-scenarios"))
+            self.newest.unlink()
+            ReportFile.from_fidelity(_fidelity(self.folder, "stories-scenarios"))
+            self.newest.write_bytes(_claimed_as_long_as(finished.st_size))
+            os.utime(self.newest, ns=(finished.st_atime_ns, finished.st_mtime_ns))
 
-            with it("should find that report"):
-                latest = ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model"))
-                expect(latest.file.name).to(equal(f"ddd-model-20261204T{REPORTS_PER_FIDELITY + 2:06d}.md"))
+        with it("should say its validate did not finish"):
+            expect(ReportFile.from_fidelity(_fidelity(self.folder, "stories-scenarios")).is_finished).to(equal(False))
 
     with context("whose fidelity's newest report was claimed and never finished"):
         with it("should answer that report, so the board says its validate did not finish"):

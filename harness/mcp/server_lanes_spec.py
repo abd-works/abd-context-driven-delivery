@@ -3,6 +3,7 @@ dev-lane chat's call to the dev lane, and a repin or an install restarts the dev
 connection. The chat hears at once which lane restarted and that the call can be sent again, never a wait."""
 
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -105,6 +106,20 @@ with description("a tool call handed to the dev lane") as self:
             expect(time.perf_counter() - began - waited).to(be_below(_WAIT_SECONDS))
 
 
+# Older than the moment a file's time is trusted from, so what was read from it is used again.
+_SETTLED_SECONDS = 60
+
+
+def _runtime_record(feature: Path, branch: str) -> str:
+    return json.dumps({"source": str(feature), "mode": "checkout", "worktree": str(feature), "branch": branch})
+
+
+def _set_back(file: Path, seconds: float) -> None:
+    """Set file's time back by seconds, as a file nobody has written to for a while is."""
+    settled = file.stat().st_mtime - seconds
+    os.utime(file, (settled, settled))
+
+
 def _runtime_files_opened_by(read) -> int:
     """How many times read opened a lane's runtime record."""
     real = Path.open
@@ -136,17 +151,27 @@ with description("the stable lane asked whether the dev lane answers a project's
         self.feature.mkdir()
         self.lanes.dev.home.folder.mkdir(parents=True)
         self.record = self.lanes.dev.home.runtime_record
-        self.record.write_text(json.dumps({"source": str(self.feature), "mode": "checkout", "worktree": str(self.feature)}), encoding="utf-8")
-        self.lanes.other_lane_answering(self.stable, self.feature)
+        self.record.write_text(_runtime_record(self.feature, "feature-a"), encoding="utf-8")
 
     with after.each:
         shutil.rmtree(self.root, ignore_errors=True)
 
-    with context("with nothing changed in the dev lane's runtime record since it was read"):
+    with context("with nothing written to the dev lane's runtime record for a while since it was read"):
+        with before.each:
+            _set_back(self.record, _SETTLED_SECONDS)
+            self.lanes.other_lane_answering(self.stable, self.feature)
+
         with it("should read no runtime record"):
             expect(_runtime_files_opened_by(lambda: self.lanes.other_lane_answering(self.stable, self.feature))).to(equal(0))
 
-    with context("with the dev lane's runtime record withdrawn since it was read"):
-        with it("should answer that no feature is served there"):
-            self.record.unlink()
-            expect(self.lanes.dev.home.is_installed).to(equal(False))
+    # A second write in the same moment as the one read, of as many bytes, leaves the file's time and size as they were,
+    # so a record written within the last moments is read again.
+    with context("with the dev lane's runtime record written again in the moment it was read, with as many bytes"):
+        with before.each:
+            self.lanes.other_lane_answering(self.stable, self.feature)
+            written = self.record.stat()
+            self.record.write_text(_runtime_record(self.feature, "feature-b"), encoding="utf-8")
+            os.utime(self.record, ns=(written.st_atime_ns, written.st_mtime_ns))
+
+        with it("should answer what the second write holds"):
+            expect(self.lanes.dev.home.served_branch).to(equal("feature-b"))
