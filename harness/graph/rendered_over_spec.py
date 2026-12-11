@@ -2,8 +2,10 @@
 only the lines the edit changed are written, each over the line of the file that writes it, so a person's own words
 for every other line stay."""
 
-from expects import be_none, equal, expect
+from expects import be_below, be_none, equal, expect
 from mamba import before, context, description, it
+
+import time
 
 from harness.graph.rendered_over import RenderedOver
 
@@ -113,3 +115,37 @@ with description("a node's lines rendered with one stretch of them moved"):
     with context("that changes a line besides"):
         with it("should find no move"):
             expect(RenderedOver(BLOCKS, BLOCKS).moved([BLOCKS[0], *BLOCKS[4:6], "", BLOCKS[1], "        return"])).to(be_none)
+
+
+# Issue #205: graph.batch held the cdd server's interpreter for 60 s comparing a node's whole render with its file's
+# lines, line by line against every other line, three times for one edit, on a node thousands of lines long.
+_STORIES = [line for number in range(700) for line in (f"### Story {number}", "", "As a person I want things.", "", "- [ ] step", "- [ ] step", "")]
+# The longest an edit of one line of such a node may take to be found, well inside a node edit's second.
+_EDIT_FOUND_SECONDS = 0.05
+
+
+def _seconds_to_find(after: list[str]) -> float:
+    """How long finding the move and the changes from _STORIES to after takes, on a file a person worded otherwise near
+    its top."""
+    held = list(_STORIES)
+    held[2] = "As a person I want things, in my own words."
+    started = time.perf_counter()
+    rendered = RenderedOver(_STORIES, held)
+    rendered.moved(after)
+    rendered.changes(after)
+    return time.perf_counter() - started
+
+
+with description("a node's lines thousands long written again from its adapter's render"):
+    with context("that an edit changes one line near the end"):
+        with before.all:
+            self.after = list(_STORIES)
+            self.after[-3] = "- [ ] another step"
+
+        with it("should find the change written over the file's own line"):
+            held = list(_STORIES)
+            held[2] = "As a person I want things, in my own words."
+            expect(RenderedOver(_STORIES, held).changes(self.after)).to(equal([(len(_STORIES) - 3, len(_STORIES) - 2, ["- [ ] another step"])]))
+
+        with it("should find it within the time a node edit has for it"):
+            expect(_seconds_to_find(self.after)).to(be_below(_EDIT_FOUND_SECONDS))

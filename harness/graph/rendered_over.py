@@ -18,7 +18,7 @@ class RenderedOver:
         self._held = held
         self._at: dict[int, int] = {}
         self._unwritten: set[int] = set()
-        for tag, start, end, held_start, held_end in SequenceMatcher(None, before, held, autojunk=False).get_opcodes():
+        for tag, start, end, held_start, held_end in _opcodes(before, held):
             if tag == "equal" or (tag == "replace" and end - start == held_end - held_start):
                 self._at.update({start + offset: held_start + offset for offset in range(end - start)})
             elif tag == "delete":
@@ -30,7 +30,7 @@ class RenderedOver:
         it goes before, counted from the node's first line, its blank lines at either end left out, which a render may
         write apart from the stretch, such as the blank line between two scenarios; none when after is not before so
         moved (``moved_before``)."""
-        changed = [opcode for opcode in SequenceMatcher(None, self._before, after, autojunk=False).get_opcodes() if opcode[0] != "equal"]
+        changed = [opcode for opcode in _opcodes(self._before, after, around=True) if opcode[0] != "equal"]
         if sorted(opcode[0] for opcode in changed) != ["delete", "insert"] or len(self._held) != len(self._before):
             return None
         taken = next(opcode for opcode in changed if opcode[0] == "delete")
@@ -58,7 +58,7 @@ class RenderedOver:
         nowhere the render places it in the file, so nothing is written. A stretch the edit takes out or writes over may
         hold lines the file never wrote (``_held_span``)."""
         found = []
-        changed = [opcode for opcode in SequenceMatcher(None, self._before, after, autojunk=False).get_opcodes() if opcode[0] != "equal"]
+        changed = [opcode for opcode in _opcodes(self._before, after) if opcode[0] != "equal"]
         for _tag, start, end, after_start, after_end in reversed(changed):
             written = after[after_start:after_end]
             if not written and all(index in self._unwritten for index in range(start, end)):
@@ -104,6 +104,42 @@ class RenderedOver:
         if start - 1 in self._at:
             return self._at[start - 1] + 1, self._at[start - 1] + 1
         return (0, 0) if not self._before else None
+
+
+def _opcodes(first: list[str], second: list[str], around: bool = False) -> list[tuple[str, int, int, int, int]]:
+    """How second differs from first, as ``SequenceMatcher.get_opcodes`` gives it, compared only over the lines between
+    those both start and end with, and, around, as many lines again on each side: matching every line against every
+    other took a minute on a node thousands of lines long, three times for one edit, while an edit changes a few lines
+    among them (#205). A move asks for the lines around, which keep a stretch moved past another whole, though its last
+    lines are worded as the other's are, such as two blocks both ending ``pass``: those lines are never more than the
+    lines between. A change of lines asks for none, so a line changed among lines worded alike is found written over."""
+    shortest = min(len(first), len(second))
+    top = 0
+    while top < shortest and first[top] == second[top]:
+        top += 1
+    bottom = 0
+    while bottom < shortest - top and first[-1 - bottom] == second[-1 - bottom]:
+        bottom += 1
+    if around:
+        between = max(len(first), len(second)) - top - bottom
+        top, bottom = max(0, top - between), max(0, bottom - between)
+    found = [("equal", 0, top, 0, top)] if top else []
+    middle = SequenceMatcher(None, first[top:len(first) - bottom], second[top:len(second) - bottom], autojunk=False).get_opcodes()
+    found += [(tag, start + top, end + top, second_start + top, second_end + top) for tag, start, end, second_start, second_end in middle]
+    if bottom:
+        found.append(("equal", len(first) - bottom, len(first), len(second) - bottom, len(second)))
+    return _joined_equal(found)
+
+
+def _joined_equal(opcodes: list[tuple[str, int, int, int, int]]) -> list[tuple[str, int, int, int, int]]:
+    """opcodes with each two equal stretches that meet written as one, as ``SequenceMatcher`` writes them."""
+    joined: list[tuple[str, int, int, int, int]] = []
+    for opcode in opcodes:
+        if joined and opcode[0] == "equal" and joined[-1][0] == "equal":
+            joined[-1] = ("equal", joined[-1][1], opcode[2], joined[-1][3], opcode[4])
+        else:
+            joined.append(opcode)
+    return joined
 
 
 def _without_blank_ends(lines: list[str], start: int, end: int) -> tuple[int, int]:
