@@ -596,6 +596,24 @@ function WaitingDecisionsView($: EngineInterface, e: AbovePromptEvent, state: Qu
   )
 }
 
+/** A Story explorer path a question names, such as "Epic › Sub-epic › Story", cut out of words so the band draws it in a
+ * colour of its own: drawn in the question's colour, the person could not find the path among the words. */
+const STORY_PATH = /[A-Z][\w'’-]*(?: [A-Z0-9][\w'’-]*)*(?: › [A-Z0-9][\w'’-]*(?: [A-Z0-9][\w'’-]*)*)+/g
+
+/** words cut into runs, each a Story explorer path or plain words, in order. */
+export function storyPathRuns(words: string): { text: string; isPath: boolean }[] {
+  const runs: { text: string; isPath: boolean }[] = []
+  let from = 0
+  for (const found of words.matchAll(STORY_PATH)) {
+    const at = found.index ?? 0
+    if (at > from) runs.push({ text: words.slice(from, at), isPath: false })
+    runs.push({ text: found[0], isPath: true })
+    from = at + found[0].length
+  }
+  if (from < words.length) runs.push({ text: words.slice(from), isPath: false })
+  return runs
+}
+
 /** A waiting decision's question after its place, each web address in it a link the person opens; under a question that
  * links to a design canvas, how to reach the step's story there: play mode and the story explorer, which the link opens at
  * the node the question names by its path. */
@@ -608,7 +626,11 @@ function QuestionView($: EngineInterface, e: AbovePromptEvent, key: string, wher
     <Box key={key} flexDirection="column" width="100%">
       <Text wrap="wrap" color={LOOK.human}>
         {where}
-        {parts.map((part, index) => ('href' in part ? <Link key={`${key}-link-${index}`} href={part.href} /> : part.words))}
+        {parts.flatMap((part, index) => ('href' in part
+          ? [<Link key={`${key}-link-${index}`} href={part.href} />]
+          : storyPathRuns(part.words).map((run, at) => (run.isPath
+            ? <Text key={`${key}-path-${index}-${at}`} color={LOOK.path} bold>{run.text}</Text>
+            : run.text))))}
       </Text>
       {howTo && <Text key={`${key}-design-canvas`} wrap="wrap" dimColor>{howTo}</Text>}
     </Box>
