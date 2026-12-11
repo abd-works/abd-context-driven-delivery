@@ -5,6 +5,7 @@ with them in a worker, minutes on a real project, and every edit waited behind i
 
 from __future__ import annotations
 
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -29,11 +30,32 @@ class StoryFilesMovedInGraph:
         self._folders = folders
         self._links = links or {}
 
-    @property
+    @cached_property
     def held(self) -> list[tuple[Path, Path]]:
-        """Each move of a file the graph read a node from, which only it takes in place; a file the graph never read,
-        such as one written since it last read, is left for the graph to find added at its new place and read."""
-        return [(old, new) for old, new in self._moved if any(self._read_of(nodes, old) for nodes in self._practices())]
+        """Each move of a file the graph read a node from, which only it takes in place, but one that holds a story the
+        graph kept placed under no epic (``read_again``); worked out once, before the move is made, since each file is
+        looked for among every node of every practice."""
+        return [(old, new) for old, new in self._moved if self._is_held(old) and not self._holds_unplaced_story(old)]
+
+    @property
+    def read_again(self) -> list[tuple[Path, Path]]:
+        """Each move the graph cannot take in place, so reads the file again at its new place: a file it never read,
+        such as one written since it last read, and a file holding a story it kept placed under no epic, as a story
+        file left in a folder its path no longer names, which ``epic.move_story_tests`` brings to its path. Where the
+        new folder places such a story is what a read there works out from the story map, which a move in place cannot,
+        so its nodes kept their bare paths and step.rename found none of them (card d61f64bfe8b3)."""
+        return [move for move in self._moved if move not in self.held]
+
+    def _is_held(self, file: Path) -> bool:
+        return any(self._read_of(nodes, file) for nodes in self._practices())
+
+    def _holds_unplaced_story(self, file: Path) -> bool:
+        """Whether a Story read from file hangs under nothing in its practice."""
+        for nodes in self._practices():
+            stories = [node for node in self._read_of(nodes, file) if node.type == "Story"]
+            if any(nodes.graph.edges.direct_parent(node) is None for node in stories):
+                return True
+        return False
 
     def made(self) -> bool:
         """Make the move of each file held in each practice that read a node from it; always taken."""

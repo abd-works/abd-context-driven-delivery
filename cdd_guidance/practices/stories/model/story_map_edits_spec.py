@@ -15,7 +15,7 @@ from functools import cached_property
 from unittest.mock import patch
 from pathlib import Path
 
-from expects import be_false, contain, equal, expect, have_length, match, raise_error
+from expects import be_false, contain, equal, expect, have_key, have_length, match, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -529,6 +529,30 @@ def _no_file_read_again():
     """Refuse, while it holds, any read of a file again into the session's graph, as a move of story files takes them
     in place (card e64ce20c93d4)."""
     return patch.object(GraphReads, "refresh", side_effect=AssertionError("a file was read again into the graph"))
+
+
+class _files_read_again:
+    """Each refresh of the session's graph made while it holds, as the files it read again named from the project,
+    each in process (card d61f64bfe8b3)."""
+
+    def __enter__(self) -> list[list[str]]:
+        self._read: list[list[str]] = []
+        refresh = GraphReads.refresh
+        read = self._read
+
+        def recorded(reads, files, *arguments, **keywords):
+            if keywords.get("apart", True):
+                raise AssertionError("a file was read again into the graph in a worker")
+            root = reads._graph.scope.folder
+            read.append([Path(file).resolve().relative_to(Path(root).resolve()).as_posix() for file in files])
+            return refresh(reads, files, *arguments, **keywords)
+
+        self._patch = patch.object(GraphReads, "refresh", recorded)
+        self._patch.start()
+        return self._read
+
+    def __exit__(self, *_) -> None:
+        self._patch.stop()
 
 
 def _scenario_files(project: "StoryMapProject", path: str) -> list[str]:
@@ -2382,10 +2406,13 @@ with description("a story map edited through its tools") as self:
                 self.project.write(self.left(SCENARIO_FILE), "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
                 self.project.write(self.left(STORY_TEST_FILE), HEADED_STORY_TEST)
                 sub_epic, old_path = self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), "left-behind/integrate-practice-content-editor-apps-in-chat-bar"
-                with _no_file_read_again():
-                    self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path=old_path)
+                with _files_read_again() as self.read_again:
+                    self.answer = self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path=old_path)
                 self.again = _failure(lambda: self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path=old_path))
                 self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should answer the move with the story map, refusing nothing"):
+                expect(self.answer).not_to(have_key("error"))
 
             with it("should move its story test to the folder its path names"):
                 expect(self.project.text(STORY_TEST_FILE)).to(equal(HEADED_STORY_TEST))
@@ -2399,8 +2426,17 @@ with description("a story map edited through its tools") as self:
             with it("should change nothing when asked again, and refuse nothing"):
                 expect(self.again).to(equal(None))
 
-            with it("should leave the knowledge graph holding no node read from the folder its old path names, with no file read again (card e64ce20c93d4)"):
+            with it("should leave the knowledge graph holding no node read from the folder its old path names (card e64ce20c93d4)"):
                 expect(_files_held_under(self.project, "story_tests/left-behind/")).to(equal([]))
+
+            # Card d61f64bfe8b3: a story left in a folder its path no longer names hangs under no epic, so where its new
+            # folder places it is what a read there works out from the story map; moved in place, its nodes kept their
+            # bare paths and step.rename found none of them.
+            with it("should read again, in process, only the scenarios file holding the story the graph placed under no epic, at both its places"):
+                expect(self.read_again).to(equal([[self.left(SCENARIO_FILE), SCENARIO_FILE]]))
+
+            with it("should hold the story's scenario at the path its new folder gives it (card d61f64bfe8b3)"):
+                expect(_scenario_files(self.project, "move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/open-story-ui-side-panel-from-chat-bar/press-opens-the-editor")).to(equal([SCENARIO_FILE]))
 
             with it("should fail in Python for nothing"):
                 expect(self.changes.failure_of("python")).to(equal(""))

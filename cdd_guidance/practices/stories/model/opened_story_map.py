@@ -386,8 +386,9 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         to the same place under the folder new_path names, as a move of an epic or story across epics moved the node
         (*StoryFolderMoved*), and have the knowledge graph take the move in place, each node read from a moved file read
         from its new place and no file read again (*StoryFilesMovedInGraph*); whether any file moved. A file the graph
-        never read is left for it to find at its new place. A path the move did not change, or a folder holding no such
-        file, as once the move was made, moves nothing. Refused (*StoryMapEditRefused*) when a file is already at its
+        never read, or holding a story it kept placed under no epic, is read again at its new place, in process, so the
+        graph holds it where its folder places it when the call answers (card d61f64bfe8b3). A path the move did not
+        change, or a folder holding no such file, as once the move was made, moves nothing. Refused (*StoryMapEditRefused*) when a file is already at its
         new place with other text."""
         story_tests = self._story_tests_folder
         if story_tests is None:
@@ -398,9 +399,11 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         except StoryFileInTheWay as in_the_way:
             raise StoryMapEditRefused(self._model, "save", str(in_the_way)) from in_the_way
         in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path), folder_moved.links_rewritten)
-        held = in_graph.held
+        held, read_again = in_graph.held, in_graph.read_again
         if held:
             self._session.session_graph.changed_in_place([place for pair in held for place in pair], in_graph.made)
+        if read_again:
+            self._session.session_graph.read_again([place for pair in read_again for place in pair])
         return bool(moved)
 
     def story_sections_moved(self, story: StoryNode, old_path: str, new_path: str) -> bool:
