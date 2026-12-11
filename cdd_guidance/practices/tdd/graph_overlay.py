@@ -60,7 +60,7 @@ class TddOverlay(GraphOverlay):
         if not graph.folder:
             return
         root = Path(graph.folder)
-        texts = TestFileTexts(KeptCodeFiles.of(graph, root))
+        texts = TestFileTexts(KeptCodeFiles.of(graph), root)
         for practice_class, node_type in self.TEST_FILE_NODES:
             practice = graph.practices.loaded(practice_class)
             if practice is None or practice.reading.in_graph is None:
@@ -120,8 +120,10 @@ class TestFileTexts:
     code files kept for the graph (*KeptCodeFiles*): a refresh of one file read every test file of the repository again
     whatever file changed (#187), where now a test file is read again only when its text changed since."""
 
-    def __init__(self, kept: KeptCodeFiles) -> None:
+    def __init__(self, kept: KeptCodeFiles, root: Path) -> None:
         self._kept = kept
+        # The graph's folder, which each test file is named from.
+        self._root = root
         # Each test file's text, by its path from the graph's folder.
         self.read: dict[str, str] = {}
 
@@ -136,7 +138,7 @@ class TestFileTexts:
         missing, or left out when missing is none."""
         if file in self.read:
             return
-        kept = self._kept.file(self._kept.root / file)
+        kept = self._kept.file(self._root / file)
         if kept is not None:
             self.read[file] = kept.text
         elif missing is not None:

@@ -8,9 +8,10 @@ import os
 import re
 import stat
 import weakref
+from collections import OrderedDict
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from harness.graph.graph import Graph, Node
 from harness.graph.skipped_folders import scanned_files
@@ -24,6 +25,9 @@ _NAME = re.compile(r"\b[A-Za-z_]\w*\b")
 _CODE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs"}
 # An entry point names an operation as ``file:operation``, the file a pattern such as ``*.py``.
 _ENTRY_POINT_SEPARATOR = ":"
+# How many code files the files kept for a graph hold at most: more than the code files of a large repository, so a
+# refresh reads none again that did not change, with a bound for a graph that reads files without end.
+KEPT_FILES = 1 << 15
 # A call an instruction file names: ``receiver.operation(``, or ``Class.operation`` written without its arguments.
 _INSTRUCTED_CALL = re.compile(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*\(|\b([A-Z]\w*)\.([A-Za-z_]\w*)\b")
 _WORD_START = re.compile(r"(?<!^)(?=[A-Z])")
@@ -89,7 +93,7 @@ class CodeReach:
         self._graph = graph
         self._ways = ways
         self._root = Path(graph.folder or ".")
-        self._kept = KeptCodeFiles.of(graph, self._root)
+        self._kept = KeptCodeFiles.of(graph)
         self._texts: dict[str, list[str]] = {}
         self._registered: set[str] | None = None
         self._instructed: set[tuple[str, str]] | None = None
@@ -354,46 +358,78 @@ class KeptFile:
 
 
 class KeptCodeFiles:
-    """The files CodeReach read for one graph, kept from one ask to the next: a refresh of one file asks the ways again
-    over the whole graph, and reading every code file of a large repository again for its decorators and registry calls
-    took seconds of every refresh whatever file changed (#187). A file is read again only when its modification time or
-    size changed since, so a refresh reads again only the files whose text changed."""
+    """The code files read for one graph, kept from one ask to the next, one set whichever reader asks: CodeReach for
+    the decorators and registry calls, the Clean Engineering code index for each file's text, and the TDD overlay for the
+    test files. A refresh of one file asks them again over the whole graph, and reading every code file of a large
+    repository again took seconds of every refresh whatever file changed (#187). A file is read again only when its
+    modification time or size changed since, so a refresh reads again only the files whose text changed. A file a
+    refresh names gone, or the old path of a renamed one, is dropped (``forget_gone``), and past its size the file asked
+    for longest ago goes."""
 
     # The files kept for each graph, which go when the graph does.
     _BY_GRAPH: weakref.WeakKeyDictionary[Graph, KeptCodeFiles] = weakref.WeakKeyDictionary()
 
-    def __init__(self, root: Path) -> None:
-        self.root = root
-        self._files: dict[Path, KeptFile] = {}
+    def __init__(self, size: int = KEPT_FILES) -> None:
+        self._size = size
+        # Each file kept, by its whole path as the operating system compares paths, the one asked for last at the end.
+        self._files: OrderedDict[str, KeptFile] = OrderedDict()
 
     @classmethod
-    def of(cls, graph: Graph, root: Path) -> KeptCodeFiles:
-        """The files kept for graph's reads of the folder at root; new ones when the graph reads another folder now."""
+    def of(cls, graph: Graph) -> KeptCodeFiles:
+        """The files kept for graph's reads."""
         kept = cls._BY_GRAPH.get(graph)
-        if kept is None or kept.root != root:
-            kept = cls._BY_GRAPH[graph] = cls(root)
+        if kept is None:
+            kept = cls._BY_GRAPH[graph] = cls()
         return kept
+
+    def __contains__(self, path: Path) -> bool:
+        return _key(path) in self._files
 
     def file(self, path: Path) -> KeptFile | None:
         """The file at path as it is now, read again only when it changed since it was kept; none for a file that is not
         there, or that another hand deleted since it was listed."""
+        key = _key(path)
         try:
             status = os.stat(path)
         except OSError:
             status = None
         if status is None or not stat.S_ISREG(status.st_mode):
-            self._files.pop(path, None)
+            self._files.pop(key, None)
             return None
         stamp = (status.st_mtime_ns, status.st_size)
-        kept = self._files.get(path)
+        kept = self._files.get(key)
         if kept is not None and kept.stamp == stamp:
+            self._files.move_to_end(key)
             return kept
         text = _text_still_there(path)
         if text is None:
-            self._files.pop(path, None)
+            self._files.pop(key, None)
             return None
-        kept = self._files[path] = KeptFile(stamp, text)
+        return self._keep(key, KeptFile(stamp, text))
+
+    def forget_gone(self, named: Iterable[Path]) -> None:
+        """Drop each file of named that is no longer there, as a refresh names a file deleted or the old path of one
+        renamed, and every file kept under a folder of named that is gone."""
+        for path in named:
+            if os.path.lexists(path):
+                continue
+            key = _key(path)
+            under = key.rstrip(os.sep) + os.sep
+            for gone in [kept for kept in self._files if kept == key or kept.startswith(under)]:
+                del self._files[gone]
+
+    def _keep(self, key: str, kept: KeptFile) -> KeptFile:
+        self._files[key] = kept
+        self._files.move_to_end(key)
+        if len(self._files) > self._size:
+            self._files.popitem(last=False)
         return kept
+
+
+def _key(path: Path | str) -> str:
+    """The path kept files are kept by: whole, and spelled as the operating system compares paths, so two readers
+    naming one file from different roots, or in different case on Windows, find one entry."""
+    return os.path.normcase(os.path.abspath(path))
 
 
 def _text_still_there(path: Path) -> str | None:

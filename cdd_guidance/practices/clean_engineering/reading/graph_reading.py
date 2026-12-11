@@ -44,6 +44,7 @@ from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
 from cdd_guidance.practices.source_code import ClassReference, HoldsProjectTestCode, ScriptImports
+from cdd_guidance.practices.source_code.script_imports import path_aliases
 from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
@@ -225,6 +226,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         measures of those files as facts too; a read of the whole working copy keeps none, because a measuring tool run
         over every file would slow every load of the graph."""
         self.code_index.forget()
+        # A file the refresh names gone, or the old path of one renamed, is no longer kept.
+        self.code_index.kept_files.forget_gone(self.scope.named or [])
         self._drawn = None
         # The project's choices are read again with each read, so a limit changed in its config holds from the next one.
         self._chosen_tools = None
@@ -271,18 +274,17 @@ class CodeIndex:
         self._extended_by: dict[int, list[Node]] | None = None
         # What each member answers where the code writes no type hint for it, read once per index.
         self.answers = MemberAnswers(self)
-        # The code files' texts and the classes a file's text imports, kept from one read to the next: a refresh asks
-        # them of every file the graph holds, and a file is read again only when it changed since.
-        self._kept_files: KeptCodeFiles | None = None
+        # The code files' texts, for a reading of no graph, and the classes a file's text imports, kept from one read to
+        # the next: a refresh asks them of every file the graph holds, and a file is read again only when it changed since.
+        self._own_kept_files = KeptCodeFiles()
         self._kept_imports = KeptReads(self._imports_read)
 
     @property
     def kept_files(self) -> KeptCodeFiles:
-        """The code files under the source root as they are now, each read again only when it changed since."""
-        root = Path(self.source_root)
-        if self._kept_files is None or self._kept_files.root != root:
-            self._kept_files = KeptCodeFiles(root)
-        return self._kept_files
+        """The code files as they are now, each read again only when it changed since: the ones kept for the graph,
+        which every reader of the graph shares (*KeptCodeFiles*)."""
+        graph = self._reading.graph
+        return KeptCodeFiles.of(graph) if graph is not None else self._own_kept_files
 
     def forget(self) -> None:
         """Drop the index, so the next question after a read indexes what the read added."""
@@ -346,9 +348,12 @@ class CodeIndex:
         text = self.answers.text_of(relative)
         if not text:
             return []
-        return list(self._kept_imports(text, relative, self.source_root))
+        root = Path(self.source_root)
+        # A script's imports mean what its nearest tsconfig's path aliases say, so they are kept by those too.
+        aliases = () if relative.endswith(".py") else tuple(path_aliases(root / relative, root).items())
+        return list(self._kept_imports(text, relative, self.source_root, aliases))
 
-    def _imports_read(self, text: str, relative: str, source_root: str) -> list[ClassReference]:
+    def _imports_read(self, text: str, relative: str, source_root: str, _aliases: tuple) -> list[ClassReference]:
         root = Path(source_root)
         return ScriptImports(text).class_references(root / relative, root)
 

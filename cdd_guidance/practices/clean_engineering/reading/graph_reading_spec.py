@@ -9,6 +9,7 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.reading.code_read import ClassNodes
 from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
+from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import round_trip_story_map
 from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStoryMap
@@ -54,6 +55,11 @@ def _refresh_noting_parses(fixture, file: str, refused: set[str] = frozenset()) 
     finally:
         type(formats).for_file = for_file
     return parsed
+
+
+def _whole_path(path) -> str:
+    """A path as the operating system compares paths, whole, so the spec tells files apart by path, not by name."""
+    return os.path.normcase(os.path.abspath(path))
 
 
 def _types_of_till(fixture) -> list[tuple[str, str]]:
@@ -570,18 +576,89 @@ with description("Clean Engineering reading code into its graph"):
             self.read: list[str] = []
             self.imports_read: list[str] = []
             kept_read, kept_imports = Path.read_text, script_imports.ScriptImports.class_references
-            Path.read_text = lambda path, *args, **kwargs: (self.read.append(path.name), kept_read(path, *args, **kwargs))[1]
-            script_imports.ScriptImports.class_references = lambda imports, file, *args, **kwargs: (self.imports_read.append(Path(file).name), kept_imports(imports, file, *args, **kwargs))[1]
+            Path.read_text = lambda path, *args, **kwargs: (self.read.append(_whole_path(path)), kept_read(path, *args, **kwargs))[1]
+            script_imports.ScriptImports.class_references = lambda imports, file, *args, **kwargs: (self.imports_read.append(_whole_path(file)), kept_imports(imports, file, *args, **kwargs))[1]
             try:
                 self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
             finally:
                 Path.read_text, script_imports.ScriptImports.class_references = kept_read, kept_imports
 
         with it("should not read the file it left again"):
-            expect("till.py" in self.read).to(equal(False))
+            expect(_whole_path(self.fixture.root / "till/till.py") in self.read).to(equal(False))
 
         with it("should not read the classes the spec imports again"):
-            expect("till_spec.py" in self.imports_read).to(equal(False))
+            expect(_whole_path(self.fixture.root / "till/till_spec.py") in self.imports_read).to(equal(False))
+
+        with it("should keep the files' texts with the files every reader of its graph shares"):
+            reading = self.fixture.practice.reading
+            expect(reading.code_index.kept_files is KeptCodeFiles.of(reading.graph)).to(equal(True))
+
+    # Card 055a899e26f5: what the code index keeps of a file between refreshes follows the file: its text as it is now
+    # once it changed, and nothing once a refresh names it deleted or renamed.
+    with context("with a file kept between refreshes"):
+        with before.each:
+            self.fixture = practice_from_files({"shop/cart.py": "class Line:\n    pass\n", "till/till.py": _till_of("Line")})
+            self.till = self.fixture.root / "till/till.py"
+            self.reading = self.fixture.practice.reading
+            # A refresh that changes a class name asks every file the graph holds whether it names it, so it keeps them.
+            (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass\n\n\nclass Tray:\n    pass\n", encoding="utf-8")
+            self.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+
+        with it("should keep it"):
+            expect(self.till in self.reading.code_index.kept_files).to(equal(True))
+
+        with context("that then changes"):
+            with it("should give its text as it is now"):
+                self.till.write_text(_till_of("Line") + "\n# read again\n", encoding="utf-8")
+                self.reading.graph.refresh([str(self.till)])
+                expect(self.reading.code_index.answers.text_of("till/till.py")).to(equal(_till_of("Line") + "\n# read again\n"))
+
+        with context("that a refresh then names deleted"):
+            with it("should keep it no longer"):
+                self.till.unlink()
+                self.reading.graph.refresh([str(self.till)])
+                expect(self.till in self.reading.code_index.kept_files).to(equal(False))
+
+        with context("that a refresh then names renamed"):
+            with before.each:
+                self.register = self.till.with_name("register.py")
+                self.till.rename(self.register)
+                self.reading.graph.refresh([str(self.till), str(self.register)])
+
+            with it("should keep its old path no longer"):
+                expect(self.till in self.reading.code_index.kept_files).to(equal(False))
+
+            with it("should give its text under its new path"):
+                expect(self.reading.code_index.answers.text_of("till/register.py")).to(equal(_till_of("Line")))
+
+
+    # Card 055a899e26f5: the classes a spec's own text imports are kept by its text, and a script's imports also mean
+    # what the path aliases of its nearest tsconfig say; a tsconfig changed since leads its imports to the folder it names
+    # now.
+    with context("with a script spec importing through a tsconfig alias the tsconfig then changes"):
+        with before.all:
+            import json
+
+            def tsconfig(target: str) -> str:
+                return json.dumps({"compilerOptions": {"baseUrl": ".", "paths": {"@shop/*": [f"../{target}/*"]}}})
+
+            self.fixture = practice_from_files({
+                "shop/line.ts": "export class Line {}\n",
+                "other/line.ts": "export class Line {}\n",
+                "web/tsconfig.json": tsconfig("shop"),
+                "web/till.spec.ts": "import { Line } from '@shop/line';\n\nclass FakeLine extends Line {}\n",
+            })
+            index = self.fixture.practice.reading.code_index
+            self.before = index.file("web/till.spec.ts").class_named("Line").source.file
+            (self.fixture.root / "web/tsconfig.json").write_text(tsconfig("other"), encoding="utf-8")
+            index.forget()
+            self.after = index.file("web/till.spec.ts").class_named("Line").source.file
+
+        with it("should name the class of the folder the alias named first"):
+            expect(self.before).to(equal("shop/line.ts"))
+
+        with it("should name the class of the folder the alias names now"):
+            expect(self.after).to(equal("other/line.ts"))
 
 
     # Hardening regression run (graph_build_heavy_spec): OoadClass's property named properties took the place of the

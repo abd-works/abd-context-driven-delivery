@@ -224,15 +224,18 @@ def path_aliases(file: Path, root: Path) -> dict[str, str]:
     language adapters' alias, keep their spelling, and so does every import of a file under no tsconfig."""
     folder = file.parent
     while folder == root or root in folder.parents:
-        if (folder / "tsconfig.json").is_file():
-            return dict(_aliases_named_in(str(folder / "tsconfig.json"), str(root)))
+        tsconfig = folder / "tsconfig.json"
+        if tsconfig.is_file():
+            status = tsconfig.stat()
+            return dict(_aliases_named_in(str(tsconfig), str(root), (status.st_mtime_ns, status.st_size)))
         folder = folder.parent
     return {}
 
 
 @lru_cache(maxsize=None)
-def _aliases_named_in(tsconfig: str, root: str) -> "tuple[tuple[str, str], ...]":
-    """The folder aliases a tsconfig's `compilerOptions.paths` names inside root, longest first, read once per file."""
+def _aliases_named_in(tsconfig: str, root: str, _stamp: "tuple[int, int]") -> "tuple[tuple[str, str], ...]":
+    """The folder aliases a tsconfig's `compilerOptions.paths` names inside root, longest first, read once for each
+    modification time and size of the file, so a tsconfig changed since is read again."""
     try:
         options = json.loads(_JSON_COMMENT.sub("", Path(tsconfig).read_text(encoding="utf-8"))).get("compilerOptions") or {}
     except (OSError, UnicodeDecodeError, ValueError, AttributeError):

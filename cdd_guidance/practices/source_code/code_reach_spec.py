@@ -9,12 +9,12 @@ import time
 from pathlib import Path
 
 from expects import be_below, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.source_code import code_reach
-from cdd_guidance.practices.source_code.code_reach import CodeReach
+from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFiles
 from harness.graph.graph import Graph
 from harness.graph.rule_fixture import RuleFixture
 
@@ -299,3 +299,77 @@ with description("the ways a project reaches code") as self:
 
         with it("should reach no class"):
             expect(self.classes).to(equal([]))
+
+
+# Card 055a899e26f5: the code files kept for a graph are one set whichever reader asks, CodeReach, the Clean Engineering
+# code index or the TDD overlay, so a file's text is held once; a file a refresh names gone, or the old path of a renamed
+# one, is dropped, and past its size the file asked for longest ago goes.
+with description("the code files kept for a graph") as self:
+    with before.each:
+        import tempfile
+
+        self.folder = Path(tempfile.mkdtemp(prefix="kept-code-files-"))
+        self.cart = self.folder / "shop" / "cart.py"
+        self.cart.parent.mkdir()
+        self.cart.write_text("class Cart:\n    pass\n", encoding="utf-8")
+
+    with after.each:
+        import shutil
+
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("asked for by two readers of one graph"):
+        with it("should be the same files"):
+            graph = Graph()
+            expect(KeptCodeFiles.of(graph) is KeptCodeFiles.of(graph)).to(equal(True))
+
+    with context("with a file whose text changed since it was kept"):
+        with it("should give the text it holds now"):
+            kept = KeptCodeFiles()
+            kept.file(self.cart)
+            self.cart.write_text("class Cart:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+            expect(kept.file(self.cart).text).to(equal("class Cart:\n    def total(self) -> int:\n        return 1\n"))
+
+    with context("with a file a refresh names gone"):
+        with it("should hold it no longer"):
+            kept = KeptCodeFiles()
+            kept.file(self.cart)
+            self.cart.unlink()
+            kept.forget_gone([self.cart])
+            expect(self.cart in kept).to(equal(False))
+
+    with context("with a file renamed, the refresh naming its old path and its new one"):
+        with before.each:
+            self.kept = KeptCodeFiles()
+            self.kept.file(self.cart)
+            self.renamed = self.cart.with_name("basket.py")
+            self.cart.rename(self.renamed)
+            self.kept.forget_gone([self.cart, self.renamed])
+
+        with it("should hold the old path no longer"):
+            expect(self.cart in self.kept).to(equal(False))
+
+        with it("should give the text under the new path"):
+            expect(self.kept.file(self.renamed).text).to(equal("class Cart:\n    pass\n"))
+
+    with context("with a folder a refresh names gone"):
+        with it("should hold none of the files it held"):
+            kept = KeptCodeFiles()
+            kept.file(self.cart)
+            self.cart.unlink()
+            self.cart.parent.rmdir()
+            kept.forget_gone([self.cart.parent])
+            expect(self.cart in kept).to(equal(False))
+
+    with context("with more files asked for than it keeps"):
+        with before.each:
+            self.till = self.cart.with_name("till.py")
+            self.till.write_text("class Till:\n    pass\n", encoding="utf-8")
+            self.line = self.cart.with_name("line.py")
+            self.line.write_text("class Line:\n    pass\n", encoding="utf-8")
+            self.kept = KeptCodeFiles(size=2)
+            for path in (self.cart, self.till, self.cart, self.line):
+                self.kept.file(path)
+
+        with it("should drop the file asked for longest ago"):
+            expect([path in self.kept for path in (self.cart, self.till, self.line)]).to(equal([True, False, True]))
