@@ -49,7 +49,8 @@ class IncrementNodeLines(NodeLines):
 
     def taken_out(self) -> None:
         """Take out its lines, the last increment of the file taking the blank lines above it with it, so the file ends
-        as it did, and number every heading after it again in order (*NumberedIncrements*)."""
+        as it did, and number every heading in order (*NumberedIncrements*): its number stays unused, as a merged
+        increment's does, so no other increment's number changes."""
         start, end = self._span
         self._replace(start_taken_out(self._stripped, start, end), end, [])
         self._numbered()

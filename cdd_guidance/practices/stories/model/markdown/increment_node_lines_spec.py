@@ -6,7 +6,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from expects import contain, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
@@ -46,3 +46,36 @@ with description("a thin slice with an increment put in after its last"):
     with context("whose notes mention an increment numbered higher, merged into another"):
         with it("should number it past the number the notes mention"):
             expect(self.put_after_first("\nIncrement 7 (Track Changes) was merged into this one.\n")).to(contain("### Increment 8: Second\n"))
+
+
+_GAPPED_SLICE = (
+    "# Thin Slice\n\n"
+    "### Increment 0: Built\n\n**Stories in this increment:**\n\n- *Submit Order*\n\n"
+    "### Increment 1: First\n\nIncrement 3 (Track Changes) was merged into this one.\n\n**Stories in this increment:**\n\n"
+    "### Increment 2: Second\n\n**Stories in this increment:**\n\n"
+    "### Increment 4: Third\n\n**Stories in this increment:**\n"
+)
+
+
+with description("a thin slice whose increment numbers skip the number of an increment merged into another"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / ".context").mkdir()
+        (self.root / _MAP_FILE).write_text(_STORY_MAP, encoding="utf-8")
+        (self.root / _SLICE_FILE).write_text(_GAPPED_SLICE, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE, _SLICE_FILE])
+        self.nodes = {node.name: node for node in self.graph.practices.named("stories").reading.in_graph.nodes()}
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def headings(self) -> list:
+        return [line for line in (self.root / _SLICE_FILE).read_text(encoding="utf-8").splitlines() if line.startswith("### ")]
+
+    with context("with its last increment moved before the first (card e5986fc226b9)"):
+        with before.each:
+            IncrementNodeLines(self.nodes["Third"], self.graph.file_texts).moved_before(self.nodes["First"])
+
+        with it("should give the headings, in their new order, the numbers they carried, the merged increment's number still skipped"):
+            expect(self.headings()).to(equal(["### Increment 0: Built", "### Increment 1: Third", "### Increment 2: First", "### Increment 4: Second"]))

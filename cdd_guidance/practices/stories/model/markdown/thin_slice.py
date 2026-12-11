@@ -171,8 +171,10 @@ class _IncrementPlace:
 
 class NumberedIncrements:
     """*NumberedIncrements* is the text of a thin slice with each increment's heading numbered in the order the headings
-    are written, from the lowest number they carry, every other line as it was: an increment moved by moving its lines
-    leaves its number behind, and the thin slice reads its increments in the order they are written."""
+    are written, given the numbers they carry from the lowest up, every other line as it was: an increment moved by
+    moving its lines leaves its number behind, and the thin slice reads its increments in the order they are written. A
+    number no heading carries, such as that of an increment merged into another, stays unused, so a heading never takes
+    a number the file's notes still name another increment by."""
 
     _NUMBER = re.compile(r"(Increment\s+)\d+", re.IGNORECASE)
 
@@ -183,10 +185,10 @@ class NumberedIncrements:
         headed = [at for at, line in enumerate(self._lines) if _INCREMENT_H3.match(line.strip())]
         if not headed:
             return "".join(self._lines)
-        first = min(int(_INCREMENT_H3.match(self._lines[at].strip()).group(1)) for at in headed)
+        numbers = sorted(int(_INCREMENT_H3.match(self._lines[at].strip()).group(1)) for at in headed)
         lines = list(self._lines)
-        for count, at in enumerate(headed):
-            lines[at] = self._NUMBER.sub(lambda found: f"{found.group(1)}{first + count}", lines[at], count=1)
+        for at, number in zip(headed, numbers):
+            lines[at] = self._NUMBER.sub(lambda found: f"{found.group(1)}{number}", lines[at], count=1)
         return "".join(lines)
 
 
