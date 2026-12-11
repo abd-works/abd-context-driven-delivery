@@ -7,7 +7,9 @@ Each edit runs on a throwaway copy of its project: the copy is built whole, edit
 changed, and built whole again from nothing; the refreshed graph must equal the second build. Every build and refresh
 runs in a worker, as the cdd server runs them for a chat, so the edits run side by side."""
 
+import os
 import shutil
+import stat
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -75,6 +77,17 @@ _SLICE = _Project({
 }, left_out=("app", "_examples", "fixtures", "cdr"))
 
 
+def _removed(folder: Path) -> None:
+    """Remove folder and all it holds. Windows marks the checkout's folders read-only and copytree copies the mark, which
+    refuses their removal, so each refused one has the mark cleared and is removed again."""
+
+    def cleared(remove, path, _failure) -> None:
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD | stat.S_IEXEC)
+        remove(path)
+
+    shutil.rmtree(folder, onexc=cleared)
+
+
 class _Edit:
     """One edit of a project's files: the text replaced in a file, a file written, a file deleted, or a file renamed;
     each names the files a refresh is given, as an action that made the edit names them."""
@@ -116,7 +129,7 @@ class _Edit:
             held.refresh(self.make(root), _IN_A_WORKER)
             self.found = state_differences(graph_state(held), graph_state(self.project.built(root)))
         finally:
-            shutil.rmtree(root.parent, ignore_errors=True)
+            _removed(root.parent)
 
 
 _CHANGE_TYPESCRIPT_CLASS = _Edit(_SAMPLE, "change a TypeScript class", "src/account-credentials/account-credentials.ts",
