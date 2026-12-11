@@ -124,8 +124,9 @@ with description("a screen checked against the screen-is-a-combination-of-views 
 
 # Card b5f1327aa861, fix-plan step 12 (c): the page "completely ignores the abd-branding design system". The UX map names
 # its theme's design tokens (theme_tokens), and each screen's colours are checked against them; no tokens, no check.
-def _coloured(screen: str, ux_map: str | None = None, tokens: str | None = canvas.TOKENS_TEXT) -> list[str]:
-    written = {canvas.UX_MAP: ux_map or canvas.themed_ux_map_json(), canvas.THEME_TOKENS: tokens, canvas.SCREEN_ARTBOARD: screen}
+def _coloured(screen: str, ux_map: str | None = None, tokens: str | None = canvas.TOKENS_TEXT, explorer: str | None = None) -> list[str]:
+    written = {canvas.UX_MAP: ux_map or canvas.themed_ux_map_json(), canvas.THEME_TOKENS: tokens, canvas.SCREEN_ARTBOARD: screen,
+               **({canvas.EXPLORER_PAGE: explorer} if explorer else {})}
     return canvas.CanvasExample(written).violations(ColoursFromTheTheme())
 
 
@@ -147,7 +148,20 @@ with description("a canvas checked against the colours-from-the-theme rule"):
     with context("whose screen draws with a colour the tokens do not hold"):
         with it("should name the screen's artboard and the colour"):
             expect(_coloured(canvas.STRAY_COLOURED_SCREEN)).to(equal([
-                "screens/cart.dc.html draws with colours the theme's tokens (brand.css) do not hold: #6BCB77; draw it with the "
+                "screens/cart.dc.html draws with colours the theme's tokens (brand.css) do not hold: #4D96FF; draw it with the "
+                "tokens' colours, through their variables."]))
+
+    # Card e2fc71b7fec8: most colours the canvas was reported for were the practices' own, which mark each practice's
+    # nodes as a session board marks its chips.
+    with context("whose screen draws with the colour a practice declares"):
+        with it("should pass"):
+            expect(_coloured(canvas.PRACTICE_COLOURED_SCREEN)).to(equal([]))
+
+    with context("whose story explorer draws with a colour the tokens do not hold"):
+        with it("should name the explorer's page too"):
+            found = _coloured(canvas.TOKEN_COLOURED_SCREEN, explorer=canvas.STRAY_COLOURED_EXPLORER)
+            expect(found).to(equal([
+                "screens/explorer.dc.html draws with colours the theme's tokens (brand.css) do not hold: #4D96FF; draw it with the "
                 "tokens' colours, through their variables."]))
 
     with context("whose UX map names tokens that are no file"):

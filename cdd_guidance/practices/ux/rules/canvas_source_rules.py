@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Iterator, Optional
 
 from harness.graph.practice_rule import PracticeGraphRule
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.graph.violation import Finding
 
 from cdd_guidance.practices.ux.model.claude_design.screen_artboard import PortedCanvas, ScreenArtboard
@@ -193,8 +194,9 @@ def colours_in(text: str) -> list[str]:
 class ColoursFromTheTheme(PracticeGraphRule):
     """Every colour a canvas screen draws with is one of its theme's design tokens: the UX map names the stylesheet
     that holds them (its ``theme_tokens``, by its path from the map's folder), such as the brand's, and each screen's
-    artboard and each view it draws is read for the colours it writes, which are reported by artboard when the tokens
-    hold none of them. A map that names no tokens holds its screens to no colours, since a greybox is drawn in the
+    artboard, each view it draws and the story explorer's page are read for the colours they write, which are reported
+    by page when neither the tokens nor the practices hold them: each practice declares the colour a session board draws
+    its chips in (``PracticeGuidance.COLOUR``), and a canvas marks that practice's nodes in it. A map that names no tokens holds its screens to no colours, since a greybox is drawn in the
     product's own; one whose tokens name no file is reported, as it checks nothing."""
 
     slug = "colours-from-the-theme"
@@ -209,17 +211,20 @@ class ColoursFromTheTheme(PracticeGraphRule):
         if not tokens_file.is_file():
             return [Finding(node, f"The UX map's theme_tokens names {named!r}, which is no file in the map's folder, so no screen's "
                                   f"colours are checked; name the stylesheet that holds the theme's design tokens.")]
-        tokens = set(colours_in(tokens_file.read_text(encoding="utf-8", errors="replace")))
+        tokens = set(colours_in(tokens_file.read_text(encoding="utf-8", errors="replace"))) | _practice_colours()
         canvas = ported_canvas(node)
         if canvas is None:
             return []
         findings = []
         for path in sorted((canvas.project / SCREENS).glob("*.dc.html")) if (canvas.project / SCREENS).is_dir() else []:
-            if path.name == EXPLORER:
-                continue
             stray = [colour for colour in colours_in(path.read_text(encoding="utf-8", errors="replace")) if colour not in tokens]
             if stray:
                 shown = ", ".join(f"#{colour}" for colour in stray[:_COLOURS_NAMED]) + (f" and {len(stray) - _COLOURS_NAMED} more" if len(stray) > _COLOURS_NAMED else "")
                 findings.append(Finding(node, f"{SCREENS}/{path.name} draws with colours the theme's tokens ({named}) do not hold: {shown}; "
                                               f"draw it with the tokens' colours, through their variables."))
         return findings
+
+
+def _practice_colours() -> set[str]:
+    """The colour each registered practice declares, as six upper-case hex digits."""
+    return {colour for practice in (*PRACTICE_CATALOGUE.practice_classes, *PRACTICE_CATALOGUE.supplement_classes) for colour in colours_in(practice.COLOUR or "")}

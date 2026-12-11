@@ -14,22 +14,27 @@
   --bg: #F6F5F3;
   --surface: #FFFFFF;
   --raised: #F0ECE4;
+  --faint: #EFECE6;
   --border: #DDD8CF;
+  --border-sub: #E7E1D6;
   --text: #111113;
-  --text-muted: #595A61;
+  --muted: #595A61;
+  --text-muted: var(--muted); /* this folder's page templates' name for --muted */
 
   /* Brand signal - same in both modes */
   --accent: #E5531A;
   --accent-deep: #C64514;
   --accent-soft: #F2A07A;
   --accent-glow: #FF6A2E;
+  --accent-dim: rgba(229, 83, 26, 0.10);
+  --accent-dim2: rgba(229, 83, 26, 0.18);
   --ai-accent: #4FC3F7; /* AI-activity signal ONLY - never a decorative/brand color */
 
   /* Semantic */
   --success: #22C55E;
   --warning: #F59E0B;
   --error: #EF4444;
-  --info: #3B82F6;
+  --shadow: rgba(0, 0, 0, 0.08); /* the ink of the brand's shadows, as css/brand.css writes them */
 
   /* Spacing scale */
   --spacing-xs: clamp(6px, 1vw, 8px);
@@ -50,9 +55,11 @@ html[data-theme="engineering"] {
   --bg: #0B0B0B;
   --surface: #111113;
   --raised: #1B1B20;
+  --faint: #1A1A1E;
   --border: #2A2A2A;
-  --text: #F4F4F5;
-  --text-muted: #9B9BA8;
+  --border-sub: #1A1A1E;
+  --text: #E8E8ED;
+  --muted: #9B9BA8;
 }
 
 * { box-sizing: border-box; }

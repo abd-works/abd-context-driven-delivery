@@ -68,6 +68,10 @@ def explorer_page(*scenarios: str) -> str:
     return f'<x-dc></x-dc>\n<script type="text/x-dc" data-dc-script>\nclass Component extends DCLogic {{\ntree() {{\nreturn {json.dumps(tree)};\n}}\n}}\n</script>\n'
 
 
+
+# The story explorer's page, drawn with a colour neither the theme's tokens nor any practice holds.
+STRAY_COLOURED_EXPLORER = explorer_page().replace("<x-dc></x-dc>", '<x-dc style="color: #4D96FF"></x-dc>', 1)
+
 def ux_map_json(prototype: str = "screens/cart.dc.html", image: str = "shots/cart.png", scenario: str = "",
                 position_settings: tuple = ()) -> str:
     """The UX map: one Cart screen, ported to prototype, with image as its screenshot, that shows Add Line To Cart, or
@@ -133,8 +137,11 @@ THEME_TOKENS = "ux/brand.css"
 TOKENS_TEXT = ":root {\n  --accent: #E5531A;\n  --text: #111113;\n}\n"
 TOKEN_COLOURED_SCREEN = artboard('<div class="cart" style="color: #e5531a"><dc-import name="shop" lines="{{shown.lines}}"></dc-import></div>',
                                  "class Component extends DCLogic {\n  renderVals() { return { shown: { lines: 0 } }; }\n}")
-STRAY_COLOURED_SCREEN = artboard('<div class="cart" style="color: #6BCB77"><dc-import name="shop" lines="{{shown.lines}}"></dc-import></div>',
+STRAY_COLOURED_SCREEN = artboard('<div class="cart" style="color: #4D96FF"><dc-import name="shop" lines="{{shown.lines}}"></dc-import></div>',
                                  "class Component extends DCLogic {\n  renderVals() { return { shown: { lines: 0 } }; }\n}")
+# A screen drawn with the colour the Stories practice declares, which a session board draws its chips in.
+PRACTICE_COLOURED_SCREEN = artboard('<div class="cart" style="color: #6bcb77"><dc-import name="shop" lines="{{shown.lines}}"></dc-import></div>',
+                                    "class Component extends DCLogic {\n  renderVals() { return { shown: { lines: 0 } }; }\n}")
 
 
 def themed_ux_map_json(tokens: str = "brand.css") -> str:
