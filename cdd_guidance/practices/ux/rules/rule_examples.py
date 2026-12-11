@@ -91,6 +91,9 @@ EXAMPLE_PAIRS = {
     "steps-reach-a-screen-through-pairs": canvas.CanvasPair(
         BY_SLUG["steps-reach-a-screen-through-pairs"], {canvas.UX_MAP: canvas.step_served_alone_json()},
         {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}})}).check,
+    "shown-links-name-a-node": canvas.CanvasPair(
+        BY_SLUG["shown-links-name-a-node"], {canvas.UX_MAP: canvas.stale_shown_link_json()},
+        {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}}, "Add the first line")}).check,
     "colours-from-the-theme": canvas.CanvasPair(
         BY_SLUG["colours-from-the-theme"],
         {canvas.UX_MAP: canvas.themed_ux_map_json(), canvas.THEME_TOKENS: canvas.TOKENS_TEXT, canvas.SCREEN_ARTBOARD: canvas.STRAY_COLOURED_SCREEN},

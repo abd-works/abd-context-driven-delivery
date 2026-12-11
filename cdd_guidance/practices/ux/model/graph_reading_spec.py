@@ -428,7 +428,7 @@ with description("a UX map read into the graph") as self:
             expect(self.alone.hits("steps-reach-a-screen-through-pairs")).to(equal([
                 "Screen 'Shelf' still serves 1 step on its own in step_keys, which no tool writes now: a step reaches a screen only "
                 "in the When→Then pair an interaction carries out, so add each When and its Thens as an interaction "
-                "(screen.new_interaction), then have the person take step_keys out of the file."]))
+                "(screen.new_interaction), then take step_keys out (screen.remove_steps_served_alone)."]))
 
     with context("from a project whose map keeps a screen's state while its interaction's pair runs"):
         with before.all:

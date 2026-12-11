@@ -35,6 +35,7 @@ MAP_FILE = "ux/ux.json"
 BROWSE = "sell-books/browse-books/browse-book-list"
 SCENARIO = f"{BROWSE}/pick-a-book"
 SCENARIO_LINK = f"[Browse Book List › Pick a book](#{SCENARIO})"
+SORT_LINK = f"[Browse Book List › Sort the books](#{BROWSE}/sort-the-books)"
 
 
 def _step(place: str, words: str) -> str:
@@ -52,15 +53,16 @@ FILES = {
         "# Sub-epic: Browse Books\n\n## Story: Browse Book List\n\n#### Scenario: Pick a book\n\n"
         "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed\n"
         "  *And* the books are sorted by title\n*When* the Customer picks Dune\n*Then* Dune is shown\n"
+        "\n#### Scenario: Sort the books\n\n*Given* a Customer\n*When* the Customer sorts by title\n*Then* the books are sorted\n"
     ),
     MAP_FILE: JsonUxMap().parse(json.dumps({"name": "Shop", "screens": [
         {
             "name": "Book List", "story_keys": [f"[Browse Book List](#{BROWSE})"], "scenario_keys": [SCENARIO_LINK],
-            "state": {"page": "home"},
+            "step_keys": [OPENS], "state": {"page": "home"},
             "interactions": [{"name": "the Customer opens the list", "pair": {"when": OPENS, "thens": [LISTED, SORTED]}, "state": {"page": "list"}}],
             "regions": [
                 {"name": "Books", "controls": [
-                    {"name": "Open", "control_type": "button", "interactions": [{"name": "the Customer picks Dune", "pair": {"when": PICKS, "thens": [SHOWN]}, "state": {"page": "book"}}]},
+                    {"name": "Open", "control_type": "button", "scenario_keys": [SCENARIO_LINK], "step_keys": [PICKS], "interactions": [{"name": "the Customer picks Dune", "pair": {"when": PICKS, "thens": [SHOWN]}, "state": {"page": "book"}}]},
                     {"name": "Sort", "control_type": "button"},
                 ]},
                 {"name": "Filters"},
@@ -98,6 +100,9 @@ CALLS = (
     ("screen.set_interaction_pair", {**_at(LIST), "interaction": "the Customer opens the list", "when": OPENS, "thens": [LISTED, SORTED], "state": {"page": "sorted"}}),
     ("screen.remove_interaction", {**_at(LIST), "interaction": "the Customer opens the list"}),
     ("screen.move_shown_to", {**_at(LIST), "other": _at(DETAILS), "shown": [SCENARIO_LINK]}),
+    ("screen.remove_shown", {**_at(LIST), "shown": [SCENARIO_LINK]}),
+    ("screen.relink_shown", {**_at(LIST), "shown": SCENARIO_LINK, "to": SORT_LINK}),
+    ("screen.remove_steps_served_alone", {**_at(LIST), "field": "step_keys"}),
     ("screen.move_before", {**_at(DETAILS), "other": _at(LIST)}),
     ("screen.remove", _at(DETAILS)),
     ("region.rename", {**_at(BOOKS), "name": "Shelf"}),
@@ -113,6 +118,9 @@ CALLS = (
     ("control.new_interaction", {**_at(f"{BOOKS}/sort"), "name": "the Customer picks from the sorted list", "when": PICKS, "thens": [SHOWN]}),
     ("control.set_interaction_pair", {**_at(OPEN), "interaction": "the Customer picks Dune", "when": PICKS, "thens": [SHOWN], "state": {"page": "details"}}),
     ("control.remove_interaction", {**_at(OPEN), "interaction": "the Customer picks Dune"}),
+    ("control.remove_shown", {**_at(OPEN), "shown": [SCENARIO_LINK]}),
+    ("control.relink_shown", {**_at(OPEN), "shown": SCENARIO_LINK, "to": SORT_LINK}),
+    ("control.remove_steps_served_alone", {**_at(OPEN), "field": "step_keys"}),
 )
 
 

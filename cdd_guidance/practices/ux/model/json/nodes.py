@@ -170,6 +170,7 @@ class JsonRecordNode:
             "put_in": lambda: self._part_put_in_record(record, read.records_read, dict(arguments)),
             "set_interaction_pair": lambda: self._interaction_pair_written(record, arguments),
             "set_shown": lambda: self._shown_written(record, arguments),
+            "set_steps_served_alone": lambda: setattr(record, "steps_served_alone", dict(arguments["steps_served_alone"])),
             "take_interaction_out": lambda: record.interactions.remove(self._interaction_in(record, arguments["interaction"], "take_interaction_out")),
         }
         if operation not in edits or record is None:
@@ -251,6 +252,10 @@ class JsonRecordNode:
             moved.fact_given(interaction, "step_pair", arguments["step_pair"])
             moved.fact_given(interaction, "state", arguments["state"])
             interaction.practice.reading.pair_linked(interaction)
+            return
+        if operation == "set_steps_served_alone":
+            moved.fact_given(self._graph_node, "steps_served_alone", dict(arguments["steps_served_alone"]))
+            self._graph_node.forget_rules()
             return
         if operation == "set_shown":
             node = self._graph_node

@@ -9,6 +9,9 @@ from harness.annotations.name import Name
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
+from cdd_guidance.practices.stories.model.story_tree import StoryTree
+from cdd_guidance.practices.ux.model.story_link import StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget
+
 if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.rule_context import RuleCheckContext
@@ -83,7 +86,7 @@ class StepsReachAScreenThroughPairs(PracticeGraphRule):
     """A scenario's steps reach a screen or a control only through the When→Then pair an interaction carries out. An
     old record that still links steps on their own (``step_keys``, ``step_states``, ``story_steps``,
     ``item_story_steps``) is read, so the rest of the map reads, and reported here by its field, with how many steps it
-    holds, until each step is paired and the field taken out."""
+    holds, until each step is paired and the field taken out (``remove_steps_served_alone``)."""
 
     slug = "steps-reach-a-screen-through-pairs"
     node_types = ("Screen", "Control")
@@ -96,7 +99,36 @@ class StepsReachAScreenThroughPairs(PracticeGraphRule):
             findings.append(Finding(node, f"{node.type} {node.name!r} still serves {count} step{'' if count == 1 else 's'} on its own in "
                                           f"{field}, which no tool writes now: a step reaches a screen only in the When→Then pair an "
                                           f"interaction carries out, so add each When and its Thens as an interaction "
-                                          f"({tool}.new_interaction), then have the person take {field} out of the file."))
+                                          f"({tool}.new_interaction), then take {field} out ({tool}.remove_steps_served_alone)."))
+        return findings
+
+
+class ShownLinksNameANode(PracticeGraphRule):
+    """Each story and scenario a screen or a control shows is written as a link to its path (``story_keys``,
+    ``scenario_keys``), and that path names a node of its kind on the story map. A link a rename or a move left on an
+    old path, or one whose slug was spelled another way, links nothing on the graph and is otherwise kept out of sight;
+    it is reported, with the tools that point it at the right path or take it out. A graph that reads no Stories is
+    checked for nothing, as it holds no story map to follow a link into."""
+
+    slug = "shown-links-name-a-node"
+    node_types = ("Screen", "Control")
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        story_tree = StoryTree.of_graph(node.practice.reading.graph)
+        if story_tree is None:
+            return []
+        tool = "screen" if node.type == "Screen" else "control"
+        findings = []
+        for kind, fact in (("Story", "story_keys"), ("Scenario", "scenario_keys")):
+            for written in node.get_fact(fact) or []:
+                try:
+                    found = StoryLink.from_shown(kind, written).found_in(story_tree)
+                except (StoryLinkWithoutTarget, StepPlaceOutOfRange):
+                    continue
+                if found is None:
+                    findings.append(Finding(node, f"{node.type} {node.name!r} shows {written}, whose path names no {kind.lower()} on the "
+                                                  f"story map: point it at the {kind.lower()}'s path ({tool}.relink_shown) or take it "
+                                                  f"out ({tool}.remove_shown)."))
         return findings
 
 

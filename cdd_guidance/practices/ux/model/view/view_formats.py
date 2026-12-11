@@ -15,7 +15,7 @@ class ViewFormat(FormatAdapter):
     # The facts of a UX map's node a view holds nothing of: it is a screen's component, its props, hooks and handlers,
     # named for the screen, so an interaction's When→Then pair and the stories and scenarios a screen shows, which the
     # information architecture and the mockup keep, change no line of it (*PersistentNode* ``edit_left_out_by``).
-    facts_left_out = ("interactions", "shown")
+    facts_left_out = ("interactions", "shown", "steps_served_alone")
 
     def reshape(self, rendered: str, existing: str) -> Reshaped:
         """existing, the file's text now, in the shape rendered has, losing no line of it: a component both hold keeps

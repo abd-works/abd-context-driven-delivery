@@ -7,12 +7,14 @@ import json
 import tempfile
 from pathlib import Path
 
-from expects import be_none, contain, equal, expect, raise_error
+from expects import be_none, contain, equal, expect, have_key, raise_error
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import Control, InteractionNameShared, InteractionNameTaken, InteractionNotFound, LinkNotShown, Screen
+from cdd_guidance.practices.ux.model.nodes import (Control, InteractionNameShared, InteractionNameTaken, InteractionNotFound, LinkNotShown,
+                                                   LinkReachesNothing, Screen, StepsNotServedAlone)
+from cdd_guidance.practices.ux.rules import BY_SLUG
 from cdd_guidance.practices.ux.model.story_link import NoStepPair, StepPlaceOutOfRange
 from harness.graph.graph import Graph
 
@@ -37,6 +39,7 @@ _FILES = {
         "# Sub-epic: Browse Books\n\n## Story: Browse Book List\n\n#### Scenario: Pick a book\n\n"
         "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed\n"
         "  *And* the books are sorted by title\n*When* the Customer picks Dune\n*Then* Dune is shown\n"
+        "\n#### Scenario: Sort the books\n\n*Given* a Customer\n*When* the Customer sorts by title\n*Then* the books are sorted\n"
     ),
 }
 _MAP_FILE = "shop/ux.json"
@@ -328,3 +331,99 @@ with description("an interaction given its When→Then pair through a node tool"
 
         with it("should leave the file as it was, so a second try writes it once"):
             expect(self.shop.text).to(equal(self.shop.text_before))
+
+
+# Card eaf2eba72906: about 60 scenario links of the canvas's ux.json named no scenario, some on paths a rename or a move
+# left behind, and no node tool took one out or pointed it at the new path.
+_PICK = f"[Browse Book List › Pick a book](#{_SCENARIO})"
+_SORT = f"[Browse Book List › Sort the books](#{_BROWSE}/sort-the-books)"
+_STALE = f"[Browse Book List › Pick the book](#{_BROWSE}/pick-the-book)"
+_STALE_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [
+    {**_MAP["screens"][0], "scenario_keys": [_PICK, _STALE], "step_keys": [_OPENS]}]})).save()
+
+
+def _shows_scenarios(shop) -> list[str]:
+    return sorted(edge.child.name for edge in shop.graph.edges.from_parent("showsScenarios", shop.node("Screen", "Book List")))
+
+
+with description("a screen's shows links changed through its tools"):
+    with context("a scenario link whose path names no scenario"):
+        with before.all:
+            self.shop = _Shop(map_written=_STALE_WRITTEN)
+
+        with it("should be reported against shown-links-name-a-node, naming the link"):
+            found = BY_SLUG["shown-links-name-a-node"].check(self.shop.node("Screen", "Book List"), None)
+            expect([finding.message for finding in found]).to(equal([
+                f"Screen 'Book List' shows {_STALE}, whose path names no scenario on the story map: point it at the scenario's "
+                "path (screen.relink_shown) or take it out (screen.remove_shown)."]))
+
+    with context("a link taken out"):
+        with before.all:
+            self.shop = _Shop(map_written=_STALE_WRITTEN)
+            inspect.unwrap(Screen.remove_shown)(self.shop.node("Screen", "Book List"), [_STALE])
+
+        with it("should take it off the screen's record, keeping the others"):
+            expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK]))
+
+        with it("should leave the screen showing the scenarios it showed on the graph"):
+            expect(_shows_scenarios(self.shop)).to(equal(["Pick a book"]))
+
+        with it("should leave nothing for shown-links-name-a-node to report"):
+            expect(BY_SLUG["shown-links-name-a-node"].check(self.shop.node("Screen", "Book List"), None)).to(equal([]))
+
+    with context("a link taken out that the screen does not show"):
+        with before.all:
+            self.shop = _Shop(map_written=_STALE_WRITTEN)
+            self.text = self.shop.text
+
+        with it("should refuse it, naming what the screen shows"):
+            expect(lambda: inspect.unwrap(Screen.remove_shown)(self.shop.node("Screen", "Book List"), [_SORT])).to(raise_error(LinkNotShown))
+
+        with it("should leave the file as it was"):
+            expect(self.shop.text).to(equal(self.text))
+
+    with context("a link pointed at the path of another scenario"):
+        with before.all:
+            self.shop = _Shop(map_written=_STALE_WRITTEN)
+            inspect.unwrap(Screen.relink_shown)(self.shop.node("Screen", "Book List"), _STALE, _SORT)
+
+        with it("should write the new link in the old one's place on the screen's record"):
+            expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK, _SORT]))
+
+        with it("should show the scenario it names on the graph"):
+            expect(_shows_scenarios(self.shop)).to(equal(["Pick a book", "Sort the books"]))
+
+    with context("a link pointed at a path that names no scenario"):
+        with before.all:
+            self.shop = _Shop(map_written=_STALE_WRITTEN)
+            self.text = self.shop.text
+
+        with it("should refuse it, naming the path"):
+            expect(lambda: inspect.unwrap(Screen.relink_shown)(self.shop.node("Screen", "Book List"), _STALE, _STALE.replace("pick-the-book", "pick-it"))).to(
+                raise_error(LinkReachesNothing, contain(f"{_BROWSE}/pick-it")))
+
+        with it("should leave the file as it was"):
+            expect(self.shop.text).to(equal(self.text))
+
+    with context("an old field of steps served alone taken out"):
+        with before.all:
+            self.shop = _Shop(map_written=_STALE_WRITTEN)
+            inspect.unwrap(Screen.remove_steps_served_alone)(self.shop.node("Screen", "Book List"), "step_keys")
+
+        with it("should take the field off the screen's record"):
+            expect(json.loads(self.shop.text)["screens"][0]).not_to(have_key("step_keys"))
+
+        with it("should leave nothing for steps-reach-a-screen-through-pairs to report"):
+            expect(BY_SLUG["steps-reach-a-screen-through-pairs"].check(self.shop.node("Screen", "Book List"), None)).to(equal([]))
+
+    with context("an old field of steps served alone taken out that the screen does not hold"):
+        with before.all:
+            self.shop = _Shop(map_written=_STALE_WRITTEN)
+            self.text = self.shop.text
+
+        with it("should refuse it, naming the fields it holds"):
+            expect(lambda: inspect.unwrap(Screen.remove_steps_served_alone)(self.shop.node("Screen", "Book List"), "story_steps")).to(
+                raise_error(StepsNotServedAlone, contain("step_keys")))
+
+        with it("should leave the file as it was"):
+            expect(self.shop.text).to(equal(self.text))

@@ -140,6 +140,20 @@ with description("a link from a UX map to a story map's node") as self:
         with it("should leave a link to a story the rename did not move as it was"):
             expect(self.project.links[1]).to(equal(OTHER_STORY))
 
+    # Card eaf2eba72906: about 60 scenario links of the canvas's ux.json named old paths; a scenario renamed through its
+    # tool carries them.
+    with description("that a Stories tool renames the scenario it names"):
+        with before.all:
+            self.project = LinkedProject()
+            self.project.call("story-map.show", file=SCENARIOS_FILE)
+            self.project.call("scenario.rename", file=SCENARIOS_FILE, read_path=SCENARIO, name="List all books")
+
+        with it("should name the scenario's new path"):
+            expect(self.project.links[2]).to(equal(f"{STORY}/list-all-books"))
+
+        with it("should name each step under it at its new path"):
+            expect(self.project.links[3:]).to(equal([f"{STORY}/list-all-books/step-2", f"{STORY}/list-all-books/step-3"]))
+
     with description("that a Stories tool moves a step before the step it names"):
         with before.all:
             self.project = LinkedProject()

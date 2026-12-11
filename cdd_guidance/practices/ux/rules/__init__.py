@@ -12,6 +12,7 @@ from cdd_guidance.practices.ux.rules.screen_rules import (
     InteractionCarriesAWholePair,
     InteractionNamesAreUnique,
     StepsReachAScreenThroughPairs,
+    ShownLinksNameANode,
     ScreenIsACombinationOfViews,
     ScreenNamesUseDomainTerms,
     ScreenStoryBudget,
@@ -30,6 +31,7 @@ RULES: tuple = (
     InteractionCarriesAWholePair(),
     InteractionNamesAreUnique(),
     StepsReachAScreenThroughPairs(),
+    ShownLinksNameANode(),
     ScreenIsACombinationOfViews(),
     ColoursFromTheTheme(),
 )

@@ -156,6 +156,24 @@ class LinkNotShown(ValueError):
 
 # The fact each kind a screen or control shows is kept in, as every format writes it.
 _SHOWN_FACTS = {"Story": "story_keys", "Scenario": "scenario_keys"}
+# The tools that change which stories and scenarios a screen or control shows, each an edit of its one ``shown`` fact.
+SHOWN_EDITS = ("move_shown_to", "remove_shown", "relink_shown")
+
+
+class LinkReachesNothing(ValueError):
+    """A shows link pointed at a path no story or scenario of the story map is at."""
+
+    def __init__(self, holder: "ServesStories", written: str, kind: str) -> None:
+        super().__init__(f"{written!r} names no {kind.lower()} on the story map, so {holder.name!r} cannot show it: point it at "
+                         f"the path of the {kind.lower()} as the story map holds it, such as one a rename or a move gave it.")
+
+
+class StepsNotServedAlone(ValueError):
+    """A take-out names an old field of steps served alone that the screen or control does not hold."""
+
+    def __init__(self, holder: "ServesStories", field: str) -> None:
+        held = ", ".join(holder._graph_node.get_fact("steps_served_alone") or {}) or "none"
+        super().__init__(f"{holder.name!r} holds no {field!r} of steps served alone; the fields it holds: {held}")
 
 
 class InteractionNameShared(ValueError):
@@ -228,7 +246,9 @@ class ServesStories(UxNode):
         node's."""
         if change.operation in INTERACTION_EDITS:
             return "interactions"
-        return "shown" if change.operation == "move_shown_to" else super().fact_edited(change)
+        if change.operation == "remove_steps_served_alone":
+            return "steps_served_alone"
+        return "shown" if change.operation in SHOWN_EDITS else super().fact_edited(change)
 
     def show_story(self, story: Node | str) -> None:
         """A story this node serves: the Story, or the link a format writes to it, ``[Story](#epic/story)``."""
@@ -326,6 +346,51 @@ class ServesStories(UxNode):
         self.rendered("set_shown", story_keys=kept["Story"], scenario_keys=kept["Scenario"])
         other.rendered("set_shown", story_keys=added["Story"], scenario_keys=added["Scenario"])
         return self
+
+    def shown_removed(self, shown: List[str]) -> "ServesStories":
+        """Take each story and scenario link of shown, a markdown link this node shows, found by its path, off this node:
+        written on its record and unlinked on the knowledge graph as a read links what it shows; answer this node. A link
+        this node does not show is refused before any line is written (*LinkNotShown*)."""
+        held = {kind: list(self._graph_node.get_fact(fact) or []) for kind, fact in _SHOWN_FACTS.items()}
+        for written in shown:
+            path = _when_named(written)
+            if not any(_when_named(link) == path for links in held.values() for link in links):
+                raise LinkNotShown(self, written)
+            held = {kind: [link for link in links if _when_named(link) != path] for kind, links in held.items()}
+        return self.rendered("set_shown", story_keys=held["Story"], scenario_keys=held["Scenario"])
+
+    def shown_relinked_to(self, shown: str, to: str) -> "ServesStories":
+        """Put to, a markdown link to the path of a story or scenario, in the place of shown, a link this node shows,
+        found by its path, of the same kind: written on its record and linked on the knowledge graph as a read links it;
+        answer this node. A link this node does not show (*LinkNotShown*), and one whose path names no node of its kind on
+        the story map (*LinkReachesNothing*), are refused before any line is written."""
+        held = {kind: list(self._graph_node.get_fact(fact) or []) for kind, fact in _SHOWN_FACTS.items()}
+        path = _when_named(shown)
+        kind = next((kind for kind, links in held.items() if any(_when_named(link) == path for link in links)), None)
+        if kind is None:
+            raise LinkNotShown(self, shown)
+        story_tree = StoryTree.of_graph(self._graph_node.practice.reading.graph)
+        if story_tree is not None and StoryLink.from_shown(kind, to).found_in(story_tree) is None:
+            raise LinkReachesNothing(self, to, kind)
+        replaced = []
+        for link in held[kind]:
+            if _when_named(link) != path:
+                replaced.append(link)
+            elif to not in replaced:
+                replaced.append(to)
+        held[kind] = replaced
+        return self.rendered("set_shown", story_keys=held["Story"], scenario_keys=held["Scenario"])
+
+    def steps_served_alone_removed(self, field: str) -> "ServesStories":
+        """Take field, an old field of steps this node still serves on their own (``step_keys``, ``step_states``,
+        ``story_steps``, ``item_story_steps``), off its record and the knowledge graph, once its steps are paired as
+        interactions; answer this node. A field it does not hold is refused before any line is written
+        (*StepsNotServedAlone*)."""
+        held = dict(self._graph_node.get_fact("steps_served_alone") or {})
+        if field not in held:
+            raise StepsNotServedAlone(self, field)
+        del held[field]
+        return self.rendered("set_steps_served_alone", steps_served_alone=held)
 
     def interaction_taken_out(self, interaction: str) -> "ServesStories":
         """Take this node's interaction (its When's path, a link to its When, its name or its path's last part) out of its
@@ -468,6 +533,36 @@ class Control(ServesStories):
         When, else by its name; a name interactions with other Whens share is refused (*InteractionNameShared*), and
         *InteractionNotFound* answers for none."""
         return self.interaction_taken_out(interaction)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_shown(self, shown: list[str]) -> Control:
+        """Take each story and scenario this control shows, of shown, each a markdown link to its path such as
+        ``[Browse Books](#shop/browse-books)``, off it: written on its record and on the knowledge graph; answer this
+        control. For a link whose path names nothing on the story map (``shown-links-name-a-node``). A link it does not
+        show is refused before any line is written (*LinkNotShown*)."""
+        return self.shown_removed(shown)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def relink_shown(self, shown: str, to: str) -> Control:
+        """Point shown, a story or scenario link this control shows, at to, a markdown link to the path of a story or
+        scenario of the same kind, in its place, such as a scenario a rename or a move gave a new path: written on its
+        record and on the knowledge graph; answer this control. A link it does not show (*LinkNotShown*), and one whose
+        path names nothing on the story map (*LinkReachesNothing*), are refused before any line is written."""
+        return self.shown_relinked_to(shown, to)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_steps_served_alone(self, field: str) -> Control:
+        """Take field, an old field of steps this control still serves on their own (``step_keys``, ``step_states``,
+        ``story_steps`` or ``item_story_steps``), out of its record, once each of its steps is paired as an interaction
+        (``steps-reach-a-screen-through-pairs``); answer this control. A field it does not hold is refused before
+        any line is written (*StepsNotServedAlone*)."""
+        return self.steps_served_alone_removed(field)
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -683,6 +778,36 @@ class Screen(ServesStories):
         When, else by its name; a name interactions with other Whens share is refused (*InteractionNameShared*), and
         *InteractionNotFound* answers for none."""
         return self.interaction_taken_out(interaction)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_shown(self, shown: list[str]) -> Screen:
+        """Take each story and scenario this screen shows, of shown, each a markdown link to its path such as
+        ``[Browse Books](#shop/browse-books)``, off it: written on its record and on the knowledge graph; answer this
+        screen. For a link whose path names nothing on the story map (``shown-links-name-a-node``). A link it does not
+        show is refused before any line is written (*LinkNotShown*)."""
+        return self.shown_removed(shown)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def relink_shown(self, shown: str, to: str) -> Screen:
+        """Point shown, a story or scenario link this screen shows, at to, a markdown link to the path of a story or
+        scenario of the same kind, in its place, such as a scenario a rename or a move gave a new path: written on its
+        record and on the knowledge graph; answer this screen. A link it does not show (*LinkNotShown*), and one whose
+        path names nothing on the story map (*LinkReachesNothing*), are refused before any line is written."""
+        return self.shown_relinked_to(shown, to)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_steps_served_alone(self, field: str) -> Screen:
+        """Take field, an old field of steps this screen still serves on their own (``step_keys``, ``step_states``,
+        ``story_steps`` or ``item_story_steps``), out of its record, once each of its steps is paired as an interaction
+        (``steps-reach-a-screen-through-pairs``); answer this screen. A field it does not hold is refused before
+        any line is written (*StepsNotServedAlone*)."""
+        return self.steps_served_alone_removed(field)
 
     @mcp
     @agent_tool
