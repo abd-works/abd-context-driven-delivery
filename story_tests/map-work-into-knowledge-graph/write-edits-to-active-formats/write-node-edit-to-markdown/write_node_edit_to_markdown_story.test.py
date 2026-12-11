@@ -1036,20 +1036,29 @@ with story("Write Node Edit To Markdown"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
     with scenario("A rename markdown cannot write yet fails for markdown alone and keeps the change"):
-        with given("the markdown format is active for the DDD practice's model, and python for its tactics, and .context/domain-model.md writes the repository OrderRepository as a block inside the card of its root Order, which markdown cannot rename yet"):
+        with given("the markdown format is active for the DDD practice's model, and python for its tactics, and `.context/domain-model.md` writes the repository *OrderRepository* as a block inside the card of its root *Order*, which markdown cannot rename yet"):
             self.model_text = DOMAIN_MODEL_TEXT.replace("\n#### OrderRepository <<Repository>>\n\n", "\n**OrderRepository** «Repository»\n")
             self.project = MarkdownProject(DOMAIN_MODEL, self.model_text, "ddd", "model", also={AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"})
             self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "ddd", "fidelity": "tactics", "format": "python", "is_chosen": True})
             self.failures = FailuresTold()
-        with when("the Agent renames the repository OrderRepository its code declares, naming it by ordering/order/order.py"):
+        with when("the **Agent** renames the repository *OrderRepository* its code declares, naming it by `ordering/order/order.py`"):
             # Agent -> domain-class.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("markdown", change)
             #   -> PersistentNode._place_renamed -> DomainClass.renamed_on_own_lines -> OwnLinesNotWritten -> WriteFailuresTold.failed(FailedWrite)
             self.project.call_from_chat("domain-class.rename", file=AGGREGATE_CODE, read_path="ordering/order/order-repository", name="OrderArchive")
-        with then("the chat is sent a Failed Write naming the rename, the markdown format and the code file"):
+        with then("the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the markdown format and the code file"):
             expect([told for told in self.failures.told if told.startswith(f"markdown could not write change 1 (rename on ordering/order/order-repository) to {AGGREGATE_CODE}")]).not_to(be_empty)
-        with and_(".context/domain-model.md is as it was"):
+        with and_("`.context/domain-model.md` is as it was"):
             expect(self.project.written).to(equal(self.model_text))
-        with and_("the Change Log keeps the rename for the model's markdown while python has passed it"):
+        with and_("the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename for the model's markdown while python has passed it"):
             log = ToolCall({}, self.project.root).session.graph.changes
             expect((log.position_of(FidelityFormat("ddd", "model", "markdown")), log.position_of(FidelityFormat("ddd", "tactics", "python")))).to(equal((0, 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
+    with scenario("A story renamed on the story map warns on every read while the folder of its old path keeps its story files"):
+        with given("the **Agent** renamed the story *Open Story UI Side Panel From Chat Bar* to *Open Story UI Beside The Chat* on the story map, and its scenarios file and its story test in code still sit in the folder of its old path under `story_tests`"):
+            pass
+        with when("the knowledge graph is built again from the files, as a full rebuild reads them"):
+            pass
+        with then("the story at its new path warns that the scenarios and the acceptance tests fidelities still keep it in the folder of its old path, found from the rename the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps by its paths alone"):
+            pass
+        with and_("once generating the scenarios has moved the story's files to the folder of its new path, the next read warns of the old folder no more"):
+            pass
