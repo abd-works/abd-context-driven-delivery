@@ -3,8 +3,8 @@
 *Tools* are standalone toolsets an agent or an application calls beside the practices: *SubAgent* hands work to a background sub-agent, *Echo* shows an action's instructions inside a do-not-follow fence, *Granola* files meeting notes and writes the ones that matter as `.context` files, *PromptLog* writes what crossed to the model into the open session's logs, *PromptNotify* shows a toast naming the guidance a tool call used, and the prompt queue (*Queue*, *Bot*, *Item*, *ItemStep*) keeps the work a chat has queued for itself and its robots. Each sits in its own package (`tools/sub_agent`, `tools/echo`, `tools/granola`, `tools/prompt_log`, `tools/prompt_notify`, `tools/prompt_queue`) and imports none of the others; they share one card, `tools/.context/module-context.md`. `tools/drawio_viewer` is a small local web server beside them, not a toolset, and imports nothing from the framework. Nothing in the framework imports this module. The whole model of PromptNotify, internals included, is `tools/prompt_notify/.context/prompt-notify-model.md`; that document is canonical for it.
 
 - **Purpose:** Hold the toolsets that are useful on their own, outside any one practice or action: delegating to a sub-agent, reading what an action instructs, filing meeting notes as context, and showing and logging what crosses to the model.
-- **Seam (terms):** SubAgent, Echo, Granola, PromptLog, PromptNotify, ToastFile, Queue, Bot, Item, ItemStep, ItemSteps, ChatIdNotAnId, ChatNotKnown, QueueFileUnreadable, StepStateUnknown, StepNotPlanned, HumanStepIsThePersons, ItemTextEmpty, SavedQueueNotFound, RobotNotNamed, RobotNameTaken, FullRunTiersUnknown, NoPromptsToSend, PromptsSentToOwnChat, RobotRunsUnreadable, PromptNotQueued, PromptHandedOff, RobotBrief, BriefLevel
-- **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/hooks, harness/mcp, harness/guidance, harness/chat, space/session
+- **Seam (terms):** SubAgent, Echo, Granola, PromptLog, PromptNotify, ToastFile, Queue, Bot, Item, ItemStep, ItemSteps, ChatIdNotAnId, ChatNotKnown, QueueFileUnreadable, StepStateUnknown, StepNotPlanned, HumanStepIsThePersons, ItemTextEmpty, SavedQueueNotFound, RobotNotNamed, RobotNameTaken, FullRunTiersUnknown, NoPromptsToSend, PromptsSentToOwnChat, RobotRunsUnreadable, PromptNotQueued, PromptHandedOff, RobotBrief, BriefLevel, RobotSession, ClosingSession, RobotCloseChoices, RobotSessionNotFound
+- **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/hooks, harness/mcp, harness/guidance, harness/chat, space/session, space/kanban (Leaving, the steps closing a ticket takes)
 
 ## SubAgent
 
@@ -148,6 +148,14 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + is_on: bool
 + is_sub_agent_mode: bool
 	// on for a chat that never chose
++ is_session_per_robot: bool
+	// whether each robot works in a session of its own, a ticket's worktree and branch, rather than the lead's checkout; off for a chat that never chose
++ robot_close_choices: list[str]
+	// what a robot does with its session's work as it closes it, the close dialog's words (Leaving: handoff, commit, push, merge, delete_branch, delete_worktree), chosen once as session per robot is switched on and kept for every robot; only delete_worktree until chosen
++ robot_sessions: dict[str, RobotSession]
+	// each robot's session by the robot's name as the queue spells it; a robot with none is left out
++ closing_sessions: list[ClosingSession]
+	// each robot whose session is done (Bot.is_session_done), with its session and robot_close_choices, for the band to close through ticket.close, asking nothing
 + handed_off_cards: list[str]
 	// the ids of the cards the chat's latest handoff took off it (keep_with_handoff); the band tells each robot still working one that its card went with the handoff, then forgets the robot
 + is_message_note_due: bool
@@ -181,6 +189,16 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + switch_sub_agent_mode_on(): dict
 + switch_sub_agent_mode_off(): dict
 	// every card keeps its robot, so switching it on again finds the robots as they were
++ close_choices_of_robots(): RobotCloseChoices
+	// what the chat bar's close choices offer when session per robot is switched on: every step of leaving (LEAVE_STEPS) and robot_close_choices chosen
++ switch_session_per_robot_on(close_choices: list[str]): dict
+	// keeps close_choices as robot_close_choices for every robot, each checked by Leaving (a step it does not take raises UnknownLeavingStepError, nothing kept)
++ switch_session_per_robot_off(): dict
+	// every robot keeps its session and the close choices, so switching it on again finds them as they were
++ open_robot_session(robot: str, session: RobotSession): dict
+	// session becomes the robot's, in place of any it had; a robot with no name raises RobotNotNamed
++ leave_robot_session(robot: str): dict
+	// the robot has no session
 + flush(): dict
 	// takes off the finished items only (Item.is_finished), archived; every open item, every done item whose [review summary] waits on the person's tick, and every bot's theme stay; with none done, nothing is taken off; the queue band's flush button calls it
 + take_off_items(taken: Callable[[Item], bool]): dict
@@ -193,7 +211,7 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + take_up_handoff(handoff: Handoff): int
 	// registered through OpenSessions.on_session_opened: once per handoff, loads the queue it kept exactly (bots, themes, cards, steps, states, is_on) when it holds a card not done, archiving the queue replaced; answers the cards not done loaded, 0 when none, and the handoff's next steps are queued instead
 + hand_out(handed: dict[str, str]): dict
-	// what the lead hands out in sub-agent mode: {unassigned, working, cards, lead}; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over; lead is the first card of the bot lead that waits, which no robot is handed, handed once as a robot's card is: while handed names it for lead and it is still the lead's card to work, lead is none and working names lead, counted against none of the 4
+	// what the lead hands out in sub-agent mode: {unassigned, working, cards, lead, without_session}; with session per robot on, a robot with a card waiting but no session is not started and is listed in without_session, and each card handed carries its robot's session, session_file, branch and worktree, the folder the robot's sub-agent starts in; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over; lead is the first card of the bot lead that waits, which no robot is handed, handed once as a robot's card is: while handed names it for lead and it is still the lead's card to work, lead is none and working names lead, counted against none of the 4
 + ask_full_run(tiers: list[str]): dict
 	// the person's full-run request from the band: queues a card on the bot lead asking for the whole of each tier named (unit, heavy, e2e, in that order), {"ok": true, "id": ...}; no tier, or a tier none of those, raises FullRunTiersUnknown
 + send_to_chat(items: list[str], to_chat: str): dict
@@ -246,6 +264,10 @@ The items one chat has queued, in the order they will be done, kept in a file in
 ---<<holds>>--> Bot
 ---<<answers done items as>>--> DonePromptBrief
 ---<<answers>>--> WaitingDecision
+---<<keeps each robot's>>--> RobotSession
+---<<answers>>--> ClosingSession
+---<<answers>>--> RobotCloseChoices
+---<<checks close choices with>>--> Leaving
 
 ## Bot
 
@@ -262,6 +284,10 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 	// its first item that waits (Item.is_waiting): never done, asking a decision, or waiting on another chat
 + is_lead: bool
 	// whether it stands for the lead chat itself (LEAD_ROBOT), which works its cards and starts no robot for them
++ session: RobotSession | None
+	// the session it works in, its ticket's worktree and branch; none while it has none
++ is_session_done: bool
+	// whether it has a session and cards, and every card is finished (Item.is_finished): its last card done, the person's [human review] on it accepted, no [review summary] waiting; while a review waits the session stays open
 ----
 + load(chat: str, bot: str, call: ToolCall): Bot
 + new(chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, kind: str = "", call: ToolCall): dict
@@ -276,7 +302,7 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 	// the robot's name press in the band: every item of it and its theme move to name in one change of the queue's file; a name of only spaces, or its own, changes nothing; a name another bot has (no regard to case) or the lead's raises RobotNameTaken
 	-> Queue.rename_bot
 + remove(): dict
-	// its items go back to no bot, keeping their work; its theme and kind come off
+	// its items go back to no bot, keeping their work; its theme, kind and session come off
 	-> Queue.remove_bot
 + flush(): dict
 	// takes off its finished items only (Item.is_finished), archived, as queue.flush does for the whole queue; its open items and its theme stay; the robot line's flush button calls it
@@ -558,6 +584,48 @@ An item a call creates whole: its text, and the steps planned for it, in order, 
 ------
 + text: str
 + steps: list[str]
+----
+
+## RobotSession
+
+The session a robot works in, as the queue keeps it: the ticket's session by name, its session.json from the project, the branch it works on and its own worktree, the folder the robot's sub-agent starts in. Read from the session once, when it becomes the robot's.
+
+------
++ session: str
++ session_file: str
++ branch: str
++ worktree: str
+	// empty for a session with no worktree of its own
+----
+
+## ClosingSession
+
+A robot whose session is done, for the band to close as the chat bar's close dialog does (ticket.close), asking nothing.
+
+------
++ robot: str
++ session: str
++ leaving: list[str]
+	// the queue's robot_close_choices
+----
+
+## RobotCloseChoices
+
+What the close choices offer when session per robot is switched on, shaped as ticket.close_choices answers them so the chat bar's close choices draw them: every step of leaving, and those chosen.
+
+------
++ choices: list[str]
++ chosen: list[str]
+----
+
+## RobotSessionNotFound : LookupError
+
+A robot was given a session the call cannot find by its session.json.
+
++ RobotSessionNotFound(robot: str, session_file: str)
+------
++ robot: str
++ session_file: str
 ----
 
 ## DonePromptBrief

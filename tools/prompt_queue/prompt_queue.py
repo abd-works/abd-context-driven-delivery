@@ -23,6 +23,7 @@ from harness.installation.data_class import data_field, data_of, identity, langu
 from harness.installation.files import command
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import mcp
+from space.kanban.ticket_checkout import LEAVE_DELETE_WORKTREE, LEAVE_STEPS, Leaving
 from space.session.handoffs import Handoff, Handoffs
 from tools.prompt_queue.queue_page import QueuePage
 from tools.prompt_queue.step_tool import StepTool
@@ -97,6 +98,13 @@ _IS_SUB_AGENT_MODE = "is_sub_agent_mode"
 _THEMES = "themes"
 # The key under which the queue's file keeps each robot's kind, beside its theme, by the robot's name as the queue spells it.
 _KINDS = "kinds"
+# The keys under which the queue's file keeps whether each robot works in a session of its own, what a robot does with
+# its session's work as it closes it, and each robot's session, by the robot's name as the queue spells it.
+_IS_SESSION_PER_ROBOT = "is_session_per_robot"
+_ROBOT_CLOSE_CHOICES = "robot_close_choices"
+_ROBOT_SESSIONS = "robot_sessions"
+# What closing a robot's session does until the person chooses: only its worktree goes, so its branch keeps the work.
+ROBOT_CLOSE_DEFAULT = (LEAVE_DELETE_WORKTREE,)
 # The kinds a robot is started as: strategic on the strongest model, tactical on a cheaper one, as the hand-out chooses
 # its agent; the band draws each kind with its own robots.
 ROBOT_KINDS = ("strategic", "tactical")
@@ -372,6 +380,34 @@ class NewItem(TypedDict):
     text: str
     title: str
     steps: NotRequired[list[str]]
+
+
+class RobotSession(TypedDict):
+    """The session a robot works in, as the queue keeps it: the ticket's session by name, its session.json from the
+    project, the branch it works on and its own worktree, the folder the robot's sub-agent starts in, empty for a session
+    with none. Read from the session once, when it becomes the robot's."""
+
+    session: str
+    session_file: str
+    branch: str
+    worktree: str
+
+
+class ClosingSession(TypedDict):
+    """A robot whose session is done, for the band to close as the chat bar's close dialog does (ticket.close), asking
+    nothing: the robot, its session, and what closing does with the work, the queue's close choices for robots."""
+
+    robot: str
+    session: str
+    leaving: list[str]
+
+
+class RobotCloseChoices(TypedDict):
+    """What the close choices offer when session per robot is switched on, shaped as ticket.close_choices answers them,
+    so the chat bar's close choices draw them: every step of leaving, and those chosen."""
+
+    choices: list[str]
+    chosen: list[str]
 
 
 def _ok(**created: object) -> dict:
@@ -1382,6 +1418,18 @@ class Bot:
         """Whether it stands for the lead chat itself, which works the cards given to it and starts no robot for them."""
         return self._name.casefold() == LEAD_ROBOT
 
+    @property
+    def session(self) -> RobotSession | None:
+        """The session it works in, its ticket's worktree and branch; none while it has none."""
+        return self._queue.robot_sessions.get(self._name)
+
+    @property
+    def is_session_done(self) -> bool:
+        """Whether its session's work is over: it has a session and cards, and every card is finished, its last card
+        done once the person accepted its [human review], and no [review summary] waits; while a review waits the
+        session stays open."""
+        return self.session is not None and bool(self.items) and all(item.is_finished for item in self.items)
+
     def is_working(self, handed: str) -> bool:
         """Whether its robot still works the item whose id is handed, the card it was last handed: that card is still
         its card to work. A robot whose handed card is done, or waits now, is free for its next card."""
@@ -1408,7 +1456,7 @@ class Bot:
     @mcp
     @agent_tool
     def remove(self) -> dict:
-        """Take this bot off the queue: its items go back to no bot, keeping their work, and its theme comes off. Answers only that it worked."""
+        """Take this bot off the queue: its items go back to no bot, keeping their work, and its theme, its kind and its session come off; its session stays open on the board. Answers only that it worked."""
         return self._queue.remove_bot(self._name)
 
     @mcp
@@ -1435,8 +1483,29 @@ class Bot:
         """Keep one run of this bot's sub-agent, which the queue mod sends each time that sub-agent ends a turn: card, the id of the card it was handed, the tokens it has used and the seconds it has run. Its outcome is read from the card as it stands: done, waiting on the person, waiting on another chat, or stopped with the card not done; a card that went with the chat's handoff is kept as handed off, not refused. Answers only that it worked."""
         return self._queue.keep_robot_run(self._name, card, tokens, seconds)
 
+    @mcp
+    @agent_tool
+    def open_session(self, session_file: str, *, call: ToolCall) -> dict:
+        """The chat bar's session list, opened for this bot from the + on its line in the queue band: make the session whose session.json is session_file, as ticket.activate answers it (session_path), this bot's session, with the branch it works on and its own worktree, where its robot's sub-agent starts and works, in place of any session it had. A session the call cannot find is refused with RobotSessionNotFound. Answers only that it worked."""
+        found = call.session_named(session_file)
+        if found is None:
+            raise RobotSessionNotFound(self._name, session_file)
+        return self._queue.open_robot_session(self._name, _robot_session_of(found))
+
+    @mcp
+    @agent_tool
+    def leave_session(self) -> dict:
+        """The queue band, once it closed this bot's done session through ticket.close: the bot has no session, so with session per robot on it is not started again until it is given one. Answers only that it worked."""
+        return self._queue.leave_robot_session(self._name)
+
     def _holds(self, item: Item) -> bool:
         return item.robot.casefold() == self._name.casefold()
+
+
+def _robot_session_of(session: Session) -> RobotSession:
+    """session as a robot keeps it: its name, its session.json from the project, its branch and its own worktree."""
+    worktree = session.checkout.own_worktree
+    return RobotSession(session=session.name, session_file=session.session_file_from_project, branch=session.branch, worktree=str(worktree.root) if worktree is not None else "")
 
 
 @identity("id")
@@ -1481,6 +1550,16 @@ class DonePromptBrief:
         """Its steps as the band reads them, so a card the person's last review tick finished still shows the work it
         did."""
         return self._prompt.steps.shown
+
+
+class RobotSessionNotFound(LookupError):
+    """A robot was given a session the call cannot find by its session.json, so the robot would work nowhere anyone
+    can see."""
+
+    def __init__(self, robot: str, session_file: str) -> None:
+        super().__init__(f"no session has the session.json {session_file!r}, so {robot} was given no session: pick an open ticket, a new session or a Backlog item from its session list")
+        self.robot = robot
+        self.session_file = session_file
 
 
 class RobotNameTaken(ValueError):
@@ -1739,6 +1818,35 @@ class Queue:
         return dict(self._file.read().get(_KINDS, {}))
 
     @property
+    @data_field
+    def is_session_per_robot(self) -> bool:
+        """Whether each robot works in a session of its own, a ticket's worktree and branch, rather than the lead's
+        checkout: a robot with no session is then not started. Off for a chat that never chose."""
+        return self._file.read().get(_IS_SESSION_PER_ROBOT, False) is True
+
+    @property
+    @data_field
+    def robot_close_choices(self) -> list[str]:
+        """What a robot does with its session's work as it closes it, in the close dialog's words (handoff, commit,
+        push, merge, delete_branch, delete_worktree), chosen once as session per robot is switched on and kept for every
+        robot; only delete_worktree until chosen, so a closed session's branch keeps its work."""
+        return list(self._file.read().get(_ROBOT_CLOSE_CHOICES, ROBOT_CLOSE_DEFAULT))
+
+    @property
+    @data_field
+    def robot_sessions(self) -> dict[str, RobotSession]:
+        """Each robot's session by the robot's name as the queue spells it; a robot with none is left out."""
+        return {robot: RobotSession(**kept) for robot, kept in self._file.read().get(_ROBOT_SESSIONS, {}).items()}
+
+    @property
+    @data_field
+    def closing_sessions(self) -> list[ClosingSession]:
+        """Each robot whose session is done (Bot.is_session_done), with its session and the close choices for robots,
+        which the queue band closes through ticket.close, asking nothing, then takes off the robot."""
+        leaving = self.robot_close_choices
+        return [ClosingSession(robot=bot.name, session=bot.session["session"], leaving=leaving) for bot in self.bots if bot.session is not None and bot.is_session_done]
+
+    @property
     @data_field(reference=True)
     def next(self) -> Item | None:
         """The item to do next, where the queue's pointer stands: the first that waits, neither done nor asking a
@@ -1963,6 +2071,47 @@ class Queue:
 
     @mcp
     @agent_tool
+    def close_choices_of_robots(self) -> RobotCloseChoices:
+        """Answer what the chat bar's close choices offer as the person switches session per robot on, shaped as ticket.close_choices answers them: choices, every step of closing a ticket's session (handoff, commit, push, merge, delete_branch, delete_worktree), and chosen, the queue's close choices for robots, only delete_worktree until the person chose. Changes nothing."""
+        return RobotCloseChoices(choices=list(LEAVE_STEPS), chosen=self.robot_close_choices)
+
+    @mcp
+    @agent_tool
+    def switch_session_per_robot_on(self, close_choices: list[str]) -> dict:
+        """Switch session per robot on for this chat, from the chat bar's close choices: each robot works in a session of its own, a ticket's worktree and branch, and is not started until it has one; close_choices, the steps the person chose there (handoff, commit, push, merge, delete_branch, delete_worktree), is what every robot does with its session's work as it closes it once its last card is done and reviewed. A step closing a ticket does not take is refused with UnknownLeavingStepError, and nothing is kept. Answers only that it worked."""
+        Leaving(close_choices)
+        with self._file.held():
+            self._file.write({**self._file.read(), _IS_SESSION_PER_ROBOT: True, _ROBOT_CLOSE_CHOICES: [step for step in LEAVE_STEPS if step in close_choices]})
+        return _ok()
+
+    @mcp
+    @agent_tool
+    def switch_session_per_robot_off(self) -> dict:
+        """Switch session per robot off for this chat: robots work in the lead's checkout again, and every robot keeps its session and the close choices, so switching it on again finds them as they were. Answers only that it worked."""
+        return self._kept(_IS_SESSION_PER_ROBOT, False)
+
+    def open_robot_session(self, robot: str, session: RobotSession) -> dict:
+        """Make session the session of the bot named robot, in place of any it had; a bot with no name is refused."""
+        if not robot.strip():
+            raise RobotNotNamed(robot, session["session"])
+        with self._file.held():
+            self._keep_robot_session(self._robot_as_spelled(robot), session)
+        return _ok()
+
+    def leave_robot_session(self, robot: str) -> dict:
+        """The bot named robot has no session."""
+        with self._file.held():
+            self._keep_robot_session(robot, None)
+        return _ok()
+
+    def _keep_robot_session(self, robot: str, session: RobotSession | None) -> None:
+        """Keep session as robot's, or take robot's off for none, beside the other robots' sessions. Its caller holds
+        the queue's file."""
+        sessions = {held: kept for held, kept in self.robot_sessions.items() if held.casefold() != robot.casefold()}
+        self._file.write({**self._file.read(), _ROBOT_SESSIONS: {**sessions, **({robot: session} if session is not None else {})}})
+
+    @mcp
+    @agent_tool
     def flush(self) -> dict:
         """Take the done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, and leave the work still to do, every done item whose reviewer's [review summary] still waits on the person's tick, and every bot's theme. With no item done, nothing is taken off: every open item stays, so a flush never takes off work a bot may be doing. Answers only that it worked."""
         return self.take_off_items(lambda item: item.is_finished)
@@ -2035,17 +2184,24 @@ class Queue:
     @mcp
     @agent_tool
     def hand_out(self, handed: dict[str, str]) -> dict:
-        """Answer what the lead hands out next in sub-agent mode, where every card belongs to a bot. handed is the card each robot was last handed, its id by the robot's name. While any open card is on no bot, unassigned lists each, id and text, and no card is handed out: the lead gives each one a bot by its code area first. Otherwise cards lists the bots to send work to, in queue order, each with its card to work (its first card that waits to be done: never a done card, one waiting on the person, or one waiting on another chat), at most 4 robots running at once: working lists the bots still working the card they were handed, which count against the 4 and are handed nothing. A bot with no card waiting is not started. A card given to the bot lead is the lead's own small card: lead names the lead's first such card that waits, id and text, which no robot is handed, and none while it has none. The lead is handed its card once, as a robot is: while handed names that card for lead and it is still the lead's card to work, lead is none and working names lead, which counts against none of the 4. Changes nothing."""
+        """Answer what the lead hands out next in sub-agent mode, where every card belongs to a bot. handed is the card each robot was last handed, its id by the robot's name. While any open card is on no bot, unassigned lists each, id and text, and no card is handed out: the lead gives each one a bot by its code area first. Otherwise cards lists the bots to send work to, in queue order, each with its card to work (its first card that waits to be done: never a done card, one waiting on the person, or one waiting on another chat), at most 4 robots running at once: working lists the bots still working the card they were handed, which count against the 4 and are handed nothing. A bot with no card waiting is not started. A card given to the bot lead is the lead's own small card: lead names the lead's first such card that waits, id and text, which no robot is handed, and none while it has none. The lead is handed its card once, as a robot is: while handed names that card for lead and it is still the lead's card to work, lead is none and working names lead, which counts against none of the 4. With session per robot on, a bot with a card waiting but no session is not started: without_session lists it, and each card handed carries its bot's session, session_file, branch and worktree, the folder its sub-agent starts and works in. Changes nothing."""
         lead = Bot(self, LEAD_ROBOT)
         bots = [bot for bot in self.bots if not bot.is_lead]
         unassigned = [{"id": item.id, "text": item.text} for item in self.items if not item.is_done]
         handed_to = {robot.casefold(): card for robot, card in handed.items()}
         working = [bot for bot in bots if bot.is_working(handed_to.get(bot.name.casefold(), ""))]
-        free = [bot for bot in bots if bot not in working and bot.next_item is not None]
+        waiting = [bot for bot in bots if bot not in working and bot.next_item is not None]
+        without_session = [bot for bot in waiting if self.is_session_per_robot and bot.session is None]
+        free = [bot for bot in waiting if bot not in without_session]
         room = 0 if unassigned else max(0, MOST_ROBOTS_AT_ONCE - len(working))
-        cards = [{"bot": bot.name, "id": bot.next_item.id, "text": bot.next_item.text} for bot in free[:room]]
+        cards = [{"bot": bot.name, "id": bot.next_item.id, "text": bot.next_item.text, **self._session_handed(bot)} for bot in free[:room]]
         is_lead_working = lead.is_working(handed_to.get(LEAD_ROBOT, ""))
-        return {"unassigned": unassigned, "working": [bot.name for bot in working] + ([lead.name] if is_lead_working else []), "cards": cards, "lead": self._lead_card(lead, is_lead_working)}
+        return {"unassigned": unassigned, "working": [bot.name for bot in working] + ([lead.name] if is_lead_working else []), "cards": cards, "lead": self._lead_card(lead, is_lead_working), "without_session": [bot.name for bot in without_session]}
+
+    def _session_handed(self, bot: Bot) -> RobotSession | dict:
+        """The session a card handed to bot carries, with session per robot on: its robot's session, branch and
+        worktree, the folder its sub-agent starts in; nothing while session per robot is off."""
+        return bot.session if self.is_session_per_robot and bot.session is not None else {}
 
     def _lead_card(self, lead: Bot, is_working: bool) -> dict | None:
         card = None if is_working else lead.next_item
@@ -2152,7 +2308,7 @@ class Queue:
         return _ok()
 
     def rename_bot(self, robot: str, name: str) -> dict:
-        """Move every item of the bot named robot, and its theme, to name; a name of only spaces changes nothing, and a
+        """Move every item of the bot named robot, its theme, kind and session, to name; a name of only spaces changes nothing, and a
         name another bot has, or the lead's, is refused."""
         renamed = " ".join(name.split())
         if not renamed:
@@ -2167,8 +2323,12 @@ class Queue:
                     item._assign(renamed)
             themes = self._by_robot_with(self._by_robot_with(self.themes, robot, ""), renamed, theme)
             kinds = self._by_robot_with(self._by_robot_with(self.kinds, robot, ""), renamed, kind)
-            self._keep(held, {_THEMES: themes, _KINDS: kinds})
+            self._keep(held, {_THEMES: themes, _KINDS: kinds, _ROBOT_SESSIONS: self._robot_sessions_renamed(robot, renamed)})
         return _ok()
+
+    def _robot_sessions_renamed(self, robot: str, name: str) -> dict[str, RobotSession]:
+        """Each robot's session, robot's kept under name."""
+        return {name if held.casefold() == robot.casefold() else held: kept for held, kept in self.robot_sessions.items()}
 
     def _refuse_taken_name(self, robot: str, name: str) -> None:
         taken = {item.robot.casefold() for item in self.prompts} | {held.casefold() for held in [*self.themes, *self.kinds]} | {LEAD_ROBOT}
@@ -2176,7 +2336,7 @@ class Queue:
             raise RobotNameTaken(robot, name)
 
     def remove_bot(self, robot: str) -> dict:
-        """Give every item of the bot named robot back to no bot and take its theme and kind off."""
+        """Give every item of the bot named robot back to no bot and take its theme, kind and session off."""
         with self._file.held():
             held = self.prompts
             for item in held:
@@ -2185,6 +2345,7 @@ class Queue:
             self._keep(held)
             self._keep_theme(robot, "")
             self._keep_kind(robot, "")
+            self._keep_robot_session(robot, None)
         return _ok()
 
     def _keep_theme(self, robot: str, theme: str) -> None:
