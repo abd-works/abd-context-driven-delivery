@@ -121,6 +121,19 @@ class PersistentNodeNotFound(LookupError):
         self.kind = kind
 
 
+class NodeFileOutsideProject(LookupError):
+    """A tool named a node in a file outside the folder the call's session graph reads the node's practice from, its
+    project: the graph holds no node of the file, so the call has to come from a chat in the file's own project."""
+
+    def __init__(self, file: Path, project: Path) -> None:
+        super().__init__(
+            f"{file} is outside {project}, the project the calling chat's session reads, so its knowledge graph holds "
+            "no node of it: call the node tool from a chat in that file's project (repos.open opens one)"
+        )
+        self.file = file
+        self.project = project
+
+
 # The edge a node of one practice holds the node of another it is by, such as a DDD building block its class.
 _IS_A = "isA"
 
@@ -306,7 +319,8 @@ class PersistentNode(ModelNode):
     def load(cls, file: str, read_path: str, *, call: ToolCall) -> PersistentNode:
         """The node at read_path read from file, as the knowledge graph of the session the call works in holds it now:
         the graph's own object when the graph holds the one its practice read, else this kind of node standing on the
-        plain node a graph built in a worker or loaded from its saved JSON holds (``from_graph_node``)."""
+        plain node a graph built in a worker or loaded from its saved JSON holds (``from_graph_node``). A file outside
+        the folder the graph reads the practice from is refused (*NodeFileOutsideProject*): the graph never reads it."""
         session = call.session
         held = session.paths.path_named(file)
         graph = session.session_graph
@@ -314,7 +328,10 @@ class PersistentNode(ModelNode):
         # The practice as the graph holds it once loaded, which a graph loaded from its saved JSON made anew.
         practice = graph.graph.practices.of(cls.practice_class)
         in_graph = practice.reading.in_graph
-        read_from = Path(os.path.relpath(held, in_graph.source_root)).as_posix()
+        project = Path(in_graph.source_root).resolve()
+        if not held.is_relative_to(project):
+            raise NodeFileOutsideProject(held, project)
+        read_from = Path(os.path.relpath(held, project)).as_posix()
         found = next((node for node in in_graph.nodes_at_path(read_path) if cls.loads_type(node.type) and _written_in(node, read_from)), None)
         if found is None:
             raise PersistentNodeNotFound(file, read_path, cls)

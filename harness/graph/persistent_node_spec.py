@@ -4,6 +4,7 @@ each practice."""
 
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 from expects import be, be_empty, contain, equal, expect, raise_error
 from mamba import before, context, description, included_context, it, shared_context
@@ -580,3 +581,38 @@ with description("a persistent node standing on its knowledge graph node, sent a
 
     with it("should send the place its node was read from"):
         expect(self.data["source"]["file"]).to(equal("m/cart.py"))
+
+
+def _session_reading(folder: Path) -> SimpleNamespace:
+    """A call whose session's knowledge graph reads clean engineering from folder and is current, naming paths as a
+    session does."""
+    from harness.graph.graph import Graph
+
+    graph = Graph()
+    graph.practices.named("clean_engineering").reading.in_graph.source_root_path = folder
+    paths = SimpleNamespace(path_named=lambda named: (folder / named).resolve())
+    session_graph = SimpleNamespace(graph=graph, current_of=lambda *named: None)
+    return SimpleNamespace(session=SimpleNamespace(paths=paths, session_graph=session_graph))
+
+
+def _loaded(file: str, call: SimpleNamespace) -> Exception | None:
+    """What a node tool's load of the class Cart in file raised; none when it raised nothing."""
+    try:
+        OoadNode.load(file, "Cart", call=call)
+    except Exception as failure:  # noqa: BLE001 - the examples check what was raised
+        return failure
+    return None
+
+
+# Card 8c1064483884: a node tool called from a chat of one project on another project's file answered that no node was
+# at the path, though the file holds it there: the call's session reads only its own project.
+with description("a node a tool loads from a file") as self:
+    with context("outside the project the call's session graph reads"):
+        with before.all:
+            self.project = Path(tempfile.mkdtemp(prefix="cdd-own-project-"))
+            self.outside = Path(tempfile.mkdtemp(prefix="cdd-other-project-")) / "cart.py"
+            self.outside.write_text("class Cart:\n    pass\n", encoding="utf-8")
+            self.failure = _loaded(str(self.outside), _session_reading(self.project))
+
+        with it("should be refused, naming the file, the session's project and that a chat in the file's project calls it"):
+            expect(str(self.failure)).to(contain(str(self.outside.resolve()), str(self.project.resolve()), "repos.open"))
