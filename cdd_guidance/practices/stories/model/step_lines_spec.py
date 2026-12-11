@@ -70,3 +70,20 @@ with description("the lines a story test's steps are written on") as self:
 
         with it("should find the example the step links on the line that links its path, not on a line writing its name"):
             expect(StepFile(MARKDOWN_LINKED_STEP, ".md", [1]).line_linking(1, "sell-books/stock-books/stock-book/grand-atlas")).to(equal(1))
+
+
+with description("the code words of a step's body, read again at each refresh of the graph"):
+    with before.each:
+        from cdd_guidance.practices.stories.model import step_lines
+
+        self.step_lines = step_lines
+        step_lines.blanked.cache_clear()
+        self.body = "cart.add(paid_order)  # the paid order\n"
+        self.first = step_lines.code_words(self.body, ".py")
+        self.again = step_lines.code_words(self.body, ".py")
+
+    with it("should read the identifiers of its code, never the words of its comment"):
+        expect(sorted(self.first)).to(equal(["add", "cart", "paid_order"]))
+
+    with it("should blank the comments and strings of the same body once"):
+        expect(self.step_lines.blanked.cache_info().misses).to(equal(1))

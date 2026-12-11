@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable
 
@@ -35,9 +36,17 @@ def is_markdown(file: str) -> bool:
     return PurePosixPath(file).suffix.lower() in _MARKDOWN
 
 
-def code_words(code: str, suffix: str) -> set[str]:
+def code_words(code: str, suffix: str) -> frozenset[str]:
     """The identifiers code, written in a file with suffix, reads as code: never a word of a comment or a string."""
-    return set(_CODE_WORD.findall(_Blanked(code, suffix in _HASH_COMMENTED).code))
+    return frozenset(_CODE_WORD.findall(blanked(code, suffix in _HASH_COMMENTED)))
+
+
+@lru_cache(maxsize=8_192)
+def blanked(text: str, hash_comments: bool) -> str:
+    """text with each character of its comments and strings made a space (*_Blanked*), worked out once for each text:
+    every refresh of the graph links each step again, and blanking each step's body and each step file character by
+    character took a second of a one-file refresh of this repository (card 2f5349326f11)."""
+    return _Blanked(text, hash_comments).code
 
 
 class StepLines:
@@ -76,7 +85,7 @@ class StepFile:
 
     def __init__(self, text: str, suffix: str, step_lines: list[int]) -> None:
         self.is_markdown = suffix in _MARKDOWN
-        written = text if self.is_markdown else _Blanked(text, suffix in _HASH_COMMENTED).code
+        written = text if self.is_markdown else blanked(text, suffix in _HASH_COMMENTED)
         self._lines = written.split("\n")
         self._step_lines = sorted(step_lines)
 
