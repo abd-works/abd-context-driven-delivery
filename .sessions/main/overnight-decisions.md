@@ -109,3 +109,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
       - the render's walk lists 235 gaps.
     - **For you:** the canvas had a version, 1796976731-a715, that no robot made, about 20 s after a publish. It was probably the canvas saving its own layout while being browsed. Mockup published over it, so check whether anything of yours was in it.
     - The UX whiteboard label (a5bbea26c) can't be checked yet: harness/.context/ux has no .whiteboard, because ux.render_story_canvas writes only the canvas.
+50. **Analyst 1e68931ade02 done (c9ba49636).** The cause was Analyst's own earlier fe2ee9c0a: ux.md's mockup outputs named the drawing and board {name} while the page path gives {screen}. Fixed in ux.md. ux_render_heavy_spec 12/12, format_trip_heavy 9/9.
+51. **Lead restarted the server (~batched) to put these live:**
+    - Graph 21503f2b1, 9f5b3f347, a5bbea26c, aac0b869a;
+    - Server 272632759, 30a4c7367, 4c0e01317;
+    - Analyst c9ba49636.
+    The changed modules imported first, and the restart answered 424 tools. Mockup was told to keep finishing af298cf5d02d: the File Explorer and Content Viewer views, arrange-panes step states, and walking every story not walked yet. Analyst's recheck waits for Mockup's next published version.
