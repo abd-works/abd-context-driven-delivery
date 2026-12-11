@@ -75,7 +75,7 @@ class Component extends DCLogic {
     const shows = (p, follows) => !!((p.view && (p.view.rows || p.view.columns || p.view.epics || p.view.lines || p.view.regions || p.view.error)) || (p.lines && p.lines.length) || (p.parent ? s.selection : follows ? s.followerShows : p.kept || ''));
     const follows = p.synced && parent && !p.parent;
     const v = p.view || {};
-    const kind = v.kind || (p.kind === 'board' && v.columns ? 'board' : p.kind === 'story-ui' && v.epics ? 'map' : p.kind === 'content' && v.lines ? 'content' : p.kind === 'mockup' && v.regions ? 'mockup' : 'rows');
+    const kind = v.kind || (p.kind === 'board' ? 'board' : p.kind === 'story-ui' ? 'map' : p.kind === 'content' && v.lines ? 'content' : p.kind === 'mockup' && v.regions ? 'mockup' : 'rows');
     return {
         title: p.title,
         app: p.app || '', hasApp: !!p.app,
@@ -103,7 +103,11 @@ class Component extends DCLogic {
         isLines: kind === 'rows' && !['files', 'explorer', 'editor', 'kg', 'classes'].includes(p.kind),
         hasFilter: !!(p.filter && p.filter.length),
         filter: (p.filter || []).map(f => ({ text: f, style: 'font-size: 11px; border-radius: 4px; padding: 1px 6px; color: #F4F4F5; background: #1B1B20;' })),
-        view: v, kind: p.kind,
+        // the board is always the kanban app's board: when the scenario hands it no columns it shows the open session's ticket
+        // in the stage the session is filtered to, with the practices the session has on
+        view: kind === 'board' && !v.columns ? Object.assign({}, v, { columns: s.session === null ? [] : [{ name: Object.keys(s.stages || {}).find(n => s.stages[n]) || 'Specification',
+            tickets: [{ title: s.session || 'graph-fixes', sel: true, dots: Object.keys(s.practices || {}).filter(n => s.practices[n]).map(n => ({ text: n, practice: n })) }] }] }) : v,
+        kind: p.kind,
         lines: (p.view && p.view.rows ? p.view.rows.map(r => Object.assign(L(r.text, r.depth, r.mark, r.chips), { practice: r.practice, bar: r.bar, note: r.note, published: r.published, missing: r.missing })) : p.lines || [p.parent ? s.selection : follows ? s.followerShows : p.kept || ''].filter(Boolean).map(text => L(text, 0, p.parent ? 'sel' : ''))).concat(shows(p, follows) ? [] : [L('▾ ' + openRoot, 0, 'sel')]),
         hasNote: !!p.note, note: p.note || '',
         noteStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: #9B9BA8;',

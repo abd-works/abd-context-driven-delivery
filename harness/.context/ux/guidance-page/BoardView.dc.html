@@ -14,15 +14,24 @@
 body{margin:0}
 </style>
 </helmet>
-<!-- BoardView: the kanban app's board of tickets, a column per stage (space/kanban) -->
-<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0">
+<!-- BoardView: the kanban app's board as a pane (space/kanban/app board-header-view, board-columns-view, ticket-card-view): its brand mark and ticket count, + Ticket, the chat's messages, then Backlog, the stages and Complete, each ticket a card with Handoff and Close. As a pane it leaves out the page's own switches, chat picker, Graph and Update -->
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px">
+<span title="abd.works" style="width: 14px; height: 14px; border-radius: 3px; background: #E5531A; flex-shrink: 0"></span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; letter-spacing: 0.08em; color: #F4F4F5">BOARD<span style="color: #E5531A">_</span></span>
+<span style="color: #9B9BA8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{meta}}</span>
+<span style="flex-grow: 1"></span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #9B9BA8; white-space: nowrap">{{messages}}</span>
+<button type="button" title="Open a new ticket" style="font-size: 11px; color: #F4F4F5; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 4px; padding: 2px 8px">+ Ticket</button>
+</div>
 <div style="{{boardStyle}}">
-<sc-for list="{{columns}}" as="column" hint-placeholder-count="4">
+<sc-for list="{{columns}}" as="column" hint-placeholder-count="6">
 <div style="background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 4px; padding: 6px; display: flex; flex-direction: column; gap: 4px; min-width: 0">
-<span style="font-size: 12px; font-weight: 600; color: #9B9BA8; padding: 2px 2px 4px">{{column.name}}</span>
+<span style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; color: #9B9BA8; padding: 2px 2px 4px"><span>{{column.name}}</span><span>{{column.count}}</span></span>
 <sc-for list="{{column.tickets}}" as="ticket" hint-placeholder-count="2">
 <div style="{{ticket.style}}"><span style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ticket.title}}</span>
-<span style="display: flex; gap: 3px; flex-wrap: wrap"><sc-for list="{{ticket.dots}}" as="dot" hint-placeholder-count="2"><span style="{{dot.style}}">{{dot.text}}</span></sc-for></span></div>
+<span style="display: flex; gap: 3px; flex-wrap: wrap"><sc-for list="{{ticket.dots}}" as="dot" hint-placeholder-count="2"><span style="{{dot.style}}">{{dot.text}}</span></sc-for></span>
+<span style="display: flex; gap: 4px"><button type="button" title="Write a handoff for this session" style="font-size: 10px; color: #F4F4F5; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px">Handoff</button><button type="button" title="Close this session" style="font-size: 10px; color: #F4F4F5; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px">Close</button></span></div>
 </sc-for>
 </div>
 </sc-for>
@@ -34,13 +43,25 @@ body{margin:0}
 const COLORS = { Stories: '#6BCB77', UX: '#E84393', 'Clean Engineering': '#4FC3F7', DDD: '#6C5CE7', BDD: '#00B894' };
 const TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#E5531A', grey: '#9B9BA8', orange: '#E5531A' };
 const tone = name => TONE[name] || TONE.grey;
+// the board's columns, as space/kanban's Board lays them out: Backlog, each stage, Complete
+const COLUMN_NAMES = ['Backlog', 'Discovery', 'Specification', 'Implementation', 'Hardening', 'Complete'];
+// a ticket's mark on a step that changes it: new, changed or gone
+const MARK = { new: 'outline: 2px solid #22C55E;', chg: 'outline: 2px solid #F2A07A;', gone: 'opacity: 0.35; text-decoration: line-through;' };
 class Component extends DCLogic {
   renderVals() {
     const v = this.props.view || {};
+    const given = v.columns || [];
+    const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+    const extra = given.filter(c => !COLUMN_NAMES.some(n => same(n, c.name)));
+    const columns = COLUMN_NAMES.map(name => Object.assign({ tickets: [] }, given.find(c => same(c.name, name)) || {}, { name: name.toUpperCase() })).concat(extra);
+    const count = columns.reduce((n, c) => n + (c.tickets || []).length, 0);
+    const active = columns.flatMap(c => c.tickets || []).find(k => k.sel);
     return {
-      boardStyle: 'display: grid; grid-template-columns: repeat(' + Math.max(1, (v.columns || []).length) + ', minmax(0, 1fr)); gap: 4px; min-height: 0',
-      columns: (v.columns || []).map(c => ({ name: c.name, tickets: (c.tickets || []).map(k => ({ title: k.title,
-          style: 'border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 2px; ' + (k.sel ? 'background: rgba(229,83,26,0.16); border: 1px solid #E5531A;' : 'background: #1B1B20; border: 1px solid #2A2A2A;') + (k.mark ? mark(k.mark) : ''),
+      meta: (v.project || 'abd-cdd') + ' · ' + count + ' ticket' + (count === 1 ? '' : 's') + ' · active: ' + (active ? active.title : 'none'),
+      messages: v.messages || 'no messages yet',
+      boardStyle: 'display: grid; grid-template-columns: repeat(' + columns.length + ', minmax(0, 1fr)); gap: 4px; min-height: 0',
+      columns: columns.map(c => ({ name: c.name, count: (c.tickets || []).length, tickets: (c.tickets || []).map(k => ({ title: k.title,
+          style: 'border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #F4F4F5; ' + (k.sel ? 'background: rgba(229,83,26,0.16); border: 1px solid #E5531A;' : 'background: #1B1B20; border: 1px solid #2A2A2A;') + (MARK[k.mark] || ''),
           dots: (k.dots || []).map(d => ({ text: d.text, style: 'font-size: 9px; border-radius: 4px; padding: 0 4px; color: #0B0B0B; background: ' + (COLORS[d.practice] || tone(d.tone)) + ';' })) })) }))
     };
   }
