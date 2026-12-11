@@ -91,6 +91,38 @@ with description("a test file TDD checks in the graph") as self:
         with it("should leave the spec that changed with what it imports now"):
             expect([module for _file, _line, module in self.gadget.get_fact("real_resources")]).to(equal(["subprocess"]))
 
+    # Card 9a4a99728aad: each refresh searched every test file the graph holds again for the boundaries it stubs and
+    # the real resources it imports, once for each story or spec it holds, about 0.5 s of a check of one file; a text
+    # searched before is answered as it was.
+    with context("that is a BDD spec kept by a refresh of another spec, searched for stand-ins and real resources"):
+        with before.all:
+            from cdd_guidance.practices.tdd import tiers
+
+            fixture = RuleFixture(Bdd, {"widget_spec.py": _SPEC_OPENING_WITH_A_DEEPER_EXAMPLE.strip() + "\n", "gadget_spec.py": "with description(\"a gadget\"):\n    with it(\"should hum\"):\n        pass\n"})
+            widget = (fixture.root / "widget_spec.py").read_text(encoding="utf-8")
+            self.searched: list[str] = []
+            patterns = {"_STUB": tiers._STUB, "_REAL_RESOURCE": tiers._REAL_RESOURCE}
+
+            class _Counted:
+                def __init__(self, name, pattern):
+                    self.name, self.pattern = name, pattern
+
+                def finditer(inner, text):
+                    if text == widget:
+                        self.searched.append(inner.name)
+                    return inner.pattern.finditer(text)
+
+            for name, pattern in patterns.items():
+                setattr(tiers, name, _Counted(name, pattern))
+            try:
+                fixture.practice.reading.graph.refresh([str(fixture.root / "gadget_spec.py")])
+            finally:
+                for name, pattern in patterns.items():
+                    setattr(tiers, name, pattern)
+
+        with it("should not search the spec kept again"):
+            expect(self.searched).to(equal([]))
+
     with context("that is a Stories acceptance test"):
         with it("should be flagged for reaching a real socket, and pass once it uses a fake"):
             story_pair("unit-tier-fakes-every-boundary").check()

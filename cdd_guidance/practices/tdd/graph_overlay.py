@@ -10,6 +10,7 @@ from pathlib import Path
 from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import names_any
 from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFiles
 from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
@@ -22,6 +23,10 @@ from harness.graph.skipped_folders import scanned_files
 
 # The tiers whose examples run a boundary for real.
 _REAL_TIERS = ("heavy", "e2e")
+# What each test file's text imports and stubs, kept by the text: every refresh records them for each story and spec
+# the graph holds, and a file that holds many stories, or did not change, is searched once.
+_KEPT_REAL_RESOURCES = KeptReads(real_resources_in)
+_KEPT_STUBS = KeptReads(stubs_in)
 # A body that does nothing: only a pass, an ellipsis, or a raise of NotImplementedError. An operation with such a body,
 # or with none, as in a model document, is not written yet, so no test is asked of it.
 _EMPTY_BODY = re.compile(r"^(?:pass|\.\.\.|raise NotImplementedError(?:\(.*\))?)?$", re.DOTALL)
@@ -106,8 +111,8 @@ class TddOverlay(GraphOverlay):
         read = texts.read
         unit = [file for file in files if tier_of(file) == "unit"]
         node.set_fact("tier", tier_of(files[0]))
-        node.set_fact("real_resources", [[file, line, module] for file in unit for line, module in real_resources_in(read[file])])
-        node.set_fact("stubbed_boundaries", [stub for file in unit for stub in stubs_in(read[file])])
+        node.set_fact("real_resources", [[file, line, module] for file in unit for line, module in _KEPT_REAL_RESOURCES(read[file])])
+        node.set_fact("stubbed_boundaries", [stub for file in unit for stub in _KEPT_STUBS(read[file])])
 
 
 class TestFileTexts:
