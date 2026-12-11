@@ -122,6 +122,46 @@ with description("a story map read into the graph with two scenarios files, one 
         expect([edge.child.source.start_line for edge in self.project.graph.edges.from_parent("ands", given)]).to(equal([38]))
 
 
+_TWO_BACKGROUNDS_MAP = "# (E) Track\n## (E) Changes\n### (S) Person --> Record Pass\n### (S) Person --> Push Change\n"
+_TWO_BACKGROUNDS_FILE = "story_tests/track/changes/changes_story.test.md"
+# Seed: two stories of one scenarios file, each with its own Background, whose Givens say the same words.
+_TWO_BACKGROUNDS = (
+    "# Sub-epic: Changes\n\n"
+    "## Story: Record Pass\n\n### Background\n\n*Given* the session changed two files\n*And* they are uncommitted\n\n"
+    "#### Scenario: Accept the pass\n\n*When* the Person accepts the pass\n*Then* the branch has one new commit\n\n"
+    "## Story: Push Change\n\n### Background\n\n*Given* the session changed two files\n*And* the count shows 1\n\n"
+    "#### Scenario: Accept the change\n\n*When* the Person accepts the change\n*Then* the count shows 0\n"
+)
+
+
+# Card ab639ca5da2e: every Background of one scenarios file was one graph node, its id naming no story, and named
+# step-1 among its story's parts, so the second story's Background steps hung under the first story's.
+with description("a scenarios file whose two stories each have a Background, read into the graph") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, {"story-map.md": _TWO_BACKGROUNDS_MAP, _TWO_BACKGROUNDS_FILE: _TWO_BACKGROUNDS})
+        self.read = self.fixture.practice.reading.in_graph
+        self.paths = sorted(node.path for node in self.read.nodes() if "/changes/" in node.path and node.type in ("Background", "Given"))
+
+    with it("should hold a Background node for each story"):
+        expect(len(self.read.nodes("Background"))).to(equal(2))
+
+    with it("should place each Background under its own story, by name"):
+        expect(sorted(node.path for node in self.read.nodes("Background"))).to(equal(["track/changes/push-change/background", "track/changes/record-pass/background"]))
+
+    with it("should place each Background's Given and its And under that Background, by place"):
+        expect(self.paths).to(equal([
+            "track/changes/push-change/background",
+            "track/changes/push-change/background/step-1",
+            "track/changes/push-change/background/step-1/step-1",
+            "track/changes/record-pass/background",
+            "track/changes/record-pass/background/step-1",
+            "track/changes/record-pass/background/step-1/step-1",
+        ]))
+
+    with it("should give each step its own node, the two Givens saying the same words"):
+        expect(len({id(node) for node in self.read.nodes() if node.type == "Given" and "/background/" in node.path})).to(equal(4))
+
+
 with description("the steps and examples of a story map read into the graph") as self:
     with before.all:
         self.fixture, self.read = _read("Place Order", "Cancel Order")

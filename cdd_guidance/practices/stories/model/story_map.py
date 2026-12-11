@@ -1188,26 +1188,28 @@ class Step(CodeHeld):
         phase = self.phase or (self.keyword or "").casefold()
         return phase.capitalize() if phase in ("given", "when", "then") else "Step"
 
-    def record(self, recording: StoryRecording, file: str, parent: "Node") -> None:
+    def record(self, recording: StoryRecording, file: str, parent: "Node", owner: str = "") -> None:
         """Add this step under parent, its scenario's or background's node (``steps``) or the step it continues
-        (``ands``), then the steps chained onto it."""
+        (``ands``), then the steps chained onto it; owner names what it sits in for its id, a background by its story
+        (``Background.record``), else its scenario (``_scenario_name``)."""
         lines = recording.span_of(self, file, fallback_text=self.text)
         continuations = list(self.ands)
+        owner = owner or self._scenario_name
         # Read before the step is added: once on the graph, its parent is the node the graph's tree places it under,
         # which a step read again into a graph already placed has not got yet.
         kind = "ands" if isinstance(self.parent, Step) else "steps"
-        node = recording.add(self, self._node_id(lines), lines)
+        node = recording.add(self, self._node_id(lines, owner), lines)
         if self.code_written is not None:
             recording.written_again(node, self.code_written, self.code_file)
         recording.graph.edges.link(kind, parent, node)
         for continuation in continuations:
-            continuation.record(recording, file, node)
+            continuation.record(recording, file, node, owner)
 
-    def _node_id(self, lines: "Source") -> str:
-        """Its graph id: its kind, file, the scenario it sits in, and a checksum of its name, with its count among the
-        scenario's steps of the same name when it is not the first, so it keeps the same id in every process and while
-        lines are added above it; a UX map refers to a step by this id."""
-        return StepId(self.recorded_type, lines.file, self._scenario_name, self._name_checksum, self._same_named_before()).text
+    def _node_id(self, lines: "Source", owner: str) -> str:
+        """Its graph id: its kind, file, owner, the scenario or background it sits in, and a checksum of its name, with
+        its count among the scenario's steps of the same name when it is not the first, so it keeps the same id in every
+        process and while lines are added above it; a UX map refers to a step by this id."""
+        return StepId(self.recorded_type, lines.file, owner, self._name_checksum, self._same_named_before()).text
 
     @property
     def _scenario_name(self) -> str:
@@ -1305,14 +1307,18 @@ class Background(CodeHeld):
 
     def record(self, recording: StoryRecording, file: str, parent: "Node") -> None:
         """Add this background under parent, its story's node, then its steps. The examples its table holds are its
-        story's, recorded under the story (``Story.record``)."""
+        story's, recorded under the story (``Story.record``). Its id, and its steps', name the node it is recorded
+        under (``Record Pass/background``), so each story's Background is a node of its own, at ``<story>/background``:
+        a story's shared Background is copied to each of its scenarios, so the story it belongs to is the node it is
+        recorded under, never a parent of its own."""
+        owned = f"{parent.name}/{self.recorded_name}"
         lines = recording.background_span(self, file)
         recording.place(self, lines)
         self.load_map_facts()
-        node = recording.add(self, f"stories:Background:{file}:{self.recorded_name}", lines)
+        node = recording.add(self, f"stories:Background:{file}:{owned}", lines)
         recording.graph.edges.link("background", parent, node)
         for step in self.steps:
-            step.record(recording, file, node)
+            step.record(recording, file, node, owned)
 
 
 class StepType(str, Enum):
