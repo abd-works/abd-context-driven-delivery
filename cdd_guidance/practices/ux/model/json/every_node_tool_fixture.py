@@ -1,0 +1,181 @@
+"""A shop project for calling every node tool of a UX map from a chat, every format the session offers active, and
+what each call did: each tool with the arguments it is called with on the shop's map, a project of its own for each
+call, and the call's failures, the changes left waiting and its time (*ToolRun*). The map's drawing is seeded only when
+asked, since each drawing written runs the drawio_ux command line in Node."""
+
+from __future__ import annotations
+
+import json
+import time
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.ux.model.drawio.nodes import DrawioUxMap
+from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
+from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.graph.persistent_node import OwnLinesNotWritten
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
+from harness.installation.data_class import data_of
+from harness.mcp.mcp_server import ProjectToolsets
+from space.session.spec_support.throwaway_project import ThrowawayProject
+
+TOOLSETS = (
+    "cdd_guidance.practices.ux.model.ux_map:UxMap",
+    "cdd_guidance.practices.ux.model.nodes:Screen",
+    "cdd_guidance.practices.ux.model.nodes:Region",
+    "cdd_guidance.practices.ux.model.nodes:Control",
+    "space.session.sessions:Sessions",
+)
+# Every format a session offers the UX practice's fidelities beside the map's own JSON document.
+FORMATS = ["drawio", "whiteboard", "markdown", "html"]
+MAP_FILE = "ux/ux.json"
+BROWSE = "sell-books/browse-books/browse-book-list"
+SCENARIO = f"{BROWSE}/pick-a-book"
+SCENARIO_LINK = f"[Browse Book List › Pick a book](#{SCENARIO})"
+
+
+def _step(place: str, words: str) -> str:
+    return f"[Browse Book List › Pick a book › {words}](#{SCENARIO}/{place})"
+
+
+OPENS = _step("step-2", "the Customer opens the book list")
+LISTED = _step("step-3", "every book is listed")
+SORTED = _step("step-3/step-1", "the books are sorted by title")
+PICKS = _step("step-4", "the Customer picks Dune")
+SHOWN = _step("step-5", "Dune is shown")
+FILES = {
+    ".context/story-map.md": "# (E) Sell Books\n## (E) Browse Books\n### (S) Customer --> Browse Book List\n",
+    "story_tests/sell-books/browse-books/browse_books_story.test.md": (
+        "# Sub-epic: Browse Books\n\n## Story: Browse Book List\n\n#### Scenario: Pick a book\n\n"
+        "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed\n"
+        "  *And* the books are sorted by title\n*When* the Customer picks Dune\n*Then* Dune is shown\n"
+    ),
+    MAP_FILE: JsonUxMap().parse(json.dumps({"name": "Shop", "screens": [
+        {
+            "name": "Book List", "story_keys": [f"[Browse Book List](#{BROWSE})"], "scenario_keys": [SCENARIO_LINK],
+            "state": {"page": "home"},
+            "interactions": [{"name": "the Customer opens the list", "pair": {"when": OPENS, "thens": [LISTED, SORTED]}, "state": {"page": "list"}}],
+            "regions": [
+                {"name": "Books", "controls": [
+                    {"name": "Open", "control_type": "button", "interactions": [{"name": "the Customer picks Dune", "pair": {"when": PICKS, "thens": [SHOWN]}, "state": {"page": "book"}}]},
+                    {"name": "Sort", "control_type": "button"},
+                ]},
+                {"name": "Filters"},
+            ],
+        },
+        {"name": "Book Details", "state": {"page": "book"}},
+    ]})).save(),
+}
+_SHOP_MAP = JsonUxMap().parse(FILES[MAP_FILE])
+# The board and the mockup's page beside the map, each drawn or written from it.
+BESIDE = {"ux/ux.whiteboard": WhiteboardUxMap().render(_SHOP_MAP), "ux/shop.html": HtmlUxMap().copy_of(_SHOP_MAP).save()}
+DRAWING_FILE = "ux/ux.drawio"
+LIST = "shop/book-list"
+DETAILS = "shop/book-details"
+BOOKS = f"{LIST}/books"
+OPEN = f"{BOOKS}/open"
+
+
+def _at(path: str) -> dict:
+    return {"file": MAP_FILE, "read_path": path}
+
+
+# Each node tool of a UX map, with the arguments it is called with on the map above.
+CALLS = (
+    ("ux-map.new_screen", {**_at("shop"), "name": "Checkout"}),
+    ("ux-map.rename", {**_at("shop"), "name": "Bookshop"}),
+    ("screen.rename", {**_at(LIST), "name": "Book Shelf"}),
+    ("screen.edit_description", {**_at(LIST), "description": "Every book the shop sells."}),
+    ("screen.edit_field", {**_at(LIST), "field": "layout", "text": "grid"}),
+    ("screen.new_region", {**_at(LIST), "name": "Basket"}),
+    ("screen.new_interaction", {**_at(LIST), "name": "the Customer picks a book", "when": PICKS, "thens": [SHOWN]}),
+    ("screen.set_interaction_pair", {**_at(LIST), "interaction": "the Customer opens the list", "when": OPENS, "thens": [LISTED, SORTED], "state": {"page": "sorted"}}),
+    ("screen.remove_interaction", {**_at(LIST), "interaction": "the Customer opens the list"}),
+    ("screen.move_shown_to", {**_at(LIST), "other": _at(DETAILS), "shown": [SCENARIO_LINK]}),
+    ("screen.move_before", {**_at(DETAILS), "other": _at(LIST)}),
+    ("screen.remove", _at(DETAILS)),
+    ("region.rename", {**_at(BOOKS), "name": "Shelf"}),
+    ("region.edit_field", {**_at(BOOKS), "field": "area", "text": "main"}),
+    ("region.new_control", {**_at(BOOKS), "name": "Search", "control_type": "input"}),
+    ("region.move_before", {**_at(f"{LIST}/filters"), "other": _at(BOOKS)}),
+    ("region.remove", _at(f"{LIST}/filters")),
+    ("control.rename", {**_at(OPEN), "name": "View"}),
+    ("control.edit_field", {**_at(OPEN), "field": "label", "text": "Open the book"}),
+    ("control.move_before", {**_at(f"{BOOKS}/sort"), "other": _at(OPEN)}),
+    ("control.remove", _at(f"{BOOKS}/sort")),
+    ("control.new_interaction", {**_at(f"{BOOKS}/sort"), "name": "the Customer picks from the sorted list", "when": PICKS, "thens": [SHOWN]}),
+    ("control.set_interaction_pair", {**_at(OPEN), "interaction": "the Customer picks Dune", "when": PICKS, "thens": [SHOWN], "state": {"page": "details"}}),
+    ("control.remove_interaction", {**_at(OPEN), "interaction": "the Customer picks Dune"}),
+)
+
+
+class ShopProject:
+    """A throwaway project holding the shop's story map, scenarios and UX map, its board and mockup's page beside it,
+    and its drawing when drawing is given, every format the session offers active, whose tools run on a
+    ProjectToolsets as the cdd server answers a chat."""
+
+    def __init__(self, drawing: str = "") -> None:
+        self.root = ThrowawayProject().root
+        (self.root / ".git").mkdir()
+        files = {**FILES, **BESIDE, **({DRAWING_FILE: drawing} if drawing else {})}
+        for file, text in {".sessions/shop/session.json": json.dumps({"name": "shop"}), **files}.items():
+            (self.root / file).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / file).write_text(text, encoding="utf-8")
+        self.server = ProjectToolsets(project=self.root)
+        self.server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
+        self.server.invoke("sessions.switch", {"name": "shop", "create": True})
+        self.graph.active_formats = FORMATS
+        # The session's graph read whole, as a chat opening the session reads it, so each tool's time is its edit's.
+        ToolCall({}, self.root).session.session_graph.current()
+
+    @property
+    def graph(self):
+        return ToolCall({}, self.root).session.graph
+
+    @property
+    def map_text(self) -> str:
+        return (self.root / MAP_FILE).read_text(encoding="utf-8")
+
+    def call_from_chat(self, tool: str, arguments: dict) -> str:
+        """tool called as an agent in a chat calls it, its writes in the other formats made after its answer; how a node
+        not found, an argument refused or lines not written refused it, else nothing."""
+        call = ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True))
+        try:
+            with CALLS_BEING_ANSWERED.answering(call):
+                json.dumps(self.server.answer(tool, call), default=data_of)
+            WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
+        except (LookupError, ValueError, OwnLinesNotWritten) as refused:
+            return f"{type(refused).__name__}: {refused}"
+        return ""
+
+    def failures(self) -> dict:
+        """Each active format's failure, by format; none for a format that failed nothing."""
+        graph = self.graph
+        return {format: graph.changes.failure_of(format) for format in graph.active_formats if graph.changes.failure_of(format)}
+
+    def behind(self) -> dict:
+        """How many changes each active format waits for, by format; none for a format that waits for nothing."""
+        graph = self.graph
+        return {each.key: graph.changes.behind(each) for each in graph.active_fidelity_formats if graph.changes.behind(each)}
+
+
+class ToolRun:
+    """One node tool called from a chat on a shop project of its own: what it raised, the time its call took, whether
+    it changed the map's JSON document, and each format's failure and changes waiting after it."""
+
+    def __init__(self, tool: str, arguments: dict, drawing: str = "") -> None:
+        project = ShopProject(drawing)
+        before = project.map_text
+        started = time.monotonic()
+        self.raised = project.call_from_chat(tool, arguments)
+        self.took = time.monotonic() - started
+        self.changed_map = project.map_text != before
+        self.failures = project.failures()
+        self.behind = project.behind()
+
+
+def drawn_shop_map() -> str:
+    """The shop's map drawn as its drawing, through the drawio_ux command line."""
+    return DrawioUxMap().render(_SHOP_MAP)

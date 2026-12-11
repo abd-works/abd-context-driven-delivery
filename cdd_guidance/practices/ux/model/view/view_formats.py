@@ -12,6 +12,11 @@ from cdd_guidance.practices.ux.model.view.reshaped_view import ReshapedView
 class ViewFormat(FormatAdapter):
     """What both formats of a front-end view do the same way: write a rendered view onto a view file already there."""
 
+    # The facts of a UX map's node a view holds nothing of: it is a screen's component, its props, hooks and handlers,
+    # named for the screen, so an interaction's When→Then pair and the stories and scenarios a screen shows, which the
+    # information architecture and the mockup keep, change no line of it (*PersistentNode* ``edit_left_out_by``).
+    facts_left_out = ("interactions", "shown")
+
     def reshape(self, rendered: str, existing: str) -> Reshaped:
         """existing, the file's text now, in the shape rendered has, losing no line of it: a component both hold keeps
         its body, a prop, hook or handler only rendered holds arrives empty, and one only existing holds stays, under
