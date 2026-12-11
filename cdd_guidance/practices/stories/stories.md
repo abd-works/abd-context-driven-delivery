@@ -170,6 +170,8 @@ Ask what is already true, what the person or system does, what someone else can 
 
 **Use the correct evidence mode.** For brownfield capture, inspect the running product when it exists and reconcile the Story Map and Scenarios with observed behaviour before finalizing them. For greenfield specification, agreed Scenarios define intended behaviour before production code exists.
 
+**Read carried-over behaviour from the code.** When a story moves behaviour the product already has into a new place, such as one panel doing what several windows did, read the code and the running product that do it today and write what they do as the scenario, and ask the person only about what is new to the story. The person has already decided what the product does today, so asking them again costs a reply for an answer the code holds, and a guess invents behaviour the product does not have.
+
 #### Scaffold
 
 **When scaffolding only** (`/partition` or a names-only first cut, not full generation at this fidelity), follow this subsection. Do not use the Guidance or Rules below.
