@@ -277,3 +277,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - What remains in harness/graph is Graph's 6f44516a7acf.
     - Reading left out seven practice items, each 0.5 to 1 s and each a redesign rather than a cache. They are listed in Reading's report. I queued no cards for them: whether to pursue them is your call once 6f44516a7acf lands and the new time is known.
     - KeptDocumentation still compares sibling texts on purpose; kept as designed.
+92. **Analyst eaf2eba72906 done** (9f4152ad1).
+    - New tools on screens and controls: remove_shown, relink_shown and remove_steps_served_alone.
+    - New rule: shown-links-name-a-node.
+    - Analyst found that renames and moves already carry shows links. The roughly 60 stale links came from edits made outside the tools, and from older apostrophe slugs.
+    - Server restarted: 430 tools, no exceptions. This made live a285988b5, c8ce74796, e87b4a007, 9f4152ad1 and Reading's 4 speed commits.
+    - The new tools also need your /reload-plugins, plus a reinstall for their descriptions, before chats see them.
