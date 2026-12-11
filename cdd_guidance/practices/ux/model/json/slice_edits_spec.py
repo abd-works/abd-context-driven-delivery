@@ -8,12 +8,13 @@ import json
 import tempfile
 from pathlib import Path
 
-from expects import be_true, contain, equal, expect
+from expects import be_true, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from cdd_guidance.practices.ux.model.nodes import PartNotMovable
 from harness.graph.graph import Graph
 
 _BROWSE = "sell-books/browse-books/browse-book-list"
@@ -202,3 +203,36 @@ with description("a UX map kept as the knowledge graph's slice, edited through i
 
         with it("should write its new name in the slice"):
             expect([node["name"] for node in self.shop.slice_nodes("Screen")]).to(contain("Book Page"))
+
+    with context("a screen's state set through its field"):
+        with before.all:
+            self.shop = _SlicedShop()
+            _tool(self.shop.tool_node("Screen", "Book List"), "edit_field", "state", '{"page": "shelf"}')
+
+        with it("should write the state among the screen's facts in the slice"):
+            expect([node["facts"].get("state") for node in self.shop.slice_nodes("Screen") if node["name"] == "Book List"]).to(equal([{"page": "shelf"}]))
+
+    with context("an interaction given example states"):
+        with before.all:
+            self.shop = _SlicedShop()
+            _tool(self.shop.tool_node("Screen", "Book List"), "new_interaction", "pick a book", _PICKS, [_SHOWN], {"page": "book"})
+            _tool(self.shop.tool_node("Screen", "Book List"), "set_interaction_example_states", "pick a book", {"row-1": {"page": "dune"}})
+
+        with it("should write them among the interaction's facts in the slice"):
+            expect([node["facts"].get("example_states") for node in self.shop.slice_nodes("Interaction")]).to(equal([{"row-1": {"page": "dune"}}]))
+
+    with context("a story link added to a control"):
+        with before.all:
+            self.shop = _SlicedShop()
+            _tool(self.shop.tool_node("Control", "Open"), "add_shown", [f"[Browse Book List](#{_BROWSE})"])
+
+        with it("should write the control's shows edge to the story, named from the Stories practice's folder"):
+            expect(self.shop.slice_edges("shows", "Open")).to(equal(["stories:Story:.context/story-map.md:Browse Book List"]))
+
+    with context("a region moved to another screen"):
+        with before.all:
+            self.shop = _SlicedShop()
+
+        with it("should refuse it, naming the slice"):
+            expect(lambda: _tool(self.shop.tool_node("Region", "Books"), "move_under", self.shop.tool_node("Screen", "Book Details"))).to(
+                raise_error(PartNotMovable, contain("slice")))

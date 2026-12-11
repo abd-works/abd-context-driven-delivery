@@ -57,6 +57,8 @@ _INDENT = 2
 # The list of its holder's record a new record of each kind is put in.
 _HELD_IN = {"Screen": "screens", "Region": "regions", "Control": "controls", "StoryDemoControl": "controls",
             "Interaction": "interactions"}
+# The operation of a record that puts a whole record of each kind a part moves as last among its kind (``moved_under``).
+_APPENDED_BY = {"Region": "append_region", "Control": "append_control", "StoryDemoControl": "append_control"}
 
 
 class RecordSpan:
@@ -185,6 +187,9 @@ class JsonRecordNode:
             "put_before": lambda: self._held_put_before(record, arguments["path"], arguments["before"]),
             "put_in": lambda: self._part_put_in_record(record, read.records_read, dict(arguments)),
             "set_interaction_pair": lambda: self._interaction_pair_written(record, arguments),
+            "set_interaction_example_states": lambda: setattr(self._interaction_in(record, arguments["interaction"], operation), "example_states",
+                                                              dict(arguments["example_states"])),
+            "put_record_in": lambda: getattr(record, _APPENDED_BY[arguments["record"].type])(arguments["record"]),
             "set_shown": lambda: self._shown_written(record, arguments),
             "set_steps_served_alone": lambda: setattr(record, "steps_served_alone", dict(arguments["steps_served_alone"])),
             "take_interaction_out": lambda: record.interactions.remove(self._interaction_in(record, arguments["interaction"], "take_interaction_out")),
@@ -279,6 +284,9 @@ class JsonRecordNode:
             if self._in_slice(interaction.source.file):
                 UxGraphSlice(interaction.practice.reading.graph).steps_forgotten(interaction.source.file, interaction)
             return
+        if operation == "set_interaction_example_states":
+            moved.fact_given(self.interaction_named(arguments["interaction"]), "example_states", dict(arguments["example_states"]))
+            return
         if operation == "set_steps_served_alone":
             moved.fact_given(self._graph_node, "steps_served_alone", dict(arguments["steps_served_alone"]))
             self._graph_node.forget_rules()
@@ -346,6 +354,79 @@ class JsonRecordNode:
         MovedInGraph(in_graph, node.source.file).removed(node.path)
         self._placed_again(self._map_holding(holder))
         return self
+
+    def moved_under(self, holder: Any) -> Any:
+        """Move its record, whole, to be the last of its kind in holder's record, then take it out of the record holding
+        it, each rendered through the adapter; the knowledge graph takes it under holder as a read of the file takes a
+        new part (``_taken_in``), with the stories and scenarios each node under it shows and the pair each interaction
+        carries out linked again, and drops it where it was (*MovedInGraph*); answer it as the graph holds it under
+        holder. It is put in before it is taken out, so a write that fails leaves it in both records, never in neither.
+        A holder already holding a part of its kind and name (*PartNameTaken*), its own holder, a holder in another
+        file, or a map kept as the knowledge graph's slice (*PartNotMovable*), are refused before any line is written."""
+        node, target = self._graph_node, holder._graph_node
+        in_graph = node.practice.reading.in_graph
+        edges = in_graph.edge_index
+        self._move_checked(holder)
+        old_path, new_path = node.path, f"{target.path}/{node.local_name}"
+        record = self._own_record("move_under")
+        target_record = self._record_of(target)
+        if not target_record._span_rendered(self.lines_format, None, "put_record_in", {"record": record}):
+            raise OwnLinesNotWritten(self, "move_under")
+        target_record._taken_in(target, new_path, node.type)
+        moved = next(each for each in in_graph.nodes_at_path(new_path) if each.source is not None and each.source.file == self.change_file)
+        held_by = edges.direct_parent(node)
+        if not self._record_of(held_by)._span_rendered(self.lines_format, None, "take_out", {"path": old_path}):
+            raise OwnLinesNotWritten(self, "move_under")
+        MovedInGraph(in_graph, self.change_file).removed(old_path)
+        self._placed_again(self._map_holding(target))
+        self._links_given_again(moved)
+        return type(self).from_graph_node(moved, node.practice, self.change_file)
+
+    def _move_checked(self, holder: Any) -> None:
+        """Refuse a move under holder before any line is written: one under its own holder or in another file, or of a map
+        kept as the knowledge graph's slice (*PartNotMovable*), and one under a holder already holding a part of its
+        kind and name (*PartNameTaken*)."""
+        from cdd_guidance.practices.ux.model.nodes import PartNameTaken, PartNotMovable
+
+        node, target = self._graph_node, holder._graph_node
+        edges = node.practice.reading.in_graph.edge_index
+        if edges.direct_parent(node) is target:
+            raise PartNotMovable(self, holder, "it is there already")
+        if target.source is None or {target.source.file, node.source.file} != {self.change_file}:
+            raise PartNotMovable(self, holder, f"it is not in {self.change_file}")
+        if self._in_slice(self.change_file):
+            raise PartNotMovable(self, holder, "a map kept as the knowledge graph's slice moves no part yet; take it out and add it again under the holder")
+        kind = _HELD_IN[node.type]
+        if any(_HELD_IN.get(each.type) == kind and each.local_name == node.local_name for each in edges.direct_children(target)):
+            raise PartNameTaken(self, holder)
+
+    def _own_record(self, operation: str) -> Any:
+        """Its record as its format's adapter reads it from its own lines, with every record it holds."""
+        written = self._written_by(self.lines_format)
+        lines = written.span_lines(self.persisted_on.file_texts, self._own_place)
+        read = written.span_read(lines.text, self._graph_node.practice.formats.adapter_class(self.lines_format)) if lines is not None else None
+        if read is None:
+            raise OwnLinesNotWritten(self, operation)
+        return read
+
+    def _links_given_again(self, moved: Node) -> None:
+        """Link each node of moved, a part the graph just took, to what it shows and to the pair it carries out, as a read
+        of the file links them."""
+        reading = moved.practice.reading
+        for each in [moved, *self._held_under(moved)]:
+            if each.type == "Interaction":
+                reading.pair_linked(each)
+            elif each.type in ("Screen", "Control", "StoryDemoControl"):
+                reading.shown_relinked(each)
+
+    def _held_under(self, node: Node) -> list[Node]:
+        """Every node under node on the graph's edges of its own practice, read from its file."""
+        edges = node.practice.reading.in_graph.edge_index
+        held = []
+        for child in edges.direct_children(node):
+            if child.source is not None and child.source.file == node.source.file:
+                held += [child, *self._held_under(child)]
+        return held
 
     def _map_holding(self, node: Node) -> Node:
         """The map node is under, or node itself when it is the map: every record after the one an edit took lines out

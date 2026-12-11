@@ -1,0 +1,286 @@
+"""The node tools a UX map kept in its JSON document lacked while 19 screens were merged into one (card 96079e08ad7e): a
+screen's state set through its field, an interaction's example states, story and scenario links added to a screen or
+a control, and a region moved to another screen or a control to another region with everything under it. Each writes
+the map's document by path identity and keeps every link, on the file and on the knowledge graph; and a move of a
+screen's links whose write on the other screen fails leaves every link on the screen, never on neither."""
+
+import inspect
+import json
+import tempfile
+from pathlib import Path
+
+from expects import contain, equal, expect, raise_error
+from mamba import before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen, JsonUxMap
+from cdd_guidance.practices.ux.model.nodes import InteractionNotFound, LinkReachesNothing, PartNameTaken
+from cdd_guidance.practices.ux.model.ux_node import FieldNotAMapping
+from harness.graph.graph import Graph
+from harness.graph.persistent_node import PersistentNode
+
+_BROWSE = "sell-books/browse-books/browse-book-list"
+_PICK = f"{_BROWSE}/pick-a-book"
+_SORT = f"{_BROWSE}/sort-the-books"
+_STORY_LINK = f"[Browse Book List](#{_BROWSE})"
+_PICK_LINK = f"[Browse Book List › Pick a book](#{_PICK})"
+_SORT_LINK = f"[Browse Book List › Sort the books](#{_SORT})"
+
+
+def _step(place: str, words: str) -> str:
+    return f"[Browse Book List › Pick a book › {words}](#{_PICK}/{place})"
+
+
+_OPENS, _LISTED = _step("step-2", "the Customer opens the book list"), _step("step-3", "every book is listed")
+_PICKS, _SHOWN = _step("step-4", "the Customer picks Dune"), _step("step-5", "Dune is shown")
+
+_FILES = {
+    ".context/story-map.md": "# (E) Sell Books\n## (E) Browse Books\n### (S) Customer --> Browse Book List\n",
+    "story_tests/sell-books/browse-books/browse_books_story.test.md": (
+        "# Sub-epic: Browse Books\n\n## Story: Browse Book List\n\n#### Scenario: Pick a book\n\n"
+        "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed\n"
+        "*When* the Customer picks Dune\n*Then* Dune is shown\n"
+        "\n#### Scenario: Sort the books\n\n*Given* a Customer\n*When* the Customer sorts by title\n*Then* the books are sorted\n"
+    ),
+}
+_MAP_FILE = "shop/ux.json"
+_MAP = JsonUxMap().parse(json.dumps({"name": "Shop", "screens": [
+    {"name": "Book List", "story_keys": [_STORY_LINK], "scenario_keys": [_PICK_LINK], "state": {"page": "home"},
+     "interactions": [{"name": "open the list", "pair": {"when": _OPENS, "thens": [_LISTED]}, "state": {"page": "list"}}],
+     "regions": [
+         {"name": "Books", "area": "main", "controls": [
+             {"name": "Open", "control_type": "button", "scenario_keys": [_PICK_LINK],
+              "interactions": [{"name": "pick Dune", "pair": {"when": _PICKS, "thens": [_SHOWN]}, "state": {"page": "book"}}]},
+             {"name": "Sort", "control_type": "button"}]},
+         {"name": "Filters"}]},
+    {"name": "Book Details", "state": {"page": "book"}, "regions": [{"name": "Details", "controls": [{"name": "Back", "control_type": "link"}]}]},
+]})).save()
+
+
+class _Shop:
+    """The shop's story map, scenarios and UX map in a folder of their own, read into one graph by Stories and UX."""
+
+    def __init__(self) -> None:
+        self._folder = tempfile.TemporaryDirectory()
+        self.root = Path(self._folder.name).resolve()
+        for relative, text in {**_FILES, _MAP_FILE: _MAP}.items():
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / relative).write_text(text, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in ("ux", "stories")}, force=True)
+        self.ux = self.graph.practices.named("ux").reading.in_graph
+
+    @property
+    def text(self) -> str:
+        return (self.root / _MAP_FILE).read_text(encoding="utf-8")
+
+    @property
+    def screens(self) -> list[dict]:
+        return json.loads(self.text)["screens"]
+
+    def record(self, *names: str) -> dict:
+        """The record at names, from a screen down through its regions and controls."""
+        record = next(each for each in self.screens if each["name"] == names[0])
+        for name in names[1:]:
+            record = next(each for each in record.get("regions", []) + record.get("controls", []) if each["name"] == name)
+        return record
+
+    def node(self, node_type: str, name: str):
+        return next(node for node in self.ux.nodes(node_type) if node.name == name)
+
+    def tool(self, kind, node_type: str, name: str):
+        node = self.node(node_type, name)
+        return node if isinstance(node, kind) else kind.from_graph_node(node, self.graph.practices.named("ux"), _MAP_FILE)
+
+    def read_again(self) -> "_Shop":
+        self.graph = Graph()
+        self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in ("ux", "stories")}, force=True)
+        self.ux = self.graph.practices.named("ux").reading.in_graph
+        return self
+
+    def shown_on(self, path: str) -> list[str]:
+        """The names of the UX nodes the Stories node at path is shown on, by its shownOn edges."""
+        stories = self.graph.practices.named("stories").reading.in_graph
+        return sorted(edge.child.name for node in stories.nodes_at_path(path) for edge in self.graph.edges.from_parent("shownOn", node))
+
+    def paired(self, name: str) -> list[str]:
+        """The places of the steps the interaction called name is paired with on the graph."""
+        interaction = self.node("Interaction", name)
+        return [edge.child.path.rsplit("/", 1)[-1] for kind in ("whenStep", "thenSteps") for edge in self.graph.edges.from_parent(kind, interaction)]
+
+
+def _call(node, operation: str, *arguments):
+    """operation of node, as its tool makes it, unlogged."""
+    return inspect.unwrap(getattr(type(node), operation))(node, *arguments)
+
+
+with description("a UX map kept in its JSON document, edited through the tools of its screens, regions and controls"):
+    with context("a screen's state set through its field"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonScreen, "Screen", "Book List"), "edit_field", "state", '{"page": "shelf", "books": 3}')
+
+        with it("should write the state on the screen's record"):
+            expect(self.shop.record("Book List")["state"]).to(equal({"page": "shelf", "books": 3}))
+
+        with it("should give the screen's node the state on the graph"):
+            expect(self.shop.node("Screen", "Book List").get_fact("state")).to(equal({"page": "shelf", "books": 3}))
+
+    with context("a screen's state set to text that is no JSON object"):
+        with before.all:
+            self.shop = _Shop()
+            self.before = self.shop.text
+
+        with it("should refuse it"):
+            expect(lambda: _call(self.shop.tool(JsonScreen, "Screen", "Book List"), "edit_field", "state", "shelf")).to(raise_error(FieldNotAMapping))
+
+        with it("should write no line"):
+            expect(self.shop.text).to(equal(self.before))
+
+    with context("an interaction of a control given example states"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonControl, "Control", "Open"), "set_interaction_example_states", "pick Dune", {"row-1": {"page": "dune"}})
+
+        with it("should write them as the interaction's examples on its record"):
+            expect(self.shop.record("Book List", "Books", "Open")["interactions"][0]["examples"]).to(equal({"row-1": {"page": "dune"}}))
+
+        with it("should keep its pair and its state"):
+            written = self.shop.record("Book List", "Books", "Open")["interactions"][0]
+            expect((written["pair"]["when"], written["state"])).to(equal((_PICKS, {"page": "book"})))
+
+        with it("should give the interaction's node the example states on the graph"):
+            expect(self.shop.node("Interaction", "pick Dune").get_fact("example_states")).to(equal({"row-1": {"page": "dune"}}))
+
+    with context("example states given to an interaction the screen does not carry out"):
+        with before.all:
+            self.shop = _Shop()
+
+        with it("should refuse them"):
+            expect(lambda: _call(self.shop.tool(JsonScreen, "Screen", "Book List"), "set_interaction_example_states", "close the list", {})).to(
+                raise_error(InteractionNotFound))
+
+    with context("story and scenario links added to a control"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonControl, "Control", "Sort"), "add_shown", [_SORT_LINK, _STORY_LINK, _SORT_LINK])
+
+        with it("should write each once on the control's record"):
+            written = self.shop.record("Book List", "Books", "Sort")
+            expect((written["story_keys"], written["scenario_keys"])).to(equal(([_STORY_LINK], [_SORT_LINK])))
+
+        with it("should show the scenario on the control on the graph"):
+            expect(self.shop.shown_on(_SORT)).to(equal(["Sort"]))
+
+        with it("should keep what the screen shows"):
+            expect(self.shop.shown_on(_BROWSE)).to(equal(["Book List", "Sort"]))
+
+    with context("a link added whose path names nothing"):
+        with before.all:
+            self.shop = _Shop()
+            self.before = self.shop.text
+
+        with it("should refuse it"):
+            expect(lambda: _call(self.shop.tool(JsonScreen, "Screen", "Book Details"), "add_shown", ["[Gone](#sell-books/gone)"])).to(
+                raise_error(LinkReachesNothing))
+
+        with it("should write no line"):
+            expect(self.shop.text).to(equal(self.before))
+
+    with context("a region moved to another screen"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonRegion, "Region", "Books"), "move_under", self.shop.tool(JsonScreen, "Screen", "Book Details"))
+
+        with it("should take it off its screen's record"):
+            expect([each["name"] for each in self.shop.record("Book List")["regions"]]).to(equal(["Filters"]))
+
+        with it("should write it last among the other screen's regions"):
+            expect([each["name"] for each in self.shop.record("Book Details")["regions"]]).to(equal(["Details", "Books"]))
+
+        with it("should write its controls, with their links and interactions, under it"):
+            written = self.shop.record("Book Details", "Books", "Open")
+            expect((written["scenario_keys"], written["interactions"][0]["pair"]["when"])).to(equal(([_PICK_LINK], _PICKS)))
+
+        with it("should hold it under the other screen on the graph"):
+            expect(self.shop.node("Region", "Books").path).to(equal("shop/book-details/books"))
+
+        with it("should show the scenario on its control on the graph"):
+            expect(self.shop.shown_on(_PICK)).to(equal(["Book List", "Open"]))
+
+        with it("should pair its control's interaction with its steps on the graph"):
+            expect(self.shop.paired("pick Dune")).to(equal(["step-4", "step-5"]))
+
+        with it("should hold the same once the map is read again"):
+            shop = self.shop.read_again()
+            expect((shop.node("Region", "Books").path, shop.shown_on(_PICK), shop.paired("pick Dune"))).to(
+                equal(("shop/book-details/books", ["Book List", "Open"], ["step-4", "step-5"])))
+
+    with context("a control moved to a region of another screen"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonControl, "Control", "Open"), "move_under", self.shop.tool(JsonRegion, "Region", "Details"))
+
+        with it("should take it off its region's record"):
+            expect([each["name"] for each in self.shop.record("Book List", "Books")["controls"]]).to(equal(["Sort"]))
+
+        with it("should write it, with its links and interactions, last among the other region's controls"):
+            written = self.shop.record("Book Details", "Details")["controls"]
+            expect([(each["name"], each.get("scenario_keys"), len(each.get("interactions", []))) for each in written]).to(
+                equal([("Back", [], 0), ("Open", [_PICK_LINK], 1)]))
+
+        with it("should hold it under the other region on the graph, its interaction paired"):
+            expect((self.shop.node("Control", "Open").path, self.shop.paired("pick Dune"))).to(
+                equal(("shop/book-details/details/open", ["step-4", "step-5"])))
+
+    with context("a control moved to a region written above it"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonControl, "Control", "Back"), "move_under", self.shop.tool(JsonRegion, "Region", "Filters"))
+
+        with it("should write it under the region above and take it off its own"):
+            expect(([each["name"] for each in self.shop.record("Book List", "Filters")["controls"]], self.shop.record("Book Details", "Details")["controls"])).to(
+                equal((["Back"], [])))
+
+        with it("should keep every other record as it was"):
+            expect(self.shop.record("Book List", "Books", "Open")["interactions"][0]["pair"]).to(equal({"when": _PICKS, "thens": [_SHOWN]}))
+
+        with it("should hold the same once the map is read again"):
+            shop = self.shop.read_again()
+            expect((shop.node("Control", "Back").path, shop.paired("pick Dune"))).to(equal(("shop/book-list/filters/back", ["step-4", "step-5"])))
+
+    with context("a region moved to a screen holding a region of its name"):
+        with before.all:
+            self.shop = _Shop()
+            _call(self.shop.tool(JsonScreen, "Screen", "Book Details"), "new_region", "Filters")
+            self.before = self.shop.text
+
+        with it("should refuse it, naming the region already there"):
+            expect(lambda: _call(self.shop.tool(JsonRegion, "Region", "Filters"), "move_under", self.shop.tool(JsonScreen, "Screen", "Book Details"))).to(
+                raise_error(PartNameTaken, contain("Filters")))
+
+        with it("should write no line"):
+            expect(self.shop.text).to(equal(self.before))
+
+    with context("a screen's links moved to another screen whose write fails"):
+        with before.all:
+            self.shop = _Shop()
+            made = PersistentNode.rendered
+
+            def refused_on_details(node, operation, **arguments):
+                if node._graph_node.name == "Book Details":
+                    raise OSError("the other screen's write failed")
+                return made(node, operation, **arguments)
+
+            PersistentNode.rendered = refused_on_details
+            try:
+                _call(self.shop.tool(JsonScreen, "Screen", "Book List"), "move_shown_to", self.shop.tool(JsonScreen, "Screen", "Book Details"),
+                      [_STORY_LINK, _PICK_LINK])
+            except OSError:
+                pass
+            finally:
+                PersistentNode.rendered = made
+
+        with it("should keep every link on the screen"):
+            written = self.shop.record("Book List")
+            expect((written["story_keys"], written["scenario_keys"])).to(equal(([_STORY_LINK], [_PICK_LINK])))

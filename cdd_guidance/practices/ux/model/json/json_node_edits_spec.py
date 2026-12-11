@@ -12,8 +12,7 @@ from mamba import before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap, RecordSpan
 from cdd_guidance.practices.ux.model.nodes import SCREEN_REFERENCE_KINDS, Control, Screen
-from cdd_guidance.practices.ux.model.ux_node import FieldNotEditable
-from cdd_guidance.practices.ux.model.ux_map import FieldNotAMapping
+from cdd_guidance.practices.ux.model.ux_node import FieldNotAMapping, FieldNotEditable
 from cdd_guidance.practices.ux.ux import Ux
 from harness.graph.change_log import NodeChange
 from harness.graph.edge import NAMED_ON_FACT
