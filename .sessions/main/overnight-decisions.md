@@ -146,3 +146,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **Fix cards:**
       - Analyst e2fc71b7fec8 (UX rules and tools);
       - Mockup 4e51459eee1f (canvas content: regions, artboard names, theme "engineering", production views, states/pairs/positions, and the 6 Example blocks). The lead gave the Example blocks to Mockup because no Scribe robot runs here.
+59. **Restart** (import check ok; is_restarted true, 424 tools).
+    - **Put live:**
+      - Analyst aad1286f6: ux-map.edit_field sets production_views and prototype_screen.
+      - Reading's 3010252d6928 commits and 260ec31ae (6f0dc3a37b1d: kept documentation is keyed by a digest of the text parsed, and a deleted file's entry is dropped).
+      - Graph's spec-only commits.
+    - **Mockup** was told the production_views tool is live.
