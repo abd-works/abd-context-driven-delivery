@@ -29,3 +29,7 @@ Every chat UI defect the person mentions. The earlier list is closed in `.sessio
 - **Selecting a card squeezes its steps to one word a line (2026-12-08).** In the queue band, a selected card's step text wraps in a column a word or two wide ("Reload / once / no / robot is / running"), under the "✓ 4 done" toggle. The steps should take the band's full width under the card's number. Queue card 5c0b80f87b18, Gears.
 
 - **A robot with more cards than fit cannot be scrolled past (2026-12-10).** When a robot in the prompt queue holds more cards than the chat bar shows at once, scrolling past that robot does not stay: when the scroll ends, the list jumps back to the robot. The queue band should keep the scroll position the person chose, and should move to a robot only when the person presses it.
+
+- **The queue band's scrolling drives the person nuts (2026-12-11).** The band is much faster now, but its scrolling still gets in the way. Queue card 85154588e11a, robot Queue.
+
+- **The band's "0/2" step-count tooltip is unwanted (2026-12-11).** Remove it. Queue card 85154588e11a, robot Queue.
