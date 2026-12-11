@@ -49,6 +49,7 @@ from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.design_canvas.canvas import CanvasProject
 from harness.design_canvas.versions import PROJECT_FOLDER, CanvasVersion, CanvasVersions
 from harness.graph.graph import Graph, Node
+from harness.process.file_swap import FileSwap
 
 FIXTURES_FILE = "fixtures/canvas-fixtures.js"
 SCREENS_FOLDER = "screens"
@@ -341,7 +342,7 @@ class ProjectStoryCanvas:
         for path, text in written.items():
             target = version.folder / path
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text, encoding="utf-8")
+            FileSwap(target).write_text(text)
         return sorted(written)
 
     def story_screens(self, screen: StoryScreen) -> Dict[str, StoryScreen]:
@@ -507,7 +508,7 @@ class ProjectStoryCanvas:
         folder = project / SCREENS_FOLDER
         folder.mkdir(parents=True, exist_ok=True)
         for slug, screen in screens.items():
-            (folder / f"{slug}.dc.html").write_text(screen.html, encoding="utf-8")
+            FileSwap(folder / f"{slug}.dc.html").write_text(screen.html)
         self._name_prototypes(screens, ux_map)
 
     def _copy_screenshots(self, ux_map: UxMap, project: Path) -> None:
@@ -536,13 +537,13 @@ class ProjectStoryCanvas:
             if screen.slug in screens:
                 screen.prototype = f"{SCREENS_FOLDER}/{screen.slug}.dc.html"
         if self.graph.practices.named("ux").reading.maps.of(self._ux_file_in_graph) is not None:
-            self._ux_map_file.write_text(ux_map.save(), encoding="utf-8")
+            FileSwap(self._ux_map_file).write_text(ux_map.save())
             return
         for node in self._ux_map_screens():
             slug = str(node.get_fact("slug") or node.name)
             if slug in screens:
                 node.set_fact("prototype", f"{SCREENS_FOLDER}/{slug}.dc.html")
-        self._ux_map_file.write_text(UxGraphSlice(self.graph).text_of(self._ux_file_in_graph), encoding="utf-8")
+        FileSwap(self._ux_map_file).write_text(UxGraphSlice(self.graph).text_of(self._ux_file_in_graph))
 
 
 @dataclass
