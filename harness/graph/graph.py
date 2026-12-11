@@ -767,6 +767,18 @@ class RelationshipGroup(Node):
     repository's class OoadClass."""
 
     is_group = True
+    # How the edges it holds are shown: grouped, as a class's properties, or as relationships, as an operation's invokes.
+    holds_display = "relationship"
+
+
+def _home_rank(parent: Node) -> int:
+    """How well parent serves as a node's home in the explorer tree, where the node writes its children: a node first,
+    then the group of a grouped edge, such as the properties of the class that declares it, then a group of
+    relationships, such as an operation's invokes of it. A home that does not hang on which caller the walk met first
+    stays the same however much of the tree is placed again."""
+    if not parent.is_group:
+        return 2
+    return 1 if getattr(parent, "holds_display", "") == "grouped" else 0
 
 
 class OfferedKinds:
@@ -793,6 +805,12 @@ class NodeTree:
     def __init__(self, node: Node) -> None:
         self._node = node
         self._populated = False
+        # Whether the node sits in the explorer tree, placed since it last left: a node new to the tree comes with the
+        # parent its parse attached it to, which its first placement sets aside.
+        self._in_tree = False
+        # Whether the whole tree under the node, its practice's root, was placed once, so a rebuild may place again only
+        # the nodes whose edges changed since.
+        self._placed_whole = False
         # The group each kind of the node's relationship edges sits under, by kind, as placed since the node last left
         # the tree: a class related to thousands of others finds it at once, not along its children each time.
         self._holders: dict[str, Node] = {}
@@ -818,14 +836,91 @@ class NodeTree:
         self._node._children = []
         self._node._parent = None
         self._populated = False
+        self._in_tree = False
         self._holders = {}
 
     def rebuild(self) -> None:
         """Rebuild the explorer tree under the node, its practice's root, from its practice's edges after late-bound
-        nodes or overlays: every node of the practice leaves the tree, then the node places them again."""
-        for node in [self._node, *self._node.practice.reading.in_graph.nodes()]:
+        nodes or overlays. Once the whole tree was placed, only the nodes whose leaving edges came, went or moved since
+        are placed again, with the node above each (``_place_again``): placing all 92,000 nodes of this repository's
+        Clean Engineering tree again took 2 s of every one-file refresh (card 2f5349326f11). Else, or when too many
+        changed, every node of the practice leaves the tree, then the node places them again."""
+        in_graph = self._node.practice.reading.in_graph
+        touched = in_graph.edge_index.take_touched()
+        if self._placed_whole and touched is not None:
+            self._place_again(touched)
+            return
+        for node in [self._node, *in_graph.nodes()]:
             node.tree.leave()
         self.populate()
+        self._placed_whole = True
+
+    def _place_again(self, touched: dict[int, Node]) -> None:
+        """Place again under the node, its practice's root, the nodes touched, whose leaving edges changed: each lets go
+        of the nodes it placed, then each still held that sits in the tree places its children again, going down only
+        into nodes placed for the first time. A node let go of that no placing node took again sits under another node
+        that lists it, if any does."""
+        in_graph = self._node.practice.reading.in_graph
+        index = in_graph.edge_index
+        changed = touched
+        freed = [let_go for node in changed.values() for let_go in node.tree._let_go()]
+        waiting = [node for node in changed.values() if node is self._node or in_graph.node(node.node_id) is node]
+        placing = True
+        while placing:
+            placing = False
+            for node in waiting:
+                if not node.tree._populated and (node is self._node or node._parent is not None):
+                    node.tree.populate()
+                    placing = True
+        for node in freed:
+            if node._parent is None and in_graph.node(node.node_id) is node:
+                node._parent = node.tree._home_among(index)
+
+    def _let_go(self) -> list[Node]:
+        """Take the node's children out of the tree, and the nodes its groups held, so it places them again; the nodes
+        it was the place of, which have none until a node places them again."""
+        node = self._node
+        freed: list[Node] = []
+        for child in node._children:
+            if isinstance(child, RelationshipGroup) and child._parent is node:
+                for held in child._children:
+                    if held._parent is child:
+                        held._parent = None
+                        freed.append(held)
+                child._children = []
+            elif child._parent is node:
+                child._parent = None
+                freed.append(child)
+        node._children = []
+        self._populated = False
+        self._holders = {}
+        return freed
+
+    def _is_direct_home(self, parent: Node) -> bool:
+        """Whether parent, a node placing the node beside another node that already places it, is the node its first
+        direct edge hangs it under, which then is its home: an example two scenarios write sits under the one that
+        holds it, whichever the walk reaches first."""
+        held = self._node._parent
+        if held is None or held is parent or held.is_group or parent.is_group:
+            return False
+        return self._node.practice.reading.in_graph.edge_index.direct_parent(self._node) is parent
+
+    def _home_among(self, index: EdgeIndex) -> Node | None:
+        """The node that lists the node among its children, or the group of one that does, for a node let go of that no
+        node placing again took: a node first, then a group."""
+        node = self._node
+        direct = index.direct_parent(node)
+        if direct is not None and any(child is node for child in direct._children):
+            return direct
+        found: Node | None = None
+        for edge in index.reaching(node):
+            parent = edge.parent
+            if any(child is node for child in parent._children):
+                return parent
+            holder = parent.tree._holders.get(edge.kind)
+            if holder is not None and (found is None or _home_rank(holder) > _home_rank(found)) and any(child is node for child in holder._children):
+                found = holder
+        return found
 
     def serialize(self, seen: set[str] | None = None, via: Node | None = None, stack: set[str] | None = None, label: str = "") -> ExplorerEntry:
         """Write the node's full child list once, on its home parent, under the label its place gives it (via, else
@@ -850,9 +945,12 @@ class NodeTree:
         """Join parent's children, taking parent as the node's own unless it has a better one; whether the node's own
         children are still to place, which is true only the first time."""
         node = self._node
+        if not self._in_tree:
+            self._in_tree = True
+            node._parent = None
         if parent is not None:
             parent._children.append(node)
-            if node._parent is None or (node._parent.is_group and not parent.is_group):
+            if node._parent is None or _home_rank(parent) > _home_rank(node._parent) or self._is_direct_home(parent):
                 node._parent = parent
         if self._populated:
             return False
@@ -914,6 +1012,8 @@ class NodeTree:
         holder = self._holder_named(kind)
         if holder is None:
             holder = RelationshipGroup(node.practice, NodeIdentity(type=kind, node_id=f"{node.practice.key}:{kind}:{node.node_id}", name=kind), node.source)
+            edge_type = node.practice.reading.in_graph.edge_index.types.get(kind)
+            holder.holds_display = edge_type.display if edge_type is not None else "relationship"
             holder._parent = node
             node._children.append(holder)
             node.practice.reading.in_graph.hold_group(holder)

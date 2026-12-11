@@ -8,7 +8,7 @@ import time
 from expects import be_below, equal, expect
 from mamba import before, description, it
 
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, NodeTree
 from harness.graph.location import Location
 from harness.graph.node_filter import Filter
 from harness.installation.data_class import data_of
@@ -214,3 +214,88 @@ with description("a practice's explorer tree"):
         with it("should let a filter keep the class"):
             kept = Filter(self.graph, {"types": ["OoadClass"]}).collect([self.part.root])
             expect([found.node for found in kept]).to(equal([self.named]))
+
+
+def _shop(with_till: bool, with_add: bool) -> tuple:
+    """A practice's graph of a shop module holding a cart, with its add and total operations when asked, and a till whose
+    charge invokes the cart's total when asked; answers the graph, its practice's part, and its nodes by name."""
+    graph = Graph()
+    part = graph.practices.named("clean_engineering").reading.in_graph
+    nodes = {"shop": part.add_file("Module", "shop", "shop"), "Cart": part.add_file("OoadClass", "shop/cart.py", "Cart")}
+    graph.edges.link("owns", part.root, nodes["shop"])
+    graph.edges.link("owns", nodes["shop"], nodes["Cart"])
+    for name in ("add", "total") if with_add else ("total",):
+        nodes[name] = part.add_file("Operation", f"shop/cart_{name}.py", name)
+        graph.edges.link("owns", nodes["Cart"], nodes[name])
+    if with_till:
+        _add_till(graph, part, nodes)
+    return graph, part, nodes
+
+
+def _add_till(graph: Graph, part, nodes: dict) -> None:
+    nodes["Till"] = part.add_file("OoadClass", "shop/till.py", "Till")
+    nodes["charge"] = part.add_file("Operation", "shop/till_charge.py", "charge")
+    graph.edges.link("owns", nodes["shop"], nodes["Till"])
+    graph.edges.link("owns", nodes["Till"], nodes["charge"])
+    graph.edges.relate("invokes", nodes["charge"], nodes["total"])
+
+
+def _placed(part) -> list[tuple]:
+    """Each node of part with the node it sits under and its children, and the children of each group under it."""
+    found = []
+    for node in [part.root, *part.nodes()]:
+        groups = [[held.node_id for held in child.children] for child in node.children if child.is_group]
+        found.append((node.node_id, node.parent.node_id if node.parent is not None else None, [child.node_id for child in node.children], groups))
+    return sorted(found)
+
+
+with description("a practice's explorer tree placed again after its edges changed under some of its nodes"):
+    with before.all:
+        graph, self.part, nodes = _shop(with_till=False, with_add=True)
+        self.part.root.tree.rebuild()
+        self.part.drop([nodes["add"]])
+        self.part.edge_index.drop_touching([nodes["add"]])
+        _add_till(graph, self.part, nodes)
+        self.placing = []
+        placements = NodeTree._placements
+
+        def counted(tree, offered):
+            self.placing.append(tree._node.name)
+            return placements(tree, offered)
+
+        NodeTree._placements = counted
+        try:
+            self.part.root.tree.rebuild()
+        finally:
+            NodeTree._placements = placements
+        _whole, self.whole, _nodes = _shop(with_till=True, with_add=False)
+        self.whole.root.tree.rebuild()
+
+    with it("should place every node where a tree placed whole from the same edges places it"):
+        expect(_placed(self.part)).to(equal(_placed(self.whole)))
+
+    with it("should leave the nodes whose edges did not change as they were placed"):
+        expect([name for name in self.placing if name in (self.part.root.name, "total")]).to(equal([]))
+
+
+def _priced_cart(gathered: bool) -> tuple:
+    """A cart owning its add and total operations and a pricing concept, which gathers total when asked."""
+    graph, part, nodes = _shop(with_till=False, with_add=True)
+    nodes["Pricing"] = part.add_file("Concept", "shop/cart_pricing.py", "Pricing")
+    graph.edges.link("owns", nodes["Cart"], nodes["Pricing"])
+    if gathered:
+        graph.edges.gather("gathers", nodes["Pricing"], nodes["total"])
+    return graph, part, nodes
+
+
+with description("a practice's explorer tree placed again after a part of a class came to gather one of its members"):
+    with before.all:
+        graph, self.part, nodes = _priced_cart(gathered=False)
+        self.part.root.tree.rebuild()
+        graph.edges.gather("gathers", nodes["Pricing"], nodes["total"])
+        self.part.root.tree.rebuild()
+        _whole, self.whole, _nodes = _priced_cart(gathered=True)
+        self.whole.root.tree.rebuild()
+
+    with it("should place the member under the part, where a tree placed whole from the same edges places it"):
+        expect(_placed(self.part)).to(equal(_placed(self.whole)))

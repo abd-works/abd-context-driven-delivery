@@ -154,6 +154,11 @@ class Edge(Generic[End]):
         return written
 
 
+# The most nodes whose leaving edges changed that the explorer tree places again one by one; past it the whole tree is
+# placed again, which takes about as long.
+_TOUCHED_AT_MOST = 30_000
+
+
 class EdgeIndex:
     """The edges one practice holds, by kind, with the EdgeType of each kind, and the indexes a build reads them by:
     the pairs of nodes each kind joins, which keep an edge from being recorded twice, the edges of each kind leaving each
@@ -173,6 +178,10 @@ class EdgeIndex:
         # The edges of every kind reaching each child, so an edit finds a node's edges without reading every edge.
         self._to_child: dict[int, list[Edge]] = {}
         self._direct_edges: dict[int, Edge[Node]] | None = None
+        # Each node whose leaving edges came, went or moved since the explorer tree last took them (``take_touched``),
+        # by its id, so the tree places again only those nodes; none once so many were touched that placing the whole
+        # tree again is as quick, as after a whole read, and so a graph that places no tree holds no dropped node.
+        self._touched: dict[int, Node] | None = {}
 
     def of(self, kind: str | None = None) -> list[Edge]:
         """Every edge held, or only those of kind, in the order they were recorded."""
@@ -202,12 +211,34 @@ class EdgeIndex:
         pairs.add((id(parent), id(child)))
         self._from_parent.setdefault(kind, {}).setdefault(id(parent), []).append(edge)
         self._to_child.setdefault(id(child), []).append(edge)
+        self._touch(edge)
         if edge.display == "direct":
             if self._direct_edges is not None:
                 self._direct_edges.setdefault(id(child), edge)
             self._placed(child)
         self._changed()
         return True
+
+    def take_touched(self) -> dict[int, Node] | None:
+        """Each node whose leaving edges came, went or moved since this was last asked, by its id; none when so many did
+        that the whole tree is placed again. What it answers is forgotten here."""
+        touched, self._touched = self._touched, {}
+        return touched
+
+    def _touch(self, edge: Edge) -> None:
+        """Note that edge's parent changed its leaving edges, and for a gathered edge the node above it too, whose part's
+        gathered members the tree places under that part rather than under itself."""
+        touched = self._touched
+        if touched is None:
+            return
+        parent = edge.parent
+        touched[id(parent)] = parent
+        if edge.display == GATHERED:
+            above = self.direct_parent(parent)
+            if above is not None:
+                touched[id(above)] = above
+        if len(touched) > _TOUCHED_AT_MOST:
+            self._touched = None
 
     def drop(self, dropped: Callable[[Edge], bool]) -> list[Edge]:
         """Drop each edge that dropped says to, reading every edge to ask it; answer the edges dropped. An edit that
@@ -255,6 +286,7 @@ class EdgeIndex:
         """Take edge, already off its kind's list, out of the pairs, the parent's and the child's edges; the nodes whose
         place it changed: for a direct edge its child and the siblings of its kind after it."""
         kind = edge.kind
+        self._touch(edge)
         self._pairs[kind].discard((id(edge.parent), id(edge.child)))
         siblings = self._from_parent[kind].get(id(edge.parent), [])
         at = next((index for index, held in enumerate(siblings) if held is edge), len(siblings))
@@ -313,6 +345,7 @@ class EdgeIndex:
         siblings.insert(at_under_parent(siblings), edge)
         self._pairs[kind].add((id(parent), id(child)))
         self._to_child.setdefault(id(child), []).append(edge)
+        self._touch(edge)
         if edge.display == "direct":
             self._direct_edge_found_again(child)
             for node in {id(node): node for node in [*changed, *(held.child for held in siblings)]}.values():
@@ -377,4 +410,6 @@ class EdgeIndex:
         self._from_parent = {}
         self._to_child = {}
         self._direct_edges = None
+        # Every node's edges went, so the explorer tree is placed whole again.
+        self._touched = None
         self._placed(None)
