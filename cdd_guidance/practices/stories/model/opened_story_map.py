@@ -339,9 +339,21 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         return self._save_steps_again(moved, node, lambda: self._step_lines(node).move_before(NodeLines(other, texts)))
 
     def _save_step_removed(self, removed: StoryNode, node: Node) -> StoryMap:
-        """Take out the line removed opens with, and the lines of the steps chained onto it (``_step_lines``), and have
-        the knowledge graph read the scenario's steps again (*MovedInGraph* ``steps_read_in_order``)."""
-        return self._save_steps_again(removed, node, lambda: self._step_lines(node).take_out())
+        """Take out the line removed opens with, and the lines of the steps chained onto it (``_step_lines``), with the
+        heading inside its scenario they were the last lines under (*ScenarioNodeLines*
+        ``headings_heading_nothing_taken_out``), and have the knowledge graph read the scenario's steps again
+        (*MovedInGraph* ``steps_read_in_order``)."""
+        return self._save_steps_again(removed, node, lambda: self._step_taken_out(node))
+
+    def _step_taken_out(self, node: Node) -> None:
+        """Take out the step node's lines, then each heading of its scenario left heading nothing."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
+
+        self._step_lines(node).take_out()
+        scenario = self._practice.reading.in_graph.edge_index.direct_parent(node)
+        if scenario is not None and scenario.source is not None:
+            ScenarioNodeLines(scenario, self._session.graph.file_texts).headings_heading_nothing_taken_out()
 
     def _save_continuation_removed(self, removed: StoryNode, node: Node) -> StoryMap:
         """Take out the lines of removed, a step chained onto another (``_step_lines``), and have the knowledge graph read

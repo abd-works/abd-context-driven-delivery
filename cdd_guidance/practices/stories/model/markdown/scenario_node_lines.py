@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from harness.graph.node_lines import NodeLines
 
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, step_line
+from cdd_guidance.practices.stories.model.markdown.scenario_file import heading_of
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Scenario, Step
@@ -21,6 +22,34 @@ class ScenarioNodeLines(NodeLines):
     heading, a description under it, its steps, each a line starting with its keyword (``*Given*``), and its examples
     table. A step added goes after its last step line, a scenario added after its last line and the blank line that
     parts it from the next, each written as the scenarios document writes it."""
+
+    def rendered_over(self, before: list[str], after: list[str]) -> bool:
+        """Write the lines the edit changed, as every node's lines are written (*NodeLines* ``rendered_over``), then take
+        out each heading inside the scenario that heads nothing (``headings_heading_nothing_taken_out``)."""
+        written = super().rendered_over(before, after)
+        if written:
+            self.headings_heading_nothing_taken_out()
+        return written
+
+    def headings_heading_nothing_taken_out(self) -> None:
+        """Take out each heading of its own inside the scenario, below the scenario's heading, under which only blank
+        lines stand up to the next heading of its level or above, or the end of the file, with the blank lines after it:
+        such a heading is left when the block of steps it headed, such as an ``##### Example:``, was written as a
+        scenario of its own and its steps removed, and it is no node, so no node tool could take it out. At the end of
+        the file the blank lines above it go too, so the file ends as it did before the block."""
+        start, _ = self._span
+        if not start:
+            return
+        while True:
+            lines = self._stripped
+            emptied = _heading_heading_nothing(lines, start)
+            if emptied is None:
+                return
+            first, last = emptied
+            if last == len(lines):
+                while first > start + 1 and not lines[first - 2].strip():
+                    first -= 1
+            self._replace(first, last, [])
 
     def taken_out(self) -> None:
         """Take its lines out of the file with the blank line that parts it from the next, every line after them moved
@@ -75,3 +104,26 @@ class ScenarioNodeLines(NodeLines):
             return
         self._replace(end + 1, end, ["", heading])
 
+
+
+def _level(line: str) -> int:
+    """How many marks open a heading line; none for a line that is no heading."""
+    marks = _HEADING_MARKS.match(line)
+    return len(marks.group(0)) if marks else 0
+
+
+def _heading_heading_nothing(lines: list[str], start: int) -> tuple[int, int] | None:
+    """The first heading of the scenario whose heading is line start, a heading of no part a scenarios file reads (a
+    scenario, background or examples), below the scenario's level, under which only blank lines stand up to the next
+    heading of its level or above, or the end of the file: its line and the last blank line after it; none when the
+    scenario has none."""
+    own = _level(lines[start - 1])
+    for at in range(start + 1, len(lines) + 1):
+        level = _level(lines[at - 1])
+        if level and level <= own:
+            return None
+        if level and heading_of(lines[at - 1])[0] == "heading":
+            following = next((after for after in range(at + 1, len(lines) + 1) if lines[after - 1].strip()), None)
+            if following is None or 0 < _level(lines[following - 1]) <= level:
+                return at, (following - 1 if following is not None else len(lines))
+    return None

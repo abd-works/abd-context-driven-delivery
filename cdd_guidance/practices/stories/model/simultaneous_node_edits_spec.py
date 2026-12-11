@@ -62,6 +62,13 @@ SCENARIO = f"{STORY}/a-customer-submits-an-order"
 FIRST_AND = f"{SCENARIO}/step-3/step-1"
 SECOND_AND = f"{SCENARIO}/step-3/step-2"
 KEPT = "Kept from this file"
+# A block of steps under a heading of its own inside the scenario, as a scenario rewritten as scenarios of its own
+# had it, and a scenario after it.
+_BLOCK = "\n##### Example: another project\n\n*Given* a cart in another project\n*When* the customer submits it\n*Then* an order is placed there\n"
+_NEXT_SCENARIO = "\n#### Scenario: A customer submits an empty cart\n\n*Given* an empty cart\n*When* the customer submits it\n*Then* no order is placed\n"
+NEXT_SCENARIO = f"{STORY}/a-customer-submits-an-empty-cart"
+# The heading of that block once its steps were removed one by one, as step.remove left it before card 797e48560497.
+_EMPTIED_BLOCK = "\n##### Example: another project\n\n"
 # A story's description as a scenarios file writes it under the story's heading: its Domain terms and its Evidence.
 TERMS_FIRST = "### Domain terms\n\n- ++order++ - what the cart holds once placed\n\n### Evidence\n\n| Source | Note |\n|--------|------|\n| `shop.py` | Observed |"
 TERMS_AGAIN = "The customer places what the cart holds.\n\n### Domain terms\n\n- ++order++ - what the cart holds once placed\n\n### Evidence\n\n| Source | Note |\n|--------|------|\n| `shop.py` | Observed, the order placed |"
@@ -273,3 +280,52 @@ with description("Two node edits that reach one scenarios file at once") as self
         with it("should keep the Then's two Ands at their places"):
             expect(_ands_shown(self.shown, f"{SCENARIO}/step-3")).to(equal([(FIRST_AND, "the cart is empty"), (SECOND_AND, "the stock goes down")]))
 
+
+    # Card 797e48560497: a block of steps under a heading of its own inside a scenario, such as "##### Example:", was
+    # rewritten as a scenario of its own and its steps removed one by one; the heading stayed, heading nothing, and no
+    # node tool could reach it, since the heading is no node. The removal that empties it takes it out.
+    with context("with every step of a block under a heading inside a scenario removed, another scenario after it"):
+        with before.all:
+            self.project = OrdersProject(SCENARIOS + _BLOCK + _NEXT_SCENARIO)
+            for step in ("step-6", "step-5", "step-4"):
+                self.project.call("step.remove", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/{step}")
+            self.project.call("step.rename", file=SCENARIOS_FILE, read_path=f"{NEXT_SCENARIO}/step-1", name="a cart with nothing in it")
+
+        with it("should take out the heading with the block's last step, the next scenario parted from the one above as before"):
+            expect(self.project.text()).to(equal(SCENARIOS + _NEXT_SCENARIO.replace("*Given* an empty cart", "*Given* a cart with nothing in it")))
+
+    with context("with every step of a block under a heading at the end of the file removed"):
+        with before.all:
+            self.project = OrdersProject(SCENARIOS + _BLOCK)
+            for step in ("step-6", "step-5", "step-4"):
+                self.project.call("step.remove", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/{step}")
+
+        with it("should end the file as it ended before the block"):
+            expect(self.project.text()).to(equal(SCENARIOS))
+
+    with context("with one step of a block under a heading removed, others left under it"):
+        with before.all:
+            self.project = OrdersProject(SCENARIOS + _BLOCK)
+            self.project.call("step.remove", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/step-6")
+
+        with it("should keep the heading over the steps left"):
+            expect(self.project.text()).to(equal(SCENARIOS + _BLOCK.replace("*Then* an order is placed there\n", "")))
+
+    # Card 797e48560497: a heading a removal left heading nothing before step.remove took it out goes the next time
+    # the scenario is written, by any edit, such as its description written again as it was.
+    with context("with a heading inside a scenario left heading nothing, the scenario's description written again as it was"):
+        with before.all:
+            self.project = OrdersProject(SCENARIOS + _EMPTIED_BLOCK + _NEXT_SCENARIO)
+            self.project.call("scenario.edit_description", file=SCENARIOS_FILE, read_path=SCENARIO, description="Found live on the shop.")
+            self.project.call("step.rename", file=SCENARIOS_FILE, read_path=f"{NEXT_SCENARIO}/step-1", name="a cart with nothing in it")
+
+        with it("should take out the heading, the next scenario parted from the one above as before"):
+            expect(self.project.text()).to(equal(SCENARIOS + _NEXT_SCENARIO.replace("*Given* an empty cart", "*Given* a cart with nothing in it")))
+
+    with context("with a heading inside a scenario at the end of the file left heading nothing, the scenario's description written again as it was"):
+        with before.all:
+            self.project = OrdersProject(SCENARIOS + _EMPTIED_BLOCK)
+            self.project.call("scenario.edit_description", file=SCENARIOS_FILE, read_path=SCENARIO, description="Found live on the shop.")
+
+        with it("should end the file as it ended before the block"):
+            expect(self.project.text()).to(equal(SCENARIOS))
