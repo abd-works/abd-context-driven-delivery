@@ -158,7 +158,7 @@ class MovedInGraph:
             self._removed(part)
         held = {each.source.start_line for each in self._nodes.nodes() if self._is_read_here(each)}
         for line in range(node.source.start_line + 1, (node.source.end_line or node.source.start_line) + 1):
-            taken = self._taken_at(parts, line, node) if line not in held else None
+            taken = self.added_from(parts, line, node) if line not in held else None
             edge = self._nodes.edge_index.direct_edge(taken) if taken is not None else None
             if edge is not None and following.get(edge.kind) is not None:
                 self._nodes.edge_index.move_before(edge.kind, taken, following[edge.kind])
@@ -186,11 +186,12 @@ class MovedInGraph:
         read records it, then placed among the nodes the file holds and among its siblings (``_placed``); the graph's new node, none when the practice reads no
         additions or the file begins no new part at line."""
         parts = self._nodes.root.practice.reading.parts_as_read(self._file)
-        return self._taken_at(parts, line, parent) if parts is not None else None
+        return self.added_from(parts, line, parent) if parts is not None else None
 
-    def _taken_at(self, parts: PartsAsRead, line: int, parent: Node) -> Node | None:
-        """The part parts begins at line recorded under parent and placed (``_placed``); the graph's new node, none when
-        parts begins no part at line."""
+    def added_from(self, parts: PartsAsRead, line: int, parent: Node) -> Node | None:
+        """The part parts, the file as it now reads, begins at line recorded under parent and placed (``_placed``), for
+        a caller that already read the file as it now reads to find line, so it is read once; the graph's new node, none
+        when parts begins no part at line."""
         made = parts.part_at_line(line)
         if made is None:
             return None

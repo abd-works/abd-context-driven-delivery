@@ -27,6 +27,7 @@ TOOLSETS = (
     "cdd_guidance.practices.ux.model.nodes:Region",
     "cdd_guidance.practices.ux.model.nodes:Control",
     "space.session.sessions:Sessions",
+    "harness.graph.graph:Graph",
 )
 # Every format a session offers the UX practice's fidelities beside the map's own JSON document.
 FORMATS = ["drawio", "whiteboard", "markdown", "html"]
@@ -112,14 +113,14 @@ CALLS = (
 
 
 class ShopProject:
-    """A throwaway project holding the shop's story map, scenarios and UX map, its board and mockup's page beside it,
-    and its drawing when drawing is given, every format the session offers active, whose tools run on a
-    ProjectToolsets as the cdd server answers a chat."""
+    """A throwaway project holding the shop's story map, scenarios and UX map, and beside the map its board and
+    mockup's page, or the files beside given in their place, and its drawing when drawing is given, every format the
+    session offers active, whose tools run on a ProjectToolsets as the cdd server answers a chat."""
 
-    def __init__(self, drawing: str = "") -> None:
+    def __init__(self, drawing: str = "", ux_map: str = FILES[MAP_FILE], beside: dict | None = None) -> None:
         self.root = ThrowawayProject().root
         (self.root / ".git").mkdir()
-        files = {**FILES, **BESIDE, **({DRAWING_FILE: drawing} if drawing else {})}
+        files = {**FILES, MAP_FILE: ux_map, **(BESIDE if beside is None else beside), **({DRAWING_FILE: drawing} if drawing else {})}
         for file, text in {".sessions/shop/session.json": json.dumps({"name": "shop"}), **files}.items():
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
             (self.root / file).write_text(text, encoding="utf-8")

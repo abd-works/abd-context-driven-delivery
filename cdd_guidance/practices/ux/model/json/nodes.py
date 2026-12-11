@@ -341,7 +341,7 @@ class JsonRecordNode:
     def part_put_in(self, node_type: str, name: str, **fields: str) -> Any:
         """Put a new node of node_type, called name and with fields, last among its kind in its record, rendered through
         the adapter with it, and have the knowledge graph take it as a read of the file takes it, at the line that names
-        it (*MovedInGraph* ``added_at``, from *UxPartsAsRead*), every node of the map placed again at the line that names it; answer this
+        it (*MovedInGraph* ``added_from``, from *UxPartsAsRead*), every node of the map placed again at the line that names it; answer this
         node. A name a node of that kind under it already has, or a record the adapter cannot write it in, is refused
         (*OwnLinesNotWritten*)."""
         node = self._graph_node
@@ -363,14 +363,20 @@ class JsonRecordNode:
         return self
 
     def _taken_in(self, node: Node, path: str, node_type: str) -> None:
-        """Have the graph take the part just written at path under node, at the line that names it, and place every
-        node of the map again; refused when the file names no part there (*OwnLinesNotWritten*)."""
+        """Have the graph take the part just written at path under node, at the line that names it, the file read as it
+        now reads once, which records and places only the new part (*UxPartsAsRead*), every other node of the file
+        moved by the lines it put in; then each node holding it placed on the line that names it, as a read of the file
+        places every node of a map, though taking the part in had each end on the part's lines. Refused when the file
+        names no part there (*OwnLinesNotWritten*)."""
         in_graph = node.practice.reading.in_graph
         parts = node.practice.reading.parts_as_read(node.source.file)
         line = parts.line_of(path) if parts is not None else 0
-        if not line or MovedInGraph(in_graph, node.source.file).added_at(line, node) is None:
+        if not line or MovedInGraph(in_graph, node.source.file).added_from(parts, line, node) is None:
             raise OwnLinesNotWritten(self, f"new {node_type}")
-        self._placed_again(self._map_holding(node))
+        holder, edges = node, in_graph.edge_index
+        while holder is not None and holder.type != "UxMap":
+            holder.place(Location(holder.source.file, holder.source.start_line, holder.source.start_line))
+            holder = edges.direct_parent(holder)
 
     def _placed_again(self, holder: Node) -> None:
         """Place each node under holder, and each reference it makes, at the line of its file that now names it

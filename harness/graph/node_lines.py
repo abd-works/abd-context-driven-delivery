@@ -224,13 +224,15 @@ class NodeLines:
         """Every node the graph read from this file, in every practice it holds, since a code file one practice reads
         as classes another reads as building blocks: its source and each other place it is written in this file moved
         as line_after moves a line, and each line a fact of its practice's own keeps (``PracticeReading.lines_moved``);
-        and each practice's node of the file itself read again (``_file_read_again``)."""
+        and each practice's node of the file itself read again (``_file_read_again``). The file's count of lines is read
+        once, not for each node, since finding the file's text resolves its path."""
+        last = len(self._file_lines)
         for practice_nodes in self._practices_reading():
             held = practice_nodes.file_node(self._file)
             reading = practice_nodes.practice.reading
             for node in practice_nodes.nodes():
                 if node is not held:
-                    self._move_source(node, line_after)
+                    self._move_source(node, line_after, last)
                 written = node.data.get(WRITTEN_IN_FACT)
                 if written:
                     node.data[WRITTEN_IN_FACT] = {name: self._place_moved(place, line_after) for name, place in written.items()}
@@ -254,7 +256,9 @@ class NodeLines:
         root = Path(self._in_graph.source_root).resolve()
         return [self._in_graph, *(nodes for nodes in others if nodes is not None and Path(nodes.source_root).resolve() == root)]
 
-    def _move_source(self, node: Node, line_after: Callable[[int], int]) -> None:
+    def _move_source(self, node: Node, line_after: Callable[[int], int], last: int) -> None:
+        """node's source moved as line_after moves a line, when it is read from this file, ending no further than last,
+        the file's last line."""
         source = node.source
         if source is None or source.file != self._file or not source.start_line:
             return
@@ -263,7 +267,7 @@ class NodeLines:
             return
         source.start_line, source.end_line = line_after(source.start_line), line_after(source.end_line) if source.end_line else source.end_line
         # No node ends past the file, as one that held lines taken out of its end did.
-        source.end_line = min(max(source.end_line, source.start_line), len(self._file_lines)) if source.end_line else source.end_line
+        source.end_line = min(max(source.end_line, source.start_line), last) if source.end_line else source.end_line
 
     def _place_moved(self, place: list, line_after: Callable[[int], int]) -> list:
         if not place or place[0] != self._file or len(place) < 3 or not place[1]:
