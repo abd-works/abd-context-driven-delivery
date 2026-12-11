@@ -56,3 +56,12 @@ Decisions the lead and the robots made while the person slept, each to be checke
 29. **Restart at ~07:55 UTC**, 424 tools, serving Analyst's step 4 and 5 commits. ux-map.edit_field shows in a chat after /reload-plugins. Analyst stopped to free a robot for Mockup (at most 4 run at once). Its next cards, e042c4b55901 and then f45df4f13aaf, wait for a free robot.
 30. **Mockup started on af298cf5d02d**, as you asked, with your walk-and-test interruption (enhance, don't redesign) and Analyst's two node-tool steps: link each region's view, and record the brand stylesheet.
 31. **Queue [2435b6dc948f] done in 1c6ee94c7.** Decided by Queue: since the band isn't told when it goes, a due timer no longer moves the ring itself. It asks the band to redraw, and the move happens only if the band draws again, so a band that has gone never moves. A new session forgets every band's ring.
+32. **Server [d5ca25161b35]: why the 07:19 restart failed** (786fcfe30, 07dc0b3a3; live at the next restart). Two causes:
+    - The new server published its address and started its session warm-up before building its web app, so its first ping lost the race for the interpreter. On a busy machine that ran past 60 s. Now the web app is built first, and the first ping answers in 3.4 s.
+    - The stop line was in the log, but overwritten: on Windows a launched process's log writes at its own file position. Both launchers now append.
+    Decided by Server:
+    - a new server with a fresh heartbeat is waited for up to 180 s, and one with none or a stale one gets 60 s;
+    - the error now names that server's pid and private port, and says why it failed;
+    - it fixed the launchers in harness/process too, since they caused the lost line.
+    It also fixed older_front_door_heavy_spec (11/11): the home copied front_door.py as text, which changed its line endings and so its version hash, and it now copies byte for byte. So the next restart renews each lane's front door once more. Server's heavy specs are running.
+33. **Analyst restarted on e042c4b55901** (the Stories templates heavy spec, plus the two failing Stories rule pairs), since Server freed a robot.
