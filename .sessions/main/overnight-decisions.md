@@ -219,3 +219,7 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **Graph's batch heavy specs:** node_batch passes 16, drawn_removal_budget passes 4, graph_replay_restart passes 5.
 74. **Mockup's Switch Session gap.** One scenario's graph path didn't match the screen's link, because the test file sits outside its story's folder.
     - **Lead's decision:** move the file with epic.move_story_tests, fixing the cause, instead of adding a screen-relink node tool.
+75. **Analyst 684bf0955500 done** (7c8db6b90). The canvas render's Errno 22 came from Windows refusing to write a file another program, git diff here, had mapped into memory. Every render write now goes through CanvasFile: staged beside the file and swapped in, through the long-path form, and a refused write names the file. Live after the next restart.
+76. **epic.move_story_tests waited over 7 minutes** on a whole graph rebuild inside the call (Mockup's Switch Session move). It is the first build after SAVED_SHAPE_VERSION 9.
+    - Queued for Graph as e208ac102b89, to fix so a node edit never waits on a whole build.
+    - A warm build of the graph-fixes session fails, on StepServedAlone in its own ux.json. That is the graph-fixes chat's data, so Graph only reports on it.
