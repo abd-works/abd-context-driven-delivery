@@ -55,16 +55,18 @@ class StoriesReadAgain:
         if any(story_files.reader_of(path) is None and not may_hold_scenarios(path) for path in files):
             return None
         mapped = self._stories_on_a_map()
-        named = self._story_names_in(files, story_files)
+        there = [path for path in files if long_path(path).is_file()]
+        named = self._story_names_in(there, story_files)
         if not named <= mapped.keys():
             return None
         parts = self._parts_by_story()
         written = {self._relative(path) for path in files}
+        gone = written - {self._relative(path) for path in there}
         stories = {id(story): story for name in named for story in mapped[name]}
         stories.update((id(story), story) for story, held in parts.values() if held & written)
         stories.update((id(story), story) for story in self._headed_in(written))
         read = self._closed_over(stories, parts) | written
-        if any(node.type in _MAP_TYPES for node in self._in_graph.nodes() if node.source.file in read):
+        if any(node.type in _MAP_TYPES for node in self._in_graph.nodes() if node.source.file in read and node.source.file not in gone):
             return None
         return sorted(self._root / file for file in read)
 
@@ -147,9 +149,12 @@ class StoriesReadAgain:
         return any(is_story_map_file(story.source.file or "") for story in self._in_graph.nodes("Story"))
 
     def _read_with_the_map(self, path: Path) -> bool:
-        """Whether a refresh of path reads every story file again: a story map, a thin slice, a saved story graph, a
-        file that is gone, or one outside the folder the practice reads."""
-        return not long_path(path).is_file() or self._root not in Path(path).resolve().parents or is_story_map_file(path) or path.name in THIN_SLICING_FILES or path.name == STORY_GRAPH_FILE
+        """Whether a refresh of path reads every story file again: a story map, a thin slice, a saved story graph, or one
+        outside the folder the practice reads. A story file that is gone, as one a move took to another folder
+        (``epic.move_story_tests``), only gives up the nodes the graph read from it, the story nodes it gave of its own
+        among them, so the refresh reads again only the files of the stories it wrote (card e208ac102b89): every story
+        file read with it was a whole graph build in a worker on a real project, minutes inside the call."""
+        return self._root not in Path(path).resolve().parents or is_story_map_file(path) or path.name in THIN_SLICING_FILES or path.name == STORY_GRAPH_FILE
 
     def _stories_on_a_map(self) -> dict[str, list["Node"]]:
         """The story nodes read from a story map, by name."""

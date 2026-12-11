@@ -537,14 +537,18 @@ class _files_read_again:
 
     def __enter__(self) -> list[list[str]]:
         self._read: list[list[str]] = []
+        # The files each practice reads with each refresh's files, as the refresh works them out (card e208ac102b89).
+        self.read_with: list[list[str]] = []
         refresh = GraphReads.refresh
-        read = self._read
+        read, read_with = self._read, self.read_with
 
         def recorded(reads, files, *arguments, **keywords):
             if keywords.get("apart", True):
                 raise AssertionError("a file was read again into the graph in a worker")
-            root = reads._graph.scope.folder
-            read.append([Path(file).resolve().relative_to(Path(root).resolve()).as_posix() for file in files])
+            root = Path(reads._graph.scope.folder).resolve()
+            read.append([Path(file).resolve().relative_to(root).as_posix() for file in files])
+            named = reads._graph.scope.refreshing(files).named or []
+            read_with.append(sorted(Path(file).resolve().relative_to(root).as_posix() for file in reads._read_with(named)))
             return refresh(reads, files, *arguments, **keywords)
 
         self._patch = patch.object(GraphReads, "refresh", recorded)
@@ -2418,7 +2422,8 @@ with description("a story map edited through its tools") as self:
                 self.project.write(self.left(SCENARIO_FILE), "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
                 self.project.write(self.left(STORY_TEST_FILE), HEADED_STORY_TEST)
                 sub_epic, old_path = self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), "left-behind/integrate-practice-content-editor-apps-in-chat-bar"
-                with _files_read_again() as self.read_again:
+                self.reading = _files_read_again()
+                with self.reading as self.read_again:
                     self.answer = self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path=old_path)
                 self.again = _failure(lambda: self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path=old_path))
                 self.changes = ToolCall({}, self.project.root).session.graph.changes
@@ -2446,6 +2451,12 @@ with description("a story map edited through its tools") as self:
             # bare paths and step.rename found none of them.
             with it("should read again, in process, only the scenarios file holding the story the graph placed under no epic, at both its places"):
                 expect(self.read_again).to(equal([[self.left(SCENARIO_FILE), SCENARIO_FILE]]))
+
+            # Card e208ac102b89: the read again of a story file a move left behind read every story file of the
+            # project with it, since its old place was gone; on this repository that was a whole graph build in a worker,
+            # over seven minutes inside the call.
+            with it("should read with it no file but the scenarios file at its two places, no other story's and not the story map"):
+                expect(self.reading.read_with).to(equal(self.read_again))
 
             with it("should hold the story's scenario at the path its new folder gives it (card d61f64bfe8b3)"):
                 expect(_scenario_files(self.project, "move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/open-story-ui-side-panel-from-chat-bar/press-opens-the-editor")).to(equal([SCENARIO_FILE]))

@@ -149,7 +149,9 @@ class StoryLinksMovedInGraph:
         self._links = links
 
     def made(self) -> bool:
-        """Rewrite the links in each node read from the file, in each practice that read one; always taken."""
+        """Rewrite the links in each node read from the file, in each practice that read one, and have each forget the
+        text it read of the file, so a later linking of the file, as a refresh of a file it links to makes, reads the
+        links the file writes now rather than report the old ones missing (card e208ac102b89); always taken."""
         for practice in self._graph.practices.opened.values():
             nodes = practice.reading.in_graph
             if nodes is None or not nodes.source_root or not self._file.resolve().is_relative_to(Path(nodes.source_root).resolve()):
@@ -157,6 +159,7 @@ class StoryLinksMovedInGraph:
             name = self._file.resolve().relative_to(Path(nodes.source_root).resolve()).as_posix()
             for node in [node for node in nodes.nodes() if node.source is not None and node.source.file == name]:
                 _links_rewritten_in(node, self._links)
+                node.source.forget_text()
         return True
 
 
