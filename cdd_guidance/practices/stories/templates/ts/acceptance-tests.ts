@@ -89,12 +89,15 @@ export function seed{Example}(repository: {ClassName}Repository): {ClassName}Rep
 }
 
 // FILE 5: story_tests/{epic}/{sub-epic}/{sub_epic_slug}.story.ui.spec.ts
-// Every Given, When and Then runs through step(page, '<step text>', body), which captures the settled screen.
+// One test.describe for each story, named as the story map names it, and one test for each of its scenarios. Every
+// Given, When and Then runs through step(page, '<keyword> <step text>', body), which captures the settled screen.
 import { test } from "@playwright/test";
 import { step } from "../../test-utils/step-capture";
 
-test("{Story Verb–Noun} › {actor} {does the main flow}", async ({ page }) => {
-  await step(page, "{the state the scenario starts from}", async () => { /* seed through the real owner */ });
-  await step(page, "{actor} {does the action}", async () => { /* the gesture on the screen */ });
-  await step(page, "{the outcome a person can check}", async () => { /* expect what the screen shows */ });
+test.describe("{Story Verb–Noun}", () => {
+  test("{actor} {does the main flow}", async ({ page }) => {
+    await step(page, "Given {the state the scenario starts from}", async () => { /* seed through the real owner */ });
+    await step(page, "When {actor} {does the action}", async () => { /* the gesture on the screen */ });
+    await step(page, "Then {the outcome a person can check}", async () => { /* expect what the screen shows */ });
+  });
 });

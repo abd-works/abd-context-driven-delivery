@@ -12,6 +12,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import names_any
 from cdd_guidance.practices.source_code.code_reach import CodeReach
+from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.tdd.tiers import TEST_CODE_SUFFIXES, is_code_file, real_resources_in, stubs_in, tier_of
 from harness.graph.graph import Graph, Node
@@ -60,8 +61,9 @@ class TddOverlay(GraphOverlay):
             if practice is None or practice.reading.in_graph is None:
                 continue
             for node in practice.reading.in_graph.nodes(node_type):
-                if is_code_file(node.source.file or ""):
-                    self._record(node, root / node.source.file, texts)
+                files = self._test_files_of(node)
+                if files:
+                    self._record(node, root, files, texts)
         if texts:
             HeavyExamples(graph).record()
         clean = graph.practices.loaded(CleanEngineering)
@@ -87,17 +89,27 @@ class TddOverlay(GraphOverlay):
             if relative not in texts and test_code.is_test_code(relative) and file.is_file():
                 texts[relative] = file.read_text(encoding="utf-8", errors="replace")
 
-    def _record(self, node: Node, path: Path, texts: dict[str, str]) -> None:
-        """The tier node's file is in, and what a unit test's text shows: the real resources it imports and the
-        boundaries it stubs. Each file's text is read once, however many stories it holds."""
-        file = node.source.file
-        if file not in texts:
-            texts[file] = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
-        tier = tier_of(file)
-        text = texts[file] if tier == "unit" else ""
-        node.set_fact("tier", tier)
-        node.set_fact("real_resources", real_resources_in(text))
-        node.set_fact("stubbed_boundaries", stubs_in(text))
+    def _test_files_of(self, node: Node) -> list[str]:
+        """The files of test code node is written in: its own file when it stands in one, as a spec or a story read
+        from its test does; else each file in code its story is headed in (``headed_in``), as a story on the story map
+        stands on the map's line while its tests are code."""
+        own = node.source.file if node.source is not None else ""
+        if is_code_file(own or ""):
+            return [own]
+        return list(dict.fromkeys(file for file, _line in node.get_fact(HEADED_IN_FACT, None) or [] if is_code_file(file)))
+
+    def _record(self, node: Node, root: Path, files: list[str], texts: dict[str, str]) -> None:
+        """The tier node's first file is in, and what the unit tests among files show: the real resources each imports,
+        by its file and line, and the boundaries they stub. Each file's text is read once, however many stories it
+        holds."""
+        for file in files:
+            if file not in texts:
+                path = root / file
+                texts[file] = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        unit = [file for file in files if tier_of(file) == "unit"]
+        node.set_fact("tier", tier_of(files[0]))
+        node.set_fact("real_resources", [[file, line, module] for file in unit for line, module in real_resources_in(texts[file])])
+        node.set_fact("stubbed_boundaries", [stub for file in unit for stub in stubs_in(texts[file])])
 
 
 class HeavyExamples:

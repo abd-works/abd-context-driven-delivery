@@ -13,6 +13,7 @@ from cdd_guidance.practices.stories.rules.rule_examples import stories_fixture
 from cdd_guidance.practices.tdd.rules import BY_SLUG
 from cdd_guidance.practices.tdd.rules.rule_examples import SPEC_REACHING_A_PROCESS, assert_tdd_example_pair
 from cdd_guidance.practices.bdd.bdd import Bdd
+from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.rule_fixture import RuleFixture, RulePair
 
 _STORY_EXAMPLES = Path(__file__).resolve().parent / "practices" / "stories" / "model" / "typescript" / "_examples"
@@ -70,3 +71,14 @@ with description("a test file TDD checks in the graph") as self:
     with context("that is a Stories acceptance test"):
         with it("should be flagged for reaching a real socket, and pass once it uses a fake"):
             story_pair("unit-tier-fakes-every-boundary").check()
+
+        # Card e042c4b55901: the overlay read only a story whose node stood in its test, so a story on the story map, which
+        # stands on the map's line, had its test's imports read by nobody and the rule passed it unseen.
+        with context("whose story is on the story map"):
+            with it("should be flagged at the line of its test that reaches a real socket"):
+                faulty = (_STORY_EXAMPLES / "unit-tier-fakes-every-boundary" / "faulty" / "tests" / "probe-port" / "probe_port_story.test.ts").read_text(encoding="utf-8")
+                fixture = RuleFixture(Stories, {".context/story-map.md": "# (E) Watch Ports\n## (E) Probe Ports\n### (S) Person --> Probe Port\n",
+                                                "story_tests/watch-ports/probe-ports/probe-port/probe_port_story.test.ts": faulty})
+                expect(fixture.hits(BY_SLUG["unit-tier-fakes-every-boundary"])).to(equal([
+                    "story_tests/watch-ports/probe-ports/probe-port/probe_port_story.test.ts:1: a unit test imports net; put a fake at that "
+                    "boundary and cover the real one in a heavy test."]))
