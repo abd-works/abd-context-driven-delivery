@@ -80,16 +80,6 @@ class UxNode(PersistentNode):
         each node's record on lines of its own, as the JSON document does, says how; any other refuses it."""
         raise OwnLinesNotWritten(self, f"new {node_type}")
 
-    @classmethod
-    def removal_replayed_in(cls, graph: Any, change: Any, format: str, call: Any) -> bool:
-        """Write change, the removal of a node of the map the graph no longer holds, in format: written already in a
-        format whose file holds none of the map's screens and their parts, as the UX context holds only the map's scope
-        and notes, so a replay of the log passes it there rather than failing on a node it cannot find (issue #200);
-        in any other format as every node writes a removal it replays."""
-        if not getattr(graph.practices.named(change.practice).formats.adapter_class(format), "holds_screens", True):
-            return True
-        return super().removal_replayed_in(graph, change, format, call)
-
     def holds_screens_in(self, format: str) -> bool:
         """Whether format's file holds the map's screens and their parts, as every format but the UX context does."""
         return getattr(self._practice.formats.adapter_class(format), "holds_screens", True)
