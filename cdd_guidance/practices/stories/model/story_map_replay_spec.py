@@ -17,6 +17,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, NodeChange  # noqa: E402
+from harness.graph.persistent_node import PersistentNode  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.session_graph import SessionGraph  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
@@ -99,16 +100,9 @@ class GraphTakeFailed(Exception):
     """A failure the graph meets as it takes an edit, as a UX link it could not make again failed (NoStepPair)."""
 
 
-def _failing_once(failed: list[bool]):
-    """SessionGraph.changed_in_place failing the first time it is asked, as the graph failed taking a step's new And."""
-    taken = SessionGraph.changed_in_place
-
-    def changed_in_place(session_graph, files, change):
-        if not failed:
-            failed.append(True)
-            raise GraphTakeFailed("the graph could not take the edit")
-        return taken(session_graph, files, change)
-    return changed_in_place
+def _failing_take(session_graph, files, change):
+    """SessionGraph.changed_in_place failing, as the graph failed taking a step's new And."""
+    raise GraphTakeFailed("the graph could not take the edit")
 
 
 # Card ed516792316e (issue #181): the graph failed as it took a step's new And after the scenarios file was written, so
@@ -117,11 +111,9 @@ with description("a story map whose Change Log keeps a new story the graph fails
     with context("that graph.synch writes again"):
         with before.all:
             self.root, server = started_server(STORY_MAP_TEXT, 4)
-            with patch.object(SessionGraph, "changed_in_place", _failing_once([])):
-                try:
-                    server.invoke("story-map.show", {"file": STORY_MAP})
-                except GraphTakeFailed:
-                    pass
+            # A synch tells a write that raises as its format's failed write and goes on (card de297ab137fd).
+            with patch.object(SessionGraph, "changed_in_place", _failing_take):
+                server.invoke("story-map.show", {"file": STORY_MAP})
             self.after_failure = (self.root / STORY_MAP).read_text(encoding="utf-8")
             server.invoke("graph.synch", {})
             self.synched = (self.root / STORY_MAP).read_text(encoding="utf-8")
@@ -203,3 +195,29 @@ with description("a story map whose Change Log keeps a story's move into another
 
         with it("should leave no format waiting"):
             expect(self.synched["waiting"]).to(equal([]))
+
+
+def _drawn_raising(node, format, change):
+    """A drawing's write that raises, as the drawio adapter raised replaying a rename it could not pair."""
+    if format == "drawio":
+        raise ValueError("the drawing cannot be paired")
+    return _WRITE_IN(node, format, change)
+
+
+_WRITE_IN = PersistentNode.write_in
+
+# Card de297ab137fd: a drawing's write that raised during graph.synch ended the synch, so no format wrote anything.
+with description("a story map whose Change Log keeps a new story when the server starts, its drawing's write raising") as self:
+    with context("that graph.synch writes"):
+        with before.all:
+            self.root, server = started_server(STORY_MAP_TEXT, 4, drawn_passed=4)
+            with patch.object(PersistentNode, "write_in", _drawn_raising):
+                server.invoke("story-map.show", {"file": STORY_MAP})
+                self.synched = json.loads(json.dumps(server.invoke("graph.synch", {}), default=data_of))
+
+        with it("should write the story in the story map's own file"):
+            expect((self.root / STORY_MAP).read_text(encoding="utf-8")).to(equal(WITH_GIFT_CARD))
+
+        with it("should name the change the drawing waits at and what it raised"):
+            waiting = self.synched["waiting"][0]
+            expect([waiting["format"], waiting["position"], "ValueError: the drawing cannot be paired" in waiting["failure"]]).to(equal(["stories/story_map/drawio", 5, True]))

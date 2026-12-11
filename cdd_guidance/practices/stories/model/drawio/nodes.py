@@ -705,11 +705,20 @@ class _ThinSliceDrawing(ThinSliceSurface):
 
     def epic_header(self, epic: Epic, columns: List[ThinSliceColumn]) -> None:
         bar = self.places.header(columns, DiagramEpic.row_y)
+        self._header_drawn(epic.slug, epic)
         self._draw(DrawIOStoryMap.Vertex.make(epic.slug, epic.name, bar.x, bar.y, bar.w, bar.h, epic.style))
 
     def sub_epic_header(self, sub: Epic, columns: List[ThinSliceColumn]) -> None:
         bar = self.places.header(columns, self.layout.header_y(sub.depth))
+        self._header_drawn(sub.cell_id, sub)
         self._draw(DrawIOStoryMap.Vertex.make(sub.cell_id, sub.name, bar.x, bar.y, bar.w, bar.h, sub.style))
+
+    def _header_drawn(self, cell_id: str, epic: Epic) -> None:
+        """Say that the header cell cell_id draws epic, at its path (*DrawnPaths*), so a rename of the epic pairs the
+        header the render before drew with the one the render after draws, and a removal finds it by path (card
+        de297ab137fd)."""
+        if epic.read_path:
+            DrawnPaths.drawn(str(cell_id), epic.read_path, part="header")
 
     def lane(self, lane: ThinSliceLane, layout: ThinSliceLayout) -> None:
         """One increment's lane: its label at the left and its stories where the places put them."""

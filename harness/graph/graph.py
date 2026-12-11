@@ -1978,13 +1978,28 @@ class Graph(GraphExplorer):
                 # Its own file holds the move, which the graph read there: the move is passed, never made twice.
                 log.passed(written, change.position)
                 continue
+            if not self._written_or_told(node, format, change):
+                break
+            if log.position_of(written) < change.position:
+                break
+        return len(behind) - len(log.waiting_for(written))
+
+    def _written_or_told(self, node: PersistentNode, format: str, change: NodeChange) -> bool:
+        """Write change in format on node, replaying it in its own format; whether it went without raising. A write that
+        raises is that format's failed write, told and kept in the log with the change waiting there, so the synch goes
+        on with every other format, rather than the raise ending the synch with nothing written in any (card
+        de297ab137fd)."""
+        try:
             if format == node.lines_format:
                 node.replay(change)
             else:
                 node.write_in(format, change)
-            if log.position_of(written) < change.position:
-                break
-        return len(behind) - len(log.waiting_for(written))
+        except Exception as raised:  # noqa: BLE001 - told as the format's failed write, never answered as written
+            failed = FailedWrite(change, format, change.file, f"{type(raised).__name__}: {raised}")
+            self.changes.failed(format, failed.said, Path(change.file))
+            self.failures_told.failed(failed)
+            return False
+        return True
 
     def _removal_written(self, change: NodeChange, format: str, call: ToolCall) -> bool:
         """Write change in format when it removed a node the graph no longer holds, as the node's kind writes a removal
