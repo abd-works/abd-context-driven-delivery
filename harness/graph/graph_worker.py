@@ -22,7 +22,7 @@ from pathlib import Path
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.agent_tools.worker_process import KEPT_WORKER_DONE, KEPT_WORKER_FLAG
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildOrder, BuildStep
+from harness.graph.graph_build import ANSWER_GONE_EXIT, AnswerGone, BuildOrder, BuildStep
 from harness.graph.saved_graph import GraphChanges, SavedGraph
 from harness.installation.project_guidelines import PACKAGE_PREFIX, PROJECT_GUIDELINES
 from harness.mcp.tool_calls import ThrottledReporter
@@ -86,6 +86,8 @@ class KeptGraph:
             else:
                 built.written_at(result)
         else:
+            if order.state_file and not Path(order.state_file).is_file():
+                raise AnswerGone(order.state_file)
             self._graph = Graph(order.held_practices())
             built = self._graph.build.carry_out(order)
             built.written_at(result)
@@ -120,6 +122,10 @@ def _serve_kept() -> None:
             with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=ThrottledReporter(_report_line))):
                 kept.carry_out(order_file, result, changes_file)
             code = 0
+        except AnswerGone:
+            _failure_written_at(errors, traceback.format_exc())
+            kept = KeptGraph()
+            code = ANSWER_GONE_EXIT
         except Exception:  # noqa: BLE001 - the order's failure goes to its errors file, and the worker serves the next.
             _failure_written_at(errors, traceback.format_exc())
             kept = KeptGraph()

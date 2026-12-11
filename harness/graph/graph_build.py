@@ -12,9 +12,11 @@ would have read back from a saved graph.
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import tempfile
 import threading
+import traceback
 import weakref
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -40,6 +42,15 @@ if TYPE_CHECKING:
     from harness.graph.edge import Edge
     from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import PracticeGuidance
+
+_LOG = logging.getLogger(__name__)
+
+
+def _caller_of_change() -> str:
+    """Where a change to what the graph holds came from: the innermost frames outside the graph's own counting."""
+    frames = [frame for frame in traceback.extract_stack()[:-3] if not frame.filename.endswith(("graph_build.py", "thread_waits.py"))]
+    return " <- ".join(f"{Path(frame.filename).name}:{frame.lineno} {frame.name}" for frame in reversed(frames[-6:]))
+
 
 # The module a worker process runs, which carries out one order.
 _WORKER_MODULE = "harness.graph.graph_worker"
@@ -171,6 +182,20 @@ class BuildTask:
     def document(self) -> BuildTaskDocument:
         checked = None if self.checked is None else self.checked.document
         return {"step": self.step.value, "saves": self.saves, "checked": checked, "checks": self.checks}
+
+
+# The exit code a kept worker answers an order with when the answer the order starts from is gone: the worker no longer
+# holds it and no file holds it any more, as when a temp folder clean-up removed the graph's answers folder (#192).
+ANSWER_GONE_EXIT = 3
+
+
+class AnswerGone(FileNotFoundError):
+    """The answer a worker's order starts from is held neither by the worker nor by a file: the server sends the order
+    again with the graph it holds written in."""
+
+    def __init__(self, state_file: str) -> None:
+        super().__init__(f"the answer {state_file} the order starts from is gone: the worker no longer holds it and its file was removed")
+        self.state_file = state_file
 
 
 # How deep an order's objects and arrays are written a part at a time: the order, the graph it holds when sent whole, a
@@ -360,6 +385,9 @@ class HeldAnswer:
         self._worker_holds: Path | None = None
         # The answers on disk the graph has replaced with newer ones, removed once no worker may be reading them.
         self._replaced: list[Path] = []
+        # Where the first change since the answer, or since the last edit that wrote files, came from: what a build that
+        # must send the worker the whole graph names, since that change is one no file read again accounts for.
+        self.first_change = ""
 
     def worker_gave(self, file: Path | None) -> None:
         """Note that the kept worker now holds the graph it answered at file, the last order it carried out; none when
@@ -368,7 +396,10 @@ class HeldAnswer:
         self._worker_holds = file
 
     def changed(self) -> None:
-        """Count a change to what the graph holds."""
+        """Count a change to what the graph holds; the first change after the answer stood for the graph, or after the
+        last edit that wrote files, is noted with where it came from (``first_change``)."""
+        if self._edited_at == self._revision and self._file is not None:
+            self.first_change = _caller_of_change()
         self._revision += 1
 
     def changed_by(self, files: list[Path], since: int) -> None:
@@ -430,6 +461,18 @@ class HeldAnswer:
             return None
         return self._kept_file, sorted(self._edited)
 
+    def answer_gone(self) -> None:
+        """Note that the answer the graph holds is gone, held neither by the worker nor by its file, so the next order
+        starts from the graph itself (#192)."""
+        self._file = None
+
+    def why_whole(self) -> str:
+        """Why a build sends the worker the whole graph rather than this answer: no answer is kept, or the graph changed
+        since by something no file read again accounts for, named with where its first such change came from."""
+        if self._kept_file is None:
+            return "the worker holds no answer of this graph"
+        return f"the graph changed since the worker's last answer, first at {self.first_change or 'an unnamed change'}"
+
     @property
     def _kept_file(self) -> Path | None:
         """The answer's file while it is kept: on disk, or held in memory by the kept worker that gave it, which a
@@ -485,7 +528,12 @@ class WorkerBuild:
         neither ever waits on the other."""
         with tempfile.TemporaryDirectory(prefix="cdd-graph-build-") as folder:
             order_file, changes_file, errors_file = (Path(folder) / name for name in ("order.json", "changes.json", "errors.txt"))
-            exit_code = self._worker_answered(ordered, [str(order_file), str(answer), str(changes_file), str(errors_file)], answer)
+            files = [str(order_file), str(answer), str(changes_file), str(errors_file)]
+            exit_code = self._worker_answered(ordered, files, answer)
+            if exit_code == ANSWER_GONE_EXIT and self._held is not None:
+                # The answer the order named is gone, so the graph's own state goes with the order this time.
+                self._held.answer_gone()
+                exit_code = self._worker_answered(ordered, files, answer)
             if exit_code != 0:
                 answer.unlink(missing_ok=True)
                 said = errors_file.read_text(encoding="utf-8", errors="replace") if errors_file.is_file() else "the worker process ended"
@@ -760,6 +808,8 @@ class GraphBuild:
             # A file the edits wrote that another hand changed since, such as a story map written back by hand, no
             # longer holds the edits, so the worker reading it would not hold what the graph holds, and would answer no
             # change where the graph needs one: it starts from the whole graph instead.
+            if task.step is BuildStep.REFRESH:
+                _LOG.warning("sending the worker the whole graph for a refresh: %s", self._answer.why_whole())
             return BuildOrder.from_graph(graph, task, SavedGraph.from_graph(graph))
         # The worker reads the files edits wrote again, so it holds what the graph holds and answers only the changes:
         # writing the whole graph into the order and taking the whole graph back held the server's turn for a minute.

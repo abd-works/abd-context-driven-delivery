@@ -14,7 +14,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import description, it, context
 
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask
+from harness.graph.graph_build import ANSWER_GONE_EXIT, BuildOrder, BuildStep, BuildTask
 from harness.graph.graph_worker import KEPT_WORKER_DONE, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.saved_graph import SavedGraph
 from harness.installation.project_guidelines import PACKAGE_PREFIX
@@ -97,3 +97,30 @@ with description("a kept graph worker whose order fails and whose errors file ca
 
     with it("should report that it could not write the failure, and the failure itself"):
         expect(_kept_worker_failing("errors.txt", folder_in_its_place=True)[0]).to(contain("could not write the order's failure", "no-order.json"))
+
+
+def _kept_worker_serving_an_order_whose_answer_is_gone() -> str:
+    """Have a kept worker serve an order that starts from an answer whose folder was removed after the server named it,
+    as a temp folder clean-up removes it; what the worker printed."""
+    folder = Path(tempfile.mkdtemp())
+    graph = Graph([])
+    state = folder / "answers" / "answer-11.json"
+    order = folder / "order.json"
+    order.write_text(BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH, checks=False), state).text, encoding="utf-8")
+    line = json.dumps([str(order), str(folder / "answer-12.json"), str(folder / "changes.json"), str(folder / "errors.txt")])
+    printed, stdin = io.StringIO(), sys.stdin
+    sys.stdin = io.StringIO(line + "\n")
+    try:
+        with contextlib.redirect_stdout(printed):
+            _serve_kept()
+    finally:
+        sys.stdin = stdin
+        shutil.rmtree(folder, ignore_errors=True)
+    return printed.getvalue()
+
+
+# GitHub #192: validate failed with GraphBuildFailed, the worker's FileNotFoundError reading answer-11.json, an answer
+# the order started from whose folder had been removed while the cdd server kept running.
+with description("a kept graph worker given an order whose answer is gone"):
+    with it("should say the answer is gone, so the server sends the order again with its graph written in"):
+        expect(_kept_worker_serving_an_order_whose_answer_is_gone()).to(contain(f"{KEPT_WORKER_DONE}{ANSWER_GONE_EXIT}"))

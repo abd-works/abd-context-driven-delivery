@@ -12,7 +12,7 @@ from expects import equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.graph_build import FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
+from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.load_scope import LoadScope
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -560,3 +560,39 @@ with describe("a worker build of a graph"):
 
         with it("then has the worker carry out its order"):
             expect(self.second_worker.runs).to(equal(1))
+
+
+class _WorkerFindingItsAnswerGone(_LiveWorker):
+    """A kept worker that finds the answer its first order starts from gone, and carries out every later order, keeping
+    whether each order held its graph written in."""
+
+    def __init__(self) -> None:
+        self.orders_held_state: list[bool] = []
+
+    def run(self, files: list[str]) -> int:
+        order = BuildOrder.from_text(Path(files[0]).read_text(encoding="utf-8"))
+        self.orders_held_state.append(not order.state_file)
+        return ANSWER_GONE_EXIT if len(self.orders_held_state) == 1 else 0
+
+
+# GitHub #192: an order named an answer as the state it started from after the answer's folder had been removed, and
+# validate failed with GraphBuildFailed.
+with describe("a worker's build whose order starts from an answer removed before the worker read it"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp())
+        graph = Graph()
+        held = HeldAnswer(_LiveWorker())
+        removed = self.folder / "answers" / "answer-11.json"
+        held.worker_gave(removed)
+        held.keep(removed)
+        self.worker = _WorkerFindingItsAnswerGone()
+        build = WorkerBuild(graph, self.worker, threading.Lock(), None, held)
+        build._take_answer = lambda answer_file, changes_file: None
+        state = lambda: BuildOrder.from_graph(graph, BuildTask(BuildStep.REFRESH), held.file or SavedGraph.from_graph(graph))
+        build.carry_out(state, self.folder / "answer-12.json")
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should send the order again with the graph it holds written in"):
+        expect(self.worker.orders_held_state).to(equal([False, True]))

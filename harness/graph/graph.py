@@ -629,6 +629,13 @@ class Node:
             self._rules = GraphRulesCollection.from_node(self)
         return self._rules
 
+    def forget_found(self, slugs: set[str]) -> None:
+        """Forget every violation the rules of slugs found on this node, so their checks find each again. A node whose
+        rules were never made holds no violation, so none are made for it: a refresh of one file reached a few nodes,
+        and making the rules of every other node of a large graph only to find them empty took seconds (#187)."""
+        if self._rules is not None:
+            self._rules.forget_found(slugs)
+
     def forget_rules(self, keeping: frozenset[str] = frozenset()) -> None:
         """Make this node's rules fresh, with no violation found yet but those the rules of keeping found here, which no
         check finds again."""
@@ -1514,8 +1521,8 @@ class PracticeRuleRun:
         for node in self._part.nodes():
             if id(node) in reached:
                 node.forget_rules(kept)
-            else:
-                node.rules.forget_found(run)
+            elif run:
+                node.forget_found(run)
 
     def offer_overlay_types(self, overlays: list[GraphOverlay]) -> None:
         """Offer the node and relationship types the overlays' schemas give the practice in the explorer's filter, before
@@ -1540,9 +1547,24 @@ class PracticeRuleRun:
             report_progress(f"{key} · rules · {index}/{len(checked)} · {node.type} {node.name}")
             self._check_node(node, context, covering, None)
         if reached is not None and both:
-            for node in nodes:
-                if id(node) not in reached:
-                    self._check_node(node, context, covering, both)
+            for node in self._carrying(nodes, reached, both):
+                self._check_node(node, context, covering, both)
+
+    def _carrying(self, nodes: list[Node], reached: set[int], slugs: set[str]) -> list[Node]:
+        """The nodes outside reached whose type carries a rule of slugs under the practice's schema with every overlay,
+        which holds each rule a node's own schema can give it: the others run none of them, and making their rules only
+        to find that took seconds on a large graph for a refresh of one file (#187)."""
+        schema = self.schema
+        carries: dict[str, bool] = {}
+        kept = []
+        for node in nodes:
+            if id(node) in reached:
+                continue
+            if node.type not in carries:
+                carries[node.type] = not slugs.isdisjoint(schema.slugs_for(node.type))
+            if carries[node.type]:
+                kept.append(node)
+        return kept
 
     def _check_node(self, node: Node, context: RuleCheckContext, covering: list, only: set[str] | None) -> None:
         """Run on node each rule that runs there, or only the rules of only when given, and record what each finds."""

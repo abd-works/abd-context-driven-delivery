@@ -118,3 +118,27 @@ with description("a graph refreshed with one changed file") as self:
 
             with it("should hold the violations a fresh build of the changed files finds"):
                 expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+
+def _refreshed_from_saved(files: dict[str, str], price_list: str) -> RuleFixture:
+    """The files read whole, every node holding no violation then made to hold no rules, as a graph held from its saved
+    file holds them, then refreshed after the price list is written as price_list."""
+    held = practice_from_files(files)
+    for node in held.practice.reading.in_graph.nodes():
+        if not node.rules.violations:
+            node.forget_rules()
+    written = held.root / "shop/price_list.py"
+    written.write_text(price_list, encoding="utf-8")
+    held.practice.reading.graph.refresh([str(written)])
+    return held
+
+
+# GitHub #187: an after-edit check of one file made the rules of every node of a large graph, held from its saved file
+# with rules on the violating nodes alone, only to forget what they found, and took seconds before any rule ran.
+with description("a graph held from its saved file, refreshed with one changed file") as self:
+    with before.all:
+        self.held = _refreshed_from_saved(_SHOP, _PRICE_LIST_IN_CENTS)
+
+    with it("should make no rules on a node the change does not reach, whose type carries no rule it runs again"):
+        unmade = [(node.type, node.name) for node in self.held.practice.reading.in_graph.nodes() if node._rules is None]
+        expect(unmade).to(equal([("Parameter", "sku")]))
