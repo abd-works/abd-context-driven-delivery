@@ -43,7 +43,9 @@ class _Project:
 
     def copied(self) -> Path:
         """A throwaway copy of the project, its folder new."""
-        root = Path(tempfile.mkdtemp(prefix="cdd-graph-incremental-")) / "project"
+        # A short folder name: the slice's deepest story test is 194 characters from the root, and Windows refuses a path
+        # over 260, which "cdd-graph-incremental-…/project" under the user's temp folder took it to (card 53ff8f50755c).
+        root = Path(tempfile.mkdtemp(prefix="cgi-")) / "p"
         for target, source in self._copies.items():
             origin = _REPOSITORY / source
             if origin.is_dir():
