@@ -655,6 +655,14 @@ class GraphBuild:
         # What the last refresh carried out in this process changed (*RuleReach*); none after any other build.
         self._reach: RuleReach | None = None
 
+    def wait_for_worker(self) -> None:
+        """Wait, holding none of the graph's reads, until no build has the worker. A check's build lets the reads go
+        while its worker runs, so a check that took the reads at once would queue a build of its own behind it; one
+        that waits here first joins the checks waiting with it, and they are carried out in one build (#196)."""
+        reads, turn = self.graph.reads.changing, self._worker_turn
+        with reads.let_go(), turn:
+            pass
+
     def stop_worker(self) -> None:
         """End the worker that holds this graph's last build, so a graph let go of frees the copy its worker holds at
         once, not when the collector happens to reach it; a build asked for later starts a new one."""

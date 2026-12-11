@@ -116,6 +116,62 @@ def burst(graph: Graph, checked: Path, joins: bool) -> HeldBuild:
     return build
 
 
+class HeldWorkerBuild:
+    """A graph's build whose first run has the graph's worker, with the graph's reads let go, until it is let go, as a
+    check's build in a kept worker does while the worker reads for minutes (*WorkerBuild*); it counts each build it is
+    asked to run, and each check that waits for the worker's turn."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.runs = 0
+        self.started = threading.Event()
+        self.waiting_for_worker = CountedLock(threading.Lock())
+        self._let_go = threading.Event()
+        build = graph.build
+        runs = build.run
+        waits = build.wait_for_worker
+
+        def wait_for_worker() -> None:
+            with self.waiting_for_worker:
+                pass
+            waits()
+
+        def run(task, state=None) -> None:
+            self.runs += 1
+            if self.runs == 1:
+                # No worker process runs here, so the first run takes the worker's turn as WorkerBuild does.
+                reads, turn = graph.reads.changing, build._worker_turn
+                with reads.let_go(), turn:
+                    self.started.set()
+                    self._let_go.wait(10)
+            runs(task, state)
+
+        build.run = run
+        build.wait_for_worker = wait_for_worker
+
+    def let_go(self) -> None:
+        self._let_go.set()
+
+
+def burst_behind_worker(graph: Graph, checked: Path) -> HeldWorkerBuild:
+    """Refresh FIRST as an after-edit check whose build has the worker, and while it runs, each of WAITING as an
+    after-edit check on a thread of its own; answer the build, once every refresh is answered."""
+    build = HeldWorkerBuild(graph)
+
+    def refreshed(path: str) -> threading.Thread:
+        thread = threading.Thread(target=graph.reads.refreshed, args=([path], checked / f"{Path(path).stem}.json"), kwargs={"joins": True})
+        thread.start()
+        return thread
+
+    first = refreshed(FIRST)
+    build.started.wait(10)
+    waiting = [refreshed(path) for path in WAITING]
+    build.waiting_for_worker.asked(1 + len(WAITING))
+    build.let_go()
+    for thread in [first, *waiting]:
+        thread.join(30)
+    return build
+
+
 # Defect #129: each after-edit check refreshed its file in a build of its own, and a burst of edits queued one build for
 # each behind the graph's lock; with the graph held over a whole checkout each build took minutes.
 with description("a graph's after-edit refreshes") as self:
@@ -150,6 +206,20 @@ with description("a graph's after-edit refreshes") as self:
 
         with it("should write each refresh's file with the nodes of its own file"):
             written = {path: files_checked(self.checked / "apart" / f"{Path(path).stem}.json") for path in WAITING}
+            expect(written).to(equal({path: {path} for path in WAITING}))
+
+    # Issue #196: a check's build lets the graph's reads go while it waits for the worker, so each check that arrived
+    # behind it took the reads, found no refresh waiting to join, and queued a build of its own for the worker: fifteen
+    # checks waited minutes each behind one another.
+    with context("that arrive while another check's build has the graph's worker"):
+        with before.all:
+            self.build = burst_behind_worker(shop(self.folder / "behind-worker"), self.checked / "behind-worker")
+
+        with it("should cost one more build, not one for each check"):
+            expect(self.build.runs).to(equal(2))
+
+        with it("should write each waiting check's file with the nodes of its own file"):
+            written = {path: files_checked(self.checked / "behind-worker" / f"{Path(path).stem}.json") for path in WAITING}
             expect(written).to(equal({path: {path} for path in WAITING}))
 
 

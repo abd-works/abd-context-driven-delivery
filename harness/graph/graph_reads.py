@@ -658,16 +658,19 @@ class GraphReads:
         A refresh that joins, as the check after each edit asks, joins the refreshes waiting for the graph that join
         too (``JoinedRefresh``): the first of them to take the graph refreshes every waiting one's files in one build and
         writes each one's own nodes at its own checked file, so a burst of edits that arrive while another refresh runs
-        costs one more build, not one for each edit (defect #129). Its worker builds with the graph's reads let go of
-        (``BuildTask.lets_reads_go``), so every tool call reads and changes the graph meanwhile rather than wait out
-        the build: the worker writes the checked file from the graph it built, which holds the files as the refresh
-        read them, and when another call changed the graph meanwhile the refreshed files are read again once the answer
-        is taken, since the answer was made from the graph before that change."""
+        costs one more build, not one for each edit (defect #129). A check waits for the graph's worker before it takes
+        the graph, still open to join, since a check's build lets the graph go while its worker runs and each check
+        that arrived behind it would otherwise queue a build of its own (#196). Its worker builds with the graph's
+        reads let go of (``BuildTask.lets_reads_go``), so every tool call reads and changes the graph meanwhile rather
+        than wait out the build: the worker writes the checked file from the graph it built, which holds the files as
+        the refresh read them, and when another call changed the graph meanwhile the refreshed files are read again
+        once the answer is taken, since the answer was made from the graph before that change."""
         if not joins:
             with self.changing:
                 self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked), apart=apart))
             return
         joined = self._join(CheckedFiles(paths, checked), apart)
+        self._graph.build.wait_for_worker()
         with self.changing:
             self._carry_out_joined(joined)
         joined.answer()
