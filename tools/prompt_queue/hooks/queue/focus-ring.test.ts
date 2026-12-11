@@ -18,6 +18,8 @@ function fakeEngine(refusesFocus = false) {
   const waits: Wait[] = []
   const focused: string[] = []
   const invalidated: string[] = []
+  // Each refusal the fake engine answered, and whether the band took it, by catching it, so none goes unhandled.
+  const refusals: { key: string; isHandled: boolean }[] = []
   const engine = {
     clock: {
       after: (ms: number, run: () => void) => {
@@ -28,17 +30,39 @@ function fakeEngine(refusesFocus = false) {
     },
     ui: {
       invalidate: (event: string) => void invalidated.push(event),
-      focus: async ({ key }: { requestId: string; key: string }) => {
-        if (refusesFocus) throw new Error('no element drawn under that key')
+      focus: ({ key }: { requestId: string; key: string }) => {
+        if (refusesFocus) return refusalOf(key)
         focused.push(key)
-        return {}
+        return Promise.resolve({})
       },
     },
   }
+  /** A move refused, as the engine refuses one under a key the band no longer draws: a rejected promise that notes
+   * whether the band attached a handler for the rejection. */
+  function refusalOf(key: string): Promise<never> {
+    const refusal = { key, isHandled: false }
+    refusals.push(refusal)
+    const rejected = Promise.reject(new Error(`no element drawn under ${key}`))
+    // Kept handled underneath, so a band that drops it fails this test by its record, not the runner by an unhandled
+    // rejection.
+    rejected.catch(() => undefined)
+    const handledWith = (failed: ((reason: unknown) => unknown) | undefined) => {
+      if (failed !== undefined) refusal.isHandled = true
+      return failed
+    }
+    return {
+      then: (ok?: (value: never) => unknown, failed?: (reason: unknown) => unknown) => rejected.then(ok, handledWith(failed)),
+      catch: (failed: (reason: unknown) => unknown) => rejected.then(undefined, handledWith(failed)),
+      finally: (done: () => void) => rejected.finally(done),
+      [Symbol.toStringTag]: 'Promise',
+    } as unknown as Promise<never>
+  }
+
   return {
     engine: engine as unknown as EngineInterface,
     focused,
     invalidated,
+    refusals,
     /** The waits still to come due. */
     waiting: () => waits.filter(wait => !wait.isCancelled && wait.dueAt > now).length,
     /** Move the clock on by ms, running each wait that comes due and was not cancelled. */
@@ -267,15 +291,15 @@ test('two bands each move the ring after their own first Tab', async () => {
   expect(focused).toEqual(['card-marker-a', 'card-marker-b'])
 })
 
-// Review of 0e1f63a4a6d0, problem 5: no test covered a refused move.
-test('a held move the engine refuses leaves the ring on no element, quietly', async () => {
-  const { engine, advance } = fakeEngine(true)
+// Review of 0e1f63a4a6d0, problem 5, and of f8f11684f, problem 4: no test showed a refused move was handled.
+test('a held move the engine refuses is caught, so no refusal goes unhandled', async () => {
+  const { engine, refusals, advance } = fakeEngine(true)
   const band = newBand()
   await personMoves(engine, band, 'card-marker-a', [])
   await advance(BUTTON_HELD_MS)
   bandDraws(engine, band)
 
-  expect(BAND_RINGS.of(band).element).toBeUndefined()
+  expect(refusals).toEqual([{ key: 'card-marker-a', isHandled: true }])
 })
 
 // The band's own move comes back to its hook as a plugin's, which records the ring where it landed.
