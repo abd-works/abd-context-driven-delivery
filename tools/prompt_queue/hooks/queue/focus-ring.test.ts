@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import type { EngineInterface, UiFocusInput, UiFocusResult } from 'claude-code'
-import { BAND_RINGS, BUTTON_HELD_MS, personMovedRing, ringDrawn, ringMovedTo } from './focus-ring'
+import { BAND_RINGS, BUTTON_HELD_MS, drawsKey, personMovedRing, ringDrawn, ringMovedTo } from './focus-ring'
 
 /**
  * The band's own move of the focus ring after the first Tab, which the test kit cannot show: it has no implementation for
@@ -319,4 +319,38 @@ test('a band collapsed and opened again keeps its ring on no element', async () 
   bandDraws(engine, band)
 
   expect(BAND_RINGS.of(band).element).toBeUndefined()
+})
+
+// Review of f8f11684f, problem 5: a draw that threw showed none of the band's elements, and left the ring on one.
+test('a draw that fails leaves the ring on no element', async () => {
+  const band = newBand()
+  const { engine } = fakeEngine()
+  await ringMovedTo({ component: 'AbovePrompt', requestId: band, element: 'steps-a', origin: { kind: 'plugin', name: 'other' } } as UiFocusInput, async () => ({}))
+  ringDrawn(engine, band, false, undefined)
+
+  expect(BAND_RINGS.of(band).element).toBeUndefined()
+})
+
+test('a draw that fails cancels the held move', async () => {
+  const { engine, focused, advance } = fakeEngine()
+  const band = newBand()
+  await personMoves(engine, band, 'card-marker-a', [])
+  ringDrawn(engine, band, false, undefined)
+  await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
+
+  expect(focused).toEqual([])
+})
+
+// Review of f8f11684f, problem 6: drawsKey looked only through key, props.key and children.
+test('a key drawn in an element held by a prop other than children is found', () => {
+  const tree = { type: 'Box', props: { key: 'outer', tip: { type: 'Box', props: { children: [{ type: 'Button', props: { key: 'tip-button' } }] } } } }
+
+  expect(drawsKey(tree, 'tip-button')).toBe(true)
+})
+
+test('a key the tree does not draw is not found', () => {
+  const tree = { type: 'Box', props: { key: 'outer' }, children: [{ type: 'Text', props: { children: 'card-title-a' } }] }
+
+  expect(drawsKey(tree, 'card-title-a')).toBe(false)
 })

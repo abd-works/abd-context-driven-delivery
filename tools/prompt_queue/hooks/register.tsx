@@ -227,7 +227,9 @@ export const register: Register = on => {
       noteDrawn($, [{ name: 'read', ms: readAt - startedAt }, { name: 'build', ms: builtAt - readAt }], tree)
       return tree
     } catch (failure) {
-      // A draw that throws shows why, in red, as the chat bar's does, instead of leaving no queue at all.
+      // A draw that throws shows why, in red, as the chat bar's does, instead of leaving no queue at all; none of the
+      // band's elements is drawn then, so none holds the focus ring.
+      ringDrawn($, e.requestId, e.props.isCollapsed, undefined)
       const { Text } = $.ui.resolve(e)
       const reason = failure instanceof Error ? `${failure.message}\n${failure.stack ?? ''}` : String(failure)
       return <Text color="#EF4444">{`prompt queue failed to draw: ${reason}`}</Text>

@@ -231,10 +231,13 @@ export function ringDrawn($: EngineInterface, requestId: string, isCollapsed: bo
   if (element !== undefined) void $.ui.focus({ requestId, key: element }).catch(() => undefined)
 }
 
-/** Whether tree, as a ui.render hook returns it, draws an element under key. */
+/** Whether tree, as a ui.render hook returns it, draws an element under key: an element's key is its props' key (or
+ * its own, as some trees carry it), and its children, and any other prop holding elements, are searched too. The band's
+ * tree holds only the engine's elements (Box, Text, Button, Input, Link), plain data with nothing left to expand. */
 export function drawsKey(tree: unknown, key: string): boolean {
   if (tree === null || typeof tree !== 'object') return false
   if (Array.isArray(tree)) return tree.some(child => drawsKey(child, key))
-  const element = tree as { key?: unknown; children?: unknown; props?: { key?: unknown; children?: unknown } }
-  return element.key === key || element.props?.key === key || drawsKey(element.children ?? element.props?.children, key)
+  const element = tree as { key?: unknown; props?: Record<string, unknown> }
+  if (element.key === key || element.props?.key === key) return true
+  return Object.values(tree).some(value => drawsKey(value, key))
 }

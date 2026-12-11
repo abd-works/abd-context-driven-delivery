@@ -5,7 +5,7 @@ import { IDLE_GREY, LOOK, robotSvgOf, strategicRobotSvgOf } from './queue/icon-b
 import { storyPathRuns } from './queue/queue-view'
 import { nodeLinkName } from './queue/decision-links'
 import { agentsAtWorkAfter } from './queue/prompt-queue'
-import { CLICK_WINDOW_MS } from './queue/focus-ring'
+import { CLICK_WINDOW_MS, drawsKey } from './queue/focus-ring'
 
 const BAND = {
   plugin: 'prompt-queue',
@@ -1064,6 +1064,18 @@ test('Tab on the desktop after the band was drawn again still moves the focus ri
 test('Enter on the element Tab just reached on the desktop leaves the focus ring there', async ($, on) => {
   expect(await ringAfter($, on, 'desktop', [{ ringOn: 'card-marker-a' }, { focus: 'steps-a' }, { press: 'steps-a' }, { focus: 'card-title-a' }]))
     .toEqual(['steps-a', 'card-title-a'])
+})
+
+// Review of f8f11684f, problem 6: the band keeps the ring on an element only while its draw holds the element's key, so
+// every key the drawn band holds must be found in the tree its draw returns.
+test('every control of the open band is found by its key in the tree the band draws', async ($, on) => {
+  seedQueue(on, true)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const tree = await ui.drawn()
+  const keys = (await ui.findAll({ type: 'Button' })).map(found => found.key ?? '')
+  await ui.unmount()
+
+  expect(keys.filter(key => !drawsKey(tree, key))).toEqual([])
 })
 
 test('the text box open in place takes the focus ring on the desktop', async ($, on) => {
