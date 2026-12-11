@@ -694,11 +694,21 @@ class _ClassBoardPage(ClassViewPage, DiagramNode):
     def _board_arrow(self, arrow: DiagramArrow, cards: Dict[str, DiagramClass]) -> BoardElement:
         """The board's arrow for a routed arrow: its kind in its id, the ends it leaves and reaches by, and its route."""
         return _drawn_between(_arrow_element(
-            arrow, (cards[arrow.source].name, cards[arrow.target].name),
-            self._element_id(arrow.source), self._element_id(arrow.target),
+            arrow, self._arrow_names(arrow, cards), self._element_id(arrow.source), self._element_id(arrow.target),
+            parts=("imported",) if self._reaches_imported(arrow) else (),
             from_side=arrow.exit_side, to_side=arrow.entry_side,
             bends=None if arrow.straight else arrow.bends_from_middles(cards[arrow.source].geometry, cards[arrow.target].geometry),
         ), cards[arrow.source], cards[arrow.target], arrow.kind)
+
+    def _reaches_imported(self, arrow: DiagramArrow) -> bool:
+        return self.is_imported(arrow.source) or self.is_imported(arrow.target)
+
+    def _arrow_names(self, arrow: DiagramArrow, cards: Dict[str, DiagramClass]) -> Tuple[str, ...]:
+        """The names an arrow's key is hashed from: the classes at its two ends, and, for an arrow reaching another
+        module's class, first the names the page is keyed by, as that class's card is. Both modules' pages draw an
+        inheritance from one module's class to the other's, so each page's arrow is an element of its own."""
+        ends = (cards[arrow.source].name, cards[arrow.target].name)
+        return (*self._keyed_by, *ends) if self._reaches_imported(arrow) else ends
 
 
 class _LinksAcrossPages:

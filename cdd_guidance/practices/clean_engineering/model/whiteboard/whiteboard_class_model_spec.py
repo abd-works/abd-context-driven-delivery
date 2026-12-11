@@ -193,6 +193,16 @@ with description("a class model drawn on a Claude whiteboard") as self:
         with it("should read back each module with only its own classes"):
             expect(summary(WhiteboardCleanEngineeringModel().parse(self.text))).to(equal(summary(self.source)))
 
+        # Each of the two pages shows the other module's class on a card of its own, so each draws the inheritance.
+        with context("where a class of one module derives from a class of the other"):
+            with before.each:
+                self.source.modules[1].classes[1].bases = ["Billing2"]
+                self.board = Whiteboard.from_text(WhiteboardCleanEngineeringModel().render(self.source))
+
+            with it("should draw the inheritance on each page as an element of its own"):
+                drawn = {arrow.id for arrow in self.board.elements if isinstance(arrow, Arrow) and arrow.role == "inheritance"}
+                expect(len(drawn)).to(equal(2))
+
 
 def level_leg(cards: dict, arrow: Arrow) -> tuple:
     """The level leg of an arrow a board draws down from a card and across to the card below it: its height, and where
