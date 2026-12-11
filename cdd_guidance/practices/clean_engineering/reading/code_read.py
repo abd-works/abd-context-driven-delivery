@@ -28,7 +28,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
 )
 from cdd_guidance.practices.clean_engineering.model.code_class_model import CodeCleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS
-from cdd_guidance.practices.clean_engineering.reading.code_file import REACHED_FACT
+from cdd_guidance.practices.clean_engineering.reading.code_file import REACHED_FACT, THROUGH_FACT
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import text_digest
 from cdd_guidance.practices.clean_engineering.model.concept import GROUPS, Concept
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
@@ -68,6 +68,8 @@ _HINT_NAME = re.compile(r"[A-Za-z_$][\w$]*")
 # The edges link_types links from a member to the classes its type names, and the members that have them.
 _TYPE_EDGES = ("hasType", "returns")
 _TYPED_MEMBERS = ("Property", "Operation", "Parameter")
+# The facts a relationship read from a field keeps of how it was read, which one a person wrote does not keep.
+_READ_FACTS = (REACHED_FACT, THROUGH_FACT)
 
 
 # Source files are UTF-8; a byte-order mark an editor put first is read as the file's start, not as its first character.
@@ -441,16 +443,29 @@ class ClassNodes:
             self._graph.edges.relate(kind, cls, related)
 
     def _forget_read_of(self, written: "list[tuple[Node, str, Node]]") -> None:
-        """Drop each edge the read made from a field (``REACHED_FACT``) that a person has since written as the same
-        relationship, so the written one is recorded afresh, with no read mark: recorded over the read edge it would
-        keep the read's facts, and a refresh that links its class again without reading its model would then drop it
-        as one it read."""
-        read = {(id(cls), kind, id(related)) for cls, kind, related in written if self._is_read(kind, cls, related)}
-        if read:
-            self._in_graph.edge_index.drop(lambda edge: (id(edge.parent), edge.kind, id(edge.child)) in read)
+        """Make each relationship a person wrote stand for its two classes alone, matched by the nodes: the edge the read
+        made from a field (``REACHED_FACT``) between them loses its read mark when it is of the written kind, where it
+        stands, so the class's relationships keep their order, and is dropped when it is of another kind. A written
+        relationship recorded over a read edge would keep the read's facts, and a refresh that links its class again
+        without reading its model would make it a read one again; a read one of another kind beside it says the code
+        relates the two classes in two ways."""
+        pairs = {(id(cls), id(related)): kind for cls, kind, related in written}
+        read = [edge for cls, _kind, related in written for edge in self._read_between(cls, related)]
+        unmarked = [edge for edge in read if pairs[(id(edge.parent), id(edge.child))] == edge.kind]
+        for edge in unmarked:
+            for name in _READ_FACTS:
+                edge.facts.pop(name, None)
+        if unmarked:
+            self._graph.build.changed()
+        kept = {id(edge) for edge in unmarked}
+        dropped = {id(edge) for edge in read if id(edge) not in kept}
+        if dropped:
+            self._in_graph.edge_index.drop(lambda edge: id(edge) in dropped)
 
-    def _is_read(self, kind: str, cls: "Node", related: "Node") -> bool:
-        return any(edge.child is related and REACHED_FACT in edge.facts for edge in self._graph.edges.from_parent(kind, cls))
+    def _read_between(self, cls: "Node", related: "Node") -> "list":
+        """The field relationships the read made from cls to related."""
+        return [edge for kind in FIELD_RELATIONSHIPS for edge in self._graph.edges.from_parent(kind, cls)
+                if edge.child is related and REACHED_FACT in edge.facts]
 
     def _forget_links_of(self, relinked: "RelinkedFiles") -> None:
         """Drop the edges a type names from each member of the files a refresh links again, and each class's

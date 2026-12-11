@@ -78,6 +78,30 @@ def _relationships_of_till(fixture) -> list[tuple[str, str, str]]:
     return [(kind, edge.child.name, edge.child.source.file) for kind in FIELD_RELATIONSHIPS for edge in graph.edges.from_parent(kind, till)]
 
 
+def _written_after_the_read(kind: str):
+    """A till in pos holding a Line and a Basket, whose association with Line the read finds from its field; then a
+    person writes a relationship of kind with Line on the till's model, and a refresh of the basket links the till again
+    without reading that model. The fixture, with the till's relationships with Line as first read and as written, and
+    the names of the classes the till is related to, in order, as written."""
+    till = (
+        "from shop.cart import Line\nfrom shop.basket import Basket\n\n\nclass Till:\n"
+        "    def __init__(self, line: Line, basket: Basket) -> None:\n        self.line: Line = line\n        self.basket: Basket = basket\n"
+    )
+    fixture = practice_from_files({
+        "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    pass\n", "pos/till.py": till,
+        "shop/.context/module-context.md": "# Shop\n", "pos/.context/module-context.md": "# Pos\n",
+    })
+    read_first = _relationship_facts_of_till(fixture, "Line")
+    model = fixture.root / "pos/.context/pos-model.md"
+    model.write_text(f"# pos\n\n## Till <<Entity>>\n\n------\n+ << {kind} >> line: Line\n----\n", encoding="utf-8")
+    fixture.practice.reading.graph.refresh([str(model)])
+    written = _relationship_facts_of_till(fixture, "Line")
+    order = [name for _kind, name, _file in _relationships_of_till(fixture)]
+    (fixture.root / "shop/basket.py").write_text("class Basket:\n    pass  # read again\n", encoding="utf-8")
+    fixture.practice.reading.graph.refresh([str(fixture.root / "shop/basket.py")])
+    return fixture, read_first, written, order
+
+
 def _relationship_facts_of_till(fixture, name: str) -> list[tuple[str, bool]]:
     """Each relationship the till has with the class of name: its kind, and whether the read found it from a field."""
     graph = fixture.practice.reading.graph
@@ -593,21 +617,7 @@ with description("Clean Engineering reading code into its graph"):
     # so a refresh that links the till again without reading its model never drops it.
     with context("with a relationship a person writes on a class after the read found the same one"):
         with before.all:
-            till = (
-                "from shop.cart import Line\nfrom shop.basket import Basket\n\n\nclass Till:\n"
-                "    def __init__(self, line: Line, basket: Basket) -> None:\n        self.line: Line = line\n        self.basket: Basket = basket\n"
-            )
-            self.fixture = practice_from_files({
-                "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    pass\n", "pos/till.py": till,
-                "shop/.context/module-context.md": "# Shop\n", "pos/.context/module-context.md": "# Pos\n",
-            })
-            self.read_first = _relationship_facts_of_till(self.fixture, "Line")
-            model = self.fixture.root / "pos/.context/pos-model.md"
-            model.write_text("# pos\n\n## Till <<Entity>>\n\n------\n+ << association >> line: Line\n----\n", encoding="utf-8")
-            self.fixture.practice.reading.graph.refresh([str(model)])
-            self.written = _relationship_facts_of_till(self.fixture, "Line")
-            (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    pass  # read again\n", encoding="utf-8")
-            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/basket.py")])
+            self.fixture, self.read_first, self.written, self.order = _written_after_the_read("association")
 
         with it("should have read the association from the till's field first"):
             expect(self.read_first).to(equal([("association", True)]))
@@ -617,6 +627,27 @@ with description("Clean Engineering reading code into its graph"):
 
         with it("should keep the association the person wrote through a refresh that links the till again"):
             expect(_relationship_facts_of_till(self.fixture, "Line")).to(equal([("association", False)]))
+
+        # Card f8de84d0a6bc: the written association takes the read one's place, so the till's relationships keep
+        # their order in the explorer.
+        with it("should keep the association with Line before the one with Basket"):
+            expect(self.order).to(equal(["Line", "Basket"]))
+
+    # Card eb658b554046: the read found the till's association with Line, then a person wrote a composition between the
+    # same two classes. The written one stands for the pair, so the read association goes, at once and through a refresh
+    # that links the till again without reading its model.
+    with context("with a relationship of another kind a person writes on a class after the read found one"):
+        with before.all:
+            self.fixture, self.read_first, self.written, self.order = _written_after_the_read("composition")
+
+        with it("should have read the association from the till's field first"):
+            expect(self.read_first).to(equal([("association", True)]))
+
+        with it("should keep only the composition the person wrote"):
+            expect(self.written).to(equal([("composition", False)]))
+
+        with it("should keep only the composition the person wrote through a refresh that links the till again"):
+            expect(_relationship_facts_of_till(self.fixture, "Line")).to(equal([("composition", False)]))
 
     with context("with a refresh that adds a class a member of another file names"):
         with before.all:
