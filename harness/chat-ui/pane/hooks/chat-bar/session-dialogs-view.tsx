@@ -4,6 +4,7 @@ import { BRAND } from '../shared/brand'
 import type { ChatBarDraw } from './chat-bar-view'
 import { LIST_FRAME, repoListShiftOf, sessionListShiftOf } from './bar-columns'
 import { MAIN_SESSION } from './chat-bar-client'
+import { answerRobotSessionAsk, switchSessionPerRobotOn, toggleRobotLeaving, type RobotSessionAskClient } from './robot-session-client'
 import { activateTicket, chooseSessionFolder, closeSession, createSession, openRepo, startBacklogItem } from './session-client'
 import { cancelClose, chooseNewSessionFolder, losesWork, showBacklogFrom, toggleBacklog, toggleLeaving } from './session-dialogs-client'
 import { stageIconOf } from './stage-client'
@@ -66,21 +67,25 @@ function sessionLabels(tickets: { name: string; stage: string }[]): { name: stri
 
 // In the main chat, the tickets a person can open, each after its stage's orange icon, a field to name a new one, and
 // the Backlog, closed, saying how many items it holds. Main is listed first as the session this chat works on; opening a
-// ticket finds its chat or starts one in its worktree. A ticket's own chat works only on that ticket, so it has no list.
+// ticket finds its chat or starts one in its worktree. A ticket's own chat works only on that ticket, so it has no list,
+// except one the queue band opened for a robot: that list is headed by the robot's name in place of main, and what is
+// picked, named or started there becomes the robot's session.
 // The list and the BACKLOG box share one row, its right edge under the line's end: the Backlog's items stand beside the
 // list rather than above it, a page at a time, so the chat's height holds them.
-export function SessionListView($: EngineInterface, { Box, Button, Input, Text }: ElementTable, { chatBar, view, version, maxRows }: ChatBarDraw) {
-  if (!view.isSessionListOpen || !chatBar.isMain) return null
+export function SessionListView($: EngineInterface, { Box, Button, Input, Text }: ElementTable, { chatBar, view, robotAsk, version, maxRows }: ChatBarDraw) {
+  if (!isSessionListShown(chatBar, view, robotAsk)) return null
   const boxes = backlogBoxesOf(chatBar, view, maxRows)
   const besideCells = boxes.reduce((cells, box) => cells + box.cells + LIST_FRAME + BOX_GAP, 0)
   return (
     <Box key="session-lists" flexDirection="row" alignItems="flex-end" gap={BOX_GAP} position="absolute" bottom={1} left={sessionListShiftOf(chatBar, version.label, sessionListCellsOf(chatBar) + besideCells)}>
       {boxes.map(box => BacklogBoxView($, { Box, Button, Text }, box))}
       <Box key="session-list" flexDirection="column" paddingX={1} borderStyle="round" borderColor={BRAND.border} backgroundColor={BRAND.raised}>
-        <Box key="session-row-main" flexDirection="row" gap={1}>
-          <Text color={BRAND.muted}>⌂</Text>
-          <Text color={BRAND.accent}>{MAIN_SESSION}</Text>
-        </Box>
+        {robotAsk.robot
+          ? <Text key="session-row-robot" color={BRAND.accent}>{robotListHeadingOf(robotAsk.robot)}</Text>
+          : <Box key="session-row-main" flexDirection="row" gap={1}>
+            <Text color={BRAND.muted}>⌂</Text>
+            <Text color={BRAND.accent}>{MAIN_SESSION}</Text>
+          </Box>}
         {TicketChoicesView($, { Box, Button, Input, Text }, { chatBar, view })}
         {BacklogToggleView($, { Button }, chatBar, view)}
       </Box>
@@ -88,10 +93,20 @@ export function SessionListView($: EngineInterface, { Box, Button, Input, Text }
   )
 }
 
+// Whether the session list is drawn: open in the main chat, or in any chat for a robot the queue band asked for.
+function isSessionListShown(chatBar: ChatBarDraw['chatBar'], view: ChatBarDraw['view'], robotAsk: RobotSessionAskClient): boolean {
+  return robotAsk.robot !== '' || (view.isSessionListOpen && chatBar.isMain)
+}
+
+// The line heading a session list opened for a robot, in place of main.
+function robotListHeadingOf(robot: string): string {
+  return `Session for ${robot}`
+}
+
 // How many rows the open session list takes, its border included: main, the tickets, the new session's field, the folder
 // chosen for it, and the Backlog's row; or the tallest box the Backlog opened beside it; none while it is closed.
-export function sessionListRowsOf({ chatBar, view, maxRows }: ChatBarDraw): number {
-  if (!view.isSessionListOpen || !chatBar.isMain) return 0
+export function sessionListRowsOf({ chatBar, view, robotAsk, maxRows }: ChatBarDraw): number {
+  if (!isSessionListShown(chatBar, view, robotAsk)) return 0
   const tickets = chatBar.openTickets.length + 1 + (view.newSessionFolder ? 1 : 0)
   const listRows = 1 + tickets + (chatBar.backlogItems.length ? 1 : 0) + LIST_BORDER_ROWS
   return Math.max(listRows, ...backlogBoxesOf(chatBar, view, maxRows).map(box => box.rows))
@@ -260,8 +275,9 @@ function LosingWorkView({ Box, Text }: ElementTable, view: ChatBarDraw['view']) 
 
 // Closing offers what ticket.close_choices answers: a handoff always, and a commit and a push of the branch the
 // session's work is on while it is checked out, named beside each.
-export function CloseView($: EngineInterface, elements: ElementTable, { chatBar, view }: ChatBarDraw) {
+export function CloseView($: EngineInterface, elements: ElementTable, { chatBar, view, robotAsk }: ChatBarDraw) {
   const { Box, Button, Text } = elements
+  if (robotAsk.isCloseChoicesAsked) return RobotCloseView($, elements, robotAsk)
   if (!view.closing) return null
   const { branch } = view.closing
   const choices = leavingChoices($, 'close', view)
@@ -278,3 +294,25 @@ export function CloseView($: EngineInterface, elements: ElementTable, { chatBar,
     </Box>
   )
 }
+
+// Switching session per robot on in the queue band asks, with the close dialog's own choices, what every robot does
+// with its session's work when it closes the session, its last card done and its review accepted; delete worktree
+// alone is chosen at first. Confirming switches session per robot on; Cancel leaves it off.
+function RobotCloseView($: EngineInterface, elements: ElementTable, robotAsk: RobotSessionAskClient) {
+  const { Box, Button, Text } = elements
+  const choices = robotAsk.closeChoices.map(word => ({ key: `robot-close-${word}`, label: leaveLabelOf(word, ROBOTS_OWN_BRANCH), isChosen: robotAsk.closing.includes(word), onPress: () => toggleRobotLeaving($, robotAsk, word) }))
+  return (
+    <Box key="robot-close" flexDirection="column" paddingX={1} borderStyle="single" borderColor={BRAND.border} backgroundColor={BRAND.raised}>
+      <Text weight="semibold" color={BRAND.text}>Session per robot</Text>
+      {ChoicesView(elements, ROBOT_LEAVE_HEADING, choices)}
+      <Box flexDirection="row" gap={1}>
+        <Button key="robot-close-cancel" label="Cancel" onPress={() => answerRobotSessionAsk($)} />
+        <Button key="robot-close-confirm" label="Session per robot" variant="primary" onPress={() => switchSessionPerRobotOn($, robotAsk)} />
+      </Box>
+    </Box>
+  )
+}
+
+// What the robot close choices name in place of a session and its branch, since each robot closes its own.
+const ROBOT_LEAVE_HEADING = 'EACH ROBOT LEAVES ITS SESSION'
+const ROBOTS_OWN_BRANCH = 'of its session'

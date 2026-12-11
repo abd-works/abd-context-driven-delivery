@@ -101,6 +101,10 @@ export const SUB_AGENTS_SVG = (colour: string) =>
   svgOf(colour, '<circle cx="8" cy="3" r="1.6"/><circle cx="3" cy="13" r="1.6"/><circle cx="8" cy="13" r="1.6"/>'
     + '<circle cx="13" cy="13" r="1.6"/><path d="M8 4.6v6.8M8 7.5 3 11.4M8 7.5l5 3.9"/>')
 
+/** Session per robot: a branch leaving its trunk, each robot working on a branch and worktree of its own. */
+export const SESSION_PER_ROBOT_SVG = (colour: string) =>
+  svgOf(colour, '<circle cx="4.5" cy="3" r="1.6"/><circle cx="4.5" cy="13" r="1.6"/><circle cx="11.5" cy="5" r="1.6"/><path d="M4.5 4.6v6.8M11.5 6.6c0 3-7 2.4-7 4.8"/>')
+
 /** An arrow down into a tray: the finished cards go into the queue archive. */
 export const FLUSH_SVG = (colour: string) =>
   svgOf(colour, '<path d="M8 2v7M5 6.5 8 9.5l3-3M2.5 10v3.5h11V10"/>')

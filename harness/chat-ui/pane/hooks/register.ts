@@ -17,6 +17,7 @@ import { currentFidelityHelp, forgetHelp, HELP_PANE } from './chat-bar/fidelity-
 import { FidelityHelpView } from './chat-bar/fidelity-help-view'
 import { currentChatBarView } from './chat-bar/session-dialogs-client'
 import { closeOptionListsOutside } from './chat-bar/option-lists-client'
+import { currentRobotSessionAsk } from './chat-bar/robot-session-client'
 import { currentFailure, shownAsFailure } from './error-display/failure-client'
 import {
   currentHealthView,
@@ -214,6 +215,7 @@ export const register: Register = on => {
       formats: currentFormatChips(chatBar),
       overlays: await currentOverlayChips($, chatBar),
       view: await currentChatBarView($),
+      robotAsk: await currentRobotSessionAsk($),
       picker: await currentActionPicker($),
       busy,
       health: { band: ServerHealthBandView(elements, band, CARD_SCOPE), panel: ServerHealthPanelView(elements, band), icons: ServerHealthIconsView(elements, band) },

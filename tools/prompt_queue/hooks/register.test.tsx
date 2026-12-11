@@ -6,7 +6,7 @@ import { storyPathRuns } from './queue/queue-view'
 import { nodeLinkName } from './queue/decision-links'
 import { agentsAtWorkAfter, QUEUE_READ_RETRY_MS } from './queue/prompt-queue'
 import { CLICK_WINDOW_MS, drawsKey } from './queue/focus-ring'
-import type { StepDirection } from '../types'
+import type { ClosingSessionJson, RobotSessionJson } from '../types'
 
 const BAND = {
   plugin: 'prompt-queue',
@@ -110,6 +110,9 @@ function promptQueueTools(prompts: Prompt[]) {
   const themes: Record<string, string> = {}
   // The robots' instructions at each level, as their files hold them.
   const brief = BRIEF_LEVELS.map(level => ({ ...level }))
+  // Session per robot, as the queue keeps it: whether it is on, each robot's session, the close choices for robots, and
+  // the robots whose session is done (closing_sessions). Off, the queue answers none of it, as before it existed.
+  const sessionPerRobot = { isOn: false, sessions: {} as Record<string, RobotSessionJson>, chosen: ['delete_worktree'], closing: [] as ClosingSessionJson[] }
   // As the cdd server answers: every open prompt in full, and only the latest done prompts, each in brief with its steps.
   const shown = () => {
     const done = prompts.filter(prompt => prompt.is_done)
@@ -127,6 +130,7 @@ function promptQueueTools(prompts: Prompt[]) {
     themes: { ...themes },
     done_left_out: shown().leftOut,
     waiting_decisions: prompts.flatMap(waitingDecisionsOf),
+    ...(sessionPerRobot.isOn ? { is_session_per_robot: true, robot_sessions: { ...sessionPerRobot.sessions }, closing_sessions: [...sessionPerRobot.closing] } : {}),
   })
   const ok = { ok: true }
   // As Queue.accept_reviews_of: each review reached on the cards picked chooses is approved, one at a time, recorded as
@@ -178,11 +182,25 @@ function promptQueueTools(prompts: Prompt[]) {
       const free = bots.filter(bot => !working.includes(bot) && next(bot) !== undefined)
       const room = unassigned.length ? 0 : Math.max(0, 4 - working.length)
       const isLeadWorking = lead !== undefined && lead.id === handed.lead
-      const cards = free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text }))
+      const cards = free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text, ...(sessionPerRobot.isOn ? sessionPerRobot.sessions[bot] ?? {} : {}) }))
       return { unassigned, working: isLeadWorking ? [...working, 'lead'] : working, cards, lead: lead && !isLeadWorking ? { id: lead.id, text: lead.text } : null }
     },
     'queue.switch_on': () => {
       switched.isOn = true
+      return ok
+    },
+    // As Queue.close_choices_of_robots: every step closing a ticket can take, and those chosen for robots now.
+    'queue.close_choices_of_robots': () => ({ choices: ['handoff', 'commit', 'push', 'merge', 'delete_branch', 'delete_worktree'], chosen: [...sessionPerRobot.chosen] }),
+    'queue.switch_session_per_robot_off': () => {
+      sessionPerRobot.isOn = false
+      return ok
+    },
+    // As Ticket.close: the ticket's session ends; the band reads nothing of what it answers.
+    'ticket.close': args => ({ name: args.ticket, is_closed: true }),
+    // As Bot.leave_session: the bot has no session, so it is no longer named done.
+    'bot.leave_session': args => {
+      delete sessionPerRobot.sessions[String(args.bot)]
+      sessionPerRobot.closing = sessionPerRobot.closing.filter(closing => closing.robot !== args.bot)
       return ok
     },
     'queue.switch_off': () => {
@@ -388,7 +406,7 @@ function promptQueueTools(prompts: Prompt[]) {
       return ok
     },
   }
-  return { prompts, flushes, sends, switched, themes, handedOff, brief, call:(tool: string, args: Record<string, unknown>) => tools[tool]!(args) }
+  return { prompts, flushes, sends, switched, themes, handedOff, brief, sessionPerRobot, call:(tool: string, args: Record<string, unknown>) => tools[tool]!(args) }
 }
 
 /** The mod's stored values, kept in memory as the engine keeps them: each write raises the value's version; the queue
@@ -470,7 +488,13 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     server.switched.isMessageNoteDue = false
   }
 
-  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, answerNoNoteDue, handOff, flushes: server.flushes, themes: server.themes, sends: server.sends, brief: server.brief, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
+  /** Session per robot switched on, on the server and as the mod last read it, each robot named given its session. */
+  const switchSessionPerRobotOn = (sessions: Record<string, RobotSessionJson> = {}, closing: ClosingSessionJson[] = []) => {
+    Object.assign(server.sessionPerRobot, { isOn: true, sessions: { ...sessions }, closing: [...closing] })
+    stored.queue = { value: server.call('queue.show_whole', {}), version: stored.queue!.version + 1 }
+  }
+
+  return { switchSessionPerRobotOn, get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, get isSubAgentMode() { return server.switched.isSubAgentMode }, setSubAgentMode, answerNoNoteDue, handOff, flushes: server.flushes, themes: server.themes, sends: server.sends, brief: server.brief, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions, context }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -6339,4 +6363,150 @@ test('a second draw of the band, as a scroll asks for, is the first one again', 
   }
 
   expect(drawn[1]).toEqual(drawn[0])
+})
+
+// Card a739ba6b8d96, Open Session For Robot: with session per robot on, each robot works in a session of its own. Its
+// line names the session, or asks for one with its +, which asks the chat bar (cdd-board) for its own session list for
+// that robot; the session per robot switch asks the chat bar for the close dialog's choices. The band closes a robot's
+// done session through ticket.close with those choices, and starts a robot's sub-agent in its session's worktree.
+// The chat bar's side is tested in harness/chat-ui/pane/hooks/chat-bar/robot-session.test.ts.
+// Scenarios: story_tests/queue-prompts-for-later/share-queue-among-robots/open-session-for-robot/open_session_for_robot_story.test.md
+
+// Seed: Bolt's session, the ticket Refund Flow, opened in its own worktree on its own branch.
+const BOLTS_SESSION: RobotSessionJson = { session: 'refund-flow', session_file: 'C:/work/shop-refund-flow/.sessions/refund-flow/session.json', branch: 'refund-flow', worktree: 'C:/work/shop-refund-flow' }
+// Seed: Bolt's session named done, its last card done and its review accepted, to close with only its worktree deleted.
+const BOLTS_DONE_SESSION: ClosingSessionJson = { robot: 'Bolt', session: 'refund-flow', leaving: ['delete_worktree'] }
+
+/** The robots' queue with session per robot on, Bolt given his session; the band open on the desktop. */
+async function robotsWithSessions($: TestEngine, on: TestOn) {
+  const seeded = groupedQueue(on)
+  seeded.switchSessionPerRobotOn({ Bolt: BOLTS_SESSION })
+  return { seeded, ui: await $.ui.mount({ ...BAND, surface: 'desktop' }) }
+}
+
+/** What each call named, without the chat's own fields every call carries. */
+const namedArgs = ({ chat: _chat, chat_folder: _folder, conversation_id: _conversation, ...named }: Record<string, unknown>) => named
+
+test("with session per robot on, a robot with no session asks for one on its line", async ($, on) => {
+  const { ui } = await robotsWithSessions($, on)
+
+  expect(await ui.find({ type: 'Text', text: 'give it a session with its +' })).toBeDefined()
+  await ui.unmount()
+})
+
+test("with session per robot on, a robot with a session names it on its line", async ($, on) => {
+  const { ui } = await robotsWithSessions($, on)
+
+  expect(await ui.find({ type: 'Text', text: '⎇ refund-flow' })).toBeDefined()
+  await ui.unmount()
+})
+
+test("with session per robot off, a robot's line has no session and no +", async ($, on) => {
+  groupedQueue(on)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(await ui.find({ type: 'Button', key: 'session-agent-2' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test("the + on a robot's line asks the chat bar for that robot's session list", async ($, on) => {
+  const { seeded, ui } = await robotsWithSessions($, on)
+
+  await ui.press({ key: 'session-agent-2' })
+
+  expect(seeded.stored.robotSessionAsk?.value).toEqual({ id: 1, robot: 'Bolt', kind: 'session', choices: [], chosen: [] })
+  await ui.unmount()
+})
+
+test("switching session per robot on asks the chat bar for the close choices the queue offers", async ($, on) => {
+  const seeded = groupedQueue(on)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  await ui.press({ key: 'queue-session-per-robot' })
+
+  expect(seeded.stored.robotSessionAsk?.value).toEqual({ id: 1, robot: '', kind: 'close-choices', choices: ['handoff', 'commit', 'push', 'merge', 'delete_branch', 'delete_worktree'], chosen: ['delete_worktree'] })
+  await ui.unmount()
+})
+
+test("switching session per robot off switches it off on the queue at once", async ($, on) => {
+  const { seeded, ui } = await robotsWithSessions($, on)
+
+  await ui.press({ key: 'queue-session-per-robot' })
+
+  expect(seeded.calls.filter(call => call.tool === 'queue.switch_session_per_robot_off').length).toBe(1)
+  await ui.unmount()
+})
+
+/** Bolt's session named done on the server since the band last read the queue, which a finished turn reads again;
+ * ticket.close refused when asked. */
+async function doneSessionRead($: TestEngine, on: TestOn, turns = 1, isCloseRefused = false) {
+  const seeded = groupedQueue(on)
+  seeded.switchSessionPerRobotOn({ Bolt: BOLTS_SESSION })
+  seeded.switchSessionPerRobotOn({ Bolt: BOLTS_SESSION }, [BOLTS_DONE_SESSION])
+  seeded.stored.queue = { value: { ...(seeded.stored.queue!.value as object), closing_sessions: [] }, version: seeded.stored.queue!.version + 1 }
+  if (isCloseRefused) seeded.refuse('ticket.close')
+  on('turn.complete', () => ({ text: 'Done.' }))
+  for (let turn = 0; turn < turns; turn++) {
+    await $.turn.complete(FINISHED_TURN)
+    await unawaitedWorkSettled()
+  }
+  return seeded
+}
+
+const sessionCallsOf = (calls: { tool: string; args: Record<string, unknown> }[]) =>
+  calls.filter(call => call.tool === 'ticket.close' || call.tool === 'bot.leave_session').map(call => [call.tool, namedArgs(call.args)])
+
+test("a robot whose session is done has it closed with the close choices for robots, then taken off the robot", async ($, on) => {
+  const seeded = await doneSessionRead($, on)
+
+  expect(sessionCallsOf(seeded.calls)).toEqual([['ticket.close', { ticket: 'refund-flow', leaving: ['delete_worktree'] }], ['bot.leave_session', { bot: 'Bolt' }]])
+})
+
+test("a done session whose close failed shows why, and is not tried again on every read", async ($, on) => {
+  const seeded = await doneSessionRead($, on, 2, true)
+
+  expect([sessionCallsOf(seeded.calls).length, (seeded.stored.failure?.value as { failure: string }).failure.startsWith("Bolt's done session refund-flow did not close")]).toEqual([1, true])
+})
+
+/** This chat starts a robot's sub-agent for Bolt's card: the folder it was started in, none when the call named none. */
+async function robotStartedIn($: TestEngine, on: TestOn, isSessionPerRobot: boolean) {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  if (isSessionPerRobot) seeded.switchSessionPerRobotOn({ Bolt: BOLTS_SESSION })
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  const folders: (string | undefined)[] = []
+  on('agent.spawn', (_, e) => {
+    folders.push((e as { cwd?: string }).cwd)
+    return { model: 'sonnet', agentId: 's1' }
+  })
+  await $.agent.spawn({ description: 'Bolt: run the tests', prompt: 'Card [b]: Run the unit tier', subagent_type: 'strategic-robot' } as never)
+  return folders
+}
+
+test("with session per robot on, a robot's sub-agent starts in its session's worktree", async ($, on) => {
+  expect(await robotStartedIn($, on, true)).toEqual(['C:/work/shop-refund-flow'])
+})
+
+test("with session per robot off, a robot's sub-agent starts where the lead works", async ($, on) => {
+  expect(await robotStartedIn($, on, false)).toEqual([undefined])
+})
+
+test("the hand-out names each robot's session, its branch and its worktree", async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.switchSessionPerRobotOn({ Bolt: BOLTS_SESSION })
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.isPlaying = { value: true, version: 1 }
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  on('turn.complete', () => ({ text: 'Done.' }))
+
+  await $.turn.complete(FINISHED_TURN)
+  await unawaitedWorkSettled()
+
+  expect(asked.join('\n').includes('in its own session refund-flow, on the branch refund-flow, in the worktree C:/work/shop-refund-flow')).toBe(true)
 })

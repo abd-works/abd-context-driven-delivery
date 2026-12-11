@@ -4,6 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import type { LeaveChoicesData } from '@cdd/space/kanban/ticket'
 
 import type { ChatBarViewJson, RepoRowJson } from '../../types'
+import { answerRobotSessionAsk, currentRobotSessionAsk } from './robot-session-client'
 
 // Which of the chat bar's boxes is open above the line: the session list, the pinned session card and the close dialog,
 // with the choices the Python Ticket offers the close dialog and what the person chose. These change with the layout;
@@ -39,8 +40,13 @@ export function currentChatBarView($: EngineInterface) {
   return read($, chatBarView)
 }
 
-// The session list opens with the Backlog closed, so it is no taller than the sessions it lists.
+// The session list opens with the Backlog closed, so it is no taller than the sessions it lists. A list the queue band
+// opened for a robot closes instead, so the next press opens the chat's own.
 export async function toggleSessionList($: EngineInterface): Promise<void> {
+  if ((await currentRobotSessionAsk($)).robot) {
+    await closeSessionList($)
+    return
+  }
   await update($, chatBarView, view => ({ ...view, isSessionListOpen: !view.isSessionListOpen, isRepoListOpen: false, isCardOpen: false, isBacklogOpen: false, backlogFirst: 0 }))
 }
 
@@ -73,7 +79,9 @@ export async function showBacklogFrom($: EngineInterface, first: number): Promis
   await update($, chatBarView, view => ({ ...view, backlogFirst: first }))
 }
 
+// Closing the list answers the queue band's ask too, when the list was open for a robot.
 export async function closeSessionList($: EngineInterface): Promise<void> {
+  if ((await currentRobotSessionAsk($)).robot) await answerRobotSessionAsk($)
   await update($, chatBarView, view => ({ ...view, isSessionListOpen: false }))
 }
 

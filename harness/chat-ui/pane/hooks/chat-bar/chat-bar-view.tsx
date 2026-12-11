@@ -21,6 +21,7 @@ import { makeRepository, openClose, toggleRepoListWithRepos } from './session-cl
 import { toggleSessionList } from './session-dialogs-client'
 import { CloseView, RepoListView, repoListRowsOf, SessionListView, sessionListRowsOf } from './session-dialogs-view'
 import type { StageClient } from './stage-client'
+import type { RobotSessionAskClient } from './robot-session-client'
 
 type ElementTable = ReturnType<EngineInterface['ui']['resolve']>
 
@@ -32,6 +33,8 @@ export type ChatBarDraw = {
   chatBar: ChatBarClient
   failure: FailureClient | null
   view: ChatBarViewJson
+  // The queue band's ask for a robot's session, which opens the session list or the close choices for robots.
+  robotAsk: RobotSessionAskClient
   picker: ActionPickerJson
   formats: FormatChips
   overlays: OverlayChips
@@ -114,9 +117,11 @@ function SessionNameView($: EngineInterface, elements: ElementTable, draw: ChatB
     </Button>
   )
   // The name is the one part of the line that gives way: it shrinks and is cut short, so the buttons beside it stay in view.
+  // The session list shows here only when the queue band opened it for a robot.
   return (
     <Box key="session-name" flexDirection="row" gap={1} flexShrink={1} minWidth={0}>
       <Box flexDirection="row" flexShrink={1} minWidth={0} hover={{ scope: CARD_SCOPE }}>{name}</Box>
+      {SessionListView($, elements, draw)}
     </Box>
   )
 }

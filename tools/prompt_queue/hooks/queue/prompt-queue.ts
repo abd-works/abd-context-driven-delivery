@@ -3,15 +3,15 @@ import type { AgentInfo, AgentSpawnInput, AgentSpawnResult, EngineInterface, Pro
 import { BAND_PERF } from './band-perf'
 import { titleCutFrom } from './titles'
 
-import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
+import type { ClosingSessionJson, RobotSessionJson, InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, RobotSessionAskJson, SubAgentTask, WaitingDecision } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
-import { botAcceptReviews, botFlush, botNew, botRecordRun, botRename, botSetKind, botSetTheme } from './bot-client'
+import { botAcceptReviews, botFlush, botLeaveSession, botNew, botRecordRun, botRename, botSetKind, botSetTheme } from './bot-client'
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { robotBriefJoin } from './brief-client'
 import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerOutcome } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
-import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
+import { QueueCallFailed, SERVERS, chatsList, queueAcceptReviews, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, queueCloseChoicesOfRobots, queueSwitchSessionPerRobotOff, ticketClose, type Answered, type HandOut, type HandOutCard, type HandedCard } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
@@ -40,6 +40,11 @@ const tasks = atom({ plugin: 'prompt-queue', key: 'tasks' } as const, [] as SubA
 const notice = atom({ plugin: 'prompt-queue', key: 'notice' } as const, '')
 /** The queue's latest failure, which CDD's shared failure line above the chat bar shows with its Fix and ✕. */
 const failure = atom({ plugin: 'prompt-queue', key: 'failure' } as const, null as QueueFailure | null)
+/** The band's ask of the chat bar for a robot's session, which the chat bar (cdd-board) reads and answers with its own
+ * session list or close choices: only a value's owner writes it, as the failure above. */
+const robotSessionAsk = atom({ plugin: 'prompt-queue', key: 'robotSessionAsk' } as const, null as RobotSessionAskJson)
+/** The robots' sessions being closed now, by session name, so each is closed once though the queue is read again. */
+const closingRobotSessions = atom({ plugin: 'prompt-queue', key: 'closingRobotSessions' } as const, [] as string[])
 /** Playing, the agent sees the queue and each finished turn asks it to take the next prompt; paused, the queue waits. */
 const isPlaying = atom({ plugin: 'prompt-queue', key: 'isPlaying' } as const, false)
 /** The card each robot was last handed, so a robot that stops without marking it done is not handed it again. */
@@ -189,6 +194,9 @@ export type QueueState = {
   isOn: boolean
   isExpanded: boolean
   isSubAgentMode: boolean
+  /** Whether each robot works in a session of its own, in its own worktree, and each robot's session by its name. */
+  isSessionPerRobot: boolean
+  robotSessions: Record<string, RobotSessionJson>
   isPlaying: boolean
   /** The text box open in place, and what was typed in it; null while none is open. */
   editing: InPlaceEdit | null
@@ -362,6 +370,8 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     isOn: held.is_on === true,
     isExpanded: expanded,
     isSubAgentMode: held.is_sub_agent_mode !== false,
+    isSessionPerRobot: held.is_session_per_robot === true,
+    robotSessions: held.robot_sessions ?? {},
     isPlaying: playing,
     editing: edit,
     openSteps: open,
@@ -456,6 +466,61 @@ async function drawQueue($: EngineInterface): Promise<void> {
 async function keepQueue($: EngineInterface, shown: QueueJson): Promise<void> {
   if (JSON.stringify(await heldQueue($)) === JSON.stringify(shown)) return
   await update($, queue, () => shown)
+  void closeDoneRobotSessions($, shown.closing_sessions ?? [])
+}
+
+/** The + on a robot's line: the chat bar opens its own session list for robot, and what is picked, named or started
+ * there becomes robot's session. */
+export async function askRobotSession($: EngineInterface, robot: string): Promise<void> {
+  await update($, robotSessionAsk, (asked): RobotSessionAskJson => ({ id: (asked?.id ?? 0) + 1, robot, kind: 'session', choices: [], chosen: [] }))
+}
+
+/** The session per robot switch: on, it goes off at once; off, the chat bar opens the close dialog's choices for every
+ * robot's session, as queue.close_choices_of_robots answers them, and confirming them there switches it on. */
+export async function toggleSessionPerRobot($: EngineInterface): Promise<void> {
+  if ((await heldQueue($)).is_session_per_robot) {
+    await changeQueue($, () => queueSwitchSessionPerRobotOff($))
+    return
+  }
+  try {
+    const offered = await queueCloseChoicesOfRobots($)
+    await update($, robotSessionAsk, (asked): RobotSessionAskJson => ({ id: (asked?.id ?? 0) + 1, robot: '', kind: 'close-choices', ...offered }))
+  } catch (thrown) {
+    await showCallFailure($, thrown)
+  }
+}
+
+/** Each robot whose session the queue names done, every card finished and reviewed, has it closed through ticket.close
+ * with the close choices for robots, asking nothing, then taken off the robot. A session is claimed before it closes,
+ * so a queue read again meanwhile closes it no second time; one whose close failed stays claimed, its failure shown,
+ * so it is not tried again on every read. */
+async function closeDoneRobotSessions($: EngineInterface, done: ClosingSessionJson[]): Promise<void> {
+  if (done.length === 0) return
+  let claimed: ClosingSessionJson[] = []
+  await update($, closingRobotSessions, closing => {
+    claimed = done.filter(session => !closing.includes(session.session))
+    return [...closing, ...claimed.map(session => session.session)]
+  })
+  await Promise.all(claimed.map(session => closeRobotSession($, session)))
+}
+
+async function closeRobotSession($: EngineInterface, done: ClosingSessionJson): Promise<void> {
+  try {
+    await ticketClose($, done.session, done.leaving)
+    await botLeaveSession($, done.robot)
+  } catch (thrown) {
+    await showFailure($, `${done.robot}'s done session ${done.session} did not close: ${reasonOf(thrown)}`, `Closing ${done.robot}'s session once its last card was done and reviewed, with ${done.leaving.join(', ') || 'nothing'}, calling ticket.close then bot.leave_session`)
+    return
+  }
+  await update($, closingRobotSessions, closing => closing.filter(session => session !== done.session))
+  await refreshQueue($)
+}
+
+/** The worktree robot's sub-agent starts in: its session's own, with session per robot on; none otherwise. */
+async function robotWorktreeOf($: EngineInterface, robot: string): Promise<string> {
+  const held = await heldQueue($)
+  if (!held.is_session_per_robot) return ''
+  return Object.entries(held.robot_sessions ?? {}).find(([name]) => isSameRobot(robot, name))?.[1].worktree ?? ''
 }
 
 /** A call of the queue's tools that failed, shown with the tool it called and the servers it tried. */
@@ -2032,12 +2097,13 @@ async function askToAssign($: EngineInterface, unassigned: HandOutCard[]): Promi
  * robot whose sub-agent is known is sent its words by that sub-agent's id; one not started yet is started with the
  * Agent tool, its description starting with the robot's name, so the queue learns which sub-agent is that robot. Each
  * start goes in a message of its own: several Agent calls in one message have all failed together, starting none. */
-function handOutOf(words: QueueInstructions, handed: Required<HandOutCard>[], agents: Record<string, string>, chat: string, brief: string): string {
+function handOutOf(words: QueueInstructions, handed: HandedCard[], agents: Record<string, string>, chat: string, brief: string): string {
   const cards = handed.map(card => {
     const how = agents[card.bot]
       ? words.of('Hand a running robot its card', { agent: agents[card.bot]!, 'robot brief': brief })
       : words.of('Start a robot on its card', { robot: card.bot, card: card.id })
-    return `- ${card.bot} (${how}), card [${card.id}]: ${card.text}`
+    const session = card.worktree ? `; ${words.of("Robot's session", { session: card.session ?? '', 'session file': card.session_file ?? '', branch: card.branch ?? '', worktree: card.worktree })}` : ''
+    return `- ${card.bot} (${how}${session}), card [${card.id}]: ${card.text}`
   })
   return words.of('Hand out', { ...standingWords(words), chat, 'robot brief': brief, cards: cards.join('\n') })
 }
@@ -2059,7 +2125,8 @@ export async function startRobotAgent($: EngineInterface, spawn: AgentSpawnInput
   if (robot === undefined) {
     return next(spawn)
   }
-  const started = await next({ ...spawn, description: `${robot}: ${spawn.description.replace(NAMED_DESCRIPTION, '')}` })
+  const worktree = await robotWorktreeOf($, robot)
+  const started = await next({ ...spawn, description: `${robot}: ${spawn.description.replace(NAMED_DESCRIPTION, '')}`, ...(worktree ? { cwd: worktree } : {}) })
   const agentId = 'agentId' in started ? started.agentId : undefined
   if (agentId !== undefined) {
     const launch = { robot, agentBefore: (await read($, robotAgents))[robot], cardBefore: (await read($, sentCards))[robot] }

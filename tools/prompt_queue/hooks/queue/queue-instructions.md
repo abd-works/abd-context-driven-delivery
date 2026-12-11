@@ -162,6 +162,10 @@ SendMessage to {agent}, telling it to read the robot brief at {robot brief} agai
 
 start it with the Agent tool in the background, subagent_type "strategic-robot", or subagent_type "tactical-robot" when the card is tactical (research, review, a mechanical change, or a small fix in one file or one practice's own code with its failing case named), its description starting "{robot}: " and its prompt starting "Card [{card}]: "
 
+## Robot's session
+
+it works in its own session {session}, on the branch {branch}, in the worktree {worktree}, where its sub-agent starts: tell it to edit, test and commit there and never in your checkout, and to pass session="{session file}" to every CDD tool that takes a session, so the roots set for that session apply
+
 ## Tell a robot of a change
 
 The person changed {robot}'s card [{card}]: {change}. Tell {robot} with SendMessage to {agent}, in those words, then carry on.

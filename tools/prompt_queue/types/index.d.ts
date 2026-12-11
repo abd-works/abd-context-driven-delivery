@@ -45,7 +45,20 @@ export type WaitingDecision = { item: string; step: number; question: string; ti
 /** is_message_note_due: whether a message the person sends is noted with the queue's goals, as Queue.is_message_note_due answers it. */
 /** handed_off_cards: the ids of the cards the chat's latest handoff took off the queue, whose robots the band stops. */
 /** robots_asking: what each robot waits on the person for, "decision required" or "please review", by its name, as Queue.robots_asking answers it. */
-export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: string } | null; is_on?: boolean; is_message_note_due?: boolean; handed_off_cards?: string[]; is_sub_agent_mode?: boolean; themes?: Record<string, string>; kinds?: Record<string, string>; done_left_out?: number; waiting_decisions?: WaitingDecision[]; robots_asking?: Record<string, string> }
+export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: string } | null; is_on?: boolean; is_message_note_due?: boolean; handed_off_cards?: string[]; is_sub_agent_mode?: boolean; themes?: Record<string, string>; kinds?: Record<string, string>; done_left_out?: number; waiting_decisions?: WaitingDecision[]; robots_asking?: Record<string, string>; is_session_per_robot?: boolean; robot_sessions?: Record<string, RobotSessionJson>; closing_sessions?: ClosingSessionJson[] }
+
+/** A robot's session, as the queue keeps it (RobotSession): the ticket's session name, its session.json, the branch it
+ * works on and its own worktree, where the robot's sub-agent starts. */
+export type RobotSessionJson = { session: string; session_file: string; branch: string; worktree: string }
+
+/** A robot whose session is done, every card finished and reviewed, as queue.show_whole names it (ClosingSession): the
+ * band closes its session through ticket.close with leaving, the close choices for robots, then takes it off the robot. */
+export type ClosingSessionJson = { robot: string; session: string; leaving: string[] }
+
+/** What the band asks the chat bar for, which the chat bar (cdd-board) reads: the session list for robot, from the + on
+ * its line, or the close choices of every robot's session, as queue.close_choices_of_robots answers them, from switching
+ * session per robot on. id grows with each ask, so the chat bar shows an ask until it answers it. */
+export type RobotSessionAskJson = { id: number; robot: string; kind: 'session' | 'close-choices'; choices: string[]; chosen: string[] } | null
 
 /** The queue's latest failure, which CDD's shared failure line shows: what failed with its reason, the context it failed
  * in, and its number, which grows with each failure so a newer one shows after an older one was handled. */
@@ -138,6 +151,11 @@ declare module 'claude-code' {
       shownBrief: RobotBriefJson | null
       // What failed the last call of the robots' instructions; empty when it worked.
       briefFailure: string
+      // The band's last ask of the chat bar for a robot's session; null before it asked anything.
+      robotSessionAsk: RobotSessionAskJson
+      // The robots' sessions the band is closing now, by session name, so each is closed once though the queue is read
+      // again while ticket.close runs.
+      closingRobotSessions: string[]
     }
   }
 }

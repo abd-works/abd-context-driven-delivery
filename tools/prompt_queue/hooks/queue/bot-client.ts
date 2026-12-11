@@ -37,6 +37,11 @@ export async function botAcceptReviews($: EngineInterface, bot: string): Promise
   return changeTool($, 'bot.accept_reviews', { bot })
 }
 
+/** The bot's done session is closed: it has no session, so with session per robot on it starts again only once given one. */
+export async function botLeaveSession($: EngineInterface, bot: string): Promise<Answered> {
+  return changeTool($, 'bot.leave_session', { bot })
+}
+
 export async function botRemove($: EngineInterface, bot: string): Promise<Answered> {
   return changeTool($, 'bot.remove', { bot })
 }

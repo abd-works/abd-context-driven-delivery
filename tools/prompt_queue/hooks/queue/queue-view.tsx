@@ -14,6 +14,8 @@ import {
   toggleQueueOn,
   toggleExpanded,
   toggleSubAgentMode,
+  toggleSessionPerRobot,
+  askRobotSession,
   toggleAgentQueue,
   robotPromptsOf,
   agentNameOf,
@@ -54,7 +56,7 @@ import {
   FULL_RUN_TIERS,
   type QueueState,
 } from './prompt-queue'
-import type { InPlaceEdit, PromptStep, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
+import type { InPlaceEdit, PromptStep, QueuedPrompt, RobotSessionJson, SubAgentTask, WaitingDecision } from '../../types'
 import { progressOf } from './plan-steps'
 import { canvasHowTo, questionParts, titleEndIn, type QuestionPart } from './decision-links'
 import { DirectionMarksView } from './direction-marks-view'
@@ -73,6 +75,7 @@ import {
   SEND_TO_CHAT_SVG,
   stackSvgOf,
   SUB_AGENTS_SVG,
+  SESSION_PER_ROBOT_SVG,
   type Icon,
   type RobotKind,
   robotOfKindSvgOf,
@@ -165,6 +168,7 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, queueState: Q
         </Box>
         {state.isExpanded && IconButtonView(elements, playIcon(state), () => togglePlaying($))}
         {state.isExpanded && IconButtonView(elements, subAgentsIcon(state), () => toggleSubAgentMode($))}
+        {state.isExpanded && state.isSubAgentMode && IconButtonView(elements, sessionPerRobotIcon(state), () => toggleSessionPerRobot($))}
         {state.isExpanded && state.selected.length > 0 && IconButtonView(elements, sendToChatIcon(state), () => toggleChatChoices($))}
         {state.isExpanded && IconButtonView(elements, fullRunIcon(state), () => toggleFullRunForm($))}
         {state.isExpanded && IconButtonView(elements, FLUSH_ICON, () => flushQueue($))}
@@ -191,6 +195,12 @@ function playIcon(state: DrawnQueue): Icon {
   return state.isPlaying
     ? { key: 'queue-play', svg: PAUSE_SVG, glyph: '‖', alt: 'Pause', isOn: true }
     : { key: 'queue-play', svg: PLAY_SVG, glyph: '▶', alt: 'Play' }
+}
+
+/** On while each robot works in a session of its own: a press switches it off, or opens the chat bar's close choices,
+ * which switch it on. */
+function sessionPerRobotIcon(state: DrawnQueue): Icon {
+  return { key: 'queue-session-per-robot', svg: SESSION_PER_ROBOT_SVG, glyph: '⎇', alt: 'Session per robot', isOn: state.isSessionPerRobot }
 }
 
 function subAgentsIcon(state: DrawnQueue): Icon {
@@ -617,6 +627,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
         <Box key={`agent-name-box-${number}`} flexShrink={0}>
           {PressedWordsView($, e, `agent-name-${number}`, name, <Text bold color={colour}>{name}</Text>, () => editRobotName($, name))}
         </Box>
+        {state.isSessionPerRobot && <Box key={`agent-session-box-${number}`} flexShrink={0}>{RobotSessionView(elements, number, ofRobotNamed(state.robotSessions, name))}</Box>}
         <Box key={`agent-theme-box-${number}`} flexGrow={1} flexShrink={1} minWidth={0}>
           {PressedWordsView($, e, `agent-theme-${number}`, topic || 'add a topic',
             <Text wrap="truncate-end" dimColor>{shownTopicOf(topic) || 'add a topic'}</Text>, () => editTopic($, name, theme))}
@@ -626,6 +637,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
             ? GlyphButtonView(elements, `accept-agent-${number}`, '✓', 'Accept all its reviews', () => acceptRobotReviews($, name, reviewed))
             : null,
           IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', alt: 'Clear its done cards' }, () => flushRobot($, name)),
+          state.isSessionPerRobot ? GlyphButtonView(elements, `session-agent-${number}`, '+', 'Give it a session', () => askRobotSession($, name)) : null,
         ])}
       </Box>
       {(isEditingName || isEditingTopic) && (
@@ -633,6 +645,15 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: DrawnQue
       )}
     </Box>
   )
+}
+
+/** With session per robot on, the session a robot works in, after its name; one with none is not started, and asks for
+ * one with the + at its line's end, in the person's colour. */
+function RobotSessionView(elements: ReturnType<EngineInterface['ui']['resolve']>, number: number, session: RobotSessionJson | undefined) {
+  const { Text } = elements
+  return session
+    ? <Text key={`agent-session-${number}`} dimColor>{`⎇ ${session.session}`}</Text>
+    : <Text key={`agent-session-${number}`} color={LOOK.human}>give it a session with its +</Text>
 }
 
 /** Where a robot stands, as its picture and name are coloured: asking while one of its cards has a decision waiting,
@@ -648,8 +669,13 @@ const STANDING_COLOURS: Record<RobotStanding, string> = { working: LOOK.accent, 
 /** What the cdd server answers for a robot by its name, such as its theme or what it waits on the person for, matched to
  * its name with no regard to case or outer spaces, as the queue matches robots; empty for a robot it names nothing for. */
 function byRobotName(answered: Record<string, string>, name: string): string {
+  return ofRobotNamed(answered, name) ?? ''
+}
+
+/** What the cdd server answers for the robot called name, matched as byRobotName matches it; none for a robot it names nothing for. */
+function ofRobotNamed<T>(answered: Record<string, T>, name: string): T | undefined {
   const named = name.trim().toLowerCase()
-  return Object.entries(answered).find(([robot]) => robot.trim().toLowerCase() === named)?.[1] ?? ''
+  return Object.entries(answered).find(([robot]) => robot.trim().toLowerCase() === named)?.[1]
 }
 
 /** A robot's theme, whole, without its outer spaces, as its edit box opens on it. */

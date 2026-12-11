@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, McpToolResult } from 'claude-code'
 import { BAND_PERF } from './band-perf'
 
-import type { QueueJson } from '../../types'
+import type { QueueJson, RobotSessionJson } from '../../types'
 import { titleCutFrom } from './titles'
 
 // The cdd servers a chat may hold, first choice first: a dev-lane worktree's own .mcp.json names cdd, the dev lane's
@@ -101,6 +101,23 @@ export async function queueSwitchSubAgentModeOff($: EngineInterface): Promise<An
   return changeTool($, 'queue.switch_sub_agent_mode_off')
 }
 
+/** What the chat bar's close choices offer as the person switches session per robot on: every step closing a ticket
+ * can take, and those every robot's session closes with now. */
+export async function queueCloseChoicesOfRobots($: EngineInterface): Promise<{ choices: string[]; chosen: string[] }> {
+  return callTool<{ choices: string[]; chosen: string[] }>($, 'queue.close_choices_of_robots')
+}
+
+/** Robots work in the lead's checkout again; each keeps its session and the close choices for when it is switched on. */
+export async function queueSwitchSessionPerRobotOff($: EngineInterface): Promise<Answered> {
+  return changeTool($, 'queue.switch_session_per_robot_off')
+}
+
+/** A robot's done session closed as the close dialog closes one, with leaving, the close choices for robots, asking
+ * nothing: ticket.close answers the closed ticket, which the band does not read. */
+export async function ticketClose($: EngineInterface, ticket: string, leaving: string[]): Promise<void> {
+  await callTool<object>($, 'ticket.close', { ticket, leaving })
+}
+
 /** The person's Accept all at the top of the band: every review waiting on the queue is approved, as queue.accept_reviews does. */
 export async function queueAcceptReviews($: EngineInterface): Promise<Answered> {
   return changeTool($, 'queue.accept_reviews')
@@ -122,11 +139,14 @@ export async function queueSendToChat($: EngineInterface, items: string[], toCha
 /** A card as queue.hand_out names it: its id and text, and, for a card to hand out, the bot it goes to. */
 export type HandOutCard = { id: string; text: string; bot?: string }
 
+/** A card to hand out: its bot, and, with session per robot on, its bot's session, branch and worktree. */
+export type HandedCard = Required<HandOutCard> & Partial<RobotSessionJson>
+
 /** What queue.hand_out answers: the open cards on no bot, which stop every hand-out until each is given a bot; the bots
  * still working the card they were handed, the lead among them while it holds its own card; the cards to hand out, at
  * most four robots running at once; and the lead's own small card, which no robot is handed, none while the lead holds
  * the card it was handed. */
-export type HandOut = { unassigned: HandOutCard[]; working: string[]; cards: Required<HandOutCard>[]; lead: HandOutCard | null }
+export type HandOut = { unassigned: HandOutCard[]; working: string[]; cards: HandedCard[]; lead: HandOutCard | null }
 
 /** What the lead hands out next in sub-agent mode, as the cdd server's queue decides it from the card each robot was
  * last handed. */

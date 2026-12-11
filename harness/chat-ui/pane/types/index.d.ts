@@ -86,6 +86,16 @@ export type ChatBarViewJson = {
   backlogFirst: number
 }
 
+// What the prompt queue's band asks the chat bar for, as the prompt-queue plugin keeps it: the session list for robot
+// (kind session, the + on its line), or the close choices of every robot's session (kind close-choices, session per
+// robot switched on), with every step closing a ticket can take and those chosen now, as queue.close_choices_of_robots
+// answers them, empty for kind session. id grows with each ask, so an ask the chat bar answered shows no more; null
+// before the band asked anything.
+export type RobotSessionAskJson = { id: number; robot: string; kind: 'session' | 'close-choices'; choices: string[]; chosen: string[] } | null
+
+// The close choices the person toggled for the band's ask with id ask; the ask's own chosen until they toggle one.
+export type RobotLeavingJson = { ask: number; leaving: string[] }
+
 // One repository in the repos folder, as repos.siblings answers it.
 export type RepoRowJson = { name: string; path: string; branch: string; is_published: boolean; has_cdd: boolean }
 
@@ -126,6 +136,9 @@ declare module 'claude-code' {
       // The failure that just arrived, by its words, and how many beats of its icon's pulse are left; none once it ends.
       pulsingFailure: { failure: string; beats: number } | null
       chatBarView: ChatBarViewJson
+      // The id of the queue band's last robot session ask the chat bar answered, which it no longer shows.
+      answeredRobotSessionAsk: number
+      robotLeaving: RobotLeavingJson
       actionPicker: ActionPickerJson
       fidelityHelp: FidelityHelpJson
       guidance: object | null
@@ -147,6 +160,7 @@ declare module 'claude-code' {
     }
     'prompt-queue': {
       failure: QueueFailureJson
+      robotSessionAsk: RobotSessionAskJson
     }
   }
 }
