@@ -886,3 +886,24 @@ section: body
 
 - *Write Node Edit To Code*
 - *Trim Change Log Once Every Format Holds It*
+
+### Increment 15: Comment And Review Management
+
+**Outcome:** a comment made on any pane goes onto the chat's prompt queue as a card, every node shows how far the cards about it have got, and the person accepts reviews and answers decisions in one right panel.
+
+**Slicing notes:** requested on 2026-12-11 (card 3cc47c7d0ff3). Built on Comment On Any Window and on the queue band's decisions; the right panel takes no robot or card management from the band.
+
+**Stories in this increment:**
+
+- *Resolve Comment To Its Node*
+- *Queue Sent Comment As Card*
+- *Triage Comment Card To Robot*
+- *See Queue Stage Counts On Node*
+- *List Queued Cards Of Node On Hover*
+- *Open Queued Cards Of Node In Right Panel*
+- *Draw Node Status Through Common View Methods*
+- *Open Reports In One Right Panel*
+- *List Queued Cards By Robot In Right Panel*
+- *Accept Review In Right Panel*
+- *Answer Decision In Right Panel*
+- *Keep Right Panel Up To Date*

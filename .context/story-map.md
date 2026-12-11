@@ -1427,6 +1427,86 @@ Requested (2026-12-09, Increment 3 sketch, "shouldn't FileComment be part of an 
 
 Requested (2026-12-09): a file no practice reads takes a comment on its lines (*LinesComment*). 
 
+## (E) Manage Comments And Reviews
+
+Requested (2026-12-11, card 3cc47c7d0ff3, "better comment and review management ... integrate with current comment that's part of story map"): a comment made on any pane becomes a card on the chat's prompt queue, every node shows how far the cards about it have got, and the person accepts reviews and answers decisions in one right panel. It carries on from Comment On Any Window, whose stories write, send and clear the comments themselves: these stories take a sent comment from the chat to done.
+
+### (E) Queue Comments As Cards
+
+A comment sent from any pane is resolved to the node it is on and goes onto the chat's prompt queue as a card, which the lead gives to a robot when robots are on.
+
+#### (S) Comments --> Resolve Comment To Its Node
+
+Requested (2026-12-11, "system determines the node and its details (practice, level, name, fidelity, format etc)"): a comment made on any pane, such as the Knowledge Graph app, the Content Viewer, the Story UI or the Story Explorer, is resolved to the node it sits on by the node's path, and carries the node's practice, its level (such as epic, story, scenario or class), its name, its fidelity and the format the comment was made in.
+
+Observed: a design canvas comment is resolved to its node by the path its story explorer row writes (`render.answer_board_comment`, `RowAnchor`, commit 36bb960b0). A *NodeComment* keeps a comment by the path to its node (`space/session/comments`, designed in `comments-model.md`, not built).
+
+#### (S) Prompt Queue --> Queue Sent Comment As Card
+
+Requested (2026-12-11, "chat picks it up, goes into our queue system"; "the card and the draft are effectively the same thing: if the queue is on we want a card, if it's off it's a draft"): with the chat's prompt queue on, a comment sent to the chat goes onto the queue as a card holding the comment's words and its node's details, so it is worked, followed and reviewed like every other card; with the queue off, the comment lands in the chat's prompt box as a draft, as it does today.
+
+Observed: a sent comment lands in the chat's prompt box as a draft (Send Comments To Chat As Draft, `file-comments.send`), and a message the person sends while a card is worked is filed under that card (Add Interruption To Working Prompt).
+
+#### (S) Lead --> Triage Comment Card To Robot
+
+Requested (2026-12-11, "if bots enabled then leader triages it to the correct bot"; "you triage to a new bot or the lead"): with sub-agent mode on, the lead chat gives each comment card to the robot whose theme covers the comment's node (`item.assign`, the theme set with `bot.set_theme`); when no robot's theme covers it, the lead gives the card to a new robot or keeps it itself. With sub-agent mode off, the card stays on the chat's own queue.
+
+Observed: the cdd server keeps the robot each card is given (Assign Queued Prompt To Robot).
+
+### (E) Show Queued Work On Each Node
+
+Every node a pane draws shows how far the cards about it have got, lists them on hover and opens them in the right panel on a click.
+
+#### (S) Person --> See Queue Stage Counts On Node
+
+Requested (2026-12-11, "progress of triage, backlog, in progress, done shows up as (#) (#) beside the node ... top left hand corner of the representation"): every node a pane draws shows in its top left corner how many cards about it stand in each queue stage, triage, backlog, in progress and done, so the person sees which nodes have work waiting without opening the queue.
+
+#### (S) Person --> List Queued Cards Of Node On Hover
+
+Requested (2026-12-11, "hover tool tip list of items queued"): hovering a node's stage counts shows a tooltip listing the cards about that node, each by its title.
+
+#### (S) Person --> Open Queued Cards Of Node In Right Panel
+
+Requested (2026-12-11, "click to get a right panel"): clicking a node's stage counts opens the right panel on the cards about that node.
+
+#### (S) Pane --> Draw Node Status Through Common View Methods
+
+Requested (2026-12-11, "nodes not only render node data, their views all have to implement a few common abstract methods, eg display change status, display if changed (the change tracking stuff)"): every node view of every pane draws a node's status through the same few methods, its queue stage counts and whether it changed since the last commit among them, so every pane marks queued work and changes the same way and a new pane gets both by implementing those methods. View Changes In Every UI asks every pane to mark what changed; this story has them all do it through one set of methods.
+
+### (E) Accept Reviews And Decide In Right Panel
+
+The right panel is a real UI over the prompt queue, not the queue page: it shows the queued cards, and the person accepts reviews and answers decisions in it. It manages no robots and no cards: adding, moving, removing and assigning cards stay in the queue band (2026-12-11, "limited to accepting reviews and making decisions, no bot management or items management").
+
+#### (S) Person --> Open Reports In One Right Panel
+
+Requested (2026-12-11, "all info and report goes into the same layout column right of panel, whole length of UI, same as violations, error fixes"): the right panel is one column at the right of the page, running its whole height under the guidance panel, where the violations report, the error list and the queued cards all open.
+
+Observed: the board opens the violations report in a side panel of its own (Open Validation Report, `fidelity-progress.report`), the Files app keeps its own violations panel (`ViolationsPanelView`), and the error icon is asked to expand a list of every error (List Every Error From Error Icon).
+
+#### (S) Person --> List Queued Cards By Robot In Right Panel
+
+Requested (2026-12-11, "shows list of items queued by bot if bots, similar / identical to the html report, but it's a real UI"): the right panel lists the cards under their robots, each with its steps and the decisions waiting on the person, as the queue page draws them, and as one list when sub-agent mode is off.
+
+Observed: `/display-queue` writes the queue as one HTML page (*QueuePage*, `tools/prompt_queue/queue_page.html`), whose buttons copy the tool call they stand for for the person to paste into the chat.
+
+#### (S) Person --> Accept Review In Right Panel
+
+Requested (2026-12-11, "limited to accepting reviews and making decisions"): the person accepts a [human review] step or a [review summary] from the right panel, and it is ticked on its card as the queue band's tick does it.
+
+Observed: only the person's tick from the band marks a [human review] step done (`item-step.review_done`, Stop At Human Step).
+
+#### (S) Person --> Answer Decision In Right Panel
+
+Requested (2026-12-11, "limited to accepting reviews and making decisions"): the person types an answer to a waiting decision in the right panel; it is kept on the card, an answer to a review that is not an approval sends the card back for further work, and the answer goes to the card's robot, as an answer typed in the queue band does.
+
+Observed: the band keeps the answer on the card with its date, takes it off the waiting decisions, and sends it straight to the sub-agent of the card's robot, or to the lead when the robot has none (`sendAnswer` in `tools/prompt_queue/hooks/queue/prompt-queue.ts`).
+
+#### (S) Right Panel --> Keep Right Panel Up To Date
+
+Requested (2026-12-11, "just stays up to date as the UIs"): the right panel and every node's stage counts follow the queue: a card queued, given to a robot, moved on a step or done, and a decision raised or answered in the band, shows without a reload.
+
+Observed: every pane is told once when the Session's version moves, and reads what it shows again (Notify Panes Of Change, `Session.after`).
+
 ## (E) Drive Child Windows From A Parent
 
 The person names one pane as the parent; navigating the parent navigates or filters every child pane, whatever kind it is (2026-12-06). The guidance panel holds the controls: each pane's parent button and sync switch, and Sync all (2026-12-07, "panel needs active pane, parent type button to control sync, as well as sync all panes").
