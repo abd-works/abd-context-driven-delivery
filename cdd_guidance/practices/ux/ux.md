@@ -151,8 +151,8 @@ default_format: html
 stage: specification
 outputs:
   html: "{epic}/{screen}.html"
-  drawio: "{epic}/.context/{name}.drawio"
-  whiteboard: "{epic}/.context/{name}.whiteboard"
+  drawio: "{epic}/.context/{screen}.drawio"
+  whiteboard: "{epic}/.context/{screen}.whiteboard"
   claude_design: "design-canvas/{version}/project/canvas.json"
 example: "model/_examples/trip/ordering-ux-map.json"
 leaves_out:

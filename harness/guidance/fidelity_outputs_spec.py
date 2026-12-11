@@ -134,7 +134,14 @@ with description("a fidelity's declared outputs") as self:
 
         with it("should draw the mockup's drawing and its board beside each other in the epic's .context"):
             outputs = self.ux.fidelities["mockup"].outputs
-            expect((outputs["drawio"], outputs["whiteboard"])).to(equal(("{epic}/.context/{name}.drawio", "{epic}/.context/{name}.whiteboard")))
+            expect((outputs["drawio"], outputs["whiteboard"])).to(equal(("{epic}/.context/{screen}.drawio", "{epic}/.context/{screen}.whiteboard")))
+
+        # Card 1e68931ade02: the drawing paths named their file {name} while the page's named it {screen}, so no part of
+        # a page's path filled the drawing's, and a render of the page saved its drawing beside the page instead.
+        with it("should place the drawing of a mockup page in its epic's .context, under the page's name"):
+            declared = self.ux.fidelities["mockup"].declared
+            expect((declared.file_beside("bookshop/buy-a-book.html", "drawio"), declared.file_beside("bookshop/buy-a-book.html", "whiteboard"))).to(
+                equal(("bookshop/.context/buy-a-book.drawio", "bookshop/.context/buy-a-book.whiteboard")))
 
         with it("should also offer the mockup as a Claude Design canvas, each version's canvas.json in its root"):
             expect(self.ux.fidelities["mockup"].outputs["claude_design"]).to(equal("design-canvas/{version}/project/canvas.json"))
