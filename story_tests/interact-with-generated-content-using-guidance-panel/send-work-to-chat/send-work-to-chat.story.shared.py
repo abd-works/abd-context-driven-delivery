@@ -93,6 +93,6 @@ def _(s):
     def _(world):
         world.refusal = refusal_of(lambda: world.Ticket.load(CHECKOUT_FLOW.name).session.add_to_chat_context(chat=CHECKOUT_CHAT, path=ORDER_FILE))
 
-    @s.then("a toast says chat 'checkout-chat' is not connected: is the cdd-board mod loaded in it?")
+    @s.then("a toast says chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it")
     def _(world):
-        expect_refused(world.refusal, ChatNotConnectedError, "chat 'checkout-chat' is not connected: is the cdd-board mod loaded in it?")
+        expect_refused(world.refusal, ChatNotConnectedError, "chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it")

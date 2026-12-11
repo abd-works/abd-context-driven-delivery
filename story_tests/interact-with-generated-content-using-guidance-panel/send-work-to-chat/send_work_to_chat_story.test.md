@@ -216,4 +216,4 @@ Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays.
 *Given* the Files app was opened from *checkout-chat*
 *But* *checkout-chat* has not checked in
 *When* the Person adds *order.py* to the chat's context
-*Then* a toast says *chat 'checkout-chat' is not connected: is the cdd-board mod loaded in it?*
+*Then* a toast says *chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it*
