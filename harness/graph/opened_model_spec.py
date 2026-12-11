@@ -61,8 +61,8 @@ class OpenedNotes(OpenedModel):
         self._model = "notes shown again"
         return self._model
 
-    def _refused_off_own_lines(self):
-        raise NotesEditRefused(f"{self.file} cannot write this edit on its own lines")
+    def _refused_off_own_lines(self, why: str = ""):
+        raise NotesEditRefused(f"{self.file} cannot write this edit on its own lines: {why}")
 
 
 class FakeSessionGraph:
@@ -166,6 +166,9 @@ with description("a model opened from one file in a session"):
         with it("should refuse it as the practice refuses an edit off its own lines"):
             expect(self.refused).to(be_a(NotesEditRefused))
 
+        with it("should say a node's own lines did not take it (card e5986fc226b9)"):
+            expect(str(self.refused)).to(contain("a node's own lines did not take the edit"))
+
         with it("should leave the file as it was"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_AS_IT_WAS))
 
@@ -178,6 +181,9 @@ with description("a model opened from one file in a session"):
 
         with it("should refuse it as the practice refuses an edit off its own lines"):
             expect(self.refused).to(be_a(NotesEditRefused))
+
+        with it("should say the knowledge graph could not take the change on its nodes (card e5986fc226b9)"):
+            expect(str(self.refused)).to(contain("the knowledge graph could not take the change on its nodes"))
 
         with it("should put the lines it wrote back as they were"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_AS_IT_WAS))

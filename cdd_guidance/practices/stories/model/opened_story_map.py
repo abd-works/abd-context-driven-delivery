@@ -114,11 +114,11 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             return ""
         return f"{self.file} is a story test, which is read and not edited: edit the scenarios file it writes"
 
-    def _refused_off_own_lines(self) -> NoReturn:
+    def _refused_off_own_lines(self, why: str = "") -> NoReturn:
         """Refuse an edit no file's own lines write yet, leaving every file as it was: an edit is written on the lines
         of the nodes it changes and nowhere else, so one they cannot take is refused by name rather than written by
-        rendering the whole file."""
-        raise StoryMapEditRefused(self._model, "save", f"{self.file} cannot write this edit on its own lines yet")
+        rendering the whole file. Says why when it is known."""
+        raise StoryMapEditRefused(self._model, "save", f"{self.file} cannot write this edit on its own lines yet" + (f": {why}" if why else ""))
 
     def folders_disagree(self, part: StoryNode, path: str) -> None:
         """Warn on the knowledge graph's node of part, an epic, sub-epic or story renamed on this map from path, for
@@ -232,7 +232,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             return self._save_notes(part)
         nodes = self._nodes_read_here(part)
         if not nodes:
-            self._refused_off_own_lines()
+            self._refused_off_own_lines(f"the knowledge graph holds no node at {part.read_path} read from {self.file}")
         self._refuse_headings_held(part, [(node, None) for node in nodes])
         described = {"description": part.description_text}
         return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "edit_description", described), lambda in_graph: in_graph.given_descriptions({part.read_path: part.description_text})))

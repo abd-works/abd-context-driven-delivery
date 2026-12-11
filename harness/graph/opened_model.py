@@ -118,8 +118,9 @@ class OpenedModel(ABC, Generic[Model]):
         return ""
 
     @abstractmethod
-    def _refused_off_own_lines(self) -> NoReturn:
-        """Refuse an edit no file's own lines write yet, leaving every file as it was, by name."""
+    def _refused_off_own_lines(self, why: str = "") -> NoReturn:
+        """Refuse an edit no file's own lines write yet, leaving every file as it was, by name, saying why when it is
+        known: which of a node's lines and the graph did not take it."""
 
     @abstractmethod
     def _shown_as_held(self) -> Model:
@@ -144,7 +145,8 @@ class OpenedModel(ABC, Generic[Model]):
             paths = self._paths_written(edit)
             before = {path: "".join(texts.of(path)) for path in paths}
             try:
-                if self._written_on_lines(edit) and self._taken_in_graph(edit, paths):
+                written = self._written_on_lines(edit)
+                if written and self._taken_in_graph(edit, paths):
                     # An edit of a batch but its last sends no answer, so the model is not built again for one: the model
                     # edited stands for it, and the next edit shows the model again from the graph.
                     return edited if self.graph.answers_put_off else self._shown_as_held()
@@ -153,7 +155,7 @@ class OpenedModel(ABC, Generic[Model]):
                 raise
             self._put_back(before)
         self._model = edited
-        self._refused_off_own_lines()
+        self._refused_off_own_lines("the knowledge graph could not take the change on its nodes" if written else "a node's own lines did not take the edit")
 
     def _put_back(self, before: dict[Path, str]) -> None:
         """Write each file of before back as the text it held, and have the graph read them again."""
