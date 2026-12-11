@@ -11,7 +11,7 @@ from unittest.mock import patch
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
-from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileTexts
 from harness.graph.node_batch import NodeBatch
@@ -73,6 +73,9 @@ class _Toolsets:
             path = self._root / file
             self._graph.file_texts.write(path, [*self._graph.file_texts.of(path), call.arguments["name"] + "\n"])
             self._graph.changes.passed(written, position)
+        # As a node tool notes the node it changed on the call being answered (PersistentNode.persist).
+        if CALLS_BEING_ANSWERED.current is not None:
+            CALLS_BEING_ANSWERED.current.edited = {"story": call.arguments["name"]}
         return {"named": call.arguments["name"], "put_off": self._graph.answers_put_off}
 
 
@@ -147,6 +150,22 @@ with description("a batch of node edits made in one call"):
 
         with it("should keep where each format stands on disk"):
             expect(self.graph.changes.position_of(_DRAWIO)).to(equal(3))
+
+    # Card 39a63bad59b9: a chat's graph.batch was sent the last edit's whole model, as a node tool answers it, though a
+    # chat's call of one edit is sent only the node it changed.
+    with context("that a chat's call makes, each edit noting the node it changed"):
+        with before.each:
+            with CALLS_BEING_ANSWERED.answering(self.call):
+                self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Two")])
+
+        with it("should send a chat the node the last edit changed as its answer"):
+            expect(self.answer.for_chat(self.call).answer).to(equal({"story": "Two"}))
+
+        with it("should send a chat each edit's changed node in place of its tool's answer"):
+            expect([edit.answered for edit in self.answer.for_chat(self.call).edits]).to(equal([{"story": "One"}, {"story": "Two"}]))
+
+        with it("should keep the last edit's whole answer for a view"):
+            expect(self.answer.answer).to(equal({"named": "Two", "put_off": False}))
 
     with context("that an edit fails part way"):
         with before.each:

@@ -29,12 +29,21 @@ class EditAnswered:
     failure that stopped the batch at it. Its tool's answer is kept, and the batch answers only the last edit's, since
     a node tool answers its whole model, which fifty edits would send fifty times."""
 
-    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "") -> None:
+    def __init__(self, tool: str, position: int, answer: Any = None, failure: str = "", edited: Any = None) -> None:
         self._tool = tool
         self._position = position
         self._failure = failure
         self.answered = answer
         """What the edit's tool answered; none for an edit that failed."""
+        self.edited = edited
+        """The node the edit changed, as its tool noted it on the call being answered (``ToolCall.edited``); none for an
+        edit that noted none."""
+
+    def for_chat(self) -> EditAnswered:
+        """This edit as a chat is sent it: the node it changed in place of its tool's answer, which for a node tool is
+        its whole model, as a chat is sent one edit's answer (``PersistentNode.for_chat``); its answer when it noted no
+        node."""
+        return EditAnswered(self._tool, self._position, self.answered if self.edited is None else self.edited, self._failure, self.edited)
 
     @property
     @data_field
@@ -71,6 +80,12 @@ class BatchAnswered:
     @data_field
     def edits(self) -> list[EditAnswered]:
         return list(self._edits)
+
+    def for_chat(self, call: ToolCall) -> BatchAnswered:
+        """What a chat's call of the batch is sent in its place (``McpHost.answer_for_chat``): the batch with each edit's
+        answer swapped for the node it changed (``EditAnswered.for_chat``), so its answer is the last edited node, not
+        the whole model a node tool answers. A view's call is sent the batch whole, which it reads back."""
+        return BatchAnswered([edit.for_chat() for edit in self._edits], self._files, self._waiting, self._first_position, self._last_position)
 
     @property
     @data_field
@@ -207,6 +222,8 @@ class NodeBatch:
         from harness.agent_tools.tool_call import ToolCall, ToolRequest
 
         host = self._call.request.mcp_host
+        # Each edit notes the node it changed on the call being answered, the batch's, so it is read after each edit.
+        self._call.edited = None
         try:
             if host is None:
                 raise NoServerToAnswer()
@@ -214,7 +231,7 @@ class NodeBatch:
             answer = host.checkout_toolsets.answer(tool, ToolCall(arguments, self._call.project, request))
         except Exception as failure:  # noqa: BLE001 - every failure of an edit stops the batch and is answered by name
             return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}")
-        return EditAnswered(tool, self._graph.changes.last_position, answer)
+        return EditAnswered(tool, self._graph.changes.last_position, answer, edited=self._call.edited)
 
 
 class _WritesTaken:
