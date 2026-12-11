@@ -177,7 +177,7 @@ class Component extends DCLogic {
     const screen = this.props.screen || {};
     const hasScreen = kind === 'explorer';
     return { rows: lines.map((l, i, all) => kind === 'explorer' && l.mark !== 'menu' ? explorerRow(all, i) : plainRow(kind, l, colors)),
-      hasScreen, screenTitle: 'live screen · ' + (screen.title || 'Guidance page'), screenPanes: screen.panes || ['Board', 'Story UI'],
+      hasScreen, screenTitle: 'live screen · ' + (screen.title || 'Guidance page'), screenPanes: screen.panes && screen.panes.length ? screen.panes : ['Guidance panel', 'Board'],
       treeStyle: 'display: flex; flex-direction: column; gap: 0; min-width: 0; ' + (hasScreen ? 'flex: 1 1 0;' : 'flex: 1 1 auto;') };
   }
 }
