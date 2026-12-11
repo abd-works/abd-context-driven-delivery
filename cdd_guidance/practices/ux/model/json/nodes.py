@@ -24,6 +24,7 @@ from harness.annotations.name import Name
 from harness.markdown.format import Format
 from harness.graph.location import Location
 from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_names import NodeNames
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 
@@ -41,6 +42,7 @@ from cdd_guidance.practices.ux.model.nodes import (
     screen_reference,
     when_path_of,
 )
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.served import Served
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from harness.graph.graph import Node
@@ -108,7 +110,9 @@ class JsonRecordNode:
     record through the JSON adapter before and after the edit (``PersistentNode._span_rendered``), so only the lines the
     edit changed are written: a rename, a description, a field, a screen it refers to renamed, or a record it holds
     taken out, put before another or put in. A format that carries the document in a page, as a mockup's HTML does,
-    then draws again each part of the page the edit changed, such as a screen's markup (``parts_drawn``)."""
+    then draws again each part of the page the edit changed, such as a screen's markup (``parts_drawn``). A map kept as
+    the knowledge graph's slice is no nested document: there an edit is made on the graph alone, and the slice written
+    again from it (``_placed_again``, *UxGraphSlice*)."""
 
     def span_lines(self, texts: Any, place: Location | None) -> NodeLines | None:
         """Its record in its file, at place, else where it is read from: the object its line is in (*RecordSpan*),
@@ -127,8 +131,17 @@ class JsonRecordNode:
         return self._record_written(format, place, operation, arguments) and self._parts_drawn_again(format, place)
 
     def _record_written(self, format: str, place: Location | None, operation: str, arguments: dict[str, Any]) -> bool:
-        """Write operation's edit in its record alone, rendered through the adapter (``PersistentNode._span_rendered``)."""
+        """Write operation's edit in its record alone, rendered through the adapter (``PersistentNode._span_rendered``);
+        nothing in a slice, which is written again from the graph once the graph took the edit (``_placed_again``)."""
+        if self._in_slice(place.file if place is not None else self._graph_node.source.file):
+            return True
         return super()._span_rendered(format, place, operation, arguments)
+
+    def _in_slice(self, file: str) -> bool:
+        """Whether file, named from the UX practice's root, is a UX map kept as the knowledge graph's slice, as the
+        text the graph keeps of it reads."""
+        path = Path(self._graph_node.practice.reading.in_graph.source_root) / file
+        return _is_slice_text("".join(self.persisted_on.file_texts.of(path)))
 
     def _parts_drawn_again(self, format: str, place: Location | None) -> bool:
         """Write over each part of the file format writes the map in, at place or where it is read from, that the map's
@@ -136,6 +149,8 @@ class JsonRecordNode:
         is only its records."""
         node = self._graph_node
         file = place.file if place is not None else node.source.file
+        if self._in_slice(file):
+            return True
         texts = self.persisted_on.file_texts
         holder = self._map_holding(node)
         lines = [each.rstrip("\r\n") for each in texts.of(Path(node.practice.reading.in_graph.source_root) / file)]
@@ -243,6 +258,14 @@ class JsonRecordNode:
         raise OwnLinesNotWritten(self, "put_before")
 
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
+        """Have the knowledge graph take operation's edit (``_edit_taken``), then place the nodes of the map again at the
+        lines that name them once an interaction was taken out of its record, or write the slice again from the graph
+        when the map is kept as one (``_placed_again``)."""
+        self._edit_taken(moved, operation, arguments)
+        if operation == "take_interaction_out" or self._in_slice(self._graph_node.source.file):
+            self._placed_again(self._map_holding(self._graph_node))
+
+    def _edit_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
         """Have the knowledge graph take a field written as the fact a read of the record gives it; any other edit as
         every node takes it."""
         if operation == "edit_field":
@@ -273,7 +296,6 @@ class JsonRecordNode:
             interaction = self.interaction_named(arguments["interaction"])
             interaction.practice.reading.pair_unlinked(interaction)
             moved.removed(interaction.path)
-            self._placed_again(self._map_holding(self._graph_node))
             return
         super().span_taken(moved, operation, arguments)
 
@@ -282,6 +304,10 @@ class JsonRecordNode:
         transition's from or an interaction's destination (``_records_referring``), each rendered through the adapter;
         a record the adapter cannot read, or whose changed line it cannot find, is not renamed (*OwnLinesNotWritten*).
         The parts of a page drawn from them are drawn again once every record names the new path."""
+        if self._in_slice(self.change_file):
+            NodeNames(self._graph_node.practice.reading.in_graph).call(self._graph_node, name)
+            self._placed_again(self._map_holding(self._graph_node))
+            return
         old, new = self._graph_node.local_name, Name(name).kebab
         if not self._record_written(self.lines_format, self._own_place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
@@ -354,6 +380,9 @@ class JsonRecordNode:
         path = f"{node.path}/{Name(name).kebab}"
         if any(each.source is not None and each.source.file == self.change_file for each in in_graph.nodes_at_path(path)):
             raise OwnLinesNotWritten(self, f"new {node_type}")
+        if self._in_slice(self.change_file):
+            self._put_in_slice(node_type, name, fields)
+            return self
         file = Path(in_graph.source_root) / node.source.file
         before = list(self.persisted_on.file_texts.of(file))
         if not self._span_rendered(self.lines_format, None, "put_in", {"type": node_type, "name": name, **fields}):
@@ -366,6 +395,21 @@ class JsonRecordNode:
             self.persisted_on.file_texts.write(file, before)
             raise
         return self
+
+    def _put_in_slice(self, node_type: str, name: str, fields: dict[str, Any]) -> None:
+        """Put a new node of node_type, called name and with fields, last among its kind under this node on the graph,
+        an interaction linked to its When→Then pair as a read of the slice links it, and write the slice again from the
+        graph (*UxGraphSlice*)."""
+        node = self._graph_node
+        kind = _HELD_IN[node_type]
+        held = len(node.practice.reading.in_graph.edge_index.from_parent(kind, node))
+        part = Interaction(name, held) if node_type == "Interaction" else self._adapter_of(self.change_file)().record_kind(node_type).named(name)
+        for field, value in fields.items():
+            setattr(part, field, value)
+        UxGraphSlice(node.practice.reading.graph).part_recorded(part, node, kind)
+        if node_type == "Interaction":
+            node.practice.reading.pair_linked(part)
+        self._placed_again(self._map_holding(node))
 
     def _taken_in(self, node: Node, path: str, node_type: str) -> None:
         """Have the graph take the part just written at path under node, at the line that names it, the file read as it
@@ -388,6 +432,9 @@ class JsonRecordNode:
         (``UxReading.placed_again``), once an edit wrote holder's record again."""
         reading = holder.practice.reading
         relative = holder.source.file
+        if self._in_slice(relative):
+            UxGraphSlice(reading.graph).written(relative, self.persisted_on.file_texts)
+            return
         reading.placed_again(relative, "".join(self.persisted_on.file_texts.of(Path(reading.in_graph.source_root) / relative)), holder,
                              self._adapter_of(relative)())
 

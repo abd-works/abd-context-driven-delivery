@@ -1,0 +1,204 @@
+"""A UX map kept as the knowledge graph's slice, edited through the node tools of its map, screens, regions and controls,
+as pml-web keeps its ux/ux.json: each edit made on the graph and the slice written again from it (*UxGraphSlice*), its
+links into other practices named from the folders the project's config names (*LinkForm*), never the nested map the
+json format writes, and a read of the slice again holding what the edit made."""
+
+import inspect
+import json
+import tempfile
+from pathlib import Path
+
+from expects import be_true, contain, equal, expect
+from mamba import before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
+from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from harness.graph.graph import Graph
+
+_BROWSE = "sell-books/browse-books/browse-book-list"
+_SCENARIO = f"{_BROWSE}/pick-a-book"
+_OPENS = f"[Browse Book List › Pick a book › the Customer opens the book list](#{_SCENARIO}/step-2)"
+_LISTED = f"[Browse Book List › Pick a book › every book is listed](#{_SCENARIO}/step-3)"
+_PICKS = f"[Browse Book List › Pick a book › the Customer picks Dune](#{_SCENARIO}/step-4)"
+_SHOWN = f"[Browse Book List › Pick a book › Dune is shown](#{_SCENARIO}/step-5)"
+_STORY_TESTS = "story_tests/sell-books/browse-books/browse_books_story.test.md"
+_FILES = {
+    ".context/config.json": json.dumps({"practice_folders": {"stories": "tests", "ux": "ux"}}),
+    "tests/.context/story-map.md": "# (E) Sell Books\n## (E) Browse Books\n### (S) Customer --> Browse Book List\n### (S) Customer --> Sort Books\n",
+    f"tests/{_STORY_TESTS}": (
+        "# Sub-epic: Browse Books\n\n## Story: Browse Book List\n\n#### Scenario: Pick a book\n\n"
+        "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed\n"
+        "*When* the Customer picks Dune\n*Then* Dune is shown\n"
+        "\n## Story: Sort Books\n\n#### Scenario: Sort by title\n\n*Given* a Customer\n*When* the Customer sorts by title\n*Then* the books are sorted\n"
+    ),
+}
+_MAP_FILE = "ux/ux.json"
+_MAP = {"name": "Shop", "screens": [
+    {"name": "Book List", "story_keys": [f"[Browse Book List](#{_BROWSE})"], "state": {"page": "home"},
+     "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button"}]}]},
+    {"name": "Book Details", "state": {"page": "book"}},
+]}
+
+
+class _SlicedShop:
+    """The shop's story map and scenarios under tests/ and its UX map in ux/ux.json kept as the graph's slice, read into
+    one graph from each practice's own folder, as pml-web's render reads them."""
+
+    def __init__(self) -> None:
+        self._folder = tempfile.TemporaryDirectory()
+        self.root = Path(self._folder.name).resolve()
+        for relative, text in {**_FILES, _MAP_FILE: JsonUxMap().parse(json.dumps(_MAP)).save()}.items():
+            (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / relative).write_text(text, encoding="utf-8")
+        # The nested map read once and written back as the graph's slice, as a render writes it.
+        (self.root / _MAP_FILE).write_text(UxGraphSlice(self._read()).text_of("ux.json"), encoding="utf-8")
+        self.graph = self._read()
+
+    def _read(self) -> Graph:
+        graph = Graph()
+        graph.load_working_copy(str(self.root), {"stories": str(self.root / "tests"), "ux": str(self.root / "ux")}, force=True)
+        return graph
+
+    def read_again(self) -> "_SlicedShop":
+        """The shop with its graph read again from the files as the edits left them."""
+        self.graph = self._read()
+        return self
+
+    @property
+    def held(self) -> dict:
+        return json.loads((self.root / _MAP_FILE).read_text(encoding="utf-8"))
+
+    def node(self, node_type: str, name: str):
+        return next(node for node in self.graph.practices.named("ux").reading.in_graph.nodes(node_type) if node.name == name)
+
+    def tool_node(self, kind: str, name: str):
+        """The node of kind a tool call loads for the graph's node called name, standing on the plain node the slice
+        restored, as ``PersistentNode.load`` makes it."""
+        from cdd_guidance.practices.ux.model.json.nodes import JsonControl, JsonRegion, JsonScreen
+
+        made = {"Screen": JsonScreen, "Region": JsonRegion, "Control": JsonControl}[kind]
+        return made.from_graph_node(self.node(kind, name), self.graph.practices.named("ux"), "ux.json")
+
+    def slice_nodes(self, node_type: str) -> list[dict]:
+        return [node for node in self.held["practices"]["ux"]["nodes"] if node["type"] == node_type]
+
+    def slice_edges(self, kind: str, parent_name: str = "") -> list[str]:
+        """The child of each edge of kind the slice keeps, from the node called parent_name when one is named."""
+        ids = {node["node_id"]: node["name"] for node in self.held["practices"]["ux"]["nodes"]}
+        return [edge["child"] for edge in self.held["practices"]["ux"]["edges"] if edge["kind"] == kind and (not parent_name or ids.get(edge["parent"]) == parent_name)]
+
+    def paired(self, name: str) -> list[tuple[str, str]]:
+        """Each step edge of the graph's interaction called name, its kind and the step's place."""
+        interaction = self.node("Interaction", name)
+        return [(kind, edge.child.path.rsplit("/", 1)[-1]) for kind in ("whenStep", "thenSteps") for edge in self.graph.edges.from_parent(kind, interaction)]
+
+
+def _tool(node, operation: str, *arguments):
+    """operation of node, as its tool makes it, unlogged."""
+    return inspect.unwrap(getattr(type(node), operation))(node, *arguments)
+
+
+with description("a UX map kept as the knowledge graph's slice, edited through its node tools"):
+    with context("an interaction added to a screen"):
+        with before.all:
+            self.shop = _SlicedShop()
+            _tool(self.shop.tool_node("Screen", "Book List"), "new_interaction", "pick a book", _PICKS, [_SHOWN], {"page": "book"})
+
+        with it("should keep the file the graph's slice"):
+            expect(is_graph_slice(self.shop.held)).to(be_true)
+
+        with it("should write the interaction as a node of the slice with its state"):
+            expect([(node["name"], node["facts"].get("state")) for node in self.shop.slice_nodes("Interaction")]).to(equal([("pick a book", {"page": "book"})]))
+
+        with it("should write it under its screen"):
+            expect([child.rsplit(":", 1)[-1] for child in self.shop.slice_edges("interactions", "Book List")]).to(equal(["Book List.pick a book"]))
+
+        with it("should write its When and its Then as edges to the steps, named from the Stories practice's folder"):
+            written = self.shop.slice_edges("whenStep") + self.shop.slice_edges("thenSteps")
+            expect([child.split(":", 3)[:3] for child in written]).to(equal([["stories", "When", _STORY_TESTS], ["stories", "Then", _STORY_TESTS]]))
+
+        with it("should link it to its pair on the graph"):
+            expect(self.shop.paired("pick a book")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+
+        with it("should hold it and its pair once the slice is read again"):
+            expect(self.shop.read_again().paired("pick a book")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+
+    with context("an interaction added to a control, then given another pair"):
+        with before.all:
+            self.shop = _SlicedShop()
+            control = self.shop.tool_node("Control", "Open")
+            _tool(control, "new_interaction", "open the list", _OPENS, [_LISTED], {"page": "list"})
+            _tool(self.shop.tool_node("Control", "Open"), "set_interaction_pair", "open the list", _PICKS, [_SHOWN], {"page": "book"})
+
+        with it("should write the new state on the interaction's node"):
+            expect([node["facts"].get("state") for node in self.shop.slice_nodes("Interaction")]).to(equal([{"page": "book"}]))
+
+        with it("should hold the new pair alone once the slice is read again"):
+            expect(self.shop.read_again().paired("open the list")).to(equal([("whenStep", "step-4"), ("thenSteps", "step-5")]))
+
+    with context("an interaction taken out of a screen"):
+        with before.all:
+            self.shop = _SlicedShop()
+            _tool(self.shop.tool_node("Screen", "Book List"), "new_interaction", "pick a book", _PICKS, [_SHOWN], None)
+            _tool(self.shop.tool_node("Screen", "Book List"), "remove_interaction", "pick a book")
+
+        with it("should take its node out of the slice"):
+            expect(self.shop.slice_nodes("Interaction")).to(equal([]))
+
+        with it("should take its edges to its steps out of the slice"):
+            expect(self.shop.slice_edges("whenStep") + self.shop.slice_edges("thenSteps")).to(equal([]))
+
+    with context("a field of a screen edited"):
+        with before.all:
+            self.shop = _SlicedShop()
+            _tool(self.shop.tool_node("Screen", "Book List"), "edit_field", "layout", "two columns")
+
+        with it("should write the field among the screen's facts in the slice"):
+            expect([node["facts"].get("layout") for node in self.shop.slice_nodes("Screen") if node["name"] == "Book List"]).to(equal(["two columns"]))
+
+    with context("a story the screen shows pointed at another"):
+        with before.all:
+            self.shop = _SlicedShop()
+            _tool(self.shop.tool_node("Screen", "Book List"), "relink_shown", f"[Browse Book List](#{_BROWSE})", "[Sort Books](#sell-books/browse-books/sort-books)")
+
+        with it("should write the screen's shows edge to the other story, named from the Stories practice's folder"):
+            expect(self.shop.slice_edges("shows", "Book List")).to(equal(["stories:Story:.context/story-map.md:Sort Books"]))
+
+    with context("a control added to a region"):
+        with before.all:
+            self.shop = _SlicedShop()
+            _tool(self.shop.tool_node("Region", "Books"), "new_control", "Sort", "button")
+
+        with it("should write the control as a node of the slice under its region"):
+            expect([child.rsplit(":", 1)[-1] for child in self.shop.slice_edges("controls", "Books")]).to(equal(["Book List.Books.Open", "Book List.Books.Sort"]))
+
+        with it("should hold it under its region once the slice is read again"):
+            region = self.shop.read_again().node("Region", "Books")
+            expect([edge.child.name for edge in self.shop.graph.edges.from_parent("controls", region)]).to(equal(["Open", "Sort"]))
+
+    with context("a screen taken out"):
+        with before.all:
+            self.shop = _SlicedShop()
+            inspect.unwrap(type(self.shop.tool_node("Screen", "Book Details")).remove)(self.shop.tool_node("Screen", "Book Details"))
+
+        with it("should take its node out of the slice"):
+            expect([node["name"] for node in self.shop.slice_nodes("Screen")]).to(equal(["Book List"]))
+
+    with context("a screen moved before another"):
+        with before.all:
+            self.shop = _SlicedShop()
+            details = self.shop.tool_node("Screen", "Book Details")
+            inspect.unwrap(type(details).move_before)(details, self.shop.tool_node("Screen", "Book List"))
+
+        with it("should hold the screens in their new order once the slice is read again"):
+            ux_map = self.shop.read_again().node("UxMap", "Shop")
+            expect([edge.child.name for edge in self.shop.graph.edges.from_parent("screens", ux_map)]).to(equal(["Book Details", "Book List"]))
+
+    with context("a screen renamed"):
+        with before.all:
+            self.shop = _SlicedShop()
+            inspect.unwrap(type(self.shop.tool_node("Screen", "Book Details")).rename)(self.shop.tool_node("Screen", "Book Details"), "Book Page")
+
+        with it("should write its new name in the slice"):
+            expect([node["name"] for node in self.shop.slice_nodes("Screen")]).to(contain("Book Page"))

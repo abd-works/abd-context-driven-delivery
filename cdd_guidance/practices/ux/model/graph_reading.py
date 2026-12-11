@@ -221,6 +221,17 @@ class UxReading(PracticeReading):
         _StoryDemoControlLinks(self).link()
         _InteractionPairLinks(self).link()
 
+    def part_held_under(self, part: UxNode, parent: Node, kind: str) -> None:
+        """Hold part, a new node of a map, under parent in its list of kind: a model node's own list records the edge
+        as it is appended, while a node the graph restored from its saved copy or a slice holds its parts only by its
+        edges, so part joins the practice and its edge from parent is recorded."""
+        listed = next((children for children in getattr(parent, "_child_lists", []) if children.kind == kind), None)
+        if listed is not None:
+            listed.append(part)
+            return
+        part.join(self.practice)
+        self.graph.edges.record(EdgeType.from_kind(kind), parent, part)
+
     def pair_checked(self, where: str, pair: StepPair) -> None:
         """Refuse pair, which an edit is about to write at where (a file and the interaction), when it is no When→Then
         pair of the story map the graph reads, as a read of the file would refuse it (*NoStepPair*): a link that reaches no
@@ -537,23 +548,12 @@ class UxPartsAsRead:
             # Placed by the graph below, at the line of its file that names it, not where its parse put it.
             node.source = None
         held.remove(part)
-        self._held_under(part, parent, held.kind)
+        self._reading.part_held_under(part, parent, held.kind)
         # Each node of part was held before its edge to parent was recorded, so the path it was held at is forgotten.
         self._reading.graph.paths.placed(part)
         for node in part.subtree():
             node.place(Location(self._file.relative, named_on[id(node)], named_on[id(node)]))
         self._linked(part)
-
-    def _held_under(self, part: UxNode, parent: Node, kind: str) -> None:
-        """Hold part under parent in its list of kind: a model node's own list records the edge as it is appended, while
-        a node the graph restored from its saved copy holds its parts only by its edges, so part joins the practice and
-        its edge from parent is recorded."""
-        listed = next((children for children in getattr(parent, "_child_lists", []) if children.kind == kind), None)
-        if listed is not None:
-            listed.append(part)
-            return
-        part.join(self._reading.practice)
-        self._reading.graph.edges.record(EdgeType.from_kind(kind), parent, part)
 
     def _linked(self, part: UxNode) -> None:
         """Join each node of part to each screen of the graph it refers to, under the relationship the schema names."""

@@ -20,16 +20,19 @@ dropped, each named for whoever writes or renders the map (*SliceLinks*)."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
 from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, LinkForm, SliceLinkRead, SliceLinks, step_address
-from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit, StoryLink, StoryLinkWithoutTarget
+from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit, StepPair, StoryLink, StoryLinkWithoutTarget
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
+from harness.graph.location import Location
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+    from harness.graph.file_texts import FileTexts
     from harness.graph.graph import Graph, Node, PracticeNodes
 
 UX = "ux"
@@ -42,6 +45,8 @@ _PLACE = ("file", "line", "end_line")
 # The edge each edge out of the map is recorded back with on the node it points at.
 _BACK = {"shows": "shownOn", "showsScenarios": "shownOn", "domainTerms": "domainTerms",
          WHEN_STEP: PAIRED_ON, THEN_STEPS: PAIRED_ON}
+# The edge each kind of link a screen or control shows is kept by, and the fact the formats write those links in.
+_SHOWN_LINKS = (("Story", "shows", "story_keys"), ("Scenario", "showsScenarios", "scenario_keys"))
 # The facts a map keeps of what the story canvas draws its screens with (``UxMap.theme``).
 _CANVAS_FACTS = ("theme", "theme_tokens", "prototype_screen", "production_views")
 
@@ -126,6 +131,32 @@ class UxGraphSlice:
     def text_of(self, file: str) -> str:
         return json.dumps(self.of_file(file), indent=2, ensure_ascii=False) + "\n"
 
+    def written(self, file: str, texts: FileTexts) -> None:
+        """Write the slice of file, named from the UX practice's root, again from the graph once an edit of its map
+        changed the graph, over the text the graph keeps of it (*FileTexts*, which refuses a file changed by hand since)
+        in the line ending it has, and place each node of it on the line that now names its id, as a read places it."""
+        path = Path(self.part.source_root) / file
+        ending = texts.new_line(path) or "\n"
+        lines = self.text_of(file).splitlines()
+        texts.write(path, [line + ending for line in lines])
+        for node in self.part.nodes():
+            if node.source is not None and node.source.file == file:
+                line = _line_naming(lines, node.node_id)
+                node.place(Location(file, line, line))
+
+    def part_recorded(self, part: Node, parent: Node, kind: str) -> None:
+        """Hold part, a new screen, region, control or interaction of a map kept as a slice, under parent by an edge of
+        kind, called by the id a read of the slice gives it: its file named as parent's id names it, and its names from
+        its screen down joined by dots; placed on parent's line until the slice is written again (``written``)."""
+        _, _, file, local = parent.node_id.split(":", 3)
+        above = [] if parent.type == "UxMap" else [local]
+        part.node_id = f"{UX}:{part.type}:{file}:{'.'.join([*above, part.name])}"
+        part.source = None
+        reading = self.graph.practices.named(UX).reading
+        reading.part_held_under(part, parent, kind)
+        self.graph.paths.placed(part)
+        part.place(Location(parent.source.file, parent.source.start_line, parent.source.start_line))
+
     @staticmethod
     def _record(node: Node) -> dict:
         record = dict(SavedNode.from_node(node).record)
@@ -181,6 +212,25 @@ class UxGraphSlice:
                     self.graph.edges.link("owns", self.part.root, held)
         read.links.keep_on(self.part.root)
         self._check_pairs(file, saved)
+        self._written_links_given(saved)
+
+    def _written_links_given(self, saved: SavedPractice) -> None:
+        """Give each node of the slice the stories and scenarios it shows and the pair it carries out as the formats
+        write them (``story_keys``, ``scenario_keys``, ``step_pair``), from the edges just recorded, beside each link it
+        keeps that names no path: so an edit that reads them, such as a shown story pointed at another, finds on a node
+        of a slice what it finds on a node of the nested map, and a link the read relinks from them is the edge it has."""
+        for kept in saved.nodes:
+            node = self.graph.node(kept.node_id)
+            if node is None:
+                continue
+            for kind, edge_kind, fact in _SHOWN_LINKS:
+                links = [StoryLink.from_shown(kind, edge.child).written for edge in self.graph.edges.from_parent(edge_kind, node)]
+                if links:
+                    node.set_fact(fact, [*links, *(written for written in node.get_fact(fact) or [] if _names_no_path(kind, written))])
+            when = [edge.child for edge in self.graph.edges.from_parent(WHEN_STEP, node)]
+            thens = [edge.child for edge in self.graph.edges.from_parent(THEN_STEPS, node)]
+            if when and thens:
+                node.set_fact("step_pair", StepPair.of(when[0], in_written_order(self.graph, thens)).as_record())
 
     def _check_pairs(self, file: str, saved: SavedPractice) -> None:
         """Keep on each interaction of the slice in file whose pair a story change broke why, and link none of its steps:
@@ -215,6 +265,15 @@ def _names_no_path(kind: str, written: str) -> bool:
     except StoryLinkWithoutTarget:
         return True
     return False
+
+
+def in_written_order(graph: Graph, steps: list[Node]) -> list[Node]:
+    """steps, the Then steps of one pair on graph, in the order their scenario writes them."""
+    tree = StoryTree.of_graph(graph)
+    scenario = tree.scenario_of(steps[0]) if tree is not None else None
+    written = tree.written_steps(scenario) if scenario is not None else []
+    ordered = [step for step in written if any(step is held for held in steps)]
+    return ordered if len(ordered) == len(steps) else steps
 
 
 def _written_order(node: Node) -> tuple:
@@ -317,15 +376,7 @@ class FollowedMap:
         when = [edge.child for edge in self.graph.edges.from_parent(WHEN_STEP, node)]
         thens = [edge.child for edge in self.graph.edges.from_parent(THEN_STEPS, node)]
         if when and thens:
-            interaction.pair_with(when[0], self._in_written_order(thens))
-
-    def _in_written_order(self, steps: list[Node]) -> list[Node]:
-        """steps in the order their scenario writes them."""
-        tree = StoryTree.of_graph(self.graph)
-        scenario = tree.scenario_of(steps[0]) if tree is not None else None
-        written = tree.written_steps(scenario) if scenario is not None else []
-        ordered = [step for step in written if any(step is held for held in steps)]
-        return ordered if len(ordered) == len(steps) else steps
+            interaction.pair_with(when[0], in_written_order(self.graph, thens))
 
     def _show(self, served: ServesStories, node: Node) -> None:
         """Serve the stories and scenarios node's edges show, keeping each step it still serves on its own."""
