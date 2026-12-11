@@ -19,7 +19,7 @@ from urllib.parse import quote, urlencode
 from harness.design_canvas.canvas import Artboard, DesignCanvas, Place, artboard_stem, text_on_canvas
 from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_SCRIPT, CanvasGraph
 from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
-from cdd_guidance.practices.ux.model.claude_design.look import ACCENT_SOFT, BACKGROUND, DIM, FONTS, LOOK, MUTED, TEXT
+from cdd_guidance.practices.ux.model.claude_design.look import ACCENT_SOFT, BACKGROUND, BORDER, DIM, FONTS, LOOK, MUTED, SURFACE, TEXT
 from cdd_guidance.practices.ux.model.claude_design.nodes import ClaudeDesignUxMap
 from cdd_guidance.practices.ux.model.claude_design.screen_artboard import ScreenArtboard
 from cdd_guidance.practices.ux.model.ux_map import UxMap
@@ -305,7 +305,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             lines.extend(self._context_epic_lines(epic, focus, 0))
         style = _CONTEXT_PANEL_STYLE
         body = ('<div style="position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 20px 20px 40px; '
-                'background: #111113; border-left: 1px solid #2A2A2A">\n' + "\n".join(lines) + "\n</div>")
+                f'background: {SURFACE}; border-left: 1px solid {BORDER}">\n' + "\n".join(lines) + "\n</div>")
         return Artboard("Stories", self.context_width, height, body, style=style, root_style=f"background: {BACKGROUND}", head=FONTS, name=name)
 
     def _context_epic_lines(self, epic: ClaudeDesignEpic, focus: List[ClaudeDesignStory], depth: int) -> List[str]:

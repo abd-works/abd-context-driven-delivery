@@ -13,18 +13,22 @@ back in a character at a time, so the reader sees what the Customer enters."""
 
 from dataclasses import dataclass
 
+from cdd_guidance.practices.ux.model.claude_design.look import ACCENT, BACKGROUND, BORDER, TEXT
+
 # The attribute that marks the bar as the canvas's own control rather than the product's screen: the story canvas walk
 # (``screen_render.cjs``) leaves every element carrying it out of the text a screen shows, so a value named only in the
 # bar's list of scenarios never counts as shown.
 CANVAS_CONTROL = "data-canvas-control"
 
-BAR = '<div ' + CANVAS_CONTROL + ''' style="display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #0B0B0B; border-bottom: 1px solid #2A2A2A; font: 600 12px/1 ui-monospace, Consolas, monospace">
-<a href="/Main.dc.html" aria-label="Back to the story map" style="padding: 6px 10px; border: 1px solid #2A2A2A; border-radius: 4px; background: #0B0B0B; color: #E8E8ED; text-decoration: none">← Story map</a>
-<select aria-label="Scenario" value="{{scenario}}" onChange="{{pickScenario}}" style="max-width: 520px; padding: 6px 8px; border: 1px solid #E5531A; border-radius: 4px; background: #0B0B0B; color: #E8E8ED">
-<sc-for list="{{scenarioOptions}}" as="o" hint-placeholder-count="3"><option value="{{o.value}}">{{o.label}}</option></sc-for>
-</select>
-__EDIT_LINK__</div>
-'''
+BAR = ('<div ' + CANVAS_CONTROL + ' style="display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: ' + BACKGROUND
+       + '; border-bottom: 1px solid ' + BORDER + '; font: 600 12px/1 ui-monospace, Consolas, monospace">\n'
+       '<a href="/Main.dc.html" aria-label="Back to the story map" style="padding: 6px 10px; border: 1px solid ' + BORDER
+       + '; border-radius: 4px; background: ' + BACKGROUND + '; color: ' + TEXT + '; text-decoration: none">← Story map</a>\n'
+       '<select aria-label="Scenario" value="{{scenario}}" onChange="{{pickScenario}}" style="max-width: 520px; padding: 6px 8px; border: 1px solid '
+       + ACCENT + '; border-radius: 4px; background: ' + BACKGROUND + '; color: ' + TEXT + '">\n'
+       '<sc-for list="{{scenarioOptions}}" as="o" hint-placeholder-count="3"><option value="{{o.value}}">{{o.label}}</option></sc-for>\n'
+       '</select>\n'
+       '__EDIT_LINK__</div>\n')
 
 # The fixtures bundle loads after the screen; a screen asks for it this many times, this many milliseconds apart, and
 # then shows itself without one.
@@ -222,7 +226,8 @@ source: (this.state && this.state.source) || 'no fixture loaded'
 
 
 EDIT_LINK = ('<sc-if value="{{inExplorer}}" hint-placeholder-val="{{ false }}"><a href="__ARTBOARD__" title="Edit this screen on its own artboard" '
-             'style="padding: 6px 10px; border: 1px solid #E5531A; border-radius: 4px; background: #E5531A; color: #0B0B0B; text-decoration: none">Edit</a></sc-if>\n')
+             'style="padding: 6px 10px; border: 1px solid ' + ACCENT + '; border-radius: 4px; background: ' + ACCENT + '; color: ' + BACKGROUND
+             + '; text-decoration: none">Edit</a></sc-if>\n')
 
 
 def _bar(artboard: str = "") -> str:

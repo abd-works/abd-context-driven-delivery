@@ -27,12 +27,19 @@ _STYLESHEET = """
 html[data-theme="engineering"] { --bg: #0B0B0B; --text: #E8E8ED; }
 """
 _HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
+# The story canvas's production code, look.py left out, since it is where the brand's colours are named.
+_CANVAS_CODE = sorted(path for path in Path(look.__file__).parent.glob("*.py") if not path.name.endswith("_spec.py") and path.name != "look.py")
 
 
 def _script(path: Path) -> str:
     text = path.read_text(encoding="utf-8")
     start = text.rfind("<script type=\"text/x-dc\" data-dc-script")
     return text[text.index(">", start) + 1: text.rindex("</script>")]
+
+
+def _code(path: Path) -> str:
+    """The file's code, its comment lines left out, where a colour may be quoted to explain a token."""
+    return "\n".join(line for line in path.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#"))
 
 
 def _brand_colours() -> set:
@@ -114,6 +121,10 @@ with description("the canvas source files of the guidance page"):
     with it("should name in the story canvas's look only the brand's colours"):
         named = {name: value for name, value in vars(look).items() if name.isupper() and isinstance(value, str) and value.startswith("#")}
         expect({name: value for name, value in named.items() if value.lstrip("#").upper() not in _brand_colours()}).to(be_empty)
+
+    with it("should write a colour in the story canvas's code only through the look's names"):
+        written = {path.name: _HEX.findall(_code(path)) for path in _CANVAS_CODE}
+        expect({name: found for name, found in written.items() if found}).to(be_empty)
 
     with it("should hold neither the old blue nor the old amber among the brand's colours"):
         expect(_brand_colours() & {"4D96FF", "FFB547"}).to(be_empty)
