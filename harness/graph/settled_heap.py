@@ -21,10 +21,12 @@ class SettledHeap:
         gc.freeze()
 
     def settle_new(self) -> None:
-        """Collect what was made since the last settle and is no longer held, then freeze what of it is still held: the
-        frozen objects are left out of the collection, so it walks only the few a refresh's answer made. An object
-        frozen before and let go of since in a cycle waits for the next ``settle``."""
-        gc.collect()
+        """Collect the youngest objects no longer held, those made since the collector last ran, then freeze everything
+        still held: the frozen objects are left out of the collection, and so are the older ones a collection kept, so
+        it walks only the few the last moments made. A full collection of everything the server made since the last
+        settle held the interpreter after each worker's answer (#205). An object frozen let go of since in a cycle,
+        or one let go of after a collection kept it, waits for the next ``settle``."""
+        gc.collect(0)
         gc.freeze()
 
     @property
