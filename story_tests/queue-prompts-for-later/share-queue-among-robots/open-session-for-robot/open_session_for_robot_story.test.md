@@ -52,11 +52,18 @@
 *When* the Person also chooses a handoff, commit, push and merge, unchooses delete the worktree, and confirms
 *Then* session per robot is on, and every robot keeps those close choices
 
-#### Scenario: A robot closes its session with the close choices when its work is done
+#### Scenario: A robot closes its session with the close choices once its last card is done and reviewed
 
 *Given* session per robot is on with the close choices a handoff, commit, push and merge  
   *And* Bolt's session is ++pause-button++, open in its own worktree
-*When* Bolt finishes its last card in ++pause-button++
+  *And* Bolt has done its last card in ++pause-button++, which waits on ++[human review] Look at the pause button++
+*When* the Person accepts that review
 *Then* Bolt closes ++pause-button++ as ticket.close does with those choices, asking nothing: a handoff written, its work committed, pushed and merged into main  
   *And* ++pause-button++'s branch and worktree stay, since deleting them was not chosen  
   *And* Bolt has no session
+
+#### Scenario: A robot keeps its session while its work waits for review
+
+*Given* session per robot is on, and Bolt has done its last card in ++pause-button++, which waits on ++[human review] Look at the pause button++
+*When* the Person has not yet accepted that review
+*Then* ++pause-button++ stays open as Bolt's session, its branch and worktree as they were
