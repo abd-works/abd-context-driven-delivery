@@ -307,6 +307,21 @@ with description("a project's story canvas rendered in one call") as self:
             canvas = json.loads((self.project / "canvas.json").read_text(encoding="utf-8"))
             expect(canvas["boards"]).to(have_key("screens/PanelView.dc.html"))
 
+    # Card 1c5dc90f214d: GuidancePage's act enum was a static list, and each new act had to be added to it by hand.
+    with context("when a ported screen declares an enum prop its positions give values"):
+        with before.each:
+            props = json.dumps({"scenario": {"editor": None}, "act": {"editor": "enum", "options": ["plans"]}})
+            write(self.root, "ux/prototype/Flow.dc.html", f"<x-dc></x-dc>\n<script type=\"text/x-dc\" data-dc-script data-props='{props}'></script>")
+            files = ScreenFiles(component=self.root / "ux/prototype/Flow.dc.html")
+            ported = StoryScreen(title="Order Plan", story="Order Plan", markup=PortedCanvasMarkup("Flow", files=files),
+                                 positions={"sc-ordace": [{"act": "plans"}, {"act": "order"}]})
+            self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": ported})
+            self.project = self.rendered.version.folder / "project"
+
+        with it("should write the enum's options in the component's copy from the values its screens hand it"):
+            copied = (self.project / "screens" / "Flow.dc.html").read_text(encoding="utf-8")
+            expect(copied).to(contain('"act": {"editor": "enum", "options": ["order", "plans"]}'))
+
     with context("when the canvas covers one scope"):
         with it("should say to publish it titled with the scope's name in front, ordering-ux-mockup.version-1"):
             canvas = ProjectStoryCanvas(project_root=self.root, ux_root=self.root / "ux", stories_root=self.root / "tests" / ".context",

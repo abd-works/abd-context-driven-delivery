@@ -36,12 +36,13 @@ from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
 from cdd_guidance.practices.stories.model.story_map import Scenario, Story, StoryMap
 from cdd_guidance.practices.ux.model.claude_design.canvas_file import CanvasFile
+from cdd_guidance.practices.ux.model.claude_design.enum_props import EnumProps
 from cdd_guidance.practices.ux.model.claude_design.map_configuration import CanvasConfiguration
 from cdd_guidance.practices.ux.model.claude_design.screen_sources import FIXTURES, ScreenSources
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap, StoryCanvasSetup, source_key
 from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
-from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen
+from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
@@ -520,8 +521,9 @@ class ProjectStoryCanvas:
             raise ScreenNotOnUxMap(f"The UX map holds no screen for {', '.join(missing)}; add the screen to ux.json first.")
 
     def _write_screens(self, screens: Mapping[str, StoryScreen], project: Path, ux_map: UxMap) -> List[Path]:
-        """Copy the files each screen's markup needs, once for each markup, then write each screen into the version
-        and name it as its UX-map screen's prototype (``_name_prototypes``); the files written."""
+        """Copy the files each screen's markup needs, once for each markup, with the options of each enum prop a ported
+        component declares written from what its screens hand it (``_enums_written``), then write each screen into the
+        version and name it as its UX-map screen's prototype (``_name_prototypes``); the files written."""
         if not screens:
             return []
         copied = []
@@ -530,6 +532,7 @@ class ProjectStoryCanvas:
         for markup in markups:
             if markup not in copied:
                 written += markup.copy_files(project)
+                self._enums_written(markup, screens, project)
                 ScreenSources(project).record(markup.sources(), self.project_root, bundled=markup.bundled())
                 copied.append(markup)
         folder = project / SCREENS_FOLDER
@@ -537,6 +540,23 @@ class ProjectStoryCanvas:
             written.append(CanvasFile(folder / f"{slug}.dc.html").write_text(screen.html))
         self._name_prototypes(screens, ux_map)
         return written
+
+    @staticmethod
+    def _enums_written(markup: object, screens: Mapping[str, StoryScreen], project: Path) -> None:
+        """Write, in the copy of markup's component, the options of each enum prop it declares from the positions and
+        step group states of the screens drawn with it (*EnumProps*), so its act list never goes stale; nothing for
+        markup that is no ported component."""
+        if not isinstance(markup, PortedCanvasMarkup):
+            return
+        copy = project / SCREENS_FOLDER / f"{markup.component}.dc.html"
+        if not copy.is_file():
+            return
+        drawn = [screen for screen in screens.values() if markup in (screen.markup, *([screen.beside.markup] if screen.beside else []))]
+        given = [state for screen in drawn for states in (*screen.positions.values(), *screen.step_group_states.values()) for state in states]
+        text = copy.read_text(encoding="utf-8")
+        filled = EnumProps(text).filled(given)
+        if filled != text:
+            CanvasFile(copy).write_text(filled)
 
     @staticmethod
     def _pages_dropped(project: Path, kept: Sequence[Path]) -> List[str]:
