@@ -802,8 +802,7 @@ class Example(StoryNode):
         scope = self.scope
         if not isinstance(scope, Scenario):
             return False
-        examples = {name: example.cells() or name for name, example in scope.examples.items()}
-        return scope.rendered_in_code(scope.read_path, format, "examples_written", {"examples": examples, "is_outline": scope.is_outline})
+        return scope.examples_written_in_code(format)
 
 
 class Examples(dict):
@@ -1413,6 +1412,70 @@ class Scenario(CodeHeld):
         self.steps.append(added)
         return self.story_map.opened.save_added(added, self)
 
+    @mcp
+    @agent_tool
+    @persisted
+    def make_outline(self) -> "StoryMap":
+        """Make this scenario a Scenario Outline, whose steps run once for each row of its Examples table, which
+        ``new_example`` adds; save its story map and return it. Only its heading is written: its steps, their lines and
+        their paths stay as they are, so every link to a step still finds it. A scenario that is an outline already is
+        refused with StoryMapEditRefused."""
+        if self.is_outline:
+            raise StoryMapEditRefused(self, "make_outline", f"{self.name} is a Scenario Outline already")
+        self.is_outline = True
+        return self.story_map.opened.save_made_outline(self)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_example(self, cells: Dict[str, str], name: str = "") -> "StoryMap":
+        """Add a row to this Scenario Outline's Examples table, cells giving the text of each column; save its story map
+        and return it. Its first row writes the table under an Examples heading, its columns those cells names, in that
+        order, and the row named name in an example column put first, or by its place, as `example-1`, when name is
+        empty. A later row takes the table's columns: a column cells does not name is left empty, and one the table
+        does not have is refused. A table that names each row in a column of its own, such as `example`, takes the
+        row's name there from name, or from cells; one that names its rows by their place refuses a name. Refused with
+        StoryMapEditRefused for a scenario that is not an outline, or a name another of its rows has."""
+        if not self.is_outline:
+            raise StoryMapEditRefused(self, "new_example", f"{self.name} is not a Scenario Outline, whose rows run through its steps: make it one first (scenario.make_outline)")
+        row, named = self._example_row(dict(cells), name.strip())
+        if named in self.examples:
+            raise StoryMapEditRefused(self, "new_example", f"{self.name} already has a row called {named}")
+        added = Example(named, row)
+        added.sequential_order = len(self.examples) + 1
+        self.examples[named] = added
+        return self.story_map.opened.save_example_added(self, added)
+
+    def _example_row(self, cells: Dict[str, str], name: str) -> Tuple[Dict[str, str], str]:
+        """The row a new example of cells writes under this outline's Examples table, and the name it is kept under:
+        under the table's columns once it has rows, its name in the column that names each row, else by its place."""
+        columns = self._example_columns()
+        if not columns:
+            return ({"example": name, **cells} if name else cells), name or "example-1"
+        unknown = [column for column in cells if column not in columns]
+        if unknown:
+            raise StoryMapEditRefused(self, "new_example", f"the Examples table of {self.name} has no column {', '.join(unknown)}; its columns are {', '.join(columns)}")
+        row = {column: cells.get(column, "") for column in columns}
+        naming = next((column for column in Example.naming_columns if column in columns), None)
+        if naming is None:
+            if name:
+                raise StoryMapEditRefused(self, "new_example", f"the Examples table of {self.name} names its rows by their place, so a row takes no name")
+            return row, f"example-{len(self.examples) + 1}"
+        row[naming] = name or row[naming]
+        if not row[naming]:
+            raise StoryMapEditRefused(self, "new_example", f"the Examples table of {self.name} names each row in its {naming} column: give the row a name")
+        return row, row[naming]
+
+    def _example_columns(self) -> List[str]:
+        """The columns of its Examples table, as its first row writes them, the heading of a group left out; none when it
+        has no row."""
+        first = next(iter(self.examples.values()), None)
+        if first is None:
+            return []
+        if isinstance(first.value, str):
+            return ["example"]
+        return [column for column in first.cells() if column != "group"]
+
     def drawn_in(self, format: str, change: NodeChange) -> bool:
         """A drawing of a story map draws no scenario, so a scenario's edit has nothing to write there."""
         return True
@@ -1421,7 +1484,9 @@ class Scenario(CodeHeld):
         """Write the scenario's edit in each block the story tests of format write it as: its name, the scenario
         rendered through the format's adapter (``rendered_in_code``); a step added put in after its last step
         (``put_in_code``); its block taken out the same way (``taken_out_of_code``), or moved before the scenario it
-        moved before, its story rendered (``moved_in_code``). A scenario no story test writes has nothing to write there."""
+        moved before, its story rendered (``moved_in_code``); a row added to its Examples table, or its making an outline
+        once it has rows, written on its examples comment lines (``examples_written_in_code``). A scenario no story test
+        writes has nothing to write there."""
         opened = self.story_map.opened
         if change.operation == "rename":
             return self.rendered_in_code(opened.path_now(self), format, "rename", {"name": self.name})
@@ -1431,7 +1496,18 @@ class Scenario(CodeHeld):
             return self.taken_out_of_code([block for held in self._blocks_held(format)[:1] for block in held])
         if change.operation == "move_before":
             return self.moved_in_code(format)
+        if change.operation == "make_outline":
+            return not self.examples or self.examples_written_in_code(format)
+        if change.operation == "new_example":
+            return self.examples_written_in_code(format)
         return super().code_edit_written(format, change)
+
+    def examples_written_in_code(self, format: str) -> bool:
+        """Write its examples, and whether it is an outline, over the comment lines its block carries them on in each
+        story test of format, the scenario rendered through the format's adapter (``rendered_in_code``); whether every
+        block carries them so. A scenario no story test writes has nothing to write."""
+        examples = {name: example.cells() or name for name, example in self.examples.items()}
+        return self.rendered_in_code(self.read_path, format, "examples_written", {"examples": examples, "is_outline": self.is_outline})
 
     def steps_in(self, step_type: StepType) -> List[Step]:
         return [step for step in self.steps if step.step_type == step_type]

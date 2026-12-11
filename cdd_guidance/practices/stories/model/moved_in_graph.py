@@ -274,6 +274,34 @@ class StoryMovedInGraph(MovedInGraph):
             return None
         return _HeldStep(read, scenario_node, found, found.steps[place], held[place].child, held)
 
+    def made_outline(self, path: str) -> bool:
+        """Mark the scenario at path a Scenario Outline, as its heading now says: its node, and each step's under it,
+        kept as they are, so every path and link to them still holds. Whether the graph held it read from this file and
+        the file writes it an outline, and so took the edit."""
+        node = self._read_here(path)
+        found = self._as_read.part_at(self._as_read.story_map(), path) if node is not None else None
+        if node is None or found is None or not found.is_outline:
+            return False
+        self.fact_given(node, "is_outline", True)
+        if hasattr(node, "is_outline"):
+            node.is_outline = True
+        return True
+
+    def example_added(self, scenario: str, practice: PracticeGuidance) -> bool:
+        """Make the addition of a row to the Examples table of the outline at path scenario, as its row was put in: the
+        last example of the outline read from the file as it is now, recorded under the outline's node as a read of the
+        whole file records it. Whether the graph held the outline read from this file and the file writes a row there,
+        and so took the addition."""
+        read, scenario_node = self._as_read.story_map(), self._read_here(scenario)
+        found = self._as_read.part_at(read, scenario)
+        if scenario_node is None or found is None or not found.examples:
+            return False
+        recording = StoryRecording(read, practice, None)
+        recording.held_as(found, scenario_node)
+        with read.batch_schema_sync():
+            list(found.examples.values())[-1].record(recording, scenario_node, recording.span_of(found, self._file))
+        return self._took(scenario_node)
+
     def example_written(self, path: str) -> bool:
         """Take the example at path as its row now reads: its name, under the graph id that name gives it, and its row's
         facts as the file read now gives them, the example at its place in its scenario's table. Whether the graph held

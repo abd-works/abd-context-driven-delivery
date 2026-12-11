@@ -31,10 +31,10 @@ from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFF
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, described_under, has_map_structure, is_outline, read_at, read_map, read_node
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import heading_lines, outline_level
-from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup
+from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, ExampleRowLine, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks, strip_markup
 from cdd_guidance.practices.stories.model.markdown.scenario_file import SCENARIO_HEADING, ScenarioFileReading, ScenarioFiles, heading_of
 from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
-from cdd_guidance.practices.stories.model.markdown.read_lines import HeadingLine, HeldLines, KeptLine, ReadLine, ReadScenarioDocument, written_lines
+from cdd_guidance.practices.stories.model.markdown.read_lines import ExampleLine, HeadingLine, HeldLines, KeptLine, ReadLine, ReadScenarioDocument, written_lines
 from cdd_guidance.practices.stories.model.markdown.scenario_parts import StorySection
 from cdd_guidance.practices.stories.model.story_map import StoryMap
 from cdd_guidance.practices.stories.model.markdown.thin_slice import MarkdownIncrement, ThinSlice
@@ -175,8 +175,39 @@ class MarkdownScenario(Scenario):
             step.keyword, step.text = arguments["keyword"], arguments["text"]
         elif operation == "continued":
             _continued(_steps_flat(read)[arguments["at"] - 1], arguments["keyword"], arguments["text"])
+        elif operation == "made_outline":
+            read.is_outline = True
+        elif operation == "example_added":
+            read.example_put(arguments["name"], arguments["cells"])
         else:
             raise OwnLinesNotWritten(self, operation)
+
+    def example_put(self, name: str, cells: Dict[str, str]) -> None:
+        """Put in a row named name, saying cells, after the last row of its Examples table, under the table's columns;
+        for its first row, the table, its columns those cells names, under an Examples heading one level below its own
+        heading, after its last line that is not blank."""
+        lines = self.read_lines or []
+        rows = [at for at, line in enumerate(lines) if isinstance(line, ExampleLine)]
+        if rows:
+            last = lines[rows[-1]].example
+            read = ExampleRowLine(last.read.written(cells, {}), last.read.headers, last.read.links)
+            put, at = [], rows[-1] + 1
+        else:
+            ending = _ending_of(lines[0].text) if lines else "\n"
+            headers = list(cells)
+            read = ExampleRowLine(f"| {' | '.join(str(cells[header]).replace('|', '/') for header in headers)} |{ending}", headers)
+            marks = lines[0].text.split(" ", 1)[0] + "#" if lines else _TEMPLATE_SCENARIO_MARKS
+            put = [KeptLine(ending), KeptLine(f"{marks} Examples{ending}"), KeptLine(ending), KeptLine(f"| {' | '.join(headers)} |{ending}"), KeptLine(f"| {' | '.join('---' for _ in headers)} |{ending}")]
+            at = next((place + 1 for place in range(len(lines) - 1, -1, -1) if not (isinstance(lines[place], KeptLine) and not lines[place].text.strip())), len(lines))
+        example = MarkdownExample(name, dict(cells), read)
+        example.sequential_order = len(self.examples) + 1
+        self.examples[name] = example
+        lines[at:at] = [*put, ExampleLine(example)]
+
+
+def _ending_of(text: str) -> str:
+    """The line ending text was read with; a newline for a line read with none."""
+    return text[len(text.rstrip("\r\n")):] or "\n"
 
 
 def _steps_flat(scenario: "MarkdownScenario") -> List["Step"]:

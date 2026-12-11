@@ -310,6 +310,11 @@ class StoryRecording:
         """The graph node story_object was recorded as; none for one not recorded, such as a story of another map."""
         return self._nodes.get(id(story_object))
 
+    def held_as(self, story_object: "StoryNode", node: Node) -> None:
+        """Know story_object as node, the node the graph already holds of it, so a part recorded under it, such as a
+        row added to an outline's Examples table, is recorded as a read of the whole file records it."""
+        self._nodes[id(story_object)] = node
+
     def _align(self, node: Node, story_object: "StoryNode") -> None:
         """Move node, story_object's node, onto the lines that declare it, since the map read it by a nearby line: a
         step sits on its label's line; a scenario, story, or background runs to the close of its call; an example sits

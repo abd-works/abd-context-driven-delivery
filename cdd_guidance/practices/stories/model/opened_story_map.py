@@ -602,6 +602,36 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         written = {"row": example.row}
         return self._save_on_own_lines(LinesEdit(example, nodes, lambda lines, node: example.rendered_on(node, None, "example_written", written), lambda in_graph: in_graph.example_written(example.read_path)))
 
+    def save_made_outline(self, scenario: StoryNode) -> StoryMap:
+        """Save scenario made a Scenario Outline, made on the map last shown, by rendering it through the markdown
+        adapter with its heading saying so (*StoryNode* ``rendered_on``), every other line, its steps' among them, left
+        as it was, and having the knowledge graph mark its node an outline (*MovedInGraph* ``made_outline``), so each
+        step keeps its node and its path. Refused (``_refused_off_own_lines``) when this file is not a scenarios
+        document or the graph holds no node of the scenario read from it."""
+        nodes = self._scenario_nodes_here(scenario)
+        return self._save_on_own_lines(LinesEdit(scenario, nodes, lambda lines, node: scenario.rendered_on(node, None, "made_outline", {}), lambda in_graph: in_graph.made_outline(scenario.read_path)))
+
+    def save_example_added(self, scenario: StoryNode, example: StoryNode) -> StoryMap:
+        """Save example, a row added to scenario's Examples table on the map last shown, by rendering scenario through
+        the markdown adapter with the row put in after its last row, or, for its first, under an Examples heading of its
+        own (*StoryNode* ``rendered_on``), every other line left as it was, and having the knowledge graph record the
+        example under the scenario's node as a read records it (*MovedInGraph* ``example_added``). Refused
+        (``_refused_off_own_lines``) when this file is not a scenarios document or the graph holds no node of the
+        scenario read from it."""
+        nodes = self._scenario_nodes_here(scenario)
+        added = {"name": example.name, "cells": example.cells()}
+        return self._save_on_own_lines(LinesEdit(scenario, nodes, lambda lines, node: scenario.rendered_on(node, None, "example_added", added), lambda in_graph: in_graph.example_added(scenario.read_path, self._practice)))
+
+    def _scenario_nodes_here(self, scenario: StoryNode) -> list[Node]:
+        """The knowledge graph's node of scenario read from this file, a scenarios document; refused
+        (``_refused_off_own_lines``) when there is none."""
+        if self.refusal:
+            raise StoryMapEditRefused(self._model, "save", self.refusal)
+        nodes = self._nodes_read_here(scenario) if self._is_scenario_here(scenario) else []
+        if len(nodes) != 1:
+            self._refused_off_own_lines()
+        return nodes
+
     def save_step_said(self, step: StoryNode) -> StoryMap:
         """Save what step now says, made on the map last shown, by rendering its scenario through the markdown adapter
         with the step's line saying it (*StoryNode* ``rendered_on``), every other line left as it was, and having the knowledge
@@ -1062,6 +1092,12 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_example_written(self, example: StoryNode) -> StoryMap:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def save_made_outline(self, scenario: StoryNode) -> StoryMap:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def save_example_added(self, scenario: StoryNode, example: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_step_said(self, step: StoryNode) -> StoryMap:

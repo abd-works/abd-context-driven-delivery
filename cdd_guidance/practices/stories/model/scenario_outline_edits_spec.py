@@ -1,0 +1,229 @@
+"""A scenario made a Scenario Outline, and rows added to an outline's Examples table, through the story map's node tools
+(card df08e39abbcc): two scenarios that differ only in their values are folded into one outline, its steps keeping
+their paths, so every link to a step, such as a UX map's link to step-2, still finds it."""
+
+import json
+from pathlib import Path
+
+from expects import contain, equal, expect, raise_error
+from mamba import before, context, description, it
+
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.installation.repository_toolsets import RepositoryToolsets
+
+RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
+
+import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused  # noqa: E402
+from harness.installation.data_class import data_of  # noqa: E402
+from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
+from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
+
+TOOLSETS = (
+    "cdd_guidance.practices.stories.model.story_map:StoryMap",
+    "cdd_guidance.practices.stories.model.story_map:Epic",
+    "cdd_guidance.practices.stories.model.story_map:Story",
+    "cdd_guidance.practices.stories.model.story_map:Scenario",
+    "cdd_guidance.practices.stories.model.story_map:Step",
+    "cdd_guidance.practices.stories.model.story_map:Example",
+    "space.session.sessions:Sessions",
+)
+MAP_FILE = ".context/story-map.md"
+# Seed: the board map, whose Open Boards sub-epic keeps its scenarios beside it.
+BOARD_MAP = "# (E) Show Boards\n## (E) Open Boards\n### (S) Person --> Open Any Board\n"
+SCENARIOS_FILE = "story_tests/show-boards/open-boards/open_boards_story.test.md"
+# Seed: two scenarios of Open Any Board that differ only in their values, as Open Any UI's two whiteboard scenarios do.
+SCENARIOS = (
+    "# Sub-epic: Open Boards\n"
+    "\n"
+    "## Story: Open Any Board\n"
+    "\n"
+    "#### Scenario: Open a whiteboard's board\n"
+    "\n"
+    "*Given* the session checkout-flow holds `.context/story-map.whiteboard`\n"
+    "*When* the Person presses story-map.whiteboard\n"
+    "*Then* the story map's board opens\n"
+    "\n"
+    "#### Scenario: Open another project's whiteboard board\n"
+    "\n"
+    "*Given* the session design-review holds `design/.context/story-map.whiteboard`\n"
+    "*When* the Person presses story-map.whiteboard\n"
+    "*Then* design-review's board opens\n"
+)
+STORY = "show-boards/open-boards/open-any-board"
+SCENARIO = f"{STORY}/open-a-whiteboard-s-board"
+# A scenario already an outline, whose table names each row in its example column.
+NAMED_OUTLINE = (
+    "# Sub-epic: Open Boards\n"
+    "\n"
+    "## Story: Open Any Board\n"
+    "\n"
+    "#### Scenario Outline: Open a whiteboard's board\n"
+    "\n"
+    "*Given* the session <session> holds <whiteboard>\n"
+    "*Then* <board> opens\n"
+    "\n"
+    "##### Examples\n"
+    "\n"
+    "| example | session | whiteboard | board |\n"
+    "| --- | --- | --- | --- |\n"
+    "| the checkout | checkout-flow | .context/story-map.whiteboard | the story map's board |\n"
+)
+FIRST_ROW = {"project": "the CDD checkout", "session": "checkout-flow", "whiteboard": ".context/story-map.whiteboard", "board": "the story map's board"}
+SECOND_ROW = {"project": "++another project++", "session": "design-review", "whiteboard": "design/.context/story-map.whiteboard", "board": "design-review's board"}
+
+
+class BoardsProject:
+    """A throwaway project holding the board map and Open Any Board's scenarios, whose story map tools run on a
+    ProjectToolsets, as the Story UI's server reaches them."""
+
+    def __init__(self, scenarios: str = SCENARIOS) -> None:
+        self.root = ThrowawayProject().root
+        (self.root / ".git").mkdir()
+        self.write(".sessions/boards/session.json", json.dumps({"name": "boards"}))
+        self.write(MAP_FILE, BOARD_MAP)
+        self.write(SCENARIOS_FILE, scenarios)
+        self.server = ProjectToolsets(project=self.root)
+        self.server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
+        self.call("sessions.switch", name="boards", create=True)
+
+    def write(self, file: str, text: str) -> None:
+        target = self.root / file
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def text(self) -> str:
+        return (self.root / SCENARIOS_FILE).read_text(encoding="utf-8")
+
+    def call(self, tool: str, **arguments):
+        return json.loads(json.dumps(self.server.invoke(tool, arguments), default=data_of))
+
+    def shown(self) -> dict:
+        return self.call("story-map.show", file=SCENARIOS_FILE)
+
+    def scenario(self, story_map: dict, path: str = SCENARIO) -> dict:
+        return _part_at(story_map, path)
+
+
+def _part_at(held, path: str):
+    """The part of an answered story map at read_path path; none when it holds none."""
+    if isinstance(held, dict):
+        if held.get("read_path") == path:
+            return held
+        held = list(held.values())
+    if isinstance(held, list):
+        for each in held:
+            found = _part_at(each, path)
+            if found is not None:
+                return found
+    return None
+
+
+def _failure(call) -> Exception | None:
+    try:
+        call()
+    except Exception as failure:  # noqa: BLE001 - the examples check what was raised
+        return failure
+    return None
+
+
+with description("A scenario folded into a Scenario Outline through its node tools") as self:
+    with context("made an outline"):
+        with before.all:
+            self.project = BoardsProject()
+            self.steps_before = [step["read_path"] for step in self.project.scenario(self.project.shown())["steps"]]
+            self.answered = self.project.call("scenario.make_outline", file=SCENARIOS_FILE, read_path=SCENARIO)
+
+        with it("should write its heading as a Scenario Outline's, at the level it was written"):
+            expect(self.project.text().splitlines()).to(contain("#### Scenario Outline: Open a whiteboard's board"))
+
+        with it("should change no other line"):
+            expect(self.project.text()).to(equal(SCENARIOS.replace("#### Scenario: Open a whiteboard's board", "#### Scenario Outline: Open a whiteboard's board")))
+
+        with it("should keep each step at the path it had"):
+            expect([step["read_path"] for step in self.project.scenario(self.answered)["steps"]]).to(equal(self.steps_before))
+
+        with it("should show each step at that path again once the map is shown again"):
+            expect([step["read_path"] for step in self.project.scenario(self.project.shown())["steps"]]).to(equal(self.steps_before))
+
+        with context("that is made an outline again"):
+            with before.all:
+                self.again = _failure(lambda: self.project.call("scenario.make_outline", file=SCENARIOS_FILE, read_path=SCENARIO))
+
+            with it("should refuse, naming it an outline already"):
+                expect(lambda: (_ for _ in ()).throw(self.again)).to(raise_error(StoryMapEditRefused, contain("is a Scenario Outline already")))
+
+        with context("with a first example row added"):
+            with before.all:
+                self.answered = self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, cells=FIRST_ROW)
+
+            with it("should write an Examples table under the outline, one level below its heading, with the row's columns"):
+                expect(self.project.text()).to(contain(
+                    "*Then* the story map's board opens\n"
+                    "\n"
+                    "##### Examples\n"
+                    "\n"
+                    "| project | session | whiteboard | board |\n"
+                    "| --- | --- | --- | --- |\n"
+                    "| the CDD checkout | checkout-flow | .context/story-map.whiteboard | the story map's board |\n"
+                    "\n"
+                    "#### Scenario: Open another project's whiteboard board\n"
+                ))
+
+            with it("should answer the row under the outline, named by its place"):
+                expect([(each["name"], each["row"]) for each in self.project.scenario(self.answered)["examples"]]).to(equal([("example-1", {"example": "example-1", **FIRST_ROW})]))
+
+            with context("then a second row"):
+                with before.all:
+                    self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, cells=SECOND_ROW)
+
+                with it("should write the row just after the first"):
+                    expect(self.project.text()).to(contain(
+                        "| the CDD checkout | checkout-flow | .context/story-map.whiteboard | the story map's board |\n"
+                        "| ++another project++ | design-review | design/.context/story-map.whiteboard | design-review's board |\n"
+                        "\n"
+                        "#### Scenario: Open another project's whiteboard board\n"
+                    ))
+
+                with it("should show both rows under the outline, each named by its place"):
+                    expect([each["name"] for each in self.project.scenario(self.project.shown())["examples"]]).to(equal(["example-1", "example-2"]))
+
+                with context("then a field of the second row edited"):
+                    with before.all:
+                        self.project.call("example.edit_field", file=SCENARIOS_FILE, read_path=f"{SCENARIO}/example-2", field="session", text="design-review-2")
+
+                    with it("should write the field on the second row, where the graph placed it"):
+                        expect(self.project.text()).to(contain("| ++another project++ | design-review-2 | design/.context/story-map.whiteboard | design-review's board |\n\n#### Scenario: Open another"))
+
+            with context("then a row naming a column the table does not have"):
+                with before.all:
+                    self.before = self.project.text()
+                    self.adding = _failure(lambda: self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, cells={**FIRST_ROW, "chip": "◇"}))
+
+                with it("should refuse, naming the column"):
+                    expect(lambda: (_ for _ in ()).throw(self.adding)).to(raise_error(StoryMapEditRefused, contain("chip")))
+
+                with it("should leave the file as it was"):
+                    expect(self.project.text()).to(equal(self.before))
+
+    with context("an outline whose table names each row in its example column, with a row added"):
+        with before.all:
+            self.project = BoardsProject(NAMED_OUTLINE)
+            self.answered = self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, cells={"session": "design-review", "whiteboard": "design/.context/story-map.whiteboard", "board": "design-review's board"}, name="another project")
+
+        with it("should write the row's name in the example column"):
+            expect(self.project.text().splitlines()[-1]).to(equal("| another project | design-review | design/.context/story-map.whiteboard | design-review's board |"))
+
+        with it("should answer the row by its name"):
+            expect([each["name"] for each in self.project.scenario(self.answered)["examples"]]).to(equal(["the checkout", "another project"]))
+
+    with context("a scenario that is no outline, with a row added"):
+        with before.all:
+            self.project = BoardsProject()
+            self.adding = _failure(lambda: self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, cells=FIRST_ROW))
+
+        with it("should refuse, the scenario having no Examples table rows run through"):
+            expect(lambda: (_ for _ in ()).throw(self.adding)).to(raise_error(StoryMapEditRefused, contain("not a Scenario Outline")))
+
+        with it("should leave the file as it was"):
+            expect(self.project.text()).to(equal(SCENARIOS))
