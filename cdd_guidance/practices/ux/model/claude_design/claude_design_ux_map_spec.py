@@ -81,3 +81,10 @@ with description("a UX map's prototype screens placed on the story canvas"):
                 "is_interactive": True,
             },
         }))
+
+    with it("should name each screen's artboard and page after the screen, not its prototype's file"):
+        ux_map = OrderingMap().build(UxMap.create())
+        ux_map.screens[0].name = "Catalog - every product"
+        mockup = ClaudeDesignUxMap.create().copy_of(ux_map)
+        expect((mockup.boards()["screens/catalog.dc.html"]["title"], mockup.pages()[0]["name"])).to(
+            equal(("Catalog - every product", "Catalog - every product")))

@@ -160,6 +160,11 @@ class ClaudeDesignUxMap(UxMap):
         return names + [name for name in files if name not in names]
 
     def title(self, name: str) -> str:
+        """The title of the artboard name: the name of the first screen whose prototype it is, so the canvas reads as
+        the map does; an artboard no screen names, such as a view's, by its file."""
+        for screen in self.screens:
+            if screen.prototype and self.artboard_of(screen) == name:
+                return screen.name
         return Path(name).name.removesuffix(".dc.html").replace("-", " ").capitalize()
 
     def page_of(self, name: str) -> str:
