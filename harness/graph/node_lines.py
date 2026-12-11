@@ -75,7 +75,10 @@ class NodeLines:
             before = rendered.moved_before(moved)
             if before == after:
                 return True
-            rendered = RenderedOver(before, self.text)
+            # A move keeps the node's count of lines, so its lines are as many as before from its first: a blank line
+            # the stretch passed can end them now, past the last line its span reaches, and is written over too.
+            first, _ = self._span
+            rendered = RenderedOver(before, [line.rstrip("\r\n") for line in self._file_lines[first - 1:first - 1 + len(before)]])
         changes = rendered.changes(after)
         if changes is None:
             return False

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
-from cdd_guidance.practices.stories.model.story_test_blocks import depth_of
+from cdd_guidance.practices.stories.model.story_test_blocks import decorated_through, depth_of
 from cdd_guidance.practices.stories.model.story_writing import OUTLINE_EXAMPLES, SCENARIO_EXAMPLES
 
 if TYPE_CHECKING:
@@ -38,6 +38,8 @@ class SpanAsRead:
     # How many lines at the place a part is put the part replaces: the empty block of a block that held nothing.
     replaced: int = 0
     moved: Optional[Tuple[int, int, int]] = None
+    # The first and last line of a stretch of its parts taken out, with the blank lines that parted them from the rest.
+    taken: Optional[Tuple[int, int]] = None
     taken_out: bool = False
 
     @classmethod
@@ -57,18 +59,21 @@ class SpanAsRead:
     @property
     def parts(self) -> List[Tuple[int, int]]:
         """The first and last line of each block written one level in from its opening line, such as a scenario's steps
-        or a story's scenarios, counted from the span's first line; a part's last line is its last line not blank."""
+        or a story's scenarios, counted from the span's first line; a part's last line is its last line not blank. A
+        block opened by a decorated function, as a shared story file opens a scenario, holds what its function's body
+        holds, and a part written as a decorated function, as such a scenario's step, begins at its first decorator."""
         found: List[List[int]] = []
-        depth = depth_of(self.lines[self.opening])
+        inside = decorated_through(self.lines, self.opening + 1)
+        depth = depth_of(self.lines[inside - 1])
         inner = None
-        for at in range(self.opening + 1, len(self.lines)):
+        for at in range(inside, len(self.lines)):
             line = self.lines[at]
             if not line.strip():
                 continue
             inner = inner if inner is not None else depth_of(line)
             if depth_of(line) <= depth:
                 break
-            if depth_of(line) == inner:
+            if depth_of(line) == inner and not (found and self.lines[found[-1][1]].strip().startswith("@")):
                 found.append([at, at])
             elif found:
                 found[-1][1] = at
@@ -120,6 +125,27 @@ class SpanAsRead:
             self.moved = (first, starts[after] - 1 if after < len(starts) else parts[after - 1][1], before)
         return True
 
+    def parts_taken(self, first: int, last: int) -> bool:
+        """Take out the parts from the one that begins at first through the one that begins at last, with the blank
+        lines that parted them from the part above, or, when no part is above, from the part below, so parts parted by
+        blank lines, as a shared story file's steps are, stay parted by one; whether each is a part's first line. Taking
+        every part out leaves what the writing writes in a block with nothing in it, such as Python's pass."""
+        parts = self.parts
+        starts = [start for start, _ in parts]
+        if not {first, last} <= set(starts) or last < first:
+            return False
+        start, end = first, parts[starts.index(last)][1]
+        if first != starts[0]:
+            while not self.lines[start - 1].strip():
+                start -= 1
+        elif last != starts[-1]:
+            end = starts[starts.index(last) + 1] - 1
+        self.taken = (start, end)
+        if first == starts[0] and last == starts[-1]:
+            inner = indent_of(self.lines[self.opening]) + self.writing.language.indent
+            self.put = (start, [f"{inner}{line}" for line in getattr(self.writing, "empty_block", []) or []])
+        return True
+
     def opening_rendered(self, opening: str) -> List[str]:
         """The lines as read, the one that opens its block written as opening at the indent it was read at."""
         return [*self.lines[: self.opening], f"{indent_of(self.lines[self.opening])}{opening}", *self.lines[self.opening + 1:]]
@@ -138,11 +164,15 @@ class SpanAsRead:
 
     def edit_rendered(self, lines: List[str]) -> List[str]:
         """lines, the lines as read and written again, with what the edit puts in, moves or takes out: nothing for a span
-        taken out, else the part put in at its place, or the parts moved before the part they go before."""
+        taken out, else the part put in at its place, the parts moved before the part they go before, or the parts
+        taken out."""
         if self.taken_out:
             return []
         if self.moved is not None:
             return self._moved_rendered(lines)
+        if self.taken is not None:
+            start, end = self.taken
+            return [*lines[:start], *(self.put[1] if self.put is not None else []), *lines[end + 1:]]
         if self.put is None:
             return lines
         at, block = self.put
@@ -184,6 +214,12 @@ class StoryTestLines:
         begins no part."""
         if not read.span_as_read.parts_moved(arguments["first"], arguments["last"], arguments["before"]):
             raise OwnLinesNotWritten(self, "parts_moved")
+
+    def _parts_taken(self, read: "StoryTestLines", arguments: Dict[str, Any]) -> None:
+        """Take out read's parts from the one that begins at arguments' first through the one that begins at its last,
+        each counted from its span's first line; refused when one of them begins no part."""
+        if not read.span_as_read.parts_taken(arguments["first"], arguments["last"]):
+            raise OwnLinesNotWritten(self, "parts_taken")
 
     def _taken_out(self, read: "StoryTestLines", operation: str) -> bool:
         """Whether operation takes read's block out, marking it so."""

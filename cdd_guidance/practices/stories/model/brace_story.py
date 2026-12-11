@@ -201,6 +201,8 @@ class BraceScenario(BraceCodeLines, CodeScenario):
                 raise OwnLinesNotWritten(self, operation)
         elif operation == "parts_moved":
             self._parts_moved(read, arguments)
+        elif operation == "parts_taken":
+            self._parts_taken(read, arguments)
         elif not self._taken_out(read, operation):
             raise OwnLinesNotWritten(self, operation)
 

@@ -502,14 +502,25 @@ class StoryNode(PersistentNode, ABC):
         last, with the lines up to the next part, before the part that begins on line before, by rendering it through
         the format's adapter with them moved (``rendered_on``); whether its block holds those parts, and so was
         written."""
-        held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file and place.line < moved[0]]
+        return self._parts_edited_in_code(format, file, moved[0], "parts_moved", {"first": moved[0], "last": moved[1], "before": before})
+
+    def parts_taken_out_in_code(self, format: str, file: str, taken: Tuple[int, int]) -> bool:
+        """Take out the parts of its block in the story test file of format that begin on taken's first line through
+        its last, with the blank lines that parted them from the other parts, by rendering it through the format's
+        adapter with them taken out (``rendered_on``); whether its block holds those parts, and so was written."""
+        return self._parts_edited_in_code(format, file, taken[0], "parts_taken", {"first": taken[0], "last": taken[1]})
+
+    def _parts_edited_in_code(self, format: str, file: str, line: int, operation: str, lines: Dict[str, int]) -> bool:
+        """Render its block in the story test file of format that holds line with operation's edit, lines its lines in
+        the file counted from the block's first line; whether a block of it holds line and took the edit."""
+        held = [(node, place) for node, place in self.story_map.opened.code_places_of(self.read_path, format) if place.file == file and place.line < line]
         if not held:
             return False
         holder, place = max(held, key=lambda each: each[1].line)
         adapter = holder.practice.formats.adapter_class(format)
         top = type(self).kind_written_by(adapter).named(self.name).standing_on(holder).span_lines(self.persisted_on.file_texts, place).location_of(0, 0).line
         try:
-            return self.rendered_on(holder, place, "parts_moved", {"first": moved[0] - top, "last": moved[1] - top, "before": before - top})
+            return self.rendered_on(holder, place, operation, {name: at - top for name, at in lines.items()})
         except OwnLinesNotWritten:
             return False
 
@@ -605,6 +616,13 @@ class StoryNode(PersistentNode, ABC):
         """The blocks the node, and the node it moved before, were written as in format before the edit moved or
         removed them (``_code_blocks_of``); none when it was not moved or removed."""
         return self.__dict__.get("_blocks_before", {}).get(format, [])
+
+    def took_over_from(self, edited: PersistentNode) -> None:
+        """Hold the blocks edited, the node a move or a removal was made on, found its parts written as in each story
+        test before the edit (``_code_blocks_of``), which the graph's node no longer finds once the edit moved or took
+        them out, so a move or a removal made from a chat is written in each story test after its answer."""
+        if "_blocks_before" in edited.__dict__:
+            self._blocks_before = edited.__dict__["_blocks_before"]
 
 
 class CodeHeld(StoryNode, CodeReadWith):
@@ -1135,7 +1153,7 @@ class Step(CodeHeld):
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the step's edit in each block the story tests of format write it as: what it says (``rename``) or the
         keyword it opens with, the step rendered through the format's adapter (``rendered_in_code``); its block, and
-        those of the steps chained onto it, taken out the same way (``taken_out_of_code``) or moved before the step it
+        those of the steps chained onto it, taken out of its scenario (``_taken_out_of_its_scenario``) or moved before the step it
         moved before, its scenario rendered (``moved_in_code``); a step chained onto it put in after the last one, its scenario rendered (``put_in_code``). A step
         no story test writes has nothing to write there."""
         if change.operation in ("rename", "edit_keyword"):
@@ -1143,10 +1161,22 @@ class Step(CodeHeld):
         if change.operation == "new_continuation":
             return self._continuation_written_in_code(format)
         if change.operation == "remove":
-            return self.taken_out_of_code([block for held in self._blocks_held(format)[:1] for block in held])
+            return self._taken_out_of_its_scenario(format)
         if change.operation == "move_before":
             return self.moved_in_code(format)
         return super().code_edit_written(format, change)
+
+    def _taken_out_of_its_scenario(self, format: str) -> bool:
+        """Take its block, and those of the steps chained onto it, out of each scenario block of format that writes
+        them, the scenario rendered with those parts taken out (``parts_taken_out_in_code``), so the blank lines that
+        parted them from the other steps, as a shared story file parts its steps' functions, go with them. Whether each
+        scenario block held them, a removal having nothing to write when no story test writes it."""
+        blocks = [block for held in self._blocks_held(format)[:1] for block in held]
+        written = True
+        for file in dict.fromkeys(block.node.places[format].file for block in blocks):
+            lines = sorted({block.line for block in blocks if block.node.places[format].file == file})
+            written = self.parent.parts_taken_out_in_code(format, file, (lines[0], lines[-1])) and written
+        return written
 
     def _continuation_written_in_code(self, format: str) -> bool:
         """Put the step last chained onto it in each scenario block of format that writes it, just after the block of

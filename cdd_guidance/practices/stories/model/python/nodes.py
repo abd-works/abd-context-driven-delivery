@@ -70,16 +70,17 @@ def _opened(line: str) -> Optional[tuple]:
     return call.func.id, str(call.args[0].value)
 
 
-class ScenarioDecorator:
-    """*ScenarioDecorator* is the decorator a shared story file opens one scenario's function with,
-    ``@shared_stories.scenario("Open Any Board", "Open a whiteboard's board")``: what it is called on, the call's name,
-    the story it names before the scenario, and the scenario's name, its last word."""
+class FunctionDecorator:
+    """*FunctionDecorator* is the decorator a shared story file opens one scenario's or one step's function with,
+    ``@shared_stories.scenario("Open Any Board", "Open a whiteboard's board")`` or ``@s.then("the board opens")``: what
+    it is called on, the call's name, the story it names before the scenario, and the scenario's or step's words, its
+    last word."""
 
     def __init__(self, target: str, call: str, story: Optional[str], name: str) -> None:
         self.target, self.call, self.story, self.name = target, call, story, name
 
     @classmethod
-    def read(cls, line: str) -> Optional["ScenarioDecorator"]:
+    def read(cls, line: str) -> Optional["FunctionDecorator"]:
         """The decorator line writes; none for a line that is no decorator calling a method of a name with words."""
         if not line.strip().startswith("@"):
             return None
@@ -119,21 +120,31 @@ class PythonStep(PythonCodeLines, Step):
     """A step of a Python story test, written as a ``with given("...")`` block; an edit of what it says or the keyword it
     opens with writes the block's opening line again, and a removal takes the block out."""
 
+    # The decorator a shared story file opens a step's function with, written as it was read, its keyword and words
+    # written again; none for a step written as a `with given(...)` block.
+    decorated: Optional["FunctionDecorator"] = None
+
     def span_read(self, lines: List[str], adapter: type) -> Optional["PythonStep"]:
-        """The step its block opens, with the keyword and words its call says; none when the block opens no step."""
-        opened = _opened(lines[0]) if lines else None
+        """The step its block opens, with the keyword and words its call, or in a shared story file its function's
+        decorator, says; none when the block opens no step."""
+        decorated = FunctionDecorator.read(lines[0]) if lines else None
+        opened = (decorated.call, decorated.name) if decorated is not None else (_opened(lines[0]) if lines else None)
         if opened is None or opened[0] not in _STEP_CALLS:
             return None
         keyword, step_type = _STEP_CALLS[opened[0]]
         read = type(self)(opened[1], step_type)
         read.keyword = keyword
+        read.decorated = decorated
         read.span_as_read = SpanAsRead.from_lines(lines, adapter().writing)
         return read
 
     def span_render(self, read: "PythonStep") -> List[str]:
-        """Its block as read, its opening line as the writing writes the step."""
+        """Its block as read, its opening line as the writing writes the step, or its decorator calling it by its
+        keyword with its words."""
         span = read.span_as_read
-        return span.edit_rendered(span.opening_rendered(span.writing.step_block(read, "")[0]))
+        if read.decorated is None:
+            return span.edit_rendered(span.opening_rendered(span.writing.step_block(read, "")[0]))
+        return span.edit_rendered(span.opening_rendered(f"@{read.decorated.target}.{_decorated_call(read)}({span.writing.quoted(read.text)})"))
 
     def span_edited(self, read: "PythonStep", operation: str, arguments: Dict[str, Any]) -> None:
         """Make operation's edit on read: what it says, and the keyword it opens with, or its block taken out."""
@@ -156,12 +167,12 @@ class PythonScenario(PythonCodeLines, CodeScenario):
 
     # The decorator a shared story file opens a scenario's function with, written as it was read, its scenario's name
     # written again; none for a scenario written as a `with scenario(...)` block.
-    decorated: Optional["ScenarioDecorator"] = None
+    decorated: Optional["FunctionDecorator"] = None
 
     def span_read(self, lines: List[str], adapter: type) -> Optional["PythonScenario"]:
         """The scenario its block opens, called as its call or, in a shared story file, its function's decorator says,
         with the examples its comment lines carry; none when the block opens no scenario."""
-        decorated = ScenarioDecorator.read(lines[0]) if lines else None
+        decorated = FunctionDecorator.read(lines[0]) if lines else None
         opened = (decorated.call, decorated.name) if decorated is not None else (_opened(lines[0]) if lines else None)
         if opened is None or opened[0] != "scenario":
             return None
@@ -185,10 +196,22 @@ class PythonScenario(PythonCodeLines, CodeScenario):
         function's `def`, or after its `with scenario(...)` line."""
         return decorated_through(self.span_as_read.lines, 1)
 
+    def _step_written(self, read: "PythonScenario", step: "Step") -> List[str]:
+        """The lines step is put in as among read's steps: its block as the writing writes it, or, in a shared story
+        file, a function under the decorator its scenario's function calls a step by (``@s.then("...")``), taking the
+        parameter its other steps take, its body as the block's, a blank line parting it from the step above."""
+        block = read.span_as_read.writing.step_block(step, "")
+        if read.decorated is None:
+            return block
+        lines = read.span_as_read.lines
+        target = _parameter_of(lines[read._body_at() - 1]) or "s"
+        world = next((_parameter_of(line) for line in lines[read._body_at():] if _parameter_of(line)), "world")
+        return ["", f"@{target}.{_decorated_call(step)}({read.span_as_read.writing.quoted(step.text)})", f"def _({world}):", *block[1:]]
+
     def span_edited(self, read: "PythonScenario", operation: str, arguments: Dict[str, Any]) -> None:
         """Make operation's edit on read: its name; the examples its comment lines carry, and whether it is an outline;
-        a step put in after the part that begins at after, else after its last step, which a shared story file's
-        scenario refuses; or its block taken out."""
+        a step put in after the part that begins at after, else after its last step (``_step_written``); its steps
+        moved or taken out; or its block taken out."""
         if operation == "rename":
             read.name = arguments["name"]
         elif operation == "examples_written":
@@ -196,16 +219,31 @@ class PythonScenario(PythonCodeLines, CodeScenario):
             for name, value in arguments["examples"].items():
                 read.examples[name] = value
             read.is_outline = arguments["is_outline"]
-        elif read.decorated is not None and operation in ("step_put", "parts_moved"):
-            # A shared story file writes a scenario's steps as decorated functions, which no step put or moved writes yet.
-            raise OwnLinesNotWritten(self, operation)
         elif operation == "step_put":
-            if not read.span_as_read.part_put(read.span_as_read.writing.step_block(arguments["step"], ""), arguments.get("after")):
+            if not read.span_as_read.part_put(self._step_written(read, arguments["step"]), arguments.get("after")):
                 raise OwnLinesNotWritten(self, operation)
         elif operation == "parts_moved":
             self._parts_moved(read, arguments)
+        elif operation == "parts_taken":
+            self._parts_taken(read, arguments)
         elif not self._taken_out(read, operation):
             raise OwnLinesNotWritten(self, operation)
+
+
+def _decorated_call(step: "Step") -> str:
+    """The method a shared story file's decorator calls step by: ``and_`` or ``but_`` for a continuation, else its
+    type, such as ``then``."""
+    return {"And": "and_", "But": "but_"}.get(step.keyword, step.step_type.value)
+
+
+def _parameter_of(line: str) -> Optional[str]:
+    """The first parameter of the function line defines, ``s`` in ``def _(s):``; none for a line that defines none."""
+    defined = _DEFINED.match(line)
+    return defined.group("parameter") if defined is not None else None
+
+
+# A function's definition and its first parameter, as a shared story file defines a scenario's and a step's function.
+_DEFINED = re.compile(r"^\s*def\s+\w+\(\s*(?P<parameter>\w+)")
 
 
 class PythonStory(PythonCodeLines, CodeStory):

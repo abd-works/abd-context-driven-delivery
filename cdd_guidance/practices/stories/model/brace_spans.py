@@ -73,6 +73,12 @@ class BraceSpanAsRead(SpanAsRead):
         held = next((start for start, end in self.parts if start <= last <= end), None)
         return held is not None and super().parts_moved(first, held, before)
 
+    def parts_taken(self, first: int, last: int) -> bool:
+        """Take out the parts from the one that begins at first through the one that holds last, such as a step and the
+        calls chained onto it (*SpanAsRead* ``parts_taken``)."""
+        held = next((start for start, end in self.parts if start <= last <= end), None)
+        return held is not None and super().parts_taken(first, held)
+
     def chain_put(self, block: List[str], after: int) -> bool:
         """Chain block, an And or But step's lines as the writing writes them with no indentation, onto the part that
         holds the line after: the part stops ending its statement and the block, which ends it, follows; whether

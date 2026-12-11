@@ -320,3 +320,85 @@ with description("the function a shared story file writes a scenario as, rendere
 
         with it("should write only its decorator again, naming its story as it did"):
             expect(_changed(SHARED_STORY_TEST_TEXT, self.written())).to(equal([('@shared_stories.scenario("Add Book", "Add two books")', '@shared_stories.scenario("Add Book", "Add a pair of books")')]))
+
+
+SHARED_STEPS_TEXT = '''shared_stories = SharedStories("Fill Cart")
+
+
+@shared_stories.scenario("Add Book", "Add one book")
+def _(s):
+    @s.when("the Shopper adds a book")
+    def _(world):
+        world.cart.add(world.book)
+
+    @s.then("the cart holds the book")
+    def _(world):
+        pass
+'''
+
+
+# Theme 6: a step put in or moved in a shared story file was refused, since its steps are decorated functions inside
+# the scenario's function and the scenario's span found no part to put a step after.
+with description("the steps of a scenario a shared story file writes, rendered through the Python adapter") as self:
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / SHARED_STORY_TEST).parent.mkdir(parents=True)
+        (self.root / SHARED_STORY_TEST).write_text(SHARED_STEPS_TEXT, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["stories"], [SHARED_STORY_TEST])
+        self.scenario = next(node for node in self.graph.practices.named("stories").reading.in_graph.nodes() if node.type == "Scenario")
+        self.written = lambda: (self.root / SHARED_STORY_TEST).read_text(encoding="utf-8")
+        self.read_again = lambda: _lines_held_in(self.graph) == _lines_held_in(_read_shared_again(self.root))
+        adapter = Stories().formats.adapter_class("python")
+        written = Scenario.kind_written_by(adapter).named("Add one book").standing_on(self.scenario)
+        self.parts = lambda: [(place.line, place.end_line) for place in written.parts_placed(written.span_lines(self.graph.file_texts, self.scenario.places["python"]), adapter)]
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("with a step put in"):
+        with before.each:
+            Scenario("Add one book").rendered_on(self.scenario, self.scenario.places["python"], "step_put", {"step": Step("the total is shown", StepType.THEN)})
+
+        with it("should put the step in after its last step as a function under its decorator, a blank line above it"):
+            expect(self.written()).to(equal(SHARED_STEPS_TEXT + '\n    @s.then("the total is shown")\n    def _(world):\n        pass\n'))
+
+        with it("should read the step as the last part of its scenario, from its decorator to its function's last line"):
+            expect(self.parts()).to(equal([(6, 8), (10, 12), (14, 16)]))
+
+    with context("with an And chained after its When"):
+        with before.each:
+            chained = Step("the Shopper keeps shopping", StepType.WHEN)
+            chained.keyword = "And"
+            Scenario("Add one book").rendered_on(self.scenario, self.scenario.places["python"], "step_put", {"step": chained, "after": 2})
+
+        with it("should put the And in just after the When's function"):
+            expect(self.written()).to(equal(SHARED_STEPS_TEXT.replace(
+                "world.cart.add(world.book)\n", 'world.cart.add(world.book)\n\n    @s.and_("the Shopper keeps shopping")\n    def _(world):\n        pass\n')))
+
+        with it("should read the And as the part after the When's, and the Then after it"):
+            expect(self.parts()).to(equal([(6, 8), (10, 12), (14, 16)]))
+
+    with context("with its Then moved before its When"):
+        with before.each:
+            Scenario("Add one book").rendered_on(self.scenario, self.scenario.places["python"], "parts_moved", {"first": 6, "last": 6, "before": 2})
+
+        with it("should write the Then's function, every line as it was, above the When's"):
+            expect(self.written()).to(equal(SHARED_STEPS_TEXT.replace(
+                '    @s.when("the Shopper adds a book")\n    def _(world):\n        world.cart.add(world.book)\n\n    @s.then("the cart holds the book")\n    def _(world):\n        pass\n',
+                '    @s.then("the cart holds the book")\n    def _(world):\n        pass\n\n    @s.when("the Shopper adds a book")\n    def _(world):\n        world.cart.add(world.book)\n')))
+
+        with it("should give each node of the file the lines a fresh read of it gives"):
+            expect(self.read_again()).to(be_true)
+
+
+def _read_shared_again(root: Path) -> Graph:
+    """A knowledge graph that reads the shared story file fresh from root."""
+    graph = Graph()
+    graph.load_files(str(root), ["stories"], [SHARED_STORY_TEST])
+    return graph
+
+
+def _lines_held_in(graph: Graph) -> list:
+    """The name of each node graph reads, beside the lines it places it on."""
+    return sorted((node.name, node.source.start_line, node.source.end_line) for node in graph.practices.named("stories").reading.in_graph.nodes() if node.type != "File")
