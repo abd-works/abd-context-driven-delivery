@@ -35,7 +35,7 @@ from cdd_guidance.practices.clean_engineering.reading.relinked_files import Reli
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers
-from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, SOURCE_ENCODING, ClassNodes, CodeRead, DescribedClasses
+from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, SOURCE_ENCODING, ClassNodes, CodeRead, DescribedClasses, KeptDocumentation
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
@@ -89,6 +89,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.calls_changed: list[Node] | None = None
         # The files the last read links, worked out once for its linking passes.
         self.relinked_files: RelinkedFiles | None = None
+        # The documentation of each public source file a read parsed, kept for the refreshes after it.
+        self.kept_documentation = KeptDocumentation()
         # The drawings rendered beside what the last read read, looked for as its files are placed.
         self._drawn: DrawnDocuments | None = None
         # The class model each drawing beside a model document holds, made for the folder the graph reads from.

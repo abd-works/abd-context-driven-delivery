@@ -144,10 +144,57 @@ class CodeRead:
             return None
 
     def _record_public_sources(self) -> None:
-        """Give each folder the modules of its own public source files: each one this read parsed, and each one an
-        edited-file scope left out, read now. A file that cannot be read counts as a file with no documentation."""
+        """Give each folder the documentation of its own public source files: each one this read parsed, and each one
+        an edited-file scope left out, as an earlier read kept it while the file has not changed since, else read now
+        (*KeptDocumentation*). A file that cannot be read counts as a file with no documentation."""
+        kept = self._reading.kept_documentation
         for folder, paths in self._folders.public_files():
-            folder.source_facts.take_public_sources([self._module_of(path) or Module(name=path.name, sequential_order=1) for path in paths])
+            folder.source_facts.take_public_sources([self._documentation_of(path, kept) for path in paths])
+
+    def _documentation_of(self, path: Path, kept: "KeptDocumentation") -> str:
+        """The documentation the public source file at path writes: from this read's parse when it parsed the file, else
+        as kept while the file has not changed since, else from a parse now; kept for the next read either way. A file
+        that does not parse is kept on its folder with the reason either way."""
+        resolved = path.resolve()
+        found = kept.of(resolved) if resolved not in self._tried else None
+        if found is None:
+            module = self._module_of(path)
+            found = (module.documentation if module is not None else "", self._unreadable.get(path))
+            kept.keep(resolved, *found)
+        elif found[1] is not None:
+            self._unreadable[path] = found[1]
+        return found[0]
+
+
+class KeptDocumentation:
+    """The documentation each public source file wrote when a read last parsed it, and the reason it did not parse
+    when it did not, with the file's modification time and size then, kept on the practice's reading from one read to
+    the next. A folder's facts count the documentation of every public source file in it, and keep each one that does
+    not parse, so a refresh of one file parsed each of its siblings again, about 1.3 s of each one-file refresh of this
+    repository (#187); a sibling is parsed again only when it changed since."""
+
+    def __init__(self) -> None:
+        self._kept: dict[Path, tuple[tuple[int, int], str, str | None]] = {}
+
+    def keep(self, file: Path, documentation: str, unreadable: str | None) -> None:
+        stamp = _stamp(file)
+        if stamp is not None:
+            self._kept[file] = (stamp, documentation, unreadable)
+
+    def of(self, file: Path) -> tuple[str, str | None] | None:
+        """The documentation kept for the file at file, with the reason it did not parse or none, while it has the time
+        and size it had then; none otherwise."""
+        kept = self._kept.get(file)
+        return (kept[1], kept[2]) if kept is not None and kept[0] == _stamp(file) else None
+
+
+def _stamp(file: Path) -> tuple[int, int] | None:
+    """The file's modification time and size; none for a file that is not there."""
+    try:
+        status = file.stat()
+    except OSError:
+        return None
+    return status.st_mtime_ns, status.st_size
 
 
 class OutsideScope:

@@ -274,6 +274,34 @@ with description("Clean Engineering reading code into its graph"):
         with it("should keep no import of the file deleted"):
             expect(sorted(self.shop.get_fact("imported_classes_by_file") or {})).to(equal(["shop/cart.py"]))
 
+    # Card 3010252d6928 (#187): a folder counts the documentation of each of its public files, so a refresh of one file
+    # parsed every other file of its folder again; a file that has not changed since a read parsed it keeps what it wrote.
+    with context("with one file of its folder refreshed, the others unchanged"):
+        with before.all:
+            self.fixture = practice_from_files({
+                "shop/.context/module-context.md": "# Shop\n",
+                "shop/cart.py": _CART,
+                "shop/till.py": '"""The till.\n\n## Internal\n\nHow takings are kept."""\n\n\nclass Till:\n    pass\n',
+            })
+            (self.fixture.root / "shop/cart.py").write_text(_CART + "\n", encoding="utf-8")
+            formats = self.fixture.practice.formats
+            parsed: list[str] = []
+            for_file = type(formats).for_file
+            type(formats).for_file = lambda held, path: (parsed.append(path.name), for_file(held, path))[1]
+            try:
+                self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            finally:
+                type(formats).for_file = for_file
+            self.parsed = parsed
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should parse none of the unchanged files again"):
+            expect("till.py" in self.parsed).to(equal(False))
+
+        with it("should keep what the unchanged files document"):
+            expect(self.shop.get_fact("public_source_internal")).to(equal("heading"))
+
+
     # Hardening regression run (graph_build_heavy_spec): OoadClass's property named properties took the place of the
     # group its class's properties sit under, so it was its own parent and a save walking up from it never ended.
     with context("with a class whose property is named as the group its properties sit under"):
