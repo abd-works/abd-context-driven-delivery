@@ -106,6 +106,15 @@ class KeptGraph:
         return self._graph is not None and bool(self._answer) and order.state_file == self._answer
 
 
+def _failure_written_at(errors: str, failure: str) -> None:
+    """Write failure, an order's traceback, at errors; when the write fails for any reason, report the failure as a
+    progress line instead, so the worker still says it is done and the server does not wait on it for good."""
+    try:
+        _written_at(errors, failure)
+    except OSError as refused:
+        _report_line(f"could not write the order's failure to {errors} ({refused}); the failure: {failure}")
+
+
 def _serve_kept() -> None:
     """Carry out one order a line from stdin until it closes, keeping the graph built between orders."""
     kept = KeptGraph()
@@ -118,7 +127,7 @@ def _serve_kept() -> None:
                 kept.carry_out(order_file, result, changes_file)
             code = 0
         except Exception:  # noqa: BLE001 - the order's failure goes to its errors file, and the worker serves the next.
-            _written_at(errors, traceback.format_exc())
+            _failure_written_at(errors, traceback.format_exc())
             kept = KeptGraph()
             code = 1
         print(f"{KEPT_WORKER_DONE}{code}", flush=True)

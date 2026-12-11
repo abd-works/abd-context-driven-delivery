@@ -60,11 +60,14 @@ with description("a kept graph worker whose answers folder is gone"):
             expect(_kept_worker_files_in_a_removed_folder(build_folder_gone=True)[1]).to(equal(True))
 
 
-def _kept_worker_failing_in_a_removed_folder() -> tuple[str, bool]:
-    """Have a kept worker serve one order that fails, whose build folder was removed since the server named its errors
-    file; what the worker printed and whether the errors were written."""
+def _kept_worker_failing(errors_at: str, folder_in_its_place: bool = False) -> tuple[str, bool]:
+    """Have a kept worker serve one order that fails, whose errors file is errors_at in a new folder, with a folder in
+    its place when folder_in_its_place, as a write refused for any reason but a missing folder; what the worker printed
+    and whether the errors were written."""
     folder = Path(tempfile.mkdtemp())
-    errors = folder / "build" / "errors.txt"
+    errors = folder / errors_at
+    if folder_in_its_place:
+        errors.mkdir(parents=True)
     order = json.dumps([str(folder / "no-order.json"), str(folder / "answer-1.json"), str(folder / "changes.json"), str(errors)])
     printed, stdin = io.StringIO(), sys.stdin
     sys.stdin = io.StringIO(order + "\n")
@@ -80,7 +83,17 @@ def _kept_worker_failing_in_a_removed_folder() -> tuple[str, bool]:
 
 with description("a kept graph worker whose order fails after its build folder is gone"):
     with it("should make the folder again and write the failure"):
-        expect(_kept_worker_failing_in_a_removed_folder()[1]).to(equal(True))
+        expect(_kept_worker_failing("build/errors.txt")[1]).to(equal(True))
 
     with it("should still say it is done with the order, so the server does not wait on it"):
-        expect(_kept_worker_failing_in_a_removed_folder()[0]).to(contain(f"{KEPT_WORKER_DONE}1"))
+        expect(_kept_worker_failing("build/errors.txt")[0]).to(contain(f"{KEPT_WORKER_DONE}1"))
+
+
+# Card 4db3b4efe744: a write of the errors file that fails for any reason, such as permissions, ended the kept worker
+# before it said it was done, and the server waited on it for good.
+with description("a kept graph worker whose order fails and whose errors file cannot be written"):
+    with it("should still say it is done with the order, so the server does not wait on it"):
+        expect(_kept_worker_failing("errors.txt", folder_in_its_place=True)[0]).to(contain(f"{KEPT_WORKER_DONE}1"))
+
+    with it("should report that it could not write the failure, and the failure itself"):
+        expect(_kept_worker_failing("errors.txt", folder_in_its_place=True)[0]).to(contain("could not write the order's failure", "no-order.json"))
