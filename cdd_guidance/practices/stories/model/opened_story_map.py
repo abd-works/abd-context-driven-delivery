@@ -24,6 +24,7 @@ from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import StoryMovedInGraph
 from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
+from cdd_guidance.practices.stories.model.story_folder_moved import StoryFileInTheWay, StoryFolderMoved
 from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
 
 if TYPE_CHECKING:
@@ -299,7 +300,9 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             return self._save_step_moved(moved, nodes[0], others[0])
         if not nodes or not others or not is_story_map_file(self._path):
             self._refused_off_own_lines()
-        return self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.read_path, before.read_path)))
+        old_path, new_path = moved.read_path, self._path_under(before.read_path.rpartition("/")[0], moved)
+        shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.read_path, before.read_path)))
+        return self._shown_as_held() if self.story_folder_moved(old_path, new_path, Format("markdown").extension) else shown
 
     def _is_step_left_here(self, part: StoryNode) -> bool:
         """Whether part is a step a scenario of this file opened a line with until it left its scenario's steps."""
@@ -369,7 +372,35 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         nodes, parents = self._nodes_read_here(moved), self._nodes_read_here(parent)
         if not nodes or not parents or not is_story_map_file(self._path):
             self._refused_off_own_lines()
-        return self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_under(parents[0]), lambda in_graph: in_graph.moved_under(nodes[0], parents[0], moved.recorded_id)))
+        old_path, new_path = moved.read_path, self._path_under(parent.read_path, moved)
+        shown = self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_under(parents[0]), lambda in_graph: in_graph.moved_under(nodes[0], parents[0], moved.recorded_id)))
+        return self._shown_as_held() if self.story_folder_moved(old_path, new_path, Format("markdown").extension) else shown
+
+    def story_folder_moved(self, old_path: str, new_path: str, suffix: str) -> bool:
+        """Move each story file ending with suffix from the folder old_path names under the story_tests beside this map
+        to the same place under the folder new_path names, as a move of an epic or story across epics moved the node
+        (*StoryFolderMoved*), and have the knowledge graph read each moved file again at both places; whether any file
+        moved. A path the move did not change, or a folder holding no such file, as once the move was made, moves
+        nothing. Refused (*StoryMapEditRefused*) when a file is already at its new place with other text."""
+        story_tests = self._story_tests_folder
+        if story_tests is None:
+            return False
+        try:
+            moved = StoryFolderMoved(story_tests, old_path, new_path, suffix).moved()
+        except StoryFileInTheWay as in_the_way:
+            raise StoryMapEditRefused(self._model, "save", str(in_the_way)) from in_the_way
+        if moved:
+            self._session.session_graph.read_again(moved)
+        return bool(moved)
+
+    def save_story_tests_moved(self, part: StoryNode, old_path: str) -> StoryMap:
+        """Save the move of part's markdown story files, its scenarios files, from the folder old_path names under the
+        story_tests beside this map to the folder its path names now (``story_folder_moved``), for an epic or story a
+        move left behind; answer the map as the graph then holds it."""
+        if self.refusal:
+            raise StoryMapEditRefused(self._model, "save", self.refusal)
+        self.story_folder_moved(old_path, part.read_path, Format("markdown").extension)
+        return self._shown_as_held()
 
     def save_removed(self, removed: StoryNode) -> StoryMap:
         """Save the removal of removed, and every node under it, made on the map last shown, by taking out the lines it
@@ -1149,6 +1180,9 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
+
+    def save_story_tests_moved(self, part: StoryNode, old_path: str) -> StoryMap:
         raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_removed(self, removed: StoryNode) -> StoryMap:

@@ -544,8 +544,9 @@ class StoryNode(PersistentNode, ABC):
         ``slice_taken_out``); any other edit draws the map again over the drawing, keeping what only the drawing held
         (``OpenedStoryMap.drawn_again``). A story map with no drawing yet, its drawing just chosen, is drawn whole
         (``OpenedStoryMap.first_drawn``); another file the session keeps no drawing of, such as a scenarios file, draws
-        only its thin slice. Whether it could."""
-        if change.operation == "edit_description":
+        only its thin slice. A move of story files a move left behind changes nothing a drawing draws. Whether it
+        could."""
+        if change.operation in ("edit_description", "move_story_tests"):
             return True
         opened = self.story_map.opened
         if opened.first_drawn(format):
@@ -1918,9 +1919,14 @@ class Story(CodeHeld):
         the block of its last scenario in a story test that writes one, whether or not a scenarios file names that
         scenario (``put_in_code``). A move writes nothing in code, which keeps no order of
         stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
-        left. A story no story test writes has nothing to write there; a story test that writes none of its scenarios
-        has no place for a new one, and fails loudly."""
-        if change.operation in ("move_before", "remove"):
+        left. A move before a story of another epic moves the story tests of format in the story's own folder under
+        story_tests to the folder its new path names (``OpenedStoryMap.story_folder_moved``). A story no story test
+        writes has nothing to write there; a story test that writes none of its scenarios has no place for a new one,
+        and fails loudly."""
+        if change.operation == "move_before":
+            self.story_map.opened.story_folder_moved(change.node_path, self.read_path, Format(format).extension)
+            return True
+        if change.operation == "remove":
             return True
         if change.operation == "rename":
             return self.rendered_in_code(self.story_map.opened.path_now(self), format, "rename", {"name": self.name})
@@ -2064,15 +2070,31 @@ class Epic(CodeHeld):
         _renumber(siblings)
         return followed.saved_with(lambda: self.story_map.opened.save_moved_under(self, holder))
 
+    @mcp
+    @agent_tool
+    @persisted
+    def move_story_tests(self, old_path: str) -> "StoryMap":
+        """Move the story files a move left in the folder old_path names under story_tests, this epic's path before the
+        move, to the folder its path names now, each format its own files, as a move under another epic now moves them
+        (``OpenedStoryMap.story_folder_moved``); save the map and return it. A folder that holds none of them, as once
+        they moved, changes nothing."""
+        return self.story_map.opened.save_story_tests_moved(self, old_path)
+
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
-        """Write the epic's edit in the story tests of format: a new sub-epic or story has no story test yet, a move
-        among its siblings changes no path, and a removal leaves the story tests under it for the person to keep or
-        delete, so none writes anything; a move under another epic, whose story tests would move with it, is not
-        written yet and fails loudly while any story test sits under it."""
-        if change.operation in ("new_epic", "new_story", "move_before", "remove"):
+        """Write the epic's edit in the story tests of format: a new sub-epic or story has no story test yet, and a
+        removal leaves the story tests under it for the person to keep or delete, so neither writes anything; a move
+        under another epic or before an epic of another parent moves the story tests of format from the folder its path
+        named under story_tests to the folder its path names now, and so does a move of story files a move left behind
+        (``OpenedStoryMap.story_folder_moved``), so the folder still gives each its path; a move among its siblings
+        changes no path and moves nothing."""
+        if change.operation in ("new_epic", "new_story", "remove"):
             return True
-        if change.operation == "move_under":
-            return not self.story_map.opened.files_under(self, frozenset({Format(format).extension}))
+        if change.operation in ("move_under", "move_before"):
+            self.story_map.opened.story_folder_moved(change.node_path, self.read_path, Format(format).extension)
+            return True
+        if change.operation == "move_story_tests":
+            self.story_map.opened.story_folder_moved(str(change.arguments["old_path"]), self.read_path, Format(format).extension)
+            return True
         return super().code_edit_written(format, change)
 
     @property

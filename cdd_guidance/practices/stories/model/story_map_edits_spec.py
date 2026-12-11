@@ -2099,6 +2099,79 @@ with description("a story map edited through its tools") as self:
             with it("should fail in Python for nothing, no story test writing the story"):
                 expect(self.changes.failure_of("python")).to(equal(""))
 
+        # Card ae8fedf4cb0f: a move under another epic was refused in Python while a story test sat under the epic, and
+        # moved no folder, so the folder under story_tests no longer gave its files their path.
+        with context("with a sub-epic moved under another epic, its scenarios file and its story test in Python in its folder"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.shown = self.project.call_from_chat("epic.move_under", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), parent=self.project.named("Deploy Story UI App"))
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+                self.moved = lambda file: file.replace("move-work-forward-from-chat-bar/", "deploy-story-ui-app/")
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+            with it("should move its story test to the folder its new path names, as it was"):
+                expect(self.project.text(self.moved(STORY_TEST_FILE))).to(equal(HEADED_STORY_TEST))
+
+            with it("should move its scenarios file to the folder its new path names"):
+                expect((self.project.root / self.moved(SCENARIO_FILE)).exists()).to(equal(True))
+
+            with it("should leave nothing in the folder its old path names"):
+                expect((self.project.root / "story_tests" / CHAT_BAR_FOLDER).exists()).to(be_false)
+
+            with it("should show the story's story test at its new place"):
+                shown = self.project.call("story-map.show", file=MAP_FILE)
+                expect(self.project.story_at(shown, "Open Story UI Side Panel From Chat Bar")["acceptance_tests"]).to(equal([self.moved(STORY_TEST_FILE)]))
+
+        with context("with a story moved before a story of another epic, its story test in Python in its own folder"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.project.call("epic.new_story", **self.project.named("Deploy Story UI App"), name="Host The App", actor="Person")
+                self.project.call_from_chat("story.move_before", **self.project.named("Open Story UI Side Panel From Chat Bar"), other=self.project.named("Host The App"))
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+                self.moved = f"story_tests/deploy-story-ui-app/open-story-ui-side-panel-from-chat-bar/{STORY_TEST_FILE.rpartition('/')[2]}"
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+            with it("should move its story test to the folder its new path names, as it was"):
+                expect(self.project.text(self.moved)).to(equal(HEADED_STORY_TEST))
+
+            with it("should leave nothing in the folder its old path names"):
+                expect((self.project.root / STORY_TEST_FILE).parent.exists()).to(be_false)
+
+        with context("with a sub-epic whose story files a move left in the folder its old path names, brought to its path"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.left = lambda file: file.replace("move-work-forward-from-chat-bar/", "left-behind/")
+                self.project.write(self.left(SCENARIO_FILE), "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.project.write(self.left(STORY_TEST_FILE), HEADED_STORY_TEST)
+                sub_epic, old_path = self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), "left-behind/integrate-practice-content-editor-apps-in-chat-bar"
+                self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path=old_path)
+                self.again = _failure(lambda: self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path=old_path))
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should move its story test to the folder its path names"):
+                expect(self.project.text(STORY_TEST_FILE)).to(equal(HEADED_STORY_TEST))
+
+            with it("should move its scenarios file to the folder its path names"):
+                expect((self.project.root / SCENARIO_FILE).exists()).to(equal(True))
+
+            with it("should leave nothing in the folder its old path names"):
+                expect((self.project.root / "story_tests" / "left-behind").exists()).to(be_false)
+
+            with it("should change nothing when asked again, and refuse nothing"):
+                expect(self.again).to(equal(None))
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
         # Card 90d6cee13b0c: the story map shows none of a story's scenarios, so a scenario added to a story named by the
         # map is put in its story test by the name the change gives it.
         with context("with a scenario added from a chat to a story named by the story map, its scenarios in its sub-epic's scenarios file and its story test in Python"):
