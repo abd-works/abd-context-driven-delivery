@@ -31,6 +31,7 @@ from cdd_guidance.practices.clean_engineering.model.concept import GROUPS, Conce
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME, ModuleContext
 from cdd_guidance.practices.source_code import ScriptImports
@@ -92,7 +93,9 @@ class CodeRead:
             for cls in module.classes:
                 classes.add(relative, folder, cls)
         DescribedClasses(self._reading, classes).add()
-        classes.link_types()
+        # Every node the read adds is added now, so the files it links again are known (*RelinkedFiles*).
+        self._reading.relinked_files = RelinkedFiles(self._reading)
+        classes.link_types(self._reading.relinked_files)
         for file, reason in self._unreadable.items():
             self._folders.keep_unreadable(file.relative_to(self._root).as_posix(), reason)
         self._folders.link()
@@ -379,19 +382,24 @@ class ClassNodes:
         class is added."""
         self._written.extend((node, prop.relationship.kind, prop.relationship.target) for prop in cls.properties if prop.stereotype and prop.relationship)
 
-    def link_types(self) -> None:
+    def link_types(self, relinked: "RelinkedFiles") -> None:
         """Link each property to the classes its type names, and each operation to the classes it returns, once every
-        class is added, so a type in a file read later still links. Every property and operation the practice holds is
-        linked, those read now and those held from before, from the type each saves with the graph (``value_type``,
-        ``return_type``): a refresh drops the edges to the classes of the files it reads again, and this links the
-        members it did not read to the classes it read now."""
+        class is added, so a type in a file read later still links. Each property and operation of the files the read
+        links (*RelinkedFiles*) is linked, those read now and those held from before, from the type each saves with the
+        graph (``value_type``, ``return_type``): a refresh drops the edges to the classes of the files it reads again,
+        and this links the members of the files that named them, or name a class it read now, to the classes it read
+        now. Every other member keeps the edges it has; linking every member of a large repository again took about
+        2 s of each refresh of one file (#187)."""
         for edge in self._in_graph.edge_index.of("properties"):
-            self._link_property(edge.parent, edge.child)
+            if relinked.links(edge.child.source.file):
+                self._link_property(edge.parent, edge.child)
         for operation in self._in_graph.nodes("Operation"):
-            for other in self._classes_named_in(operation.get_fact("return_type"), operation.source.file):
-                self._graph.edges.relate("returns", operation, other, self._return_named_on(operation))
+            if relinked.links(operation.source.file):
+                for other in self._classes_named_in(operation.get_fact("return_type"), operation.source.file):
+                    self._graph.edges.relate("returns", operation, other, self._return_named_on(operation))
         for parameter in self._in_graph.nodes("Parameter"):
-            self._link_parameter(parameter)
+            if relinked.links(parameter.source.file):
+                self._link_parameter(parameter)
         for cls, kind, target in self._written:
             related = self._index.file(cls.source.file).class_named(target)
             if related is not None:

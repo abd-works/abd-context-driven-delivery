@@ -5,6 +5,7 @@ from expects import be_true, contain, equal, expect, have_key
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.reading.code_read import ClassNodes
 from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import round_trip_story_map
@@ -300,6 +301,33 @@ with description("Clean Engineering reading code into its graph"):
 
         with it("should keep what the unchanged files document"):
             expect(self.shop.get_fact("public_source_internal")).to(equal("heading"))
+
+    # Card 3010252d6928 (#187): a refresh linked the type of every property, operation and parameter the practice holds
+    # again, about 2 s of each one-file refresh of this repository; it links again only those of the files it links
+    # (*RelinkedFiles*), and every other member keeps the edges to the classes its type names.
+    with context("with one file refreshed whose names no other file writes"):
+        with before.all:
+            self.fixture = practice_from_files({
+                "shop/cart.py": "class Line:\n    pass\n\n\nclass Cart:\n    def __init__(self) -> None:\n        self.line: Line = Line()\n",
+                "shop/till.py": "class Coin:\n    pass\n\n\nclass Till:\n    def __init__(self) -> None:\n        self.coin: Coin = Coin()\n",
+            })
+            (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass\n\n\nclass Cart:\n    def __init__(self) -> None:\n        self.line: Line = Line()  # one line\n", encoding="utf-8")
+            linked: list[str] = []
+            link_property = ClassNodes._link_property
+            ClassNodes._link_property = lambda nodes, cls, prop: (linked.append(prop.name), link_property(nodes, cls, prop))[1]
+            try:
+                self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+            finally:
+                ClassNodes._link_property = link_property
+            self.linked = linked
+            in_graph = self.fixture.practice.reading.in_graph
+            self.till = next(node for node in in_graph.nodes("OoadClass") if node.name == "Till")
+
+        with it("should link again only the members of the file it read"):
+            expect(self.linked).to(equal(["line"]))
+
+        with it("should keep the edges of the members it did not link again"):
+            expect([edge.child.name for edge in self.fixture.practice.reading.graph.edges.from_parent("relative", self.till)]).to(equal(["coin"]))
 
 
     # Hardening regression run (graph_build_heavy_spec): OoadClass's property named properties took the place of the
