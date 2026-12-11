@@ -54,7 +54,9 @@ globs: "**/*-sketch.md"
 
 Whenever you name screens, attach stories, or import domain terms on the UX surface, or change later UI work that forces that vocabulary to move. Follow these rules.
 
-- **`tab-states-are-separate-screens`** — N tabs → N screens; chrome shared via `chrome_of` / inactive tabs.
+- **`screen-is-a-combination-of-views`** — A screen is one unique combination of views (the panes or regions shown together), not a page and not a story. The same views at another step are a state of that screen (`step_states`), never a new screen; only a different set of views is another screen. A tab that swaps the views shown is another screen and shares chrome via `chrome_of`. Splitting one set of views into a screen per story or step draws copies of one page that drift apart and no longer act like the app.
+- **`story-is-a-user-interaction`** — A story is a meaningful interaction the user has with the product, not a screen or a page: its scenarios move one screen through its states, or across screens only where the set of views changes. Mapping a story to a screen of its own splits the app along the story map instead of along what the user sees.
+- **`build-as-the-app-is-built`** — At mockup and after, build the prototype the way the product is built and the way the canvas works: one page put together from its views, each view drawn by its own component, the page's state set by the story explorer's steps. A copy of the page per story, or a hand-drawn scene per step, shows nothing about how the real app behaves.
 - **`screen-story-budget`** — ~4 user stories per screen; more signals missed decomposition. {{decided.screen_story_budget}}
 - **`screen-names-use-domain-terms`** — Screen labels trace to domain language when it exists. {{decided.screen_names_use_domain_terms}}
 - **`ia-named-regions-only`** — At IA, regions are named areas; no control detail yet.
@@ -118,7 +120,7 @@ Link each story to the screen it shows with a `shownOn` edge — on the story, a
 
 Rough screen index for a **partition** pass or first cut — screen names in domain/user language plus interactions and transitions (**list only**). No drawio regions, no mockup controls, no brand.
 
-Key rules: `tab-states-are-separate-screens` — each distinct tab or alternate state is its own screen entry; `screen-names-use-domain-terms` — name screens in user/domain language, never technical or chapter labels; `screen-story-budget` — one screen per coherent user goal.
+Key rules: `screen-is-a-combination-of-views` — one screen entry per unique combination of views, its other steps as states of it; `screen-names-use-domain-terms` — name screens in user/domain language, never technical or chapter labels; `screen-story-budget` — one screen per coherent user goal.
 
 - Screens, layouts, named regions, transitions, nav components, content types.
 - Story names and domain terms attached as traces (from story/domain JS or sources). Write each domain term as a markdown link to its class's heading in the domain model, `[Book](../.context/domain-model.md#book-entity)`: the graph follows that link to the class, and a term written without one links to no class, though a class has its name.
@@ -136,7 +138,7 @@ Whenever you decide which screens exist and how users move between them, or chan
 
 If this change will not stay here, follow `practices/ux.mdc`.
 
-- **`tab-states-are-separate-screens`** / **`screen-story-budget`** / **`ia-named-regions-only`** — as above.
+- **`screen-is-a-combination-of-views`** / **`story-is-a-user-interaction`** / **`screen-story-budget`** / **`ia-named-regions-only`** — as above.
 - **`system-stories-group-with-visible-trigger`** — System stories group with the closest user-visible screen.
 - **`in-scope-epics-only`** — Screens come from story-map epics this map covers. A deferred epic in `ux-context.md` stays off the IA and the mockup.
 

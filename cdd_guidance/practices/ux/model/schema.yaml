@@ -53,7 +53,7 @@ screen:
   interactions?: [interaction]
   where:
     - about 4 stories
-    - a tab or alternate state is its own screen
+    - a screen is one unique combination of views; the same views at another step are a state of it, never another screen
     - chromeOf shares chrome with the named screen
     - name uses a domain term
     - at ia, regions are named areas
@@ -65,7 +65,9 @@ screen:
     - story_keys and scenario_keys are shows and showsScenarios as every format writes them, each a markdown link
     - state is where the screen opens for its story; each interaction keeps where the screen is while its pair runs
   rules:
-    - tab-states-are-separate-screens
+    - screen-is-a-combination-of-views
+    - story-is-a-user-interaction
+    - build-as-the-app-is-built
     - screen-story-budget
     - screen-names-use-domain-terms
     - ia-named-regions-only
