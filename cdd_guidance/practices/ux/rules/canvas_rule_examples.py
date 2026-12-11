@@ -12,7 +12,7 @@ from harness.annotations.name import Name
 
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
-from cdd_guidance.practices.ux.model.nodes import Screen
+from cdd_guidance.practices.ux.model.nodes import Interaction, Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.ux import Ux
 
@@ -31,7 +31,6 @@ _STORIES = (
 SCENARIOS = ("Add the first line", "Add one more line")
 CANVAS_PROJECT = "ux/design-canvas/version-1/project"
 SCREEN_ARTBOARD = f"{CANVAS_PROJECT}/screens/cart.dc.html"
-FIXTURES_BUNDLE = f"{CANVAS_PROJECT}/fixtures/canvas-fixtures.js"
 EXPLORER_PAGE = f"{CANVAS_PROJECT}/screens/explorer.dc.html"
 UX_MAP = "ux/ux.json"
 _FOLLOWING_PROPS = '{"story":{"editor":null},"scenario":{"editor":null},"step":{"editor":null},"go":{"editor":null}}'
@@ -54,25 +53,12 @@ FOLLOWING_SCREEN = artboard(_CART, r"""class Component extends DCLogic {
     return { shown: scenario ? (atThen ? scenario.then : scenario.given) : { lines: 0 } };
   }
 }""")
-# The same screen with a state for its first scenario only.
-ONE_STATE_SCREEN = FOLLOWING_SCREEN.replace(', "Add one more line": {"given": {"lines": 1}, "then": {"lines": 2}}', "")
-# A screen that builds each state from the stories' fixtures.
-FIXTURE_SCREEN = artboard(_CART, """class Component extends DCLogic {
-  fromFixture(repositories, scenario, examples, step) { return { lines: repositories.cart.lines.length }; }
-  renderVals() { return { shown: this.state || {}, scenario: this.props.scenario, step: this.props.step }; }
-}""")
 # A screen frozen at one state per story: it never reads the scenario or the step the explorer hands it.
 FROZEN_SCREEN = artboard(_CART, "class Component extends DCLogic {\n  renderVals() { return { shown: { lines: 3 } }; }\n}",
                          '{"story":{"editor":null},"scenario":{"editor":null},"go":{"editor":null}}')
 # A screenshot standing in for the screen.
 SCREENSHOT_SCREEN = artboard('<div style="width: 100%"><img src="../shots/cart.png" alt="Cart"></div>',
                              "class Component extends DCLogic {\n  renderVals() { return {}; }\n}")
-
-
-def fixtures_bundle(*scenarios: str) -> str:
-    """A fixtures bundle that loads each of scenarios of Add Line To Cart."""
-    held = {"Add Line To Cart": {name: {"cart": {"lines": []}} for name in scenarios}}
-    return f"window.CanvasFixtures = {{ held: {json.dumps(held)} }};\n"
 
 
 def explorer_page(*scenarios: str) -> str:
@@ -95,6 +81,28 @@ def ux_map_json(prototype: str = "screens/cart.dc.html", image: str = "shots/car
         screen.show_story(f"[Add Line To Cart](#{_ADD_LINE})")
     ux_map = UxMap.create(name="shop")
     ux_map.position_settings = list(position_settings)
+    ux_map.append_screen(screen)
+    return JsonUxMap.create().copy_of(ux_map).save()
+
+
+def paired_ux_map_json(states: dict, shown_scenario: str = "") -> str:
+    """The UX map with the Cart screen showing Add Line To Cart, or only shown_scenario when one is named, and for each
+    scenario named in states an interaction on the screen carrying out that scenario's When→Then pair (its When, step 2,
+    answered by its Then, step 3), each step linked by its path, keeping the state states gives it (None keeps none)."""
+    screen = Screen("Cart", 1)
+    screen.prototype = "screens/cart.dc.html"
+    if shown_scenario:
+        screen.show_scenario(f"[Add Line To Cart › {shown_scenario}](#{_ADD_LINE}/{Name(shown_scenario).kebab})")
+    else:
+        screen.show_story(f"[Add Line To Cart](#{_ADD_LINE})")
+    for order, (scenario, state) in enumerate(states.items(), start=1):
+        path = f"{_ADD_LINE}/{Name(scenario).kebab}"
+        interaction = Interaction(f"{scenario}, the line added", order)
+        interaction.pair_with(f"[Add Line To Cart › {scenario} › the line added](#{path}/step-2)",
+                              [f"[Add Line To Cart › {scenario} › the cart shows it](#{path}/step-3)"])
+        interaction.state = state
+        screen.append_interaction(interaction)
+    ux_map = UxMap.create(name="shop")
     ux_map.append_screen(screen)
     return JsonUxMap.create().copy_of(ux_map).save()
 

@@ -14,6 +14,7 @@ from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR, StoryTree
+from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, WHEN_STEP
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import CanvasExplorer
 from cdd_guidance.practices.ux.model.claude_design.screen_artboard import PortedCanvas
 
@@ -77,34 +78,42 @@ class ScreenFollowsScenario(PracticeGraphRule):
 
 
 class EveryScenarioHasAState(PracticeGraphRule):
-    """Every scenario of the stories a screen shows has a state on the screen's artboard, or a fixture the screen loads
-    from the canvas's fixtures bundle. A scenario another screen shows is that screen's to load."""
+    """Every When of each scenario a screen shows sets off an interaction that keeps where the screen is while its pair
+    runs (its state, or an outline example's own). The When is followed to its interaction by the pair's path (the
+    interaction's ``whenStep`` edge), never by the scenario's name, so words on the screen never stand for a state; a
+    When that no interaction carries, or one whose interaction keeps no state, leaves the screen as it was and is named.
+    A scenario another screen shows is that screen's to carry."""
 
     slug = "every-scenario-has-a-state"
     node_types = ("Screen",)
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
-        canvas = ported_canvas(node)
-        artboard = canvas.artboard(getattr(node, "prototype", "")) if canvas is not None else None
-        if artboard is None:
-            return []
-        stateless = [key for key, name in self._scenarios(node, context)
-                     if not artboard.names(name) and not (artboard.loads_fixtures and canvas.fixtures_name(name))]
+        tree = StoryTree.of_graph(context.graph)
+        stateless = [StoryTree.key_of(step) for scenario in self._scenarios(node, context) for step in tree.steps(scenario)
+                     if tree.step_phase(step) == "when" and not self._keeps_a_state(step, context)]
         if not stateless:
             return []
-        return [Finding(node, f"Screen {node.name!r} has no state or fixture for: {', '.join(stateless)}.")]
+        return [Finding(node, f"Screen {node.name!r} has no state for the When of: {', '.join(stateless)}; give each an "
+                              "interaction that carries out its When→Then pair and keeps where the screen is.")]
 
     @staticmethod
-    def _scenarios(node: Node, context: RuleCheckContext) -> list[tuple[str, str]]:
-        """Each scenario the screen shows, by its key (``Story › Scenario``) and its own name: those it shows itself,
-        and those of the stories it shows that no other screen shows."""
-        shown: dict[str, str] = {StoryTree.key_of(scenario): scenario.name for scenario in context.targets(node, "showsScenarios")}
+    def _keeps_a_state(when: Node, context: RuleCheckContext) -> bool:
+        """An interaction whose pair is set off by when keeps a state, or an outline example's own."""
+        carrying = [interaction for interaction in context.targets(when, PAIRED_ON)
+                    if any(step is when for step in context.targets(interaction, WHEN_STEP))]
+        return any(interaction.get_fact("state") or interaction.get_fact("example_states") for interaction in carrying)
+
+    @staticmethod
+    def _scenarios(node: Node, context: RuleCheckContext) -> list[Node]:
+        """Each scenario the screen shows: those it shows itself, and those of the stories it shows that no other screen
+        shows."""
+        shown = list(context.targets(node, "showsScenarios"))
         for story in context.targets(node, "shows"):
             for scenario in getattr(story, "scenarios", []) or []:
                 elsewhere = [screen for screen in context.targets(scenario, "shownOn") if screen is not node]
-                if not elsewhere:
-                    shown.setdefault(f"{story.name}{KEY_SEPARATOR}{scenario.name}", scenario.name)
-        return list(shown.items())
+                if not elsewhere and not any(scenario is held for held in shown):
+                    shown.append(scenario)
+        return shown
 
 
 class ScenarioListedOnce(PracticeGraphRule):

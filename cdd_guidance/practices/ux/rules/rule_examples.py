@@ -65,7 +65,9 @@ EXAMPLE_PAIRS = {
     "screen-names-use-domain-terms": ScreenPair("screen-names-use-domain-terms", ("Home", 0), ("Catalog", 0)).check,
     "screen-is-a-prototype": canvas.CanvasPair(BY_SLUG["screen-is-a-prototype"], {_SCREEN: canvas.SCREENSHOT_SCREEN}, {}).check,
     "screen-follows-scenario": canvas.CanvasPair(BY_SLUG["screen-follows-scenario"], {_SCREEN: canvas.FROZEN_SCREEN}, {}).check,
-    "every-scenario-has-a-state": canvas.CanvasPair(BY_SLUG["every-scenario-has-a-state"], {_SCREEN: canvas.ONE_STATE_SCREEN}, {}).check,
+    "every-scenario-has-a-state": canvas.CanvasPair(
+        BY_SLUG["every-scenario-has-a-state"], {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}})},
+        {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}, "Add one more line": {"lines": 2}})}).check,
     "scenario-listed-once": canvas.CanvasPair(
         BY_SLUG["scenario-listed-once"], {canvas.EXPLORER_PAGE: canvas.explorer_page(*canvas.SCENARIOS, canvas.SCENARIOS[0])}, {}).check,
     "screen-files-from-production": canvas.CanvasPair(
