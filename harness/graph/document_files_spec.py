@@ -108,3 +108,21 @@ with description("the File node the graph holds for a file a view opens"):
     with context("that is not there"):
         with it("should hold no File node"):
             expect(self.graph.documents.file_node(self.root / "notes/gone.md")).to(be_none)
+
+    with context("that another call reads while the file is asked for"):
+        with it("should answer the File node when another file is read in while the graph checks what it holds"):
+            documents = self.graph.documents
+            checked = documents._read.is_written_since
+
+            def read_in_meanwhile(path_text, read):
+                documents._read.is_written_since = checked
+                documents.target(self.root / _TICKET)
+                return checked(path_text, read)
+
+            documents.file_node(self.root / _PLAIN)
+            documents._read.is_written_since = read_in_meanwhile
+            try:
+                node = documents.file_node(self.root / _READING)
+            finally:
+                documents._read.is_written_since = checked
+            expect(node.source.file).to(equal(_READING))

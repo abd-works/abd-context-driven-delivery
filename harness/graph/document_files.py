@@ -9,6 +9,7 @@ holds, are drawn here, apart from the practices' edges, since a node no practice
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -36,6 +37,8 @@ class DocumentFiles:
         self._read = DocumentsRead()
         self._edges = EdgeIndex(lambda: None, lambda node: None)
         self._linked: set[int] = set()
+        # Calls on several server threads ask for files at once; one at a time reads or forgets what is held.
+        self._holding = threading.RLock()
 
     def file_node(self, path: Path) -> Node | None:
         """The File node of the file at path, linked to what each link it writes reaches: the File node of the first
@@ -54,11 +57,12 @@ class DocumentFiles:
             return held
         if not path.is_file():
             return None
-        if any(self._read.is_written_since(str(read), read) for read in self._own):
-            self.forget()
-        if path not in self._own:
-            self._own[path] = self._read_file(path)
-        return self._own[path]
+        with self._holding:
+            if any(self._read.is_written_since(str(read), read) for read in list(self._own)):
+                self.forget()
+            if path not in self._own:
+                self._own[path] = self._read_file(path)
+            return self._own[path]
 
     def links(self, node: Node) -> list[Edge]:
         """The links edges leaving node: those the build drew between practices' nodes, then those drawn here."""
@@ -83,10 +87,11 @@ class DocumentFiles:
 
     def forget(self) -> None:
         """Forget every File node read here and every edge drawn here: what the graph holds changed."""
-        self._own = {}
-        self._read.forget()
-        self._edges.clear()
-        self._linked = set()
+        with self._holding:
+            self._own = {}
+            self._read.forget()
+            self._edges.clear()
+            self._linked = set()
 
     def _held(self, path: Path) -> Node | None:
         """The File node of the first practice that reads the file at path."""
