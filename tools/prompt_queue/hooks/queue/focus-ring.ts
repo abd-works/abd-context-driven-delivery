@@ -58,6 +58,9 @@ export class BandRing {
   private ringOn: string | undefined
   private pressed: RingMove | undefined
   private held: HeldMove | undefined
+  /** The held move whose time came, waiting for the band's next draw to make it, so a band that is gone, and draws no
+   * more, makes no move. */
+  private due: HeldMove | undefined
 
   constructor(readonly requestId: string) {}
 
@@ -89,7 +92,7 @@ export class BandRing {
    * follows it is known as its click's, and a first Tab held back onto element is a click's after all. */
   pressedOn(element: string): void {
     this.pressed = { element, at: Date.now() }
-    if (this.held?.element === element) this.stopHeldMove()
+    if (this.held?.element === element || this.due?.element === element) this.stopHeldMove()
   }
 
   /** Hold the person's move onto element back, the timer moving the ring there; replaces any held before. */
@@ -101,11 +104,20 @@ export class BandRing {
     if (held.timer === undefined) this.held = undefined
   }
 
-  /** The held move is due: answers whether it is still the one held, nothing having cancelled it, and lets it go. */
-  takeHeld(held: HeldMove): boolean {
+  /** The held move's time came: answers whether it is still the one held, nothing having cancelled it, and keeps it for
+   * the band's next draw to make. */
+  heldMoveCame(held: HeldMove): boolean {
     if (this.held !== held) return false
     this.held = undefined
+    this.due = held
     return true
+  }
+
+  /** The element the band moves the ring onto as it draws: the held move whose time came, if its element is drawn. */
+  takeDueMove(isDrawn: (key: string) => boolean): string | undefined {
+    const due = this.due
+    this.due = undefined
+    return due !== undefined && isDrawn(due.element) ? due.element : undefined
   }
 
   /** The band was drawn: collapsed, nothing of it is on screen, and an element no longer drawn holds no ring, so either
@@ -130,6 +142,7 @@ export class BandRing {
   private stopHeldMove(): void {
     this.held?.timer?.cancel()
     this.held = undefined
+    this.due = undefined
   }
 }
 
@@ -148,9 +161,16 @@ export class BandRings {
     return ring
   }
 
-  /** A new session draws every band again with its ring on no element. */
-  leaveAll(): void {
+  /** Whether the band drawn under requestId has a ring kept. */
+  has(requestId: string): boolean {
+    return this.rings.has(requestId)
+  }
+
+  /** A new session draws every band again: each band's ring is left, its held move cancelled, and forgotten, so a band
+   * that is gone keeps nothing. */
+  forgetAll(): void {
     for (const ring of this.rings.values()) ring.leave()
+    this.rings.clear()
   }
 }
 
@@ -192,12 +212,23 @@ function holdFirstTab($: EngineInterface, ring: BandRing, element: string): void
   })
 }
 
-/** Move the ring onto the element the first Tab into the band asked for, unless a press on it, another move or the band
- * closing came since. The move is raised as ui.focus from this plugin, so the band's own hook records where it landed;
- * a band no longer drawing the element answers that it did not land. */
+/** The time of the first Tab held back came with no press on its element, another move or the band closing: the band
+ * is asked to draw again, and its draw moves the ring, so a band that is gone, drawing no more, makes no move. */
 async function moveHeldRing($: EngineInterface, ring: BandRing, held: HeldMove): Promise<void> {
-  if (!ring.takeHeld(held)) return
-  await $.ui.focus({ requestId: ring.requestId, key: held.element })
+  if (!ring.heldMoveCame(held)) return
+  $.ui.invalidate('ui.render')
+}
+
+/** The band drawn under requestId drew tree (undefined: a draw that failed, showing none of its elements): the ring is
+ * left where the desktop leaves it, and a held move whose time came is made, raised as ui.focus from this plugin, so the
+ * band's own hook records where it landed. The move is not awaited, as the draw cannot wait on itself; a refusal leaves
+ * the ring on no element. */
+export function ringDrawn($: EngineInterface, requestId: string, isCollapsed: boolean, tree: unknown): void {
+  const ring = BAND_RINGS.of(requestId)
+  if (tree === undefined) return ring.leave()
+  ring.drawn(isCollapsed, key => drawsKey(tree, key))
+  const element = ring.takeDueMove(key => drawsKey(tree, key))
+  if (element !== undefined) void $.ui.focus({ requestId, key: element }).catch(() => undefined)
 }
 
 /** Whether tree, as a ui.render hook returns it, draws an element under key. */

@@ -1,12 +1,12 @@
 import { expect, test } from 'claude-code/testing'
 import type { EngineInterface, UiFocusInput, UiFocusResult } from 'claude-code'
-import { BAND_RINGS, BUTTON_HELD_MS, personMovedRing, ringMovedTo } from './focus-ring'
+import { BAND_RINGS, BUTTON_HELD_MS, personMovedRing, ringDrawn, ringMovedTo } from './focus-ring'
 
 /**
  * The band's own move of the focus ring after the first Tab, which the test kit cannot show: it has no implementation for
  * a plugin's own $.ui.focus, and its clocks give no way to see a wait cancelled. So the ring is driven here through its
- * hooks' functions, with the engine faked at its edge: a clock whose cancel takes the wait off, and a $.ui.focus that
- * records each move the band asks for, or refuses it.
+ * hooks' functions, with the engine faked at its edge: a clock whose cancel takes the wait off, a $.ui.invalidate that
+ * records each draw the band asks for, and a $.ui.focus that records each move the band asks for, or refuses it.
  */
 
 /** A wait the band asked of the clock, until it is cancelled or comes due. */
@@ -17,6 +17,7 @@ function fakeEngine(refusesFocus = false) {
   let now = 0
   const waits: Wait[] = []
   const focused: string[] = []
+  const invalidated: string[] = []
   const engine = {
     clock: {
       after: (ms: number, run: () => void) => {
@@ -26,6 +27,7 @@ function fakeEngine(refusesFocus = false) {
       },
     },
     ui: {
+      invalidate: (event: string) => void invalidated.push(event),
       focus: async ({ key }: { requestId: string; key: string }) => {
         if (refusesFocus) throw new Error('no element drawn under that key')
         focused.push(key)
@@ -36,6 +38,7 @@ function fakeEngine(refusesFocus = false) {
   return {
     engine: engine as unknown as EngineInterface,
     focused,
+    invalidated,
     /** The waits still to come due. */
     waiting: () => waits.filter(wait => !wait.isCancelled && wait.dueAt > now).length,
     /** Move the clock on by ms, running each wait that comes due and was not cancelled. */
@@ -48,6 +51,14 @@ function fakeEngine(refusesFocus = false) {
       for (let turn = 0; turn < 20; turn++) await Promise.resolve()
     },
   }
+}
+
+/** Every element a test's band draws. */
+const DRAWN = ['card-marker-a', 'card-marker-b', 'card-title-a', 'queue-power', 'steps-a']
+
+/** The band drawn again, open, its elements those keyed in keys. */
+function bandDraws(engine: EngineInterface, band: string, keys = DRAWN): void {
+  ringDrawn(engine, band, false, { type: 'Box', props: { children: keys.map(key => ({ type: 'Button', props: { key, label: key } })) } })
 }
 
 let bands = 0
@@ -71,6 +82,7 @@ test('the first Tab into a band moves the focus ring onto its element once no pr
   const band = newBand()
   await personMoves(engine, band, 'card-marker-a', [])
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
 
   expect(focused).toEqual(['card-marker-a'])
 })
@@ -90,6 +102,7 @@ test('a press on the held element before BUTTON_HELD_MS stops the band moving th
   await personMoves(engine, band, 'card-title-a', [])
   BAND_RINGS.of(band).pressedOn('card-title-a')
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
 
   expect(focused).toEqual([])
 })
@@ -109,6 +122,7 @@ test('a press on another element leaves the held move to come', async () => {
   await personMoves(engine, band, 'card-title-a', [])
   BAND_RINGS.of(band).pressedOn('queue-power')
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
 
   expect(focused).toEqual(['card-title-a'])
 })
@@ -122,6 +136,7 @@ test('two quick Tabs from no ring have the band move the ring onto their element
   await personMoves(engine, band, 'card-marker-a', [])
   await personMoves(engine, band, 'card-marker-a', [])
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
 
   expect(focused).toEqual(['card-marker-a'])
 })
@@ -133,6 +148,7 @@ test('a Tab after two quick Tabs, once the band moved the ring, lands at once', 
   await personMoves(engine, band, 'card-marker-a', landed)
   await personMoves(engine, band, 'card-marker-a', landed)
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
   await ringMovedTo({ component: 'AbovePrompt', requestId: band, element: focused[0], origin: { kind: 'plugin', name: 'prompt-queue' } } as UiFocusInput, async () => ({}))
   await personMoves(engine, band, 'steps-a', landed)
 
@@ -149,6 +165,7 @@ test('Tab and then a click on the element it reached, within BUTTON_HELD_MS, lea
   await personMoves(engine, band, 'card-marker-a', landed)
   BAND_RINGS.of(band).pressedOn('card-marker-a')
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
 
   expect({ landed, focused }).toEqual({ landed: [], focused: [] })
 })
@@ -161,6 +178,7 @@ test('a move onto another element while the first Tab is held cancels the held m
   await personMoves(engine, band, 'queue-power', [])
   BAND_RINGS.of(band).pressedOn('queue-power')
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
 
   expect(focused).toEqual([])
 })
@@ -179,8 +197,9 @@ test('a band collapsed while the first Tab is held makes no move', async () => {
   const { engine, focused, advance } = fakeEngine()
   const band = newBand()
   await personMoves(engine, band, 'card-marker-a', [])
-  BAND_RINGS.of(band).drawn(true, () => true)
+  ringDrawn(engine, band, true, {})
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
 
   expect(focused).toEqual([])
 })
@@ -189,17 +208,48 @@ test('a band drawn without the held element makes no move', async () => {
   const { engine, focused, advance } = fakeEngine()
   const band = newBand()
   await personMoves(engine, band, 'card-marker-a', [])
-  BAND_RINGS.of(band).drawn(false, key => key !== 'card-marker-a')
+  bandDraws(engine, band, DRAWN.filter(key => key !== 'card-marker-a'))
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
 
   expect(focused).toEqual([])
 })
 
 test('a new session cancels every band\'s held move', async () => {
   const { engine, focused, advance } = fakeEngine()
-  await personMoves(engine, newBand(), 'card-marker-a', [])
-  BAND_RINGS.leaveAll()
+  const band = newBand()
+  await personMoves(engine, band, 'card-marker-a', [])
+  BAND_RINGS.forgetAll()
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
+
+  expect(focused).toEqual([])
+})
+
+// Review of f8f11684f, problem 2: every band ever drawn kept its ring.
+test('a new session forgets every band\'s ring', async () => {
+  const band = newBand()
+  await ringMovedTo({ component: 'AbovePrompt', requestId: band, element: 'steps-a', origin: { kind: 'plugin', name: 'other' } } as UiFocusInput, async () => ({}))
+  BAND_RINGS.forgetAll()
+
+  expect(BAND_RINGS.has(band)).toBe(false)
+})
+
+// Review of f8f11684f, problem 3: the held move's timer fired after the band stopped being drawn. A plugin hears nothing as
+// the band goes, so the move is made by the band's next draw, which a band that is gone never makes.
+test('a held move whose time came waits for the band to draw again', async () => {
+  const { engine, focused, invalidated, advance } = fakeEngine()
+  await personMoves(engine, newBand(), 'card-marker-a', [])
+  await advance(BUTTON_HELD_MS)
+
+  expect({ focused, invalidated }).toEqual({ focused: [], invalidated: ['ui.render'] })
+})
+
+test('a band that is gone, drawing no more, never makes its held move', async () => {
+  const { engine, focused, advance } = fakeEngine()
+  await personMoves(engine, newBand(), 'card-marker-a', [])
+  await advance(BUTTON_HELD_MS)
+  await advance(60_000)
 
   expect(focused).toEqual([])
 })
@@ -207,9 +257,12 @@ test('a new session cancels every band\'s held move', async () => {
 // Review of 0e1f63a4a6d0, problem 4: one timer was shared by every band, so a Tab in one cancelled another's held move.
 test('two bands each move the ring after their own first Tab', async () => {
   const { engine, focused, advance } = fakeEngine()
-  await personMoves(engine, newBand(), 'card-marker-a', [])
-  await personMoves(engine, newBand(), 'card-marker-b', [])
+  const [first, second] = [newBand(), newBand()]
+  await personMoves(engine, first, 'card-marker-a', [])
+  await personMoves(engine, second, 'card-marker-b', [])
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, first)
+  bandDraws(engine, second)
 
   expect(focused).toEqual(['card-marker-a', 'card-marker-b'])
 })
@@ -220,6 +273,7 @@ test('a held move the engine refuses leaves the ring on no element, quietly', as
   const band = newBand()
   await personMoves(engine, band, 'card-marker-a', [])
   await advance(BUTTON_HELD_MS)
+  bandDraws(engine, band)
 
   expect(BAND_RINGS.of(band).element).toBeUndefined()
 })
@@ -236,8 +290,9 @@ test('the band\'s own move, landing, puts the ring on its element', async () => 
 test('a band collapsed and opened again keeps its ring on no element', async () => {
   const band = newBand()
   await ringMovedTo({ component: 'AbovePrompt', requestId: band, element: 'steps-a', origin: { kind: 'plugin', name: 'other' } } as UiFocusInput, async () => ({}))
-  BAND_RINGS.of(band).drawn(true, () => true)
-  BAND_RINGS.of(band).drawn(false, () => true)
+  const { engine } = fakeEngine()
+  ringDrawn(engine, band, true, {})
+  bandDraws(engine, band)
 
   expect(BAND_RINGS.of(band).element).toBeUndefined()
 })

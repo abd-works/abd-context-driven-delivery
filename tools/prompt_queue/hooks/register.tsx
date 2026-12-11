@@ -33,7 +33,7 @@ import {
 import { QueueView } from './queue/queue-view'
 import { currentRobotBrief } from './queue/brief-client'
 import { BAND_PERF, noteBandMove, noteDrawn, notePressEnded, switchPerfLog } from './queue/band-perf'
-import { BAND_RINGS, drawsKey, personMovedRing, ringMovedTo } from './queue/focus-ring'
+import { BAND_RINGS, personMovedRing, ringDrawn, ringMovedTo } from './queue/focus-ring'
 import { PLAN_TOOL, PROMPT_QUEUE_TOOL, SET_STEPS_TOOL, WRAP_UP_TOOL } from './queue/plan-steps'
 
 /** Whether a tool call's answer says the call failed, such as the server refusing a prompt it does not hold. */
@@ -54,7 +54,7 @@ export const register: Register = on => {
     // The band's timing log is on only when the chat's environment asks for it (band-perf.ts).
     await switchPerfLog($)
     // A new session draws the band again with its focus ring on no element.
-    BAND_RINGS.leaveAll()
+    BAND_RINGS.forgetAll()
     // The queue lives on the cdd server: the agent or a session starting in this chat may already have queued prompts.
     await refreshQueue($)
     // A chat started again may hold none of the queue's rules it was given before.
@@ -223,7 +223,7 @@ export const register: Register = on => {
       const readAt = Date.now()
       const tree = QueueView($, e, drawn, brief)
       const builtAt = Date.now()
-      BAND_RINGS.of(e.requestId).drawn(e.props.isCollapsed, key => drawsKey(tree, key))
+      ringDrawn($, e.requestId, e.props.isCollapsed, tree)
       noteDrawn($, [{ name: 'read', ms: readAt - startedAt }, { name: 'build', ms: builtAt - readAt }], tree)
       return tree
     } catch (failure) {
