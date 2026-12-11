@@ -7,7 +7,7 @@ import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queu
 import { botFlush, botNew, botRecordRun, botRename, botSetKind, botSetTheme } from './bot-client'
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { robotBriefJoin } from './brief-client'
-import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit, type AnswerOutcome } from './item-client'
+import { itemAddInterruption, itemAddStep, itemAnswer, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetDecisionOpen, itemSetOpen, itemSetSteps, itemSplit, type AnswerOutcome } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
 import { QueueCallFailed, SERVERS, chatsList, queueAskFullRun, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
 
@@ -157,6 +157,9 @@ const selected = atom({ plugin: 'prompt-queue', key: 'selected' } as const, [] a
 const chatChoices = atom({ plugin: 'prompt-queue', key: 'chatChoices' } as const, null as ChatChoice[] | null)
 /** The tiers the full-run form has on, while the form is open; null while it is closed. */
 const fullRunTiers = atom({ plugin: 'prompt-queue', key: 'fullRunTiers' } as const, null as string[] | null)
+/** Whether the Outstanding decisions section at the top of the band is open to each decision, or closed to its one
+ * line, as a robot's section opens to its cards. */
+const isDecisionsShown = atom({ plugin: 'prompt-queue', key: 'isDecisionsShown' } as const, false)
 /** The places of the robots whose queues are collapsed to the robot alone, so the other queues take the room. */
 const expandedAgents = atom({ plugin: 'prompt-queue', key: 'expandedAgents' } as const, [] as number[])
 
@@ -189,6 +192,8 @@ export type QueueState = {
   /** What each robot waits on the person for, "decision required" or "please review", by its name as the queue spells
    * it, as the cdd server decides it: a collapsed robot's line shows it in place of its count. */
   robotsAsking: Record<string, string>
+  /** Whether the Outstanding decisions section is open to each decision. */
+  isDecisionsShown: boolean
   /** The tiers the full-run form has on, while it is open; null while it is closed. */
   fullRunTiers: string[] | null
   /** The other chats to send the selected cards to, while the list to pick from is open; null while it is closed. */
@@ -224,6 +229,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     selected: selectedOn((await heldQueue($)).prompts, await read($, selected)),
     waitingDecisions: await decisionsNotAnswered($, (await heldQueue($)).waiting_decisions ?? []),
     robotsAsking: (await heldQueue($)).robots_asking ?? {},
+    isDecisionsShown: await read($, isDecisionsShown),
     fullRunTiers: await read($, fullRunTiers),
     chatChoices: await read($, chatChoices),
   }
@@ -1562,6 +1568,28 @@ export async function toggleAgentQueue($: EngineInterface, place: number): Promi
 
 export async function toggleSteps($: EngineInterface, id: string): Promise<void> {
   await update($, openSteps, open => (open.includes(id) ? open.filter(shown => shown !== id) : [...open, id]))
+}
+
+/** The Outstanding decisions line: the section opens to each decision, or closes to its line again. */
+export async function toggleOutstandingDecisions($: EngineInterface): Promise<void> {
+  await update($, isDecisionsShown, isShown => !isShown)
+}
+
+/** A press on a card's title: it opens to its whole text, or closes to its title. The band draws it at once from the
+ * queue it holds, and the cdd server keeps it, so it stays as the person left it. */
+export async function toggleCardOpen($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
+  const isOpen = !prompt.is_open
+  await update($, queue, held => ({ ...held, prompts: held.prompts.map(card => (card.id === prompt.id ? { ...card, is_open: isOpen } : card)) }))
+  void changeQueue($, () => itemSetOpen($, prompt.id, isOpen))
+}
+
+/** A press on a decision's title, under its card or in Outstanding decisions: it opens to its whole question and its
+ * answer box, or closes to its title, in both places at once; the cdd server keeps it. */
+export async function toggleDecisionOpen($: EngineInterface, decision: WaitingDecision): Promise<void> {
+  const isOpen = !decision.is_open
+  const isThis = (waiting: WaitingDecision) => waiting.item === decision.item && waiting.step === decision.step
+  await update($, queue, held => ({ ...held, waiting_decisions: (held.waiting_decisions ?? []).map(waiting => (isThis(waiting) ? { ...waiting, is_open: isOpen } : waiting)) }))
+  void changeQueue($, () => itemSetDecisionOpen($, decision.item, decision.step, isOpen))
 }
 
 /** The folded line of a card's finished steps: they show, or fold into the line again. */

@@ -63,3 +63,14 @@ export async function itemAttach($: EngineInterface, item: string, pasted: Paste
 export async function itemSetSteps($: EngineInterface, item: string, steps: PromptStep[]): Promise<Answered> {
   return changeTool($, 'item.set_steps', { item, steps })
 }
+
+/** The person's press on the card's title: open, its whole text shown under it, or closed to the title; the server keeps it. */
+export async function itemSetOpen($: EngineInterface, item: string, isOpen: boolean): Promise<Answered> {
+  return changeTool($, 'item.set_open', { item, is_open: isOpen })
+}
+
+/** The person's press on the title of the decision waiting at the item's step, 0 for its own: open to its whole
+ * question, or closed to its title; the server keeps it. */
+export async function itemSetDecisionOpen($: EngineInterface, item: string, step: number, isOpen: boolean): Promise<Answered> {
+  return changeTool($, 'item.set_decision_open', { item, step, is_open: isOpen })
+}
