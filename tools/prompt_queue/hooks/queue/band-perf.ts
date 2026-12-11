@@ -122,6 +122,13 @@ export function notePressEnded($: EngineInterface, element: string): void {
   if (line !== undefined) keepLine($, line)
 }
 
+/** A move of the band's window or of its focus ring, as line: it goes into the log, so one run on the desktop shows which
+ * of them the desktop's own scrolling raises. */
+export function noteBandMove($: EngineInterface, line: string): void {
+  if (!BAND_PERF.isOn) return
+  keepLine($, line)
+}
+
 /** A draw finished: its line goes into the log. */
 export function noteDrawn($: EngineInterface, timings: Timing[], tree: unknown): void {
   if (!BAND_PERF.isOn) return

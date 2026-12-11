@@ -32,8 +32,8 @@ import {
 } from './queue/prompt-queue'
 import { QueueView } from './queue/queue-view'
 import { currentRobotBrief } from './queue/brief-client'
-import { BAND_PERF, noteDrawn, notePressEnded, switchPerfLog } from './queue/band-perf'
-import { noteClickPressed, personMovedRing, ringMovedTo } from './queue/focus-ring'
+import { BAND_PERF, noteBandMove, noteDrawn, notePressEnded, switchPerfLog } from './queue/band-perf'
+import { noteClickPressed, personMovedRing, ringIsOn, ringMovedTo } from './queue/focus-ring'
 import { PLAN_TOOL, PROMPT_QUEUE_TOOL, SET_STEPS_TOOL, WRAP_UP_TOOL } from './queue/plan-steps'
 
 /** Whether a tool call's answer says the call failed, such as the server refusing a prompt it does not hold. */
@@ -154,8 +154,19 @@ export const register: Register = on => {
     // On the desktop a click leaves no focus ring where there was none, as the desktop scrolls to the ring on every redraw,
     // and Tab moves it at once once it is on an element (focus-ring.ts); the text box open in place, and a plugin's move,
     // take it as they come.
-    if (e.origin.kind === 'person' && e.element !== EDIT_BOX) return personMovedRing($, e, next)
-    return ringMovedTo($, e, next)
+    const result = e.origin.kind === 'person' && e.element !== EDIT_BOX ? await personMovedRing($, e, next) : await ringMovedTo($, e, next)
+    if (BAND_PERF.isOn) noteBandMove($, `focus ${e.origin.kind} onto=${e.element ?? 'none'} ring=${(await ringIsOn($)) ?? 'none'}`)
+    return result
+  })
+
+  // Each scroll of the band's window goes into the timing log, with who moved it and where the focus ring is, so one run
+  // on the desktop shows whether its scroll back to the ring on each redraw reaches the band as a scroll it could refuse.
+  on('ui.scroll', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (BAND_PERF.isOn) {
+      const by = e.origin.kind === 'plugin' ? `plugin ${e.origin.name}` : e.pointer === undefined ? 'keys' : 'wheel'
+      noteBandMove($, `scroll ${by} by=${e.by} offset=${e.offset} ring=${(await ringIsOn($)) ?? 'none'}`)
+    }
+    return next(e)
   })
 
   // Escape in the text box open in place closes it and leaves what it edits as it was. The terminal alone raises a key

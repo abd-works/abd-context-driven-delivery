@@ -4054,6 +4054,51 @@ test('with CDD_QUEUE_BAND_PERF=1, a press and its draws go into the timing log i
   expect(written.map(path => path.split('\\').join('/'))).toEqual(['C:/Users/me/.cdd/queue-band-perf.log'])
 })
 
+/** The lines the timing log, switched on, writes for the person's moves in the band on the desktop. */
+async function timingLogLinesAfter($: TestEngine, on: TestOn, moves: () => Promise<void>) {
+  seedQueue(on, true)
+  on('env.get', (_, e) => {
+    const name = (e as { name: string }).name
+    return { value: name === 'CDD_QUEUE_BAND_PERF' ? '1' : name === 'USERPROFILE' ? 'C:\\Users\\me' : undefined } as never
+  })
+  const texts: string[] = []
+  on('fs.write', (_, e) => {
+    texts.push((e as { text: string }).text)
+    return { value: undefined } as never
+  })
+  // Beneath the band, the desktop moves the window and the ring as asked.
+  on('ui.scroll', () => ({}))
+  on('ui.focus', () => ({}))
+  const waits = heldClock(on)
+  chatStartAnswers(on)
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await moves()
+  await ui.unmount()
+  for (const wait of waits.filter(wait => wait.ms === 1_000)) wait.pass()
+  await unawaitedWorkSettled()
+  return (texts.at(-1) ?? '').split('\n').map(line => line.replace(/^\S+ /, '')).filter(line => /^(scroll|focus) /.test(line))
+}
+
+// Review of 0e1f63a4a6d0, problem 1: the desktop scrolls the band back to its focus ring as it redraws, and nothing in the
+// test kit shows how. The timing log names each scroll and focus move the band hears, so one run on the desktop shows
+// whether that scroll reaches the band at all.
+test('with CDD_QUEUE_BAND_PERF=1, each wheel scroll of the band goes into the timing log with where the focus ring is', async ($, on) => {
+  const lines = await timingLogLinesAfter($, on, async () => {
+    await $.ui.scroll({ component: 'AbovePrompt', requestId: BAND.requestId, offset: 3, by: 1, bodyRows: 10, contentRows: 40, origin: { kind: 'person' }, pointer: { row: 2, column: 4 } } as never)
+  })
+
+  expect(lines).toEqual(['scroll wheel by=1 offset=3 ring=none'])
+})
+
+test('with CDD_QUEUE_BAND_PERF=1, each focus move in the band goes into the timing log with where the ring landed', async ($, on) => {
+  const lines = await timingLogLinesAfter($, on, async () => {
+    await $.ui.focus({ component: 'AbovePrompt', requestId: BAND.requestId, element: EDIT_BOX, origin: { kind: 'person' } } as never)
+  })
+
+  expect(lines).toEqual([`focus person onto=${EDIT_BOX} ring=${EDIT_BOX}`])
+})
+
 /** Bolt's one card, 'b', changed as given, and the text of Bolt's line on the robot list; Bolt's sub-agent, b1, in a
  * turn now when isRunning. */
 async function boltLineWith($: TestEngine, on: TestOn, card: Record<string, unknown>, isRunning = false): Promise<[string, unknown]> {

@@ -17,6 +17,14 @@ import type { EngineInterface, Timer, UiFocusInput, UiFocusResult } from 'claude
  * so Tab walks the band without waiting, and a click moves the ring onto the clicked element, where the person is,
  * rather than leaving it where Tab put it. A move off the band's elements, as a click outside the band or Escape makes,
  * leaves the ring on no element again.
+ *
+ * Nothing in the engine's contract takes the ring off an element once it is on one: a ui.focus rewrite must name another
+ * element, $.ui.focus takes only a drawn Button, Input, Select or Client, no call hands the keyboard back to the prompt
+ * box, and dropping the band raises nothing a plugin hears. Any one of these from Claude Code would let the band leave
+ * the ring on no element after a click: a ui.focus answer that lands the move on the site's container (next with no
+ * element), a $.ui.focus that takes the ring off a site's elements, or a desktop that scrolls the ring into view only
+ * when the ring moves rather than on every redraw. The timing log (CDD_QUEUE_BAND_PERF=1) names each scroll and focus
+ * move the band hears, to show whether that scroll back reaches the band as a ui.scroll it could refuse.
  */
 
 /** How long after a press a focus move onto the same element is still that click's own. */
@@ -67,6 +75,11 @@ export async function noteClickPressed($: EngineInterface, element: string): Pro
   const moves = await read($, ringMoves)
   if (moves.held?.element === element) stopHeldMove()
   await update($, ringMoves, now => ({ ...now, pressed: { element, at }, held: now.held?.element === element ? undefined : now.held }))
+}
+
+/** The element the band's ring is on, as the engine recorded it after the band's last answer; undefined for none. */
+export async function ringIsOn($: EngineInterface): Promise<string | undefined> {
+  return (await read($, ringMoves)).ringOn
 }
 
 /** Let the move land, and record the ring where it landed once the chain answered that it did. */
