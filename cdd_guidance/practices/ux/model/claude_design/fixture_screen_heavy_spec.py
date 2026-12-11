@@ -131,7 +131,7 @@ setTimeout(() => console.log(JSON.stringify({ loaded, plan: screen.state.plan })
 # Runs a screen inside the story explorer on a stand-in page: its frame holds the fixture bar (its scenario list naming
 # every row), the view's plan cards, each a heading of its own, and a scroll container the cards sit in, scrolled by
 # its scrollTop; the view draws the cards only after its first redraw, as a view that asks the canvas routes for them
-# does. The fixtures load each row's own Givens, here a cart holding the row's plan. CALLS is the props the explorer
+# does. CARDS names each card and where it sits; OVERFLOW is the container's overflow-y. The fixtures load each row's own Givens, here a cart holding the row's plan. CALLS is the props the explorer
 # hands the screen, one after another, each followed by a redraw. Prints each load's row, the state each load left,
 # every scrollTop the container was given, and whether anything called scrollIntoView.
 EXPLORED_ROWS = """
@@ -142,10 +142,10 @@ const element = (text, top, inBar) => ({ children: [], textContent: text, parent
   closest: (selector) => (inBar && selector === '[data-canvas-control]' ? {} : null),
   getBoundingClientRect: () => ({ top: top - (container.top || 0), height: 40 }), scrollIntoView() { panned = true; } });
 const bar = [element('See the plan catalog: Atlas', 0, true), element('See the plan catalog: Data Freedom', 0, true)];
-const cards = [element('Atlas', 120), element('Data Freedom Plus', 700), element('Data Freedom', 1100), element('Essentials', 1400)];
+const cards = CARDS.map(([text, top]) => element(text, top));
 let drawn = false;
 let screenId = null;
-globalThis.window = { getComputedStyle: (one) => ({ overflowY: one === container ? 'auto' : 'visible' }) };
+globalThis.window = { getComputedStyle: (one) => ({ overflowY: one === container ? OVERFLOW : 'visible' }) };
 globalThis.document = { querySelector: (selector) => (selector === '[data-screen-id="' + screenId + '"]'
   ? { querySelectorAll: () => { const all = bar.concat(drawn ? cards : []); drawn = true; return all; } } : null) };
 globalThis.CanvasFixtures = { actions: () => 0, load: (story, scenario, actions, row) => { loads.push(row); return Promise.resolve({ cart: ['Atlas', 'Ace', 'Data Freedom'][row] || 'none' }); },
@@ -168,8 +168,13 @@ next(0);
 """
 
 
-def explored_rows(script, *calls):
-    code = EXPLORED_ROWS.replace("SCRIPT", repr(script)).replace("CALLS", json.dumps(list(calls)))
+# The catalog's cards: a plan whose name starts with another's sits above that plan.
+_CARDS = [["Atlas", 120], ["Data Freedom Plus", 700], ["Data Freedom", 1100], ["Essentials", 1400]]
+
+
+def explored_rows(script, *calls, cards=None, overflow="auto"):
+    code = (EXPLORED_ROWS.replace("SCRIPT", repr(script)).replace("CALLS", json.dumps(list(calls)))
+            .replace("CARDS", json.dumps(cards if cards is not None else _CARDS)).replace("OVERFLOW", json.dumps(overflow)))
     node = subprocess.run([shutil.which("node") or "node", "-e", code], capture_output=True, text=True, check=True)
     return json.loads(node.stdout)
 
@@ -196,8 +201,13 @@ with description("a fixture-driven screen inside the story explorer, on an outli
         shown = explored_rows(self.script, _row(2, "See the plan catalog: Data Freedom", {"example": "Data Freedom"}))
         expect((shown["scrolledTo"], shown["panned"])).to(equal(([820], False)))
 
-    with it("should match the row's whole name, not a longer name that starts with it"):
-        shown = explored_rows(self.script, _row(2, "See the plan catalog: Data Freedom", {"example": "Data Freedom"}))
+    with it("should match the row's whole name, scrolling nothing when only a longer name that starts with it is shown"):
+        shown = explored_rows(self.script, _row(2, "See the plan catalog: Data Freedom", {"example": "Data Freedom"}),
+                              cards=[["Atlas", 120], ["Data Freedom Plus", 700]])
+        expect(shown["scrolledTo"]).to(equal([]))
+
+    with it("should scroll a container whose overflow is overlay, as one that scrolls"):
+        shown = explored_rows(self.script, _row(2, "See the plan catalog: Data Freedom", {"example": "Data Freedom"}), overflow="overlay")
         expect(shown["scrolledTo"]).to(equal([820]))
 
     with it("should name the row by the scenario's name after its ': ' when its values give no example"):

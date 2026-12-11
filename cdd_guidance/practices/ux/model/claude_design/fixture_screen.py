@@ -151,7 +151,7 @@ return Array.prototype.slice.call(frame.querySelectorAll('*'))
 scrollContainer(found) {
 for (let above = found.parentElement; above; above = above.parentElement) {
 const overflow = typeof window !== 'undefined' && window.getComputedStyle ? window.getComputedStyle(above).overflowY : '';
-if ((overflow === 'auto' || overflow === 'scroll') && above.scrollHeight > above.clientHeight) return above;
+if (['auto', 'scroll', 'overlay'].indexOf(overflow) >= 0 && above.scrollHeight > above.clientHeight) return above;
 }
 return null;
 }

@@ -117,10 +117,18 @@ def _two_actions_ux_map() -> UxMap:
 _MAYBE_REMOVE = path_of(_LINE_EPICS, "Add Line To Cart › Add a line, maybe remove one")
 
 
+def _replaced(script: str, old: str, new: str) -> str:
+    """script with old written as new, refusing a script that does not hold old, so a run edited from _RUN never runs
+    unedited once _RUN's lines change."""
+    if old not in script:
+        raise AssertionError(f"the script run in Node no longer holds {old!r}")
+    return script.replace(old, new)
+
+
 def _maybe_remove_steps(row: int) -> list:
-    """The step rows of the outline "Add a line, maybe remove one", its row at place row picked, carried out as step
-    groups: the Given alone, then each When with its Then. Each row as its label and
-    whether it stands apart as the first line of a group after the first (sm-pair)."""
+    """The step lines the explorer shows for the outline "Add a line, maybe remove one" once the example at place row is
+    picked, its steps carried out as step groups: the Given alone, then each When with its Then. Each line is given as
+    its text and whether it stands apart as the first line of a group after the first (sm-pair)."""
     story_map = _two_actions_map()
     outline = story_map.epics[0].epics[0].stories[0].scenarios[0]
     outline.name = "Add a line, maybe remove one"
@@ -131,9 +139,10 @@ def _maybe_remove_steps(row: int) -> list:
     ux_map = _carrying_out("Add Line To Cart › Add a line, maybe remove one",
                            ((2, "the Customer adds a line on plan Ace"), (3, "the cart holds Atlas and Ace")),
                            ((4, "{second action}"), (5, "the cart holds {left}")))
-    run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => " + _rows_of(_MAYBE_REMOVE, "Add a line, maybe remove one: remove one", "Add a line, maybe remove one: keep both") + " };\nconst explorer = new Component();").replace(
-        "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
-        "console.log(JSON.stringify(shown.rows.filter((row) => / sm-k4/.test(row.cls)).map((row) => [row.label, / sm-pair/.test(row.cls)])));")
+    run = _replaced(_RUN, "const explorer = new Component();",
+                    "globalThis.CanvasFixtures = { scenarios: () => " + _rows_of(_MAYBE_REMOVE, "Add a line, maybe remove one: remove one", "Add a line, maybe remove one: keep both") + " };\nconst explorer = new Component();")
+    run = _replaced(run, "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
+                    "console.log(JSON.stringify(shown.rows.filter((row) => / sm-k4/.test(row.cls)).map((row) => [row.label, / sm-pair/.test(row.cls)])));")
     files = GraphCanvas.of(story_map, ux_map).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
     answer = subprocess.run(["node", "-e", run, json.dumps([[_ADD_LINE, _MAYBE_REMOVE, row]])], input=code, capture_output=True, text=True, check=True)
