@@ -1,0 +1,32 @@
+{
+  "prompts": [
+    {
+      "id": "7caf1728c62d",
+      "text": "Write the brief pack for the one-day CDD training course described in catalog/training/cdd-one-day-course.md (section 1, the Engagement Kickoff example). Put the team-facing sources in catalog/training/brief-pack/ and a facilitator key in catalog/training/facilitator/brief-pack-key.md (teams must not see the key).\n\nFictional consultancy: Northbridge Consulting. British English, \u00a3. Sources, each its own file, deliberately messy:\n1. product-vision.md \u2014 one page from the Head of Delivery. Mentions Rate Card and Staffing as later scope; a wistful \"one day clients might see their own engagement\" line (bait for invented self-service portal, C3).\n2. interview-sales.md \u2014 transcript. Says one signatory (client's sponsor); uses Deal, Account, Project, SOW, contract.\n3. interview-finance.md \u2014 transcript. Says two signatories (sponsor + client finance) \u2192 contradiction (C2), Signatory concept (D14). Policy phrasing \"must not invoice before signature\" (C1). Uses Customer, instalments, payment stage. Explains the mystery spreadsheet column: some clients need a purchase order number on every invoice. Milestone amounts must sum to SOW value; last milestone takes the rounding remainder (\u00a3100,000 / 3 trap).\n4. finance-policy.md \u2014 invoicing policy, \"must not\".\n5. pipecrm-api.md \u2014 Account, Opportunity (stage Closed Won, amount), Contact; opportunity can be reopened after Closed Won; contact email optional.\n6. signit-api.md \u2014 Envelope, Recipients with routing order, statuses sent/completed/declined/voided/expired, envelope expires after 30 days; the webhook note \"may be delivered more than once\" buried mid-page (C5).\n7. ledgerbooks-api.md \u2014 Customer requires tax_number; amounts in pence; Idempotency-Key header; duplicate customer name error; their \"Account\" means billing account (D8 trap).\n8. kickoff-tracker.csv \u2014 the old spreadsheet, ~8 engagements, with an unexplained \"PO?\" column.\n\nFacilitator key: for each seeded mistake ID in the course (C1\u2013C5, D4, D8, D13, D14, S4, S13, E5\u2013E7) say which file and line plants it, plus the synonym table the concepts lab should arrive at and the contradiction to raise. Then link the pack and key from section 1 and section 7 of the course file. Do not commit until the person accepts it.",
+      "steps": [
+        {
+          "text": "Write vision, interviews and policy",
+          "state": "pending"
+        },
+        {
+          "text": "Write the three system API excerpts",
+          "state": "pending"
+        },
+        {
+          "text": "Write the old kickoff spreadsheet",
+          "state": "pending"
+        },
+        {
+          "text": "Write the facilitator key",
+          "state": "pending"
+        },
+        {
+          "text": "Link the pack from the course",
+          "state": "pending"
+        }
+      ],
+      "title": "Write the brief pack for the one-day CDD course"
+    }
+  ],
+  "is_on": true
+}
