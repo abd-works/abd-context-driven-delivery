@@ -1,0 +1,76 @@
+    return work(self.call, self.report)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 904, in answer_for_chat
+    value = self.answer(call)
+            ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 928, in answer
+    return self._answer_between_restarts(call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 963, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1076, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 1883, in synch
+    caught_up = sum(self._synched(each, call or ToolCall()) for each in self.active_fidelity_formats)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 1883, in <genexpr>
+    caught_up = sum(self._synched(each, call or ToolCall()) for each in self.active_fidelity_formats)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 1952, in _synched
+    node.replay(change)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1046, in replay
+    return self.persist(change, self._made_by(change), replaying=True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 948, in persist
+    answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1069, in _made_in_own_format
+    answer = made()
+             ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 948, in <lambda>
+    answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
+                                                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 80, in _noted
+    answer = made()
+             ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 1052, in <lambda>
+    return lambda: edit(self, **arguments)
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1101, in new_continuation
+    return self.story_map.opened.save_continued(continued)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 662, in save_continued
+    return self._save_step_lines(continued, lambda lines, node, scenario, at: scenario.rendered_on(node, None, "continued", {**said, "at": at}), False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 680, in _save_step_lines
+    return self._save_on_own_lines(LinesEdit(step, nodes, lambda lines, node: write(lines, node, scenario, at), lambda in_graph: (in_graph.step_read_again if whole and step is top else in_graph.continuations_read_again)(scenario.read_path, place, self._practice)))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\opened_model.py", line 144, in _save_on_own_lines
+    if self._written_on_lines(edit) and self._taken_in_graph(edit, paths):
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\opened_model.py", line 162, in _written_on_lines
+    wrote = [edit.write(self._lines_of(node), node) for node in edit.nodes] + [write() for _, write in edit.headings] + ([edit.also[1]()] if edit.also is not None else [])
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 680, in <lambda>
+    return self._save_on_own_lines(LinesEdit(step, nodes, lambda lines, node: write(lines, node, scenario, at), lambda in_graph: (in_graph.step_read_again if whole and step is top else in_graph.continuations_read_again)(scenario.read_path, place, self._practice)))
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 662, in <lambda>
+    return self._save_step_lines(continued, lambda lines, node, scenario, at: scenario.rendered_on(node, None, "continued", {**said, "at": at}), False)
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 436, in rendered_on
+    return written._span_rendered(format_name, place, operation, arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 489, in _span_rendered
+    self.span_edited(read, operation, arguments)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\markdown\nodes.py", line 177, in span_edited
+    _continued(_steps_flat(read)[arguments["at"] - 1], arguments["keyword"], arguments["text"])
+               ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+IndexError: list index out of range

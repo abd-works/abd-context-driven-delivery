@@ -1,0 +1,32 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-10T21:47:19.076280+00:00",
+  "prompts": [
+    {
+      "id": "fd5eb7149f5b",
+      "text": "Fix the node edit tools that hang (scenario.new_step, increment.add_story, epic.new_story answer still_running for 10+ minutes), under the node-edit run's rules in .sessions/main/robot-brief.md: one node rendered through the practice's format adapter (PersistentNode.rendered) over its own lines, formats independent, one node edit in under a second with a perf spec, only the touched unit specs.",
+      "steps": [
+        {
+          "text": "Find what a hung node edit is doing (server health, py-spy dump of the cdd server)",
+          "state": "pending"
+        },
+        {
+          "text": "Failing unit spec at the cause",
+          "state": "pending"
+        },
+        {
+          "text": "Fix at the cause, within the node-edit architecture rules",
+          "state": "pending"
+        },
+        {
+          "text": "cdd.restart and retry the three edits that hung",
+          "state": "pending"
+        },
+        {
+          "text": "Report to the Saving chat what was fixed",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

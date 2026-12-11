@@ -1,0 +1,21 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-10T22:00:34.035751+00:00",
+  "prompts": [
+    {
+      "id": "f0ba7f9e3869",
+      "text": "Canvas comment fixes: batch every open one, adding each new comment as it arrives",
+      "steps": [
+        {
+          "text": "Edit Story Map Files In Story UI (epic): its stories moved to Built and off the canvas explorer",
+          "state": "done"
+        },
+        {
+          "text": "File each new comment on the card of its epic or sub-epic (89a80be76524 Work In A Session, d9042445a2e6 Check CDD Server And Apps, f7de029bd871 Arrange Panes, 4ab2553a79fc render tooling), or a new card for a new theme",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": false
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T02:08:06.405636+00:00",
+  "prompts": [
+    {
+      "id": "89a80be76524",
+      "text": "Canvas comments \u2014 Work In A Session (epic): add choosing the session's root and each practice's roots to the guidance panel, as the Kanban board does today (comment eaf9c351)",
+      "steps": [
+        {
+          "text": "Story Choose Session Root And Practice Roots on the map (md + drawio) and in Increment 1 (md + drawio)",
+          "state": "done"
+        },
+        {
+          "text": "Its five scenarios in work_in_a_session_story.test.md",
+          "state": "done"
+        },
+        {
+          "text": "Roots dialog scenes in the prototype; story on work-in-a-session-2 in ux.json",
+          "state": "done"
+        },
+        {
+          "text": "Create Session: a scene per step with the scenario's data (comment e6d5238f)",
+          "state": "done"
+        },
+        {
+          "text": "Republished 1796939951-e354, replied in eaf9c351 and e6d5238f",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc \u2192 Story explorer \u203a Interact With Generated Content Using Guidance Panel \u203a Work In A Session \u203a Choose Session Root And Practice Roots: click every step of its five scenarios (roots dialog, folder browser, chosen/default, chat proposal, file and empty path refused); then \u203a Create Session: its seven scenarios, each step showing shop, Pet visits / Gift Cards / Billing report and its result.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead"
+    },
+    {
+      "id": "730fb0ab200c",
+      "text": "Canvas comment 877ddf10 (on Follow A Callout Across Practices \u203a 'the line of the story Add Book To Cart carries a callout for Cart.add', screen show-callouts-beside-content): the mockup invents its own callout displays. Redraw them from the current app instead: the Files app's callouts beside the source view (harness/files_app/app/files/file-callouts.ts, file-source-view.tsx, file-marks.ts, and the browser tests' screenshots). Apply this to every show-callouts-beside-content and content-viewer-edges scene in harness/.context/ux/GuidancePage.dc.html, so they look and behave like the running app. Re-render, publish and reply in thread 877ddf10. DECIDED 2026-12-10: the person approved the review ('ys'); committed in 88fcda286.",
+      "steps": [
+        {
+          "text": "Read how the Files app draws callouts: harness/graph/app/source/source-callouts.ts and source.css (\u25b8 in the margin, italic label after the line, open block shaded with an accent left border)",
+          "state": "done"
+        },
+        {
+          "text": "Content Viewer lines in GuidancePage.dc.html draw reaches (closed label) and open (block under the line); SCENES content-callouts-open/-filtered, content-parent-callout, content-cart-add-beside and STEP_SCENES gp-0e7e7a75-1..3, st-b8ca8861-3 redrawn; node --check passes (uncommitted)",
+          "state": "done"
+        },
+        {
+          "text": "See Stories And Classes Beside Content (comment 783d3e73): every File Explorer pane draws folder and file lines as the Files app's folder tree does (files-page-view.tsx, files.css): folder \u25b8/\u25be grey + \ud83d\udcc1/\ud83d\udcc2 + name in mono 500; file \ud83d\uddce grey + name in mono; each level 7px in with a thin line down its left; the open file framed in the select blue #60A5FA on #111113; changed orange bold; no chips (fileTreeRow / isFileTreeLine in GuidancePage.dc.html; lines carrying chips keep the tree look). gp-0e7e7a75-1..3 redrawn with the outline's first example, no placeholders and no Knowledge Graph pane the scenario never names: tree .context \u203a story-map.md, cart.py; Content Viewer empty, then story-map.md with Add Book To Cart's line carrying 'realized by Cart.add', then the callout open holding cart.py lines 14-15. content-viewer-edges scenes (content-nothing-open, content-callouts-open) already list only .context \u203a story-map.md and now draw it as the tree; content-callouts-filtered, content-cart-add-beside and content-parent-callout have no File Explorer. node --check passes; 701 scenes and acts run with no error (uncommitted). Still carrying invented chips in other stories' File Explorer panes, not this card: st-8e5694c4, st-1ea5d75f, st-96b15564, st-e0205a24, st-ea811ee9, st-549256b4 (Practices/Formats/path chips), and the files panes that list story trees (st-2f3f4204, st-56e520f1, st-c89c743a and others)",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Do the File Explorer and the callouts look like the real Files app? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796948691-95e2), then in the Story explorer: Read Files In Content Viewer \u203a Show Callouts Beside Content \u203a See Stories And Classes Beside Content. Click Given, When, Then. Look for: the File Explorer as the Files app's folder tree (.context \u203a story-map.md, cart.py, no labels); the story-map line with a \u25b8 and 'realized by Cart.add' after it; opening it shows cart.py lines 14\u201315 under the line.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup"
+    },
+    {
+      "id": "828a84dc0555",
+      "text": "The person: the guidance page's Story Explorer pane (plain list: 'Sell Books' with a blue dot, stories as plain text, a 'changed' pill) must look like the canvas's story explorer (explorer.dc.html): an orange \u203a / \u2304 chevron on each row that has children, the kind icon before each name (story page icon, Background icon, scenario icon), epic in orange mono caps, stories and scenarios semibold, steps in mono set in under their scenario with And/But one level further, the selected row shaded orange with the orange bar. A changed story shows in orange as the Files app marks changes, no 'changed' pill. Redraw every Story Explorer pane in GuidancePage.dc.html with treeRow/TREE_TEXT as the canvas explorer draws it. DECIDED 2026-12-10: the person approved the review ('yes'); committed in 88fcda286. The review of 4249e9da5ee9 found row details still off (cards 3371f5cb0c52, cb9b66611d20).",
+      "steps": [
+        {
+          "text": "Overlays: none (prototype). Read explorer.dc.html's rows (.sm-row/.sm-chev/.sm-k0..k3, sm-icon SVGs for epic, sub-epic, story, Background, scenario, example; 16px per level, step text at 64px, And/But at 80px). Story Explorer panes: 19 in SCENES/ACTS (L() lines) and 26 in STEP_SCENES (14 distinct), none carrying their nodes' kinds except a few kind chips",
+          "state": "done"
+        },
+        {
+          "text": "GuidancePage.dc.html (uncommitted): explorerRow/explorerKind draw every Story Explorer pane row (treeRow now gets the pane's lines). Kind from its kind chip, else its place in the tree: a row over steps is a scenario, over scenarios a story, over stories an epic (sub-epic when under one, or closed); a top row is an epic unless one of the demo's stories; Given/When/Then/And/But rows are steps; Background rows Background; Increment rows drawn as epics; a practice's root row Practice. Orange \u203a turned down when open, the kind icon (Background icon added to KIND_MARKS), epic orange mono caps, sub-epic mono caps on #1A1A1E, stories and scenarios semibold, steps mono with no icon set 18px in under their scenario and And/But 16px further, 16px per level, selection orange shade with the #C64514 bar, changed rows #E5531A with no pill; no practice dot; label chips (changed, N scenarios, story map card, selected, kind words) dropped",
+          "state": "done"
+        },
+        {
+          "text": "node --check passes; 701 acts and 634 step scenes render with no error; every Story Explorer pane's computed kinds listed and checked (scratchpad ex6.txt): e.g. Sell Books epic \u203a Fill Cart sub-epic; Increment 3 \u203a Add Book To Cart story \u203a Add One Book scenario; Fill Cart \u203a Add Book To Cart \u203a Add one book \u203a Given the cart is empty step",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Does the guidance page's Story Explorer pane now look like the canvas's own story explorer (your image 2)? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796948691-95e2), then in the Story explorer: Deliver Work With Context Guidance \u203a Track Changes In Git \u203a View Changes In Every UI \u203a The Story UI and the Story Explorer mark the changed story. Click its Then and look at the Story Explorer pane: orange chevrons, a kind icon before each name, the epic in orange capitals, Place Order in orange with no 'changed' pill.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup"
+    },
+    {
+      "id": "6fe73c2ba91d",
+      "text": "Guidance page: parent pane without orange. (Grey border, raised title bar and a PARENT OF label; orange stays only on what is selected or pressed.)",
+      "steps": [
+        {
+          "text": "Redrew the parent mark without orange. The parent pane has a neutral #9B9BA8 border with no inset shadow and a raised #1B1B20 title bar. Its role reads as a mono caps label in text colour, PARENT OF \u2026. The sync mark \u25c6 and the sync-bar chip are text colour on raised, with a #9B9BA8 border. Orange stays only on what is selected or pressed. Checks: node --check passes; renderVals 701/0 and 634/0. Published as version 1796949893-8cfd.",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Parent pane: can you tell which pane is the parent, with no orange on it? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796952784-937d), play mode, Story explorer: Interact With Generated Content Using Guidance Panel \u203a Drive Child Windows From A Parent, any scenario. Click Given, When, Then.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup"
+    },
+    {
+      "id": "d63533981fe3",
+      "text": "Guidance page: only abd.works colours. DECIDED 2026-12-10, the person: \"yes\" (the stickies stay yellow; every other colour comes from the abd.works palette).",
+      "steps": [
+        {
+          "text": "Replaced each colour with its brand token:\n- #6B6B76 and #C8C8D0 became muted #9B9BA8 and text #E8E8ED;\n- #3A3A40 became border #2A2A2A;\n- #4A4A52 (dim text, a disabled button, the repo slash, an unavailable practice) became muted at 0.5 opacity;\n- the blue tone #3B82F6 became the accent #E5531A (those cards are a selection and its comment);\n- the select-blue #60A5FA became the accent for the open file and the \u2197 link, and the change colour for the change bar;\n- the Story UI stickies became amber on dark, rgba(245,158,11,0.16) with text #E8E8ED and a 3px #F59E0B left edge.\nLeft as they are: the practice colours, which copy the running apps' practice colours and have no brand token. Checks: node --check passes; renderVals 701/0 and 634/0. Published as version 1796949893-8cfd.",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Colours: are the stickies still yellow and every other colour from the abd.works palette? Open https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc (version 1796952784-937d), play mode, Story explorer: Move Work Forward From Chat Bar \u203a Work Fidelity Outputs In Chat Bar \u203a Edit Story Map Files In Story UI, any scenario. Click Given, When, Then. \u2014 answered 2026-12-10: \"yes\"",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Mockup"
+    },
+    {
+      "id": "520644b1e0a7",
+      "text": "The person: 'should be done with code: you answer, click save, and MCP -> python sends the message; remove from active decisions; maybe a sent back for further work status so we don't see it; don't wait for AI'. In tools/prompt_queue: when the person saves an answer to a decision in the queue band, the server, in code with no AI turn: (1) records the answer on the card's step with the date and the person's words; (2) sends it straight to the robot that owns the card (as an interruption it reads at its next tool round, and a message to the lead chat when the card is the lead's); (3) takes it off the active decisions at once: an approval ticks the [human review] step; any other answer puts the card in a new 'sent back for further work' state that keeps it off the decision list until the robot adds a new review step. The prompt the lead gets then only reports what was done; drop 'A [human review] step stays the person's to tick'.",
+      "steps": [
+        {
+          "text": "Overlays: cdd_claude_mod (the queue band). Read tools/.context/module-context.md (PromptQueue), prompt_queue.py's decisions and the band's answer box. Flows: Python Item.answer = Flow B (prompt_queue_spec covers Item/ItemSteps); the mod's save calling MCP and $.session.send to a robot's sub-agent = Flow A (new boundary: the band sending a sub-agent a message), so a real run in the band is the person's to verify",
+          "state": "done"
+        },
+        {
+          "text": "Server: item.answer(step, answer) records the answer with its date on the step; an approval ticks the [human review] step, any other answer makes it a [sent back] step, off the decisions until the robot adds a new review step; a card's own [decision required] answer clears its wait. Implement Clean Engineering code, BDD specs in prompt_queue_spec.py first",
+          "state": "done"
+        },
+        {
+          "text": "Band: saving the answer calls item.answer, then sends the answer straight to the card's robot's sub-agent ($.session.send) or to the lead, and the lead gets a prompt that only reports what was done; words in queue-instructions.md (line 'A [human review] step stays the person's to tick in the band.' removed), fixture and module-context updated; register.test.tsx",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Does an answer leave this list at once? Type /reload-plugins, then answer any decision here. Look for: it disappears as soon as you press Enter.",
+          "state": "done"
+        },
+        {
+          "text": "[human review] When you answer a decision in the queue band and press Enter, does it go straight to the robot and leave the list of waiting decisions at once, with no wait for the lead? There is no canvas for this one: it happens in the queue band above this chat's prompt box, once the chat bar has reloaded the queue mod (reload the plugin or start the chat again). (1) Open the queue band and look under the decisions waiting. (2) On a robot's review question, type an answer that asks for more work, such as \"move the legend left\", and press Enter. (3) Then answer another review question with \"yes, looks good\" and press Enter. Look for: each question leaves the waiting list as soon as you press Enter; the robot's queue shows the step now starting [sent back] with today's date and your words; the approved step is ticked, with your words and the date after it; the robot gets your answer in its own conversation; and this chat gets only a short note saying it is already handled and asks nothing of it. The old line saying a review step stays yours to tick must be gone from that note.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Queue"
+    }
+  ]
+}

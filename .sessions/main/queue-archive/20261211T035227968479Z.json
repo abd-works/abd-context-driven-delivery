@@ -1,0 +1,16 @@
+{
+  "chat": "95015c6b-888e-4799-97a9-8ae0278642ef",
+  "taken_off": "2026-12-11T03:52:27.968479+00:00",
+  "prompts": [
+    {
+      "id": "861e8c31fdec",
+      "text": "[sent back] The person sent back step 6 of card [4249e9da5ee9]: \"i semt nu fixes to you'\". It asked: Commit 88fcda286, GuidancePage.dc.html: the dark surfaces, fonts, 4px corners, orange-only-when-chosen pills and the Story Explorer rows are right. Problems: (1) drop shadows on the hover block (line 181) and the failure icon's pulse ring (1027); (2) the parent pane drawn in orange (874/1016), though being the parent is not a selection or action; (3) the selection bar 4px against the explorer's 10px (347); (4) tree depth as margin, so hover and selection shading moves right each level (523\u2013524, 545); (5) treeRow indents 12px against 16px and adds a practice dot the explorer has not (542, 545); (6) every scenario semibold, where the explorer makes it semibold only when on or selected (507, 472); (7) a changed node in the Story Explorer forced to orange instead of the change colour #F2A07A (515, 524); (8) status blue #3B82F6 is no brand colour (892); (9) Story UI stickies still light-theme on the dark page (911); (10) greys outside brand.css tokens (37, 112, 174, 187, 905, 985; low).",
+      "robot": "Mockup",
+      "title": "Fix the guidance page's remaining look problems: parent pane colour, status blue, sticky theme, stray greys",
+      "refers_to": {
+        "item": "4249e9da5ee9",
+        "step": 6
+      }
+    }
+  ]
+}
