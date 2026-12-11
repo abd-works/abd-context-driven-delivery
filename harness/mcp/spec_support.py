@@ -15,6 +15,7 @@ from collections.abc import AsyncIterator
 from datetime import timedelta
 from pathlib import Path
 
+from harness.git.folder_deletion import FolderDeletion
 from harness.mcp.cdd_home import CDD_HOME_ENV, CddHome
 from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER, SERVER_PORT_ENV, McpAddress
 from harness.mcp.mcp_daemon import CONNECT_SCRIPT, SERVER_OWNER_ENV, McpDaemon
@@ -106,7 +107,9 @@ class SpecServer:
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
-        shutil.rmtree(self.home.folder, ignore_errors=True)
+        # The mods the home published carry the checkout's read-only folder flags, which a plain removal cannot delete
+        # on Windows, so every stopped server left an empty home in the temp folder.
+        FolderDeletion(self.home.folder).delete()
 
     @contextlib.asynccontextmanager
     async def chat(self, project: Path | str | None, seconds: float | None = None) -> AsyncIterator[object]:

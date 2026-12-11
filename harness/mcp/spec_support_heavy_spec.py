@@ -40,6 +40,11 @@ with description("a spec's cdd server") as self:
         with it("should name none once stopped, as before it was installed"):
             expect(os.environ.get(CHATS_FOLDER_ENV)).to(equal(None))
 
+        # The mods its home publishes are copied from the checkout with their folders' read-only flag, which a plain
+        # removal could not delete on Windows, so each stopped server left an empty home in the temp folder (card afabddc1171d).
+        with it("should leave no folder of its home behind once stopped"):
+            expect(self.server.home.folder.exists()).to(equal(False))
+
     # A spec that names its own chats folder reads the chats the server writes there.
     with context("installed for a spec that names its own chats folder"):
         with before.all:
