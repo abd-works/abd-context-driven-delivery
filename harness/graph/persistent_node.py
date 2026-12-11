@@ -102,6 +102,8 @@ _NEITHER_DRAWN_NOR_CODED = ("move_before", "edit_description")
 # The edits only a heading's lines write: a markdown file besides the node's own writes them on its card's heading,
 # while code writes no line of a move or a description, and takes out a node it declares as a format of its own.
 _HEADING_EDITS = ("move_before", "edit_description", "remove")
+# The one fact each edit every kind of node has changes, as a format's adapter names the facts it leaves out.
+_FACT_EDITED = {"edit_description": "description", "move_before": "order"}
 # The ways the file its tools named a node by writes an edit as the edit is made, when it is code.
 _WRITTEN_AS_MADE = (EditWrite.OWN_LINES, EditWrite.RENDERED)
 
@@ -1010,7 +1012,7 @@ class PersistentNode(ModelNode):
         needing = [written for written in switched_on if log.position_of(written) < change.position]
         if not needing or self._behind_in(needing, change):
             return
-        if len(needing) < len(switched_on):
+        if len(needing) < len(switched_on) or self.edit_left_out_by(format, change):
             self._passed_in(needing, change.position)
             return
         try:
@@ -1025,6 +1027,22 @@ class PersistentNode(ModelNode):
             self._told_failed(FailedWrite(change, format, self.change_file, f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)
             return
         self._passed_in(needing, change.position)
+
+    def edit_left_out_by(self, format: str, change: NodeChange) -> bool:
+        """Whether change edits only a fact of this node that format leaves out (``fact_edited``), as format's adapter
+        names the facts it leaves out (``facts_left_out``), such as the interactions a drawing never draws: format holds
+        nothing the edit changes, so it passes it, every format deciding so alike."""
+        fact = self.fact_edited(change)
+        practice = self._practice
+        return bool(fact) and practice is not None and fact in getattr(practice.formats.adapter_class(format), "facts_left_out", ())
+
+    def fact_edited(self, change: NodeChange) -> str:
+        """The one fact of this node change edits, named as format adapters name the facts they leave out: the field an
+        edit_field names, the description, or the order a move changes; empty for an edit of more than one fact, such as
+        a rename or a removal. A kind whose own edits change one fact names it."""
+        if change.operation == "edit_field":
+            return str(change.arguments.get("field", ""))
+        return _FACT_EDITED.get(change.operation, "")
 
     def _passed_by_others(self, format: str, writing: set[str], change: NodeChange) -> None:
         """Pass change for each fidelity with format switched on that is none of writing, the fidelities that write the

@@ -145,6 +145,10 @@ class InteractionNotFound(ValueError):
         super().__init__(f"{holder.name!r} has no interaction {interaction!r}; its interactions are {names}")
 
 
+# The tools that add, pair or take out a screen's or a control's interaction.
+INTERACTION_EDITS = ("new_interaction", "set_interaction_pair", "remove_interaction")
+
+
 class ServesStories(UxNode):
     """A node of the map that serves stories: a screen, or a control on it.
 
@@ -163,6 +167,21 @@ class ServesStories(UxNode):
         self.unwritten_links: List[str] = []
         # What it serves, in the notation every text format lists it in.
         self.served = Served(self)
+
+    def fact_edited(self, change: Any) -> str:
+        """The one fact change edits: its interactions, for each tool that adds, pairs or takes out one; else as every
+        node's."""
+        return "interactions" if change.operation in INTERACTION_EDITS else super().fact_edited(change)
+
+    def lines_written_in(self, format: str, change: Any) -> bool:
+        """Write change in format: an interaction edit in a format besides its own file's that holds the map's screens
+        and their interactions, such as a mockup's page, where the graph places this node in no file has nothing to
+        write when that format is another fidelity's, as a page of the mockup is beside the information architecture's
+        map (``_nothing_to_write_in``). A format that leaves interactions out passes the edit before it is asked
+        (``edit_left_out_by``)."""
+        if change.operation in INTERACTION_EDITS and format != self.lines_format and self._other_place_in(format) is None:
+            return self._nothing_to_write_in(format)
+        return super().lines_written_in(format, change)
 
     def show_story(self, story: Node | str) -> None:
         """A story this node serves: the Story, or the link a format writes to it, ``[Story](#epic/story)``."""

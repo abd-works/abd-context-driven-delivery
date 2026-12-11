@@ -431,6 +431,10 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
     cli_timeout_seconds: float = _CLI_TIMEOUT_SECONDS
     map_file_suffixes = (".drawio",)
     holds_whole_map = False
+    # The facts of a node the format does not hold, so an edit of one alone passes it (``PersistentNode.edit_left_out_by``):
+    # a screen's description, image and prototype, and a control's interactions and bound field, as the fidelity's
+    # ``leaves_out`` says.
+    facts_left_out = ("interactions", "description", "image", "prototype", "bound_field", "bound_property")
     not_a_map_failures = (UnreadableDrawio,)
 
     def reads_file(self, file: Path, text: str) -> bool:

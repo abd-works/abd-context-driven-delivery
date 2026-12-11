@@ -106,6 +106,20 @@ with description("a node of a UX map edited in its JSON document, drawn in the d
         with it("should draw the control in its region"):
             expect(self.map.controls()).to(contain(("Checkout Now", "button")))
 
+    # Card f7bd13ba6cb7 (issue #184): a move was passed by every drawing, so a region drew its controls in their old order.
+    with context("a control moved before another"):
+        with before.all:
+            self.map = _DrawnMap()
+            control, other = self.map.node("StoryDemoControl", "Products"), self.map.node("Control", "Browse")
+            control.moved_before(other)
+            self.written = self.map.drawn(control, _change(control, "move_before", {"other": other.path}))
+
+        with it("should be drawn"):
+            expect(self.written).to(be_true)
+
+        with it("should draw the control before the other in its region"):
+            expect([name for name, _ in self.map.controls()]).to(equal(["Products", "Browse"]))
+
     with context("a screen a transition joins renamed"):
         with before.all:
             self.map = _DrawnMap()

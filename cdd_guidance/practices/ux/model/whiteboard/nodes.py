@@ -216,6 +216,11 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
     transition_type = WhiteboardTransition
     map_file_suffixes = (Whiteboard.SUFFIX,)
     holds_whole_map = False
+    # The facts of a node the format does not hold, so an edit of one alone passes it (``PersistentNode.edit_left_out_by``):
+    # a screen's layout, description, image and prototype, and a control's label and interactions, as the fidelity's
+    # ``leaves_out`` says, and the order of screens, regions and controls, since the board keeps each element where it
+    # was placed.
+    facts_left_out = ("interactions", "description", "image", "prototype", "layout", "label", "order")
     first_left = 80
     first_top = 120
 

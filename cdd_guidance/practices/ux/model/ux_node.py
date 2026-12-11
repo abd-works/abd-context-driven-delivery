@@ -51,7 +51,11 @@ class UxNode(PersistentNode):
 
     def writes_edit_in(self, format: str, edit: str) -> EditWrite:
         """How format writes edit of a UX node: a field is written by rendering the node's record through each format's
-        adapter (``PersistentNode.rendered``); any other edit as every node's."""
+        adapter (``PersistentNode.rendered``); a move is drawn again in a drawing that holds the order, as a region's
+        strip of controls in draw.io lists them in the order the map keeps them, a drawing that keeps each element
+        where it was placed passing it (``edit_left_out_by``); any other edit as every node's."""
+        if edit == "move_before" and format in DRAWN_FORMATS and format != self.lines_format:
+            return EditWrite.DRAWN_AGAIN
         return self._renders_in(format, edit) if edit == "edit_field" else super().writes_edit_in(format, edit)
 
     def field_edited(self, field: str, text: str) -> UxNode:
@@ -67,13 +71,17 @@ class UxNode(PersistentNode):
         each node's record on lines of its own, as the JSON document does, says how; any other refuses it."""
         raise OwnLinesNotWritten(self, f"new {node_type}")
 
+    def holds_screens_in(self, format: str) -> bool:
+        """Whether format's file holds the map's screens and their parts, as every format but the UX context does."""
+        return getattr(self._practice.formats.adapter_class(format), "holds_screens", True)
+
     def lines_written_in(self, format: str, change: Any) -> bool:
         """Write change in format, as every node writes it, unless format's file holds none of the map's screens and
         their parts, as the UX context holds only the map's scope and notes: there it has nothing to write. A field
         written in a drawing is drawn as a rename is (``_drawn_renamed``), each element of the drawing paired with the id
         the render now gives it, since a field can be part of that id, as a board keys a region by its area: drawn again
         without the pairing, the element under its old id would stay beside the new one."""
-        if not getattr(self._practice.formats.adapter_class(format), "holds_screens", True):
+        if not self.holds_screens_in(format):
             return True
         if format in DRAWN_FORMATS and change.operation == "edit_field":
             return self._drawn_renamed(format, change)
