@@ -9,8 +9,9 @@ import type { EngineInterface, Timer, UiFocusInput, UiFocusResult } from 'claude
  * once it names an element (a rewrite must name another), so the band can only keep the ring off its elements while it
  * is off them.
  *
- * So while the ring is on no element, the person's move onto one is kept from landing: a click's focus move comes before
- * its press, and nothing else tells it from Tab. The band moves the ring there itself once BUTTON_HELD_MS has passed with
+ * So while the ring is on no element, the person's move onto one is kept from landing: a click's focus move usually comes
+ * before its press, and nothing else tells it from Tab, though the desktop can also raise the press first, which marks
+ * the move after it as that click's at once. The band moves the ring there itself once BUTTON_HELD_MS has passed with
  * no press on that element, as after the first Tab into the band; a press, the person's move onto another element, or the
  * band closing cancels it. A second move onto the same element is held back the same way, since it may be a click on
  * the element the first Tab reached as well as a second Tab: a press then cancels both, and with no press the band moves
@@ -40,11 +41,12 @@ export const BUTTON_HELD_MS = 250
 /** The rest of a ui.focus chain, which lands the move. */
 type LandMove = (e: UiFocusInput) => Promise<UiFocusResult>
 
-/** One of the person's moves or presses in the band: the element and when. */
-type RingMove = { element: string; at: number }
+/** The person's last press in the band: the element and when. */
+type Press = { element: string; at: number }
 
-/** The first Tab into the band, held back until no press has come, and the timer that moves the ring there. */
-type HeldMove = RingMove & { timer?: Timer }
+/** The first Tab into the band, held back until no press has come, and the timer that moves the ring there; the held
+ * move is known by its object, so a timer that fires after another move replaced it finds it gone. */
+type HeldMove = { element: string; timer?: Timer }
 
 /** What the band answers the person's focus move with: let it land, keep it from landing, or keep it from landing and
  * hold it, to move the ring there itself once no press has come. */
@@ -56,7 +58,7 @@ type RingAnswer = 'land' | 'keep' | 'hold'
  * and changing, so a press and the held move's timer never act on what the other has already changed. */
 export class BandRing {
   private ringOn: string | undefined
-  private pressed: RingMove | undefined
+  private pressed: Press | undefined
   private held: HeldMove | undefined
   /** The held move whose time came, waiting for the band's next draw to make it, so a band that is gone, and draws no
    * more, makes no move. */
@@ -70,8 +72,8 @@ export class BandRing {
   }
 
   /** How to answer the person's move onto element (undefined: off the band's elements): it lands while the ring is on
-   * an element; while it is on none, a move whose element was pressed just before is kept from landing, and any other is
-   * held back until it is known not to be a click's. */
+   * an element; while it is on none, a move onto an element pressed just before is a click's whose press came first, and
+   * is kept from landing, and any other is held back until no press on its element shows it was not a click's. */
   personMoved(element: string | undefined): RingAnswer {
     this.stopHeldMove()
     if (element === undefined || this.ringOn !== undefined) return 'land'
@@ -88,8 +90,9 @@ export class BandRing {
     this.ringOn = element
   }
 
-  /** The person pressed element, noted as the press starts, before its handler waits on anything, so a focus move that
-   * follows it is known as its click's, and a first Tab held back onto element is a click's after all. */
+  /** The person pressed element, noted as the press starts, before its handler waits on anything: a move held back onto
+   * element came before this press and was its click's, so it is cancelled, and a move onto element that follows the
+   * press, as the desktop can raise them, is known as its click's too. */
   pressedOn(element: string): void {
     this.pressed = { element, at: Date.now() }
     if (this.held?.element === element || this.due?.element === element) this.stopHeldMove()
@@ -98,7 +101,7 @@ export class BandRing {
   /** Hold the person's move onto element back, the timer moving the ring there; replaces any held before. */
   hold(element: string, timer: (held: HeldMove) => Timer | undefined): void {
     this.stopHeldMove()
-    const held: HeldMove = { element, at: Date.now() }
+    const held: HeldMove = { element }
     this.held = held
     held.timer = timer(held)
     if (held.timer === undefined) this.held = undefined
