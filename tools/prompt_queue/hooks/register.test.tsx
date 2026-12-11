@@ -6,7 +6,7 @@ import { storyPathRuns } from './queue/queue-view'
 import { nodeLinkName } from './queue/decision-links'
 import { agentsAtWorkAfter, QUEUE_READ_RETRY_MS } from './queue/prompt-queue'
 import { CLICK_WINDOW_MS, drawsKey } from './queue/focus-ring'
-import type { ClosingSessionJson, RobotSessionJson } from '../types'
+import type { ClosingSessionJson, RobotSessionJson, StepDirection } from '../types'
 
 const BAND = {
   plugin: 'prompt-queue',
