@@ -2178,6 +2178,24 @@ with description("a story map edited through its tools") as self:
             with it("should leave the knowledge graph holding no node read from the folder its old path names"):
                 expect(_files_held_under(self.project, f"story_tests/{CHAT_BAR_FOLDER}/")).to(equal([]))
 
+        with context("with a sub-epic moved one level deeper, its scenarios file linking a document above story_tests (card c2d6d17c39bf)"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button of the [Repo](../../../space/repo/.context/repo-model.md#repo)\n")
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.project.call("epic.new_epic", **self.project.named("Deploy Story UI App"), name="Host Apps")
+                with _no_file_read_again():
+                    self.project.call_from_chat("epic.move_under", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), parent=self.project.named("Host Apps"))
+                self.moved = SCENARIO_FILE.replace("move-work-forward-from-chat-bar/", "deploy-story-ui-app/host-apps/")
+                self.scenario = "deploy-story-ui-app/host-apps/integrate-practice-content-editor-apps-in-chat-bar/open-story-ui-side-panel-from-chat-bar/press-opens-the-editor"
+
+            with it("should write its link to reach the document from the new folder"):
+                expect(self.project.text(self.moved)).to(contain("the side panel button of the [Repo](../../../../space/repo/.context/repo-model.md#repo)\n"))
+
+            with it("should hold the step in the knowledge graph with the link as its file now writes it"):
+                stories = ToolCall({}, self.project.root).session.graph.practices.named("stories").reading.in_graph
+                expect([node.get_fact("written_text") for node in stories.nodes_at_path(f"{self.scenario}/step-1")]).to(equal(["the Person presses the side panel button of the [Repo](../../../../space/repo/.context/repo-model.md#repo)"]))
+
         with context("with a story moved before a story of another epic, its story test in Python in its own folder"):
             with before.all:
                 self.project = StoryMapProject.fresh()

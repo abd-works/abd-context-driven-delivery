@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.graph import WRITTEN_IN_FACT
+from harness.graph.node_names import NodeNames
+from cdd_guidance.practices.stories.model.story_folder_moved import RELATIVE_LINK
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
@@ -21,10 +23,11 @@ class StoryFilesMovedInGraph:
     read from a folder under the old folder the move emptied, such as the package a folder of code is, is read from the
     same folder under the new one, or given up when there is none."""
 
-    def __init__(self, graph: Graph, moved: list[tuple[Path, Path]], folders: tuple[Path, Path]) -> None:
+    def __init__(self, graph: Graph, moved: list[tuple[Path, Path]], folders: tuple[Path, Path], links: dict[Path, dict[str, str]] | None = None) -> None:
         self._graph = graph
         self._moved = moved
         self._folders = folders
+        self._links = links or {}
 
     @property
     def held(self) -> list[tuple[Path, Path]]:
@@ -63,8 +66,11 @@ class StoryFilesMovedInGraph:
             if self._read_of(nodes, new):
                 self._dropped(nodes, [node for node in read if node.source is not None and node.source.file == was])
                 continue
+            links = self._links.get(new, {})
             for node in read:
                 self._read_from(nodes, node, was, now)
+                if node.source is not None and node.source.file == now and links:
+                    _links_rewritten_in(node, links)
         self._folders_moved_in(nodes, root)
         nodes.graph.practices.rebuild_trees([nodes.root.practice])
 
@@ -112,3 +118,45 @@ class StoryFilesMovedInGraph:
 def _under(file: str, folder: str) -> bool:
     """Whether file, a path from a practice's source root, is folder or lies under it."""
     return file == folder or file.startswith(f"{folder}/")
+
+
+def _links_rewritten_in(node: Node, links: dict[str, str]) -> None:
+    """Have node write each relative link its moved file rewrote (``links``, old target to new) as the file now writes
+    it, as a read of the file there would give it: in its name, its facts, and what it keeps of what it was read with,
+    such as the line a markdown step was read from, which its words with their links are worked out from."""
+    name = _value_rewritten(node.name, links)
+    if name != node.name:
+        NodeNames(node.practice.reading.in_graph).call(node, name)
+    for attribute, value in list(vars(node).items()):
+        if attribute in _NOT_REWRITTEN:
+            continue
+        rewritten = _value_rewritten(value, links)
+        if rewritten is not value:
+            setattr(node, attribute, rewritten)
+    for fact, value in list(node.data.items()):
+        rewritten = _value_rewritten(value, links)
+        if rewritten is not value:
+            node.set_fact(fact, rewritten)
+
+
+_NOT_REWRITTEN = frozenset({"name", "node_id", "data"})
+"""What a node keeps that the rewrite leaves: its name, which ``NodeNames`` changes, its id, and its facts, which
+``set_fact`` changes."""
+
+
+def _value_rewritten(value, links: dict[str, str]):
+    """value, a fact, a name or what a node keeps, with each link target in links written as its new target; value
+    itself when it writes none of them, so a list of nodes, or any value the rewrite does not change, stays the one the
+    node holds."""
+    if isinstance(value, str):
+        if "](" not in value:
+            return value
+        rewritten = RELATIVE_LINK.sub(lambda link: f"]({links.get(link.group('target'), link.group('target'))}{link.group('anchor') or ''})", value)
+        return value if rewritten == value else rewritten
+    if isinstance(value, (list, tuple)):
+        each = [_value_rewritten(item, links) for item in value]
+        return value if all(new is old for new, old in zip(each, value)) else type(value)(each)
+    if isinstance(value, dict):
+        each = {key: _value_rewritten(item, links) for key, item in value.items()}
+        return value if all(each[key] is item for key, item in value.items()) else each
+    return value

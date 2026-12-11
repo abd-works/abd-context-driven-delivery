@@ -388,11 +388,12 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         story_tests = self._story_tests_folder
         if story_tests is None:
             return False
+        folder_moved = StoryFolderMoved(story_tests, old_path, new_path, suffix)
         try:
-            moved = StoryFolderMoved(story_tests, old_path, new_path, suffix).moved()
+            moved = folder_moved.moved()
         except StoryFileInTheWay as in_the_way:
             raise StoryMapEditRefused(self._model, "save", str(in_the_way)) from in_the_way
-        in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path))
+        in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path), folder_moved.links_rewritten)
         held = in_graph.held
         if held:
             self._session.session_graph.changed_in_place([place for pair in held for place in pair], in_graph.made)
