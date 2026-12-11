@@ -1,6 +1,6 @@
 {
   "name": "guidance page",
-  "scope": "[Decoupled And Synchronized UIs](#increments/decoupled-and-synchronized-uis)",
+  "scope": "[Decoupled And Synchronized UIs](#increments/decoupled-and-synchronized-uis) [Manage Comments And Reviews](#interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews)",
   "story_references": [],
   "object_references": [],
   "context": {

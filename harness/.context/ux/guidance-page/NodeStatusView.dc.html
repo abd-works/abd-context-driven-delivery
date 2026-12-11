@@ -12,18 +12,18 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0}
-.ns-tip{display:none}
-.ns:hover .ns-tip{display:flex}
 </style>
 </helmet>
-<!-- NodeStatusView: one node's status in its top left corner, drawn the same way in every pane: the changed mark while the node changed since the last commit, and its stage counts, (triage) (backlog) (in progress) (done), while any card on the queue is about it; pointing at the counts lists those cards by their titles, and pressing them opens the right panel on that node's cards. A node with neither draws nothing. -->
-<span class="ns" style="position: relative; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0">
+<!-- NodeStatusView: one node's status in its top left corner, drawn the same way in every pane: the changed mark while the node changed since the last commit, and its stage counts, (triage) (backlog) (in progress) (done), while any card on the queue is about it; pointing at the corner lists those cards by their titles, or says no card is about the node, and pressing the counts opens the right panel on that node's cards. A node with neither draws nothing until it is pointed at. -->
+<span onMouseEnter="{{pointAt}}" onMouseLeave="{{pointAway}}" style="position: relative; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; min-width: 8px; min-height: 10px">
 <sc-if value="{{isChanged}}" hint-placeholder-val="{{true}}">
 <span role="img" aria-label="Changed since the last commit" title="Changed since the last commit" style="{{changedStyle}}">●</span>
 </sc-if>
 <sc-if value="{{hasCounts}}" hint-placeholder-val="{{true}}">
 <button type="button" aria-label="{{countsLabel}}" onClick="{{open}}" style="{{countsStyle}}"><sc-for list="{{counts}}" as="count" hint-placeholder-count="4"><span title="{{count.stage}}" style="{{count.style}}">({{count.n}})</span></sc-for></button>
-<div role="tooltip" class="ns-tip" style="{{tipStyle}}">
+</sc-if>
+<sc-if value="{{tipShown}}" hint-placeholder-val="{{false}}">
+<div role="tooltip" style="{{tipStyle}}">
 <span style="{{tipHeadStyle}}">{{tipHead}}</span>
 <sc-for list="{{titles}}" as="title" hint-placeholder-count="2"><span style="{{title.style}}">{{title.text}}</span></sc-for>
 </div>
@@ -43,6 +43,7 @@ class Component extends DCLogic {
     const s = this.props.status || EXAMPLE;
     const counts = s.counts || [0, 0, 0, 0];
     const hasCounts = counts.some(n => n > 0);
+    const titles = s.titles || [];
     return {
       isChanged: !!s.changed,
       changedStyle: 'font-size: 9px; line-height: 1; color: ' + BRAND.accentSoft + ';',
@@ -51,10 +52,14 @@ class Component extends DCLogic {
       countsLabel: 'Cards about this node: ' + STAGES.map(([stage], i) => (counts[i] || 0) + ' ' + stage).join(', ') + '. Press to open them in the right panel',
       countsStyle: MONO + 'display: inline-flex; gap: 2px; font-size: 10px; line-height: 1.2; padding: 0 3px; border-radius: 4px; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';',
       open: () => s.open && s.open(s.path),
-      tipStyle: 'position: absolute; top: 100%; left: 0; z-index: 20; margin-top: 2px; min-width: 200px; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 4px; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';' + (s.hover ? ' display: flex;' : ''),
+      // the tooltip while the corner is pointed at: by the person's pointer here, or by the page (status.hover)
+      tipShown: !!(s.hover || (this.state && this.state.pointed)),
+      pointAt: () => this.setState({ pointed: true }),
+      pointAway: () => this.setState({ pointed: false }),
+      tipStyle: 'position: absolute; top: 100%; left: 0; z-index: 20; margin-top: 2px; min-width: 200px; display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 4px; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';',
       tipHeadStyle: MONO + 'font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: ' + BRAND.muted + ';',
-      tipHead: (s.titles || []).length + ' queued ' + ((s.titles || []).length === 1 ? 'card' : 'cards'),
-      titles: (s.titles || []).map(text => ({ text, style: 'font-size: 12px; color: ' + BRAND.text + '; white-space: nowrap;' })),
+      tipHead: titles.length ? titles.length + ' queued ' + (titles.length === 1 ? 'card' : 'cards') : 'No card on the queue is about this node',
+      titles: titles.map(text => ({ text, style: 'font-size: 12px; color: ' + BRAND.text + '; white-space: nowrap;' })),
     };
   }
 }
