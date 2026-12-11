@@ -28,3 +28,11 @@ Decisions the lead and the robots made while the person slept, each to be checke
 19. **graph_incremental_heavy_spec still fails 18/18 with 30 GB free.** The cause is not disk space: its scratch copy's paths are about 270 characters, over Windows' 260 limit. Queued to Graph as 53ff8f50755c.
 20. **Correction to 18: the 07:19 restart really failed.** The front door kept the old server, so the ping that answered came from the old one. A second cdd.restart at 07:23 UTC worked: server pid 1876, front door renewed because it ran older code. Live now: d1b3fc7ef, 6f0d8f4d7, 6c2cab4f6, a97a72b69, 9bbaa5600 and everything before them. Card d5ca25161b35 (lead) now says why the new server published its address but never answered its own port.
 21. **graph_build_heavy_spec: 16/17 pass with free disk.** The one miss is a ping at 2.36 s against a 2 s budget, while three robots worked. Added to Graph's card 53ff8f50755c to rerun on a quiet machine. put_off_save_heavy_spec: 7/7.
+22. **Queue: the four remaining band focus cards done in one commit, f8f11684f** (f4998266b194, 91ea8bba96d2, 24a641ee575c, c652b1aa010a). 512 plugin tests pass. Live after your /reload-plugins. Decided by Queue:
+    - the ring's state is kept in memory, one ring per band, so a press and the timer can't race;
+    - the ring resets whenever the band is collapsed, replaced or redrawn without the element holding it;
+    - two quick Tabs land on the first element, not the second, because the band can't know which element comes next;
+    - the very first Tab still waits 250 ms, since nothing but the press tells a click from a Tab;
+    - movedTo is removed, and the tests now use a clock whose cancel works.
+    **Check after reloading:** Tab, Tab into the band, and close and reopen it.
+23. **The restart card d5ca25161b35 goes to a new robot, Server** (harness/mcp, no robot owned it), because Queue is free and it's a real investigation. The lead's findings so far are a step on the card.
