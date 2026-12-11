@@ -384,6 +384,17 @@ with description("Clean Engineering reading code into its graph"):
         with it("should no longer list the file as one that does not parse"):
             expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
 
+    # Card 73e32fe5b805: a file deleted since is no file a read decides, so its folder drops it because it is gone.
+    with context("with a file that did not parse deleted and refreshed"):
+        with before.all:
+            self.fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
+            (self.fixture.root / "shop/broken.py").unlink()
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/broken.py")])
+            self.shop = next(node for node in self.fixture.practice.reading.in_graph.nodes("Module") if node.name == "shop")
+
+        with it("should no longer list the file deleted as one that does not parse"):
+            expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
+
     # Card 6f0dc3a37b1d: the documentation a sibling wrote is kept only while the file is as the read that parsed it
     # found it, so an edit the kept time and size cannot tell apart, or one made while a read parsed the file, is read.
     with context("with a sibling edited while a read parses it"):
