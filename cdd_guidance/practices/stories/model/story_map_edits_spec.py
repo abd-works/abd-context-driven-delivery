@@ -2115,6 +2115,14 @@ with description("a story map edited through its tools") as self:
             with it("should put the new scenario in after the story's last scenario in its story test"):
                 expect(self.project.text(STORY_TEST_FILE).splitlines()[7:]).to(equal(['    with scenario("Press closes the editor"):', "        pass"]))
 
+            # Card 7f1d5a4349a6: the scenario went into a new scenarios file in the story's folder, a second file of the
+            # story's scenarios beside the one the graph names.
+            with it("should put the new scenario in after the story's last scenario in the scenarios file that holds them"):
+                expect(self.project.text(SCENARIO_FILE)).to(contain("*When* the Person presses the side panel button\n\n#### Scenario: Press closes the editor"))
+
+            with it("should write no scenarios file in the story's folder"):
+                expect((self.project.root / FIRST_SCENARIOS_FILE).exists()).to(be_false)
+
         with context("with an epic renamed"):
             with before.all:
                 self.project = _snapshot_project()

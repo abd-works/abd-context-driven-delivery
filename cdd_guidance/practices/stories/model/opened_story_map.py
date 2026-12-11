@@ -534,7 +534,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         sibling, else after parent's own lines for a first story, or after parent and every node under it for a first
         sub-epic; every other line left as it was. The knowledge graph takes the addition on its nodes (*MovedInGraph*
         ``added_at``) and answers the map as it then holds it. A new node is delivered by no increment and has no scenarios
-        file, so neither is written. Refused (``_refused_off_own_lines``) when this file is not a markdown outline, or no
+        file, so neither is written. A scenario added to a story of this map goes in the scenarios file that holds the
+        story's scenarios (``_scenarios_file_holding``), else starts the story's own (``_save_first_scenarios_file``). Refused (``_refused_off_own_lines``) when this file is not a markdown outline, or no
         node above it is read from this file, as for the first epic of a map."""
         if self.refusal:
             raise StoryMapEditRefused(self._model, "save", self.refusal)
@@ -546,6 +547,9 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         from cdd_guidance.practices.stories.model.story_map import Epic, Story
 
         if isinstance(parent, Story) and parent.scenarios == [added] and is_story_map_file(self._path):
+            holding = self._scenarios_file_holding(parent)
+            if holding is not None:
+                return self._scenario_added_on(holding, parent, added)
             return self._save_first_scenarios_file(parent)
         if not isinstance(added, (Epic, Story)):
             self._refused_off_own_lines()
@@ -687,8 +691,22 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             self._refused_off_own_lines()
         return self._save_on_own_lines(LinesEdit(added, nodes, put, change))
 
+    def _scenarios_file_holding(self, story: StoryNode) -> OpenedStoryMap | None:
+        """The scenarios file the knowledge graph read story's scenarios from, such as its sub-epic's, as the map shown
+        from the graph names it (``scenarios_files``), opened in the session; none when the graph read them from none. The story map shows none of the scenarios a
+        scenarios file holds, so a scenario added through it belongs there."""
+        held = [self._session.paths.path_named(file) for file in getattr(story, "scenarios_file_paths", [])]
+        return next((OpenedStoryMap(path, self._session) for path in held if not is_story_map_file(path) and path.resolve() != self._path), None)
+
+    def _scenario_added_on(self, holding: OpenedStoryMap, story: StoryNode, added: StoryNode) -> StoryMap:
+        """Save added, a scenario added to story through this story map, in holding, the scenarios file that holds
+        story's scenarios, as an edit of that file's own story node, then answer this map as the graph then holds
+        it."""
+        holding.shown().part_with(story.read_path).new_scenario(added.name)
+        return self.shown()
+
     def _save_first_scenarios_file(self, story: StoryNode) -> StoryMap:
-        """Save the first scenario of story, a story of this map with no scenarios file, by writing its scenarios file in
+        """Save the first scenario of story, a story of this map no scenarios file holds, by writing its scenarios file in
         the story's own folder under story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), the story
         map left as it was, and having the knowledge graph read that one file. Refused (``_refused_off_own_lines``) when a
         file is already there, since it holds what the graph did not read as this story's."""
