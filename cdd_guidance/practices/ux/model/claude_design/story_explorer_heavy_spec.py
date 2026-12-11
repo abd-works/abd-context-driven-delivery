@@ -266,7 +266,7 @@ def _clicked(explorer: str, act: str):
 
 with description("a story explorer that a screen moves") as self:
     with it("should move to the step group at the place a screen names, after the screen's action"):
-        expect(_explored(_two_actions_map(), _two_actions_ux_map(), [_ADD_LINE, _TWO_ACTIONS, -1, 1])["step"]).to(equal("When the Customer removes the Atlas line\nThen the cart holds only Ace"))
+        expect(_explored(_two_actions_map(), _two_actions_ux_map(), [_ADD_LINE, _TWO_ACTIONS, -1, 2])["step"]).to(equal("When the Customer removes the Atlas line\nThen the cart holds only Ace"))
 
     with it("should open a scenario at its first step when the screen names no step group"):
         expect(_shown_step(_ADD_LINE, _ONE_MORE).startswith("Given")).to(equal(True))
@@ -315,7 +315,7 @@ with description("a story explorer that a screen moves") as self:
             expect(json.loads(answer.stdout)["step"].startswith("Given")).to(equal(True))
 
     with context("whose step rows a reader picks, one row for each step of a When→Then pair"):
-        with it("should show the pair's screen state from any row of the pair: the Given, When and Then of the first, the When and Then of the next"):
+        with it("should show the Givens' state from the Given's row, and the pair's screen state from either row of each pair"):
             run = _RUN.replace("const shown = explorer.renderVals();", (
                 "const picked = explorer.renderVals().rows.filter((row) => / sm-k4/.test(row.cls)).map((row) => { row.pick(); return explorer.renderVals().stepIndex; });\n"
                 "const shown = explorer.renderVals();")).replace(
@@ -323,7 +323,7 @@ with description("a story explorer that a screen moves") as self:
             files = GraphCanvas.of(_two_actions_map(), _two_actions_ux_map()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
             answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
-            expect(json.loads(answer.stdout)).to(equal([0, 0, 0, 1, 1]))
+            expect(json.loads(answer.stdout)).to(equal([0, 1, 1, 2, 2]))
 
     with context("whose outline's example rows run as '<outline>: <row>'"):
         with it("should list each row under the outline, so the screen loads that row's fixture"):
@@ -360,16 +360,20 @@ with description("a story explorer that a screen moves") as self:
         with before.each:
             self.scenario = [_ADD_LINE, _TWO_ACTIONS]
 
-        with it("should list each pair as a step group of its own, ending on its Then, the Givens joining the first"):
+        with it("should list the Givens as a step group of their own, showing where the scenario starts"):
             shown = _explored(_two_actions_map(), _two_actions_ux_map(), self.scenario + [-1, 0])
-            expect(shown).to(equal({"step": "Given the Customer has a cart with one Atlas line\nWhen the Customer adds a line on plan Ace\nThen the cart holds Atlas and Ace", "index": 0}))
+            expect(shown).to(equal({"step": "Given the Customer has a cart with one Atlas line", "index": 0}))
+
+        with it("should list each pair as a step group of its own after the Givens, ending on its Then"):
+            shown = _explored(_two_actions_map(), _two_actions_ux_map(), self.scenario + [-1, 1])
+            expect(shown).to(equal({"step": "When the Customer adds a line on plan Ace\nThen the cart holds Atlas and Ace", "index": 1}))
 
         with it("should move to the second pair after the first pair's action"):
-            expect(_explored(_two_actions_map(), _two_actions_ux_map(), self.scenario, self.scenario + [-1, 1])["index"]).to(equal(1))
+            expect(_explored(_two_actions_map(), _two_actions_ux_map(), self.scenario, self.scenario + [-1, 1], self.scenario + [-1, 2])["index"]).to(equal(2))
 
         with it("should stay on the last pair after its action, not go back to the first"):
-            shown = _explored(_two_actions_map(), _two_actions_ux_map(), self.scenario, self.scenario + [-1, 1], self.scenario + [-1, 2])
-            expect(shown).to(equal({"step": "When the Customer removes the Atlas line\nThen the cart holds only Ace", "index": 1}))
+            shown = _explored(_two_actions_map(), _two_actions_ux_map(), self.scenario, self.scenario + [-1, 2], self.scenario + [-1, 3])
+            expect(shown).to(equal({"step": "When the Customer removes the Atlas line\nThen the cart holds only Ace", "index": 2}))
 
     with context("whose story map holds stories directly under an epic"):
         with it("should draw the epic once and its stories under it, with no repeated row"):
@@ -432,7 +436,7 @@ with description("a story explorer that a screen moves") as self:
     with context("whose outline has a row picked"):
         with it("should show the picked row's values in the steps, as its Examples table gives them"):
             shown = _outline_steps([_CREDENTIALS, _INVALID, 1])
-            expect({"steps": shown["steps"], "step": shown["step"]}).to(equal({"steps": ["Given the Customer has entered password missing letters", "Then the password rule message is shown"], "step": "Given the Customer has entered password missing letters\nWhen the Customer registers the credentials\nThen the password rule message is shown"}))
+            expect({"steps": shown["steps"], "step": shown["step"]}).to(equal({"steps": ["Given the Customer has entered password missing letters", "Then the password rule message is shown"], "step": "Given the Customer has entered password missing letters"}))
 
         with it("should hand the screen the picked row's values, as its Examples table gives them, so the screen starts from them"):
             expect(_outline_steps([_CREDENTIALS, _INVALID, 1])["example"]).to(equal({"example": "password missing letters", "message": "password rule"}))
@@ -443,7 +447,7 @@ with description("a story explorer that a screen moves") as self:
 
         with it("should show the outline's placeholders"):
             shown = _outline_steps([_CREDENTIALS, _INVALID], rows=False)
-            expect(shown["step"]).to(equal("Given the Customer has entered {example}\nWhen the Customer registers the credentials\nThen the {message} message is shown"))
+            expect(shown["step"]).to(equal("Given the Customer has entered {example}"))
 
 
 with description("a story explorer whose steps link domain terms to their classes") as self:
@@ -618,15 +622,15 @@ with description("a story explorer whose steps link domain terms to their classe
             expect(shown).to(equal([False, [2]]))
 
         with it("should show the members the picked step invokes, once switched on: the When's realization calls Cart.add"):
-            shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.map((m) => m.parts.map((p) => p.text).join('')));")
+            shown = _clicked(self.explorer, "steps()[1].pick(plain); steps()[1].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); return boxes()[0].sections.map((s) => s.members.map((m) => m.parts.map((p) => p.text).join('')));")
             expect(shown).to(equal([["+ add(line)"]]))
 
         with it("should hide a member the picked step does not use, and say so"):
             shown = _clicked(self.explorer, "steps()[2].pick(plain); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers, box.membersNote];")
             expect(shown).to(equal([0, True, "No member of Line used in this step"]))
 
-        with it("should hide every member of a class the picked step neither invokes nor reads through its examples, as the Thens use none of Cart's"):
-            shown = _clicked(self.explorer, "steps()[2].pick(plain); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers];")
+        with it("should hide every member of a class the picked step neither invokes nor reads through its examples, as the Givens use none of Cart's"):
+            shown = _clicked(self.explorer, "steps()[0].pick(plain); steps()[0].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().toggleScope(); const box = boxes()[0]; return [box.sections.length, box.noMembers];")
             expect(shown).to(equal([0, True]))
 
         with it("should show every member again once switched off"):

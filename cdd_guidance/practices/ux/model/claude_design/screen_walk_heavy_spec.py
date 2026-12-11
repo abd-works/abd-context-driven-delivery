@@ -61,6 +61,7 @@ _WARNS = """class Component extends DCLogic {
 # where the first pair leaves the cart, then where the second does.
 _FOLLOWS_EACH_GROUP = """class Component extends DCLogic {
   scenarioStates() { return {"Add a line, then remove one": [
+    {"lines": [{"plan": "Atlas", "price": 193}]},
     {"lines": [{"plan": "Atlas", "price": 193}, {"plan": "Ace", "price": 153}]},
     {"lines": [{"plan": "Ace", "price": 153}]}]}; }
   renderVals() {
