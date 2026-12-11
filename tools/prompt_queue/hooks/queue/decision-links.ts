@@ -4,8 +4,9 @@
 /** A run of the question's words, drawn as they are. */
 export type QuestionWords = { words: string }
 
-/** A web address the question names, drawn as a link to it. */
-export type QuestionLink = { href: string }
+/** A web address the question names, drawn as a link to it; a link to a design canvas in a question that names a node
+ * by its path carries that path (story), and its address opens the canvas's story explorer there. */
+export type QuestionLink = { href: string; story?: string }
 
 export type QuestionPart = QuestionWords | QuestionLink
 
@@ -15,14 +16,25 @@ const WEB_ADDRESS = /https?:\/\/[^\s<>"'`()[\]{}]+/g
 /** Marks a sentence puts after an address, which belong to the sentence, not to the address. */
 const SENTENCE_MARKS = /[.,;:!?]+$/
 
-/** Where Claude Design keeps a canvas: a link there opens the canvas, never one story's walk in it. */
-const DESIGN_CANVAS = /^https:\/\/claude\.ai\/design\//
+/** Where a design canvas is published: as an artifact, or in Claude Design. */
+const DESIGN_CANVAS = /^https:\/\/claude\.ai\/(?:artifact|design)\//
 
-/** What the band says under a decision that links to a design canvas: a link opens the canvas, and the person reaches
- * the step's story through the canvas's own play mode and story explorer, since no address opens one story's walk. */
+/** A node a question names by its path, as the canvas's story explorer rows write it (id:sell-books/fill-cart/add-book-to-cart). */
+const NODE_PATH = /\bid:([a-z0-9][a-z0-9-]*(?:\/[a-z0-9-]+)*)/i
+
+/** What the band says under a decision that links to a design canvas: a link opens the canvas on its first page, and the
+ * person turns on its play mode and opens its story explorer, which a link naming the step's path opens at that step. */
 export const DESIGN_CANVAS_HOW_TO = "The design canvas link opens the canvas: switch it to play mode, then open the step's story in its story explorer to walk the step."
+export const DESIGN_CANVAS_STORY_HOW_TO = "The design canvas link opens the canvas: switch it to play mode, then open its story explorer, which opens at the step's story."
 
-/** question cut into its words and the addresses it names, in order. */
+/** The address that opens a design canvas's story explorer at the node path names: the only kind of name the artifact
+ * page passes on to the canvas is a plain one, so the path is written #story~ with ~ for each /. */
+export function canvasStoryLink(canvas: string, path: string): string {
+  return `${canvas.split('#')[0]}#story~${path.split('/').join('~')}`
+}
+
+/** question cut into its words and the addresses it names, in order; when it names a node by its path, each design
+ * canvas link opens the canvas's story explorer at that node. */
 export function questionParts(question: string): QuestionPart[] {
   const parts: QuestionPart[] = []
   let from = 0
@@ -34,10 +46,18 @@ export function questionParts(question: string): QuestionPart[] {
     from = at + href.length
   }
   if (from < question.length) parts.push({ words: question.slice(from) })
-  return parts
+  const story = NODE_PATH.exec(question)?.[1]
+  return story ? parts.map(part => (isDesignCanvasLink(part) && 'href' in part ? { href: canvasStoryLink(part.href, story), story } : part)) : parts
 }
 
 /** Whether part is a link to a Claude Design canvas. */
 export function isDesignCanvasLink(part: QuestionPart): boolean {
   return 'href' in part && DESIGN_CANVAS.test(part.href)
+}
+
+/** What the band says under a question with a design canvas link, if it has one: how to reach the step's story there. */
+export function canvasHowTo(parts: QuestionPart[]): string | undefined {
+  const canvas = parts.find(isDesignCanvasLink)
+  if (!canvas) return undefined
+  return 'story' in canvas && canvas.story ? DESIGN_CANVAS_STORY_HOW_TO : DESIGN_CANVAS_HOW_TO
 }

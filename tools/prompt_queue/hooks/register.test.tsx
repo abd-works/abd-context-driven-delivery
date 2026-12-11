@@ -1332,6 +1332,21 @@ test("a waiting decision that links to a design canvas says how to reach the ste
   expect([told.length, underCanvasLink]).toEqual([1, true])
 })
 
+// Card f7f29db9fedf: a canvas link in a decision opened the canvas on its first page, with no way to reach the step's story.
+const CANVAS_STEP = [
+  { id: 'c', text: 'Check the step', steps: [{ text: '[human review] Walk id:sell-books/fill-cart/add-book-to-cart/add-one-book/step-3 on https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc.', state: 'pending' }] },
+] as Prompt[]
+
+test("a waiting decision that names a step by its path links its design canvas to the story explorer at that step", async ($, on) => {
+  seedQueue(on, true, '', CANVAS_STEP)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const links = (await ui.findAll({ type: 'Link' })).map(link => link.props.href)
+  const told = await ui.findAll({ type: 'Text', text: "which opens at the step's story" })
+  await ui.unmount()
+
+  expect([links, told.length]).toEqual([['https://claude.ai/artifact/WTkg8JehaEQkTV1PXQYrGc#story~sell-books~fill-cart~add-book-to-cart~add-one-book~step-3'], 1])
+})
+
 // Card 9b57004e070d: each waiting decision is answered from the band, the answer going to the lead.
 test("the answer press under a waiting decision opens a text box on a line of its own under it, as wide as the chat", async ($, on) => {
   await pressedQueue($, on, DECIDING.map(prompt => structuredClone(prompt)), ['decision-answer-b-2'])

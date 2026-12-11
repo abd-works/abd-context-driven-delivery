@@ -51,7 +51,7 @@ import {
 } from './prompt-queue'
 import type { InPlaceEdit, PromptStep, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { progressOf } from './plan-steps'
-import { DESIGN_CANVAS_HOW_TO, isDesignCanvasLink, questionParts } from './decision-links'
+import { canvasHowTo, questionParts } from './decision-links'
 import { StepToolView } from './step-tool-view'
 import { RobotBriefView } from './brief-view'
 import type { RobotBriefClient } from './brief-client'
@@ -597,10 +597,12 @@ function WaitingDecisionsView($: EngineInterface, e: AbovePromptEvent, state: Qu
 }
 
 /** A waiting decision's question after its place, each web address in it a link the person opens; under a question that
- * links to a design canvas, how to reach the step's story there, which no address opens. */
+ * links to a design canvas, how to reach the step's story there: play mode and the story explorer, which the link opens at
+ * the node the question names by its path. */
 function QuestionView($: EngineInterface, e: AbovePromptEvent, key: string, where: string, question: string) {
   const { Box, Link, Text } = $.ui.resolve(e)
   const parts = questionParts(question)
+  const howTo = canvasHowTo(parts)
 
   return (
     <Box key={key} flexDirection="column" width="100%">
@@ -608,7 +610,7 @@ function QuestionView($: EngineInterface, e: AbovePromptEvent, key: string, wher
         {where}
         {parts.map((part, index) => ('href' in part ? <Link key={`${key}-link-${index}`} href={part.href} /> : part.words))}
       </Text>
-      {parts.some(isDesignCanvasLink) && <Text key={`${key}-design-canvas`} wrap="wrap" dimColor>{DESIGN_CANVAS_HOW_TO}</Text>}
+      {howTo && <Text key={`${key}-design-canvas`} wrap="wrap" dimColor>{howTo}</Text>}
     </Box>
   )
 }
