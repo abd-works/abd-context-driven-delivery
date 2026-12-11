@@ -214,6 +214,30 @@ class PracticeReading:
         return self.folders_read
 
     @property
+    def folders_named_from(self) -> list[Path]:
+        """The folders a file of this practice may be named from in a node's id, each once: the folder the graph reads,
+        the folder the practice is read from, which this graph names each node's file from, then each folder its session
+        names for it (``folders_read``). A node id is the id a graph reading the practice from one of them gave the node,
+        so a link another graph wrote, such as a UX map's link to a domain model's property, names its file from there."""
+        scope_folder = self.graph.scope.folder if self.graph is not None else None
+        folders = [scope_folder, self.in_graph.source_root, *self.folders_read]
+        return list(dict.fromkeys(Path(folder).resolve() for folder in folders if folder))
+
+    def is_there(self, file: str) -> bool:
+        """Whether file, named from any folder this practice's files may be named from (*folders_named_from*), is there."""
+        return bool(self._located(file))
+
+    def files_named(self, file: str) -> list[str]:
+        """Each file there that file, named from a folder this practice's files may be named from (*folders_named_from*),
+        is, named as this graph names its files: from the folder the practice is read from. None when file is under none
+        of them."""
+        root = Path(self.in_graph.source_root or ".").resolve()
+        return list(dict.fromkeys(path.relative_to(root).as_posix() for path in self._located(file) if root in path.parents))
+
+    def _located(self, file: str) -> list[Path]:
+        return [path for path in ((folder / file).resolve() for folder in self.folders_named_from) if path.is_file()]
+
+    @property
     def scope(self) -> LoadScope:
         """The graph's scope as this practice reads it: kept to the folders it takes files from."""
         return self.graph.scope.within(self.folders_taken_from)

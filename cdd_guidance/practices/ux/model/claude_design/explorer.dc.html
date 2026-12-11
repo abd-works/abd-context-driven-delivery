@@ -92,9 +92,9 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-card-close:hover{color:#E8E8ED}
 .sm-card-body{white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;color:#E8E8ED}
 .sm-lines{white-space:normal}
-.sm-line{margin:0 0 10px}
+.sm-para{margin:0 0 10px}
 .sm-bullet{position:relative;margin:0 0 6px;padding-left:12px}
-.sm-bullet+.sm-line{margin-top:10px}
+.sm-bullet+.sm-para{margin-top:10px}
 .sm-bullet::before{content:'•';position:absolute;left:2px;color:#F2A07A}
 .sm-topic{font-weight:600}
 .sm-card-section{margin:8px 0 4px;padding-top:6px;border-top:1px solid #2A2A2A;font:600 10px/14px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;text-transform:uppercase;color:#F2A07A}
@@ -322,7 +322,7 @@ return String(text || '').split('\n').map((line) => line.trim()).filter(Boolean)
 const bullet = line.startsWith('- ');
 const said = bullet ? line.slice(2) : line;
 const topic = said.match(/^\*\*(.+?)\*\*\s*/);
-return { cls: bullet ? 'sm-bullet' : 'sm-line', hasTopic: Boolean(topic), topic: topic ? topic[1] : '', parts: this.termParts(topic ? said.slice(topic[0].length) : said, []) };
+return { cls: bullet ? 'sm-bullet' : 'sm-para', hasTopic: Boolean(topic), topic: topic ? topic[1] : '', parts: this.termParts(topic ? said.slice(topic[0].length) : said, []) };
 });
 }
 termParts(text, links) {

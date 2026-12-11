@@ -5,9 +5,10 @@ A step is reworded more often than it is deleted, and its node id names a checks
 edge written before the change names an id the graph no longer holds. Each such edge is matched again to the step at
 the path the edge recorded (``STEP_PATH_FACT``), and **re-linked** to it: a step's path, its scenario's and its place
 there, is what a reworded step keeps, and a step is never matched by its words. A step moved by hand to another place
-is at another path, so its link is stale until a person mends it, as a rename by hand reads as removal and addition. A link naming a Stories node's own id with its file named from another folder Stories
-reads, such as the scenarios fidelity's root where the graph names files from the project's root, is **re-linked** to
-the node with that id once its file is named as the graph names it. A link to a step whose story file is deleted, so
+is at another path, so its link is stale until a person mends it, as a rename by hand reads as removal and addition. A link naming a node's own id with its file named from another folder its practice
+may be read from, such as Stories' scenarios fidelity's root, or the folder a script reads the domain model from where
+the session's graph names files from the project's root, is **re-linked** to the node with that id once its file is
+named as the graph names it, so a graph that reads the practice at another root keeps one link, never a second copy. A link to a step whose story file is deleted, so
 that the graph holds nothing read from it and no folder Stories reads holds it, is **dropped**. Any other link, such as one
 to a step no node is at the path of, is **stale**: kept in the slice under its old id with every fact it keeps, so the
 next write of the slice holds it still and a person can mend it, and reported with the reason no step matched it, such
@@ -25,6 +26,7 @@ from harness.graph.edge import Edge
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
+    from harness.graph.practice_reading import PracticeReading
 
 STEP_PATH_FACT = "step_path"
 """The fact an edge to a step (*STEP_EDGES*) keeps of its step's path, which a reworded step keeps."""
@@ -123,24 +125,31 @@ class SliceLinkRead:
         return StepMatch(self.tree).step_for((kept.facts.get(STEP_PATH_FACT) or [""])[0])
 
     def _rerooted(self, child: str) -> tuple[Optional["Node"], str]:
-        """The Stories node whose own id child is, its file named from another folder Stories reads (*StoryTree.folders_read*),
-        such as the scenarios fidelity's root, rather than from the folder the graph names each node's file from: the
-        node with child's id once its file is named as the graph names it. Never a node matched by its words or its
-        place; none when the file, so named, holds no node of that id."""
+        """The node of any practice whose own id child is, its file named from another folder the practice's files may
+        be named from (*PracticeReading.folders_named_from*), such as Stories' scenarios fidelity's root or the folder a
+        script reads the domain model from, rather than from the folder this graph names each node's file from: the node
+        with child's id once its file is named as this graph names it. Never a node matched by its words or its place;
+        none when the practice is not read or the file, so named, holds no node of that id."""
         practice, node_type, file, rest = (child.split(":", 3) + ["", "", ""])[:4]
-        if practice != "stories" or self.tree is None or not rest:
+        reading = self._reading_of(practice)
+        if reading is None or not rest:
             return None, ""
-        for named in self.tree.files_named(file):
+        for named in reading.files_named(file):
             node = self.graph.node(f"{practice}:{node_type}:{named}:{rest}") if named != file else None
             if node is not None:
                 return node, f"its own id, its file {file} named as the graph names it, {named}"
         return None, ""
 
+    def _reading_of(self, practice: str) -> Optional["PracticeReading"]:
+        """The reading of the practice keyed practice, when this graph reads it; none otherwise."""
+        opened = self.graph.practices.opened.get(practice)
+        return opened.reading if opened is not None else None
+
     def _deleted_story_file(self, child: str) -> str:
         """The story file the step child names, when Stories is read, the graph holds no node read from it, and it is
-        under no folder Stories may be named from (*StoryTree.folders_read*); empty otherwise."""
+        under no folder Stories may be named from (*PracticeReading.folders_named_from*); empty otherwise."""
         address = StepId.parse(child)
-        if address is None or self.tree is None or self.tree.holds_file(address.file) or self.tree.is_there(address.file):
+        if address is None or self.tree is None or self.tree.holds_file(address.file) or self.tree.stories.is_there(address.file):
             return ""
         return address.file
 
@@ -151,6 +160,6 @@ class SliceLinkRead:
             return "the graph reads no Stories"
         if address is None:
             return "the graph holds no such node"
-        if not any(self.tree.holds_file(file) for file in [address.file, *self.tree.files_named(address.file)]):
+        if not any(self.tree.holds_file(file) for file in [address.file, *self.tree.stories.files_named(address.file)]):
             return f"story not loaded: the graph holds nothing read from {address.file}"
         return f"no step of scenario {address.scenario!r} in {address.file} is at the path the link kept"
