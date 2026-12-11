@@ -766,6 +766,21 @@ class RelationshipGroup(Node):
     is_group = True
 
 
+class OfferedKinds:
+    """The edge kinds each practice offers to the explorer tree, in the order the tree places them, worked out once for
+    one walk of the tree by the practice's edge index, rather than once for every node it places (card 60058fc5eccd)."""
+
+    def __init__(self) -> None:
+        self._of: dict[int, list[EdgeType]] = {}
+
+    def of(self, index: EdgeIndex) -> list[EdgeType]:
+        known = self._of.get(id(index))
+        if known is None:
+            offered = (edge_type for edge_type in index.types.values() if edge_type.is_offered)
+            known = self._of[id(index)] = sorted(offered, key=lambda edge_type: edge_type.order)
+        return known
+
+
 class NodeTree:
     """One node's place in its practice's explorer tree, which the node makes once and keeps (``node.tree``): it puts
     the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, and writes
@@ -775,11 +790,16 @@ class NodeTree:
     def __init__(self, node: Node) -> None:
         self._node = node
         self._populated = False
+        # The group each kind of the node's relationship edges sits under, by kind, as placed since the node last left
+        # the tree: a class related to thousands of others finds it at once, not along its children each time.
+        self._holders: dict[str, Node] = {}
 
     def populate(self, parent: Node | None = None) -> None:
         """Put the node under parent in the explorer tree, then each node its edges lead to under it, depth first, in
         the order its edges sit. The walk keeps its own stack: a chain of edges, such as operations each invoking the
-        next, runs deeper than Python's call stack would let a node populating its children call itself."""
+        next, runs deeper than Python's call stack would let a node populating its children call itself. The edge kinds
+        each practice offers are put in order once for the walk (*OfferedKinds*), not once a node."""
+        offered = OfferedKinds()
         pending: list[Iterator[tuple[Node, Node | None]]] = [iter([(self._node, parent)])]
         while pending:
             step = next(pending[-1], None)
@@ -788,13 +808,14 @@ class NodeTree:
                 continue
             node, holder = step
             if node.tree._placed_under(holder):
-                pending.append(node.tree._placements())
+                pending.append(node.tree._placements(offered))
 
     def leave(self) -> None:
         """Take the node out of the explorer tree, so the next populate places it again from its practice's edges."""
         self._node._children = []
         self._node._parent = None
         self._populated = False
+        self._holders = {}
 
     def rebuild(self) -> None:
         """Rebuild the explorer tree under the node, its practice's root, from its practice's edges after late-bound
@@ -835,17 +856,22 @@ class NodeTree:
         self._populated = True
         return True
 
-    def _placements(self) -> Iterator[tuple[Node, Node]]:
+    def _placements(self, offered: OfferedKinds) -> Iterator[tuple[Node, Node]]:
         """Each node an edge leads to from the node, with the node it goes under: the node for a direct edge, else the
         node named for the edge's kind, made when the first such edge is placed. Edges are placed kind by kind, but for
         the parts its practice lists in source order, which are placed in the order their file writes them. A kind no
-        one filters by, the belongsTo back-edge and scopes, is no part of the explorer tree."""
-        offered = self._node.practice.reading.in_graph.edge_index.types.values()
-        types = sorted((edge_type for edge_type in offered if edge_type.is_offered), key=lambda edge_type: edge_type.order)
-        written = self._parts_in_source_order([edge_type.kind for edge_type in types])
+        one filters by, the belongsTo back-edge and scopes, is no part of the explorer tree. The node's edges are read
+        once, by kind, and a node no edge leaves, as most are, places nothing."""
+        index = self._node.practice.reading.in_graph.edge_index
+        leaving = index.leaving_by_kind(self._node)
+        if not leaving:
+            return
+        types = offered.of(index)
+        kinds = [edge_type.kind for edge_type in types if edge_type.kind in leaving]
+        written = self._parts_in_source_order(kinds, leaving)
         gathered = self._gathered_parts(types)
-        for edge_type in types:
-            for edge in self._edges_in_source_order(edge_type.kind):
+        for kind in kinds:
+            for edge in self._edges_in_source_order(leaving[kind]):
                 if id(edge.child) in gathered:
                     continue
                 if not self._is_written_part(edge):
@@ -866,11 +892,11 @@ class NodeTree:
         parts = [edge.child for edge_type in types if edge_type.display == "direct" for edge in edges.from_parent(edge_type.kind, self._node)]
         return {id(edge.child) for part in parts for kind in gathering for edge in edges.from_parent(kind, part) if edge.child is not part}
 
-    def _parts_in_source_order(self, kinds: list[str]) -> list[Edge]:
+    def _parts_in_source_order(self, kinds: list[str], leaving: dict[str, list[Edge]]) -> list[Edge]:
         """The direct edges of kinds to the node's parts its practice lists in source order, in the order their file
         writes them, whatever their kind: a describe's states and observations, or a story's background and scenarios,
-        read as the file has them, not kind by kind."""
-        parts = [edge for kind in kinds for edge in self._node.graph.edges.from_parent(kind, self._node) if self._is_written_part(edge)]
+        read as the file has them, not kind by kind. leaving holds the node's edges by kind."""
+        parts = [edge for kind in kinds for edge in leaving[kind] if self._is_written_part(edge)]
         return sorted(parts, key=self._source_position)
 
     def _is_written_part(self, edge: Edge) -> bool:
@@ -879,16 +905,21 @@ class NodeTree:
     def _holder_for(self, kind: str) -> Node:
         """The child named for kind that grouped and relationship edges of that kind sit under, made the first time."""
         node = self._node
+        holder = self._holders.get(kind)
+        if holder is not None and holder._parent is node:
+            return holder
         holder = self._holder_named(kind)
         if holder is None:
             holder = RelationshipGroup(node.practice, NodeIdentity(type=kind, node_id=f"{node.practice.key}:{kind}:{node.node_id}", name=kind), node.source)
             holder._parent = node
             node._children.append(holder)
             node.practice.reading.in_graph.hold_group(holder)
+        self._holders[kind] = holder
         return holder
 
-    def _edges_in_source_order(self, kind: str) -> list[Edge]:
-        matched = self._node.graph.edges.from_parent(kind, self._node)
+    def _edges_in_source_order(self, matched: list[Edge]) -> list[Edge]:
+        """matched, edges of one kind leaving the node, with those to parts its practice lists in source order in the
+        order their file writes them, each in a place such a part held."""
         ordered = sorted((edge for edge in matched if self._follows_source(edge)), key=self._source_position)
         cursor = 0
         placed: list[Edge] = []

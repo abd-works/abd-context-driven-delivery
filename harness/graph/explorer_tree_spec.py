@@ -3,8 +3,9 @@ invoking the next, is placed whole, however much deeper it runs than Python's ca
 
 import json
 import sys
+import time
 
-from expects import equal, expect
+from expects import be_below, equal, expect
 from mamba import before, description, it
 
 from harness.graph.graph import Graph
@@ -15,6 +16,8 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices a graph ho
 
 # Deeper than the call stack a node placing its children by calling itself could reach.
 _CHAIN = sys.getrecursionlimit() * 2
+# A unit example's budget, in seconds.
+_UNIT_BUDGET_SECONDS = 0.1
 
 
 with description("a practice's explorer tree"):
@@ -41,6 +44,53 @@ with description("a practice's explorer tree"):
         with it("should hold the text of every rule an entry of the branch names"):
             named = {rule["slug"] for entry in [self.branch, *self.branch["children"]] for rule in entry["rules"]}
             expect(sorted(set(self.branch["rule_texts"]) & named)).to(equal(sorted(named)))
+
+    # Card 60058fc5eccd: py-spy on a one-file check found the server rebuilding the explorer trees of the graph it took
+    # the changes into for 5 s: each node sorted its practice's edge kinds and looked its edges up kind by kind, leaf or
+    # not, and each relationship edge looked for the group it goes under along the node's children.
+    with description("with a class owning thousands of operations and depending on thousands of classes, rebuilt"):
+        with before.all:
+            graph = Graph()
+            part = graph.practices.named("clean_engineering").reading.in_graph
+            self.cart = part.add_file("OoadClass", "cart.py", "Cart")
+            graph.edges.link("owns", part.root, self.cart)
+            for index in range(2000):
+                graph.edges.link("owns", self.cart, part.add_file("Operation", f"step{index}"))
+            for index in range(2000):
+                other = part.add_file("OoadClass", f"other{index}.py", f"Other{index}")
+                graph.edges.link("owns", part.root, other)
+                graph.edges.relate("depends_on", self.cart, other)
+            started = time.perf_counter()
+            part.root.tree.rebuild()
+            self.seconds = time.perf_counter() - started
+
+        with it("should place every class it depends on under one group for the kind"):
+            groups = [child for child in self.cart.children if child.is_group]
+            expect([(group.name, len(group.children)) for group in groups]).to(equal([("depends_on", 2000)]))
+
+        with it("should rebuild within a unit example's budget"):
+            expect(self.seconds).to(be_below(_UNIT_BUDGET_SECONDS))
+
+    with description("with fifty thousand operations under five hundred classes, rebuilt"):
+        with before.all:
+            graph = Graph()
+            part = graph.practices.named("clean_engineering").reading.in_graph
+            self.classes = []
+            for number in range(500):
+                held = part.add_file("OoadClass", f"c{number}.py", f"C{number}")
+                graph.edges.link("owns", part.root, held)
+                for index in range(100):
+                    graph.edges.link("owns", held, part.add_file("Operation", f"c{number}step{index}"))
+                self.classes.append(held)
+            started = time.perf_counter()
+            part.root.tree.rebuild()
+            self.seconds = time.perf_counter() - started
+
+        with it("should place each class's operations under it"):
+            expect({len(held.children) for held in self.classes}).to(equal({100}))
+
+        with it("should rebuild within a unit example's budget"):
+            expect(self.seconds).to(be_below(_UNIT_BUDGET_SECONDS))
 
     with description("with a chain of operations each invoking the next"):
         with before.all:

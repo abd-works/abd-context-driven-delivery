@@ -270,6 +270,12 @@ class EdgeIndex:
         """The edges of kind leaving parent, in the order they were recorded."""
         return list(self._from_parent.get(kind, {}).get(id(parent), []))
 
+    def leaving_by_kind(self, parent: Node) -> dict[str, list[Edge]]:
+        """The edges leaving parent by kind, each kind's in the order they were recorded, only the kinds that have one:
+        what a node's place in the explorer tree reads once, rather than asking kind by kind (card 60058fc5eccd)."""
+        key = id(parent)
+        return {kind: edges for kind, by_parent in self._from_parent.items() if (edges := by_parent.get(key))}
+
     def leaving(self, parent: Node) -> list[Edge]:
         """The edges of every kind leaving parent, each kind's in the order they were recorded."""
         return [edge for by_parent in self._from_parent.values() for edge in by_parent.get(id(parent), [])]
