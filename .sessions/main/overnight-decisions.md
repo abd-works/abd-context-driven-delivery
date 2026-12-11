@@ -98,3 +98,14 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **Specs:** cdd_home_spec 39/39, cdd_home_heavy_spec 9/9, claude_plugins_spec 10/10.
     - **Earlier on these cards:** Graph's aac0b869a removes graph temp folders an ended process left behind (graph_worker heavy 37/37, worker_answer_handover 6/6). ux_render_heavy_spec fails 4/12, the same as before Graph's commits, so it went to Analyst as card 1e68931ade02.
 48. **Lead started Analyst on 1e68931ade02 ahead of its recheck f45df4f13aaf.** The recheck waits for Mockup to finish walking the canvas, and the render failure doesn't depend on it. Analyst was told to leave alone any file Mockup has uncommitted.
+49. **Mockup republished the canvas after its first walk: version 1796977271-7a21** (e87566ca9).
+    - **Fixed:**
+      - the Board and Story UI panes now draw their apps;
+      - 12 scenario Givens now turn on the panes they name.
+    - **Still wrong:**
+      - the File Explorer's chrome is missing;
+      - the Content Viewer shows the session line;
+      - arrange-panes has no step states;
+      - the render's walk lists 235 gaps.
+    - **For you:** the canvas had a version, 1796976731-a715, that no robot made, about 20 s after a publish. It was probably the canvas saving its own layout while being browsed. Mockup published over it, so check whether anything of yours was in it.
+    - The UX whiteboard label (a5bbea26c) can't be checked yet: harness/.context/ux has no .whiteboard, because ux.render_story_canvas writes only the canvas.
