@@ -154,7 +154,7 @@ Requested 2026-12-02, the person: "toggle the chat send mode like we have in boa
 *And* checkout-flow's file comments hold *order.py:L12-L14*, not sent
 *But* *checkout-chat* has not checked in
 *When* the Person sends the comment *order.py:L12-L14* to the chat
-*Then* a toast says *chat 'checkout-chat' is not connected: is the cdd-board mod loaded in it?*
+*Then* a toast says *chat 'checkout-chat' is not connected: it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it*
 *And* the comment marker beside line 12 shows the comment as not sent
 
 ## Story: Mark Comment Processed
