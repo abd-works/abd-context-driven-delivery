@@ -10,14 +10,12 @@ from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.stories.model.code_story_map import CodeEpic, CodeScenario, CodeStory, StorySyntax, unescaped
 from cdd_guidance.practices.stories.model.story_map import Background, Step, StepType
 from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWithComments, StoryTestBlock, decorated_through
-from cdd_guidance.practices.stories.model.story_test_spans import SpanAsRead, StoryTestLines
-from cdd_guidance.practices.stories.model.story_writing import OUTLINE_EXAMPLES, SCENARIO_EXAMPLES, actor_lines, scenario_examples_lines
+from cdd_guidance.practices.stories.model.story_test_spans import EXAMPLES_SAID, SpanAsRead, StoryTestLines
+from cdd_guidance.practices.stories.model.story_writing import actor_lines, scenario_examples_lines
 
 if TYPE_CHECKING:
     from harness.graph.file_texts import FileTexts
 
-# What a comment line of a scenario's block says when it carries the scenario's examples: their names, or their rows.
-_EXAMPLES_SAID = re.compile(rf"(examples|{OUTLINE_EXAMPLES}|{SCENARIO_EXAMPLES}):\s")
 # What a comment line above a story's block says when it names the actor the story points from.
 _ACTOR_SAID = re.compile(r"Actor:\s")
 # The step a Python step call opens, by the call's name.
@@ -170,7 +168,7 @@ class PythonScenario(PythonCodeLines, CodeScenario):
         read = type(self)(opened[1])
         read.decorated = decorated
         read.take_example_rows("\n".join(lines))
-        read.span_as_read = SpanAsRead.from_lines(lines, adapter().writing, 0, _EXAMPLES_SAID, range(1, len(lines)))
+        read.span_as_read = SpanAsRead.from_lines(lines, adapter().writing, 0, EXAMPLES_SAID, range(1, len(lines)))
         return read
 
     def span_render(self, read: "PythonScenario") -> List[str]:

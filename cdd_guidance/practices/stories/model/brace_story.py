@@ -14,7 +14,8 @@ from cdd_guidance.practices.stories.model.code_story_map import CodeScenario, Co
 from cdd_guidance.practices.stories.model.story_file import StoryFile
 from cdd_guidance.practices.stories.model.story_map import Background, Step, StepType, Story
 from cdd_guidance.practices.stories.model.story_test_blocks import BraceBlockWithComments
-from cdd_guidance.practices.stories.model.story_writing import StepClause, StoryFilePlace, StoryWriting, actor_lines, background_examples_line, example_names_of, story_description, story_notes_lines
+from cdd_guidance.practices.stories.model.story_test_spans import EXAMPLES_SAID
+from cdd_guidance.practices.stories.model.story_writing import StepClause, StoryFilePlace, StoryWriting, actor_lines, background_examples_line, example_names_of, scenario_examples_lines, story_description, story_notes_lines
 
 
 class BraceSyntax(StorySyntax):
@@ -149,7 +150,8 @@ class BraceStep(BraceCodeLines, Step):
 
 class BraceScenario(BraceCodeLines, CodeScenario):
     """A scenario read from a brace-language story file: TypeScript and JavaScript read it the same way. In a story
-    test, a rename writes its call's name again, a step added is put in after its last step, a step chained onto
+    test, a rename writes its call's name again, its examples are written over the comment lines its callback carries
+    them on, put in first in it when it carries none, a step added is put in after its last step, a step chained onto
     another is chained onto the statement that holds that one, its steps move among themselves, and a removal takes the
     block out (*BraceCodeLines*)."""
 
@@ -161,27 +163,37 @@ class BraceScenario(BraceCodeLines, CodeScenario):
         super().read(self.syntax.without_background(body), example_names)
 
     def span_read(self, lines: List[str], adapter: type) -> Optional["BraceScenario"]:
-        """The scenario its call opens, called as its call says; none when the span opens no scenario."""
+        """The scenario its call opens, called as its call says, with the examples its comment lines carry; none when
+        the span opens no scenario."""
         writing = adapter().writing
         found = _SYNTAX.scenario_pattern.search(lines[0]) if lines else None
         if found is None:
             return None
         read = type(self)(unescaped(found.group("name")))
-        read.span_as_read = BraceSpanAsRead.from_lines(lines, writing)
+        read.take_example_rows("\n".join(lines))
+        read.span_as_read = BraceSpanAsRead.from_lines(lines, writing, 0, EXAMPLES_SAID, range(1, len(lines)))
         return read
 
     def span_render(self, read: "BraceScenario") -> List[str]:
-        """Its block as read, its call's name as the writing writes the scenario, and what the edit puts in, moves or
-        takes out."""
+        """Its block as read, its call's name as the writing writes the scenario, the comment lines its read found its
+        examples on as the writing writes its examples, put in first in its callback when none was found, and what the
+        edit puts in, moves or takes out."""
         span = read.span_as_read
-        return span.edit_rendered(span.call_rendered(_SYNTAX.scenario_pattern, span.writing.scenario_block(read, "")[0]))
+        lines = span.call_rendered(_SYNTAX.scenario_pattern, span.writing.scenario_block(read, "")[0])
+        return span.edit_rendered(span.marked_rendered(lines, scenario_examples_lines(read), 1))
 
     def span_edited(self, read: "BraceScenario", operation: str, arguments: Dict[str, Any]) -> None:
-        """Make operation's edit on read: its name; a step put in after the part that holds after, else after its last
-        step, or chained onto the statement that holds after; its parts moved; or its block taken out."""
+        """Make operation's edit on read: its name; the examples its comment lines carry, and whether it is an outline;
+        a step put in after the part that holds after, else after its last step, or chained onto the statement that
+        holds after; its parts moved; or its block taken out."""
         span = read.span_as_read
         if operation == "rename":
             read.name = arguments["name"]
+        elif operation == "examples_written":
+            read.examples.clear()
+            for name, value in arguments["examples"].items():
+                read.examples[name] = value
+            read.is_outline = arguments["is_outline"]
         elif operation == "step_put":
             step = arguments["step"]
             block = span.writing.step_block(step, "")

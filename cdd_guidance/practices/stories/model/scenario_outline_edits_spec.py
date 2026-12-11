@@ -29,6 +29,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Scenario",
     "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.practices.stories.model.story_map:Example",
+    "space.session.practices.practice_session_output:FidelitySessionOutput",
     "space.session.sessions:Sessions",
 )
 MAP_FILE = ".context/story-map.md"
@@ -100,6 +101,20 @@ SHARED_STORY_TEST_TEXT = (
     "    def _(world):\n"
     "        world.seed(CHECKOUT_WHITEBOARD)\n"
 )
+# Open Any Board's story test in a brace language, whose scenario's block carries no examples comment.
+BRACE_STORY_TEST = (
+    'import {{ scenario, story }} from "{library}";\n'
+    "\n"
+    "/**\n"
+    " * Story: Open Any Board\n"
+    " */\n"
+    'story("Open Any Board", () => {{\n'
+    "  scenario(\"Open a whiteboard's board\", ({{ given }}) => {{\n"
+    '    given("the session checkout-flow holds `.context/story-map.whiteboard`", () => {{\n'
+    "    }});\n"
+    "  }});\n"
+    "}});\n"
+)
 FIRST_ROW = {"project": "the CDD checkout", "session": "checkout-flow", "whiteboard": ".context/story-map.whiteboard", "board": "the story map's board"}
 SECOND_ROW = {"project": "++another project++", "session": "design-review", "whiteboard": "design/.context/story-map.whiteboard", "board": "design-review's board"}
 
@@ -145,6 +160,32 @@ class BoardsProject:
 
     def scenario(self, story_map: dict, path: str = SCENARIO) -> dict:
         return _part_at(story_map, path)
+
+
+class BraceOutline:
+    """Open Any Board's scenario, its story test in a brace language chosen for the acceptance tests, made an outline
+    and given the first and second rows through its node tools."""
+
+    def __init__(self, language: str, suffix: str, library: str) -> None:
+        self.language = language
+        self.file = f"story_tests/show-boards/open-boards/open_any_board_story.test.{suffix}"
+        self.text = BRACE_STORY_TEST.format(library=library)
+        self.project = BoardsProject(files={self.file: self.text})
+        self.project.call("fidelity-session-output.choose_format", session=".sessions/boards/session.json", practice="stories", fidelity="acceptance_tests", format=language, is_chosen=True)
+        self.project.call("scenario.make_outline", file=SCENARIOS_FILE, read_path=SCENARIO)
+        self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, cells=FIRST_ROW)
+        self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, cells=SECOND_ROW)
+
+    def failure(self) -> str:
+        return ToolCall({}, self.project.root).session.graph.changes.failure_of(self.language)
+
+    def written(self) -> str:
+        return (self.project.root / self.file).read_text(encoding="utf-8")
+
+    def expected(self) -> str:
+        """The story test with both rows on comment lines first in the scenario's callback, each named by its place."""
+        rows = {"example-1": FIRST_ROW, "example-2": SECOND_ROW}
+        return self.text.replace("({ given }) => {\n", f"({{ given }}) => {{\n    // examples: example-1, example-2\n    // outline-examples: {json.dumps(rows, ensure_ascii=False)}\n")
 
 
 def _part_at(held, path: str):
@@ -281,6 +322,28 @@ with description("A scenario folded into a Scenario Outline through its node too
 
         with it("should write both rows under the outline"):
             expect(self.project.text()).to(contain("| open | story map | open | ▲ |\n| closed | story map | closed | ▽ |\n"))
+
+    # Card afb2da96b7cb: a TypeScript or JavaScript story test had no writer for an outline's rows, so make_outline and
+    # new_example failed there and waited in the change log, as Python's did before 26a3658b6.
+    with context("whose story test in TypeScript carries no examples comment, made an outline and given two rows"):
+        with before.all:
+            self.brace = BraceOutline("typescript", "ts", "../../story-test")
+
+        with it("should fail in TypeScript for nothing"):
+            expect(self.brace.failure()).to(equal(""))
+
+        with it("should write both rows on comment lines first in the scenario's callback, every other line as it was"):
+            expect(self.brace.written()).to(equal(self.brace.expected()))
+
+    with context("whose story test in JavaScript carries no examples comment, made an outline and given two rows"):
+        with before.all:
+            self.brace = BraceOutline("javascript", "js", "../../story-test.js")
+
+        with it("should fail in JavaScript for nothing"):
+            expect(self.brace.failure()).to(equal(""))
+
+        with it("should write both rows on comment lines first in the scenario's callback, every other line as it was"):
+            expect(self.brace.written()).to(equal(self.brace.expected()))
 
     with context("a scenario that is no outline, with a row added"):
         with before.all:

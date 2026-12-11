@@ -11,10 +11,13 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.stories.model.story_test_blocks import depth_of
+from cdd_guidance.practices.stories.model.story_writing import OUTLINE_EXAMPLES, SCENARIO_EXAMPLES
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
+# What a comment line of a scenario's block says when it carries the scenario's examples: their names, or their rows.
+EXAMPLES_SAID = re.compile(rf"(examples|{OUTLINE_EXAMPLES}|{SCENARIO_EXAMPLES}):\s")
 # The comment line that names a story above its block, in any language's comment mark: "# Story: ", " * Story: ".
 _STORY_SAID = re.compile(r"^(?P<lead>\s*(?:#|//|/?\*+)\s*Story:\s*).*$")
 

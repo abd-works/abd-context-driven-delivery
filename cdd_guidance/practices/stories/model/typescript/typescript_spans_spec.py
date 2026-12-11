@@ -1,5 +1,6 @@
 """The block a TypeScript story test writes a story, a scenario or a step as, rendered through the TypeScript adapter:
-a story pointing from another actor, a scenario renamed, a step saying something new, a step or a scenario put in
+a story pointing from another actor, a scenario renamed, a scenario's examples put in first in its callback and
+written again over the comment lines that carry them, a step saying something new, a step or a scenario put in
 among the parts of the block that holds it, a step chained onto another, parts moved, and a block or a chained call
 taken out, only the lines the edit changed written, every other line of the file left as it was."""
 import shutil
@@ -72,6 +73,29 @@ with description("the block a TypeScript story test writes a node as, rendered t
 
     with after.each:
         shutil.rmtree(self.root, ignore_errors=True)
+
+    # Card afb2da96b7cb: a scenario's examples had no writer in TypeScript, so an outline's rows waited in the change log.
+    with context("of a scenario whose callback carries no examples comment, rendered with an outline's rows written"):
+        with before.each:
+            node = self.node(19)
+            Scenario("Add two books").rendered_on(node, node.places["typescript"], "examples_written", {"examples": {"two": {"count": "2"}}, "is_outline": True})
+
+        with it("should put the comment lines carrying its rows in first in its callback"):
+            expect(self.written()).to(equal(STORY_TEST_TEXT.replace(
+                '  scenario("Add two books", ({ when }) => {\n',
+                '  scenario("Add two books", ({ when }) => {\n    // examples: two\n    // outline-examples: {"two": {"count": "2"}}\n',
+            )))
+
+        with context("then rendered with a second row"):
+            with before.each:
+                node = self.node(19)
+                Scenario("Add two books").rendered_on(node, node.places["typescript"], "examples_written", {"examples": {"two": {"count": "2"}, "three": {"count": "3"}}, "is_outline": True})
+
+            with it("should write the comment lines again where they are, every other line as it was"):
+                expect(self.written()).to(equal(STORY_TEST_TEXT.replace(
+                    '  scenario("Add two books", ({ when }) => {\n',
+                    '  scenario("Add two books", ({ when }) => {\n    // examples: two, three\n    // outline-examples: {"two": {"count": "2"}, "three": {"count": "3"}}\n',
+                )))
 
     with context("of a scenario, rendered with a new name"):
         with before.each:
