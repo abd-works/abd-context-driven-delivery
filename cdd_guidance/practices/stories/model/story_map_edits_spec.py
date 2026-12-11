@@ -489,6 +489,25 @@ def _orders_project() -> StoryMapProject:
     return project
 
 
+def _no_file_read_again():
+    """Refuse, while it holds, any read of a file again into the session's graph, as a move of story files takes them
+    in place (card e64ce20c93d4)."""
+    return patch.object(GraphReads, "refresh", side_effect=AssertionError("a file was read again into the graph"))
+
+
+def _scenario_files(project: "StoryMapProject", path: str) -> list[str]:
+    """The file each scenario the session's knowledge graph holds at path is read from."""
+    stories = ToolCall({}, project.root).session.graph.practices.named("stories").reading.in_graph
+    return [node.source.file for node in stories.nodes_at_path(path)]
+
+
+def _files_held_under(project: "StoryMapProject", folder: str) -> list[str]:
+    """Each file under folder, from the project, that a node of any practice in the session's knowledge graph is read
+    from."""
+    graph = ToolCall({}, project.root).session.graph
+    return sorted({node.source.file for practice in graph.practices.opened.values() for node in practice.reading.in_graph.nodes() if node.source is not None and (node.source.file or "").startswith(folder)})
+
+
 def _failure(call) -> Exception | None:
     """What call raised; none when it raised nothing."""
     try:
@@ -2131,7 +2150,9 @@ with description("a story map edited through its tools") as self:
                 self.project.write(SCENARIO_FILE, "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
                 self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
                 self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
-                self.shown = self.project.call_from_chat("epic.move_under", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), parent=self.project.named("Deploy Story UI App"))
+                sub_epic, parent = self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), self.project.named("Deploy Story UI App")
+                with _no_file_read_again():
+                    self.shown = self.project.call_from_chat("epic.move_under", **sub_epic, parent=parent)
                 self.changes = ToolCall({}, self.project.root).session.graph.changes
                 self.moved = lambda file: file.replace("move-work-forward-from-chat-bar/", "deploy-story-ui-app/")
 
@@ -2150,6 +2171,12 @@ with description("a story map edited through its tools") as self:
             with it("should show the story's story test at its new place"):
                 shown = self.project.call("story-map.show", file=MAP_FILE)
                 expect(self.project.story_at(shown, "Open Story UI Side Panel From Chat Bar")["acceptance_tests"]).to(equal([self.moved(STORY_TEST_FILE)]))
+
+            with it("should hold its scenario in the knowledge graph at its new path, read from its scenarios file's new place, with no file read again (card e64ce20c93d4)"):
+                expect(_scenario_files(self.project, "deploy-story-ui-app/integrate-practice-content-editor-apps-in-chat-bar/open-story-ui-side-panel-from-chat-bar/press-opens-the-editor")).to(equal([self.moved(SCENARIO_FILE)]))
+
+            with it("should leave the knowledge graph holding no node read from the folder its old path names"):
+                expect(_files_held_under(self.project, f"story_tests/{CHAT_BAR_FOLDER}/")).to(equal([]))
 
         with context("with a story moved before a story of another epic, its story test in Python in its own folder"):
             with before.all:
@@ -2177,7 +2204,8 @@ with description("a story map edited through its tools") as self:
                 self.project.write(self.left(SCENARIO_FILE), "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
                 self.project.write(self.left(STORY_TEST_FILE), HEADED_STORY_TEST)
                 sub_epic, old_path = self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), "left-behind/integrate-practice-content-editor-apps-in-chat-bar"
-                self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path=old_path)
+                with _no_file_read_again():
+                    self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path=old_path)
                 self.again = _failure(lambda: self.project.call_from_chat("epic.move_story_tests", **sub_epic, old_path=old_path))
                 self.changes = ToolCall({}, self.project.root).session.graph.changes
 
@@ -2192,6 +2220,9 @@ with description("a story map edited through its tools") as self:
 
             with it("should change nothing when asked again, and refuse nothing"):
                 expect(self.again).to(equal(None))
+
+            with it("should leave the knowledge graph holding no node read from the folder its old path names, with no file read again (card e64ce20c93d4)"):
+                expect(_files_held_under(self.project, "story_tests/left-behind/")).to(equal([]))
 
             with it("should fail in Python for nothing"):
                 expect(self.changes.failure_of("python")).to(equal(""))

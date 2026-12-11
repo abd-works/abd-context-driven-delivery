@@ -31,8 +31,8 @@ class StoryFolderMoved:
         self._new = story_tests / new_path
         self._suffix = suffix
 
-    def moved(self) -> list[Path]:
-        """Move each file, and answer each file's old and new place, so the graph reads both again: none when old holds
+    def moved(self) -> list[tuple[Path, Path]]:
+        """Move each file, and answer each file's old and new place, so the graph takes the move: none when old holds
         no such file, as once the move was already made. A file already at its new place with the same text is left
         there and its copy at the old place taken away; one with other text is refused (*StoryFileInTheWay*) before any
         file moves."""
@@ -45,7 +45,7 @@ class StoryFolderMoved:
         for file, there in pairs:
             self._move(file, there)
         self._emptied_folders_taken_away()
-        return [place for pair in pairs for place in pair]
+        return pairs
 
     def _files(self) -> list[Path]:
         return sorted(file for file in Path(long_path(self._old)).rglob(f"*{self._suffix}") if file.is_file())

@@ -1,0 +1,114 @@
+"""StoryFilesMovedInGraph: story files a move of an epic or story took to another folder under story_tests, taken into
+the knowledge graph in place: each node read from one, in every practice, read from its new place, as a read of the file
+there would give it, and none of them read again (card e64ce20c93d4, #185). Reading them again read every file linked
+with them in a worker, minutes on a real project, and every edit waited behind it."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from harness.graph.graph import WRITTEN_IN_FACT
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Graph, Node, PracticeNodes
+
+class StoryFilesMovedInGraph:
+    """*StoryFilesMovedInGraph* is a move of story files, each from its old place to its new one, both absolute, made on
+    what the knowledge graph holds of them. A node read from a moved file is read from the new place: its file, each
+    other place it is written at in that file, and its id, which names its file. A file whose new place the graph
+    already read, as a copy left at the old place with the same text, gives up the nodes read from the old place. A node
+    read from a folder under the old folder the move emptied, such as the package a folder of code is, is read from the
+    same folder under the new one, or given up when there is none."""
+
+    def __init__(self, graph: Graph, moved: list[tuple[Path, Path]], folders: tuple[Path, Path]) -> None:
+        self._graph = graph
+        self._moved = moved
+        self._folders = folders
+
+    @property
+    def held(self) -> list[tuple[Path, Path]]:
+        """Each move of a file the graph read a node from, which only it takes in place; a file the graph never read,
+        such as one written since it last read, is left for the graph to find added at its new place and read."""
+        return [(old, new) for old, new in self._moved if any(self._read_of(nodes, old) for nodes in self._practices())]
+
+    def made(self) -> bool:
+        """Make the move of each file held in each practice that read a node from it; always taken."""
+        held = self.held
+        for nodes in self._practices():
+            self._made_in(nodes, held)
+        return True
+
+    def _practices(self) -> list[PracticeNodes]:
+        """The nodes of each practice the graph reads from a source root."""
+        return [practice.reading.in_graph for practice in self._graph.practices.opened.values() if practice.reading.in_graph is not None and practice.reading.in_graph.source_root]
+
+    def _read_of(self, nodes: PracticeNodes, file: Path) -> list[Node]:
+        """Each of nodes read from file, or written at a place in it."""
+        root = Path(nodes.source_root).resolve()
+        if not file.resolve().is_relative_to(root):
+            return []
+        name = file.resolve().relative_to(root).as_posix()
+        return [node for node in nodes.nodes() if (node.source is not None and node.source.file == name) or any(place[0] == name for place in (node.data.get(WRITTEN_IN_FACT) or {}).values())]
+
+    def _made_in(self, nodes: PracticeNodes, held: list[tuple[Path, Path]]) -> None:
+        root = Path(nodes.source_root).resolve()
+        for old, new in held:
+            if not (old.resolve().is_relative_to(root) and new.resolve().is_relative_to(root)):
+                continue
+            was, now = old.resolve().relative_to(root).as_posix(), new.resolve().relative_to(root).as_posix()
+            read = self._read_of(nodes, old)
+            if not read:
+                continue
+            if self._read_of(nodes, new):
+                self._dropped(nodes, [node for node in read if node.source is not None and node.source.file == was])
+                continue
+            for node in read:
+                self._read_from(nodes, node, was, now)
+        self._folders_moved_in(nodes, root)
+        nodes.graph.practices.rebuild_trees([nodes.root.practice])
+
+    def _folders_moved_in(self, nodes: PracticeNodes, root: Path) -> None:
+        """Have each of nodes read from a folder under the old folder that is gone now read from the same folder under
+        the new one, or dropped when the new one holds none, or another node is read from it already."""
+        old, new = (folder.resolve() for folder in self._folders)
+        if not (old.is_relative_to(root) and new.is_relative_to(root)):
+            return
+        was, now = old.relative_to(root).as_posix(), new.relative_to(root).as_posix()
+        gone = [node for node in nodes.nodes() if node.source is not None and _under(node.source.file or "", was) and not (root / node.source.file).exists()]
+        held = {node.source.file for node in nodes.nodes() if node.source is not None}
+        dropped = []
+        for node in gone:
+            there = now + node.source.file[len(was):]
+            if (root / there).is_dir() and there not in held:
+                self._read_from(nodes, node, node.source.file, there)
+            else:
+                dropped.append(node)
+        if dropped:
+            self._dropped(nodes, dropped)
+
+    def _read_from(self, nodes: PracticeNodes, node: Node, was: str, now: str) -> None:
+        """Have node read from now where it was read from was: its file, the places it is written at in that file, and
+        its id, held again by the practice under the id a read of now gives it."""
+        if node.source.file == was:
+            node.source.file = now
+        places = node.data.get(WRITTEN_IN_FACT) or {}
+        if any(place[0] == was for place in places.values()):
+            node.set_fact(WRITTEN_IN_FACT, {name: [now, *place[1:]] if place[0] == was else place for name, place in places.items()})
+        if was in node.node_id:
+            nodes.release(node)
+            node.node_id = node.node_id.replace(was, now)
+            nodes.hold(node)
+        node.forget_paths()
+
+    def _dropped(self, nodes: PracticeNodes, dropped: list[Node]) -> None:
+        """Drop dropped, with every edge of every practice joining one of them."""
+        ids = {id(node) for node in dropped}
+        for practice in self._graph.practices.opened.values():
+            practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in ids or id(edge.child) in ids)
+        nodes.drop(ids)
+
+
+def _under(file: str, folder: str) -> bool:
+    """Whether file, a path from a practice's source root, is folder or lies under it."""
+    return file == folder or file.startswith(f"{folder}/")

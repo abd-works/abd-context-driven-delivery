@@ -24,6 +24,7 @@ from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import StoryMovedInGraph
 from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
+from cdd_guidance.practices.stories.model.story_files_moved_in_graph import StoryFilesMovedInGraph
 from cdd_guidance.practices.stories.model.story_folder_moved import StoryFileInTheWay, StoryFolderMoved
 from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
 
@@ -379,9 +380,11 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
     def story_folder_moved(self, old_path: str, new_path: str, suffix: str) -> bool:
         """Move each story file ending with suffix from the folder old_path names under the story_tests beside this map
         to the same place under the folder new_path names, as a move of an epic or story across epics moved the node
-        (*StoryFolderMoved*), and have the knowledge graph read each moved file again at both places; whether any file
-        moved. A path the move did not change, or a folder holding no such file, as once the move was made, moves
-        nothing. Refused (*StoryMapEditRefused*) when a file is already at its new place with other text."""
+        (*StoryFolderMoved*), and have the knowledge graph take the move in place, each node read from a moved file read
+        from its new place and no file read again (*StoryFilesMovedInGraph*); whether any file moved. A file the graph
+        never read is left for it to find at its new place. A path the move did not change, or a folder holding no such
+        file, as once the move was made, moves nothing. Refused (*StoryMapEditRefused*) when a file is already at its
+        new place with other text."""
         story_tests = self._story_tests_folder
         if story_tests is None:
             return False
@@ -389,8 +392,10 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             moved = StoryFolderMoved(story_tests, old_path, new_path, suffix).moved()
         except StoryFileInTheWay as in_the_way:
             raise StoryMapEditRefused(self._model, "save", str(in_the_way)) from in_the_way
-        if moved:
-            self._session.session_graph.read_again(moved)
+        in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path))
+        held = in_graph.held
+        if held:
+            self._session.session_graph.changed_in_place([place for pair in held for place in pair], in_graph.made)
         return bool(moved)
 
     def save_story_tests_moved(self, part: StoryNode, old_path: str) -> StoryMap:
