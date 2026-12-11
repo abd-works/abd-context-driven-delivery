@@ -2123,6 +2123,53 @@ with description("a story map edited through its tools") as self:
             with it("should write no scenarios file in the story's folder"):
                 expect((self.project.root / FIRST_SCENARIOS_FILE).exists()).to(be_false)
 
+        # Card 32ff18843138 (issue #181): a format that writes changes late, as graph.synch or a replay of the change log
+        # as the graph loads writes them, writes each from the map as it now stands. A new scenario was put with every
+        # step the map now gives it, then each new step and And put again, so the story test held them twice and more.
+        # Each step is found by its path and put only where the story test lacks it.
+        with context("with a scenario, its steps and an And added while Python was switched off, then synched"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
+                for fidelity, other in (("scenarios", "markdown"), ("acceptance_tests", "typescript")):
+                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format=other, is_chosen=True)
+                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=False)
+                self.project.call("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar", FIRST_SCENARIOS_FILE), name="Press closes the editor")
+                added = self.project.named("Press closes the editor", FIRST_SCENARIOS_FILE)
+                self.project.call("scenario.new_step", **added, step_type="when", text="the Person presses the side panel button again")
+                self.project.call("scenario.new_step", **added, step_type="then", text="the editor closes")
+                self.project.call("step.new_continuation", **self.project.named("the editor closes", FIRST_SCENARIOS_FILE), keyword="And", text="the chat bar shows the button")
+                for fidelity in ("scenarios", "acceptance_tests"):
+                    self.project.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity=fidelity, format="python", is_chosen=True)
+                self.project.call("graph.synch")
+                self.written = self.project.text(STORY_TEST_FILE)
+
+            with it("should write the new scenario with each of its steps once, in their order"):
+                expect(self.written.splitlines()[7:]).to(equal([
+                    '    with scenario("Press closes the editor"):',
+                    '        with when("the Person presses the side panel button again"):',
+                    "            pass",
+                    '        with then("the editor closes"):',
+                    "            pass",
+                    '        with and_("the chat bar shows the button"):',
+                    "            pass",
+                ]))
+
+        # Card 32ff18843138: a scenario the story test holds with nothing in it holds only pass, which its first step
+        # replaces rather than following.
+        with context("with a step added to a scenario its story test holds with nothing in it"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
+                self.project.call("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar", FIRST_SCENARIOS_FILE), name="Press closes the editor")
+                self.project.call("scenario.new_step", **self.project.named("Press closes the editor", FIRST_SCENARIOS_FILE), step_type="then", text="the editor closes")
+                self.written = self.project.text(STORY_TEST_FILE)
+
+            with it("should put the step in place of the scenario's pass"):
+                expect(self.written.splitlines()[7:]).to(equal(['    with scenario("Press closes the editor"):', '        with then("the editor closes"):', "            pass"]))
+
         # Card f21325449365: a step is at a path its place gives it (step-1), not its name, so a step renamed, then its
         # scenario renamed, is found again at the scenario's new path and its own step-1 when a format behind writes it.
         with context("with a step renamed, then its scenario renamed"):

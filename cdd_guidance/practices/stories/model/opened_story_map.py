@@ -410,6 +410,13 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         texts = self._session.graph.file_texts
         return [StoryTestBlock(node, texts, format, writing) for node in self.nodes_placed_in(path, format)]
 
+    def lines_holding(self, part: StoryNode, format: str, file: str) -> list[int]:
+        """The line each block that writes part, found by the path it was read at, begins at in file, a story test of
+        format; none for a part read at no path, as one just added is, or one file does not write."""
+        if not part.read_path:
+            return []
+        return [block.line for block in self.story_test_blocks(part.read_path, format) if block.node.places[format].file == file]
+
     def nodes_placed_in(self, path: str, format: str) -> list[Node]:
         """Each node the knowledge graph holds at path that it places in a story test of format, a code format; none
         when it holds it in no story test of format."""

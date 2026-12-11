@@ -5,6 +5,7 @@ A nested epic is an epic whose parent is an epic. Each node keeps its fields in 
 
 from __future__ import annotations
 
+import copy
 import os
 import re
 from dataclasses import dataclass
@@ -1121,16 +1122,9 @@ class Step(CodeHeld):
 
     def _continuation_written_in_code(self, format: str) -> bool:
         """Put the step last chained onto it in each scenario block of format that writes it, just after the block of
-        the last step of its chain there, the scenario rendered through the format's adapter (``put_in_code``)."""
-        opened = self.story_map.opened
-        chain = [block for part in (self, *self.ands[:-1]) for block in opened.story_test_blocks(part.read_path, format)]
-        scenario = self.parent
-        written = True
-        for holder, at in opened.code_places_of(scenario.read_path, format):
-            held = [block.line for block in chain if block.node.places[format].file == at.file]
-            if held:
-                written = scenario.put_in_code(holder, at, "step_put", {"step": self.ands[-1], "after": max(held) - at.line}, self.ands[-1]) and written
-        return written
+        the last step of its chain there, the scenario rendered through the format's adapter, as its scenario puts each
+        step a story test lacks at its path (*Scenario* ``steps_put_in_code``)."""
+        return self.parent.steps_put_in_code(format)
 
     @property
     def continuation(self) -> bool:
@@ -1493,7 +1487,7 @@ class Scenario(CodeHeld):
         if change.operation == "rename":
             return self.rendered_in_code(opened.path_now(self), format, "rename", {"name": self.name})
         if change.operation == "new_step":
-            return all([self.put_in_code(holder, at, "step_put", {"step": self.steps[-1]}, self.steps[-1]) for holder, at in opened.code_places_of(self.read_path, format)])
+            return self.steps_put_in_code(format)
         if change.operation == "remove":
             return self.taken_out_of_code([block for held in self._blocks_held(format)[:1] for block in held])
         if change.operation == "move_before":
@@ -1503,6 +1497,35 @@ class Scenario(CodeHeld):
         if change.operation == "new_example":
             return self.examples_written_in_code(format)
         return super().code_edit_written(format, change)
+
+    def without_steps(self) -> "Scenario":
+        """This scenario, at its path, with none of its steps: what a story test writes for it before its steps are put
+        in one by one."""
+        shell = copy.copy(self)
+        shell.steps = []
+        return shell
+
+    def steps_put_in_code(self, format: str) -> bool:
+        """Put each of its steps, and each step chained onto one, that a story test of format does not hold at its path
+        in among the parts of its block there, just after the part before it, else after its last part, the scenario
+        rendered through the format's adapter (``put_in_code``); whether each was put. A step the story test holds at its
+        path is written on its own lines already, so a change written again, as a replay of the change log writes one
+        from the map as it now stands, puts no step twice and still puts each one it lacks. A scenario with no steps,
+        such as one made again from its change alone, has none to put."""
+        if not self.steps:
+            return True
+        opened = self.story_map.opened
+        written = True
+        for holder, at in opened.code_places_of(self.read_path, format):
+            before = None
+            for part in [each for step in self.steps for each in (step, *step.ands)]:
+                held = opened.lines_holding(part, format, at.file)
+                if not held:
+                    after = None if before is None else before - at.line
+                    written = self.put_in_code(holder, at, "step_put", {"step": part, "after": after}, part) and written
+                    held = opened.lines_holding(part, format, at.file)
+                before = max(held) if held else before
+        return written
 
     def examples_written_in_code(self, format: str) -> bool:
         """Write its examples, and whether it is an outline, over the comment lines its block carries them on in each
@@ -1903,7 +1926,9 @@ class Story(CodeHeld):
 
     def _scenario_written_in_code(self, format: str, change: NodeChange) -> bool:
         """Put the scenario change added in after the block of the story's last scenario at each place a story test of
-        format writes the story (``put_in_code``). A story no story test of format writes has nothing to write there,
+        format writes the story (``put_in_code``), with none of its steps, then each step it has, each put at its own
+        path (``steps_put_in_code``), so a change written again, as a replay writes one from the map as it now stands,
+        puts no scenario or step twice. A story no story test of format writes has nothing to write there,
         and passes; a story test that writes none of its scenarios has no place for a new one."""
         opened = self.story_map.opened
         places = opened.code_places_of(self.read_path, format)
@@ -1911,7 +1936,11 @@ class Story(CodeHeld):
         if not places or not any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format)):
             return not opened.files_under(self, frozenset({Format(format).extension}))
         added = self._scenario_added_at(path, change)
-        return all([self.put_in_code(holder, at, "scenario_put", {"scenario": added}, added) for holder, at in places])
+        if any(opened.lines_holding(added, format, at.file) for _, at in places):
+            return added.steps_put_in_code(format)
+        shell = added.without_steps()
+        put = all([self.put_in_code(holder, at, "scenario_put", {"scenario": shell}, shell) for holder, at in places])
+        return put and added.steps_put_in_code(format)
 
     def _scenario_added_at(self, path: str, change: NodeChange) -> "Scenario":
         """The scenario change added, at path under the story: the one its map holds there, else, for a story shown

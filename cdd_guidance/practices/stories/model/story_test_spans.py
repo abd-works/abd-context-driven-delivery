@@ -32,6 +32,8 @@ class SpanAsRead:
     opening: int = 0
     marked: List[int] = field(default_factory=list)
     put: Optional[Tuple[int, List[str]]] = None
+    # How many lines at the place a part is put the part replaces: the empty block of a block that held nothing.
+    replaced: int = 0
     moved: Optional[Tuple[int, int, int]] = None
     taken_out: bool = False
 
@@ -88,8 +90,19 @@ class SpanAsRead:
         else:
             end = parts[-1][1] if parts else max(at for at in range(self.opening, len(self.lines)) if self.lines[at].strip())
         inner = indent_of(self.lines[self.opening]) + self.writing.language.indent
-        self.put = (end + 1, [f"{inner}{line}" if line else line for line in block])
+        put = [f"{inner}{line}" if line else line for line in block]
+        if after is None and self._holds_only_empty_block(parts):
+            # A block with nothing in it holds only what keeps it valid code, such as Python's pass, which the part
+            # put in replaces.
+            self.put, self.replaced = (parts[0][0], put), parts[-1][1] + 1 - parts[0][0]
+            return True
+        self.put = (end + 1, put)
         return True
+
+    def _holds_only_empty_block(self, parts: List[Tuple[int, int]]) -> bool:
+        """Whether parts, the parts of the block, are only what the writing writes in a block with nothing in it."""
+        empty = list(getattr(self.writing, "empty_block", []) or [])
+        return bool(parts and empty) and [line.strip() for line in self.lines[parts[0][0]:parts[-1][1] + 1] if line.strip()] == empty
 
     def parts_moved(self, first: int, last: int, before: int) -> bool:
         """Move the parts from the one that begins at first through the one that begins at last, with the lines up to
@@ -130,7 +143,7 @@ class SpanAsRead:
         if self.put is None:
             return lines
         at, block = self.put
-        return [*lines[:at], *block, *lines[at:]]
+        return [*lines[:at], *block, *lines[at + self.replaced:]]
 
 
     def _moved_rendered(self, lines: List[str]) -> List[str]:
