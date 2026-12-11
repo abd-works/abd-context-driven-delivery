@@ -2192,7 +2192,9 @@ test("every card, step and decision line ends in a controls box of one width, at
   const [cardTitle, decisionTitle] = [await ui.find({ type: 'Box', key: 'card-title-box-a' }), await ui.find({ type: 'Box', key: 'card-decision-a-2-title-box' })]
   const [body, words] = [await ui.find({ type: 'Box', key: 'card-body-a' }), await ui.find({ type: 'Box', key: 'card-words-a' })]
   const lines = [await ui.find({ type: 'Box', key: 'card-row-a' }), await ui.find({ type: 'Box', key: 'card-decision-a-2-line' })]
-  const labels = (await ui.findAll({ type: 'Button' })).filter(button => /^(remove|send-now|up|down)-a$/.test(String(button.props.key ?? ''))).map(button => button.props.label)
+  const glyphs = (await ui.findAll({ type: 'Box' })).filter(box => /^(remove|send-now|up|down)-a-glyph$/.test(String(box.props.key ?? '')))
+  const labels = glyphs.map(box => box.text)
+  const slots = glyphs.map(box => box.props.width as number)
   await ui.unmount()
   type Node = { props: Record<string, unknown> }
   const lastOf = (line: unknown) => ((line as { children: Node[] }).children.filter(child => typeof child === 'object' && child !== null)).at(-1)!.props.key
@@ -2200,8 +2202,27 @@ test("every card, step and decision line ends in a controls box of one width, at
   const kinds = new Set(controls.map(box => String(box.props.key).replace(/-a.*$/, '').replace(/^card-decision$/, 'decision')))
 
   expect([widths.size, Math.max(...controls.map(box => Number(box.props.width))) <= 8, [...kinds].sort(), cardTitle?.props.flexGrow, decisionTitle?.props.flexGrow,
-    lines.map(lastOf), labels, body?.props.paddingLeft, (words?.props.paddingLeft as number) > 0])
-    .toEqual([1, true, ['card-controls', 'decision', 'step-controls'], 1, 1, ['card-controls-a', 'card-decision-a-2-controls'], ['✕', '↵', '↑', '↓'], undefined, true])
+    lines.map(lastOf), labels, slots.reduce((sum, width) => sum + width, 0) <= Number(controls[0]!.props.width), body?.props.paddingLeft, (words?.props.paddingLeft as number) > 0])
+    .toEqual([1, true, ['card-controls', 'decision', 'step-controls'], 1, 1, ['card-controls-a', 'card-decision-a-2-controls'], ['✕', '↵', '↑', '↓'], true, undefined, true])
+})
+
+// The person, 2026-12-10, on fd54ea676: "I don't see these": each line showed ✕ ↵ alone. The desktop drew each glyph as
+// a native button with padding, so two filled the 8-cell box. Each glyph is a Box of its own width inside a plain
+// Button, which the desktop draws with no chrome, and every glyph of a line fits the box, a decision's ⧉ ✓ too.
+test("every controls glyph, a card's ✕ ↵ ↑ ↓ and a decision's ⧉ ✓, stands in a box of its own inside a chromeless Button, all inside the controls box", async ($, on) => {
+  seedQueue(on, true, '', REVIEWED.map(prompt => ({ ...prompt, is_open: true, open_decisions: [2] })))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const keys = ['remove-a', 'send-now-a', 'up-a', 'down-a', 'card-decision-a-2-copy', 'card-decision-a-2-review']
+  const buttons = await Promise.all(keys.map(key => ui.find({ type: 'Button', key })))
+  const decisionControls = await ui.find({ type: 'Box', key: 'card-decision-a-2-controls' })
+  await ui.unmount()
+  type Node = { type: string; props: Record<string, unknown> }
+  const inner = buttons.map(button => ((button?.children ?? []) as Node[])[0])
+  const decisionSlots = inner.slice(4).reduce((sum, box) => sum + Number(box?.props.width ?? 99), 0)
+
+  expect([inner.map(box => [box?.type, box?.props.width]), buttons.every(button => button?.props.plain === true), decisionSlots <= Number(decisionControls?.props.width)])
+    .toEqual([keys.map(() => ['Box', 2]), true, true])
 })
 
 const ATTACHED = [

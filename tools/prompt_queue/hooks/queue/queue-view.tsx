@@ -109,6 +109,10 @@ const BODY_INDENT = 2
  * every line however deep it stands. Kept narrow, so the titles keep the room. */
 export const CONTROLS_COLUMNS = 8
 
+/** The cells each glyph of a controls box stands in: its own box of this width, so the four of a card's or step's line
+ * fill the controls box exactly and none is pushed out of it, whatever width the desktop draws the glyph itself. */
+const GLYPH_COLUMNS = 2
+
 /** The most columns of a title the band keeps, cut at a word with one … past it; the title box cuts it again where the
  * band is narrower. */
 const TITLE_SHOWN_COLUMNS = 120
@@ -337,10 +341,10 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, pr
                   () => toggleCardOpen($, prompt))}
               </Box>}
           {!isEditing && ControlsView($, e, `card-controls-${prompt.id}`, [
-            QuietButtonView(elements, `remove-${prompt.id}`, '✕', 'Remove card', () => removePrompt($, prompt.id)),
-            QuietButtonView(elements, `send-now-${prompt.id}`, '↵', 'Send to the chat', () => sendNow($, prompt)),
-            QuietButtonView(elements, `up-${prompt.id}`, '↑', 'Move card up', () => movePrompt($, index, neighbours.above)),
-            QuietButtonView(elements, `down-${prompt.id}`, '↓', 'Move card down', () => movePrompt($, index, neighbours.below)),
+            GlyphButtonView(elements, `remove-${prompt.id}`, '✕', 'Remove card', () => removePrompt($, prompt.id)),
+            GlyphButtonView(elements, `send-now-${prompt.id}`, '↵', 'Send to the chat', () => sendNow($, prompt)),
+            GlyphButtonView(elements, `up-${prompt.id}`, '↑', 'Move card up', () => movePrompt($, index, neighbours.above)),
+            GlyphButtonView(elements, `down-${prompt.id}`, '↓', 'Move card down', () => movePrompt($, index, neighbours.below)),
           ])}
         </Box>
         {(prompt.is_open || isShowingSteps || decisions.length > 0) && (
@@ -429,7 +433,7 @@ function MarkerView($: EngineInterface, e: AbovePromptEvent, key: string, isOpen
 function ControlsView($: EngineInterface, e: AbovePromptEvent, key: string, controls: RenderChildren[], isFixed = true) {
   const { Box } = $.ui.resolve(e)
   return (
-    <Box key={key} width={isFixed ? CONTROLS_COLUMNS : undefined} minWidth={isFixed ? undefined : CONTROLS_COLUMNS} flexShrink={0} flexDirection="row" alignItems="center" gap={1}>
+    <Box key={key} width={isFixed ? CONTROLS_COLUMNS : undefined} minWidth={isFixed ? undefined : CONTROLS_COLUMNS} flexShrink={0} flexDirection="row" alignItems="center">
       {controls}
     </Box>
   )
@@ -439,6 +443,23 @@ function ControlsView($: EngineInterface, e: AbovePromptEvent, key: string, cont
 function stepsDoneTipOf(steps: PromptStep[]): string {
   return `${steps.filter(step => step.state === 'done').length} of ${steps.length} steps done`
 }
+
+/** One glyph of a controls box, such as ✕ or ↵: dim, in a box of its own GLYPH_COLUMNS wide that the press lands on,
+ * held in a plain Button as a pressed title is, so the desktop draws no native button around it, whose padding made ✕ and
+ * ↵ fill an 8-cell controls box and pushed ↑ and ↓ out of sight. The pointer over it lights its box; its tip says what
+ * it does. */
+function GlyphButtonView(elements: ReturnType<EngineInterface['ui']['resolve']>, key: string, glyph: string, tip: string, onPress: (press: { surface: RenderSurface }) => unknown) {
+  const { Box, Button, Text } = elements
+  return TipView(elements, key, tip,
+    <Button key={key} plain label={tip} onPress={onPress}>
+      <Box key={`${key}-glyph`} width={GLYPH_COLUMNS} flexShrink={0} justifyContent="center" hover={{ backgroundColor: GLYPH_HOVER_TINT }}>
+        <Text dimColor>{glyph}</Text>
+      </Box>
+    </Button>)
+}
+
+/** The tint behind a controls glyph under the pointer: lighter than a line's own hover tint, which it stands on. */
+const GLYPH_HOVER_TINT = '#45454D'
 
 /** One control of a line: plain words, dim until the pointer is over its line, with its tip above it. */
 function QuietButtonView(elements: ReturnType<EngineInterface['ui']['resolve']>, key: string, label: string, tip: string, onPress: (press: { surface: RenderSurface }) => unknown) {
@@ -742,9 +763,9 @@ function DecisionView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue
           {PressedWordsView($, e, `${key}-fold`, shown, <Text color={LOOK.human} bold wrap="truncate-end">{shown}</Text>, toggle)}
         </Box>
         {ControlsView($, e, `${key}-controls`, [
-          QuietButtonView(elements, `${key}-copy`, '⧉', 'Copy question', press => copyQuestion($, decision.question, press.surface)),
+          GlyphButtonView(elements, `${key}-copy`, '⧉', 'Copy question', press => copyQuestion($, decision.question, press.surface)),
           decision.step > 0 && place !== -1
-            ? QuietButtonView(elements, `${key}-review`, '✓', 'Done', () => reviewStepDone($, prompts[place]!, decision.step - 1))
+            ? GlyphButtonView(elements, `${key}-review`, '✓', 'Done', () => reviewStepDone($, prompts[place]!, decision.step - 1))
             : null,
         ], !isOutstanding)}
       </Box>
@@ -944,10 +965,10 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, pr
             {StepToolView(elements, `step-tool-${prompt.id}-${number}`, step.tool, step.state === 'done')}
           </Box>}
       {!isEditing && ControlsView($, e, `step-controls-${prompt.id}-${number}`, [
-        QuietButtonView(elements, `remove-step-${prompt.id}-${number}`, '✕', 'Remove step', () => removeStep($, prompt, index)),
-        QuietButtonView(elements, `send-now-step-${prompt.id}-${number}`, '↵', 'Send to the chat', () => sendStepNow($, prompt, index)),
-        QuietButtonView(elements, `up-step-${prompt.id}-${number}`, '↑', 'Move step up', () => moveStep($, prompt, index, index - 1)),
-        QuietButtonView(elements, `down-step-${prompt.id}-${number}`, '↓', 'Move step down', () => moveStep($, prompt, index, index + 1)),
+        GlyphButtonView(elements, `remove-step-${prompt.id}-${number}`, '✕', 'Remove step', () => removeStep($, prompt, index)),
+        GlyphButtonView(elements, `send-now-step-${prompt.id}-${number}`, '↵', 'Send to the chat', () => sendStepNow($, prompt, index)),
+        GlyphButtonView(elements, `up-step-${prompt.id}-${number}`, '↑', 'Move step up', () => moveStep($, prompt, index, index - 1)),
+        GlyphButtonView(elements, `down-step-${prompt.id}-${number}`, '↓', 'Move step down', () => moveStep($, prompt, index, index + 1)),
       ])}
     </Box>
   )
