@@ -761,6 +761,7 @@ with describe("a kept worker's refresh of one file, from the graph it answered l
         self.root = Path(tempfile.mkdtemp())
         (self.root / "src").mkdir()
         (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
+        (self.root / "src" / "shelf.ts").write_text("export class Shelf {\n  stock() { return 3; }\n}\n", encoding="utf-8")
         self.graph = _loaded(self.root)
         self.kept = SavedGraph.from_graph(self.graph)
         (self.root / "src" / "cart.ts").write_text(_CART_GROWN, encoding="utf-8")
@@ -777,6 +778,13 @@ with describe("a kept worker's refresh of one file, from the graph it answered l
 
     with it("should answer no change for it"):
         expect(self.changes.practices["ddd"].is_empty).to(equal(True))
+
+    with it("should keep, as it answered it last, each node of the practice the file changed that the refresh left as it was"):
+        kept = next(node for node in self.kept.practices["clean_engineering"].nodes if node.name == "stock")
+        expect(next(node for node in self.built.practices["clean_engineering"].nodes if node.name == "stock")).to(equal(kept))
+
+    with it("should answer as changed only the nodes of the file it read again"):
+        expect(sorted(node.name for node in self.changes.practices["clean_engineering"].nodes)).not_to(contain("stock"))
 
     with it("should write again the practice the file changed"):
         expect(sorted(node.name for node in self.built.practices["clean_engineering"].nodes if node.type == "Operation")).to(contain("count"))

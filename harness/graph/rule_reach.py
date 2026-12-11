@@ -69,6 +69,14 @@ class RuleReach:
         edges = [*self._edges_before_of.get(practice, []), *practice.reading.in_graph.edge_index.of()]
         return any(self._key(edge) in changed for edge in edges)
 
+    def left(self, node: Node) -> bool:
+        """Whether the change left node as it was: held before, in the same place, with the same facts."""
+        return id(node) in self._records_before and id(node) not in self._moved
+
+    def left_edge(self, edge: Edge) -> bool:
+        """Whether the change left edge as it was: held before, between the same nodes, with the same facts."""
+        return self._key(edge) in self._keys_before and self._key(edge) not in self._changed_keys
+
     def reaches(self, check: PracticeGraphRule, practice: PracticeGuidance) -> bool:
         """Whether the change reaches what check reads over the whole of practice: always for a check that declares no
         facts; else when one of the facts it reads changed on a node of the practice, or a node of its types came, went or

@@ -33,7 +33,7 @@ from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
 from harness.graph.json_parts import JsonParts
 from harness.graph.load_scope import LoadScope
 from harness.graph.rule_reach import RuleReach
-from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph, SavedPractice
+from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.process.file_swap import FileSwap
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -785,8 +785,8 @@ class GraphBuild:
         the checked files' nodes when the order says, and answer the graph as it is then. The worker writes both, so
         the server never serialises the graph it built a second time. It places no explorer tree: the graph that holds
         its answer places each tree again from it, so a tree placed here would be work no one reads. kept is the graph
-        as last answered, when the build starts from it: each practice a refresh left as it was is answered as kept
-        holds it, not written again (``_kept_unchanged``)."""
+        as last answered, when the build starts from it: what a refresh left as it was is answered as kept holds it, not
+        written again (*SavedGraph* ``after_refresh``)."""
         graph = self.graph
         graph.practices.places_trees = False
         graph.scope = order.scope
@@ -802,23 +802,9 @@ class GraphBuild:
         graph.schema_edges.syncs = False
         with BuildReads():
             self._build(order.task, None if from_held else order.state)
-            return SavedGraph.from_graph(graph, kept=self._kept_unchanged(kept))
-
-    def _kept_unchanged(self, kept: SavedGraph | None) -> dict[str, SavedPractice]:
-        """Each practice of kept, the graph as last answered, that the refresh just carried out left as it was: no node of
-        it came, went, moved or changed its facts, and no edge it keeps came, went or changed (*RuleReach* ``changes``),
-        and it holds the same root, the same facts about it as a whole and the same violations. Writing every practice
-        out again and comparing each with kept, to find what a refresh of one file changed, took 3 s of a one-file check
-        on this repository (card 6f44516a7acf). None after any other build."""
-        reach = self._reach
-        if kept is None or reach is None:
-            return {}
-        found: dict[str, SavedPractice] = {}
-        for key, practice in self.graph.practices.opened.items():
-            saved = kept.practices.get(key)
-            if saved is not None and not reach.changes(practice) and saved.holds_as_it_is(practice):
-                found[key] = saved
-        return found
+            if kept is not None and self._reach is not None:
+                return SavedGraph.after_refresh(graph, kept, self._reach)
+            return SavedGraph.from_graph(graph)
 
     def _build(self, task: BuildTask, state: SavedGraph | None) -> None:
         """Carry task out in this process, from state when one is given, else from what the graph holds now."""
