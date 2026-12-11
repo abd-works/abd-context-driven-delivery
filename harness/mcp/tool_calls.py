@@ -29,10 +29,11 @@ ToolWork = Callable[[ToolCall, Reporter], SentValue]
 # The fewest seconds between two progress reports a caller hears; the reports in between are dropped.
 _REPORT_SECONDS = 0.25
 # How long a chat's call may hold its server thread before that chat is told: every chat shares the server's one
-# interpreter, so a call still running Python a minute in is likely holding up every other chat's calls (defect #113).
-# The time its thread only waits, on a worker process or on another call's build, is not counted (defect #125). A call
-# whose time limit is longer, such as one annotated ``@long_call``, is given its own limit.
-SLOW_CALL_SECONDS = 60.0
+# interpreter, so a call still running Python half a minute in is holding up every other chat's calls (defect #113;
+# the person set 30 s on 2026-12-11). The time its thread only waits, on a worker process or on another call's build, is
+# not counted (defect #125). A call whose time limit is longer, such as one annotated ``@long_call``, is given its own
+# limit.
+SLOW_CALL_SECONDS = 30.0
 
 
 @dataclass(frozen=True)

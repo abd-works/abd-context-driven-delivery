@@ -20,7 +20,7 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp import tool_calls
-from harness.mcp.tool_calls import ThrottledReporter, _StillRunning, _ToolCalls
+from harness.mcp.tool_calls import SLOW_CALL_SECONDS, ThrottledReporter, _StillRunning, _ToolCalls
 
 # Short enough that a held call outlives it; long enough that a released call finishes inside it.
 SHORT_SECONDS = 0.02
@@ -430,6 +430,11 @@ with description("a call that holds its server thread past the budget"):
                 self.work.released.clear()
                 _held_past_budget(self.calls, self.work, ToolCall.sent({"paths": ["other"]}, Path("project"), ToolRequest(tool="validate.validate", answers_a_chat=True)))
             expect(len(told.calls)).to(equal(1))
+
+    # The person, 2026-12-11: a CDD tool call that runs past 30 seconds is an overrun (card b9cd2b3b9702).
+    with context("with no budget of its own"):
+        with it("should be told once it has held the thread past 30 seconds"):
+            expect(SLOW_CALL_SECONDS).to(equal(30.0))
 
     with context("that was made in process, answering no chat"):
         with it("should tell no one"):
