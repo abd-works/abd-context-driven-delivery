@@ -3562,11 +3562,29 @@ test('a robot whose sub-agent the engine lists as completed is grey', async ($, 
   expect(await sparkyWithListed($, on, { Sparky: 's1' }, [{ id: 's1', status: 'completed', description: 'Sparky: card 1' }])).toEqual([IDLE_GREY, false])
 })
 
-// A killed sub-agent at the chat's start is a gone robot: its cards go back to no robot, and nothing of it is orange.
-test('a robot whose sub-agent was killed is not orange', async ($, on) => {
-  const [colour, isOrange] = await sparkyWithListed($, on, { Sparky: 's1' }, [{ id: 's1', status: 'killed', description: 'Sparky: card 1' }])
+// Review of 464bc569a503, problem 6: the killed robot's colour is exactly the idle grey, picture and name. Its check
+// comes from the clock, as it does while the chat runs: at the chat's start a killed sub-agent is a gone robot instead.
+test('a robot whose sub-agent was killed is grey, picture and name', async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  on('agent.list', () => ({ value: [listedAgent('s1', 'killed', 'Bolt: run the tests')] }) as never)
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: 's1' }))
+  on('tool.call', async (_, e) => {
+    const call = e as unknown as { tool_use_id: string; description: string; prompt: string }
+    await $.agent.spawn({ tool_use_id: call.tool_use_id, description: call.description, prompt: call.prompt } as never)
+    return { result: { status: 'async_launched', agentId: 's1' }, text: 'Async agent launched successfully. agentId: s1' } as never
+  })
+  const waits = heldClock(on)
+  await $.tool.call({ tool: 'Agent', description: 'Bolt: run the tests', prompt: 'Card [b]: Run the unit tier', run_in_background: true } as never)
+  waits.find(wait => wait.ms === AGENTS_CHECK_MS)?.pass()
+  await unawaitedWorkSettled()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const bolt = await ui.find({ type: 'Text', text: 'Bolt' })
+  const boltRobot = JSON.stringify(await ui.find({ type: 'Box', key: 'robot-box-2' }))
+  await ui.unmount()
 
-  expect([colour === LOOK.accent, isOrange]).toEqual([false, false])
+  expect([bolt?.props.color, boltRobot.includes(JSON.stringify(robotSvgOf(1, 'idle')).slice(1, -1))]).toEqual([IDLE_GREY, true])
 })
 
 test('a robot whose launch the band did not see is orange while a running sub-agent carries its name in its description', async ($, on) => {
