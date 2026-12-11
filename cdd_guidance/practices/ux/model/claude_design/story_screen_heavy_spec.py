@@ -111,3 +111,52 @@ with description("a story's prototype screen, run") as self:
         with it("should leave the explorer where it is"):
             shown = run(self.script, _props("Add Line To Cart", "Add one more line", 0), pressed="null")
             expect(shown["moves"]).to(equal([]))
+
+
+def states_reached(screen_html: str, cases: list) -> list:
+    """What the screen's statesShown answers for each case, a picked scenario (``choice``) and a step group
+    (``stepIndex``), run by Node on the screen's own stepGroupStates and statesShown methods, in one Node run."""
+    methods = {name: re.search(name + r"\(\) \{\n(.*?)\n\}\n", screen_html, re.S).group(1) for name in ("stepGroupStates", "statesShown")}
+    script = ("const cases = JSON.parse(process.argv[1]);\n"
+              "const screen = { stepGroupStates() {\n" + methods["stepGroupStates"] + "\n}, statesShown() {\n" + methods["statesShown"] + "\n} };\n"
+              "console.log(JSON.stringify(cases.map((one) => Object.assign(Object.create(screen), { props: { stepIndex: one.stepIndex }, "
+              "choice: () => one.choice }).statesShown())));")
+    node = subprocess.run([shutil.which("node") or "node", "-e", script, json.dumps(cases)], capture_output=True, text=True, encoding="utf-8", check=True)
+    return json.loads(node.stdout)
+
+
+with description("a story's prototype screen working out the states its step groups reached, its script run by Node") as self:
+    with before.all:
+        html = StoryScreen(
+            title="Add Line To Cart",
+            story="Add Line To Cart",
+            markup=WrittenMarkup(head="", body=""),
+            positions={"sc-onemor": [{"page": "plans"}, {"page": "cart", "cartOpen": True}]},
+            step_group_states={"sc-onemor": [None, {"act": "open-cart"}, {"act": "pay"}], "sc-onemor/1": [{"act": "refuse"}]},
+        ).html
+        self.reached = states_reached(html, [
+            {"choice": None, "stepIndex": 1}, {"choice": {"id": "sc-onemor", "row": -1}, "stepIndex": 0},
+            {"choice": {"id": "sc-onemor", "row": -1}, "stepIndex": 1}, {"choice": {"id": "sc-onemor", "row": -1}, "stepIndex": 9},
+            {"choice": {"id": "sc-onemor", "row": 1}, "stepIndex": 0}, {"choice": {"id": "sc-onemor", "row": 0}, "stepIndex": 2},
+            {"choice": {"id": "sc-elsewhere", "row": -1}, "stepIndex": 1}])
+
+    with it("should reach no state while no scenario is picked"):
+        expect(self.reached[0]).to(equal([]))
+
+    with it("should reach no state at a scenario's Givens, a group that keeps none of its own"):
+        expect(self.reached[1]).to(equal([]))
+
+    with it("should reach each group's own state in order up to the group on show"):
+        expect(self.reached[2]).to(equal([{"act": "open-cart"}]))
+
+    with it("should reach every group's state past the last group"):
+        expect(self.reached[3]).to(equal([{"act": "open-cart"}, {"act": "pay"}]))
+
+    with it("should reach an outline row's own states when the row keeps them"):
+        expect(self.reached[4]).to(equal([{"act": "refuse"}]))
+
+    with it("should reach the outline's states for a row that keeps none of its own"):
+        expect(self.reached[5]).to(equal([{"act": "open-cart"}, {"act": "pay"}]))
+
+    with it("should reach no state for a scenario that keeps none on the screen"):
+        expect(self.reached[6]).to(equal([]))
