@@ -121,6 +121,11 @@ class FileTexts:
         except FileChangedOutside as refused:
             held.refused.append(refused)
             return
+        except OSError as failed:
+            # The file keeps the text it had before the writes held, and the files after it are still written: one file
+            # the system would not write never leaves an edit written in some files and lost in the rest.
+            held.failed[path] = failed
+            return
         if path not in held.written:
             held.written.append(path)
 
@@ -161,12 +166,14 @@ class FileTexts:
 
 class HeldWrites:
     """The writes *FileTexts* holds while a block runs: the text of each file written before its first write, in the
-    order first written; the files written once the block ends, and those refused, changed by hand since."""
+    order first written; the files written once the block ends, those refused, changed by hand since, and those the
+    system would not write, each with its failure."""
 
     def __init__(self, wrote: Callable[[Path], None] = lambda path: None) -> None:
         self.before: dict[Path, list[str]] = {}
         self.written: list[Path] = []
         self.refused: list[FileChangedOutside] = []
+        self.failed: dict[Path, OSError] = {}
         self.wrote = wrote
         """Told each file written while the writes are held, each time it is written."""
 

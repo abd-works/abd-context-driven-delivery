@@ -10,7 +10,7 @@ from harness.markdown.format import Format
 
 from harness.graph.change_log import FidelityFormat, HeldPasses
 from harness.graph.file_texts import FileChangedOutside
-from harness.graph.write_failures import HandEdit
+from harness.graph.write_failures import FailedWrite, HandEdit
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -144,8 +144,10 @@ class NodeBatch:
             after = log.last_position
             for refused in writes.refused:
                 self._told_hand_edit(refused, taken.positions_writing(refused.path), passes, after)
+            for path, failure in writes.failed.items():
+                self._told_failed_write(path, failure, taken.positions_writing(path), passes, after)
         kept = (before + 1, after) if after > before else (0, 0)
-        return BatchAnswered(answered, self._named(writes.written), self._named([refused.path for refused in writes.refused]), *kept)
+        return BatchAnswered(answered, self._named(writes.written), self._named([refused.path for refused in writes.refused] + list(writes.failed)), *kept)
 
     def _made_in_order(self, edits: list[dict[str, Any]]) -> list[EditAnswered]:
         """Each edit made in turn, all but the last without building its answer, up to the first that fails."""
@@ -161,21 +163,38 @@ class NodeBatch:
         return answered
 
     def _told_hand_edit(self, refused: FileChangedOutside, missed: list[int], passes: HeldPasses, last: int) -> None:
-        """Tell the chat the file refused was changed by hand, as one edit's refusal is told, and leave each fidelity's
-        format whose outputs name the file waiting from the first change the file did not take, so graph.synch reads it
-        again and writes them on top; each later change of the batch that did not write the file is one that format
-        took, so graph.synch passes it rather than writing it twice in the files that did take it."""
+        """Tell the chat the file refused was changed by hand, as one edit's refusal is told, and leave its formats
+        waiting from the first change the file did not take (``_left_waiting``)."""
         log, format = self._graph.changes, Format.from_extension(refused.path.suffix).name
         if not missed:
             return
         edit = HandEdit.of(log.after(missed[0] - 1)[0], refused, format)
-        for written in self._graph.fidelity_formats_declaring(self._named([refused.path])[0], format):
+        self._left_waiting(refused.path, format, missed, passes, last)
+        log.failed(format, edit.said, Path(edit.file))
+        self._graph.failures_told.hand_edit(edit)
+
+    def _told_failed_write(self, path: Path, failure: OSError, missed: list[int], passes: HeldPasses, last: int) -> None:
+        """Tell the chat the file at path could not be written, as a format's failed write is told, and leave its
+        formats waiting from the first change the file did not take (``_left_waiting``), so graph.synch writes each
+        once."""
+        log, format = self._graph.changes, Format.from_extension(path.suffix).name
+        if not missed:
+            return
+        failed = FailedWrite(log.after(missed[0] - 1)[0], format, str(path), f"{type(failure).__name__}: {failure}")
+        self._left_waiting(path, format, missed, passes, last)
+        log.failed(format, failed.said, path)
+        self._graph.failures_told.failed(failed)
+
+    def _left_waiting(self, path: Path, format: str, missed: list[int], passes: HeldPasses, last: int) -> None:
+        """Leave each fidelity's format whose outputs name the file at path waiting from the first change the file did
+        not take, so graph.synch writes them on it; each later change of the batch that did not write the file is one
+        that format took, so graph.synch passes it rather than writing it twice in the files that did take it."""
+        log = self._graph.changes
+        for written in self._graph.fidelity_formats_declaring(self._named([path])[0], format):
             passes.put_back(written, missed[0] - 1)
             for position in range(missed[0] + 1, last + 1):
                 if position not in missed:
                     log.took(written, position)
-        log.failed(format, edit.said, Path(edit.file))
-        self._graph.failures_told.hand_edit(edit)
 
     def _named(self, paths: list[Path]) -> list[str]:
         """Each path from the project's root, as a chat names it."""

@@ -6,6 +6,7 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
@@ -14,6 +15,7 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileTexts
 from harness.graph.node_batch import NodeBatch
+from harness.process.file_swap import FileSwap
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
 
 _MARKDOWN = FidelityFormat("stories", "story_map", "markdown")
@@ -25,9 +27,10 @@ class _FailuresHeard(WriteFailuresTold):
 
     def __init__(self) -> None:
         self.hand_edits: list[HandEdit] = []
+        self.failed_writes: list[FailedWrite] = []
 
     def failed(self, failure: FailedWrite) -> None:
-        raise AssertionError(failure.said)
+        self.failed_writes.append(failure)
 
     def hand_edit(self, edit: HandEdit) -> None:
         self.hand_edits.append(edit)
@@ -83,6 +86,16 @@ def _changed_by_hand(path: Path) -> None:
     path.write_text("By hand\n", encoding="utf-8")
     later = path.stat().st_mtime_ns + 2_000_000_000
     os.utime(path, ns=(later, later))
+
+
+class _MarkdownUnwritable(FileSwap):
+    """The whole-file write of a system that will not write the markdown file, as Windows refuses one another process
+    maps into memory: every other file is written."""
+
+    def write_text(self, text: str, newline: str | None = None) -> None:
+        if self._target.name == "map.md":
+            raise OSError(22, "Invalid argument")
+        super().write_text(text, newline)
 
 
 def _edit(name: str, tool: str = "story.rename") -> dict:
@@ -175,6 +188,31 @@ with description("a batch of node edits made in one call"):
 
         with it("should not say the batch failed"):
             expect(self.answer.failed).to(equal(False))
+
+    # Card ff092ef022bc: a graph.batch whose write of one story test file Windows refused (OSError Errno 22) stopped
+    # writing there, so the files after it were never written though the log kept them passed.
+    with context("that the system will not write a file once the edits are made"):
+        with before.each:
+            with patch("harness.graph.file_texts.FileSwap", _MarkdownUnwritable):
+                self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Two")])
+
+        with it("should keep the file as it was"):
+            expect((self.root / "map.md").read_text(encoding="utf-8")).to(equal(""))
+
+        with it("should still write every other file"):
+            expect((self.root / "map.drawio").read_text(encoding="utf-8")).to(equal("One\nTwo\n"))
+
+        with it("should name the file waiting for graph.synch"):
+            expect(self.answer.files_waiting).to(equal(["map.md"]))
+
+        with it("should tell the chat the failed write, from the first change the file did not take"):
+            expect([(failed.format, failed.change.position) for failed in self.graph.failures_told.failed_writes]).to(equal([("markdown", 1)]))
+
+        with it("should leave its format waiting for every edit of the batch"):
+            expect(self.graph.changes.behind(_MARKDOWN)).to(equal(2))
+
+        with it("should leave the format of the file written where it stood"):
+            expect(self.graph.changes.behind(_DRAWIO)).to(equal(0))
 
     with context("that a file is changed by hand while later edits write only another fidelity's file"):
         with before.each:
