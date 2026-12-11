@@ -51,6 +51,18 @@ def _titled(title: str) -> str:
     return json.dumps({"type": "custom-title", "customTitle": title, "sessionId": CHAT})
 
 
+def _appended(transcript: Path, text: str) -> int:
+    """Append text to transcript, and answer the byte its whole lines end at."""
+    with transcript.open("a", encoding="utf-8", newline="") as lines:
+        lines.write(text)
+    return len(transcript.read_bytes().rsplit(b"\n", 1)[0]) + 1
+
+
+def _read_to() -> int:
+    """The byte the chat's title was last read to in its transcript, as its state keeps it."""
+    return json.loads((Path(os.environ["CDD_CHATS_FOLDER"]) / CHAT / STATE_FILE).read_text(encoding="utf-8"))["title_read_to"]
+
+
 def _refused_again(message: str, times: int) -> None:
     """The chat refuses message as often as times, taking it again after each refusal's wait; the first is taken already
     when the chat has taken it."""
@@ -105,6 +117,10 @@ with description("a chat") as self:
 
         with it("should refuse a command for a chat that is not connected"):
             expect(lambda: Chat.load(CHAT).send("command", "/actions-validate")).to(raise_error(ChatNotConnectedError))
+
+        # Card 1994f1f8d0bb: the refusal asked whether the mod was loaded, and the sender could not tell what to do.
+        with it("should say the chat never checked in, and to reload its plugins"):
+            expect(lambda: Chat.load(CHAT).send("command", "/actions-validate")).to(raise_error(ChatNotConnectedError, contain("never checked in", "/reload-plugins")))
 
     # The board opens a ticket's new chat in the Claude app; the spec's chats keep each link instead of opening the app.
     with context("that a new chat is opened on a folder"):
@@ -231,6 +247,33 @@ with description("a chat") as self:
                 with it("should go by the new title from the transcript it kept"):
                     expect(Chats.load().list()[0].name).to(equal("Renamed review"))
 
+            # Card 1994f1f8d0bb: a long chat's transcript reached 423 MB, and reading it whole every half minute held a
+            # check-in for a minute on a busy cdd server, so the chat looked gone and sends to it were refused.
+            with it("should keep how far it read the transcript, to its end"):
+                expect(_read_to()).to(equal((self.projects / "C--dev-repo" / f"{CHAT}.jsonl").stat().st_size))
+
+            with context("that grew since it was read, its last line still being written, read at a later check-in"):
+                with before.each:
+                    self.transcript = self.projects / "C--dev-repo" / f"{CHAT}.jsonl"
+                    self.whole_lines = _appended(self.transcript, '{"type":"user"}\n' + _titled("Half written")[:20])
+                    CLOCK[0] += 31
+                    Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
+
+                with it("should read on only to the end of its last whole line"):
+                    expect(_read_to()).to(equal(self.whole_lines))
+
+                with it("should keep its title, since the line being written is not whole yet"):
+                    expect(Chats.load().list()[0].name).to(equal("Session board handoff review"))
+
+                with context("once that line is whole"):
+                    with before.each:
+                        _appended(self.transcript, _titled("Half written")[20:] + "\n")
+                        CLOCK[0] += 31
+                        Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
+
+                    with it("should go by the title it names"):
+                        expect(Chats.load().list()[0].name).to(equal("Half written"))
+
         # An idle chat's mod checks in every IDLE_CHECK_IN_SECONDS, and a cdd server restarting, as a repin restarts it,
         # drops the check-ins made while it is down: the chat's mod is still loaded, so a send must still reach it.
         with context("that missed its idle check-ins while the cdd server restarted"):
@@ -254,6 +297,10 @@ with description("a chat") as self:
 
             with it("should refuse a command sent to it"):
                 expect(lambda: Chat.load(CHAT).send("fill", "a comment")).to(raise_error(ChatNotConnectedError))
+
+            # Card 1994f1f8d0bb: a chat whose mod stopped checking in after a cdd restart looked the same as one gone.
+            with it("should say how long ago it last checked in, and to reload its plugins if it is still open"):
+                expect(lambda: Chat.load(CHAT).send("fill", "a comment")).to(raise_error(ChatNotConnectedError, contain(f"last checked in {CHAT_GONE_SECONDS} seconds ago", "/reload-plugins")))
 
         # (S) Person --> Send Command To Chat
         with context("that has been sent a command"):

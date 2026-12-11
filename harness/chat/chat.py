@@ -100,6 +100,7 @@ class ChatCheckIn(TypedDict, total=False):
     title: str
     title_read: float
     transcript: str
+    title_read_to: int
 
 
 class ChatCommand:
@@ -152,10 +153,23 @@ class ChatMessage(ChatCommand):
 
 
 class ChatNotConnectedError(LookupError):
-    """Raised when a command is sent to a chat whose mod has not checked in lately."""
+    """Raised when a command is sent to a chat whose mod has not checked in lately: it says how long ago the chat last
+    checked in, or that it never did, and what to do, so the sender can tell a chat whose mod stopped from one that has
+    gone."""
 
-    def __init__(self, chat: str) -> None:
-        super().__init__(f"chat {chat!r} is not connected: is the cdd-board mod loaded in it?")
+    def __init__(self, chat: str, silent_seconds: float | None = None) -> None:
+        super().__init__(f"chat {chat!r} is not connected: {_silence(silent_seconds)}")
+
+
+def _silence(silent_seconds: float | None) -> str:
+    """Why a chat is not connected, from how long it has been silent: none when it never checked in."""
+    if silent_seconds is None:
+        return "it has never checked in, so its cdd-board mod is not loaded: if the chat is open, run /reload-plugins in it"
+    return (
+        f"it last checked in {silent_seconds:.0f} seconds ago, and a chat silent for {CHAT_GONE_SECONDS} seconds has gone. "
+        "If the chat is still open, its cdd-board mod stopped checking in: run /reload-plugins in that chat. A cdd server "
+        "that has just restarted, or is too busy to answer check-ins, can miss them for a few seconds, so try once more first"
+    )
 
 
 class ChatMessageMayBeShowing(RuntimeError):
@@ -449,6 +463,12 @@ class Chat:
         return self.clock() - self._state.get("seen", 0) < CHAT_GONE_SECONDS
 
     @property
+    def silent_seconds(self) -> float | None:
+        """How long ago the chat last checked in; none when it never did."""
+        seen = self._state.get("seen")
+        return self.clock() - seen if seen is not None else None
+
+    @property
     def _state(self) -> ChatCheckIn:
         return self._state_file.read()
 
@@ -467,7 +487,7 @@ class ChatMailbox:
         """Put a message in the mailbox, as ``chat.send`` does, and answer its receipt, the message it waits in, so the
         sender can follow it to done or to the failure that names why. A chat that is not live refuses it."""
         if not self._chat.is_connected:
-            raise ChatNotConnectedError(self._chat.id)
+            raise ChatNotConnectedError(self._chat.id, self._chat.silent_seconds)
         waiting = self._folder / WAITING
         waiting.mkdir(parents=True, exist_ok=True)
         # Two senders at once would choose one name from the clock, and the second would write over the first.
@@ -616,14 +636,18 @@ class ChatStateFile:
         self._while_windows_holds(lambda: self._file.write(state))
 
     def title_state(self) -> ChatCheckIn:
-        """The chat's title, when it was read, and the transcript it was read from: read again once the last read is
-        older than TITLE_READ_SECONDS, since reading a long transcript on every check-in is slow. The transcript is
+        """The chat's title, when it was read, the transcript it was read from, and how far it was read: read again once
+        the last read is older than TITLE_READ_SECONDS, from where the last read stopped (``title_read_to``), since a
+        long chat's transcript grows to hundreds of megabytes, and reading it whole every half minute held a check-in
+        for a minute on a busy server, long enough for the chat to look gone (card 1994f1f8d0bb). The transcript is
         found once and kept in the chat's state, so a later read does not search the Claude projects folder again."""
         state = self.read()
         if self._chat.clock() - state.get("title_read", 0) <= TITLE_READ_SECONDS:
-            return {"title": state.get("title", ""), "title_read": state["title_read"], "transcript": state.get("transcript", "")}
+            return {key: state[key] for key in ("title", "title_read", "transcript", "title_read_to") if key in state}
         transcript = self._transcript_kept_in(state)
-        return {"title": self._latest_title(transcript), "title_read": self._chat.clock(), "transcript": str(transcript or "")}
+        is_same = transcript is not None and str(transcript) == state.get("transcript")
+        title, read_to = self._latest_title(transcript, state.get("title_read_to", 0) if is_same else 0, state.get("title", "") if is_same else "")
+        return {"title": title, "title_read": self._chat.clock(), "transcript": str(transcript or ""), "title_read_to": read_to}
 
     def _read_once(self) -> ChatCheckIn:
         """The state a chat last wrote; none when it never checked in, or when two check-ins written over each other
@@ -652,18 +676,26 @@ class ChatStateFile:
                 time.sleep(HELD_FILE_PAUSE_SECONDS)
         return operation()
 
-    def _latest_title(self, transcript: Path | None) -> str:
-        """The latest title in a transcript, or nothing; a renamed chat writes a new title line, so the last one counts."""
+    def _latest_title(self, transcript: Path | None, read_to: int, title: str) -> tuple[str, int]:
+        """The latest title in a transcript, title when the lines after read_to, the byte it was last read to, name none,
+        and the byte this read stopped at: the end of its last whole line, so a line still being written is read whole
+        next time. A renamed chat writes a new title line, so the last one counts. A transcript shorter than read_to was
+        written afresh, and is read from its start."""
         if transcript is None:
-            return ""
-        title = ""
-        with transcript.open(encoding="utf-8", errors="replace") as lines:
+            return "", 0
+        with transcript.open("rb") as lines:
+            if read_to > transcript.stat().st_size:
+                read_to, title = 0, ""
+            lines.seek(read_to)
             # Most lines are messages; only a line naming the title is parsed.
             for line in lines:
-                if TITLE_MARK in line:
-                    entry = json.loads(line)
+                if not line.endswith(b"\n"):
+                    break
+                read_to += len(line)
+                if TITLE_MARK.encode() in line:
+                    entry = json.loads(line.decode("utf-8", errors="replace"))
                     title = entry.get("customTitle", title) if entry.get("type") == TITLE_MARK else title
-        return title
+        return title, read_to
 
 
 class CheckInLocks:
