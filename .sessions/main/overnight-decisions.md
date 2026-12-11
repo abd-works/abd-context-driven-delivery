@@ -160,3 +160,8 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - **Change:** graph_reading_spec now fails when RelinkedFiles or KeptDocumentation breaks, which Reading checked by breaking each on purpose. code_use_spec now counts the work done instead of timing it.
     - **Reading's decision:** the "dropped class" example can't catch a wrong RelinkedFiles, because the refresh drops those edges first. It is kept as a check of that dropping.
     - **Lead:** all three review fixes of 3010252d6928 are done, so the lead marked the parent card done. Reading has no cards left.
+62. **Graph 53ff8f50755c done** (2c54ce0ef, 61a686886, da002065a; specs only). graph_incremental passes 18/18; graph_build passes 17/17 run alone.
+    - **The graph.json failure:** Analyst's 6c7553188 made the server import all the guidance at start, which loads the session package. The spec's builders then read the practices folder from an empty project and saved a one-node graph. Now each builder works in its own copy of the practices folder and checks for over 100 classes.
+    - **The two "over 2 s" answers** were machine load: two runs overlapped. Run alone, the slowest answers were 1.56 s and 1.69 s.
+    - **Graph's decision:** the 2 s budget stays. Busy overnight runs may miss it now and then.
+    - **Graph** is on 60058fc5eccd next, then 345c0526461c.
