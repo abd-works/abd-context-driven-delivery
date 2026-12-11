@@ -113,13 +113,17 @@ _WRITTEN_AS_MADE = (EditWrite.OWN_LINES, EditWrite.RENDERED)
 
 
 class PersistentNodeNotFound(LookupError):
-    """A tool named a node of a model by a file and a path the knowledge graph holds no such node at."""
+    """A tool named a node of a model by a file and a path the knowledge graph holds no such node at; held_at names the
+    path of each node of that kind the graph holds written in the file, so the caller can name the node again, as a
+    class of a module's model markdown that code declares is held at the path its code gives it."""
 
-    def __init__(self, file: str, path: str, kind: type) -> None:
-        super().__init__(f"no {kind.__name__} at {path!r} in {file}, as the knowledge graph reads it")
+    def __init__(self, file: str, path: str, kind: type, held_at: list[str] | None = None) -> None:
+        held = f"; the {kind.__name__} nodes written in {file} are at: {', '.join(held_at)}" if held_at else ""
+        super().__init__(f"no {kind.__name__} at {path!r} in {file}, as the knowledge graph reads it{held}")
         self.file = file
         self.path = path
         self.kind = kind
+        self.held_at = list(held_at or [])
 
 
 class NodeFileOutsideProject(LookupError):
@@ -335,7 +339,8 @@ class PersistentNode(ModelNode):
         read_from = Path(os.path.relpath(held, project)).as_posix()
         found = next((node for node in in_graph.nodes_at_path(read_path) if cls.loads_type(node.type) and _written_in(node, read_from)), None)
         if found is None:
-            raise PersistentNodeNotFound(file, read_path, cls)
+            held_at = sorted({node.path for node in in_graph.nodes() if cls.loads_type(node.type) and _written_in(node, read_from)})
+            raise PersistentNodeNotFound(file, read_path, cls, held_at)
         return cls._standing_on_held(found, read_from)
 
     @classmethod
