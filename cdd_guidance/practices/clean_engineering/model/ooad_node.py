@@ -51,3 +51,15 @@ class OoadNode(PersistentNode):
     def declares(self, member: "OoadNode") -> bool:
         """True when member is one of this node's own operations or properties; only a class declares members."""
         return False
+
+    def _declaring_class(self) -> "OoadNode | None":
+        """The class that declares this member: in a graph, the node at the other end of an edge reaching it that
+        declares it, found without placing the practice's explorer tree, which a save of a refresh's nodes asked for
+        every operation it wrote and took seconds to place (card 2f5349326f11); out of a graph, its parent."""
+        practice = self.practice
+        graph = practice.reading.graph if practice is not None else None
+        if graph is None:
+            parent = self.parent
+            return parent if isinstance(parent, OoadNode) and parent.declares(self) else None
+        index = graph.practices.part_of(practice).edge_index
+        return next((edge.parent for edge in index.reaching(self) if isinstance(edge.parent, OoadNode) and edge.parent.declares(self)), None)

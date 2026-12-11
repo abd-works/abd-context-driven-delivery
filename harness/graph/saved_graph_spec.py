@@ -170,6 +170,33 @@ with description("a saved graph"):
         with it("should keep the folders of the files it leaves out"):
             expect(self.saved.held_beside).to(equal([".", "src"]))
 
+    # Card 2f5349326f11: an operation read from code names its class, as its owner, by the class that declares it: the
+    # check of a refresh saved them with its practice's tree still to place, and placing it took seconds.
+    with context("read from its files again, its trees still to place, when the nodes read from one of them are saved"):
+        with before.all:
+            self.read = Graph()
+            self.read.load_files(str(self.root), ["clean_engineering"], ["src"])
+            self.read.practices.rebuild_trees()
+            self.placed = []
+            populate = NodeTree.populate
+
+            def recorded(tree, parent=None):
+                self.placed.append(tree)
+                populate(tree, parent)
+
+            NodeTree.populate = recorded
+            try:
+                self.saved = SavedGraph.from_graph(self.read, ["src/cart.ts"])
+            finally:
+                NodeTree.populate = populate
+
+        with it("should place no node in its explorer tree"):
+            expect(self.placed).to(equal([]))
+
+        with it("should name each operation's class as its owner"):
+            nodes = self.saved.practices["clean_engineering"].nodes
+            expect(sorted({node.facts.get("owner") for node in nodes if node.type == "Operation"})).to(equal(["Cart", "Till"]))
+
     with context("as its document"):
         with it("should name each node's fields"):
             node = json.loads(self.text)["practices"]["clean_engineering"]["nodes"][0]

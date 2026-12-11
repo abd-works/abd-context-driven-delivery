@@ -129,8 +129,8 @@ class Property(InvariantHolder, OoadNode):
     @property
     def owner(self) -> str:
         """The name of the class that declares this property; empty before a class holds it."""
-        parent = self.parent
-        return parent.name if isinstance(parent, OoadNode) and parent.declares(self) else self._declared_by
+        declaring = self._declaring_class()
+        return declaring.name if declaring is not None else self._declared_by
 
     def keep_owner(self) -> None:
         """Keep the class that declares this property as its owner from now on: a graph's tree may hang it under a group

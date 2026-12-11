@@ -327,6 +327,10 @@ class EdgeIndex:
         edges = self._edges[kind]
         return min(reaching, key=edges.index)
 
+    def reaching(self, child: Node) -> list[Edge]:
+        """The edges of every kind reaching child, in the order they were recorded."""
+        return list(self._to_child.get(id(child), []))
+
     def from_parent(self, kind: str, parent: Node) -> list[Edge]:
         """The edges of kind leaving parent, in the order they were recorded."""
         return list(self._from_parent.get(kind, {}).get(id(parent), []))
