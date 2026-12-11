@@ -433,14 +433,19 @@ with description("Clean Engineering reading code into its graph"):
     # Card 4ce06e39d4e0: a member of a file the refresh did not read is linked again when its type names a class the
     # refresh dropped, added or read again, so a refresh that linked too few files would leave it linked to the wrong
     # class or to none.
-    with context("with a refresh that drops a class a member of another file names"):
+    # Two files beside the till declare Line, so the till's Line, which it does not import, names neither; once the
+    # refresh drops one, it names the other.
+    with context("with a refresh that drops one of two classes of the name a member of another file names"):
         with before.all:
-            self.fixture = practice_from_files({"shop/cart.py": "class Line:\n    pass\n", "shop/till.py": _till_of("Line")})
-            (self.fixture.root / "shop/cart.py").write_text("class Item:\n    pass\n", encoding="utf-8")
+            till = "class Till:\n    def __init__(self) -> None:\n        self.line: Line = Line()\n"
+            self.fixture = practice_from_files(
+                {"shop/cart.py": "class Line:\n    pass\n\n\nclass Cart:\n    pass\n", "shop/line.py": "class Line:\n    pass\n", "shop/till.py": till}
+            )
+            (self.fixture.root / "shop/cart.py").write_text("class Cart:\n    pass\n", encoding="utf-8")
             self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
 
-        with it("should link the member to no class"):
-            expect(_types_of_till(self.fixture)).to(equal([]))
+        with it("should link the member to the class of the name left"):
+            expect(_types_of_till(self.fixture)).to(equal([("Line", "shop/line.py")]))
 
     with context("with a refresh that adds a class a member of another file names"):
         with before.all:
