@@ -81,6 +81,8 @@ class KeptGraph:
         self._graph: Graph | None = None
         self._built: SavedGraph | None = None
         self._answer = ""
+        # Whether the last order was carried out on the graph held before it, not on a graph made of its own.
+        self.kept_its_graph = False
 
     def carry_out(self, order_file: str, result: str, changes_file: str) -> None:
         """Carry the order out: on the graph held when the order starts from this worker's last answer, writing only
@@ -89,13 +91,15 @@ class KeptGraph:
         order's state, as a one-build worker does."""
         order = BuildOrder.from_text(Path(order_file).read_text(encoding="utf-8"))
         _registered(order)
-        if self._holds(order):
+        self.kept_its_graph = self._holds(order)
+        if self.kept_its_graph:
             built = self._graph.build.carry_out(order, from_held=True, kept=self._built)
             if order.task.step is BuildStep.REFRESH:
                 GraphChanges.between(self._built, built).written_at(changes_file)
             else:
                 built.written_at(result)
         elif (sent := self._changes_since_answer(order)) is not None:
+            self.kept_its_graph = True
             built = self._refreshed_after_taking(order, *sent)
             GraphChanges.between(sent[0], built).written_at(changes_file)
         else:
@@ -151,16 +155,27 @@ def _failure_written_at(errors: str, failure: str) -> None:
         _report_line(f"could not write the order's failure to {errors} ({refused}); the failure: {failure}")
 
 
+# How many collections after orders on the graph a kept worker holds pass between two that walk everything it keeps.
+COLLECTIONS_BETWEEN_WHOLE = 20
+
+
 class CollectedBetweenOrders:
     """While a kept worker serves orders (``with CollectedBetweenOrders() as collection:``), Python's garbage collector
     runs only when the worker asks (``collect``), once it has said an order is done, never while it carries one out. A
     build allocates millions of objects, and each automatic collection walks the hundreds of thousands the graph keeps:
     py-spy on a one-file check found it taking half of the save and the comparison (card 60058fc5eccd). Collected after
-    the done line, the garbage goes while the server reads the answer, and nobody waits on it. The collector is turned
-    on again as it was when the worker stops."""
+    the done line, the garbage goes while the server reads the answer.
+
+    What survives a collection is frozen out of the collections after it (``gc.freeze``), so the collection after an
+    order on the graph the worker holds walks only what that order made: walking the six million objects this
+    repository's graph keeps took 2.5 s, which the next check waited behind (card 0691998bc64e). Garbage among the frozen
+    objects, such as the nodes a refresh replaced, waits for a collection that walks everything: after an order that
+    made a graph of its own, and every ``COLLECTIONS_BETWEEN_WHOLE`` collections. The collector is turned on again as it
+    was when the worker stops."""
 
     def __init__(self) -> None:
         self._was_on = gc.isenabled()
+        self._since_whole = 0
 
     def __enter__(self) -> CollectedBetweenOrders:
         self._was_on = gc.isenabled()
@@ -168,13 +183,19 @@ class CollectedBetweenOrders:
         return self
 
     def __exit__(self, *_exception: object) -> None:
+        gc.unfreeze()
         if self._was_on:
             gc.enable()
 
-    @staticmethod
-    def collect() -> None:
-        """Collect the garbage of the order just answered, cycles and all, such as the nodes a refresh replaced."""
+    def collect(self, kept_graph: bool) -> None:
+        """Collect the garbage of the order just answered, cycles and all: only what is not frozen when the order was
+        carried out on the graph the worker held (kept_graph), else everything, then freeze what survives."""
+        self._since_whole += 1
+        if not kept_graph or self._since_whole > COLLECTIONS_BETWEEN_WHOLE:
+            gc.unfreeze()
+            self._since_whole = 0
         gc.collect()
+        gc.freeze()
 
 
 def _serve_kept() -> None:
@@ -203,7 +224,7 @@ def _serve_orders(collection: CollectedBetweenOrders) -> None:
             kept = KeptGraph()
             code = 1
         print(f"{KEPT_WORKER_DONE}{code}", flush=True)
-        collection.collect()
+        collection.collect(kept_graph=code == 0 and kept.kept_its_graph)
 
 
 def main(arguments: list[str]) -> None:

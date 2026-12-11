@@ -9,6 +9,7 @@ import json
 import shutil
 import sys
 import tempfile
+import weakref
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
@@ -16,7 +17,7 @@ from mamba import description, it, context
 
 from harness.graph.graph import Graph
 from harness.graph.graph_build import ANSWER_GONE_EXIT, BuildOrder, BuildStep, BuildTask
-from harness.graph.graph_worker import KEPT_WORKER_DONE, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
+from harness.graph.graph_worker import COLLECTIONS_BETWEEN_WHOLE, KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.saved_graph import SavedGraph
 from harness.installation.project_guidelines import PACKAGE_PREFIX
 import cdd_guidance.practices  # noqa: F401 - registers the practices a kept worker makes a graph of its own of
@@ -171,6 +172,61 @@ with description("a kept graph worker serving an order"):
 
     with it("should turn collection on again once it stops serving orders"):
         expect(_kept_worker_watched_collecting()[1]).to(equal(True))
+
+
+class _Cycle:
+    """An object that refers to itself, so only the garbage collector frees it."""
+
+    def __init__(self) -> None:
+        self.itself = self
+
+
+def _cycle_freed_after(kept_graph: list[bool]) -> bool:
+    """Whether garbage made of an object that refers to itself, kept by the worker until an order is answered and let
+    go of after it, is freed once the worker has collected after each order of kept_graph, each saying whether the
+    order was carried out on the graph the worker held."""
+    collection = CollectedBetweenOrders().__enter__()
+    cycle = _Cycle()
+    watched = weakref.ref(cycle)
+    try:
+        collection.collect(kept_graph=True)
+        del cycle
+        for kept in kept_graph:
+            collection.collect(kept_graph=kept)
+        return watched() is None
+    finally:
+        collection.__exit__(None, None, None)
+
+
+def _frozen_after_collecting() -> int:
+    """How many more objects than before the collection after an order on the held graph leaves out of the collections
+    after it."""
+    before = gc.get_freeze_count()
+    collection = CollectedBetweenOrders().__enter__()
+    try:
+        collection.collect(kept_graph=True)
+        return gc.get_freeze_count() - before
+    finally:
+        collection.__exit__(None, None, None)
+
+
+# Card 0691998bc64e: the collection after each one-file check walked every object of the graph the worker keeps, about
+# six million on this repository's graph, 2.5 s that the next check waited behind; the garbage of a check is a small part.
+with description("the garbage a kept graph worker collects between orders"):
+    with context("after an order carried out on the graph it held"):
+        with it("should leave what it kept out of the collections after it"):
+            expect(_frozen_after_collecting() > 0).to(equal(True))
+
+        with it("should leave garbage among what it kept until a collection walks it all"):
+            expect(_cycle_freed_after([True])).to(equal(False))
+
+    with context("after an order that made a graph of its own"):
+        with it("should collect the garbage among what it kept"):
+            expect(_cycle_freed_after([False])).to(equal(True))
+
+    with context("after as many orders on the graph it held as it collects between walking it all"):
+        with it("should collect the garbage among what it kept"):
+            expect(_cycle_freed_after([True] * COLLECTIONS_BETWEEN_WHOLE)).to(equal(True))
 
 
 def _kept_worker_given_the_whole_graph_after_its_answer(step: BuildStep, held: list[str] | None = None) -> tuple[bool, bool]:
