@@ -127,3 +127,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
       - SecondRegistries still reads its files from disk.
     - **Lead queued** 60058fc5eccd for Graph: harness/graph's own share, about 9.6 s (SavedGraph.from_graph, RuleReach, CheckedFiles.write, the rule run's properties).
     - **Not yet run:** check_one_file_heavy, which will fail its budget until 60058fc5eccd is done. graph_build_heavy fails 3/17 (no build saved graph.json, two calls just over 2 s), and Graph has it on 53ff8f50755c.
+57. **Mockup af298cf5d02d done.** The canvas is published as version 1796979624-d40b: 207 render gaps (was 235), and no When leaves the screen unchanged. Every Show Every UI As A Pane story was walked in the browser and passes.
+    - **Mockup's own decisions** are in its report: the Story Explorer plays its own story when nothing is picked, what the KG pane's chrome holds, the failure icon's words in its accessible name, and the handoff Given.
+    - **For you to review:** ux.json (interactions 426-469) and the version-5 render stay uncommitted.
+    - **Lead's decision:** each outline example gets its own state, so the walk finds its values. That's Mockup's next card d97e6bd7869d, with the other missing values and two visual misses.
+    - **Analyst** started the recheck f45df4f13aaf on version 1796979624-d40b.
+    - **validate ux-mockup** still reports 81 findings. They weren't turned into fix work (rule: no fixes from validate).
