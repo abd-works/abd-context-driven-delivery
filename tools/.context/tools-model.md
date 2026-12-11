@@ -124,9 +124,11 @@ The toast notice of one workspace folder, `.cursor/prompt-notify-toast.json`, wh
 ---<<reads and writes>>--> JsonFile
 ---<<stamps the toast with>>--> LogTimestamp
 
-## Queue
+## Queue : WorkQueue
 
 The items one chat has queued, in the order they will be done, kept in a file in that chat's own folder: its own items, given to no bot, and its bots, each with the items given to it. One toolset for each object of it (`queue`, `bot`, `item`, `item-step`): a call that creates an object creates it whole, a call that changes one answers only `{"ok": true}` (a create adds the ids it made), and `queue.show` answers the queue in brief, one line for each open item with steps only for an item being worked, and `queue.show_whole` alone answers the whole queue, for the band, so a chat's context is not filled with it after every change. Several processes change one chat's queue, the stable lane's cdd server and the dev lane's among them, so each change holds the queue's file from its read to its write and no caller's change is lost. The file keeps the shape it always had: a flat list of items, each naming its bot, beside the bots' themes, whether the queue and sub-agent mode are on, the handoffs already queued, and the cards the latest handoff took.
+
+The Queue is the chat's *WorkQueue* (harness/chat): the package registers `WORK_QUEUEING.queue_with(Queue.of_chat)` when it is imported, so a comment a person sends to the chat while its queue is on becomes a card here (`Chat.hand_work`), titled by the comment, holding its words and its node's path. The Queue also answers what every pane draws on a node: how many of its cards about the node stand in each stage, and the cards themselves, read from the `id:<path>` its cards' text names. An answer the person gives away from the band, in the guidance page's right panel, is kept on its card as the band keeps one, and waits among the answers to deliver until the band sends it to the card's robot's sub-agent, or to the lead, as it sends its own.
 
 + Queue(chat: str, file: Path, archive: Path | None = None)
 ------
@@ -164,6 +166,12 @@ The items one chat has queued, in the order they will be done, kept in a file in
 	// the first item that waits (Item.is_waiting), where the queue's pointer stands
 + waiting_decisions: list[WaitingDecision]
 	// every decision waiting on the person, in queue order: each [human review] step not done on an open item, and each open item asking a decision ([decision required]) that has no such step and does not wait at a human step; and each [review summary] step not ticked, on an open or a done item; each {item, step (0 for the item itself), question}; the band lists them in one place
++ stage_counts: dict[str, StageCounts]
+	// for each node path a card's text names (Item.node_paths), how many of those cards stand in each stage (Item.stage); a node no card names is left out, so a pane draws no counts on it; answered with show_whole, so every pane draws every node's counts from one read
++ answers_to_deliver: list[GivenAnswer]
+	// each answer the person gave in the right panel (Item.answer_from_panel) that the band has not yet sent on, in the order given
++ version: int
+	// moves on every change to the queue's file, so a page that follows the queue reads it again only when it changed
 ----
 + load(chat: str, call: ToolCall): Queue
 	// another chat the chats folder keeps no folder for raises ChatNotKnown
@@ -243,6 +251,12 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + accept_reviews(): dict
 	// the person's Accept all on the band's Outstanding decisions heading: every [human review] or [review summary] step reached on every card is approved, recorded as "Accepted" with today's date (ACCEPTED), and each card goes on to its next step; a card asking a decision itself ([decision required], step 0) still waits; answers {"ok": true, "accepted": n}
 	-> Queue.accept_reviews_of
++ cards_about(path: str): list[Item]
+	// the open and done cards whose text names the node at path, in queue order, for the right panel to list under their robots; a card about a node below it, such as a scenario of the story, is not about the story
++ after(version: int): int
+	// answers the queue's version once it is past version, waiting a while for a change first, as Session.after does; the guidance page follows it to keep the right panel and every node's stage counts up to date
++ answer_delivered(item: str, step: int): dict
+	// the band sent the answer to that decision on: it leaves answers_to_deliver; one no longer there changes nothing
 + accept_reviews_of(picked: Callable[[Item], bool]): dict
 	// approves every review waiting on the cards picked chooses, one at a time, since approving one can reach the next, holding the queue's file from its read to its write; queue.accept_reviews and bot.accept_reviews go through it, each item approving its own reviews as an approving item.answer does
 ---<<reads and writes through, holding it for each change>>--> JsonFile
@@ -362,6 +376,10 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 	// its lines in queue.show: its id, bot and the start of its text, and its steps while one is under way
 + handed_off_state: str
 	// where it stands, as a handoff names it: done, waiting on a chat, waiting on a decision, the step being worked, or waiting to start
++ node_paths: list[str]
+	// the path of each node its text names, written id:<path>, such as id:sell-books/fill-cart/add-book-to-cart, as a comment card's text names its node
++ stage: str
+	// triage while in sub-agent mode it is given to no bot; backlog while it has a bot, or is the lead's, or sub-agent mode is off, and no step is started; in_progress once a step is under way or done, until it is; done once it is done
 + record: dict
 ----
 + new(text: str, steps: list[str | NewStep] | None = None, robot: str = ""): Item
@@ -409,6 +427,9 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 	// as it leaves the queue: deletes its files in the chat's attachments folder, and its record names them as deleted_attachments
 + handed_over(place: int, theme: str): str
 	// how it reads as card number place in a message that sends it to another chat: text, bot and theme, done, the chat it waits on, steps, files
++ answer_from_panel(step: int, answer: str): dict
+	// the person's answer from the right panel, taken as item.answer takes the band's (approval ticks a review step, another answer to a review sends the card back, a question keeps the answer with today's date), then kept among the queue's answers_to_deliver for the band to send on; an answer of only spaces raises AnswerEmpty and a decision no longer waiting DecisionNotWaiting, and nothing is kept
+	-> Queue.change
 ---<<changes through>>--> Queue
 ---<<creates>>--> PastedFile
 ---<<answers>>--> WaitingDecision
@@ -435,9 +456,11 @@ One step of an item on a chat's queue, named by its number counted from 1, or, w
 + on(): dict
 	// refused on a human step not done, as done is
 + review_done(): dict
-	// the person's tick from the band: the human step is done, the next is worked, and the item waits on the person no longer unless the next step is theirs too
+	// the person's tick, from the band or the right panel: the human step is done, the next is worked, and the item waits on the person no longer unless the next step is theirs too; a [review summary] ticked leaves its card done and starts no robot
+	// a step that no longer waits, such as one the person ticked already in the band, raises DecisionNotWaiting and is not marked done again
 ---<<changes through>>--> Queue
 ---<<raises>>--> HumanStepIsThePersons
+---<<raises>>--> DecisionNotWaiting
 ---<<annotated with>>--> AgentToolSetAnnotation
 ---<<annotated with>>--> Mcp
 ---<<annotated with>>--> NoCatalog
@@ -620,6 +643,35 @@ A decision waiting on the person: the item it is on, the number from 1 of its hu
 + item: str
 + step: int
 + question: str
+----
+
+## StageCounts
+
+How many cards about one node stand in each stage, drawn in the node's top left corner as (triage) (backlog) (in progress) (done) on every pane that shows it, with the cards' titles its tooltip lists.
+
+------
++ triage: int
++ backlog: int
++ in_progress: int
++ done: int
++ card_titles: list[str]
+	// the title of each card about the node, in queue order
+----
+
+## GivenAnswer
+
+An answer the person gave in the right panel, waiting for the band to send it to the card's robot's sub-agent, or to the lead when that robot has none running, as the band sends an answer given in it.
+
+------
++ item: str
++ step: int
+	// 0 for an item asking a decision itself
++ question: str
++ answer: str
++ outcome: str
+	// answered, approved or sent back, as item.answer answered it
++ opened: str
+	// the id of the card a sent-back answer opened; empty otherwise
 ----
 
 ## NewItem

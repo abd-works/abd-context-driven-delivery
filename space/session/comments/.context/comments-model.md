@@ -6,7 +6,7 @@ format: md
 
 # space/session/comments
 
-**Sources / context:** `.context/main-sketch.md` (session/comments), `.context/story-map.md` (Comment On Any Window), `story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md`
+**Sources / context:** `.context/main-sketch.md` (session/comments), `.context/story-map.md` (Comment On Any Window, Manage Comments And Reviews), `story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md`, `story_tests/interact-with-generated-content-using-guidance-panel/manage-comments-and-reviews/queue-comments-as-cards/`
 
 **Module:** `space/session/comments`
 
@@ -45,8 +45,9 @@ A session's comments, kept in its work folder's `comments.json` so they stay whe
 	// a new comment on the same lines replaces the one there
 	-> SessionFiles.file
 	-> FileGeneratedFromGraph.range
-+ add_on_node(path: SelectionPath, text: str): Comments
-	// a NodeComment on the node or edge the path ends at; a comment made on lines of a file a practice reads is added here, on the node written there
++ add_on_node(path: SelectionPath, text: str, format: str): Comments
+	// a NodeComment on the node or edge the path ends at, made in format, such as markdown, drawio or knowledge graph; a comment made on lines of a file a practice reads is added here, on the node written there, in that file's format
+	// a path the graph no longer holds, such as a story another chat removed since the pane drew it, keeps no comment
 	---<<raises>>--> NodeCommentNamesNothing
 + add_about(subject: str, about: str, text: str): Comments
 	// subject and about are what the subject's owner wrote as its comment_subject (ViolationPrompts, TicketPrompts); a new comment on the same subject replaces the one there
@@ -56,8 +57,9 @@ A session's comments, kept in its work folder's `comments.json` so they stay whe
 + remove(anchor: str): Comments
 	---<<raises>>--> CommentNotFoundError
 + send(anchor: str, chat: str): Comments
-	// queued as a fill in the chat's prompt, naming the session; a chat that is not connected refuses it and the comment stays not sent; a comment on lines its file no longer holds is refused before anything is queued
-	-> Chat.mailbox
+	// handed to the chat as work, naming the session: a card titled by the comment on the chat's prompt queue while the queue is on, else a fill in the chat's prompt for the person to send, as before; a chat that is not connected refuses it and the comment stays not sent; a comment on lines its file no longer holds is refused before anything is handed over
+	-> [Chat](../../../../harness/chat/.context/chat-model.md#chat).hand_work
+	---<<raises>>--> ChatNotConnectedError
 	---<<raises>>--> ChatNotConnectedError
 	---<<raises>>--> LinesCommentNoLongerOnItsLinesError
 + fix(path: str, chat: str, rule: str = "", cross_file: bool = False): Comments
@@ -77,13 +79,15 @@ What every comment holds, whatever it is on: its words, and the chat and message
 + text: str
 	// data field
 + state: FileCommentState
-	// data field: not_sent until a chat queued it; sent until the chat's turn that worked on it ended; processed after
+	// data field: not_sent until a chat queued it; sent until the chat's turn that worked on it ended, or for a comment handed over as a card until that card is done; processed after
 + anchor: str
 	// abstract
 + path: str
 	// the file it is on; empty for a comment on no file
 + prompt: str
 	// abstract: what the chat reads
++ title: str
+	// what the comment asks, its own words on one line, such as Name whose cart it is; the title of the card it becomes
 + sent_text: str
 ----
 + reworded(text: str): LinesComment | NodeComment | SubjectComment
@@ -136,22 +140,25 @@ One comment on a subject, with the words that say what the subject is as they re
 
 ## NodeComment : Comment
 
-The *NodeComment* is a comment on a node or an edge of the knowledge graph, in any practice. It is kept by the path to its node, never by its lines, so it stays on its node when lines above it move, and every pane that shows the node shows it. The NodeComment asks the session's *Graph* for the node its path ends at, as the graph holds it now, and tells the chat the node's practice, kind, name, file and lines.
+The *NodeComment* is a comment on a node or an edge of the knowledge graph, in any practice. It is kept by the path to its node, never by its lines, so it stays on its node when lines above it move, and every pane that shows the node shows it. The NodeComment asks the session's *Graph* for the node its path ends at, as the graph holds it now, and tells the chat the node's details: its practice, its level, its name, its fidelity and the format the comment was made in, with its file and lines.
 
 - **Finding Its Node.** The NodeComment finds its node by its path, and is listed as naming nothing once the graph no longer holds the node.
+- **Its Node's Details.** The NodeComment remembers the format it was made in, since a node is written in several formats and only the pane knows which one the person looked at; the rest of the node's details are read from the node as the graph holds it now.
 
-+ NodeComment(path: SelectionPath, text: str, sending: CommentSending | None = None)
++ NodeComment(path: SelectionPath, text: str, format: str, sending: CommentSending | None = None)
 ------
 + anchor: str
 	// data field: its path, written as practice, then each node and edge
 + path: SelectionPath
 	// data field
++ format: str
+	// data field: the format the comment was made in, such as markdown, drawio or knowledge graph
 + node: Node
 	// the node the path ends at, as the graph holds it now
 	-> [Graph](../../../../harness/graph/.context/graph-model.md#graph).node
 	---<<raises>>--> NodeCommentNamesNothing
 + prompt: str
-	// the comment, then the node's practice, kind, name, file and lines now
+	// the comment, then the node's practice, level, name, fidelity and format, its file and lines now, and its path written id:<path>, which the card it becomes is found by on every pane that shows the node
 
 ## NodeCommentNamesNothing : LookupError
 

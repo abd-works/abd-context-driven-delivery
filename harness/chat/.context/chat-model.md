@@ -34,6 +34,11 @@ Reach a Claude Code chat from outside it and send it a command. A chat is a fold
 ----
 + load(chat: str): Chat
 + send(kind: CommandKind, text: str): Chat
++ hand_work(title: str, text: str): HandedWork
+	// the work goes onto the chat's prompt queue as a card titled title while the queue registered for the chat is on; else it goes into the chat's prompt as a fill for the person to send, as send does; with no queue registered in the process it is always a fill
+	-> WorkQueueing.queue_of
+	-> WorkQueue.new_item
+	-> ChatMailbox.put
 + messages(): list[ChatMessage]
 + check_in(is_busy: bool = False, name: str = '', folder: str = ''): list[ChatCommand]
 + confirm(message: str, is_shown: bool, reason: str = ''): Chat
@@ -47,6 +52,36 @@ Reach a Claude Code chat from outside it and send it a command. A chat is a fold
 ---<<raises>>--> ChatNotConnectedError
 ---<<raises>>--> ChatMessageMayBeShowing
 ---<<annotated with>>--> LanguageAdapter
+---<<creates>>--> HandedWork
+
+## WorkQueue <<interface>>
+
+The *WorkQueue* is what the framework knows of a chat's queue of work: whether it is on, and how to put a card on it. The prompt queue (tools/prompt_queue) implements it, and registers how to reach a chat's queue with *WorkQueueing* when it is imported, so harness/chat never imports it.
+
++ is_on: bool
++ new_item(text: str, title: str): dict
+	// {"ok": true, "id": ...}, the id of the card made
+
+## WorkQueueing
+
+The *WorkQueueing* keeps how to reach a chat's work queue, registered once in the process by the module that keeps the queues (`WORK_QUEUEING.queue_with(Queue.of_chat)`), as *SessionOpening* keeps how to open a session. The process holds one, `WORK_QUEUEING`.
+
++ WorkQueueing()
+------
++ queue_with(opener: Callable[[str], WorkQueue]): None
++ queue_of(chat: str): WorkQueue | None
+	// none while no module registered an opener
+
+## HandedWork
+
+The *HandedWork* is where a piece of work handed to a chat went: the card it became, or the message it waits in as a fill. A value, so a sender such as a comment keeps it whole and reads its state from the one it names.
+
++ HandedWork(card: str, message: str)
+------
++ card: str
+	// empty when it went as a fill
++ message: str
+	// empty when it went as a card
 
 ## ChatCommand
 

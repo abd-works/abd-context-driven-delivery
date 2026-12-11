@@ -1,10 +1,10 @@
 # space/guidance_panel
 
-The CDD UIs open together on one page, the *GuidancePage*: the guidance panel is its own pane across the top, part of no other UI, and every other UI is a pane below it, left to right, housed in its own app: the CDD Kanban, the Story UI, the File Explorer and Content Viewer, the Knowledge Graph app and the Story Explorer. There are no windows or tabs. The panel follows the shape of the domain. Each Python object a person acts on has one view, and that view holds the object's generated client. The client posts to the object's generated routes, which call the object's generated adapter, which calls the object's own MCP tool, which calls the one Python operation of that name. A view of an object that holds other objects draws one view of each of them, so the panel's views nest the way the Python objects do. The Session holds its GuidanceSelection; the selection holds its stages, its practices and its format groups; a practice holds its fidelities and its shared RulesCollection; a fidelity holds its own RulesCollection; and a collection holds its Rules. Each view sits in the package of the Python class it shows, in that package's `app/` folder; this module only composes them. Stories: (E) Interact With Generated Content Using Guidance Panel in `.context/story-map.md`, (E) Arrange Panes among them, and (E) Drive Child Windows From A Parent; thin slice Increment 1, Decoupled And Synchronized UIs.
+The CDD UIs open together on one page, the *GuidancePage*: the guidance panel is its own pane across the top, part of no other UI, and every other UI is a pane below it, left to right, housed in its own app: the CDD Kanban, the Story UI, the File Explorer and Content Viewer, the Knowledge Graph app and the Story Explorer. There are no windows or tabs. The panel follows the shape of the domain. Each Python object a person acts on has one view, and that view holds the object's generated client. The client posts to the object's generated routes, which call the object's generated adapter, which calls the object's own MCP tool, which calls the one Python operation of that name. A view of an object that holds other objects draws one view of each of them, so the panel's views nest the way the Python objects do. The Session holds its GuidanceSelection; the selection holds its stages, its practices and its format groups; a practice holds its fidelities and its shared RulesCollection; a fidelity holds its own RulesCollection; and a collection holds its Rules. Each view sits in the package of the Python class it shows, in that package's `app/` folder; this module only composes them. Stories: (E) Interact With Generated Content Using Guidance Panel in `.context/story-map.md`, (E) Arrange Panes among them, (E) Drive Child Windows From A Parent, and (E) Manage Comments And Reviews; thin slice Increment 1, Decoupled And Synchronized UIs, and Increment 15, Comment And Review Management. Every report opens in one *RightPanel*, the column at the right of the page under the panel: a validation report, the list of every pane's errors, and the chat's queued cards, where the person accepts reviews and answers decisions and does nothing else to a card or a robot.
 
 - **Purpose:** give every UI one panel above it, so choosing a session, filtering by stage, fidelity, practice, pattern, format and rules, sending to a chat, showing and fixing errors, and turning panes on and off behave the same for all of them.
-- **Seam (terms):** GuidancePage, GuidancePanel, GuidancePanelView, StoryExplorerPane.
-- **Dependencies (one-way):** space/session, space/session/practices, harness/guidance, space/repo, space/session/fix_sending, tools/error_display, harness/panes, harness/apps, harness/diagnostics, harness/release.
+- **Seam (terms):** GuidancePage, GuidancePanel, GuidancePanelView, StoryExplorerPane, RightPanel, RightPanelView, QueuedCardsView.
+- **Dependencies (one-way):** space/session, space/session/practices, harness/guidance, space/repo, space/session/fix_sending, tools/error_display, tools/prompt_queue, harness/panes, harness/apps, harness/diagnostics, harness/release.
 
 ## Constraint
 
@@ -14,27 +14,38 @@ Every pane reads the same session from CDD, so nothing is sent between panes but
 
 ## GuidancePage
 
-The *GuidancePage* is the one page the CDD UIs open in: the GuidancePanel's pane across the top and the PanesView below it. It follows the Session's version while it is open and, when the version moves, refreshes the panel and tells every pane. It is an application class: no Python object stands behind it.
+The *GuidancePage* is the one page the CDD UIs open in: the GuidancePanel's pane across the top, the PanesView below it, and the RightPanel at the right of the panes, the whole height under the panel, while it is open. It follows the Session's version and the chat's queue's version while it is open and, when either moves, refreshes the panel, tells every pane and tells the right panel. It is an application class: no Python object stands behind it.
 
-- **Parts.** The page holds the panel and the layout of the panes under it.
-- **Change notice.** A version older than the one drawn is never drawn, so a late answer never undoes a press.
+- **Parts.** The page holds the panel, the layout of the panes under it, and the right panel beside them; the panes share the width the right panel leaves.
+- **Change notice.** A version older than the one drawn is never drawn, so a late answer never undoes a press. The queue changes without the Session, as a robot starts a step or the person answers in the band, so the page follows the queue's own version too, and every pane redraws its nodes' stage counts from it.
 
-+ GuidancePage(panel: GuidancePanel, panes: PanesView, session: SessionClientGenerated)
++ GuidancePage(panel: GuidancePanel, panes: PanesView, rightPanel: RightPanel, session: SessionClientGenerated, queue: QueueClientGenerated)
 ------
 + << composition >> panel: GuidancePanel
 + << composition >> panes: PanesView
++ << composition >> rightPanel: RightPanel
 + << association >> session: SessionClientGenerated
++ << association >> queue: QueueClientGenerated
 + version: number
++ queueVersion: number
 ----
 + open(): void
 	-> SessionClientGenerated.after
+	-> QueueClientGenerated.after
 + changed(version: number): void
-	// the Session's version moved: the panel reads its objects again and every pane on is told
+	// the Session's version moved: the panel reads its objects again, every pane on is told, and the right panel reads again what it shows
 	-> GuidancePanel.refresh
 	-> PanesView.changed
+	-> RightPanel.changed
++ queueChanged(version: number): void
+	// the queue's version moved: the page reads the queue again, every pane on is told each node's status from its stageCounts, so each node view draws its counts again, and the right panel reads the cards again
+	-> QueueClientGenerated.showWhole
+	-> PanesView.changed
+	-> RightPanel.changed
 + render(): Element
 	-> GuidancePanelView.render
 	-> PanesView.render
+	-> RightPanelView.render
 
 ## GuidancePanel
 
@@ -98,6 +109,69 @@ The *GuidancePanelView* draws the GuidancePanel as its own pane across the top o
 | Knowledge Graph (`knowledge-graph`), `harness/graph/app/` | `FilterView`'s practice filter and the rules list of `NodeFilterLists`; `FolderBar`'s session choice, replaced by SessionsView; `FailureToasts` and `GraphFailures`, replaced by `FailureView`; `WindowSyncBar` | `SiteNav`, `OverlayCatalog` and `OverlayItems`, the node type and relationship lists of `NodeFilterLists` (the `filter` topic), `ExplorerErrorBoundary`, `FixButton` |
 | Story UI (`story-ui`), `cdd_guidance/practices/stories/app/story-map/` | `FormatTogglesView`; the ticket scope toggle, replaced by SessionsView's Active session only; `FailureBandView` and `StoryMapFailures`, replaced by `FailureView` | `StoryMapToolbar`'s brand and open file, the theme, `SaveStatusView`, `StoryMapFailureView` |
 | Story Explorer (`story-explorer`), `cdd_guidance/practices/ux/model/claude_design/explorer.dc.html` | Nothing: the explorer draws no head of its own. It becomes a pane through the StoryExplorerPane below. | The whole explorer, as the canvas renders it |
+
+## RightPanel
+
+The *RightPanel* is the view model of the one column at the right of the GuidancePage, the whole height under the panel, where every report opens: a practice's validation report, the list of every pane's errors, and the chat's queued cards. It shows one at a time: opening another shows it in place of the one shown, and closing it gives the panes the whole width again. It takes the place on the page of the board's side panel for reports (`SidePanelsView`'s report panel) and of the Files app's `ViolationsPanelView`, which leave those apps' heads as the table above says. It is an application class: no Python object stands behind it.
+
+- **What It Shows.** The RightPanel shows nothing, a report, the errors or the queued cards. A report is the Violations window's app for one practice and fidelity, framed at its own address as a pane frames its app; the errors are the failures the GuidancePanel holds; the queued cards are the chat's queue, all of it, or only the cards about one node when a node's counts opened it.
+- **Keeping Up To Date.** When the page says the Session or the queue changed, the RightPanel reads again what it shows, so a step a robot started, a review accepted in the band and a new comment card show without a reload. A read that fails shows that the cdd server is not answering in place of the cards, never the old cards as current, and the next read that answers shows the queue as it stands then.
+
++ RightPanel(queue: QueueClientGenerated, violations: AppClientGenerated, panel: GuidancePanel)
+------
++ shown: string
+	// none, report, errors or queued-cards
++ node: string
+	// the path of the node whose cards it lists; empty lists every card
++ isAnswering: boolean
+	// false once a read of what it shows failed, until a read answers again
++ << association >> queue: QueueClientGenerated
++ << association >> violations: AppClientGenerated
++ << association >> panel: GuidancePanel
+----
++ openReport(practice: string, fidelity: string): void
+	// the RulesCollectionView's count opens it here, no longer in a window of its own
+	-> AppClientGenerated.address
++ openErrors(): void
+	// the error icon opens it here; the failures stay the GuidancePanel's
++ openQueuedCards(node: string): void
+	// empty node opens every card, as the panel's queue button does; a node's stage counts open only the cards about it
+	-> QueueClientGenerated.showWhole
+	-> QueueClientGenerated.cardsAbout
++ close(): void
++ changed(): void
+	-> QueueClientGenerated.showWhole
+	-> QueueClientGenerated.cardsAbout
+
+## RightPanelView
+
+The *RightPanelView* draws the RightPanel as the column at the right of the page, the whole height under the panel, with its title and ✕, and under them what it shows: the report's app framed at its address, one FailureView for each failure, or the QueuedCardsView. It draws nothing while the RightPanel shows nothing.
+
++ RightPanelView(panel: RightPanel, fixSending: FixSendingClientGenerated, api: CddApi)
+------
++ << association >> panel: RightPanel
++ << association >> fixSending: FixSendingClientGenerated
+----
++ render(): Element
+	-> FailureView.render
+	-> QueuedCardsView.render
+	-> RightPanel.close
+
+## QueuedCardsView
+
+The *QueuedCardsView* draws the chat's queued cards in the right panel as the queue page draws them (`queue_page.html`), but as controls on the live queue rather than copied tool calls: in sub-agent mode each robot with its cards under it, else one list, each card with its title, its steps and the decisions waiting on the person. It offers only what the person decides: Accept on a review, and an answer to a question or a review. It offers no way to add, move, remove or reassign a card, or to change a robot, since the band and the lead do those. With no card waiting it says the chat has none.
+
+- **Reviews.** Accept ticks a [human review] or [review summary] step through the step's own operation, as the band's tick does; a review already accepted in the band is refused, and the view then shows the step as done.
+- **Decisions.** An answer goes to the card through its own operation, kept there with its date and waiting among the queue's answers to deliver until the band sends it on to the card's robot or the lead; an answer of only spaces is refused, and the question stays waiting.
+
++ QueuedCardsView(queue: QueueClientGenerated, node: string, api: CddApi)
+------
++ << association >> queue: QueueClientGenerated
++ node: string
+----
++ render(): Element
+	-> ItemStepClientGenerated.reviewDone
+	-> ItemClientGenerated.answerFromPanel
 
 ## StoryExplorerPane
 
@@ -395,18 +469,18 @@ The *RulesCollectionClientGenerated* is the browser's RulesCollection, written b
 
 ## RulesCollectionView
 
-The *RulesCollectionView* draws one collection of rules as the RulesCollection holds it: the Rules switch, which turns the whole collection on or off, its violation count, and one RuleView for each of its rules. It composes `RulesCollectionViewGenerated` and replaces its `rules` field with the list of RuleViews. The count opens the Violations window on the collection's practice and fidelity, so the report stays in its own window.
+The *RulesCollectionView* draws one collection of rules as the RulesCollection holds it: the Rules switch, which turns the whole collection on or off, its violation count, and one RuleView for each of its rules. It composes `RulesCollectionViewGenerated` and replaces its `rules` field with the list of RuleViews. The count opens the collection's practice and fidelity's report in the right panel, beside the panes.
 
-+ RulesCollectionView(rules: RulesCollectionClientGenerated, violations: AppClientGenerated)
++ RulesCollectionView(rules: RulesCollectionClientGenerated, rightPanel: RightPanel)
 ------
 + << association >> rules: RulesCollectionClientGenerated
-+ << association >> violations: AppClientGenerated
++ << association >> rightPanel: RightPanel
 ----
 + render(): Element
 	-> RulesCollectionViewGenerated.render
 	-> RuleView.render
 + openViolations(): void
-	-> AppClientGenerated.open
+	-> RightPanel.openReport
 
 ## RuleClientGenerated : Rule
 
@@ -638,17 +712,73 @@ The *FailureFixView* draws how far the chat got with one failure: the FailureFix
 
 ---
 
+# tools/prompt_queue
+
+The browser's clients of the chat's prompt queue (`tools/prompt_queue`). *Queue*, *Item* and *ItemStep* are the Python objects, already MCP toolsets the queue band calls; they gain `@language_adapter(language="typescript")` so the installer writes their clients, and the right panel and every node view read the queue through them, never through a tool called by name.
+
+- **Purpose:** let the guidance page show the chat's queued cards and each node's stage counts, accept reviews and answer decisions, on the same queue the band draws.
+- **Seam (terms):** QueueClientGenerated, ItemClientGenerated, ItemStepClientGenerated.
+- **Dependencies (one-way):** *(none)*
+
+## Constraint
+
+The page changes a card only by accepting a review or answering a decision: the clients it is handed expose `reviewDone` and `answerFromPanel` alone among the queue's changes, so the right panel cannot become a second band.
+
+## QueueClientGenerated : Queue
+
+The *QueueClientGenerated* is the browser's Queue of the chat the page works with, written by the installer: its cards and robots as `show_whole` answers them, each node's stage counts, and its version.
+
++ QueueClientGenerated(api: CddApi, state: QueueData)
+------
++ prompts: ItemData[]
++ themes: Record<string, string>
++ isSubAgentMode: boolean
++ waitingDecisions: WaitingDecisionData[]
++ stageCounts: Record<string, StageCountsData>
+	// by node path
++ version: number
++ showWhole(): QueueClientGenerated
+	-> Queue.show_whole
++ cardsAbout(path: string): ItemData[]
+	-> Queue.cards_about
++ after(version: number): number
+	-> Queue.after
+
+## ItemClientGenerated : Item
+
+The *ItemClientGenerated* is one card, written by the installer; the page calls only its answer.
+
++ ItemClientGenerated(api: CddApi, state: ItemData)
+------
++ id: string
++ title: string
++ robot: string
++ stage: string
++ answerFromPanel(step: number, answer: string): ItemClientGenerated
+	-> Item.answer_from_panel
+
+## ItemStepClientGenerated : ItemStep
+
+The *ItemStepClientGenerated* is one step of a card, written by the installer; the page calls only the person's tick.
+
++ ItemStepClientGenerated(api: CddApi, item: string, step: number)
+------
++ reviewDone(): ItemStepClientGenerated
+	-> ItemStep.review_done
+
+---
+
 # harness/panes
 
 The panes of the GuidancePage (`harness/panes`, replacing the window hub of `harness/windows` and `harness/graph/app/sync/`). *PaneLayout* and *Pane* are the Python objects, new: the panes of a project, which are on, in what order and width, which are stacked, which is the parent and which follow it.
 
 - **Purpose:** lay out the UIs as panes under the panel, turn each on and off, by hand or with the practices it shows, and drive the panes that follow from the parent.
-- **Seam (terms):** PaneLayoutClientGenerated, PaneClientGenerated, PaneTogglesView, PanesView, PaneView.
+- **Seam (terms):** PaneLayoutClientGenerated, PaneClientGenerated, PaneTogglesView, PanesView, PaneView, NodeStatus, NodeView, NodeStatusView.
 - **Dependencies (one-way):** space/session (the Session's version moves when the layout changes), space/session/practices (the practices each pane shows).
 
 ## Constraint
 
-*Windows*, its topics and its join, leave, publish and since go: a pane is not a window and passes no messages. *PaneLayout* is kept for the project in its CDD folder, so the page opens as the person left it; every change to it moves the Session's version, the notice the page follows. Turning a practice on or off (`PracticeSessionOutput.enable`) turns the panes that show it on or off (`PaneLayout.show_practice`), except a pane the person turned on by hand, and the board, the File Explorer and the Content Viewer, which show every practice. One pane is the parent at most; choosing another makes the first a child.
+*Windows*, its topics and its join, leave, publish and since go: a pane is not a window and passes no messages but two: the page posts `changed` to each pane's app, carrying each node's NodeStatus, and an app posts `open-cards` to the page when the person opens a node's cards. *PaneLayout* is kept for the project in its CDD folder, so the page opens as the person left it; every change to it moves the Session's version, the notice the page follows. Turning a practice on or off (`PracticeSessionOutput.enable`) turns the panes that show it on or off (`PaneLayout.show_practice`), except a pane the person turned on by hand, and the board, the File Explorer and the Content Viewer, which show every practice. One pane is the parent at most; choosing another makes the first a child. Every pane's view of a node extends *NodeView*, so a node's status, its stage counts and whether it changed since the last commit, is drawn the same way in every pane and a new pane gets it by extending NodeView; a pane draws no status of its own.
 
 ## PaneLayoutClientGenerated : PaneLayout
 
@@ -717,14 +847,19 @@ The *PaneTogglesView* draws, in the panel, one switch for each pane, marked with
 
 The *PanesView* lays the panes that are on out under the panel, left to right in their order, each as wide as its share, with a splitter between two side by side that resizes them, and the panes stacked on one place drawn as one PaneView with a title for each. It tells every pane on when the page says the Session changed.
 
-+ PanesView(layout: PaneLayoutClientGenerated, api: CddApi)
++ PanesView(layout: PaneLayoutClientGenerated, api: CddApi, onOpenCards: (node: string) => void)
 ------
 + << association >> layout: PaneLayoutClientGenerated
++ onOpenCards: (node: string) => void
+	// the page's: it opens the right panel on that node's cards
 ----
 + render(): Element
 	-> PaneView.render
-+ changed(): void
++ changed(statuses: Record<string, NodeStatus>): void
+	// each node's status by its path, read from the queue by the page
 	-> PaneView.changed
++ openCards(node: string): void
+	// a pane's app asked for a node's cards; handed to the page through onOpenCards
 + dragSplitter(left: string, width: number): void
 	-> PaneClientGenerated.resize
 
@@ -742,8 +877,74 @@ The *PaneView* draws one pane: a title with its name, ◆ Parent, which makes it
 	-> PaneClientGenerated.stackOn
 	-> PaneClientGenerated.moveBefore
 	-> PaneClientGenerated.turnOn
-+ changed(): void
-	// posts `changed` to the app it houses; nothing else passes between panes
++ changed(statuses: Record<string, NodeStatus>): void
+	// posts `changed`, with each node's status, to the app it houses
++ openCards(node: string): void
+	// the app it houses posts `open-cards` with a node's path when the person opens that node's cards, the one message an app sends the page; handed on to the page through the PanesView
+	-> PanesView.openCards
+
+## NodeStatus
+
+The *NodeStatus* is what every pane draws about one node beside its own data, as the page posts it to each pane's app with `changed`: its stage counts and the titles of the cards about it, read from the chat's queue. A value, so the apps read the queue's state without reaching the queue: the page reads it once and posts it to every pane.
+
++ NodeStatus(triage: number, backlog: number, inProgress: number, done: number, cardTitles: string[])
+------
++ triage: number
++ backlog: number
++ inProgress: number
++ done: number
++ cardTitles: string[]
+
+## NodeView <<abstract>>
+
+The *NodeView* is what every pane's view of one node of the knowledge graph extends, whatever the pane draws it as: a story on the Story UI's map, a node of the Knowledge Graph app, a row of the Story Explorer, a screen's control in the UX mockup. Each pane draws the node's own data its own way; the NodeView draws the node's status the same way in every pane, in the node's top left corner, through one NodeStatusView. A pane opened later draws it as the others do, since it is the same view.
+
+- **Status.** The NodeView knows its node by its path and asks the pane only whether the node changed since the last commit, which View Changes In Every UI reads for every pane; its NodeStatus comes from the page, by that path, with the last `changed`.
+
++ NodeView(path: string, status: NodeStatus | undefined)
+------
++ path: string
+	// the node's path, as the knowledge graph and the comments name it
++ status: NodeStatus | undefined
+	// none while no card on the queue is about the node
++ isChanged: boolean
+	// abstract: whether the node's lines differ from the last commit, as the pane's change tracking reads them
+----
++ renderNode(): Element
+	// abstract: the node's own data, drawn as the pane draws it
++ render(): Element
+	// the node's own data, with its status in its top left corner
+	-> NodeStatusView.render
+
+## NodeStatusView
+
+The *NodeStatusView* draws one node's status in its top left corner: the changed mark while the node changed since the last commit, and its stage counts, (triage) (backlog) (in progress) (done), while any card on the queue is about it. A node with neither draws nothing there. Pointing at the counts shows a tooltip listing those cards by their titles, and opening them asks the page to open the right panel on that node's cards.
+
++ NodeStatusView(path: string, isChanged: boolean, status: NodeStatus | undefined)
+------
++ path: string
++ isChanged: boolean
++ status: NodeStatus | undefined
+----
++ render(): Element
++ listCards(): Element
+	// the tooltip: each card about the node by its title
++ openCards(): void
+	// posts `open-cards` with the path to the page, which its PaneView hears
+
+------
++ path: string
++ isChanged: boolean
++ << association >> queue: QueueClientGenerated
+----
++ render(): Element
+	// the counts from QueueClientGenerated.stageCounts by path
++ listCards(): Element
+	// the tooltip: each card about the node by its title
+	-> QueueClientGenerated.cardsAbout
++ openCards(): void
+	// posts `open-cards` with the path to the page
+	-> PaneView.openCards
 
 ---
 
@@ -763,6 +964,8 @@ The *AppClientGenerated* is the browser's App, written by the installer.
 ------
 + name: string
 + status: string
++ address: string
+	// where the app answers, on the session and lane the page works on, for the right panel to frame
 + open(): AppClientGenerated
 	-> App.open
 
