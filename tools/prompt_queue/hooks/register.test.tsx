@@ -2044,8 +2044,18 @@ test("the full-run form's tips say what each control does", async ($, on) => {
   const texts = await Promise.all(['queue-full-run-box', 'full-run-tier-unit-tip', 'full-run-tier-heavy-tip', 'full-run-ask-tip'].map(async key => (await ui.find({ type: 'Box', key }))?.text ?? ''))
   await ui.unmount()
 
-  expect([texts[0].includes('Ask the lead for a full test run'), texts[1].includes('Include the unit tests in the run'), texts[2].includes('Leave the heavy tests out of the run'), texts[3].includes('Ask the lead to run the ticked suites')])
+  expect([texts[0].includes('Close the full-run form'), texts[1].includes('Include the unit tests in the run'), texts[2].includes('Leave the heavy tests out of the run'), texts[3].includes('Ask the lead to run the ticked suites')])
     .toEqual([true, true, true, true])
+})
+
+// Review of 85154588e11a, problem 7: the full-run icon's tip said it asked the lead, but pressing it only opens the form.
+test("the full-run icon's tip says it opens the form to choose suites while the form is closed", async ($, on) => {
+  await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), [])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const tip = (await ui.find({ type: 'Box', key: 'queue-full-run-box' }))?.text ?? ''
+  await ui.unmount()
+
+  expect(tip).toContain('Choose suites for a full test run')
 })
 
 test('Ask in the full-run form asks the lead for every tier and closes the form', async ($, on) => {
