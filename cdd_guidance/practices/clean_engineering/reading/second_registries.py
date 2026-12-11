@@ -5,12 +5,11 @@ a caller cannot tell which is the one the program trusts."""
 from __future__ import annotations
 
 import re
-from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of, record_fact
-from cdd_guidance.practices.clean_engineering.reading.near_copies import KEPT_BODIES
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 from cdd_guidance.practices.source_code import BracketStructure
 
 if TYPE_CHECKING:
@@ -75,7 +74,7 @@ class SecondRegistries:
     def _registries_in(self, file: str) -> list[tuple[str, str, set[str]]]:
         """Each collection the file assigns to a name, with the classes of the graph it names."""
         found: list[tuple[str, str, set[str]]] = []
-        for name, values in _kept_collections(self._text_of(file), file.endswith(".py")):
+        for name, values in _KEPT_COLLECTIONS(self._text_of(file), file.endswith(".py")):
             named = set(values) & self._class_names
             if len(named) >= _FEWEST_CLASSES_COMPARED:
                 found.append((file, name, named))
@@ -88,14 +87,7 @@ class SecondRegistries:
         return path.read_text(encoding="utf-8") if path is not None and path.is_file() else ""
 
 
-@lru_cache(maxsize=KEPT_BODIES)
-def _kept_collections(text: str, python: bool) -> tuple[tuple[str, frozenset[str]], ...]:
-    """The collections text assigns, as ``_collections_in`` reads them, kept by the file's text from one check to the
-    next: a refresh compares the collections of every file of the practice again, and read each again to do it (#187)."""
-    return tuple(_collections_in(text, python))
-
-
-def _collections_in(text: str, python: bool) -> list[tuple[str, frozenset[str]]]:
+def _collections_in(text: str, python: bool) -> tuple[tuple[str, frozenset[str]], ...]:
     """Each collection text assigns to a name but a list a module exports its names by, with the capitalised names it
     holds as values: its strings, which may spell a class's name as a label, and a script object's keys are left out."""
     value_name = _VALUE_NAME[".py" if python else "script"]
@@ -106,4 +98,8 @@ def _collections_in(text: str, python: bool) -> list[tuple[str, frozenset[str]]]
         body = _STRING.sub('""', text[opened:closed]) if closed is not None else ""
         if assigned.group("name") not in _EXPORT_LISTS:
             found.append((assigned.group("name"), frozenset(value_name.findall(body))))
-    return found
+    return tuple(found)
+
+
+# The collections each file assigns, kept by its text: a refresh compares the collections of every file again (#187).
+_KEPT_COLLECTIONS: KeptReads[tuple[tuple[str, frozenset[str]], ...]] = KeptReads(_collections_in)

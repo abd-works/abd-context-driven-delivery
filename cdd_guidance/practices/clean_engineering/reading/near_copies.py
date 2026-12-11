@@ -10,8 +10,9 @@ from __future__ import annotations
 import re
 import zlib
 from array import array
-from functools import lru_cache
 from typing import TYPE_CHECKING, Iterator
+
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads, pair_key, text_key
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -35,41 +36,40 @@ _MAX_BUCKET = 40
 _TOKEN = re.compile(r"[A-Za-z_]\w*|\d+|\S")
 _COMMENT_LINE = re.compile(r"^\s*(#|//).*$", re.M)
 _DOCSTRING = re.compile(r'"""[\s\S]*?"""|' + r"'''[\s\S]*?'''")
-# How many bodies, or files, what one check read from each is kept for, so the next check reads only those that changed:
-# more than the operations of a large repository.
-KEPT_BODIES = 1 << 15
-# How many pairs of bodies the share of their runs is kept for: more than the pairs a large repository's buckets hold.
-KEPT_PAIRS = 1 << 19
 
 
 class NearCopies:
     """The operations of one check, each read once into its runs, and the near-copy pairs among them."""
 
     def __init__(self, operations: list["Node"]) -> None:
-        self._runs: list[tuple["Node", str, array]] = []
+        self._runs: list[tuple["Node", int, array]] = []
+        _KEPT_RUNS.keep_at_least(2 * len(operations))
         for operation in operations:
             body = str(operation.get_fact("body_text") or "")
-            runs = _kept_runs(body)
+            key = text_key(body)
+            runs = _KEPT_RUNS.keyed(key, body)
             if runs:
-                self._runs.append((operation, body, runs))
+                self._runs.append((operation, key, runs))
 
     def pairs(self) -> Iterator[tuple["Node", "Node", float]]:
         """Each near copy with the operation it copies (the one read first) and the share of their code they have in
         common; each operation is reported once."""
         reported: set[int] = set()
-        for later, earlier in self._candidates():
+        candidates = self._candidates()
+        _KEPT_SHARES.keep_at_least(2 * len(candidates))
+        for later, earlier in candidates:
             if later in reported:
                 continue
-            copy, copy_body, _copy_runs = self._runs[later]
-            original, original_body, _original_runs = self._runs[earlier]
-            shared = _kept_share(copy_body, original_body)
+            copy, copy_key, copy_runs = self._runs[later]
+            original, original_key, original_runs = self._runs[earlier]
+            shared = _KEPT_SHARES.keyed(pair_key(copy_key, original_key), copy_runs, original_runs)
             if shared >= MIN_SHARED:
                 reported.add(later)
                 yield copy, original, shared
 
     def _candidates(self) -> list[tuple[int, int]]:
         buckets: dict[int, list[int]] = {}
-        for index, (_operation, _body, runs) in enumerate(self._runs):
+        for index, (_operation, _key, runs) in enumerate(self._runs):
             for run in runs[:_SKETCH]:
                 buckets.setdefault(run, []).append(index)
         pairs: set[tuple[int, int]] = set()
@@ -80,25 +80,15 @@ class NearCopies:
         return sorted(pairs)
 
 
-@lru_cache(maxsize=KEPT_PAIRS)
-def _kept_share(copy: str, original: str) -> float:
-    """The share of their runs the bodies copy and original have in common, kept by their texts from one check to the
-    next: a refresh compares every pair of bodies that share a bucket again, about 1.3 s of each one-file refresh of this
-    repository (#187), so a pair is compared again only when one of its bodies changed."""
-    return _shared(frozenset(_kept_runs(copy)), frozenset(_kept_runs(original)))
-
-
-def _shared(copy: frozenset[int], original: frozenset[int]) -> float:
+def _shared(copy: array, original: array) -> float:
     """The share of the runs of two bodies they have in common (their Jaccard similarity)."""
-    return len(copy & original) / len(copy | original)
+    copy_runs, original_runs = frozenset(copy), frozenset(original)
+    return len(copy_runs & original_runs) / len(copy_runs | original_runs)
 
 
-@lru_cache(maxsize=KEPT_BODIES)
-def _kept_runs(body: str) -> array:
-    """The runs of body in order, as ``runs_of`` reads them, kept by its text from one check to the next: a refresh
-    compares every body of the practice again, and read each into its runs again to do it, about 0.3 s of each one-file
-    refresh of this repository (#187), so a body is read once, whatever refreshes compare it since. An array of
-    unsigned ints, not a set, so a large repository's bodies keep a few hundred bytes each."""
+def _sorted_runs(body: str) -> array:
+    """The runs of body in order, as ``runs_of`` reads them: an array of unsigned ints, not a set, so a large
+    repository's bodies keep a few hundred bytes each."""
     return array("I", sorted(runs_of(body)))
 
 
@@ -113,3 +103,10 @@ def runs_of(body: str) -> frozenset[int]:
         return frozenset()
     runs = (" ".join(tokens[start : start + _RUN]) for start in range(len(tokens) - _RUN + 1))
     return frozenset(zlib.crc32(run.encode("utf-8")) for run in runs)
+
+
+# The runs of each body, kept by the key of its text, and the share two bodies have in common, by the keys of both:
+# a refresh compares every body, and every pair that shares a bucket, again (#187). Each keeps twice what this check
+# asks for, so the next check finds every result it can use.
+_KEPT_RUNS: KeptReads[array] = KeptReads(_sorted_runs)
+_KEPT_SHARES: KeptReads[float] = KeptReads(_shared)

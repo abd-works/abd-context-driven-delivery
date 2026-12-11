@@ -54,18 +54,18 @@ def _exposure(module) -> dict:
     return {key: module.get_fact(key) for key in _EXPOSURE}
 
 
-def _reads_of_refresh(fixture, file: str, readers: list) -> dict[str, list[str]]:
-    """What each reader, a module and the name of a function of it, was given by a refresh of file alone: the arguments
-    of each call."""
-    read: dict[str, list[tuple]] = {name: [] for _module, name in readers}
-    kept = [(module, name, getattr(module, name)) for module, name in readers]
-    for module, name, reader in kept:
-        setattr(module, name, lambda text, *rest, _name=name, _reader=reader: (read[_name].append((text, *rest)), _reader(text, *rest))[1])
+def _reads_of_refresh(fixture, file: str, kept: dict) -> dict[str, list[tuple]]:
+    """What the read of each of kept, the reads kept by name, was itself given by a refresh of file alone: the
+    arguments of each read that nothing kept answered."""
+    read: dict[str, list[tuple]] = {name: [] for name in kept}
+    readers = {name: reads.read for name, reads in kept.items()}
+    for name, reads in kept.items():
+        reads.read = lambda *given, _name=name: (read[_name].append(given), readers[_name](*given))[1]
     try:
         fixture.practice.reading.graph.refresh([str(fixture.root / file)])
     finally:
-        for module, name, reader in kept:
-            setattr(module, name, reader)
+        for name, reads in kept.items():
+            reads.read = readers[name]
     return read
 
 
@@ -151,28 +151,35 @@ with description("compared facts"):
             self.read = _reads_of_refresh(
                 self.fixture,
                 "shop/cart.py",
-                [(near_copies, "runs_of"), (near_copies, "_shared"), (operation_facts, "_sole_call"), (same_bodies, "_shape_of"), (second_registries, "_collections_in"), (call_arguments, "_calls_in")],
+                {
+                    "runs": near_copies._KEPT_RUNS,
+                    "shares": near_copies._KEPT_SHARES,
+                    "configurations": operation_facts._KEPT_CONFIGURATIONS,
+                    "shapes": same_bodies._KEPT_SHAPES,
+                    "collections": second_registries._KEPT_COLLECTIONS,
+                    "calls": call_arguments._KEPT_CALLS,
+                },
             )
 
         with it("should read into runs only the body that changed"):
-            expect(_unchanged(self.read["runs_of"])).to(equal([]))
+            expect(_unchanged(self.read["runs"])).to(equal([]))
 
         with it("should compare for a near copy only the pairs of bodies one of which changed"):
             operations = self.fixture.practice.reading.in_graph.nodes("Operation")
             changed = near_copies.runs_of(next(node for node in operations if node.source.file == "shop/cart.py" and node.name == "run").get_fact("body_text"))
-            expect([pair for pair in self.read["_shared"] if changed not in pair]).to(equal([]))
+            expect([pair for pair in self.read["shares"] if changed not in {frozenset(runs) for runs in pair}]).to(equal([]))
 
         with it("should read only the body that changed for whether it only configures its class"):
-            expect(_unchanged(self.read["_sole_call"])).to(equal([]))
+            expect(_unchanged(self.read["configurations"])).to(equal([]))
 
         with it("should read only the body that changed for its shape"):
-            expect(_unchanged(self.read["_shape_of"])).to(equal([]))
+            expect(_unchanged(self.read["shapes"])).to(equal([]))
 
         with it("should read only the file that changed for the collections it assigns"):
-            expect(_unchanged(self.read["_collections_in"])).to(equal([]))
+            expect(_unchanged(self.read["collections"])).to(equal([]))
 
         with it("should read only the body that changed for the calls it makes"):
-            expect(_unchanged(self.read["_calls_in"])).to(equal([]))
+            expect(_unchanged(self.read["calls"])).to(equal([]))
 
 
 with description("a graph read back from its saved file"):

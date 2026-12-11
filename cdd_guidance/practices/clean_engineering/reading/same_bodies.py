@@ -6,11 +6,10 @@ from __future__ import annotations
 
 import hashlib
 import re
-from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
-from cdd_guidance.practices.clean_engineering.reading.near_copies import KEPT_BODIES
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 from cdd_guidance.practices.clean_engineering.reading.operation_facts import code_operations, file_qualified_name
 from cdd_guidance.practices.clean_engineering.measures.read_facts import parameters_of
 
@@ -57,7 +56,7 @@ class SameBodies:
         groups: dict[str, tuple[int, list["Node"]]] = {}
         for operation in self._operations:
             parameters = tuple(parameter.name for parameter in parameters_of(operation))
-            statements, shape = _kept_shape(str(operation.get_fact("body_text") or ""), parameters)
+            statements, shape = _KEPT_SHAPES(str(operation.get_fact("body_text") or ""), parameters)
             if statements >= _FEWEST_STATEMENTS_COMPARED:
                 groups.setdefault(shape, (statements, []))[1].append(operation)
         return groups
@@ -66,13 +65,6 @@ class SameBodies:
         """True for an operation already kept as a copy of another, exactly or nearly (``BodyCopies``), which the
         duplication rule reports on its own."""
         return bool(operation.get_fact("duplicate_of") or operation.get_fact("near_copy_of"))
-
-
-@lru_cache(maxsize=KEPT_BODIES)
-def _kept_shape(body: str, parameters: tuple[str, ...]) -> tuple[int, str]:
-    """The statements and shape of body, as ``_shape_of`` reads them, kept by its text and parameters from one check to
-    the next: a refresh groups every body of the practice again, and read each again to do it (#187)."""
-    return _shape_of(body, parameters)
 
 
 def _shape_of(body: str, parameters: tuple[str, ...]) -> tuple[int, str]:
@@ -94,3 +86,7 @@ def _own_names(code: str, parameters: tuple[str, ...]) -> set[str]:
         for found in pattern.finditer(code):
             names.update(name.strip() for name in found.group(1).split(",") if name.strip())
     return names - _OWN_NAMES
+
+
+# The statements and shape of each body, kept by its text and its parameters: a refresh groups every body again (#187).
+_KEPT_SHAPES: KeptReads[tuple[int, str]] = KeptReads(_shape_of)

@@ -5,7 +5,6 @@ read (``GraphReading.read_working_copy``), so nothing one read finds stays on th
 
 from __future__ import annotations
 
-import hashlib
 import os
 import re
 from pathlib import Path, PurePosixPath
@@ -28,6 +27,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     UnreadableSource,
 )
 from cdd_guidance.practices.clean_engineering.model.code_class_model import CodeCleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import text_digest
 from cdd_guidance.practices.clean_engineering.model.concept import GROUPS, Concept
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
@@ -80,7 +80,7 @@ class CodeRead:
         self._modules: dict[Path, Module] = {}
         self._unreadable: dict[Path, str] = {}
         # The digest of the text each file this read parsed was parsed from, by its resolved path (*KeptDocumentation*).
-        self._parsed_texts: dict[Path, str] = {}
+        self._parsed_texts: dict[Path, bytes] = {}
 
     def read(self) -> None:
         """Parse the files, add the folders, classes, and members they hold, join or add each class a model document
@@ -186,12 +186,12 @@ class KeptDocumentation:
     within the time the file system can tell apart, leaves the time and size as they were kept."""
 
     def __init__(self) -> None:
-        self._kept: dict[Path, tuple[str, str, str | None]] = {}
+        self._kept: dict[Path, tuple[bytes, str, str | None]] = {}
 
     def __contains__(self, file: Path) -> bool:
         return file in self._kept
 
-    def keep(self, file: Path, parsed_text: str | None, documentation: str, unreadable: str | None) -> None:
+    def keep(self, file: Path, parsed_text: bytes | None, documentation: str, unreadable: str | None) -> None:
         """Keep what the file at file documents, parsed from the text whose digest is parsed_text; nothing for a file
         whose text no read could take, which is read again each time."""
         if parsed_text is not None:
@@ -209,12 +209,7 @@ class KeptDocumentation:
             del self._kept[gone]
 
 
-def text_digest(text: str) -> str:
-    """A digest of a source file's text, which tells two texts apart wherever they differ."""
-    return hashlib.blake2b(text.encode("utf-8"), digest_size=16).hexdigest()
-
-
-def _digest_of(file: Path) -> str | None:
+def _digest_of(file: Path) -> bytes | None:
     """The digest of the text the file holds now; none for a file the disk cannot give as text."""
     try:
         return text_digest(file.read_text(encoding=SOURCE_ENCODING))
