@@ -43,7 +43,11 @@ body{margin:0}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"failures": {"editor": null}, "buttons": {"editor": null}, "controls": {"editor": null}, "$preview": {"width": 360, "height": 480}}'>
-const TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#E5531A', grey: '#9B9BA8', orange: '#E5531A' };
+// The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
+// colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
+// changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+const TONE = { red: BRAND.error, yellow: BRAND.warning, green: BRAND.success, blue: BRAND.accent, grey: BRAND.muted, orange: BRAND.accent };
 const tone = name => TONE[name] || TONE.grey;
 class Component extends DCLogic {
   renderVals() {
@@ -52,10 +56,10 @@ class Component extends DCLogic {
     // A failure's colours as the chat bar's BRAND gives them (harness/chat-ui/pane/hooks/shared/brand.ts): red raised, yellow
     // sent or fixing, green fixed; blue, AI blue, where the chat's fix is in and waits on a reload or a reinstall. The wash is
     // what lights behind the icon on a pulse's beat.
-    const FIX_TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#4FC3F7' };
+    const FIX_TONE = { red: BRAND.error, yellow: BRAND.warning, green: BRAND.success, blue: BRAND.aiAccent };
     const FIX_WASH = { red: 'rgba(239,68,68,0.16)', yellow: 'rgba(245,158,11,0.16)', green: 'rgba(34,197,94,0.16)', blue: 'rgba(79,195,247,0.16)' };
     const fixTone = name => FIX_TONE[name] || tone(name);
-    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 600;' : b.disabled ? 'color: #9B9BA8; opacity: 0.5; background: transparent; border: 1px solid #2A2A2A;' : 'color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A;') + (b.pressed ? ' outline: 2px solid #E5531A;' : '') });
+    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? ('color: ' + BRAND.bg + '; background: ' + BRAND.accent + '; border: 1px solid ' + BRAND.accent + '; font-weight: 600;') : b.disabled ? ('color: ' + BRAND.muted + '; opacity: 0.5; background: transparent; border: 1px solid ' + BRAND.border + ';') : ('color: ' + BRAND.text + '; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';')) + (b.pressed ? (' outline: 2px solid ' + BRAND.accent + ';') : '') });
     const FIX_STAGES = {
       raised: { tone: 'red', icon: '▲', said: 'Not sent to the chat' },
       sending: { tone: 'red', icon: '▲', said: 'Sending the fix to Claude…' },
@@ -76,17 +80,17 @@ class Component extends DCLogic {
         icon: st.icon, text: f.text, where: f.where || '', stage: f.said || st.said,
         // the icon's name as a screen reader says it: its glyph, the stage it stands for, and its colour
         iconLabel: st.icon + ' ' + ICON_WORDS[stageOf(f.stage)] + ', ' + st.tone,
-        style: 'display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px 8px 9px; border-bottom: 1px solid #2A2A2A; border-left: 3px solid ' + colour + ';'
+        style: ('display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px 8px 9px; border-bottom: 1px solid ' + BRAND.border + '; border-left: 3px solid ') + colour + ';'
           + (f.sel ? ' background: rgba(229,83,26,0.16);' : f.new ? ' background: ' + FIX_WASH[st.tone] + ';' : ''),
         iconStyle: 'width: 16px; flex-shrink: 0; text-align: center; font-size: 14px; line-height: 18px; color: ' + colour + ';',
         textStyle: 'color: ' + colour + '; font-weight: 600; white-space: normal; overflow-wrap: anywhere;',
-        whereStyle: f.where ? "font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #9B9BA8;" : 'display: none;',
+        whereStyle: f.where ? ("font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: " + BRAND.muted + ";") : 'display: none;',
         stageStyle: 'font-size: 12px; color: ' + colour + ';',
         lines: [
           f.root_cause ? { text: 'Root cause: ' + f.root_cause, style: 'font-size: 12px; color: ' + colour + '; white-space: normal;' } : null,
-          f.note ? { text: f.note, style: 'font-size: 12px; color: #9B9BA8; white-space: normal;' } : null,
-          f.context ? { text: 'Context: ' + f.context, style: 'font-size: 12px; color: #9B9BA8; white-space: normal;' } : null,
-          f.detail ? { text: f.detail, style: "font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #E8E8ED; white-space: pre-wrap;" } : null,
+          f.note ? { text: f.note, style: ('font-size: 12px; color: ' + BRAND.muted + '; white-space: normal;') } : null,
+          f.context ? { text: 'Context: ' + f.context, style: ('font-size: 12px; color: ' + BRAND.muted + '; white-space: normal;') } : null,
+          f.detail ? { text: f.detail, style: ("font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: " + BRAND.text + "; white-space: pre-wrap;") } : null,
         ].filter(Boolean),
         hasButtons: buttons.length > 0, buttons,
       };

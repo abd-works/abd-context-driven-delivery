@@ -43,7 +43,11 @@ body{margin:0}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"lines": {"editor": null}, "kind": {"editor": null}, "$preview": {"width": 480, "height": 320}}'>
-const LINE_LOOK = { '': 'color: #E8E8ED;', chg: 'color: #F2A07A;', bar: 'color: #E8E8ED; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 #F2A07A;', sel: 'color: #FFFFFF; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 #C64514;', new: 'color: #22C55E; background: rgba(34,197,94,0.10);', gone: 'color: #9B9BA8; text-decoration: line-through;', open: 'color: #E8E8ED; background: #1B1B20; box-shadow: inset 2px 0 0 #E5531A;', menu: "color: #9B9BA8; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;", ro: 'color: #9B9BA8; font-style: italic;', edit: 'color: #E8E8ED; border: 1px solid #2A2A2A;', comment: 'color: #E8E8ED; background: rgba(245,158,11,0.10);', refused: 'color: #EF4444; background: rgba(239,68,68,0.10);', hit: 'color: #E8E8ED; background: rgba(229,83,26,0.10);', dim: 'color: #9B9BA8; opacity: 0.5;', warn: 'color: #F59E0B; background: rgba(245,158,11,0.10);', err: 'color: #EF4444; background: rgba(239,68,68,0.10);' };
+// The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
+// colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
+// changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+const LINE_LOOK = { '': ('color: ' + BRAND.text + ';'), chg: ('color: ' + BRAND.accentSoft + ';'), bar: ('color: ' + BRAND.text + '; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 ' + BRAND.accentSoft + ';'), sel: ('color: ' + BRAND.light.surface + '; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 ' + BRAND.accentDeep + ';'), new: ('color: ' + BRAND.success + '; background: rgba(34,197,94,0.10);'), gone: ('color: ' + BRAND.muted + '; text-decoration: line-through;'), open: ('color: ' + BRAND.text + '; background: ' + BRAND.raised + '; box-shadow: inset 2px 0 0 ' + BRAND.accent + ';'), menu: ("color: " + BRAND.muted + "; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;"), ro: ('color: ' + BRAND.muted + '; font-style: italic;'), edit: ('color: ' + BRAND.text + '; border: 1px solid ' + BRAND.border + ';'), comment: ('color: ' + BRAND.text + '; background: rgba(245,158,11,0.10);'), refused: ('color: ' + BRAND.error + '; background: rgba(239,68,68,0.10);'), hit: ('color: ' + BRAND.text + '; background: rgba(229,83,26,0.10);'), dim: ('color: ' + BRAND.muted + '; opacity: 0.5;'), warn: ('color: ' + BRAND.warning + '; background: rgba(245,158,11,0.10);'), err: ('color: ' + BRAND.error + '; background: rgba(239,68,68,0.10);') };
 // The mark the Knowledge Graph app draws before a node of each kind (harness/graph/app/labels/kind-mark.tsx), in place of a
 // chip naming the kind in words, so the mockup shows the icons the app shows.
 const KIND_MARKS = {
@@ -65,17 +69,17 @@ const KIND_OF_CHIP = { 'class': 'Class', '◆ class': 'Class', 'domain class': '
   'epic': 'Epic', 'sub-epic': 'Sub-epic', 'story': 'Story', 'scenario': 'Scenario', 'step': 'Step', 'rule': 'Rule', 'field': 'Node', 'increment': 'Node' };
 // A line's first chip names its node's kind when it is one of these and the line is no filter list (whose chips are buttons).
 const nodeKindOf = chips => chips.length && KIND_OF_CHIP[chips[0]] && !chips.some(c => c.startsWith('None')) ? KIND_OF_CHIP[chips[0]] : '';
-const nodeKindSrc = (kind, stroke) => kind ? 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><g fill="none" stroke="' + (stroke || '#9B9BA8') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + KIND_MARKS[kind] + '</g></svg>') : '';
+const nodeKindSrc = (kind, stroke) => kind ? 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><g fill="none" stroke="' + (stroke || BRAND.muted) + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + KIND_MARKS[kind] + '</g></svg>') : '';
 const MONO = "font-family: 'JetBrains Mono', ui-monospace, monospace; ";
 const TREE_TEXT = {
-  Practice: MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #E8E8ED;',
-  File: MONO + 'font-size: 12px; color: #9B9BA8;',
-  Epic: MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #E5531A;',
+  Practice: MONO + ('font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: ' + BRAND.text + ';'),
+  File: MONO + ('font-size: 12px; color: ' + BRAND.muted + ';'),
+  Epic: MONO + ('font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: ' + BRAND.accent + ';'),
   'Sub-epic': MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;',
   Story: 'font-size: 14px; line-height: 20px; font-weight: 600;',
   Class: 'font-size: 14px; line-height: 20px; font-weight: 600;',
   Scenario: 'font-size: 13px;', Operation: 'font-size: 13px;', Rule: 'font-size: 13px;', Node: 'font-size: 13px;',
-  Step: MONO + 'font-size: 12px; line-height: 18px; color: #9B9BA8;',
+  Step: MONO + ('font-size: 12px; line-height: 18px; color: ' + BRAND.muted + ';'),
   '': 'font-size: 13px;',
 };
 // marks whose colour says what happened to the line, so the kind's own colour gives way to it
@@ -94,28 +98,26 @@ function treeChip(c) {
   const text = c.replace(/ \(pressed\)$/, '');
   const practice = text.match(/^(.*?) (#[0-9A-Fa-f]{6}) (filled|outline)$/);
   const base = 'flex-shrink: 0; font-size: 10px; border-radius: 4px; padding: 0 6px; line-height: 16px; ';
-  if (practice) return { text: practice[1], label: practice[1] + ' toggle, ' + (practice[3] === 'filled' ? 'filled' : 'an outline') + ' in ' + practice[2], style: base + 'font-weight: 600; color: ' + practice[2] + '; border: 1px solid ' + (pressed ? '#E5531A' : practice[3] === 'filled' ? practice[2] : '#2A2A2A') + ';' + (pressed ? ' background: rgba(229,83,26,0.16);' : '') };
-  if (pressed) return { text, label: text + ', pressed', style: base + 'font-weight: 600; color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A;' };
-  if (text.startsWith('✎')) return { text, style: base + 'color: #0B0B0B; background: #F59E0B;' };
-  if (text.startsWith('▲') || /▲$/.test(text)) return { text, style: base + MONO + 'color: #F59E0B; border: 1px solid rgba(245,158,11,0.5);' };
-  return { text, style: base + MONO + 'color: #9B9BA8; border: 1px solid #2A2A2A;' };
+  if (practice) return { text: practice[1], label: practice[1] + ' toggle, ' + (practice[3] === 'filled' ? 'filled' : 'an outline') + ' in ' + practice[2], style: base + 'font-weight: 600; color: ' + practice[2] + '; border: 1px solid ' + (pressed ? BRAND.accent : practice[3] === 'filled' ? practice[2] : BRAND.border) + ';' + (pressed ? ' background: rgba(229,83,26,0.16);' : '') };
+  if (pressed) return { text, label: text + ', pressed', style: base + ('font-weight: 600; color: ' + BRAND.bg + '; background: ' + BRAND.accent + '; border: 1px solid ' + BRAND.accent + ';') };
+  if (text.startsWith('✎')) return { text, style: base + ('color: ' + BRAND.bg + '; background: ' + BRAND.warning + ';') };
+  if (text.startsWith('▲') || /▲$/.test(text)) return { text, style: base + MONO + ('color: ' + BRAND.warning + '; border: 1px solid rgba(245,158,11,0.5);') };
+  return { text, style: base + MONO + ('color: ' + BRAND.muted + '; border: 1px solid ' + BRAND.border + ';') };
 }
-// each practice's own colour, as the practice declares it (its COLOUR) and the Files app, the board and the chat bar draw it
-const COLORS = { Stories: '#6BCB77', UX: '#E84393', 'Clean Engineering': '#4FC3F7', DDD: '#6C5CE7', BDD: '#00B894' };
 function plainRow(paneKind, l, colors) {
   const open = /^▾\s/.test(l.text), closed = /^▸\s/.test(l.text);
   const bare = open || closed ? l.text.replace(/^[▾▸]\s+/, '') : l.text;
   const kind = treeKindOf(paneKind, l, bare);
   const selected = l.mark === 'sel';
-  const stroke = kind === 'Practice' ? (colors[l.practice] || '#9B9BA8') : kind === 'Epic' || selected ? '#E5531A' : '#9B9BA8';
+  const stroke = kind === 'Practice' ? (colors[l.practice] || BRAND.muted) : kind === 'Epic' || selected ? BRAND.accent : BRAND.muted;
   return {
     text: bare,
     chev: open || closed ? '›' : '',
-    chevStyle: 'display: inline-block; width: 10px; flex-shrink: 0; text-align: center; color: #E5531A; font-weight: 700; transition: transform 150ms ease;' + (open ? ' transform: rotate(90deg);' : ''),
+    chevStyle: ('display: inline-block; width: 10px; flex-shrink: 0; text-align: center; color: ' + BRAND.accent + '; font-weight: 700; transition: transform 150ms ease;') + (open ? ' transform: rotate(90deg);' : ''),
     dotStyle: 'display: none;',
     kind: kind === 'Node' ? (l.chips[0] || '') : kind, kindSrc: nodeKindSrc(kind, stroke), kindStyle: kind ? 'width: 14px; height: 14px; flex-shrink: 0;' : 'display: none;',
     textStyle: 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (TREE_TEXT[kind] || TREE_TEXT['']) + (TOLD_MARKS.includes(l.mark) ? ' color: inherit;' : '') + (selected ? ' font-weight: 600;' : ''),
-    style: 'display: flex; gap: 8px; align-items: center; box-sizing: border-box; width: 100%; min-width: 0; padding: 5px 8px 5px ' + Math.max(selected ? 14 : 0, 8 + 16 * l.depth) + "px; border-radius: 4px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 20px; cursor: pointer; white-space: nowrap; overflow: hidden; " + (LINE_LOOK[l.mark] || LINE_LOOK['']) + (kind === 'Sub-epic' && !l.mark ? ' background: #1B1B20;' : ''),
+    style: 'display: flex; gap: 8px; align-items: center; box-sizing: border-box; width: 100%; min-width: 0; padding: 5px 8px 5px ' + Math.max(selected ? 14 : 0, 8 + 16 * l.depth) + "px; border-radius: 4px; font-family: 'Inter', system-ui, sans-serif; font-size: 14px; line-height: 20px; cursor: pointer; white-space: nowrap; overflow: hidden; " + (LINE_LOOK[l.mark] || LINE_LOOK['']) + (kind === 'Sub-epic' && !l.mark ? (' background: ' + BRAND.raised + ';') : ''),
     glyph: '', glyphStyle: 'display: none;',
     chips: (nodeKindOf(l.chips) ? l.chips.slice(1) : l.chips).map(treeChip),
   };
@@ -134,30 +136,30 @@ function fileTreeRow(l) {
   const open = /^▾\s/.test(l.text), bare = l.text.replace(/^[▾▸]\s+/, '');
   const folder = !l.published && !FILE_NAME.test(bare);
   const isOpen = l.mark === 'sel', changed = l.mark === 'chg' || l.mark === 'new';
-  const look = isOpen ? 'border: 1px solid #E5531A; background: #111113; color: #E8E8ED;'
-    : changed ? 'border: 1px solid transparent; color: #E5531A; font-weight: 600;'
+  const look = isOpen ? ('border: 1px solid ' + BRAND.accent + '; background: ' + BRAND.surface + '; color: ' + BRAND.text + ';')
+    : changed ? ('border: 1px solid transparent; color: ' + BRAND.accent + '; font-weight: 600;')
     : 'border: 1px solid transparent; ' + (LINE_LOOK[l.mark] || LINE_LOOK['']);
   return {
     text: bare,
     chev: folder ? (open ? '▾' : '▸') : '',
-    chevStyle: folder ? 'flex-shrink: 0; color: #9B9BA8;' : 'display: none;',
+    chevStyle: folder ? ('flex-shrink: 0; color: ' + BRAND.muted + ';') : 'display: none;',
     dotStyle: 'display: none;',
     kind: '', kindSrc: '', kindStyle: 'display: none;',
     glyph: folder ? (open ? '📂' : '📁') : '🗎',
-    glyphStyle: 'flex-shrink: 0; font-size: 13px;' + (folder ? '' : ' color: #9B9BA8;'),
+    glyphStyle: 'flex-shrink: 0; font-size: 13px;' + (folder ? '' : (' color: ' + BRAND.muted + ';')),
     textStyle: 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + MONO + 'font-size: 13px;' + (folder ? ' font-weight: ' + (changed ? 600 : 500) + ';' : '')
-      + (l.published && l.note && l.note.startsWith('↗') ? ' color: #E5531A;' : '') + (l.missing || (l.published && !(l.note || '').startsWith('↗')) ? ' font-style: italic;' : ''),
+      + (l.published && l.note && l.note.startsWith('↗') ? (' color: ' + BRAND.accent + ';') : '') + (l.missing || (l.published && !(l.note || '').startsWith('↗')) ? ' font-style: italic;' : ''),
     style: 'display: flex; gap: 4px; align-items: center; box-sizing: border-box; min-width: 0; padding: 2px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; overflow: hidden; '
-      + (l.depth ? 'margin-left: ' + (7 + 16 * (l.depth - 1)) + 'px; padding-left: 8px; box-shadow: inset 1px 0 0 #2A2A2A; border-top-left-radius: 0; border-bottom-left-radius: 0; ' : '') + look,
+      + (l.depth ? 'margin-left: ' + (7 + 16 * (l.depth - 1)) + ('px; padding-left: 8px; box-shadow: inset 1px 0 0 ' + BRAND.border + '; border-top-left-radius: 0; border-bottom-left-radius: 0; ') : '') + look,
     // what the Files app writes after a name, in grey: ↗ whiteboard on a published board, not published yet, not there
-    chips: l.note ? [{ text: l.note, style: 'flex-shrink: 0; ' + MONO + 'font-size: 13px; color: #9B9BA8;' }] : [],
+    chips: l.note ? [{ text: l.note, style: 'flex-shrink: 0; ' + MONO + ('font-size: 13px; color: ' + BRAND.muted + ';') }] : [],
   };
 }
 // The toggles the Files app puts along the top of its page, drawn as it draws them (files-page-view.tsx, files.css): the
 // practices as pills in their colour, filled while on and an outline while off; the formats as mono buttons, the chosen
 // ones orange; the listing choices as plain buttons. No label: the app names the group only for a screen reader.
 function fileBarRow(l, colors) {
-  const pressedRing = ' outline: 2px solid #E5531A; outline-offset: 1px;';
+  const pressedRing = (' outline: 2px solid ' + BRAND.accent + '; outline-offset: 1px;');
   const toggle = c => {
     const pressed = / \(pressed\)$/.test(c), text = c.replace(/ \(pressed\)$/, '');
     const practice = text.match(/^[●○] (.*?) (#[0-9A-Fa-f]{6}) (filled|outline)$/);
@@ -173,7 +175,7 @@ function fileBarRow(l, colors) {
     // specification, implementation, hardening) are orange when off, as the Files app's scope-toggle and stage-toggle are.
     const scopeOrStage = /^(All files|▤|Δ|⌕|⚙|⛨)/.test(label);
     return { text: label, style: 'flex-shrink: 0; ' + (label === 'All files' ? "font-family: 'Inter', system-ui, sans-serif; " : MONO) + 'font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 4px; border: 1px solid '
-      + (chosen ? '#E5531A; background: #E5531A; color: #fff;' : '#2A2A2A; background: #111113; color: ' + (scopeOrStage ? '#E5531A;' : '#E8E8ED;')) + (pressed ? pressedRing : '') };
+      + (chosen ? (BRAND.accent + '; background: ' + BRAND.accent + '; color: #fff;') : (BRAND.border + '; background: ' + BRAND.surface + '; color: ') + (scopeOrStage ? (BRAND.accent + ';') : (BRAND.text + ';'))) + (pressed ? pressedRing : '') };
   };
   return {
     text: '', chev: '', chevStyle: 'display: none;', dotStyle: 'display: none;', kind: '', kindSrc: '', kindStyle: 'display: none;',
@@ -186,21 +188,21 @@ class Component extends DCLogic {
   renderVals() {
     const lines = this.props.lines || [];
     const kind = this.props.kind || '';
-    const colors = COLORS;
+    const colors = BRAND.practices;
     const head = this.props.head || {};
     const scope = head.scope || 'session';
-    const on = 'padding: 0 6px; color: #E8E8ED; background: #1B1B20;', off = 'padding: 0 6px; color: #9B9BA8;';
+    const on = ('padding: 0 6px; color: ' + BRAND.text + '; background: ' + BRAND.raised + ';'), off = ('padding: 0 6px; color: ' + BRAND.muted + ';');
     const violations = head.violations || null;
     return {
       subject: head.subject || 'abd-cdd · graph-fixes',
       scopeAll: scope === 'everything' ? on : off, scopeSession: scope === 'all' ? on : off, scopeWork: scope === 'session' ? on : off,
       workCount: head.workCount == null ? 0 : head.workCount,
-      crossStyle: 'border-radius: 4px; padding: 0 6px; border: 1px solid #2A2A2A; color: ' + (head.crossFile ? '#E8E8ED; background: #1B1B20;' : '#9B9BA8;'),
+      crossStyle: ('border-radius: 4px; padding: 0 6px; border: 1px solid ' + BRAND.border + '; color: ') + (head.crossFile ? (BRAND.text + '; background: ' + BRAND.raised + ';') : (BRAND.muted + ';')),
       diagnose: head.diagnose || 'Diagnose', alignment: head.alignment || '',
       hasViolations: !!violations, violationsTitle: violations ? 'Violations of ' + violations.path : '', violations: violations ? violations.rules : [],
       rows: lines.map((l, i, all) => l.bar ? fileBarRow(l, colors) : isFileTreeLine('files', l) ? fileTreeRow(l) : plainRow(kind, l, colors)),
       // the Knowledge Graph app beside the list: a tree per practice the panel has on, in its colour
-      trees: (head.practices || ['Stories', 'Clean Engineering']).map(name => ({ name, style: 'padding-left: 4px; border-left: 3px solid ' + (colors[name] || '#9B9BA8') + '; color: #E8E8ED;' })),
+      trees: (head.practices || ['Stories', 'Clean Engineering']).map(name => ({ name, style: 'padding-left: 4px; border-left: 3px solid ' + (colors[name] || BRAND.muted) + ('; color: ' + BRAND.text + ';') })),
     };
   }
 }

@@ -88,3 +88,10 @@ with description("a UX map's prototype screens placed on the story canvas"):
         mockup = ClaudeDesignUxMap.create().copy_of(ux_map)
         expect((mockup.boards()["screens/catalog.dc.html"]["title"], mockup.pages()[0]["name"])).to(
             equal(("Catalog - every product", "Catalog - every product")))
+
+    with it("should title an artboard two screens share after the first of them"):
+        ux_map = OrderingMap().build(UxMap.create())
+        first, second = ux_map.screens[0], ux_map.screens[1]
+        second.prototype = first.prototype
+        mockup = ClaudeDesignUxMap.create().copy_of(ux_map)
+        expect(mockup.title(mockup.artboard_of(second))).to(equal(first.name))

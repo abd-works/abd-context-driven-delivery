@@ -39,14 +39,16 @@ body{margin:0}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"view": {"editor": null}, "$preview": {"width": 640, "height": 320}}'>
-// each practice's own colour, as the practice declares it (its COLOUR) and the Files app, the board and the chat bar draw it
-const COLORS = { Stories: '#6BCB77', UX: '#E84393', 'Clean Engineering': '#4FC3F7', DDD: '#6C5CE7', BDD: '#00B894' };
-const TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#E5531A', grey: '#9B9BA8', orange: '#E5531A' };
+// The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
+// colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
+// changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+const TONE = { red: BRAND.error, yellow: BRAND.warning, green: BRAND.success, blue: BRAND.accent, grey: BRAND.muted, orange: BRAND.accent };
 const tone = name => TONE[name] || TONE.grey;
 // the board's columns, as space/kanban's Board lays them out: Backlog, each stage, Complete
 const COLUMN_NAMES = ['Backlog', 'Discovery', 'Specification', 'Implementation', 'Hardening', 'Complete'];
 // a ticket's mark on a step that changes it: new, changed or gone
-const MARK = { new: 'outline: 2px solid #22C55E;', chg: 'outline: 2px solid #F2A07A;', gone: 'opacity: 0.35; text-decoration: line-through;' };
+const MARK = { new: ('outline: 2px solid ' + BRAND.success + ';'), chg: ('outline: 2px solid ' + BRAND.accentSoft + ';'), gone: 'opacity: 0.35; text-decoration: line-through;' };
 class Component extends DCLogic {
   renderVals() {
     const v = this.props.view || {};
@@ -61,8 +63,8 @@ class Component extends DCLogic {
       messages: v.messages || 'no messages yet',
       boardStyle: 'display: grid; grid-template-columns: repeat(' + columns.length + ', minmax(0, 1fr)); gap: 4px; min-height: 0',
       columns: columns.map(c => ({ name: c.name, count: (c.tickets || []).length, tickets: (c.tickets || []).map(k => ({ title: k.title,
-          style: 'border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #E8E8ED; ' + (k.sel ? 'background: rgba(229,83,26,0.16); border: 1px solid #E5531A;' : 'background: #1B1B20; border: 1px solid #2A2A2A;') + (MARK[k.mark] || ''),
-          dots: (k.dots || []).map(d => ({ text: d.text, style: 'font-size: 9px; border-radius: 4px; padding: 0 4px; color: #0B0B0B; background: ' + (COLORS[d.practice] || tone(d.tone)) + ';' })) })) }))
+          style: ('border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: ' + BRAND.text + '; ') + (k.sel ? ('background: rgba(229,83,26,0.16); border: 1px solid ' + BRAND.accent + ';') : ('background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';')) + (MARK[k.mark] || ''),
+          dots: (k.dots || []).map(d => ({ text: d.text, style: ('font-size: 9px; border-radius: 4px; padding: 0 4px; color: ' + BRAND.bg + '; background: ') + (BRAND.practices[d.practice] || tone(d.tone)) + ';' })) })) }))
     };
   }
 }

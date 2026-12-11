@@ -56,19 +56,23 @@ body{margin:0}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"ui": {"editor": null}, "dashboardOpen": {"editor": null}, "controls": {"editor": null}, "$preview": {"width": 360, "height": 600}}'>
-const TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#E5531A', grey: '#9B9BA8', orange: '#E5531A' };
+// The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
+// colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
+// changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+const TONE = { red: BRAND.error, yellow: BRAND.warning, green: BRAND.success, blue: BRAND.accent, grey: BRAND.muted, orange: BRAND.accent };
 const tone = name => TONE[name] || TONE.grey;
 class Component extends DCLogic {
   renderVals() {
     const ui = this.props.ui || {};
-    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 600;' : b.disabled ? 'color: #9B9BA8; opacity: 0.5; background: transparent; border: 1px solid #2A2A2A;' : 'color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A;') + (b.pressed ? ' outline: 2px solid #E5531A;' : '') });
-    const cardTexts = c => (c.texts || []).map(x => typeof x === 'string' ? { text: x, style: 'color: #E8E8ED;' } : { text: x.text, style: 'color: ' + (x.tone ? tone(x.tone) : '#E8E8ED') + ';' + (x.mono ? ' font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: pre-wrap;' : '') + (x.small ? ' color: #9B9BA8; font-size: 11px;' : '') });
+    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? ('color: ' + BRAND.bg + '; background: ' + BRAND.accent + '; border: 1px solid ' + BRAND.accent + '; font-weight: 600;') : b.disabled ? ('color: ' + BRAND.muted + '; opacity: 0.5; background: transparent; border: 1px solid ' + BRAND.border + ';') : ('color: ' + BRAND.text + '; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';')) + (b.pressed ? (' outline: 2px solid ' + BRAND.accent + ';') : '') });
+    const cardTexts = c => (c.texts || []).map(x => typeof x === 'string' ? { text: x, style: ('color: ' + BRAND.text + ';') } : { text: x.text, style: 'color: ' + (x.tone ? tone(x.tone) : BRAND.text) + ';' + (x.mono ? ' font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: pre-wrap;' : '') + (x.small ? (' color: ' + BRAND.muted + '; font-size: 11px;') : '') });
     const cards = (ui.cards || []).map(c => ({
       title: c.title, closable: c.closable !== false,
-      style: 'background: #111113; border: 1px solid #2A2A2A; border-left: 3px solid ' + (c.tone ? tone(c.tone) : '#2A2A2A') + '; border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto;',
-      titleStyle: 'font-weight: 600; font-size: 13px; color: ' + (c.tone ? tone(c.tone) : '#E8E8ED') + ';',
+      style: ('background: ' + BRAND.surface + '; border: 1px solid ' + BRAND.border + '; border-left: 3px solid ') + (c.tone ? tone(c.tone) : BRAND.border) + '; border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto;',
+      titleStyle: 'font-weight: 600; font-size: 13px; color: ' + (c.tone ? tone(c.tone) : BRAND.text) + ';',
       texts: cardTexts(c),
-      fields: (c.fields || []).map(f => ({ label: f.label, value: f.value || f.placeholder || '', style: 'background: #0B0B0B; border: 1px solid ' + (f.error ? '#EF4444' : '#2A2A2A') + '; border-radius: 4px; padding: 3px 8px; color: ' + (f.value ? '#E8E8ED' : '#9B9BA8') + ';' })),
+      fields: (c.fields || []).map(f => ({ label: f.label, value: f.value || f.placeholder || '', style: ('background: ' + BRAND.bg + '; border: 1px solid ') + (f.error ? BRAND.error : BRAND.border) + '; border-radius: 4px; padding: 3px 8px; color: ' + (f.value ? BRAND.text : BRAND.muted) + ';' })),
       rows: (c.rows || []).map(r => ({ text: r.text, sub: r.sub || '', icon: r.icon || '', iconStyle: 'width: 16px; text-align: center; flex-shrink: 0; color: ' + tone(r.tone) + ';',
         style: 'display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 4px; ' + (r.sel ? 'background: rgba(229,83,26,0.16);' : r.tone ? 'border-left: 0; background: transparent;' : ''),
         buttons: (r.buttons || []).map(button) })),

@@ -1,0 +1,91 @@
+"""BDD spec for BrandTokens - the brand's named colours the guidance page's views draw with, written from the theme's
+tokens file and the practices' own colours, and the canvas source files drawn only in the brand's colours."""
+
+import re
+import sys
+from pathlib import Path
+
+from expects import be_empty, equal, expect, have_key
+from mamba import before, description, it
+
+_REPO = Path(__file__).resolve().parents[5]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+import cdd_guidance.practices  # noqa: F401  (registers the practices with PRACTICE_CATALOGUE)
+from cdd_guidance.practices.ux.model.claude_design import look
+from cdd_guidance.practices.ux.model.claude_design.brand_tokens import BrandTokens
+from cdd_guidance.practices.ux.rules.canvas_source_rules import colours_in
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+
+_UX = _REPO / "harness" / ".context" / "ux"
+_TOKENS_FILE = _REPO / "cdd_guidance" / "practices" / "ux" / "specifications" / "abd-works" / "abd-works-brand.css"
+_VIEWS = sorted((_UX / "guidance-page").glob("*.dc.html"))
+_CANVAS_FILES = [_UX / "GuidancePage.dc.html", *_VIEWS, _REPO / "cdd_guidance" / "practices" / "ux" / "model" / "claude_design" / "explorer.dc.html"]
+_STYLESHEET = """
+:root { --bg: #F6F5F3; --text: #111113; --accent-soft: #F2A07A; --spacing-sm: 8px; }
+html[data-theme="engineering"] { --bg: #0B0B0B; --text: #E8E8ED; }
+"""
+_HEX = re.compile(r"#[0-9A-Fa-f]{6}\b")
+
+
+def _practice_colours() -> dict:
+    return {practice.SHORT_NAME: practice.COLOUR for practice in (*PRACTICE_CATALOGUE.practice_classes, *PRACTICE_CATALOGUE.supplement_classes)}
+
+
+def _script(path: Path) -> str:
+    text = path.read_text(encoding="utf-8")
+    start = text.rfind("<script type=\"text/x-dc\" data-dc-script")
+    return text[text.index(">", start) + 1: text.rindex("</script>")]
+
+
+def _brand_colours() -> set:
+    return set(colours_in(_TOKENS_FILE.read_text(encoding="utf-8"))) | {colour for colour in colours_in(" ".join(_practice_colours().values()))}
+
+
+with description("the brand's named colours a view of the guidance page draws with"):
+    with before.each:
+        self.tokens = BrandTokens(_STYLESHEET, {"Stories": "#6bcb77", "CE": "#4FC3F7", "TDD": ""})
+
+    with it("should name each colour variable of the tokens file in camel case"):
+        expect(self.tokens.colours).to(have_key("accentSoft"))
+
+    with it("should hold the engineering theme's value of a variable over the default one"):
+        expect(self.tokens.colours["text"]).to(equal("#E8E8ED"))
+
+    with it("should keep the default theme's value under light where the engineering theme changes it"):
+        expect(self.tokens.light["text"]).to(equal("#111113"))
+
+    with it("should name no variable whose value is no colour"):
+        expect(self.tokens.colours).not_to(have_key("spacingSm"))
+
+    with it("should hold each practice's own colour by the name the page gives it"):
+        expect(self.tokens.practices).to(equal({"Stories": "#6BCB77", "Clean Engineering": "#4FC3F7"}))
+
+    with it("should write its line over the tokens line a script holds"):
+        expect(self.tokens.written_into("a\nconst BRAND = {};\nb")).to(equal(f"a\n{self.tokens.line()}\nb"))
+
+
+with description("the canvas source files of the guidance page"):
+    with before.each:
+        self.line = BrandTokens.from_files(_TOKENS_FILE, _practice_colours()).line()
+
+    with it("should give every view the tokens line the theme's tokens and the practices' colours write"):
+        stale = [path.name for path in _VIEWS if self.line not in _script(path)]
+        expect(stale).to(be_empty)
+
+    with it("should draw every colour of a view's script through its tokens"):
+        written = {path.name: _HEX.findall(_script(path).replace(self.line, "")) for path in _VIEWS}
+        expect({name: found for name, found in written.items() if found}).to(be_empty)
+
+    with it("should draw the page, its views and the story explorer only in the brand's colours"):
+        brand = _brand_colours()
+        stray = {path.name: [colour for colour in colours_in(path.read_text(encoding="utf-8")) if colour not in brand] for path in _CANVAS_FILES}
+        expect({name: found for name, found in stray.items() if found}).to(be_empty)
+
+    with it("should name in the story canvas's look only the brand's colours"):
+        named = {name: value for name, value in vars(look).items() if name.isupper() and isinstance(value, str) and value.startswith("#")}
+        expect({name: value for name, value in named.items() if value.lstrip("#").upper() not in _brand_colours()}).to(be_empty)
+
+    with it("should hold neither the old blue nor the old amber among the brand's colours"):
+        expect(_brand_colours() & {"4D96FF", "FFB547"}).to(be_empty)

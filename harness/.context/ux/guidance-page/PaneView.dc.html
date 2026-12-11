@@ -56,8 +56,10 @@ body{margin:0}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"pane": {"editor": null}, "session": {"editor": null}, "controls": {"editor": null}, "$preview": {"width": 480, "height": 600}}'>
-// each practice's own colour, as the practice declares it (its COLOUR) and the Files app, the board and the chat bar draw it
-const COLORS = { Stories: '#6BCB77', UX: '#E84393', 'Clean Engineering': '#4FC3F7', DDD: '#6C5CE7', BDD: '#00B894' };
+// The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
+// colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
+// changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
 const L = (text, depth, mark, chips) => ({ text, depth: depth || 0, mark: mark || '', chips: chips || [] });
 // what a pane shows when the page hands it none, as an artboard on its own
 // The repo's own stories, as .context/story-map.md holds them, that a Story Explorer with nothing picked plays: the story
@@ -71,9 +73,9 @@ class Component extends DCLogic {
     const s = this.props.session || { panes: [], selection: '', followerShows: '' };
     const p = this.props.pane || EXAMPLE_PANE;
     const c = this.props.controls || {};
-    const colors = COLORS;
-    const paneColor = p => p.practices && p.practices.length ? colors[p.practices[0]] : '#9B9BA8';
-    const btn = 'color: #9B9BA8; background: transparent; border: 0; border-radius: 4px; padding: 0 5px; font-size: 12px;';
+    const colors = BRAND.practices;
+    const paneColor = p => p.practices && p.practices.length ? colors[p.practices[0]] : BRAND.muted;
+    const btn = ('color: ' + BRAND.muted + '; background: transparent; border: 0; border-radius: 4px; padding: 0 5px; font-size: 12px;');
     const parent = (s.panes || []).find(o => o.on && o.parent);
     const followers = parent ? s.panes.filter(o => o.on && o.synced && !o.parent) : [];
     const openRoot = s.session === null ? 'abd-cdd · main, the repository root' : (s.session || 'graph-fixes') + ' · the open session';
@@ -85,14 +87,14 @@ class Component extends DCLogic {
         title: p.title,
         app: p.app || '', hasApp: !!p.app,
         role: p.parent ? 'parent' + (followers.length ? ' of ' + followers.map(f => f.title).join(', ') : '') : follows ? 'follows ' + parent.title : '',
-        roleStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (p.parent ? 'color: #E8E8ED; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;' : 'color: #9B9BA8;'),
+        roleStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (p.parent ? ('color: ' + BRAND.text + '; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;') : ('color: ' + BRAND.muted + ';')),
         syncMark: p.parent ? '◆' : p.synced ? '⇄' : '○',
         syncFlip: () => (p.parent ? c.update(p.kind, { parent: false, synced: true }, p.title + ' follows again') : c.update(p.kind, { synced: !p.synced }, p.title + ' sync ' + (p.synced ? 'off' : 'on'))),
         syncParent: () => c.makeParent(p.kind),
         syncTip: (p.parent ? 'Parent' : p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to ' + (p.parent ? 'stop it being the parent' : 'make it the parent'),
-        syncStyle: 'border-radius: 4px; padding: 0 6px; font-size: 12px; background: transparent; ' + (p.parent ? 'color: #E8E8ED; border: 1px solid #9B9BA8;' : p.synced ? 'color: #22C55E; border: 1px solid #2A2A2A;' : 'color: #9B9BA8; border: 1px solid #2A2A2A;'),
-        style: 'flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; background: #111113; border-radius: 4px; ' + (p.parent ? 'border: 1px solid #9B9BA8;' : 'border: 1px solid #2A2A2A;'),
-        titleStyle: 'flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid #2A2A2A; cursor: grab;' + (p.parent ? ' background: #1B1B20;' : ''),
+        syncStyle: 'border-radius: 4px; padding: 0 6px; font-size: 12px; background: transparent; ' + (p.parent ? ('color: ' + BRAND.text + '; border: 1px solid ' + BRAND.muted + ';') : p.synced ? ('color: ' + BRAND.success + '; border: 1px solid ' + BRAND.border + ';') : ('color: ' + BRAND.muted + '; border: 1px solid ' + BRAND.border + ';')),
+        style: ('flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; background: ' + BRAND.surface + '; border-radius: 4px; ') + (p.parent ? ('border: 1px solid ' + BRAND.muted + ';') : ('border: 1px solid ' + BRAND.border + ';')),
+        titleStyle: ('flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid ' + BRAND.border + '; cursor: grab;') + (p.parent ? (' background: ' + BRAND.raised + ';') : ''),
         dotStyle: 'width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: ' + paneColor(p) + ';',
         buttonStyle: btn,
         stack: () => c.stack(p.kind),
@@ -107,7 +109,7 @@ class Component extends DCLogic {
         isKnowledgeGraph: kind === 'rows' && (p.kind === 'kg' || p.kind === 'classes'),
         isLines: kind === 'rows' && !['files', 'explorer', 'editor', 'kg', 'classes'].includes(p.kind),
         hasFilter: !!(p.filter && p.filter.length),
-        filter: (p.filter || []).map(f => ({ text: f, style: 'font-size: 11px; border-radius: 4px; padding: 1px 6px; color: #E8E8ED; background: #1B1B20;' })),
+        filter: (p.filter || []).map(f => ({ text: f, style: ('font-size: 11px; border-radius: 4px; padding: 1px 6px; color: ' + BRAND.text + '; background: ' + BRAND.raised + ';') })),
         // the board is always the kanban app's board: when the scenario hands it no columns it shows the open session's ticket
         // in the stage the session is filtered to, with the practices the session has on
         view: kind === 'board' && !v.columns ? Object.assign({}, v, { columns: s.session === null ? [] : [{ name: Object.keys(s.stages || {}).find(n => s.stages[n]) || 'Specification',
@@ -126,9 +128,9 @@ class Component extends DCLogic {
         graphHead: v.head || {},
         explorerScreen: { title: v.screen || 'Guidance page', panes: (s.panes || []).filter(o => o.on && o.kind !== 'explorer').map(o => o.title).slice(0, 3) },
         hasNote: !!p.note, note: p.note || '',
-        noteStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: #9B9BA8;',
+        noteStyle: ('font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: ' + BRAND.muted + ';'),
         changed: p.told ? 'told once: ' + p.told + ' · read again' : 'not told of a change',
-        changedStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: ' + (p.told ? '#22C55E' : '#9B9BA8') + ';',
+        changedStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: ' + (p.told ? BRAND.success : BRAND.muted) + ';',
 };
   }
 }

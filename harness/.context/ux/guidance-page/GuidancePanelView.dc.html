@@ -95,8 +95,10 @@ body{margin:0}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"session": {"editor": null}, "controls": {"editor": null}, "$preview": {"width": 1580, "height": 200}}'>
-// each practice's own colour, as the practice declares it (its COLOUR) and the Files app, the board and the chat bar draw it
-const COLORS = { Stories: '#6BCB77', UX: '#E84393', 'Clean Engineering': '#4FC3F7', DDD: '#6C5CE7', BDD: '#00B894' };
+// The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
+// colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
+// changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
 const PANE_KINDS = ['board', 'story-ui', 'kg', 'files', 'content', 'mockup', 'explorer', 'editor', 'classes'];
 // the session a panel shows when the page hands it none, as an artboard on its own
 const EXAMPLE_SESSION = { stages: { Discovery: false, Specification: true, Implementation: false, Hardening: false }, practices: { Stories: true }, practiceOn: { Stories: true }, panes: [], chat: 0, comments: { open: 0 }, ui: {} };
@@ -104,20 +106,20 @@ class Component extends DCLogic {
   renderVals() {
     const s = this.props.session || EXAMPLE_SESSION;
     const c = this.props.controls || {};
-    const colors = COLORS;
+    const colors = BRAND.practices;
     const chip = 'border-radius: 4px; padding: 3px 10px; ';
     const parent = s.panes.find(p => p.on && p.parent);
     const ui = s.ui || {};
-    const TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#E5531A', grey: '#9B9BA8', orange: '#E5531A' };
+    const TONE = { red: BRAND.error, yellow: BRAND.warning, green: BRAND.success, blue: BRAND.accent, grey: BRAND.muted, orange: BRAND.accent };
     const tone = name => TONE[name] || TONE.grey;
     // A failure's colours as the chat bar's BRAND gives them (harness/chat-ui/pane/hooks/shared/brand.ts): red raised, yellow
     // sent or fixing, green fixed; blue, AI blue, where the chat's fix is in and waits on a reload or a reinstall. The wash is
     // what lights behind the icon on a pulse's beat.
-    const FIX_TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#4FC3F7' };
+    const FIX_TONE = { red: BRAND.error, yellow: BRAND.warning, green: BRAND.success, blue: BRAND.aiAccent };
     const FIX_WASH = { red: 'rgba(239,68,68,0.16)', yellow: 'rgba(245,158,11,0.16)', green: 'rgba(34,197,94,0.16)', blue: 'rgba(79,195,247,0.16)' };
     const fixTone = name => FIX_TONE[name] || tone(name);
-    const pill = (on, color) => 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (on ? 'color: #0B0B0B; background: ' + color + '; border: 1px solid ' + color + '; font-weight: 600;' : 'color: ' + color + '; background: transparent; border: 1px solid #2A2A2A;');
-    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 600;' : b.disabled ? 'color: #9B9BA8; opacity: 0.5; background: transparent; border: 1px solid #2A2A2A;' : 'color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A;') + (b.pressed ? ' outline: 2px solid #E5531A;' : '') });
+    const pill = (on, color) => 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (on ? ('color: ' + BRAND.bg + '; background: ') + color + '; border: 1px solid ' + color + '; font-weight: 600;' : 'color: ' + color + ('; background: transparent; border: 1px solid ' + BRAND.border + ';'));
+    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? ('color: ' + BRAND.bg + '; background: ' + BRAND.accent + '; border: 1px solid ' + BRAND.accent + '; font-weight: 600;') : b.disabled ? ('color: ' + BRAND.muted + '; opacity: 0.5; background: transparent; border: 1px solid ' + BRAND.border + ';') : ('color: ' + BRAND.text + '; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + ';')) + (b.pressed ? (' outline: 2px solid ' + BRAND.accent + ';') : '') });
     const status = ui.status || {};
     const failure = status.failure;
     const version = ui.version || {};
@@ -131,14 +133,14 @@ class Component extends DCLogic {
     return {
       stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map(name => ({
         name, pick: () => c.stage(name),
-        style: 'border: 0; border-radius: 999px; padding: 4px 10px; font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; font-weight: 500; line-height: 1; ' + (s.stages[name] ? 'color: #0B0B0B; background: #E5531A; font-weight: 600;' : 'color: #9B9BA8; background: transparent;'),
+        style: 'border: 0; border-radius: 999px; padding: 4px 10px; font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; font-weight: 500; line-height: 1; ' + (s.stages[name] ? ('color: ' + BRAND.bg + '; background: ' + BRAND.accent + '; font-weight: 600;') : ('color: ' + BRAND.muted + '; background: transparent;')),
       })),
       practices: Object.keys(s.practices).map(name => ({
         name, toggle: () => c.togglePractice(name), flip: () => c.flipPractice(name),
         mark: !s.practices[name] ? '–' : s.practiceOn[name] ? '◉' : '○',
         tip: !s.practices[name] ? 'disabled: double-click to enable' : (s.practiceOn[name] ? 'on' : 'off') + ': click to turn ' + (s.practiceOn[name] ? 'off' : 'on') + ', double-click to disable',
-        dotStyle: 'display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; ' + (s.practices[name] && s.practiceOn[name] ? 'background: ' + colors[name] + ';' : 'border: 1px solid ' + (s.practices[name] ? colors[name] : '#2A2A2A') + ';'),
-        style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; ' + (!s.practices[name] ? 'color: #9B9BA8; opacity: 0.5; text-decoration: line-through;' : s.practiceOn[name] ? 'color: #E8E8ED;' : 'color: #9B9BA8;'),
+        dotStyle: 'display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; ' + (s.practices[name] && s.practiceOn[name] ? 'background: ' + colors[name] + ';' : 'border: 1px solid ' + (s.practices[name] ? colors[name] : BRAND.border) + ';'),
+        style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; ' + (!s.practices[name] ? ('color: ' + BRAND.muted + '; opacity: 0.5; text-decoration: line-through;') : s.practiceOn[name] ? ('color: ' + BRAND.text + ';') : ('color: ' + BRAND.muted + ';')),
       })),
       // the pane bar keeps one fixed order, whatever panes are on and however they are arranged
       toggles: PANE_KINDS.map(k => s.panes.find(p => p.kind === k)).map(p => {
@@ -147,19 +149,19 @@ class Component extends DCLogic {
           title: p.name || p.title, toggle: () => c.turn(p.kind),
           tip: (p.on ? 'Open: click to close' : 'Closed: click to open') + (app ? '. ' + app.tip : ''),
           note: app && app.note ? ' ' + app.note : '',
-          noteStyle: 'margin-left: 4px; font-size: 11px; color: ' + (app ? tone(app.tone) : '#9B9BA8') + ';',
+          noteStyle: 'margin-left: 4px; font-size: 11px; color: ' + (app ? tone(app.tone) : BRAND.muted) + ';',
           dotStyle: app ? 'display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 7px; vertical-align: 2px; background: ' + tone(app.tone) + ';' : 'display: none;',
-          style: 'border: 0; border-radius: 0; padding: 7px 10px 6px; background: transparent; white-space: nowrap; border-bottom: 2px solid ' + (p.on ? '#E5531A' : 'transparent') + '; color: ' + (p.on ? '#E8E8ED' : '#9B9BA8') + ';' + (p.on ? ' font-weight: 600;' : ''),
+          style: 'border: 0; border-radius: 0; padding: 7px 10px 6px; background: transparent; white-space: nowrap; border-bottom: 2px solid ' + (p.on ? BRAND.accent : 'transparent') + '; color: ' + (p.on ? BRAND.text : BRAND.muted) + ';' + (p.on ? ' font-weight: 600;' : ''),
         };
       }),
       // the board header's Active session only switch, which the panel carries for every pane (space/kanban board-header-view)
       hasOnlyActive: typeof s.onlyActive === 'boolean',
       onlyActiveLabel: s.onlyActive ? 'on' : 'off',
-      onlyActiveStyle: 'display: flex; gap: 6px; align-items: center; font-size: 11px; border-radius: 4px; padding: 3px 8px; white-space: nowrap; ' + (s.onlyActive ? 'color: #22C55E; border: 1px solid #22C55E; font-weight: 600;' : 'color: #9B9BA8; border: 1px solid #2A2A2A;'),
+      onlyActiveStyle: 'display: flex; gap: 6px; align-items: center; font-size: 11px; border-radius: 4px; padding: 3px 8px; white-space: nowrap; ' + (s.onlyActive ? ('color: ' + BRAND.success + '; border: 1px solid ' + BRAND.success + '; font-weight: 600;') : ('color: ' + BRAND.muted + '; border: 1px solid ' + BRAND.border + ';')),
       // Board.set_sends_fixes_directly: work goes into the chat box for the person to send, or straight to the chat
       sendLabel: s.sendsDirectly ? '⇢ direct to chat' : '✎ through you',
       sendTip: s.sendsDirectly ? 'Work goes straight to the chat: click to put it in the chat box for you to send instead' : 'Work goes into the chat box for you to send: click to send it straight to the chat',
-      sendStyle: 'border-radius: 4px; padding: 4px 10px; white-space: nowrap; ' + (s.sendsDirectly ? 'color: #22C55E; background: transparent; border: 1px solid #22C55E; font-weight: 600;' : 'color: #9B9BA8; background: transparent; border: 1px solid #2A2A2A;'),
+      sendStyle: 'border-radius: 4px; padding: 4px 10px; white-space: nowrap; ' + (s.sendsDirectly ? ('color: ' + BRAND.success + '; background: transparent; border: 1px solid ' + BRAND.success + '; font-weight: 600;') : ('color: ' + BRAND.muted + '; background: transparent; border: 1px solid ' + BRAND.border + ';')),
       // the chats of the session, as chats.list gives them
       chatName: ui.chatName || ['graph-fixes', 'story-editor-and-practice-editing-tools', 'cdd-main-desktop'][s.chat],
       nextChat: () => c.nextChat(),
@@ -167,7 +169,7 @@ class Component extends DCLogic {
       // One sync button for each pane on: a click turns its following on or off (a click on the parent makes it
       // follow again); a double-click makes it the parent, or stops it being the parent
       commentsLabel: s.comments && s.comments.open ? s.comments.open + ' comments not sent' : 'No comments',
-      commentsStyle: 'white-space: nowrap; font-size: 12px; ' + (s.comments && s.comments.open ? 'color: #F59E0B; font-weight: 600;' : 'color: #9B9BA8;'),
+      commentsStyle: 'white-space: nowrap; font-size: 12px; ' + (s.comments && s.comments.open ? ('color: ' + BRAND.warning + '; font-weight: 600;') : ('color: ' + BRAND.muted + ';')),
       hasParent: !!parent,
       syncAll: () => c.syncAll(),
       // The status row: an icon for each app, and the failure icon in the colour of how far its fix has come
@@ -185,32 +187,32 @@ class Component extends DCLogic {
       failureIconStyle: failure ? 'background: transparent; border: 0; border-radius: 4px; padding: 0 5px; font-size: 16px; line-height: 22px; color: ' + fixTone(failure.tone || 'red') + ';'
         + (failure.pressed || ui.failuresOpen ? ' text-decoration: underline; text-underline-offset: 3px;' : '')
         + (failure.pulse ? ' --gp-wash: ' + FIX_WASH[failure.tone || 'red'] + '; animation: gpFailPulse 0.8s linear infinite;' : '') : '',
-      failureTipStyle: 'position: absolute; top: 100%; right: 0; margin-top: 4px; z-index: 5; width: max-content; max-width: 360px; white-space: normal; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 4px; padding: 4px 8px; color: #E8E8ED; font-size: 12px; text-align: left;' + (failure && failure.hover ? ' display: block;' : ''),
+      failureTipStyle: ('position: absolute; top: 100%; right: 0; margin-top: 4px; z-index: 5; width: max-content; max-width: 360px; white-space: normal; background: ' + BRAND.raised + '; border: 1px solid ' + BRAND.border + '; border-radius: 4px; padding: 4px 8px; color: ' + BRAND.text + '; font-size: 12px; text-align: left;') + (failure && failure.hover ? ' display: block;' : ''),
       toggleFailures: () => c.toggleFailures(),
       versionLabel: 'cdd ' + (version.text || 'v1.2.0'),
       versionTip: version.tip || 'CDD v1.2.0 is the latest release.',
       // the badge's name as a screen reader says it: the version, its colour and what hovering it says
       versionName: (version.text || 'v1.2.0') + ', ' + (version.tone || 'green') + ': ' + (version.tip || 'CDD v1.2.0 is the latest release.'),
-      versionStyle: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; font-size: 12px; background: transparent; border: 1px solid ' + (version.tone && version.tone !== 'green' ? tone(version.tone) : '#2A2A2A') + '; color: ' + (version.tone && version.tone !== 'green' ? tone(version.tone) : '#9B9BA8') + ';',
+      versionStyle: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; font-size: 12px; background: transparent; border: 1px solid ' + (version.tone && version.tone !== 'green' ? tone(version.tone) : BRAND.border) + '; color: ' + (version.tone && version.tone !== 'green' ? tone(version.tone) : BRAND.muted) + ';',
       // the CDD server's health: the word CDD in the colour of its state, and a sentence on hover
       healthLabel: 'CDD', repoLabel: s.repo || 'abd-cdd', sessionLabel: s.session === null ? 'main' : (s.session || 'graph-fixes'),
       healthTip: health.tip || (!health.text || health.text === 'server healthy' ? 'The CDD server is running.' : 'The CDD server: ' + health.text + '.'),
       healthStyle: 'font-size: 13px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; cursor: default; color: ' + tone(health.tone || 'green') + ';',
       hasFidelities: !!ui.fidelities,
-      hasFormats: !!(ui.formats && ui.formats.length), formats: (ui.formats || []).map(f => ({ name: f.name, mark: f.mark || '', tip: f.tip || '', style: pill(!!f.on, '#E5531A') + ' font-size: 11px;' })),
-      fidelities: (ui.fidelities || []).map(f => ({ name: f.name, mark: f.on ? '◉' : '○', style: pill(!!f.on, colors[f.practice] || '#E8E8ED') + ' font-size: 11px;' })),
+      hasFormats: !!(ui.formats && ui.formats.length), formats: (ui.formats || []).map(f => ({ name: f.name, mark: f.mark || '', tip: f.tip || '', style: pill(!!f.on, BRAND.accent) + ' font-size: 11px;' })),
+      fidelities: (ui.fidelities || []).map(f => ({ name: f.name, mark: f.on ? '◉' : '○', style: pill(!!f.on, colors[f.practice] || BRAND.text) + ' font-size: 11px;' })),
       hasGit: !!git,
       gitBranch: git ? git.branch || 'graph-fixes' : '',
       // The session's change count is the Files app's This session filter (Δ with its count), not the panel's: the git row
       // keeps only a state such as a merge in progress.
       gitChanges: git ? git.changes || '' : '',
-      gitChangesStyle: git && git.changes ? 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: #F59E0B;' : 'display: none;',
+      gitChangesStyle: git && git.changes ? ('font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: ' + BRAND.warning + ';') : 'display: none;',
       gitMessage: git ? git.message || 'Commit message…' : '',
-      gitMessageColor: git && git.message ? '#E8E8ED' : '#9B9BA8',
+      gitMessageColor: git && git.message ? BRAND.text : BRAND.muted,
       gitButtons: git ? (git.buttons || ['Push', 'Push to main', 'Pull']).map(b => button(typeof b === 'string' ? { label: b, pressed: git.pressed === b } : b)) : [],
-      pushChoices: git ? PUSH_WHEN.map(w => ({ label: w, style: pill((git.when || 'manually') === w, '#E5531A') + ' font-size: 11px;' })) : [],
+      pushChoices: git ? PUSH_WHEN.map(w => ({ label: w, style: pill((git.when || 'manually') === w, BRAND.accent) + ' font-size: 11px;' })) : [],
       promptText: ui.prompt || 'Ask the ' + ['graph-fixes', 'story-editor-and-practice-editing-tools', 'cdd-main-desktop'][s.chat] + ' chat…',
-      promptStyle: 'flex-grow: 1; background: #0B0B0B; border: 1px solid ' + (ui.prompt ? '#9B9BA8' : '#2A2A2A') + '; border-radius: 4px; padding: 6px 12px; color: ' + (ui.prompt ? '#E8E8ED' : '#9B9BA8') + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
+      promptStyle: ('flex-grow: 1; background: ' + BRAND.bg + '; border: 1px solid ') + (ui.prompt ? BRAND.muted : BRAND.border) + '; border-radius: 4px; padding: 6px 12px; color: ' + (ui.prompt ? BRAND.text : BRAND.muted) + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
     };
   }
 }

@@ -19,7 +19,7 @@ from urllib.parse import quote, urlencode
 from harness.design_canvas.canvas import Artboard, DesignCanvas, Place, artboard_stem, text_on_canvas
 from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_SCRIPT, CanvasGraph
 from cdd_guidance.practices.ux.model.claude_design.example_tables import ExampleTables
-from cdd_guidance.practices.ux.model.claude_design.look import BACKGROUND, FONTS, LOOK
+from cdd_guidance.practices.ux.model.claude_design.look import ACCENT_SOFT, BACKGROUND, DIM, FONTS, LOOK, MUTED, TEXT
 from cdd_guidance.practices.ux.model.claude_design.nodes import ClaudeDesignUxMap
 from cdd_guidance.practices.ux.model.claude_design.screen_artboard import ScreenArtboard
 from cdd_guidance.practices.ux.model.ux_map import UxMap
@@ -72,12 +72,12 @@ class NodeLink:
 _SUB_EPIC_INDENT = 12
 _CONTEXT_PANEL_STYLE = (
     f"body{{margin:0;background:{BACKGROUND}}}"
-    ".cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#595A61;padding:4px 0}"
+    f".cx-epic,.cx-sub{{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:{DIM};padding:4px 0}}"
     ".cx-sub{padding-left:12px}"
-    ".cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#595A61;padding:2px 0 2px 24px}"
-    f".cx-story.cx-on{{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 {LOOK['epic']['color']};margin-top:6px}}"
-    ".cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}"
-    ".cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}"
+    f".cx-story{{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:{DIM};padding:2px 0 2px 24px}}"
+    f".cx-story.cx-on{{color:{TEXT};font-weight:600;box-shadow:inset 3px 0 0 {LOOK['epic']['color']};margin-top:6px}}"
+    f".cx-scenario{{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:{ACCENT_SOFT};padding:6px 0 0 36px}}"
+    f".cx-steps{{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:{MUTED};white-space:pre-wrap;padding:2px 0 4px 48px}}"
 )
 """The context panel's look: the hierarchy greyed, and the stories the screen serves picked out."""
 
@@ -95,7 +95,7 @@ class ClaudeDesignStory(DiagramStory):
 
     def header_cells(self, left: int, top: int, href: str = "") -> List[str]:
         actor = (self.actors or ["Customer"])[0]
-        person = ('<svg width="10" height="14" viewBox="0 0 14 20" aria-hidden="true" style="fill: none; stroke: #9B9BA8; '
+        person = (f'<svg width="10" height="14" viewBox="0 0 14 20" aria-hidden="true" style="fill: none; stroke: {MUTED}; '
                   'stroke-width: 1.5"><circle cx="7" cy="3.5" r="2.5"></circle><path d="M7 6v7M1 9h12M7 13l-5 6M7 13l5 6"></path></svg>')
         story = Place(left, top + self.actor_px + self.actor_gap_px, self.width_px, self.card_px)
         return [
