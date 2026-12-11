@@ -52,7 +52,7 @@
 *When* the Person also chooses a handoff, commit, push and merge, unchooses delete the worktree, and confirms
 *Then* session per robot is on, and every robot keeps those close choices
 
-#### Scenario: A robot closes its session with the close choices once its last card is done and reviewed
+#### Scenario: A robot closes its session after its work is reviewed
 
 *Given* session per robot is on with the close choices a handoff, commit, push and merge  
   *And* Bolt's session is ++pause-button++, open in its own worktree
