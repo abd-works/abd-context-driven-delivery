@@ -3,7 +3,7 @@
 *Tools* are standalone toolsets an agent or an application calls beside the practices: *SubAgent* hands work to a background sub-agent, *Echo* shows an action's instructions inside a do-not-follow fence, *Granola* files meeting notes and writes the ones that matter as `.context` files, *PromptLog* writes what crossed to the model into the open session's logs, *PromptNotify* shows a toast naming the guidance a tool call used, and the prompt queue (*Queue*, *Bot*, *Item*, *ItemStep*) keeps the work a chat has queued for itself and its robots. Each sits in its own package (`tools/sub_agent`, `tools/echo`, `tools/granola`, `tools/prompt_log`, `tools/prompt_notify`, `tools/prompt_queue`) and imports none of the others; they share one card, `tools/.context/module-context.md`. `tools/drawio_viewer` is a small local web server beside them, not a toolset, and imports nothing from the framework. Nothing in the framework imports this module. The whole model of PromptNotify, internals included, is `tools/prompt_notify/.context/prompt-notify-model.md`; that document is canonical for it.
 
 - **Purpose:** Hold the toolsets that are useful on their own, outside any one practice or action: delegating to a sub-agent, reading what an action instructs, filing meeting notes as context, and showing and logging what crosses to the model.
-- **Seam (terms):** SubAgent, Echo, Granola, PromptLog, PromptNotify, ToastFile, Queue, Bot, Item, ItemStep, ItemSteps, ChatIdNotAnId, ChatNotKnown, QueueFileUnreadable, StepStateUnknown, StepNotPlanned, HumanStepIsThePersons, ItemTextEmpty, SavedQueueNotFound, RobotNotNamed, RobotNameTaken, FullRunTiersUnknown, NoPromptsToSend, PromptsSentToOwnChat, RobotRunsUnreadable, PromptNotQueued, PromptHandedOff, RobotBrief, BriefLevel, RobotSession, ClosingSession, RobotCloseChoices, RobotSessionNotFound
+- **Seam (terms):** SubAgent, Echo, Granola, PromptLog, PromptNotify, ToastFile, Queue, Bot, Item, ItemStep, ItemSteps, ChatIdNotAnId, ChatNotKnown, QueueFileUnreadable, StepStateUnknown, StepNotPlanned, HumanStepIsThePersons, ItemTextEmpty, SavedQueueNotFound, RobotNotNamed, RobotNameTaken, FullRunTiersUnknown, NoPromptsToSend, PromptsSentToOwnChat, RobotRunsUnreadable, PromptNotQueued, PromptHandedOff, RobotBrief, BriefLevel, CddDirection, CddGuidanceUnknown, RobotSession, ClosingSession, RobotCloseChoices, RobotSessionNotFound
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/hooks, harness/mcp, harness/guidance, harness/chat, space/session, space/kanban (Leaving, the steps closing a ticket takes)
 
 ## SubAgent
@@ -177,7 +177,8 @@ The items one chat has queued, in the order they will be done, kept in a file in
 	// the queue in brief, to check it: one line for each open item, steps only for an item being worked, done items counted
 + show_whole(): Queue
 	// the only call that answers the whole queue; the band draws from it
-+ new_item(text: str, steps: list[str] | None = None): dict
++ new_item(text: str, steps: list[str | NewStep] | None = None): dict
+	// each step its words, or its words with its direction (NewStep); a direction naming guidance CDD does not have raises CddGuidanceUnknown and nothing is queued
 	// {"ok": true, "id": ...}; text that is only spaces raises ItemTextEmpty
 + new_bot(name: str, theme: str, items: list[NewItem], kind: str = ""): dict
 	// {"ok": true, "ids": [...]}; a bot with no name raises RobotNotNamed, a kind neither strategic nor tactical BotKindUnknown
@@ -339,7 +340,9 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + text: str
 + << composition >> steps: ItemSteps
 + listed_steps: list[ShownStep]
-	// the steps data field: ItemSteps.shown, each step with the CDD tool it names
+	// the steps data field: ItemSteps.shown, each step given a direction with its marks and words
++ direction: dict
+	// its steps' directions joined (ItemSteps.direction, CddDirection.shown): the practices, fidelities, formats and actions its work uses
 + step_pointer: int
 + human_steps: list[int]
 	// the number, from 1, of each step whose text starts with [human review] or [review summary]
@@ -361,7 +364,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 	// where it stands, as a handoff names it: done, waiting on a chat, waiting on a decision, the step being worked, or waiting to start
 + record: dict
 ----
-+ new(text: str, steps: list[str] | None = None, robot: str = ""): Item
++ new(text: str, steps: list[str | NewStep] | None = None, robot: str = ""): Item
 + load(chat: str, item: str, call: ToolCall): Item
 + step(number: int = 0): ItemStep
 + edit(text: str): dict
@@ -386,7 +389,8 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 	-> Queue.change
 + add_interruption(text: str): dict
 	-> Queue.change
-+ add_step(text: str): dict
++ add_step(text: str, title: str = "", direction: DirectionRecord | None = None): dict
+	// direction checked first (CddDirection.from_record): guidance CDD does not have raises CddGuidanceUnknown and nothing is added
 	// the person's words as its last step, not started; a done item opens again, except for a reviewer's [review summary], which leaves it done and waits among the decisions; text of only spaces adds nothing
 	-> Queue.change
 + split(): dict
@@ -396,6 +400,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 	// the pasted bytes come in as a PastedFile, saved beside the item in the chat's attachments folder
 	-> Queue.attach_to_item
 + set_steps(steps: list[PromptStep]): dict
+	// each step may carry its direction; a step given none keeps the one the step of the same words had (ItemSteps.plan)
 	// a step's state is one of STEP_STATES; any other raises StepStateUnknown
 	-> Queue.change
 + split_off(): list[Item]
@@ -456,7 +461,9 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 ------
 + listed: list[PromptStep]
 + shown: list[ShownStep]
-	// listed, each step naming a CDD tool carrying its StepTool's data as tool; what Item's steps data field answers, while the queue's file keeps listed
+	// listed, each step given a direction carrying CddDirection.shown in its place; what Item's steps data field answers, while the queue's file keeps listed
++ direction: CddDirection
+	// every step's direction joined, in step order
 + pointer: int
 + human_steps: list[int]
 	// the number, from 1, of each step whose text starts with [human review] or [review summary]
@@ -484,39 +491,59 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 	// the person's tick: the human step is done and the step after it is worked
 + restarted()
 + plan(steps: list[PromptStep])
-	// a human step marked done that was not done before raises HumanStepIsThePersons
-+ add(text: str)
+	// a human step marked done that was not done before raises HumanStepIsThePersons; a step's direction is checked (CddDirection.from_record), and a step given none keeps the direction of the step of the same words, so the agent's task list copied onto the card loses none
++ add(text: str, title: str = "", direction: DirectionRecord | None = None)
 + take_off_interruptions(): list[str]
 ---<<raises>>--> StepNotPlanned
 ---<<raises>>--> StepStateUnknown
 ---<<raises>>--> HumanStepIsThePersons
 ---<<holds>>--> PromptStep
----<<reads tool with>>--> StepTool
+---<<checks each step's direction with>>--> CddDirection
 
-## StepTool
+## CddDirection
 
-The CDD tool a step's text names, written `<action> <practice>-<fidelity> in <format>` as the robots' official CDD tool list sets out, such as `generate stories-scenarios in markdown`: its action, its fidelity's slug, its format, and, from the practice catalogue, the fidelity's stage and its practice's short name and colour, which the band draws as the chat bar's marks. The practices are made once in the process (`PRACTICE_CATALOGUE.create_all()`), so each queue read only looks the fidelity up.
+The CDD guidance one step of a queue card uses, kept as typed fields on the step rather than words in its text: the practices it works in, their fidelities it works at, the formats it writes and the actions it runs, each kept as CDD names it (practice and fidelity slugs, action names). Checked against the practices and actions CDD registers, made once in the process (`PRACTICE_CATALOGUE.create_all()`), so each queue read only looks them up. The band draws the step's marks from it, the chat bar's marks: each fidelity's stage icon and its practice's short name in the practice's colour, then the action and format marks.
 
-+ StepTool(action: str, fidelity: str, format: str, stage: str, practice: str, colour: str, practice_name: str)
++ CddDirection(record: DirectionRecord)
 ------
-+ action: str
-+ fidelity: str
-+ format: str
-+ stage: str
-+ practice: str
-	// the practice's short name, such as Stories or CE
-+ colour: str
-+ practice_name: str
-	// the practice's name in words, from its slug, such as Clean Engineering for clean-engineering and DDD for ddd
++ record: DirectionRecord
+	// what the queue's file keeps: each part that names something
++ is_empty: bool
++ marks: list[dict]
+	// for each fidelity, its slug, stage, and its practice's short name and colour; a practice named with no fidelity, its short name and colour alone; nothing for a slug no registered practice has
 + words: str
-	// the tool in words, as the queue band's tip over the step's marks reads it: practice name, stage, fidelity, action and format, joined by middle dots
-+ data: dict
-	// action, fidelity, format, stage, practice, colour and words, which the band reads of each step; practice_name is not in it
+	// the direction in words, as the band's tip reads it: each practice's name with its fidelity's stage and slug, then the actions and the formats, joined by middle dots
++ shown: dict
+	// record with marks and words, what the band reads of a step
 ----
-+ named_in(text: str): StepTool | None
-	// none for text naming no action of the action catalogue before a fidelity slug, or a fidelity no registered practice has
----<<looks action up in>>--> ActionCatalogue
----<<looks fidelity up in>>--> PracticeCatalogue
++ from_record(given: Mapping): CddDirection
+	// a practice by its slug, name or short name; a fidelity by its slug, which brings its practice along, or by its own name among the practices named; a format one of the fidelities named writes (their outputs), or any CDD writes when they name none; an action of the action catalogue; anything else raises CddGuidanceUnknown naming the word and what CDD has there
++ joined_with(other: CddDirection): CddDirection
+	// each part's words once, this direction's first: a card's direction is its steps' joined
+---<<looks practices and fidelities up in>>--> PracticeCatalogue
+---<<looks actions up in>>--> ActionCatalogue
+---<<raises>>--> CddGuidanceUnknown
+
+## DirectionRecord
+
+A step's direction as the queue's file keeps it and item.set_steps, item.add_step and queue.new_item take it.
+
+------
++ practices: list[str]
++ fidelities: list[str]
++ formats: list[str]
++ actions: list[str]
+----
+
+## CddGuidanceUnknown : ValueError
+
+A direction names a practice, fidelity, format or action CDD does not have: the word, the kind it was named as, and what CDD has of that kind where it looked, such as the fidelities of Stories for `wireframes`.
+
+------
++ kind: str
++ word: str
++ known: list[str]
+----
 
 ## RobotBrief
 
@@ -558,21 +585,31 @@ One level of the robots' instructions: its name and the file it is kept in, whic
 
 ## PromptStep
 
-One step of an item, as the queue's file and set_steps hold it: its text and where it stands. A step has no behaviour of its own: its item's ItemSteps change it, and ItemStep is the tool that names one.
+One step of an item, as the queue's file and set_steps hold it: its text, where it stands, its title when it was given one, and its direction when it was given one. A step has no behaviour of its own: its item's ItemSteps change it, and ItemStep is the tool that names one.
 
 ------
 + text: str
 + state: StepState
 	// one of STEP_STATES: pending, in_progress, done
++ title: str
++ direction: DirectionRecord
+	// the CDD guidance its work uses (CddDirection)
+----
+
+## NewStep
+
+A step a call that creates an item plans for it, not started: its words and, for a step of practice work, its direction.
+
+------
++ text: str
++ direction: DirectionRecord
 ----
 
 ## ShownStep : PromptStep
 
-A step as the band reads it: its text and state, and the CDD tool its text names, when it names one. The queue's file never keeps the tool.
+A step as the band reads it: its text and state, and, for a step given a direction, CddDirection.shown in place of the direction the file keeps, its marks and words added.
 
 ------
-+ tool: dict
-	// StepTool.data
 ----
 
 ## WaitingDecision
@@ -587,11 +624,11 @@ A decision waiting on the person: the item it is on, the number from 1 of its hu
 
 ## NewItem
 
-An item a call creates whole: its text, and the steps planned for it, in order, each not started.
+An item a call creates whole: its text, and the steps planned for it, in order, each not started, each its words or a NewStep with its direction.
 
 ------
 + text: str
-+ steps: list[str]
++ steps: list[str | NewStep]
 ----
 
 ## RobotSession

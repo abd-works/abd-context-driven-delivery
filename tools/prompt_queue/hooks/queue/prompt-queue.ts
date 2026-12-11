@@ -1414,6 +1414,7 @@ function standingWords(words: QueueInstructions): Record<string, string | number
   const restart = words.of('Restart once per robot')
   return {
     'plan on the queue': words.of('Plan on the queue'),
+    'give each task its direction': words.of('Give each task its direction'),
     'test only what changed': words.of('Test only what changed'),
     'check robot alive': words.of('Check robot alive'),
     'restart once per robot': restart,

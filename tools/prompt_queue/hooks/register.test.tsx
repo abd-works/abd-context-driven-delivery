@@ -6,6 +6,7 @@ import { storyPathRuns } from './queue/queue-view'
 import { nodeLinkName } from './queue/decision-links'
 import { agentsAtWorkAfter, QUEUE_READ_RETRY_MS } from './queue/prompt-queue'
 import { CLICK_WINDOW_MS, drawsKey } from './queue/focus-ring'
+import type { StepDirection } from '../types'
 
 const BAND = {
   plugin: 'prompt-queue',
@@ -59,7 +60,7 @@ const BRIEF_LEVELS = [
 ]
 const JOINED_BRIEF = 'C:/Users/me/.claude/cdd-chats/chat-1/robot-brief.md'
 
-type Step = { text: string; state: 'pending' | 'in_progress' | 'done'; title?: string; tool?: { action: string; fidelity: string; format: string; stage: string; practice: string; colour: string; words: string } }
+type Step = { text: string; state: 'pending' | 'in_progress' | 'done'; title?: string; direction?: StepDirection }
 type Prompt = { id: string; text: string; title?: string; is_open?: boolean; open_decisions?: number[]; steps?: Step[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string }
 
 /** A prompt as the cdd server answers it: with whether it waits to be done (neither done, asking a decision, waiting on
@@ -4657,7 +4658,7 @@ test("in sub-agent mode the note tells the lead to write what robots must follow
 })
 
 // Asked 2026-12-09: robots' steps named no CDD tool, so each robot chose its own way of doing practice work.
-test("in sub-agent mode the note tells the lead to give each robot step its CDD tool from the robots' official list, unless the plan names one", async ($, on) => {
+test("in sub-agent mode the note tells the lead to give every task its CDD direction as the step's fields, from the robots' official list, unless the plan gives one", async ($, on) => {
   const seeded = groupedQueue(on)
   seeded.stored.askedAbout = { value: 'a', version: 1 }
   const carried: string[] = []
@@ -4669,8 +4670,8 @@ test("in sub-agent mode the note tells the lead to give each robot step its CDD 
   await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
 
   const note = carried.join()
-  expect(['its practice, stage, fidelity, action and format', 'robot-cdd-tools.md', 'already names a CDD tool', 'pattern overlays']
-    .map(words => note.includes(words))).toEqual([true, true, true, true])
+  expect(['the practices, fidelities, formats and actions it uses', 'robot-cdd-tools.md', 'already has a direction', 'pattern overlays', '"direction": {"practices"']
+    .map(words => note.includes(words))).toEqual([true, true, true, true, true])
 })
 
 // Card b7f2ce8e8d8a: the lead knows what each level holds, by pointer, and writes a project or session level not written
@@ -5923,37 +5924,54 @@ test('no no-answer message comes once the queue is switched off', async ($, on) 
   expect(submitted).toEqual([])
 })
 
-// Card 07f62a08d709: a task step naming a CDD tool shows it beside its text with the chat bar's marks.
-const SCENARIOS_TOOL = { action: 'generate', fidelity: 'stories-scenarios', format: 'markdown', stage: 'specification', practice: 'Stories', colour: '#6BCB77',
+// Card 07f62a08d709: a task step given a CDD direction shows it beside its text with the chat bar's marks. Card
+// 9a9da22e4a1e: the marks are drawn from the direction the cdd server keeps on the step, never from the step's words.
+const SCENARIOS_DIRECTION: StepDirection = { practices: ['stories'], fidelities: ['stories-scenarios'], formats: ['markdown'], actions: ['generate'],
+  marks: [{ fidelity: 'stories-scenarios', stage: 'specification', practice: 'Stories', colour: '#6BCB77' }],
   words: 'Stories · specification · stories-scenarios · generate · markdown' }
+const SCENARIOS_AND_CODE_DIRECTION: StepDirection = { practices: ['stories', 'clean-engineering'], fidelities: ['stories-scenarios', 'clean-engineering-code'], formats: ['markdown', 'python'], actions: ['generate', 'validate'],
+  marks: [{ fidelity: 'stories-scenarios', stage: 'specification', practice: 'Stories', colour: '#6BCB77' }, { fidelity: 'clean-engineering-code', stage: 'implementation', practice: 'CE', colour: '#4FC3F7' }],
+  words: 'Stories · specification · stories-scenarios; Clean Engineering · implementation · clean-engineering-code · generate, validate · markdown, python' }
 
 /** The open line of step 1 of a card whose one step is step, as the band draws it. */
 async function stepLineOf($: TestEngine, on: TestOn, step: Step) {
   const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', steps: [step] }] as Prompt[])
   seeded.stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const line = await ui.find({ type: 'Box', key: 'step-tool-a-1-marks' })
-  const badge = await ui.find({ type: 'Box', key: 'step-tool-a-1' })
+  const line = await ui.find({ type: 'Box', key: 'step-direction-a-1-marks' })
+  const badge = await ui.find({ type: 'Box', key: 'step-direction-a-1' })
   const row = await ui.find({ type: 'Box', key: 'step-row-a-1' })
   await ui.unmount()
   return { line, badge, row }
 }
 
-test('a task naming a CDD tool shows its stage, practice chip, action and format beside its text', async ($, on) => {
-  const { line } = await stepLineOf($, on, { text: 'Scenarios: generate stories-scenarios in markdown', state: 'pending', tool: SCENARIOS_TOOL })
+test('a task given a CDD direction shows its stage, practice chip, action and format beside its text', async ($, on) => {
+  const { line } = await stepLineOf($, on, { text: 'Write the scenarios', state: 'pending', direction: SCENARIOS_DIRECTION })
 
   expect(line?.text.replace(/\s+/g, '')).toBe('▤Stories▶M↓')
 })
 
+test("a task whose direction names two practices shows each practice's stage and chip, then each action and format", async ($, on) => {
+  const { line } = await stepLineOf($, on, { text: 'Write the scenarios and the code', state: 'pending', direction: SCENARIOS_AND_CODE_DIRECTION })
+
+  expect(line?.text.replace(/\s+/g, '')).toBe('▤Stories⚙CE▶✓M↓</>')
+})
+
+test('a task whose words name a CDD tool but which was given no direction shows no marks', async ($, on) => {
+  const { line } = await stepLineOf($, on, { text: 'Scenarios: generate stories-scenarios in markdown', state: 'pending' })
+
+  expect(line).toBeUndefined()
+})
+
 test("a task's practice chip is drawn in the practice's colour", async ($, on) => {
-  const { line } = await stepLineOf($, on, { text: 'Scenarios: generate stories-scenarios in markdown', state: 'pending', tool: SCENARIOS_TOOL })
+  const { line } = await stepLineOf($, on, { text: 'Write the scenarios', state: 'pending', direction: SCENARIOS_DIRECTION })
 
   expect(JSON.stringify(line)).toContain('#6BCB77')
 })
 
 // Card ce2a58bed7ca: a step's tool marks sit on its first line, and the pointer over them reads the tool in words.
-test("a long task's tool marks take one line: the practice is coloured words with no box behind them, held to the step's first line", async ($, on) => {
-  const { line, badge } = await stepLineOf($, on, { text: 'Fix: generate clean-engineering-model in markdown, fixing only the obvious errors listed in the review of the model', state: 'pending', tool: SCENARIOS_TOOL })
+test("a long task's direction marks take one line: the practice is coloured words with no box behind them, held to the step's first line", async ($, on) => {
+  const { line, badge } = await stepLineOf($, on, { text: 'Fix the model, fixing only the obvious errors listed in the review of the model and nothing else on the card', state: 'pending', direction: SCENARIOS_DIRECTION })
 
   expect([badge?.props.alignSelf, JSON.stringify(line).includes('backgroundColor')]).toEqual(['flex-start', false])
 })
@@ -5969,21 +5987,21 @@ const wordsOf = (tip: Drawn | undefined) => ((tip?.children?.[0] as Drawn | unde
 
 const SCENARIOS_WORDS = 'Stories · specification · stories-scenarios · generate · markdown'
 
-test("the pointer over a task's tool marks shows the tool in words, hidden until the pointer is on them", async ($, on) => {
-  const { badge } = await stepLineOf($, on, { text: 'Scenarios: generate stories-scenarios in markdown', state: 'pending', tool: SCENARIOS_TOOL })
+test("the pointer over a task's direction marks shows the direction in words, hidden until the pointer is on them", async ($, on) => {
+  const { badge } = await stepLineOf($, on, { text: 'Write the scenarios', state: 'pending', direction: SCENARIOS_DIRECTION })
   const tip = tipOf(badge)
 
   expect([wordsOf(tip), tip?.props.display, tip?.hover?.display]).toEqual([SCENARIOS_WORDS, 'none', 'flex'])
 })
 
-test("a task's tool tip lines up with the right edge of its marks, since the marks end the line and a tip on their left edge would run off the band", async ($, on) => {
-  const { badge } = await stepLineOf($, on, { text: 'Scenarios: generate stories-scenarios in markdown', state: 'pending', tool: SCENARIOS_TOOL })
+test("a task's direction tip lines up with the right edge of its marks, since the marks end the line and a tip on their left edge would run off the band", async ($, on) => {
+  const { badge } = await stepLineOf($, on, { text: 'Write the scenarios', state: 'pending', direction: SCENARIOS_DIRECTION })
   const tip = tipOf(badge)
 
   expect([tip?.props.right, tip?.props.left]).toEqual([0, undefined])
 })
 
-test('a task naming no CDD tool shows its text only', async ($, on) => {
+test('a task given no CDD direction shows its text only', async ($, on) => {
   const { line, badge, row } = await stepLineOf($, on, { text: 'Run the unit specs and push', state: 'pending' })
 
   expect([line, badge, tipOf(badge), row?.text.includes('Run the unit specs and push'), /specification|generate| · /.test(row?.text ?? '')]).toEqual([undefined, undefined, undefined, true, false])

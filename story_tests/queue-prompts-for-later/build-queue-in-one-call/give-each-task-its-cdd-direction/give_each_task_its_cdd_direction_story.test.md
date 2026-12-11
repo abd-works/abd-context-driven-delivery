@@ -18,3 +18,9 @@
 
 *When* the agent adds a step with the direction fidelity ++wireframes++ of practice ++Stories++
 *Then* the queue refuses the step, naming ++wireframes++ and the fidelities Stories has, and the card is left as it was
+
+#### Scenario: A task list copied onto the card keeps each step's direction
+
+*Given* the card ++Add the pause button++ has the steps ++Write the scenarios++ (Stories scenarios, markdown, generate) and ++Write the code++ (Clean Engineering code, python, generate)
+*When* the agent's task list, which carries no directions, is copied onto the card with ++Write the scenarios++ done and ++Write the code++ being worked
+*Then* each step keeps the direction it had, in its new state

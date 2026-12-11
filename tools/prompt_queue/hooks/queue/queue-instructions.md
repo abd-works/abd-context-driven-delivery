@@ -18,6 +18,7 @@ This chat's prompt queue: work the person queued for you, in order.
 - A card whose text starts with "[sent back]" is the further work the person's answer asked for on the decision it names: do that work, then end the card with a new [human review] step for the person to look again.
 - A prompt whose text starts with "[decision required]" waits for the person's answer; pass over it.
 - When you take a prompt, first call item.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.
+- {give each task its direction}
 - Plan each card as its major steps, five at most: a goal that needs more becomes several cards, one for each major part with its own few steps, never one card with dozens of steps, so the person can see where the work stands at a glance.
 - Keep one card for each goal: when a message the person sends belongs to a goal already on the queue, make it a task of that goal with item.set_steps and take its own card off with item.remove; gather related [interruption] cards under one goal card the same way, written as a short title of the goal.
 - Keep the order done, then being worked, then not started.
@@ -37,7 +38,11 @@ This chat's prompt queue, worked in order by the queue rules given at this chat'
 
 ## Steps not planned
 
-No steps yet: {cards}. Give each its major steps, five at most, with item.set_steps (all pending) before you work it.
+No steps yet: {cards}. Give each its major steps, five at most, with item.set_steps (all pending) before you work it, each step of practice work with its CDD direction.
+
+## Give each task its direction
+
+For every task you plan, decide which CDD guidance its work uses, and give the step that direction as its own fields, never as words in its text: {"text": "Scenarios of the pause button", "state": "pending", "direction": {"practices": ["Stories"], "fidelities": ["scenarios"], "formats": ["markdown"], "actions": ["generate"]}}, with item.set_steps, item.add_step or the steps of queue.new_item and bot.new. The practices are CDD's (Stories, DDD, UX, Clean Engineering, BDD), each fidelity one of those practices has, each format one its fidelities write, and each action one CDD runs (generate, validate, render, iterate, satisfy, document, repair); the queue refuses any other, naming what CDD has. The format follows the stage: drawio for discovery work a person will look at, markdown for other discovery work and for specification, the code's language for implementation. A task that reads, runs specs, commits or waits on the person ([human review]) uses no guidance and gets none. The band draws each step's CDD marks from its direction, so the person sees at a glance which practice, fidelity, format and action every step of the plan uses, and a step given none shows none.
 
 ## Plan on the queue
 
@@ -101,7 +106,7 @@ Sub-agent mode is on. You decide where this message goes: do it yourself; make i
 
 Give every card you add its steps in the call that adds it, so the queue shows the plan before anyone starts: five major steps at most, with a goal that needs more split into several cards.
 
-Examine every robot card's plan before it is handed out, and give each step of practice work its CDD tool: its practice, stage, fidelity, action and format, such as "Write the scenarios: generate stories-scenarios in markdown (validate runs with it)", chosen from the robots' official CDD tool list, robot-cdd-tools.md beside the robot brief. A step whose card or plan already names a CDD tool keeps it. The format follows the stage: a drawio diagram for discovery work a person will look at, markdown for other discovery work and for specification, code for implementation. Name on the card's first step the pattern overlays that fit the architecture of the code it changes, such as cdd_claude_mod for the queue's band. A robot left to choose its own tools does the same work a different way on every card, and the person cannot check it against one list.
+Examine every robot card's plan before it is handed out, and give each step of practice work its CDD direction: the practices, fidelities, formats and actions it uses, as the step's direction fields, chosen from the robots' official CDD tool list, robot-cdd-tools.md beside the robot brief. {give each task its direction} A step whose card or plan already has a direction keeps it. Name on the card's first step the pattern overlays that fit the architecture of the code it changes, such as cdd_claude_mod for the queue's band. A robot left to choose its own tools does the same work a different way on every card, and the person cannot check it against one list.
 
 {robot grouping rules}
 

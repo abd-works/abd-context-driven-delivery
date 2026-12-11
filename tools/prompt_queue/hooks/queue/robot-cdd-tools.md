@@ -1,18 +1,25 @@
 # Robots' official CDD tool list
 
-The CDD tools the lead puts on a robot's steps, and the only ones a robot uses for practice work. The lead reads every card's plan before a robot works it and gives each step one tool from this list, written as its action, its practice and fidelity, and its format, such as "Scenarios: generate stories-scenarios in markdown (validate runs with it)". A step whose card or plan already names a CDD tool keeps it. One list for the lead and every robot means the person can read here, and check on the queue, which tools the robots use.
+The CDD guidance the lead and the robots give their steps, and the only guidance a robot uses for practice work. The lead reads every card's plan before a robot works it and gives each step of practice work its direction from this list: the practices, fidelities, formats and actions the step uses, as the step's own fields. A step whose card or plan already has a direction keeps it. One list for the lead and every robot means the person can read here, and check on the queue, which guidance the robots use.
 
-## How a step names its tool
+## How a step carries its direction
 
-`<what the step does>: <action> <practice>-<fidelity> in <format>`, with the overlays the card needs named once on its first step.
+Each step of practice work carries a direction, given with item.set_steps, item.add_step, or the steps of queue.new_item and bot.new, never written into the step's words:
 
-- **Practice and fidelity**: one fidelity tool from the table below, such as `stories-scenarios`. Its stage is the table's column.
-- **Action**: one of the actions below, run on that fidelity: `generate` for new work, which runs `validate` after it.
-- **Format** follows the stage:
+```json
+{"text": "Write the scenarios", "state": "pending",
+ "direction": {"practices": ["Stories"], "fidelities": ["scenarios"], "formats": ["markdown"], "actions": ["generate"]}}
+```
+
+- **Practices and fidelities**: the practice by its name (`Stories`, `Clean Engineering`), and one of its fidelities from the table below by its own name (`scenarios`) or its slug (`stories-scenarios`). Its stage is the table's column. A step that works in two practices names both, each with its fidelity.
+- **Actions**: from the actions below, run on those fidelities: `generate` for new work, which runs `validate` after it.
+- **Formats**: one the fidelity writes, following the stage:
   - Discovery: `drawio` for a diagram a person will look at, such as a story map or module map shown for review; `markdown` otherwise.
   - Specification: `markdown`.
   - Implementation: code, in the language of the files it changes (`python`, `typescript`).
   - Hardening: code for tests, `markdown` for the report.
+
+The queue checks each direction against CDD's practices, fidelities, formats and actions, and refuses one naming anything else, saying what CDD has. Name the overlays the card needs once, in the words of its first step. The band draws each step's CDD marks from its direction.
 
 ## Fidelity tools, by practice and stage
 
@@ -52,4 +59,4 @@ The lead names the overlays that fit the architecture of the code a card changes
 
 ## Steps that are not practice work
 
-A step that reads code, runs specs, commits and pushes, or waits on the person (`[human review]`) names no CDD tool: write what it does in plain words.
+A step that reads code, runs specs, commits and pushes, or waits on the person (`[human review]`) uses no CDD guidance and gets no direction: write what it does in plain words.

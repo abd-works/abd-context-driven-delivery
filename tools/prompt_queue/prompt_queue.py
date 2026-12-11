@@ -26,7 +26,7 @@ from harness.mcp.mcp_annotations import mcp
 from space.kanban.ticket_checkout import LEAVE_DELETE_WORKTREE, LEAVE_STEPS, Leaving
 from space.session.handoffs import Handoff, Handoffs
 from tools.prompt_queue.queue_page import QueuePage
-from tools.prompt_queue.step_tool import StepTool
+from tools.prompt_queue.cdd_direction import CddDirection, DirectionRecord
 from space.session.open_sessions import OpenSessions
 from space.session.session import Session
 
@@ -303,32 +303,48 @@ ACCEPTED = PersonsAnswer("Accepted")
 class PromptStep(TypedDict):
     """One step of an item, as the queue's file and set_steps hold it: its text, where it stands, and, for a step given
     one, such as an interruption filed with a title or a [human review] step with its question in one line, its title,
-    which the band shows for it and for the decision it asks. A step has no
+    which the band shows for it and for the decision it asks; and its direction, the CDD practices, fidelities, formats
+    and actions its work uses (*CddDirection*), for a step given one. A step has no
     behaviour of its own: its item's *ItemSteps* change it, and *ItemStep* is the tool that names one."""
 
     text: str
     state: StepState
     title: NotRequired[str]
+    direction: NotRequired[DirectionRecord]
+
+
+class NewStep(TypedDict):
+    """A step a call that creates an item plans for it, not started: its words and, for a step of practice work, its
+    direction."""
+
+    text: str
+    direction: NotRequired[DirectionRecord]
 
 
 class ShownStep(PromptStep, total=False):
-    """A step as the band reads it: its text and state, and the CDD tool its text names, when it names one."""
+    """A step as the band reads it: its text and state, and, for a step given a direction, the direction with the
+    marks the band draws for it and its words (*CddDirection.shown*) in place of the direction the file keeps."""
 
-    tool: dict
 
-
-def _step_of(text: str, state: StepState, title: str) -> PromptStep:
-    """A step of text in state, with title only when one is given, so a step given none keeps only its text and state
-    in the queue's file."""
+def _step_of(text: str, state: StepState, title: str, direction: DirectionRecord | None = None) -> PromptStep:
+    """A step of text in state, with title and direction only when it is given them, so a step given neither keeps
+    only its text and state in the queue's file."""
     step: PromptStep = {"text": text, "state": state}
     if _title_of(title):
         step["title"] = _title_of(title)
+    if direction:
+        step["direction"] = direction
     return step
 
 
 def _shown(step: PromptStep) -> ShownStep:
-    tool = StepTool.named_in(step["text"])
-    return {**step, "tool": tool.data} if tool is not None else ShownStep(**step)
+    direction = CddDirection(step.get("direction", {}))
+    return ShownStep(**step) if direction.is_empty else ShownStep(**{**step, "direction": direction.shown})
+
+
+def _pending(step: str | NewStep) -> PromptStep:
+    """A step planned as an item is created, not started: words alone, or words with their direction."""
+    return {"text": step, "state": "pending"} if isinstance(step, str) else _step_of(step["text"], "pending", "", step.get("direction"))
 
 
 class FollowedDecision(TypedDict):
@@ -379,7 +395,7 @@ class NewItem(TypedDict):
 
     text: str
     title: str
-    steps: NotRequired[list[str]]
+    steps: NotRequired[list[str | NewStep]]
 
 
 class RobotSession(TypedDict):
@@ -528,13 +544,21 @@ class ItemSteps:
     @property
     def listed(self) -> list[PromptStep]:
         """The steps, in order, each its text and its state, and its title when it was given one."""
-        return [_step_of(step["text"], step["state"], step.get("title", "")) for step in self._steps]
+        return [_step_of(step["text"], step["state"], step.get("title", ""), step.get("direction")) for step in self._steps]
 
     @property
     def shown(self) -> list[ShownStep]:
-        """The steps as the band reads them: each its text and its state, and, for a step naming a CDD tool, that
-        tool (*StepTool*), which the queue's file never keeps."""
+        """The steps as the band reads them: each its text and its state, and, for a step given a direction, the
+        direction with its marks and words (*CddDirection.shown*)."""
         return [_shown(step) for step in self.listed]
+
+    @property
+    def direction(self) -> CddDirection:
+        """Every step's direction joined, in step order: the practices, fidelities, formats and actions the item uses."""
+        joined = CddDirection({})
+        for step in self._steps:
+            joined = joined.joined_with(CddDirection(step.get("direction", {})))
+        return joined
 
     @property
     def pointer(self) -> int:
@@ -700,19 +724,28 @@ class ItemSteps:
         ticked = next((step["text"] for step in steps if step["text"].startswith(HUMAN_STEP_MARKS) and step["state"] == "done" and step["text"] not in reviewed), None)
         if ticked is not None:
             raise HumanStepIsThePersons(self._prompt, ticked)
-        worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", "")) for step in steps]
+        kept = {step["text"]: step["direction"] for step in self._steps if step.get("direction")}
+        worded = [_step_of(persons_words(step["text"]), step["state"], step.get("title", ""), self._direction_of(step, kept)) for step in steps]
         self._steps = [dict(step) for step in worded if step["text"]]
 
-    def add(self, text: str, title: str = "") -> None:
-        """Add text as the last step, not started, with title, its own short statement, when one is given."""
-        self._steps.append(dict(_step_of(text, "pending", title)))
+    def _direction_of(self, step: PromptStep, kept: dict[str, DirectionRecord]) -> DirectionRecord | None:
+        """The direction a step planned again keeps: the one it is given, checked (*CddDirection.from_record*), else the
+        one the step of the same words already had, so a task list copied onto the card, which carries no directions,
+        loses none."""
+        if step.get("direction"):
+            return CddDirection.from_record(step["direction"]).record
+        return kept.get(persons_words(step["text"]))
+
+    def add(self, text: str, title: str = "", direction: DirectionRecord | None = None) -> None:
+        """Add text as the last step, not started, with title, its own short statement, and direction, when given."""
+        self._steps.append(dict(_step_of(text, "pending", title, direction)))
 
     def take_off_interruptions(self) -> list[PromptStep]:
         """Take off the person's interruptions not done yet and answer them, each its text and title, in order; the
         agent's own steps and the interruptions already done stay."""
         taken = [step for step in self._steps if step["text"].startswith(INTERRUPTION_MARK) and step["state"] != "done"]
         self._steps = [step for step in self._steps if step not in taken]
-        return [_step_of(step["text"], step["state"], step.get("title", "")) for step in taken]
+        return [_step_of(step["text"], step["state"], step.get("title", ""), step.get("direction")) for step in taken]
 
     def _refuse_human_step(self, number: int) -> None:
         step = self._step(number)
@@ -760,7 +793,7 @@ class Item:
         self._kept_unread: dict = {key: value for key, value in record.items() if key not in _ITEM_KEYS}
 
     @classmethod
-    def new(cls, text: str, steps: list[str] | None = None, robot: str = "", title: str = "") -> Item:
+    def new(cls, text: str, steps: list[str | NewStep] | None = None, robot: str = "", title: str = "") -> Item:
         """A new item of text, with an id of its own, its title, a short statement of its goal in plain words, its steps
         each not started, given to robot. An item given no title is refused, naming its text: the band shows each card by
         its title, so none is ever left untitled."""
@@ -768,7 +801,7 @@ class Item:
         if not _title_of(title):
             raise ItemTitleMissing(made.text)
         if steps:
-            made._plan([{"text": step, "state": "pending"} for step in steps])
+            made._plan([_pending(step) for step in steps])
         made._assign(robot)
         made._title = _title_of(title)
         return made
@@ -832,6 +865,13 @@ class Item:
     def listed_steps(self) -> list[ShownStep]:
         """The steps planned for it, in order, each with the CDD tool it names; none until the agent plans them."""
         return self.steps.shown
+
+    @property
+    @data_field
+    def direction(self) -> dict:
+        """Its steps' directions joined: the CDD practices, fidelities, formats and actions its work uses, with their marks
+        and words; empty when no step was given one."""
+        return self.steps.direction.shown
 
     @property
     @data_field
@@ -1056,9 +1096,10 @@ class Item:
 
     @mcp
     @agent_tool
-    def add_step(self, text: str, title: str = "") -> dict:
-        """Add the person's words of text as this item's last step, not started, with title, a short statement in plain words, for a [human review] question or a [review summary] the decision's title the band shows, keeping every step it had in the state it was: a done item opens again, since it has work again, except for a reviewer's [review summary], which leaves it done and waits among the decisions for the person's tick. Text that is only spaces adds nothing and opens nothing. Answers only that it worked."""
-        return self._held_queue.change(self._id, lambda found: found._add_step(text, title))
+    def add_step(self, text: str, title: str = "", direction: DirectionRecord | None = None) -> dict:
+        """Add the person's words of text as this item's last step, not started, with title, a short statement in plain words, for a [human review] question or a [review summary] the decision's title the band shows, and with direction, the CDD guidance the step's work uses: its practices (such as Stories, Clean Engineering), their fidelities (scenarios, code), the formats it writes (markdown, python) and the actions it runs (generate, validate), as typed fields the band draws the step's CDD marks from, never words in its text. Give every step of practice work its direction. A direction naming a practice, fidelity, format or action CDD does not have is refused, naming what CDD has, and nothing is added. Every step the item had keeps its state: a done item opens again, since it has work again, except for a reviewer's [review summary], which leaves it done and waits among the decisions for the person's tick. Text that is only spaces adds nothing and opens nothing. Answers only that it worked."""
+        checked = CddDirection.from_record(direction or {}).record
+        return self._held_queue.change(self._id, lambda found: found._add_step(text, title, checked))
 
     @mcp
     @agent_tool
@@ -1075,7 +1116,7 @@ class Item:
     @mcp
     @agent_tool
     def set_steps(self, steps: list[PromptStep]) -> dict:
-        """Give this item the steps planned for it, in order, each its text and its state: pending, in_progress, or done. Plan an item as its major steps, five at most: a goal that needs more is several items, one for each major part. A cdd server restart, a plugin reload, a redeploy or a retest is never a step of a bot's small items: it comes once, as the bot's final item, after its last item. They replace any steps it had, so the agent's task list for the item is copied whole each time it changes. A step whose text is only spaces is left out, and a state that is none of the three is refused. Answers only that it worked."""
+        """Give this item the steps planned for it, in order, each its text and its state: pending, in_progress, or done, and, for each step of practice work, its direction: the CDD practices, fidelities, formats and actions the step uses ({"practices": ["Stories"], "fidelities": ["scenarios"], "formats": ["markdown"], "actions": ["generate"]}), which the band draws as the step's CDD marks; a step given no direction keeps the one the step of the same words had, and a direction naming a practice, fidelity, format or action CDD does not have is refused, naming what CDD has, leaving the steps as they were. Plan an item as its major steps, five at most: a goal that needs more is several items, one for each major part. A cdd server restart, a plugin reload, a redeploy or a retest is never a step of a bot's small items: it comes once, as the bot's final item, after its last item. They replace any steps it had, so the agent's task list for the item is copied whole each time it changes. A step whose text is only spaces is left out, and a state that is none of the three is refused. Answers only that it worked."""
         unknown = next((step["state"] for step in steps if step["state"] not in STEP_STATES), None)
         if unknown is not None:
             raise StepStateUnknown(unknown)
@@ -1200,11 +1241,11 @@ class Item:
         self._has_steps = True
         self._is_done = False
 
-    def _add_step(self, text: str, title: str = "") -> None:
+    def _add_step(self, text: str, title: str = "", direction: DirectionRecord | None = None) -> None:
         words = persons_words(text)
         if not words:
             return
-        self.steps.add(words, title)
+        self.steps.add(words, title, direction)
         self._has_steps = True
         if not words.startswith(REVIEW_SUMMARY_MARK):
             self._is_done = False
@@ -1941,8 +1982,8 @@ class Queue:
 
     @mcp
     @agent_tool
-    def new_item(self, text: str, title: str, steps: list[str] | None = None) -> dict:
-        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none is refused, naming its text), and with steps, when given, as its planned steps, in order, each not started: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A slash command queued runs as that command. Text that is only spaces is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
+    def new_item(self, text: str, title: str, steps: list[str | NewStep] | None = None) -> dict:
+        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with title, a real title you write, a short statement of its goal in plain words that the band shows with the text folded under it, never the text's first sentence cut short (a card given none is refused, naming its text), and with steps, when given, as its planned steps, in order, each not started, each its words or its words with its direction ({"text": ..., "direction": {"practices": [...], "fidelities": [...], "formats": [...], "actions": [...]}}), the CDD guidance the step uses, which every step of practice work is given: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A direction naming guidance CDD does not have is refused, naming what CDD has, and nothing is queued. A slash command queued runs as that command. Text that is only spaces is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
         if not persons_words(text):
             raise ItemTextEmpty(self._chat)
         made = Item.new(text, steps, title=title)

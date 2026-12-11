@@ -29,6 +29,14 @@ RUN_IT = "Run it"
 FIX_IT = "Fix it"
 RUN_THE_SPECS = "Run the specs"
 FIX_WHAT_FAILS = "Fix what fails"
+# Seed: the card the Give Each Task Its CDD Direction story plans, and its steps' words.
+ADD_THE_PAUSE_BUTTON = "Add the pause button"
+WRITE_THE_CODE = "Write the code"
+# Interaction: the CDD direction each step is given: the practices, fidelities, formats and actions its work uses.
+STORIES_SCENARIOS_IN_MARKDOWN = {"practices": ["Stories"], "fidelities": ["scenarios"], "formats": ["markdown"], "actions": ["generate"]}
+CLEAN_ENGINEERING_CODE_IN_PYTHON = {"practices": ["Clean Engineering"], "fidelities": ["code"], "formats": ["python"], "actions": ["generate"]}
+# Interaction: a direction naming a fidelity Stories does not have.
+STORIES_WIREFRAMES = {"practices": ["Stories"], "fidelities": ["wireframes"]}
 # Interaction: the file a queue is saved to and built again from, and one that is not there.
 SAVED_QUEUE = "saved-queue.json"
 MISSING_FILE = "missing.json"

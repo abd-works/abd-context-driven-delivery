@@ -14,14 +14,19 @@ export type QueuedPrompt = { id: string; text: string; title?: string; is_open?:
 /** Where a step of a queued prompt stands, as prompt-queue's tools answer it. */
 export type StepState = 'pending' | 'in_progress' | 'done'
 
-/** The CDD tool a step's text names, as StepTool in tools/prompt_queue/step_tool.py reads it: its action, its fidelity's
- * slug, its format, the stage that fidelity is in, its practice's short name and colour, and the whole tool in words,
- * such as Clean Engineering · specification · clean-engineering-model · generate · markdown. */
-export type StepTool = { action: string; fidelity: string; format: string; stage: string; practice: string; colour: string; words: string }
+/** One mark of a step's CDD direction, as CddDirection.marks in tools/prompt_queue/cdd_direction.py answers it: a
+ * fidelity's slug and the stage it is in, with its practice's short name and colour; a practice named with no fidelity
+ * has an empty fidelity and stage. */
+export type DirectionMark = { fidelity: string; stage: string; practice: string; colour: string }
 
-/** One thing the agent planned for a queued prompt: its text and where it stands; tool: the CDD tool its text names,
- * which the cdd server adds and the queue's file never keeps. */
-export type PromptStep = { text: string; state: StepState; title?: string; tool?: StepTool }
+/** The CDD guidance a step uses, as CddDirection.shown answers it: the practices, fidelities, formats and actions kept
+ * on the step, the marks the band draws for them, and the direction in words, such as Stories · specification ·
+ * stories-scenarios · generate · markdown. */
+export type StepDirection = { practices?: string[]; fidelities?: string[]; formats?: string[]; actions?: string[]; marks: DirectionMark[]; words: string }
+
+/** One thing the agent planned for a queued prompt: its text and where it stands; direction: the CDD guidance it uses,
+ * kept on the step and given its marks and words by the cdd server. */
+export type PromptStep = { text: string; state: StepState; title?: string; direction?: StepDirection }
 
 /** is_on: whether the person switched the queue on for the chat; off, the mod leaves the chat alone. */
 /** done_left_out: how many older done prompts the answer left out; it brings only the latest done prompts, without their steps or files. */

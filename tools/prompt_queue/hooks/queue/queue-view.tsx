@@ -57,7 +57,7 @@ import {
 import type { InPlaceEdit, PromptStep, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { progressOf } from './plan-steps'
 import { canvasHowTo, questionParts, titleEndIn, type QuestionPart } from './decision-links'
-import { StepToolView } from './step-tool-view'
+import { DirectionMarksView } from './direction-marks-view'
 import { RobotBriefView } from './brief-view'
 import type { RobotBriefClient } from './brief-client'
 import {
@@ -976,7 +976,7 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: DrawnQueue, pr
                   <Text key={`step-${prompt.id}-${number}`} wrap="wrap" dimColor={step.state === 'done'}>{step.text}</Text>
                 </Box>, () => editStep($, prompt, index))}
             </Box>
-            {StepToolView(elements, `step-tool-${prompt.id}-${number}`, step.tool, step.state === 'done')}
+            {DirectionMarksView(elements, `step-direction-${prompt.id}-${number}`, step.direction, step.state === 'done')}
           </Box>}
       {!isEditing && ControlsView($, e, `step-controls-${prompt.id}-${number}`, [
         GlyphButtonView(elements, `remove-step-${prompt.id}-${number}`, '✕', 'Remove step', () => removeStep($, prompt, index)),
