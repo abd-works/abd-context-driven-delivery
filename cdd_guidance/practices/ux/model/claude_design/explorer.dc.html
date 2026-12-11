@@ -91,6 +91,12 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-card-close{flex-shrink:0;cursor:pointer;color:#9B9BA8;font:600 16px/1 'Inter',system-ui,sans-serif;padding:0 4px}
 .sm-card-close:hover{color:#E8E8ED}
 .sm-card-body{white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;color:#E8E8ED}
+.sm-lines{white-space:normal}
+.sm-line{margin:0 0 10px}
+.sm-bullet{position:relative;margin:0 0 6px;padding-left:12px}
+.sm-bullet+.sm-line{margin-top:10px}
+.sm-bullet::before{content:'•';position:absolute;left:2px;color:#F2A07A}
+.sm-topic{font-weight:600}
 .sm-card-section{margin:8px 0 4px;padding-top:6px;border-top:1px solid #2A2A2A;font:600 10px/14px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;text-transform:uppercase;color:#F2A07A}
 .sm-card-head+.sm-card-section{margin-top:0;padding-top:0;border-top:0}
 .sm-card-section[role=button]{cursor:pointer}
@@ -159,9 +165,14 @@ __IMPORTS__
 <div class="sm-box" style="{{box.style}}">
 <div class="sm-card" data-box="{{box.key}}">
 <div class="sm-card-head"><span class="sm-card-title">{{box.title}}</span><span class="sm-card-close" role="button" title="Close" aria-label="Close the class box" data-card="{{box.key}}">×</span></div>
+<div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="summary {{box.key}}"><span class="sm-fold">{{box.summaryMark}}</span>Summary</div>
+<sc-if value="{{box.summaryOpen}}" hint-placeholder-val="{{ true }}">
+<sc-if value="{{box.hasSummary}}" hint-placeholder-val="{{ true }}"><div class="sm-card-body sm-lines"><sc-for list="{{box.summary}}" as="line" hint-placeholder-count="2"><div class="{{line.cls}}"><sc-if value="{{line.hasTopic}}" hint-placeholder-val="{{ false }}"><span class="sm-topic">{{line.topic}} </span></sc-if><sc-for list="{{line.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div></sc-for></div></sc-if>
+<sc-if value="{{box.noSummary}}" hint-placeholder-val="{{ false }}"><div class="sm-card-none">No summary written for this class</div></sc-if>
+</sc-if>
 <div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="language {{box.key}}"><span class="sm-fold">{{box.languageMark}}</span>Language</div>
 <sc-if value="{{box.languageOpen}}" hint-placeholder-val="{{ true }}">
-<sc-if value="{{box.hasLanguage}}" hint-placeholder-val="{{ true }}"><div class="sm-card-body"><sc-for list="{{box.language}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div></sc-if>
+<sc-if value="{{box.hasLanguage}}" hint-placeholder-val="{{ true }}"><div class="sm-card-body sm-lines"><sc-for list="{{box.language}}" as="line" hint-placeholder-count="2"><div class="{{line.cls}}"><sc-if value="{{line.hasTopic}}" hint-placeholder-val="{{ false }}"><span class="sm-topic">{{line.topic}} </span></sc-if><sc-for list="{{line.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></div></sc-for></div></sc-if>
 <sc-if value="{{box.noLanguage}}" hint-placeholder-val="{{ false }}"><div class="sm-card-none">No language written for this class</div></sc-if>
 </sc-if>
 <div class="sm-card-section" role="button" title="Fold or unfold this section" data-card="examples {{box.key}}"><span class="sm-fold">{{box.examplesMark}}</span>Examples<span class="sm-card-scope">{{box.scope}}</span></div>
@@ -304,6 +315,15 @@ if (!table) { table = { title: row.t, columns: row.c, cells: row.c.map((column) 
 row.v.forEach((value) => table.cells.push({ text: value, cls: 'sm-ex-v' }));
 });
 return tables.map((table) => ({ title: table.title, cells: table.cells, grid: 'grid-template-columns: repeat(' + Math.max(1, table.columns.length) + ', minmax(48px, auto))' }));
+}
+cardLines(text) {
+// A class's summary or language, a paragraph or a bullet to a line: a bullet starts with '- ', and its bold **Topic.** is set apart.
+return String(text || '').split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+const bullet = line.startsWith('- ');
+const said = bullet ? line.slice(2) : line;
+const topic = said.match(/^\*\*(.+?)\*\*\s*/);
+return { cls: bullet ? 'sm-bullet' : 'sm-line', hasTopic: Boolean(topic), topic: topic ? topic[1] : '', parts: this.termParts(topic ? said.slice(topic[0].length) : said, []) };
+});
 }
 termParts(text, links) {
 // Text as plain words and the terms links names, each [term, card key] an edge of the graph gives, longest term first,
@@ -701,16 +721,17 @@ return { parts: this.termParts(member.x, member.l || []), detail: this.termParts
 showDetail: memberOpen && Boolean(member.d), mark: member.d ? (memberOpen ? '▾' : '▸') : ' ', fold: 'member ' + at + '.' + place + ' ' + key };
 }) };
 }).filter((section) => !scopedOnly || section.members.length);
-return { key: key, title: card.title, language: this.termParts(card.language, []), hasLanguage: Boolean(card.language), noLanguage: !card.language,
+return { key: key, title: card.title, summary: this.cardLines(card.summary), hasSummary: Boolean(card.summary), noSummary: !card.summary,
+language: this.cardLines(card.language), hasLanguage: Boolean(card.language), noLanguage: !card.language,
 tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
 examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.none,
-languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
+summaryOpen: open('summary'), languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
 style: 'width: ' + this.boxWidth(key) + 'px; flex-basis: ' + this.boxWidth(key) + 'px', startResize: (event) => this.startBoxResize(key, event),
 // A concept starts unfolded and a member's set-in lines start folded, so a box reads as each concept's members.
 sections: sections,
 noMembers: scopedOnly && (card.sections || []).some((section) => section.m.length) && !sections.length,
 membersNote: 'No member of ' + card.title.split('«')[0].trim() + ' used ' + shown.usedWhere,
-languageMark: open('language') ? '▾' : '▸', examplesMark: open('examples') ? '▾' : '▸', modelMark: open('model') ? '▾' : '▸' };
+summaryMark: open('summary') ? '▾' : '▸', languageMark: open('language') ? '▾' : '▸', examplesMark: open('examples') ? '▾' : '▸', modelMark: open('model') ? '▾' : '▸' };
 });
 const scen = S[st.g].c[st.c] || S[st.g].c[0] || { n: '', p: S[st.g].sp || '', t: [{ x: '', i: [] }] };
 const step = scen.t[st.t] || scen.t[0] || { x: '', i: [] };

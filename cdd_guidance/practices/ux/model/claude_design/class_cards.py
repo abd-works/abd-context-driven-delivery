@@ -10,7 +10,8 @@ card in a class box docked below the story explorer when a reader clicks the ter
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
+import re
+from typing import TYPE_CHECKING, Dict, Iterable, List, Optional, Tuple
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
 from cdd_guidance.practices.stories.model.term_links import NAMED_TERMS
@@ -31,6 +32,11 @@ MEMBER_TYPE_EDGES = ("hasType", "returnType")
 USED_EDGES = ("invokes", "retrievedUsing")
 # A member written in a markdown model shows the lines set in under it as part of it; a member in code shows its line.
 _MARKDOWN = ".md"
+# The headings a class model template writes in a class's description, which the class box shows as two sections.
+_SUMMARY_HEADING = "**Summary**"
+_LANGUAGE_HEADING = "**Language**"
+# A bullet that opens with a bold topic (``- **Lines.** The Cart adds …``): its topic and the words after it.
+_BULLET_TOPIC = re.compile(r"^-\s+\*\*(.+?)\*\*\s*(.*)$")
 _TAB_AS_SPACES = "    "
 
 
@@ -42,12 +48,13 @@ class ClassCard:
     class's name with the key of that class's card (``l``)."""
 
     title: str
+    summary: str
     language: str
     sections: List[Dict[str, object]]
 
     def shown(self) -> Dict[str, object]:
         """The card as the explorer's data holds it."""
-        return {"title": self.title, "language": self.language, "sections": self.sections}
+        return {"title": self.title, "summary": self.summary, "language": self.language, "sections": self.sections}
 
 
 class ClassCards:
@@ -136,8 +143,8 @@ class ClassCards:
 
     def _card_of(self, class_node: Node) -> ClassCard:
         stereotypes = "".join(f" «{stereotype}»" for stereotype in class_node.get_fact("stereotypes") or [])
-        language = _shown(str(class_node.get_fact("description") or "").split("\n"))
-        return ClassCard(f"{class_node.name}{stereotypes}", language, self._sections(class_node))
+        summary, language = _summary_and_language(str(class_node.get_fact("description") or "").split("\n"))
+        return ClassCard(f"{class_node.name}{stereotypes}", _card_lines(summary), _card_lines(language), self._sections(class_node))
 
     def _sections(self, class_node: Node) -> List[Dict[str, object]]:
         """Its members in the order its source writes them, one section for each run of members that serve one
@@ -173,6 +180,32 @@ class ClassCards:
         if links:
             shown["l"] = links
         return shown
+
+
+def _summary_and_language(lines: List[str]) -> Tuple[List[str], List[str]]:
+    """A class's description as its summary and its language. A description written from the class model template
+    heads its parts **Summary** and **Language**: the summary is every line above the Language heading (what the class is,
+    its summary bullets, what it works with), the language every line below it. A description with no Language heading
+    is all language, and holds no summary unless it heads one."""
+    bare = [line.strip() for line in lines]
+    summary_heading = bare.index(_SUMMARY_HEADING) if _SUMMARY_HEADING in bare else -1
+    if _LANGUAGE_HEADING not in bare:
+        if summary_heading < 0:
+            return [], lines
+        return [line for at, line in enumerate(lines) if at != summary_heading], []
+    language_heading = bare.index(_LANGUAGE_HEADING)
+    summary = [line for at, line in enumerate(lines[:language_heading]) if at != summary_heading]
+    return summary, lines[language_heading + 1:]
+
+
+def _card_lines(lines: List[str]) -> str:
+    """lines as the class box shows them, a paragraph or a bullet to a line: a bullet keeps its ``- `` and the bold
+    topic it opens with (``- **Lines.** …``), which the box sets apart; every other mark is dropped, as ``_shown`` does."""
+    shown = []
+    for line in lines:
+        topic = _BULLET_TOPIC.match(line.strip())
+        shown.append(f"- **{plain_words(topic.group(1))}** {_shown([topic.group(2)])}".rstrip() if topic else _shown([line]))
+    return "\n".join(line for line in shown if line.strip())
 
 
 def _shown(lines: List[str]) -> str:

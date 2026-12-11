@@ -517,6 +517,25 @@ with description("Clean Engineering reading code into its graph"):
         with it("should link the member to the class of the name left"):
             expect(_types_of_till(self.fixture)).to(equal([("Line", "shop/line.py")]))
 
+    # Card 01719d6c86bb: a class renamed in the file a refresh reads can take the name a member of an unchanged file
+    # names. Here the till's Line, which it does not import, names the one Line until the cart's Item is renamed Line;
+    # then two files declare Line, so it names neither, and only a refresh that links the till again drops the edge.
+    with context("with a refresh that renames a class to the name a member of another file names"):
+        with before.all:
+            till = "class Till:\n    def __init__(self) -> None:\n        self.line: Line = Line()\n"
+            self.fixture = practice_from_files(
+                {"shop/cart.py": "class Item:\n    pass\n", "shop/line.py": "class Line:\n    pass\n", "shop/till.py": till}
+            )
+            self.before = _types_of_till(self.fixture)
+            (self.fixture.root / "shop/cart.py").write_text("class Line:\n    pass\n", encoding="utf-8")
+            self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+
+        with it("should have linked the member to the one class of the name before the rename"):
+            expect(self.before).to(equal([("Line", "shop/line.py")]))
+
+        with it("should link the member to neither class of the name once two declare it"):
+            expect(_types_of_till(self.fixture)).to(equal([]))
+
     with context("with a refresh that adds a class a member of another file names"):
         with before.all:
             self.fixture = practice_from_files({"shop/cart.py": "class Item:\n    pass\n", "shop/till.py": _till_of("Line")})
