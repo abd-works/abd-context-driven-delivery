@@ -12,6 +12,7 @@ What the robots of this session's run follow.
 - Formats are independent: each active format writes the edit at its own place, does nothing, or fails for itself alone; no format refuses the whole edit.
 - Put every `@agent_tool` on an `@agent_toolset` class and check each changed module imports before committing: a tool on a plain base class stopped the cdd server from starting.
 - Run only the unit specs beside the code a card touched, then commit. No heavy, e2e or story-test suites on any card, by robot or lead: the lead runs heavy and e2e once, on card fc782c703c0f, after every robot is done.
+- Work asked by the chat "Domain-generated views UI refactoring" (95015c6b) goes back to it in batches, through the lead: a robot reports its finished card to the lead only, never to that chat, and the lead sends that chat one message when a batch of its fixes is committed and served, naming each fix with its issue or card, its commit, the server restart it rode on, and what to call again. That chat restarts the server and retries on every message, so one message per robot or per step makes it restart and retry again and again.
 - A rename changes a node at its own fidelity only: an epic renamed on the story map keeps its scenario and test folder names, and a module renamed on its card keeps its folder name, until the next fidelity is generated. Show the difference as a fidelities-disagree warning, never move the next fidelity's folders, because the person reviews each fidelity before the next one is generated.
 
 ## Design canvas comment run (chat 95015c6b)
