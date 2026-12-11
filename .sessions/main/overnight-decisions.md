@@ -115,3 +115,4 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - Server 272632759, 30a4c7367, 4c0e01317;
     - Analyst c9ba49636.
     The changed modules imported first, and the restart answered 424 tools. Mockup was told to keep finishing af298cf5d02d: the File Explorer and Content Viewer views, arrange-panes step states, and walking every story not walked yet. Analyst's recheck waits for Mockup's next published version.
+52. **Graph d61f64bfe8b3 done (5c1c8d264).** The cause was in the move itself, not in how the server takes the worker's changes as the card guessed. A story file left in a folder its path no longer names holds a story placed under no epic, and an in-place move can't work out its new paths. Now epic.move_story_tests re-reads, in process, those files and the files the graph never read. This loosens card e64ce20c93d4's "no file read again" for those two kinds of file only. 352 examples pass. It goes live at the next restart.
