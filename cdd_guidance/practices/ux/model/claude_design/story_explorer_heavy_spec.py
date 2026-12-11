@@ -81,33 +81,28 @@ def _two_actions_map() -> StoryMap:
     return story_map
 
 
-def _two_actions_ux_map() -> UxMap:
-    """The screen shows the step before each Then and the last step, so each action and its outcome is a group."""
+def _carrying_out(scenario: str, *pairs: tuple) -> UxMap:
+    """A UX map whose one screen, Cart, shows Add Line To Cart and carries out each When→Then pair of its scenario
+    (``Story › Scenario``), each pair its When and its Then, each a step's place and words, through an interaction of its
+    own, so each pair is a step group of the explorer, ending on its Then."""
     screen = Screen("Cart", 1)
     screen.prototype = "screens/add-line-to-cart.dc.html"
     screen.show_story(linked(_LINE_EPICS, "Add Line To Cart"))
-    for place, step in ((2, "the Customer adds a line on plan Ace"), (4, "the Customer removes the Atlas line"), (5, "the cart holds only Ace")):
-        screen.show_step(linked(_LINE_EPICS, f"Add Line To Cart › Add a line, then remove one › {step}", place))
-    ux_map = UxMap.create()
-    ux_map.append_screen(screen)
-    return ux_map
-
-
-def _paired_ux_map() -> UxMap:
-    """The screen carries out both When→Then pairs of the scenario with two actions, so each pair is a step group: the
-    Given, the first When and its Then; then the second When and its Then."""
-    screen = Screen("Cart", 1)
-    screen.prototype = "screens/add-line-to-cart.dc.html"
-    screen.show_story(linked(_LINE_EPICS, "Add Line To Cart"))
-    scenario = "Add Line To Cart › Add a line, then remove one"
-    for name, (when, then) in (("add a line", ((2, "the Customer adds a line on plan Ace"), (3, "the cart holds Atlas and Ace"))),
-                               ("remove a line", ((4, "the Customer removes the Atlas line"), (5, "the cart holds only Ace")))):
-        interaction = Interaction(name, len(screen.interactions))
+    for when, then in pairs:
+        interaction = Interaction(f"carry out {when[1]}", len(screen.interactions))
         interaction.pair_with(linked(_LINE_EPICS, f"{scenario} › {when[1]}", when[0]), [linked(_LINE_EPICS, f"{scenario} › {then[1]}", then[0])])
         screen.append_interaction(interaction)
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map
+
+
+def _two_actions_ux_map() -> UxMap:
+    """The screen carries out both When→Then pairs of the scenario with two actions, so each pair is a step group: the
+    Given, the first When and its Then; then the second When and its Then."""
+    return _carrying_out("Add Line To Cart › Add a line, then remove one",
+                         ((2, "the Customer adds a line on plan Ace"), (3, "the cart holds Atlas and Ace")),
+                         ((4, "the Customer removes the Atlas line"), (5, "the cart holds only Ace")))
 
 
 def _explored(story_map: StoryMap, ux_map: UxMap, *calls: list) -> dict:
@@ -180,14 +175,10 @@ def _story_with_a_scenario(name: str) -> Story:
 
 
 def _ux_map() -> UxMap:
-    screen = Screen("Cart", 1)
-    screen.prototype = "screens/add-line-to-cart.dc.html"
-    screen.show_story(linked(_LINE_EPICS, "Add Line To Cart"))
-    screen.show_step(linked(_LINE_EPICS, "Add Line To Cart › Add one more line › the Customer adds one more line on plan Ace", 2))
-    screen.show_step(linked(_LINE_EPICS, "Add Line To Cart › Add one more line › the cart holds Atlas and Ace", 3))
-    ux_map = UxMap.create()
-    ux_map.append_screen(screen)
-    return ux_map
+    """The screen carries out Add one more line's one When→Then pair, so the scenario is one step group: its Given, its
+    When and its Then."""
+    return _carrying_out("Add Line To Cart › Add one more line",
+                         ((2, "the Customer adds one more line on plan Ace"), (3, "the cart holds Atlas and Ace")))
 
 
 def _outline_map() -> StoryMap:
@@ -267,7 +258,7 @@ def _clicked(explorer: str, act: str):
 
 with description("a story explorer that a screen moves") as self:
     with it("should move to the step group at the place a screen names, after the screen's action"):
-        expect(_shown_step(_ADD_LINE, _ONE_MORE, -1, 1)).to(equal("Then the cart holds Atlas and Ace"))
+        expect(_explored(_two_actions_map(), _two_actions_ux_map(), [_ADD_LINE, _TWO_ACTIONS, -1, 1])["step"]).to(equal("When the Customer removes the Atlas line\nThen the cart holds only Ace"))
 
     with it("should open a scenario at its first step when the screen names no step group"):
         expect(_shown_step(_ADD_LINE, _ONE_MORE).startswith("Given")).to(equal(True))
@@ -286,11 +277,11 @@ with description("a story explorer that a screen moves") as self:
 
     with context("opened from a link that names its story and scenario by path and its step by place"):
         with it("should open at the step group holding that step"):
-            files = GraphCanvas.of(_story_map(), _ux_map()).files()
+            files = GraphCanvas.of(_two_actions_map(), _two_actions_ux_map()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
-            run = _RUN.replace("hash: ''", "hash: '#story=" + _ADD_LINE + "&scenario=" + _ONE_MORE + "&step=3'", 1)
+            run = _RUN.replace("hash: ''", "hash: '#story=" + _ADD_LINE + "&scenario=" + _TWO_ACTIONS + "&step=4'", 1)
             answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
-            expect(json.loads(answer.stdout)["step"]).to(equal("Then the cart holds Atlas and Ace"))
+            expect(json.loads(answer.stdout)["step"]).to(equal("When the Customer removes the Atlas line\nThen the cart holds only Ace"))
 
         with it("should not open a story the link names by its name"):
             files = GraphCanvas.of(_story_map(), _ux_map()).files()
@@ -305,7 +296,7 @@ with description("a story explorer that a screen moves") as self:
                 "const picked = explorer.renderVals().rows.filter((row) => / sm-k4/.test(row.cls)).map((row) => { row.pick(); return explorer.renderVals().stepIndex; });\n"
                 "const shown = explorer.renderVals();")).replace(
                 "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));", "console.log(JSON.stringify(picked));")
-            files = GraphCanvas.of(_two_actions_map(), _paired_ux_map()).files()
+            files = GraphCanvas.of(_two_actions_map(), _two_actions_ux_map()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
             answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal([0, 0, 0, 1, 1]))
@@ -341,20 +332,20 @@ with description("a story explorer that a screen moves") as self:
             answer = subprocess.run(["node", "-e", run, json.dumps([[_ADD_LINE, _ONE_MORE, 1]])], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal({"row": 1, "on": [False, True]}))
 
-    with context("whose scenario has two actions, each with its outcome"):
+    with context("whose scenario has two When→Then pairs, each carried out by an interaction of its screen"):
         with before.each:
             self.scenario = [_ADD_LINE, _TWO_ACTIONS]
 
-        with it("should list each action with what leads to it as a step group of its own"):
-            shown = _explored(_two_actions_map(), _two_actions_ux_map(), self.scenario + [-1, 1])
-            expect(shown).to(equal({"step": "Then the cart holds Atlas and Ace\nWhen the Customer removes the Atlas line", "index": 1}))
+        with it("should list each pair as a step group of its own, ending on its Then, the Givens joining the first"):
+            shown = _explored(_two_actions_map(), _two_actions_ux_map(), self.scenario + [-1, 0])
+            expect(shown).to(equal({"step": "Given the Customer has a cart with one Atlas line\nWhen the Customer adds a line on plan Ace\nThen the cart holds Atlas and Ace", "index": 0}))
 
-        with it("should move to the first outcome after the first action"):
+        with it("should move to the second pair after the first pair's action"):
             expect(_explored(_two_actions_map(), _two_actions_ux_map(), self.scenario, self.scenario + [-1, 1])["index"]).to(equal(1))
 
-        with it("should move to the next outcome after the next action, not back to the first"):
+        with it("should stay on the last pair after its action, not go back to the first"):
             shown = _explored(_two_actions_map(), _two_actions_ux_map(), self.scenario, self.scenario + [-1, 1], self.scenario + [-1, 2])
-            expect(shown).to(equal({"step": "Then the cart holds only Ace", "index": 2}))
+            expect(shown).to(equal({"step": "When the Customer removes the Atlas line\nThen the cart holds only Ace", "index": 1}))
 
     with context("whose story map holds stories directly under an epic"):
         with it("should draw the epic once and its stories under it, with no repeated row"):
@@ -420,7 +411,7 @@ with description("a story explorer that a screen moves") as self:
             expect({"steps": shown["steps"], "step": shown["step"]}).to(equal({"steps": ["Given the Customer has entered password missing letters", "Then the password rule message is shown"], "step": "Given the Customer has entered password missing letters\nWhen the Customer registers the credentials\nThen the password rule message is shown"}))
 
         with it("should hand the screen the picked row's values, as its Examples table gives them, so the screen starts from them"):
-            expect(_outline_steps([_CREDENTIALS, _INVALID, 1])["example"]).to(equal({"message": "password rule"}))
+            expect(_outline_steps([_CREDENTIALS, _INVALID, 1])["example"]).to(equal({"example": "password missing letters", "message": "password rule"}))
 
     with context("whose outline has no row to pick"):
         with it("should hand the screen no values"):
