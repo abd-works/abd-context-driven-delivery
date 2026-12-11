@@ -207,8 +207,8 @@ class FakeFilesServer implements CddApi {
     const label = node.label ?? node.name
     const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, practice: '', source: null }
     const edge = node.edge ? { kind: node.edge, display: 'relationship', parent: node.parent, child: node_id, facts: {} } : null
-    if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, edge, children_left_out: below.length } as ExplorerEntryData
-    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, rule_texts: {}, metrics, edge, children_left_out: 0 } as ExplorerEntryData
+    if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: below.length } as ExplorerEntryData
+    return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, rule_texts: {}, metrics, warnings: [], edge, children_left_out: 0 } as ExplorerEntryData
   }
 
   private trees(paths: string[]): ExplorerEntryData[] {
