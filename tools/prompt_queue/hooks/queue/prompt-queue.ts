@@ -182,6 +182,8 @@ const expandedAgents = atom({ plugin: 'prompt-queue', key: 'expandedAgents' } as
 
 export type QueueState = {
   queue: PromptQueue
+  /** Whether the queue held was never read from the cdd server in this chat: the value the band starts from. */
+  isUnread: boolean
   /** The older done prompts the cdd server left out of its answer, so the answer stays short: the list says how many. */
   doneLeftOut: number
   isOn: boolean
@@ -355,6 +357,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
   const robotTasks = robotsOf(prompts, described)
   return {
     queue: new PromptQueue(prompts),
+    isUnread: held.chat === '',
     doneLeftOut: held.done_left_out ?? 0,
     isOn: held.is_on === true,
     isExpanded: expanded,
@@ -471,6 +474,50 @@ export async function refreshQueue($: EngineInterface): Promise<boolean> {
     await showCallFailure($, thrown)
     return false
   }
+}
+
+/** How long the chat's start waits to read the queue again when the cdd server did not answer, as it does not while
+ * /reload-plugins connects it again, and how many times it reads before it shows the failure. */
+export const QUEUE_READ_RETRY_MS = 3_000
+const QUEUE_READ_TRIES = 10
+
+/** The chat's start: read the queue, then report the robots a restart ended. A read the cdd server does not answer is
+ * tried again every QUEUE_READ_RETRY_MS, and its failure shown only once QUEUE_READ_TRIES reads failed: a band whose
+ * read failed once and was never tried again drew a queue it never read as off, only Start, until the agent happened
+ * to call a queue tool. */
+export async function readQueueAtStart($: EngineInterface, tried = 1): Promise<void> {
+  try {
+    await drawQueue($)
+  } catch (thrown) {
+    if (tried >= QUEUE_READ_TRIES) {
+      await showCallFailure($, thrown)
+      return
+    }
+    readQueueLater($, tried + 1)
+    return
+  }
+  await reportUnreachableRobots($)
+}
+
+/** Read the queue again at the chat's start after QUEUE_READ_RETRY_MS; a clock that refuses leaves it read by the next
+ * queue tool call or draw. */
+function readQueueLater($: EngineInterface, tried: number): void {
+  try {
+    $.clock.after(QUEUE_READ_RETRY_MS, () => readQueueAtStart($, tried).catch(thrown => showCallFailure($, thrown)))
+  } catch {
+    return
+  }
+}
+
+/** Whether this load of the band has asked for the queue it drew unread, so a draw asks once, however often it draws. */
+let isUnreadQueueAsked = false
+
+/** The band drew a queue never read in this chat, as after a reload that raised no session.start: read it as the
+ * chat's start does, once the draw has returned, as state written while the band draws is refused. */
+export function readUnreadQueue($: EngineInterface): void {
+  if (isUnreadQueueAsked) return
+  isUnreadQueueAsked = true
+  setTimeout(() => void readQueueAtStart($).catch(thrown => showCallFailure($, thrown)), 0)
 }
 
 export async function queuePrompt($: EngineInterface, text: string): Promise<boolean> {

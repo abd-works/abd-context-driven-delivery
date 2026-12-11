@@ -4,7 +4,7 @@ import { QUEUE_INSTRUCTIONS_COPY } from './queue/queue-instructions.test.fixture
 import { IDLE_GREY, LOOK, robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
 import { storyPathRuns } from './queue/queue-view'
 import { nodeLinkName } from './queue/decision-links'
-import { agentsAtWorkAfter } from './queue/prompt-queue'
+import { agentsAtWorkAfter, QUEUE_READ_RETRY_MS } from './queue/prompt-queue'
 import { CLICK_WINDOW_MS, drawsKey } from './queue/focus-ring'
 
 const BAND = {
@@ -509,6 +509,67 @@ test('a queue stored with no prompts draws as a queue with none', async ($, on) 
 
   expect(await ui.find({ type: 'Button', key: 'queue-power' })).toBeDefined()
   await ui.unmount()
+})
+
+// Card 855678f71fcb (2026-12-11): after /reload-plugins the band drew only Start while the cdd server held the queue on.
+// The chat's start read the queue while the server was not answering yet, as it is while /reload-plugins connects it
+// again, and nothing read it again, so the band kept drawing a queue it never read as off.
+test("the chat's start before the cdd server answers reads the queue again once it does, and draws it on", async ($, on) => {
+  const servers: string[] = []
+  const seeded = seedQueue(on, false, '', QUEUED, false, null, '', servers)
+  seeded.stored.queue = { value: { chat: '', prompts: [] }, version: 1 }
+  const waits = heldClock(on)
+  chatStartAnswers(on)
+  on('agent.list', () => ({ value: [] }) as never)
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  servers.push('cdd')
+  waits.find(wait => wait.ms === QUEUE_READ_RETRY_MS)?.pass()
+  await unawaitedWorkSettled()
+
+  expect((seeded.stored.queue?.value as { is_on?: boolean }).is_on).toBe(true)
+})
+
+test("the chat's start shows no failure while the cdd server is not answering yet", async ($, on) => {
+  const seeded = seedQueue(on, false, '', QUEUED, false, null, '', [])
+  seeded.stored.queue = { value: { chat: '', prompts: [] }, version: 1 }
+  heldClock(on)
+  chatStartAnswers(on)
+  on('agent.list', () => ({ value: [] }) as never)
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  await unawaitedWorkSettled()
+
+  expect(seeded.stored.failure?.value ?? null).toBeNull()
+})
+
+test("the chat's start shows the failure once the cdd server has not answered on any try", async ($, on) => {
+  const seeded = seedQueue(on, false, '', QUEUED, false, null, '', [])
+  seeded.stored.queue = { value: { chat: '', prompts: [] }, version: 1 }
+  const waits = heldClock(on)
+  chatStartAnswers(on)
+  on('agent.list', () => ({ value: [] }) as never)
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  for (let tried = 0; tried < 100; tried++) {
+    await unawaitedWorkSettled()
+    const read = waits.filter(wait => wait.ms === QUEUE_READ_RETRY_MS)
+    if (read.length <= tried) break
+    read[tried]!.pass()
+  }
+  await unawaitedWorkSettled()
+
+  expect((seeded.stored.failure?.value as { failure?: string } | null)?.failure).toContain('The queue did not change')
+})
+
+// A reload that drew the band with its queue never read in this chat, and raised no session.start, left it drawing Start.
+test('a band drawn with its queue never read in this chat reads it, and draws it on', async ($, on) => {
+  const seeded = seedQueue(on, false)
+  seeded.stored.queue = { value: { chat: '', prompts: [] }, version: 1 }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await new Promise(resolve => setTimeout(resolve, 0))
+  await unawaitedWorkSettled()
+  await ui.unmount()
+
+  expect((seeded.stored.queue?.value as { is_on?: boolean }).is_on).toBe(true)
 })
 
 // A change answered with something other than success is a QueueCallFailed: the queue stays as the server last

@@ -13,8 +13,8 @@ import {
   followTakenPrompt,
   finishPlan,
   noteDecisionAsked,
-  refreshQueue,
-  reportUnreachableRobots,
+  readQueueAtStart,
+  readUnreadQueue,
   finishTurn,
   finishAgentTurn,
   startAgentTurn,
@@ -55,12 +55,12 @@ export const register: Register = on => {
     await switchPerfLog($)
     // A new session draws the band again with its focus ring on no element.
     BAND_RINGS.forgetAll()
-    // The queue lives on the cdd server: the agent or a session starting in this chat may already have queued prompts.
-    await refreshQueue($)
     // A chat started again may hold none of the queue's rules it was given before.
     await forgetGivenRules($)
-    // A restart ends every robot this chat started: say which are gone, with their cards and uncommitted changes.
-    await reportUnreachableRobots($)
+    // The queue lives on the cdd server: the agent or a session starting in this chat may already have queued prompts.
+    // Read until the server answers, as it does not while /reload-plugins connects it again; then, as a restart ends
+    // every robot this chat started, say which are gone, with their cards and uncommitted changes.
+    await readQueueAtStart($)
     // The robots still at work after a reload are drawn working, from the engine's list, until each ends.
     await checkAgentsAtWork($)
 
@@ -220,6 +220,8 @@ export const register: Register = on => {
     try {
       const startedAt = Date.now()
       const [drawn, brief] = await Promise.all([currentQueue($), currentRobotBrief($)])
+      // A queue never read in this chat, as after a reload that raised no session.start, is read once the draw returns.
+      if (drawn.isUnread) readUnreadQueue($)
       const readAt = Date.now()
       const tree = QueueView($, e, drawn, brief)
       const builtAt = Date.now()
