@@ -15,6 +15,10 @@ export type SyncedSelection = { nodeIds: string[]; files: SyncedFile[] };
 
 // How often a window asks the hub what it should follow. A second keeps the windows in step as a person works.
 export const FOLLOW_EVERY_MILLISECONDS = 1_000;
+// How many asks in a row may fail before the window shows it: a cdd server restarting, as cdd.restart or a repin
+// restarts it, refuses the asks made while it is down, and the ask a second after it answers again. Ten failed in a row
+// is a server that is not coming back, as the chat bar counts its check-ins.
+export const FAILED_FOLLOWS_SHOWN = 10;
 
 type Follower<Payload> = (payload: Payload) => Promise<void> | void;
 
@@ -27,6 +31,7 @@ export class WindowSync {
   readonly id: string;
   private version = 0;
   private following = 0;
+  private failedFollows = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private last: WindowsData | null = null;
   private hasJoined = false;
@@ -62,10 +67,10 @@ export class WindowSync {
   // while the cdd server restarts, is made again at the next ask, so the window still joins once the server answers.
   start(): () => void {
     this.isStarted = true;
-    void this.attempt('Joining the other windows', () => this.rejoin()).finally(() => this.schedule());
+    void this.keepFollowing('Joining the other windows', () => this.rejoin()).finally(() => this.schedule());
     const leave = () => void this.windows.leave(this.id);
     const comeBack = () => {
-      if (document.visibilityState === 'visible') void this.attempt('Following the other windows', () => this.followNow());
+      if (document.visibilityState === 'visible') void this.keepFollowing('Following the other windows', () => this.followNow());
     };
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', comeBack);
@@ -151,7 +156,7 @@ export class WindowSync {
   private schedule(): void {
     if (!this.isStarted) return;
     this.timer = setTimeout(() => {
-      void this.attempt('Following the other windows', () => this.followNow()).then(() => {
+      void this.keepFollowing('Following the other windows', () => this.followNow()).then(() => {
         this.schedule();
       });
     }, FOLLOW_EVERY_MILLISECONDS);
@@ -164,13 +169,31 @@ export class WindowSync {
     };
   }
 
+  // An ask the window makes by itself, every second: one that fails is made again at the next second, and shows only
+  // once asks have failed FAILED_FOLLOWS_SHOWN times in a row, with the last one's reason, so a restart passes unseen.
+  private async keepFollowing(what: string, work: () => Promise<unknown>): Promise<void> {
+    try {
+      await work();
+      this.failedFollows = 0;
+    } catch (cause) {
+      this.failedFollows += 1;
+      if (this.failedFollows !== FAILED_FOLLOWS_SHOWN) return;
+      this.failed(`${what} failed ${FAILED_FOLLOWS_SHOWN} times in a row: ${reasonOf(cause)}`);
+    }
+  }
+
+  // Something a person did, such as turning synchronization on: a failure shows at once.
   private async attempt(what: string, work: () => Promise<unknown>): Promise<void> {
     try {
       await work();
     } catch (cause) {
-      this.failed(`${what} failed: ${cause instanceof Error ? cause.message : String(cause)}`);
+      this.failed(`${what} failed: ${reasonOf(cause)}`);
     }
   }
+}
+
+function reasonOf(cause: unknown): string {
+  return cause instanceof Error ? cause.message : String(cause);
 }
 
 // A window keeps its id while its tab is open, across a reload, so the hub does not count it twice.
