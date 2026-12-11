@@ -88,6 +88,8 @@ CALLS = (
     ("ux-map.new_screen", {**_at("shop"), "name": "Checkout"}),
     ("ux-map.rename", {**_at("shop"), "name": "Bookshop"}),
     ("ux-map.edit_field", {**_at("shop"), "field": "theme_tokens", "text": "brand.css"}),
+    ("ux-map.edit_field", {**_at("shop"), "field": "production_views", "text": '{"BooksView": "src/books/BooksView.tsx"}'}),
+    ("ux-map.edit_field", {**_at("shop"), "field": "prototype_screen", "text": '{"component": "Shop", "file": "shop/Shop.dc.html"}'}),
     ("screen.rename", {**_at(LIST), "name": "Book Shelf"}),
     ("screen.edit_description", {**_at(LIST), "description": "Every book the shop sells."}),
     ("screen.edit_field", {**_at(LIST), "field": "layout", "text": "grid"}),

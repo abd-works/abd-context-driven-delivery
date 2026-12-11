@@ -13,6 +13,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap, RecordSpan
 from cdd_guidance.practices.ux.model.nodes import SCREEN_REFERENCE_KINDS, Control, Screen
 from cdd_guidance.practices.ux.model.ux_node import FieldNotEditable
+from cdd_guidance.practices.ux.model.ux_map import FieldNotAMapping
 from cdd_guidance.practices.ux.ux import Ux
 from harness.graph.change_log import NodeChange
 from harness.graph.edge import NAMED_ON_FACT
@@ -37,6 +38,9 @@ class _EditedMap:
 
     def node(self, node_type: str, name: str):
         return next(node for node in self.nodes.nodes() if node.type == node_type and node.name == name)
+
+    def ux_map(self):
+        return next(node for node in self.nodes.nodes() if node.type == "UxMap")
 
     @property
     def lines(self) -> list[str]:
@@ -130,6 +134,28 @@ with description("a node of a UX map edited in its JSON document"):
 
         with it("should be refused before any line is written"):
             expect(lambda: self.map.node("Control", "Browse").field_edited("regions", "x")).to(raise_error(FieldNotEditable))
+
+        with it("should leave the file as it was"):
+            expect(self.map.lines).to(equal(_LINES))
+
+    # Card e2fc71b7fec8: no node tool set the story canvas's settings, which the map keeps as mappings.
+    with context("the map's production views edited"):
+        with before.all:
+            self.map = _EditedMap()
+            self.map.ux_map().edit_field("production_views", '{"CartView": "src/cart/CartView.tsx"}')
+
+        with it("should give the graph's map the mapping"):
+            expect(self.map.ux_map().get_fact("production_views")).to(equal({"CartView": "src/cart/CartView.tsx"}))
+
+        with it("should leave the graph as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
+    with context("the map's production views edited with text that is no JSON object"):
+        with before.all:
+            self.map = _EditedMap()
+
+        with it("should be refused before any line is written"):
+            expect(lambda: self.map.ux_map().edit_field("production_views", "CartView")).to(raise_error(FieldNotAMapping))
 
         with it("should leave the file as it was"):
             expect(self.map.lines).to(equal(_LINES))

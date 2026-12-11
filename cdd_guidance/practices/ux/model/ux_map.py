@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, List
 
@@ -37,6 +39,15 @@ class ScreenNotOnMap(KeyError):
         self.name = name
 
 
+class FieldNotAMapping(ValueError):
+    """An edit of one of the map's mapping fields, such as production_views, whose text is no JSON object."""
+
+    def __init__(self, ux_map: "UxMap", field: str, text: str) -> None:
+        super().__init__(f"The UX map {ux_map.name!r} keeps {field} as a mapping; write it as a JSON object, such as "
+                         f'{{"BoardView": "space/kanban/app/src/board/BoardView.tsx"}}, not {text!r}')
+        self.field = field
+
+
 @agent_toolset
 class UxMap(UxNode, FormatAdapter):
     """A UX map: its screens, the transitions between them, its content types and navigation components, and its
@@ -44,7 +55,9 @@ class UxMap(UxNode, FormatAdapter):
 
     _semantic_type_name = "UxMap"
     graph_facts = ("scope", "position_settings", "theme", "theme_tokens", "prototype_screen", "production_views")
-    editable_fields = ("theme", "theme_tokens")
+    editable_fields = ("theme", "theme_tokens", "prototype_screen", "production_views")
+    # The fields the map keeps as a mapping, whose edit's text is that mapping written as a JSON object.
+    MAPPING_FIELDS = ("prototype_screen", "production_views")
 
     screen_type: type[Screen] = Screen
     region_type: type[Region] = Region
@@ -88,10 +101,23 @@ class UxMap(UxNode, FormatAdapter):
     @persisted
     def edit_field(self, field: str, text: str) -> UxMap:
         """Write text as the map's field in its file, and answer the map (``UxNode.field_edited``): its theme, the one
-        theme of the design system every screen is drawn in, or its theme_tokens, the path from the map's folder of the
+        theme of the design system every screen is drawn in; its theme_tokens, the path from the map's folder of the
         stylesheet that holds that theme's design tokens, such as the brand's, whose colours a screen draws with
-        (``colours-from-the-theme``)."""
-        return self.field_edited(field, text)
+        (``colours-from-the-theme``); or one of the story canvas's settings, each a mapping written as a JSON object:
+        prototype_screen, the component that draws every screen, and production_views, each view's production
+        component by its path (``screen-files-from-production``). Text for a mapping that is no JSON object is refused
+        before any line is written (*FieldNotAMapping*)."""
+        return self.field_edited(field, self._mapping_of(field, text) if field in self.MAPPING_FIELDS else text)
+
+    def _mapping_of(self, field: str, text: str) -> dict:
+        """text, the edit of a mapping field, read as the JSON object it writes."""
+        try:
+            mapping = json.loads(text)
+        except json.JSONDecodeError as unread:
+            raise FieldNotAMapping(self, field, text) from unread
+        if not isinstance(mapping, dict):
+            raise FieldNotAMapping(self, field, text)
+        return mapping
 
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
