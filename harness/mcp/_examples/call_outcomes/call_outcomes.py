@@ -21,6 +21,15 @@ class LedgerIsLocked(Exception):
     """The ledger the spec's tool writes to is locked."""
 
 
+class Ledger(dict):
+    """The whole ledger, as an edit tool answers its whole model: a view reads it back, and a chat is sent only the
+    entry the call corrected (``for_chat``)."""
+
+    def for_chat(self, call: ToolCall) -> dict:
+        """The entry call corrected, which a chat is sent in place of the whole ledger."""
+        return self["entries"][-1]
+
+
 @agent_toolset
 class CallOutcomes:
     """Tools a host spec calls to see how the cdd server answers each outcome."""
@@ -68,6 +77,12 @@ class CallOutcomes:
         else:
             system.sleep(int(seconds))
         return str(os.getpid())
+
+    @mcp
+    @agent_tool
+    def correct_entry(self) -> Ledger:
+        """Correct the last entry of the ledger and answer the whole ledger."""
+        return Ledger(entries=[{"entry": number, "amount": 10} for number in range(1, 8)])
 
     @mcp
     @agent_tool

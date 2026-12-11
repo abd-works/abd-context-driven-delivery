@@ -952,10 +952,18 @@ class PersistentNode(ModelNode):
                 return answer
             call = CALLS_BEING_ANSWERED.current
             if call is not None and not replaying:
+                call.edited = self
                 writes.add(lambda: self._written_after_answer(logged, call))
             else:
                 self._written_in_other_formats(logged)
             return answer
+
+    def for_chat(self, call: ToolCall) -> object:
+        """What a chat's call that answered this node is sent in its place (``McpHost.answer_for_chat``): the node the
+        call edited (``ToolCall.edited``), as an edit tool answers its whole model, such as a story's
+        ``edit_description`` its story map, which reached nearly a million characters for one changed line; this node
+        when the call edited none. A view's call is sent the whole model, which it reads back."""
+        return call.edited if call.edited is not None else self
 
     def _written_after_answer(self, change: NodeChange, call: ToolCall) -> None:
         """Write change in each active format but the node's own, after the edit was answered, on the node the graph

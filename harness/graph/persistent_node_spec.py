@@ -5,7 +5,7 @@ each practice."""
 import tempfile
 from pathlib import Path
 
-from expects import be_empty, contain, equal, expect, raise_error
+from expects import be, be_empty, contain, equal, expect, raise_error
 from mamba import before, context, description, included_context, it, shared_context
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
@@ -124,10 +124,10 @@ def _again(failure: Exception | None) -> None:
         raise failure
 
 
-def _renamed_in_a_call(node, name: str, seen, chat: bool = False, from_a_view: bool = False):
-    """Rename node in a call a view made, or a chat, holding the log's turn until the call answers, as the cdd server's
-    call does, and answer what seen sees when it answers."""
-    call = ToolCall(request=ToolRequest(answers_a_chat=chat, from_a_view=from_a_view))
+def _renamed_in_a_call(node, name: str, seen, chat: bool = False, from_a_view: bool = False, call: ToolCall | None = None):
+    """Rename node in a call a view made, or a chat, or in call, holding the log's turn until the call answers, as the
+    cdd server's call does, and answer what seen sees when it answers."""
+    call = call or ToolCall(request=ToolRequest(answers_a_chat=chat, from_a_view=from_a_view))
     turns, answering = node.persisted_on.changes.taking_turns, CALLS_BEING_ANSWERED.answering(call)
     turns.acquire()
     answering.__enter__()
@@ -190,6 +190,21 @@ with shared_context("a persistent node of a practice"):
 
         with it("should record its own format passed the change"):
             expect(self.graph.changes.position_of(MARKDOWN)).to(equal(1))
+
+    # Card 354188e4ae03: an edit tool answers its whole model, a story's its story map of nearly a million characters,
+    # which a chat is sent only the node edited in place of.
+    with context("that is renamed in a chat's call whose answer is its whole model"):
+        with before.each:
+            self.call = ToolCall(request=ToolRequest(answers_a_chat=True))
+            _renamed_in_a_call(self.node, "Basket", lambda: None, call=self.call)
+            self.whole_model = PRACTICE_NODES[self.practice][1](type(self.node))
+
+        with it("should offer the chat the node the call edited in place of the whole model"):
+            expect(self.whole_model.for_chat(self.call)).to(be(self.node))
+
+    with context("that is answered to a chat's call that edited nothing"):
+        with it("should offer the chat itself"):
+            expect(self.node.for_chat(ToolCall(request=ToolRequest(answers_a_chat=True)))).to(be(self.node))
 
     with context("that is renamed while a format active for the graph is switched off for its fidelity"):
         with before.each:

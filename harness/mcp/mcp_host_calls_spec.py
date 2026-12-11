@@ -22,7 +22,7 @@ from mamba import after, before, context, description, it
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 
 from harness.mcp.front_door import CALLER_PORT_HEADER
-from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER
+from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER, VIEW_HEADER
 from harness.mcp.mcp_address import LONG_CALL_SECONDS
 from harness.mcp.mcp_server import CALL_SECONDS, ChatProtocol, McpHost, ToolNotEnrolled
 
@@ -31,10 +31,11 @@ _MOVED_CHAT = "7a2d9c4e-1111-2222-3333-444455556666"
 _CHAT_PROCESS = "40364"
 
 
-def _call(chat: ChatProtocol, name: str, project: Path, chat_id: str = "", chat_process: str = "", client: tuple[str, int] | None = None) -> types.CallToolResult:
+def _call(chat: ChatProtocol, name: str, project: Path, chat_id: str = "", chat_process: str = "", client: tuple[str, int] | None = None, view: bool = False) -> types.CallToolResult:
     """Send one tools/call request to the host's protocol handler, as a chat that started on project sends it; with
     chat_id, as the Claude Code chat of that id; with chat_process, from the Claude Code process of that id; with
-    client, over the connection whose caller's end is that address, as the lane's front door names its port."""
+    client, over the connection whose caller's end is that address, as the lane's front door names its port; with view,
+    from a view, as the generated CddConnection marks its calls."""
     handler = chat.protocol.request_handlers[types.CallToolRequest]
     request = types.CallToolRequest(method="tools/call", params=types.CallToolRequestParams(name=name, arguments={}))
     headers = {
@@ -42,6 +43,7 @@ def _call(chat: ChatProtocol, name: str, project: Path, chat_id: str = "", chat_
         **({CHAT_HEADER: chat_id} if chat_id else {}),
         **({CHAT_PROCESS_HEADER: chat_process} if chat_process else {}),
         **({CALLER_PORT_HEADER: str(client[1])} if client else {}),
+        **({VIEW_HEADER: "true"} if view else {}),
     }
     chat = SimpleNamespace(headers=headers)
     token = request_ctx.set(RequestContext(request_id=1, meta=None, session=None, lifespan_context=None, request=chat))
@@ -77,6 +79,15 @@ with description("a cdd server answering a chat's tool calls") as self:
     with context("with a tool that answers"):
         with it("should answer with what the tool returned"):
             expect(_call(self.chat, "cdd.ping", self.project).content[0].text).to(equal("pong"))
+
+    # Card 354188e4ae03: every node tool answers its whole story map, so one story.edit_description sent a chat 879,054
+    # characters; a chat is sent what the answer offers it (for_chat), a view the whole model it reads back.
+    with context("with an edit tool whose answer offers a chat only what the call edited"):
+        with it("should send a chat only that"):
+            expect(json.loads(_call(self.chat, "call-outcomes.correct_entry", self.project).content[0].text)).to(equal({"entry": 7, "amount": 10}))
+
+        with it("should send a view the whole answer"):
+            expect(len(json.loads(_call(self.chat, "call-outcomes.correct_entry", self.project, view=True).content[0].text)["entries"])).to(equal(7))
 
     with context("from a chat that started on the project"):
         with it("should work on that project"):

@@ -901,8 +901,17 @@ class McpHost:
         # The answer is read into JSON while the call is still the one being answered: properties such as a board's
         # active ticket depend on the chat that asked, and read after the call they would answer for no chat.
         with CALLS_BEING_ANSWERED.answering(call):
-            value = self.answer(call)
+            value = self._sent_to(call, self.answer(call))
             return value if isinstance(value, str) else data_of(value)
+
+    def _sent_to(self, call: ToolCall, value: object) -> object:
+        """What call's caller is sent of value, its tool's answer: for a chat's agent, what value offers a chat in its
+        place (``for_chat``), such as the one node an edit tool changed instead of the whole story map it answers, which
+        reached nearly a million characters for one line; a view, which reads the whole model back, is sent value."""
+        for_chat = getattr(value, "for_chat", None)
+        if call.request.from_a_view or not callable(for_chat):
+            return value
+        return for_chat(call)
 
     def dispatch(self, name: str, arguments: dict[str, object] | None = None, project: Path | None = None) -> object:
         """Run one tool call made in process on project; one that names no project works on the folder ``CDD_PROJECT``

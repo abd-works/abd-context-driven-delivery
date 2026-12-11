@@ -191,6 +191,9 @@ class ToolCall:
         self.last_progress = ""
         """What the call's tool last said it is doing, kept whether or not anyone listens, so a call waiting for this
         one, as for the graph it is reading, tells its own caller what it waits on."""
+        self.edited: object | None = None
+        """The node an edit tool changed for this call, which a chat is sent in place of the whole model the tool
+        answers (``PersistentNode.for_chat``); none for a call that edited no node."""
         self._session: CallSession | None = None
 
     def report_progress(self, message: str) -> None:
@@ -215,13 +218,13 @@ class ToolCall:
         """The call one lane's server handed this one, which mcp_host answers for the chat that sent it: the tool, its
         arguments, its project, and its chat, as the sending lane wrote them (``as_sent``)."""
         chat = ChatPointer.from_request(str(sent.get("chat") or ""))
-        request = ToolRequest(chat, str(sent.get("tool") or ""), mcp_host, answers_a_chat=True)
+        request = ToolRequest(chat, str(sent.get("tool") or ""), mcp_host, answers_a_chat=True, from_a_view=bool(sent.get("from_a_view")))
         return cls.sent(dict(sent.get("arguments") or {}), str(sent.get("project") or "") or None, request)
 
     def as_sent(self) -> dict[str, Any]:
-        """This call as one lane's server hands it to the other's, as JSON: the tool, its arguments, its project, and
-        its chat (``from_sent`` reads it back)."""
-        return {"tool": self.request.tool, "arguments": dict(self.arguments), "project": str(self.project or ""), "chat": self.chat_id}
+        """This call as one lane's server hands it to the other's, as JSON: the tool, its arguments, its project, its
+        chat, and whether a view sent it (``from_sent`` reads it back), so the other lane answers a view the whole model."""
+        return {"tool": self.request.tool, "arguments": dict(self.arguments), "project": str(self.project or ""), "chat": self.chat_id, "from_a_view": self.request.from_a_view}
 
     @property
     def chat_id(self) -> str:

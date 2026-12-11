@@ -56,6 +56,21 @@ with description("a tool call one lane's server hands the other's"):
     with it("should be answered for that chat by the host that received it"):
         expect((self.received.request.mcp_host, self.received.request.answers_a_chat)).to(equal((self.host, True)))
 
+    with it("should arrive as a chat's call, not a view's"):
+        expect(self.received.request.from_a_view).to(equal(False))
+
+    # Card 354188e4ae03: a view is sent the whole model an edit answers, a chat only the node edited, so a view's call
+    # handed to the other lane has to arrive as a view's.
+    with context("that a view sent"):
+        with before.each:
+            from harness.agent_tools.tool_call import ToolRequest
+
+            sent = ToolCall({}, self.project, ToolRequest(tool="story.rename", from_a_view=True)).as_sent()
+            self.received_from_view = ToolCall.from_sent(sent, self.host)
+
+        with it("should arrive as a view's call"):
+            expect(self.received_from_view.request.from_a_view).to(equal(True))
+
 
 with description("a session asked for by its file in a process where no sessions are registered"):
     with it("should refuse, naming the session file"):
