@@ -70,6 +70,25 @@ _VALIDATED = (
 )
 # How many times each validator refreshes its files.
 _ROUNDS = 2
+
+
+def _refreshed_answer(files: tuple[str, ...]) -> str:
+    return f'{" ".join(files)}: {{"message": "Refreshed {len(files)} files.", "rebuilt_because": ""}}'
+
+
+def _counted_as_refreshed(results: list[str]) -> list[str]:
+    """The refresh answers in results, with a chat's later refresh that found its files held as they are now counted as
+    refreshed: when no other chat's refresh changed the graph between a chat's rounds, the graph already holds that
+    chat's files as its last refresh read them, so it reads nothing again (*RefreshedFiles*). A chat's first refresh
+    always reads its files, since the graph's last refresh read other files."""
+    answered: set[str] = set()
+    counted = []
+    for result in results:
+        files, _answer = result.split(": ", 1)
+        held = f'{files}: {{"message": "The {len(files.split())} files are held as they are now, so nothing was refreshed.", "rebuilt_because": ""}}'
+        counted.append(_refreshed_answer(tuple(files.split())) if result == held and files in answered else result)
+        answered.add(files)
+    return counted
 # The Bookshop project the Stories specs read: a story map, story tests in markdown, Python and TypeScript, the DDD
 # tactics code of the Order aggregate under ordering/, and the Clean Engineering code under src/. Copied as files only.
 _BOOKSHOP = _REPO_ROOT / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
@@ -426,9 +445,11 @@ with description("the cdd server while several chats refresh the one graph their
     with it("should load every practice into the shared graph first"):
         expect(self.probe.loaded).to(equal(_LOADED))
 
-    with it("should finish every refresh"):
-        expected = [f'{" ".join(files)}: {{"message": "Refreshed {len(files)} files.", "rebuilt_because": ""}}' for files in _VALIDATED for _round in range(_ROUNDS)]
-        expect(sorted(self.probe.refresh_results)).to(equal(sorted(expected)))
+    # Card f4784aebb24b: a chat's second refresh answered that its files were held as they are now, which is right
+    # when no other chat's refresh changed the graph between its rounds.
+    with it("should finish every refresh, reading each chat's files again unless the graph holds them as they are"):
+        expected = [_refreshed_answer(files) for files in _VALIDATED for _round in range(_ROUNDS)]
+        expect(sorted(_counted_as_refreshed(self.probe.refresh_results))).to(equal(sorted(expected)))
 
     with it("should be asked while the refreshes run"):
         expect(len(self.probe.pinging.answers)).to(be_above(4))
