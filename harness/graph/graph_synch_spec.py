@@ -1,6 +1,7 @@
 """graph.synch over many changes of its change log: each format's passes are held while the synch runs, as a batch of
 edits holds them, and kept on disk when it ends, one position line for each format written together with one flush,
-never a line and a flush for every change passed; a write that fails keeps the passes made before it (issue #201: a
+never a line and a flush for every change passed; a write that fails keeps the passes made before it,
+and is told once, its format not synched again by the synch's later passes (issue #201: a
 synch over hundreds of changes held a server thread for over a minute, appending and syncing one line per change)."""
 
 import shutil
@@ -139,3 +140,6 @@ with description("graph.synch over many changes of its change log"):
         with it("should keep the passes before the failed write, read back by another log of the file"):
             again = ChangeLog(self.folder / "failed" / "change-log.jsonl")
             expect((again.position_of(_MARKDOWN), again.position_of(_DRAWING))).to(equal((_CHANGES - 1, _CHANGES - 1)))
+
+        with it("should tell each format's failed write once"):
+            expect([failure.format for failure in self.graph.failures_told.told]).to(equal(["markdown", "drawio"]))

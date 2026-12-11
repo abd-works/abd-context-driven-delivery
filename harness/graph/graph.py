@@ -1874,6 +1874,8 @@ class Graph(GraphExplorer):
         self.file_texts = FileTexts(self._read_as_is, self._written_as_is)
         # Held while a synch writes the changes the formats are behind on (``synch``), so two never write one change.
         self._synching = threading.Lock()
+        # The key of each fidelity's format whose write failed in the synch running now, which its later passes skip.
+        self._failed_in_synch: set[str] = set()
         # Whether an edit made now puts off building its tool's answer, as each edit of a batch but the last does
         # (NodeBatch), since its answer is not sent and a node tool answers its whole model.
         self.answers_put_off = False
@@ -1950,14 +1952,16 @@ class Graph(GraphExplorer):
     def _synched_all(self, call: ToolCall) -> FormatsSynched:
         """Write every change each active format has not written, as ``synch`` says, while the synch is held, its passes
         held as a batch's are (``ChangeLog.passes_held``): each format's last position is kept on disk once, when the
-        synch ends, never a line and a flush for every change passed (GitHub #201)."""
+        synch ends, never a line and a flush for every change passed (GitHub #201). A format whose write failed is
+        not synched again by the synch's later passes, so its failure is told once and the write not tried again."""
         written, caught_up = 0, None
         log = self.changes
+        self._failed_in_synch = set()
         with log.passes_held(lambda passed, position: None):
             # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so
             # the formats are synched again until a pass writes nothing.
             while caught_up != 0:
-                caught_up = sum(self._synched(each, call) for each in self.active_fidelity_formats)
+                caught_up = sum(self._synched(each, call) for each in self.active_fidelity_formats if each.key not in self._failed_in_synch)
                 written += caught_up
         behind = [(each, log.waiting_for(each)) for each in self.active_fidelity_formats]
         waiting = [{"format": each.key, "position": changes[0].position, "failure": log.failure_of(each.format)} for each, changes in behind if changes]
@@ -2032,6 +2036,7 @@ class Graph(GraphExplorer):
                 failed = FailedWrite(change, format, change.file, str(gone))
                 log.failed(format, failed.said, Path(change.file))
                 self.failures_told.failed(failed)
+                self._failed_in_synch.add(written.key)
                 break
             if written not in node.fidelity_formats_of(format):
                 # A change logged before changes named their practice, made on another practice's node.
@@ -2042,6 +2047,7 @@ class Graph(GraphExplorer):
                 log.passed(written, change.position)
                 continue
             if not self._written_or_told(node, format, change):
+                self._failed_in_synch.add(written.key)
                 break
             if log.position_of(written) < change.position:
                 break
