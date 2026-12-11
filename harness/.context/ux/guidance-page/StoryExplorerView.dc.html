@@ -15,13 +15,22 @@ body{margin:0}
 </style>
 </helmet>
 <!-- StoryExplorerView: the Story Explorer and Story Editor panes, drawn as the canvas's story explorer draws its rows (screens/explorer.dc.html) -->
-<div style="display: flex; flex-direction: column; gap: 0; min-width: 0">
+<div style="display: flex; gap: 8px; min-width: 0; align-items: stretch">
+<sc-if value="{{hasScreen}}" hint-placeholder-val="{{false}}"><div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; border: 1px solid #2A2A2A; border-radius: 4px; background: #0A0A0B">
+<div style="display: flex; gap: 8px; align-items: center; padding: 4px 8px; border-bottom: 1px solid #2A2A2A; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: #9B9BA8"><span style="color: #E5531A">▶</span><span>{{screenTitle}}</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 6px">
+<div style="height: 14px; border-radius: 3px; background: #1B1B20"></div>
+<div style="display: flex; gap: 4px"><sc-for list="{{screenPanes}}" as="pane" hint-placeholder-count="2"><div style="flex: 1 1 0; min-height: 48px; border: 1px solid #2A2A2A; border-radius: 3px; padding: 3px 5px; font-size: 10px; color: #9B9BA8">{{pane}}</div></sc-for></div>
+</div>
+</div></sc-if>
+<div style="{{treeStyle}}">
 <sc-for list="{{rows}}" as="line" hint-placeholder-count="4">
 <div class="gp-row" style="{{line.style}}"><span style="{{line.chevStyle}}">{{line.chev}}</span><span style="{{line.dotStyle}}"></span><img src="{{line.kindSrc}}" alt="{{line.kind}}" title="{{line.kind}}" style="{{line.kindStyle}}"><span style="{{line.glyphStyle}}">{{line.glyph}}</span><span style="{{line.textStyle}}">{{line.text}}</span><sc-for list="{{line.chips}}" as="chip" hint-placeholder-count="0"><span style="{{chip.style}}">{{chip.text}}</span></sc-for></div>
 </sc-for>
 </div>
+</div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"lines": {"editor": null}, "kind": {"editor": null}, "$preview": {"width": 480, "height": 320}}'>
+<script type="text/x-dc" data-dc-script data-props='{"lines": {"editor": null}, "kind": {"editor": null}, "screen": {"editor": null}, "$preview": {"width": 480, "height": 320}}'>
 const LINE_LOOK = { '': 'color: #F4F4F5;', chg: 'color: #F2A07A;', bar: 'color: #F4F4F5; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 #F2A07A;', sel: 'color: #FFFFFF; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 #C64514;', new: 'color: #22C55E; background: rgba(34,197,94,0.10);', gone: 'color: #9B9BA8; text-decoration: line-through;', open: 'color: #F4F4F5; background: #1B1B20; box-shadow: inset 2px 0 0 #E5531A;', menu: "color: #9B9BA8; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;", ro: 'color: #9B9BA8; font-style: italic;', edit: 'color: #F4F4F5; border: 1px solid #2A2A2A;', comment: 'color: #F4F4F5; background: rgba(245,158,11,0.10);', refused: 'color: #EF4444; background: rgba(239,68,68,0.10);', hit: 'color: #F4F4F5; background: rgba(229,83,26,0.10);', dim: 'color: #9B9BA8; opacity: 0.5;', warn: 'color: #F59E0B; background: rgba(245,158,11,0.10);', err: 'color: #EF4444; background: rgba(239,68,68,0.10);' };
 // The mark the Knowledge Graph app draws before a node of each kind (harness/graph/app/labels/kind-mark.tsx), in place of a
 // chip naming the kind in words, so the mockup shows the icons the app shows.
@@ -163,7 +172,13 @@ class Component extends DCLogic {
     const lines = this.props.lines || [];
     const kind = this.props.kind || '';
     const colors = COLORS;
-    return { rows: lines.map((l, i, all) => kind === 'explorer' && l.mark !== 'menu' ? explorerRow(all, i) : plainRow(kind, l, colors)) };
+    // The Story Explorer pane is the explorer the canvas renders: the live screen of the step picked on the left, the
+    // story hierarchy on the right; the Story Editor pane is the hierarchy alone
+    const screen = this.props.screen || {};
+    const hasScreen = kind === 'explorer';
+    return { rows: lines.map((l, i, all) => kind === 'explorer' && l.mark !== 'menu' ? explorerRow(all, i) : plainRow(kind, l, colors)),
+      hasScreen, screenTitle: 'live screen · ' + (screen.title || 'Guidance page'), screenPanes: screen.panes || ['Board', 'Story UI'],
+      treeStyle: 'display: flex; flex-direction: column; gap: 0; min-width: 0; ' + (hasScreen ? 'flex: 1 1 0;' : 'flex: 1 1 auto;') };
   }
 }
 </script>
