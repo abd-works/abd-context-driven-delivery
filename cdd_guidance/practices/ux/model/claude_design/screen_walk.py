@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, List, Mapping, Optional, Sequence
 
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import CanvasExplorer, ExplorerScenario, PlayedScenario
+from cdd_guidance.practices.ux.model.claude_design.canvas_file import CanvasFile
 from cdd_guidance.practices.ux.model.claude_design.fixture_screen import ScenarioNotLoaded
 
 if TYPE_CHECKING:
@@ -222,8 +223,7 @@ class ScreenWalkReport:
 
     def write(self, path: Path) -> Path:
         """Save the report's table at path."""
-        path.write_text(self.markdown(), encoding="utf-8")
-        return path
+        return CanvasFile(path).write_text(self.markdown())
 
 
 @dataclass(frozen=True)
@@ -303,7 +303,7 @@ class StoryCanvasWalk:
         try:
             for slug in {stop.scenario.screen for stop, _ in compared}:
                 path = folder / f"{slug}{BESIDE_SUFFIX}"
-                path.write_text(beside[slug], encoding="utf-8")
+                CanvasFile(path).write_text(beside[slug])
                 written.append(path)
             prototype = _render([{"artboard": str((folder / f"{stop.scenario.screen}{BESIDE_SUFFIX}").resolve()), "props": stop.props}
                                  for stop, _ in compared])

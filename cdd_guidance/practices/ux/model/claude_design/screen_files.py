@@ -24,12 +24,12 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping, Optional, Sequence
 
+from cdd_guidance.practices.ux.model.claude_design.canvas_file import CanvasFile
 from harness.annotations.name import Name
 
 # A script or stylesheet tag, its link (src or href) in group 2, and the line break after it.
@@ -110,12 +110,11 @@ class ScreenFiles:
         converted = ContainerCss().converted(texts)
         for path, original, text in zip(stylesheets, texts, converted):
             if text != original:
-                path.write_text(text, encoding="utf-8")
+                CanvasFile(path).write_text(text)
         styles = iter(converted[len(stylesheets):])
         for target, text in markups.items():
             copy = project / target
-            copy.parent.mkdir(parents=True, exist_ok=True)
-            copy.write_text(_STYLE_BLOCK.sub(lambda block: block.group(1) + next(styles) + block.group(3), text), encoding="utf-8")
+            CanvasFile(copy).write_text(_STYLE_BLOCK.sub(lambda block: block.group(1) + next(styles) + block.group(3), text))
             written.append(copy)
         return written
 
@@ -211,10 +210,11 @@ class ScreenFiles:
         return None
 
     def _copy(self, source: Path, target: Path) -> Path:
-        """Copy the file or folder source to target, over what is there."""
-        target.parent.mkdir(parents=True, exist_ok=True)
+        """Copy the file or folder source to target, over what is there, each file as a canvas file is written."""
         if Path(source).is_dir():
-            shutil.copytree(source, target, dirs_exist_ok=True)
+            for file in sorted(path for path in Path(source).rglob("*") if path.is_file()):
+                CanvasFile(target / file.relative_to(source)).copy_from(file)
+            target.mkdir(parents=True, exist_ok=True)
         else:
-            shutil.copyfile(source, target)
+            CanvasFile(target).copy_from(source)
         return target

@@ -51,6 +51,17 @@ with description("a file written whole by staging its text beside it") as self:
         with it("should leave nothing beside it"):
             expect([path.name for path in self.folder.iterdir()]).to(equal(["edited-graph.json"]))
 
+    # Card 684bf0955500: the story canvas copies screenshots and the files a screen needs, which are not all text.
+    with context("written as bytes"):
+        with before.each:
+            FileSwap(self.file).write_bytes(b"\x89PNG\r\n")
+
+        with it("should hold the bytes as they were given"):
+            expect(self.file.read_bytes()).to(equal(b"\x89PNG\r\n"))
+
+        with it("should leave nothing beside it"):
+            expect([path.name for path in self.folder.iterdir()]).to(equal(["edited-graph.json"]))
+
     with context("in a folder not made yet"):
         with before.each:
             self.file = self.folder / "work" / "edited-graph.json"

@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
 from cdd_guidance.practices.stories.model.story_map import Scenario, Story, StoryMap
+from cdd_guidance.practices.ux.model.claude_design.canvas_file import CanvasFile
 from cdd_guidance.practices.ux.model.claude_design.map_configuration import CanvasConfiguration
 from cdd_guidance.practices.ux.model.claude_design.screen_sources import FIXTURES, ScreenSources
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import StoryCanvasWalk
@@ -49,7 +50,6 @@ from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.design_canvas.canvas import CanvasProject
 from harness.design_canvas.versions import PROJECT_FOLDER, CanvasVersion, CanvasVersions
 from harness.graph.graph import Graph, Node
-from harness.process.file_swap import FileSwap
 
 FIXTURES_FILE = "fixtures/canvas-fixtures.js"
 SCREENS_FOLDER = "screens"
@@ -356,9 +356,7 @@ class ProjectStoryCanvas:
         """Write each file of the drawn canvas into the version's folder at its path; the paths, sorted."""
         written = canvas.files()
         for path, text in written.items():
-            target = version.folder / path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            FileSwap(target).write_text(text)
+            CanvasFile(version.folder / path).write_text(text)
         return sorted(written)
 
     def story_screens(self, screen: StoryScreen) -> Dict[str, StoryScreen]:
@@ -524,9 +522,8 @@ class ProjectStoryCanvas:
                 ScreenSources(project).record(markup.sources(), self.project_root, bundled=markup.bundled())
                 copied.append(markup)
         folder = project / SCREENS_FOLDER
-        folder.mkdir(parents=True, exist_ok=True)
         for slug, screen in screens.items():
-            FileSwap(folder / f"{slug}.dc.html").write_text(screen.html)
+            CanvasFile(folder / f"{slug}.dc.html").write_text(screen.html)
         self._name_prototypes(screens, ux_map)
 
     def _copy_screenshots(self, ux_map: UxMap, project: Path) -> None:
@@ -536,9 +533,7 @@ class ProjectStoryCanvas:
         for screen in ux_map.screens:
             source = (root / screen.image).resolve() if screen.image else None
             if source is not None and source.is_file() and root in source.parents:
-                target = project / screen.image
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source, target)
+                CanvasFile(project / screen.image).copy_from(source)
 
     def _links_lost(self) -> List[str]:
         """What writing ux.json back as the graph's slice would lose, said before anything is written
@@ -555,13 +550,13 @@ class ProjectStoryCanvas:
             if screen.slug in screens:
                 screen.prototype = f"{SCREENS_FOLDER}/{screen.slug}.dc.html"
         if self.graph.practices.named("ux").reading.maps.of(self._ux_file_in_graph) is not None:
-            FileSwap(self._ux_map_file).write_text(ux_map.save())
+            CanvasFile(self._ux_map_file).write_text(ux_map.save())
             return
         for node in self._ux_map_screens():
             slug = str(node.get_fact("slug") or node.name)
             if slug in screens:
                 node.set_fact("prototype", f"{SCREENS_FOLDER}/{slug}.dc.html")
-        FileSwap(self._ux_map_file).write_text(UxGraphSlice(self.graph).text_of(self._ux_file_in_graph))
+        CanvasFile(self._ux_map_file).write_text(UxGraphSlice(self.graph).text_of(self._ux_file_in_graph))
 
 
 @dataclass

@@ -29,10 +29,19 @@ class FileSwap:
         fails on Windows while another process maps it into memory, as ``git diff`` does each tracked file it reads,
         with ``OSError [Errno 22] Invalid argument``; the swap is refused then instead, and tried again until it is
         let go. newline, as ``open`` takes it, writes line endings as they are with ``""``."""
+        self._staged_and_swapped(lambda staged: open(staged, "w", encoding="utf-8", newline=newline), text)
+
+    def write_bytes(self, data: bytes) -> None:
+        """Write data as the whole target, as ``write_text`` writes text: staged beside it, then swapped in."""
+        self._staged_and_swapped(lambda staged: open(staged, "wb"), data)
+
+    def _staged_and_swapped(self, opened, content) -> None:
+        """Make target's folder, write content into a file staged beside target, named for this process and thread so
+        two writers never share one, as opened opens it, and swap it in; a refused swap takes the staged file away."""
         self._target.parent.mkdir(parents=True, exist_ok=True)
         staged = self._target.with_name(f"{self._target.name}.{os.getpid()}.{threading.get_ident()}{STAGED_SUFFIX}")
-        with open(staged, "w", encoding="utf-8", newline=newline) as file:
-            file.write(text)
+        with opened(staged) as file:
+            file.write(content)
         try:
             self.swap_in(staged)
         except OSError:
