@@ -12,7 +12,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.graph.edit_write import EditWrite
 from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileChangedOutside
-from harness.graph.persistent_node import persisted
+from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -152,6 +152,8 @@ def _edited_node(base: type, made) -> object:
             raise ValueError("the name is refused")
         if outcome["written"] is PermissionError:
             raise PermissionError(13, "Permission denied", "cart.md")
+        if outcome["written"] is OwnLinesNotWritten:
+            raise OwnLinesNotWritten(self, "rename")
         self.name = name
         return self
 
@@ -388,6 +390,24 @@ with shared_context("a persistent node of a practice"):
             expect([type(each).__name__ for each in self.graph.failures_told.told]).to(equal(["HandEdit"]))
 
         with it("should keep the change waiting in the log for a synch"):
+            expect(self.graph.changes.behind(MARKDOWN)).to(equal(1))
+
+    # Card 728debd590c3: a change replayed from the log that its own file's lines cannot take stopped graph.synch,
+    # every format after it waiting behind the error.
+    with context("that is replayed from the log into lines its own file cannot take"):
+        with before.each:
+            kind = type(self.node)
+            self.change = self.graph.changes.append(NodeChange(f"{kind.__module__}.{kind.__qualname__}", "cart", "cart.md", "rename", {"name": "Basket"}))
+            self.outcome["written"] = OwnLinesNotWritten
+            self.replaying = _failure(lambda: self.node.replay(self.change))
+
+        with it("should raise nothing, so the replay goes on"):
+            expect(self.replaying).to(equal(None))
+
+        with it("should tell the chat its own format failed"):
+            expect([(type(each).__name__, each.format) for each in self.graph.failures_told.told]).to(equal([("FailedWrite", "markdown")]))
+
+        with it("should keep the change waiting in the log for its own format"):
             expect(self.graph.changes.behind(MARKDOWN)).to(equal(1))
 
     with context("that is renamed from a chat in a file whose hand edit renamed the node"):

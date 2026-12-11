@@ -199,6 +199,24 @@ with description("the lines a scenarios file writes a node on, rendered through 
             expect(self.text()).to(equal(_SCENARIOS))
 
 
+    # Card 728debd590c3: a step continued, or said anew, at a place past the steps its lines hold, as a change the
+    # graph's model holds and the file does not, stopped graph.synch with an IndexError. It fails as a write the
+    # format cannot make, which the chat is told while every other format writes on.
+    with context("of a scenario, rendered with a step continued past the steps its lines hold"):
+        with it("should fail naming the edit"):
+            expect(lambda: Scenario("Gift an order").rendered_on(self.node("Scenario", "Gift an order"), None, "continued", {"at": 9, "keyword": "And", "text": "the ribbon is red"})).to(raise_error(OwnLinesNotWritten, contain("continued")))
+
+        with it("should leave the file as it was"):
+            try:
+                Scenario("Gift an order").rendered_on(self.node("Scenario", "Gift an order"), None, "continued", {"at": 9, "keyword": "And", "text": "the ribbon is red"})
+            except OwnLinesNotWritten:
+                pass
+            expect(self.text()).to(equal(_SCENARIOS))
+
+    with context("of a scenario, rendered with a step said anew past the steps its lines hold"):
+        with it("should fail naming the edit"):
+            expect(lambda: Scenario("Gift an order").rendered_on(self.node("Scenario", "Gift an order"), None, "step_said", {"at": 9, "keyword": "And", "text": "the order holds two books"})).to(raise_error(OwnLinesNotWritten, contain("step_said")))
+
 with description("the kinds of node the markdown adapter writes"):
     with it("should write an example as a row of a scenarios file's examples table"):
         expect(Example.kind_written_by(MarkdownStoryMap)).to(equal(MarkdownExample))

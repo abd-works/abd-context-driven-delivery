@@ -171,16 +171,25 @@ class MarkdownScenario(Scenario):
         elif operation == "edit_description":
             read.description_text = arguments["description"].strip()
         elif operation == "step_said":
-            step = _steps_flat(read)[arguments["at"]]
+            step = self._step_held(read, arguments["at"], operation)
             step.keyword, step.text = arguments["keyword"], arguments["text"]
         elif operation == "continued":
-            _continued(_steps_flat(read)[arguments["at"] - 1], arguments["keyword"], arguments["text"])
+            _continued(self._step_held(read, arguments["at"] - 1, operation), arguments["keyword"], arguments["text"])
         elif operation == "made_outline":
             read.is_outline = True
         elif operation == "example_added":
             read.example_put(arguments["name"], arguments["cells"])
         else:
             raise OwnLinesNotWritten(self, operation)
+
+    def _step_held(self, read: "MarkdownScenario", at: int, operation: str) -> "Step":
+        """The at-th step its lines hold, counting each And and But; refused (*OwnLinesNotWritten*) when they hold
+        fewer, as when the model the edit was made on holds steps the file does not, so the format fails that write
+        alone and every other write goes on."""
+        steps = _steps_flat(read)
+        if not 0 <= at < len(steps):
+            raise OwnLinesNotWritten(self, operation)
+        return steps[at]
 
     def example_put(self, name: str, cells: Dict[str, str]) -> None:
         """Put in a row named name, saying cells, after the last row of its Examples table, under the table's columns;

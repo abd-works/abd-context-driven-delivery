@@ -1083,6 +1083,14 @@ class PersistentNode(ModelNode):
                 raise EditNotSaved(failure) from error
             self._told_failed(failure, log)
             return self.unwritten()
+        except OwnLinesNotWritten as refused:
+            if not replaying:
+                log.withdraw(logged)
+                raise
+            # A change replayed from the log that its own file's lines cannot take, as one whose model holds steps the
+            # file does not, fails for its own format alone, told to the chat; the replay goes on with every other format.
+            self._told_failed(FailedWrite(logged, format, self.change_file, str(refused)), log)
+            return self.unwritten()
         except Exception:
             if not replaying:
                 log.withdraw(logged)
