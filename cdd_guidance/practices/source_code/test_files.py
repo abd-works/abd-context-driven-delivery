@@ -210,13 +210,20 @@ class HoldsProjectTestCode:
 
     graph: Any
     _test_code: ProjectTestCode | None = None
+    # The folder the test code was read for, as the graph named it, so asking again for the same folder compares that
+    # name alone: a refresh asks hundreds of thousands of times, and making and comparing a path each time took 2 s of
+    # a one-file check on this repository (card 2f5349326f11).
+    _test_code_folder: Any = None
 
     @property
     def test_code(self) -> ProjectTestCode:
         """The project's test code, read again only when the graph comes to read another folder, or a first one. A
         graph that read no folder belongs to no project: its test code is what names say, with no config read."""
         folder = getattr(self.graph, "folder", None)
+        if self._test_code is not None and folder == self._test_code_folder:
+            return self._test_code
         root = Path(folder or ".")
         if self._test_code is None or self._test_code.root != root:
             self._test_code = ProjectTestCode.from_project(root) if folder else ProjectTestCode(root, [])
+        self._test_code_folder = folder
         return self._test_code
