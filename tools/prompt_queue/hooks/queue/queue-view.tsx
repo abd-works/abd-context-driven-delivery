@@ -216,11 +216,18 @@ function ChatChoicesView($: EngineInterface, e: AbovePromptEvent, state: DrawnQu
 }
 
 function fullRunIcon(state: DrawnQueue): Icon {
-  return { key: 'queue-full-run', svg: FULL_RUN_SVG, glyph: '☰', tip: 'Run', isOn: state.fullRunTiers !== null }
+  return { key: 'queue-full-run', svg: FULL_RUN_SVG, glyph: '☰', tip: 'Ask the lead for a full test run', isOn: state.fullRunTiers !== null }
 }
 
 /** The full-run form: a toggle for each tier, on until pressed off, and Ask, which asks the lead for the tiers on; with
- * every tier off there is nothing to ask, so Ask is not shown. */
+ * every tier off there is nothing to ask, so Ask is not shown. Each tip says what its control does, such as Include the
+ * unit tests in the run, as the person found Include, Exclude and Ask alone unclear. */
+/** What pressing a tier's toggle does, in words: Include the unit tests in the run while it is off, Leave the unit tests
+ * out of the run while it is on. */
+function fullRunTierTipOf(tier: string, isOn: boolean): string {
+  return isOn ? `Leave the ${tier} tests out of the run` : `Include the ${tier} tests in the run`
+}
+
 function FullRunFormView($: EngineInterface, e: AbovePromptEvent, tiers: string[]) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
@@ -228,9 +235,9 @@ function FullRunFormView($: EngineInterface, e: AbovePromptEvent, tiers: string[
   return (
     <Box key="full-run-form" flexDirection="row" flexWrap="wrap" gap={1} alignItems="center">
       <Text color={LOOK.muted}>Full run of:</Text>
-      {FULL_RUN_TIERS.map(tier => TipView(elements, `full-run-tier-${tier}`, tiers.includes(tier) ? 'Exclude' : 'Include',
+      {FULL_RUN_TIERS.map(tier => TipView(elements, `full-run-tier-${tier}`, fullRunTierTipOf(tier, tiers.includes(tier)),
         <Button key={`full-run-tier-${tier}`} label={`${tiers.includes(tier) ? '☑' : '☐'} ${tier}`} onPress={() => toggleFullRunTier($, tier)} />))}
-      {tiers.length > 0 && TipView(elements, 'full-run-ask', 'Ask',
+      {tiers.length > 0 && TipView(elements, 'full-run-ask', 'Ask the lead to run the ticked suites',
         <Button key="full-run-ask" label="Ask the lead" onPress={() => askFullRun($)} />)}
     </Box>
   )
