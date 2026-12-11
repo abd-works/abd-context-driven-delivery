@@ -214,9 +214,9 @@ class CodeScenario(Scenario, CodeStoryNode):
         used = self.syntax.names_read(body) | set(self.syntax.example_names(body))
         for name in (name for name in example_names or [] if name in used):
             self.examples[name] = name
-        self._take_example_rows(body)
+        self.take_example_rows(body)
 
-    def _take_example_rows(self, body: str) -> None:
+    def take_example_rows(self, body: str) -> None:
         """The rows its examples comment carries, each example by name with its values; rows marked as an outline's
         make this scenario an outline."""
         rows = _EXAMPLE_ROWS.search(body)

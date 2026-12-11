@@ -9,7 +9,7 @@ from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.stories.model.code_story_map import CodeEpic, CodeScenario, CodeStory, StorySyntax, unescaped
 from cdd_guidance.practices.stories.model.story_map import Background, Step, StepType
-from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWithComments, StoryTestBlock
+from cdd_guidance.practices.stories.model.story_test_blocks import StoryBlockWithComments, StoryTestBlock, decorated_through
 from cdd_guidance.practices.stories.model.story_test_spans import SpanAsRead, StoryTestLines
 from cdd_guidance.practices.stories.model.story_writing import OUTLINE_EXAMPLES, SCENARIO_EXAMPLES, actor_lines, scenario_examples_lines
 
@@ -72,6 +72,38 @@ def _opened(line: str) -> Optional[tuple]:
     return call.func.id, str(call.args[0].value)
 
 
+class ScenarioDecorator:
+    """*ScenarioDecorator* is the decorator a shared story file opens one scenario's function with,
+    ``@shared_stories.scenario("Open Any Board", "Open a whiteboard's board")``: what it is called on, the call's name,
+    the story it names before the scenario, and the scenario's name, its last word."""
+
+    def __init__(self, target: str, call: str, story: Optional[str], name: str) -> None:
+        self.target, self.call, self.story, self.name = target, call, story, name
+
+    @classmethod
+    def read(cls, line: str) -> Optional["ScenarioDecorator"]:
+        """The decorator line writes; none for a line that is no decorator calling a method of a name with words."""
+        if not line.strip().startswith("@"):
+            return None
+        try:
+            function = ast.parse(line.strip() + "\ndef _():\n    pass\n").body[0]
+        except SyntaxError:
+            return None
+        call = function.decorator_list[0] if isinstance(function, ast.FunctionDef) and function.decorator_list else None
+        if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and isinstance(call.func.value, ast.Name)):
+            return None
+        words = [arg.value for arg in call.args if isinstance(arg, ast.Constant) and isinstance(arg.value, str)]
+        if not words or len(words) != len(call.args) or call.keywords:
+            return None
+        return cls(call.func.value.id, call.func.attr, words[0] if len(words) > 1 else None, words[-1])
+
+    def named(self, name: str, writing: Any) -> str:
+        """The decorator written again naming the scenario name, the story it names as it was, each quoted as writing,
+        the story test's writing, quotes a name."""
+        words = [*([self.story] if self.story is not None else []), name]
+        return f"@{self.target}.{self.call}({', '.join(writing.quoted(word) for word in words)})"
+
+
 class PythonCodeLines(StoryTestLines):
     """*PythonCodeLines* is how a story, a scenario or a step of a Python story test writes its own lines when an edit
     renders it through the Python adapter (*PersistentNode* ``_span_rendered``): its span is its block
@@ -114,43 +146,61 @@ class PythonStep(PythonCodeLines, Step):
 
 
 class PythonScenario(PythonCodeLines, CodeScenario):
-    """A scenario of a Python story test, written as a ``with scenario("...")`` block; a rename writes the block's
-    opening line again, its examples are written over the comment lines its block carries them on, a step added is
+    """A scenario of a Python story test, written as a ``with scenario("...")`` block, or in a shared story file as a
+    function under ``@shared_stories.scenario("Story", "...")``; a rename writes the block's opening line, or the
+    decorator, again, its examples are written over the comment lines its block carries them on, put in first in its
+    body when it carries none, a step added is
     put in after its last step and a step chained onto another just after the last step of that chain, and a removal
     takes the block out."""
 
     syntax = PythonSyntax()
     step_class = PythonStep
 
+    # The decorator a shared story file opens a scenario's function with, written as it was read, its scenario's name
+    # written again; none for a scenario written as a `with scenario(...)` block.
+    decorated: Optional["ScenarioDecorator"] = None
+
     def span_read(self, lines: List[str], adapter: type) -> Optional["PythonScenario"]:
-        """The scenario its block opens, called as its call says, with the examples its comment lines carry; none when
-        the block opens no scenario."""
-        opened = _opened(lines[0]) if lines else None
+        """The scenario its block opens, called as its call or, in a shared story file, its function's decorator says,
+        with the examples its comment lines carry; none when the block opens no scenario."""
+        decorated = ScenarioDecorator.read(lines[0]) if lines else None
+        opened = (decorated.call, decorated.name) if decorated is not None else (_opened(lines[0]) if lines else None)
         if opened is None or opened[0] != "scenario":
             return None
         read = type(self)(opened[1])
-        read._take_example_rows("\n".join(lines))
+        read.decorated = decorated
+        read.take_example_rows("\n".join(lines))
         read.span_as_read = SpanAsRead.from_lines(lines, adapter().writing, 0, _EXAMPLES_SAID, range(1, len(lines)))
         return read
 
     def span_render(self, read: "PythonScenario") -> List[str]:
-        """Its block as read, its opening line as the writing writes the scenario, the comment lines its read found its
-        examples on as the writing writes its examples, and what the edit puts in or takes out."""
+        """Its block as read, its opening line as the writing writes the scenario, or its decorator naming it, the
+        comment lines its read found its examples on as the writing writes its examples, put in first in its body when
+        none was found, and what the edit puts in or takes out."""
         span = read.span_as_read
-        lines = span.opening_rendered(span.writing.scenario_block(read, "")[0])
-        return span.edit_rendered(span.marked_rendered(lines, scenario_examples_lines(read), 1) if span.marked else lines)
+        opening = read.decorated.named(read.name, span.writing) if read.decorated is not None else span.writing.scenario_block(read, "")[0]
+        lines = span.opening_rendered(opening)
+        return span.edit_rendered(span.marked_rendered(lines, scenario_examples_lines(read), read._body_at()))
+
+    def _body_at(self) -> int:
+        """The first line of its body, counted from its block's first line: the one after its decorators and its
+        function's `def`, or after its `with scenario(...)` line."""
+        return decorated_through(self.span_as_read.lines, 1)
 
     def span_edited(self, read: "PythonScenario", operation: str, arguments: Dict[str, Any]) -> None:
-        """Make operation's edit on read: its name; the examples its comment lines carry, which a block that carries no
-        examples comment has no place for; a step put in after the part that begins at after, else after its last
-        step; or its block taken out."""
+        """Make operation's edit on read: its name; the examples its comment lines carry, and whether it is an outline;
+        a step put in after the part that begins at after, else after its last step, which a shared story file's
+        scenario refuses; or its block taken out."""
         if operation == "rename":
             read.name = arguments["name"]
-        elif operation == "examples_written" and read.span_as_read.marked:
+        elif operation == "examples_written":
             read.examples.clear()
             for name, value in arguments["examples"].items():
                 read.examples[name] = value
             read.is_outline = arguments["is_outline"]
+        elif read.decorated is not None and operation in ("step_put", "parts_moved"):
+            # A shared story file writes a scenario's steps as decorated functions, which no step put or moved writes yet.
+            raise OwnLinesNotWritten(self, operation)
         elif operation == "step_put":
             if not read.span_as_read.part_put(read.span_as_read.writing.step_block(arguments["step"], ""), arguments.get("after")):
                 raise OwnLinesNotWritten(self, operation)

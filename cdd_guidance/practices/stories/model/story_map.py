@@ -1512,7 +1512,7 @@ class Scenario(CodeHeld):
         if change.operation == "move_before":
             return self.moved_in_code(format)
         if change.operation == "make_outline":
-            return not self.examples or self.examples_written_in_code(format)
+            return not self._own_rows() or self.examples_written_in_code(format)
         if change.operation == "new_example":
             return self.examples_written_in_code(format)
         return super().code_edit_written(format, change)
@@ -1547,10 +1547,12 @@ class Scenario(CodeHeld):
         return written
 
     def examples_written_in_code(self, format: str) -> bool:
-        """Write its examples, and whether it is an outline, over the comment lines its block carries them on in each
-        story test of format, the scenario rendered through the format's adapter (``rendered_in_code``); whether every
-        block carries them so. A scenario no story test writes has nothing to write."""
-        examples = {name: example.cells() or name for name, example in self.examples.items()}
+        """Write its own examples, and whether it is an outline, over the comment lines its block carries them on in
+        each story test of format, or first in its block when it carries none, the scenario rendered through the
+        format's adapter (``rendered_in_code``); whether every block was written. A fixture its story test takes from
+        its examples module is written there already, in the import that names it, so it is none of them. A scenario no
+        story test writes has nothing to write."""
+        examples = {example.name: example.cells() or example.name for example in self._own_rows()}
         return self.rendered_in_code(self.read_path, format, "examples_written", {"examples": examples, "is_outline": self.is_outline})
 
     def steps_in(self, step_type: StepType) -> List[Step]:

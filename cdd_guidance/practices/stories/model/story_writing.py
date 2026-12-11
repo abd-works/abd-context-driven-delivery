@@ -224,7 +224,7 @@ class StoryWriting:
     def scenario_background_lines(self, background: "Background", indent: str) -> List[str]:
         return []
 
-    def _quoted(self, text: str) -> str:
+    def quoted(self, text: str) -> str:
         """text as a quoted name in this language, its backslashes and quotes escaped."""
         mark = self.quote_mark
         return mark + re.sub(r"[\\" + mark + "]", lambda found: "\\" + found.group(0), text) + mark
@@ -297,7 +297,7 @@ class StoryWriting:
         if written is not None:
             return written.lead + written.heading + written.inside + written.closing + written.close
         inner = indent + self.language.indent
-        opening = [self._filled(self.scenario_opening, indent=indent, name=self._quoted(scenario.name))]
+        opening = [self._filled(self.scenario_opening, indent=indent, name=self.quoted(scenario.name))]
         lines = list(opening)
         lines += scenario.setup.lines_in(self.language, inner, "")
         for background in own_backgrounds(scenario):
@@ -310,11 +310,11 @@ class StoryWriting:
         return lines + self._closing(self.scenario_closing, indent)
 
     def _step_open(self, verb: str, step: "Step", indent: str) -> str:
-        return self._filled(self.step_opening, indent=indent, verb=verb, text=self._quoted(step.text), callback=self._callback(step))
+        return self._filled(self.step_opening, indent=indent, verb=verb, text=self.quoted(step.text), callback=self._callback(step))
 
     def _and_open(self, step: "Step", indent: str) -> str:
         verb = self.and_verbs[1] if step.keyword == "But" else self.and_verbs[0]
-        return self._filled(self.and_opening, indent=indent, verb=verb, text=self._quoted(step.text), callback=self._callback(step))
+        return self._filled(self.and_opening, indent=indent, verb=verb, text=self.quoted(step.text), callback=self._callback(step))
 
     def _callback(self, step: "Step") -> str:
         """The opening of a step's callback in a language that writes one; async when its body awaits."""

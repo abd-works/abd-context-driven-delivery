@@ -288,11 +288,11 @@ class BraceStoryWriting(StoryWriting):
 
     def story_open(self, story: "Story") -> List[str]:
         lines = ["/**", f" * Story: {story.name}", *story_description(story, " * "), *story_notes_lines(story, " * "), " */", ""]
-        return lines + background_examples_line(story, "// ") + [f"story({self._quoted(story.name)}, () => {{"]
+        return lines + background_examples_line(story, "// ") + [f"story({self.quoted(story.name)}, () => {{"]
 
     def story_background_lines(self, background: "Background") -> List[str]:
         scope = background.name if re.fullmatch(r"\w+", background.name or "") else "each"
-        lines = [f"  background({self._quoted(scope)}, ({{ given }}) => {{"]
+        lines = [f"  background({self.quoted(scope)}, ({{ given }}) => {{"]
         for step in background.steps:
             if step.keyword.lower() == "given":
                 lines.extend(self._step_lines(StepClause(step, "given"), "    "))
@@ -300,7 +300,7 @@ class BraceStoryWriting(StoryWriting):
 
     def scenario_background_lines(self, background: "Background", indent: str) -> List[str]:
         scope = background.name if re.fullmatch(r"\w+", background.name or "") else "background"
-        lines = [f"{indent}background({self._quoted(scope)}, ({{ given }}) => {{"]
+        lines = [f"{indent}background({self.quoted(scope)}, ({{ given }}) => {{"]
         for clause in self._clauses(background.steps):
             clause.verb = clause.step.keyword.lower() if clause.step.keyword in ("And", "But") else "given"
             lines.extend(self._step_lines(clause, indent + self.language.indent))

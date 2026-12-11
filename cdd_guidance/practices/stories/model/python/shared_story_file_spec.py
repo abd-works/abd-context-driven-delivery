@@ -58,6 +58,16 @@ def _(s):
         pass  # BILLING_REPORT is named here, never read
 '''
 
+# The same file, its scenario an outline whose own Examples rows its first comment lines carry, as an outline's rows
+# are written there (card 992358649ed4).
+_SHARED_OUTLINE = _SHARED.replace(
+    "def _(s):\n    @s.given",
+    'def _(s):\n'
+    '    # examples: this checkout, another project\n'
+    '    # outline-examples: {"this checkout": {"example": "this checkout", "project": "the CDD checkout"}, "another project": {"example": "another project", "project": "design-review"}}\n'
+    '    @s.given',
+)
+
 _MAP = """\
 # Story Map
 
@@ -127,6 +137,22 @@ with description("a Python shared story file"):
         # table of its own rather than a fixture's fields for its columns.
         with it("should mark each fixture the scenario takes as a fixture, no row of the scenario's own Examples table"):
             expect([name for name, example in self.scenario.examples.items() if example.is_fixture]).to(equal(["CHECKOUT_FLOW", "CHECKOUT_FLOW_TEXT"]))
+
+    with description("whose scenario is an outline, its rows on its first comment lines"):
+        with before.each:
+            self.outline = PythonStoryMap().story_file("edit-ticket-text.story.shared.py", _SHARED_OUTLINE, self.root).stories[0].scenarios[0]
+
+        with it("should read the scenario as an outline"):
+            expect(self.outline.is_outline).to(equal(True))
+
+        with it("should take each row the comment lines carry as an example with its cells, after the fixtures it takes"):
+            expect([(name, example.cells()) for name, example in self.outline.examples.items() if not example.is_fixture]).to(equal([
+                ("this checkout", {"example": "this checkout", "project": "the CDD checkout"}),
+                ("another project", {"example": "another project", "project": "design-review"}),
+            ]))
+
+        with it("should still hold each step in its words"):
+            expect([step.text for step in self.outline.steps][:1]).to(equal(["the ticket checkout-flow holds Pay for the basket."]))
 
     with description("rendered to markdown"):
         # Rendered once; the examples only read the markdown.

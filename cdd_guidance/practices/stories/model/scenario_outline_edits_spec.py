@@ -3,12 +3,15 @@
 their paths, so every link to a step, such as a UX map's link to step-2, still finds it."""
 
 import json
+import time
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
@@ -127,6 +130,15 @@ class BoardsProject:
 
     def call(self, tool: str, **arguments):
         return json.loads(json.dumps(self.server.invoke(tool, arguments), default=data_of))
+
+    def call_from_chat(self, tool: str, **arguments):
+        """tool called as an agent in a chat calls it, as the cdd server answers a chat's call: answered while the call
+        is being answered, and its writes in the other formats made after its answer, before this returns."""
+        call = ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True))
+        with CALLS_BEING_ANSWERED.answering(call):
+            answer = json.loads(json.dumps(self.server.answer(tool, call), default=data_of))
+        WRITES_AFTER_ANSWER.of(call.session.graph.changes).write_waiting()
+        return answer
 
     def shown(self) -> dict:
         return self.call("story-map.show", file=SCENARIOS_FILE)
@@ -247,6 +259,29 @@ with description("A scenario folded into a Scenario Outline through its node too
         with it("should answer the row by its name"):
             expect([each["name"] for each in self.project.scenario(self.answered)["examples"]]).to(equal(["the checkout", "another project"]))
 
+    # Issue #188, the "is not a Scenario Outline" refusals: a scenario added through the tools, given its steps, made an
+    # outline and given a first row naming itself in its example column, refused every later row.
+    with context("a scenario added from a chat through its tools, given steps, made an outline and given two rows"):
+        with before.all:
+            self.project = BoardsProject()
+            story = "show-boards/open-boards/open-any-board"
+            self.project.call_from_chat("story.new_scenario", file=SCENARIOS_FILE, read_path=story, name="Each board shows its icon")
+            added = f"{story}/each-board-shows-its-icon"
+            self.project.call_from_chat("scenario.new_step", file=SCENARIOS_FILE, read_path=added, step_type="given", text="the board {board} is {state}")
+            self.project.call_from_chat("scenario.new_step", file=SCENARIOS_FILE, read_path=added, step_type="then", text="its icon is {icon}")
+            self.project.call_from_chat("scenario.make_outline", file=SCENARIOS_FILE, read_path=added)
+            self.first = _failure(lambda: self.project.call_from_chat("scenario.new_example", file=SCENARIOS_FILE, read_path=added, name="open", cells={"example": "open", "board": "story map", "state": "open", "icon": "▲"}))
+            self.second = _failure(lambda: self.project.call_from_chat("scenario.new_example", file=SCENARIOS_FILE, read_path=added, name="closed", cells={"example": "closed", "board": "story map", "state": "closed", "icon": "▽"}))
+
+        with it("should take the first row"):
+            expect(self.first).to(equal(None))
+
+        with it("should take the second row, refusing nothing"):
+            expect(self.second).to(equal(None))
+
+        with it("should write both rows under the outline"):
+            expect(self.project.text()).to(contain("| open | story map | open | ▲ |\n| closed | story map | closed | ▽ |\n"))
+
     with context("a scenario that is no outline, with a row added"):
         with before.all:
             self.project = BoardsProject()
@@ -282,3 +317,53 @@ with description("A scenario folded into a Scenario Outline through its node too
 
         with it("should leave the sub-epic's Examples table as it was"):
             expect(self.project.text()).to(contain(SUB_EPIC_EXAMPLES))
+
+        # Card 992358649ed4 (issue #188): the Python story test had no writer for the outline's rows, so the row was
+        # queued in the change log rather than written, and the scenario read back from it was no outline.
+        with it("should fail in Python for nothing"):
+            expect(ToolCall({}, self.project.root).session.graph.changes.failure_of("python")).to(equal(""))
+
+        with it("should write the outline's row in its story test, on comment lines at the top of its scenario"):
+            expect((self.project.root / SHARED_STORY_TEST).read_text(encoding="utf-8")).to(contain(
+                "@shared_stories.scenario(\"Open Any Board\", \"Open a whiteboard's board\")\n"
+                "def _(s):\n"
+                "    # examples: this checkout\n"
+                "    # outline-examples: {\"this checkout\": {\"example\": \"this checkout\", \"project\": \"the CDD checkout\", \"graph\": \"the CDD checkout's graph\"}}\n"
+                "    @s.given(\"the session checkout-flow holds `.context/story-map.whiteboard`\")\n"
+            ))
+
+        with context("then a second row"):
+            with before.all:
+                started = time.monotonic()
+                self.adding = _failure(lambda: self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, name="another project", cells={"project": "++another project++", "graph": "design-review's graph"}))
+                self.took = time.monotonic() - started
+
+            with it("should take the row, refusing nothing"):
+                expect(self.adding).to(equal(None))
+
+            with it("should write the row in the scenarios file and its story test within a second"):
+                expect(self.took < 1.0).to(equal(True))
+
+            with it("should fail in Python for nothing"):
+                expect(ToolCall({}, self.project.root).session.graph.changes.failure_of("python")).to(equal(""))
+
+            with it("should write both rows on the story test's comment lines, the import of the fixture as it was"):
+                expect((self.project.root / SHARED_STORY_TEST).read_text(encoding="utf-8")).to(contain(
+                    "from boards.boards_examples import CHECKOUT_WHITEBOARD\n",
+                    "    # examples: this checkout, another project\n"
+                    "    # outline-examples: {\"this checkout\": {\"example\": \"this checkout\", \"project\": \"the CDD checkout\", \"graph\": \"the CDD checkout's graph\"}, \"another project\": {\"example\": \"another project\", \"project\": \"++another project++\", \"graph\": \"design-review's graph\"}}\n"
+                    "    @s.given(",
+                ))
+
+            # The "is not a Scenario Outline" refusals of issue #188: a scenario read again from a story test that did not
+            # carry its rows was no outline, so a later row was refused.
+            with context("then its scenarios file and story test read into the graph again, and a third row added"):
+                with before.all:
+                    ToolCall({}, self.project.root).session.session_graph.read_again([self.project.root / SCENARIOS_FILE, self.project.root / SHARED_STORY_TEST])
+                    self.adding = _failure(lambda: self.project.call("scenario.new_example", file=SCENARIOS_FILE, read_path=SCENARIO, name="a third project", cells={"project": "billing", "graph": "billing's graph"}))
+
+                with it("should take the row, refusing nothing"):
+                    expect(self.adding).to(equal(None))
+
+                with it("should write the row in its story test"):
+                    expect((self.project.root / SHARED_STORY_TEST).read_text(encoding="utf-8")).to(contain("    # examples: this checkout, another project, a third project\n"))

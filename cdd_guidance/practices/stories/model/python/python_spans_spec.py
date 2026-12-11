@@ -1,7 +1,8 @@
 """The block a story test writes a story, a scenario or a step as, rendered through the Python adapter: a story pointing
 from another actor, a scenario renamed, a step saying something new, and a scenario's examples written over the comment
-lines its block carries them on, a step or a scenario put in among the parts of the block that holds it, and a block
-taken out, only the lines the edit changed written, every other line of the file left as it was."""
+lines its block carries them on, or put in first in it; a scenario of a shared story file written under its decorator;
+a step or a scenario put in among the parts of the block that holds it, and a block taken out, only the lines the edit
+changed written, every other line of the file left as it was."""
 import shutil
 import tempfile
 from pathlib import Path
@@ -134,17 +135,13 @@ with description("the block a story test writes a node as, rendered through the 
     with context("of a scenario whose block carries no examples comment, rendered with examples written"):
         with before.each:
             node = self.node(15)
-            self.writing = lambda: Scenario("Add two books").rendered_on(node, node.places["python"], "examples_written", {"examples": {"two-books": "two-books"}, "is_outline": False})
+            self.wrote = Scenario("Add two books").rendered_on(node, node.places["python"], "examples_written", {"examples": {"two-books": "two-books"}, "is_outline": False})
 
-        with it("should refuse the edit, its block having no lines for the examples"):
-            expect(self.writing).to(raise_error(OwnLinesNotWritten))
+        with it("should put the comment line naming its examples in first in its block"):
+            expect(self.written()).to(equal(STORY_TEST_TEXT.replace('    with scenario("Add two books"):\n', '    with scenario("Add two books"):\n        # examples: two-books\n')))
 
-        with it("should leave the story test as it was"):
-            try:
-                self.writing()
-            except OwnLinesNotWritten:
-                pass
-            expect(self.written()).to(equal(STORY_TEST_TEXT))
+        with it("should say it wrote the edit"):
+            expect(self.wrote).to(be_true)
 
     with context("of a scenario, rendered with a step put in"):
         with before.each:
@@ -265,3 +262,61 @@ with description("the block a story test writes a node as, rendered through the 
 
         with it("should refuse the move"):
             expect(self.moving).to(raise_error(OwnLinesNotWritten))
+
+
+SHARED_STORY_TEST = "story_tests/sell-books/fill-cart/fill-cart.story.shared.py"
+SHARED_STORY_TEST_TEXT = '''shared_stories = SharedStories("Fill Cart")
+
+
+@shared_stories.scenario("Add Book", "Add one book")
+def _(s):
+    @s.when("the Shopper adds a book")
+    def _(world):
+        world.cart.add(world.book)
+
+
+@shared_stories.scenario("Add Book", "Add two books")
+def _(s):
+    @s.when("the Shopper adds two books")
+    def _(world):
+        pass
+'''
+
+
+# Card 992358649ed4 (issue #188): a shared story file writes each scenario as a function under its decorator, which the
+# Python adapter read as no scenario, so none of its edits was written there.
+with description("the function a shared story file writes a scenario as, rendered through the Python adapter") as self:
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / SHARED_STORY_TEST).parent.mkdir(parents=True)
+        (self.root / SHARED_STORY_TEST).write_text(SHARED_STORY_TEST_TEXT, encoding="utf-8")
+        graph = Graph()
+        graph.load_files(str(self.root), ["stories"], [SHARED_STORY_TEST])
+        nodes = [node for node in graph.practices.named("stories").reading.in_graph.nodes() if node.type != "File"]
+        self.node = lambda line: next(node for node in nodes if node.source.start_line == line)
+        self.written = lambda: (self.root / SHARED_STORY_TEST).read_text(encoding="utf-8")
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("with an outline's rows written"):
+        with before.each:
+            node = self.node(4)
+            self.wrote = Scenario("Add one book").rendered_on(node, node.places["python"], "examples_written", {"examples": {"dune": {"example": "dune", "title": "Dune"}}, "is_outline": True})
+
+        with it("should put the comment lines carrying its rows in first in its function"):
+            expect(self.written()).to(equal(SHARED_STORY_TEST_TEXT.replace(
+                '@shared_stories.scenario("Add Book", "Add one book")\ndef _(s):\n',
+                '@shared_stories.scenario("Add Book", "Add one book")\ndef _(s):\n    # examples: dune\n    # outline-examples: {"dune": {"example": "dune", "title": "Dune"}}\n',
+            )))
+
+        with it("should say it wrote the edit"):
+            expect(self.wrote).to(be_true)
+
+    with context("renamed"):
+        with before.each:
+            node = self.node(11)
+            Scenario("Add two books").rendered_on(node, node.places["python"], "rename", {"name": "Add a pair of books"})
+
+        with it("should write only its decorator again, naming its story as it did"):
+            expect(_changed(SHARED_STORY_TEST_TEXT, self.written())).to(equal([('@shared_stories.scenario("Add Book", "Add two books")', '@shared_stories.scenario("Add Book", "Add a pair of books")')]))

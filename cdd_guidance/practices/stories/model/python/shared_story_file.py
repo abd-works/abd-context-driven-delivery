@@ -6,7 +6,9 @@ scenario of one story, and each ``@s.given(...)``, ``@s.when(...)``, ``@s.then(.
 also runs the helper functions of the file it calls, so its code is its own function and theirs. The examples are the
 fixtures the file imports from its examples module (``from space.kanban.session_board_examples import CHECKOUT_FLOW``):
 each one a scenario names is one of its examples, with the fields its fixture is built with, and with the names and
-reads the statements that use it hold, which link it to the classes it shows and the properties it is read through.
+reads the statements that use it hold, which link it to the classes it shows and the properties it is read through. A
+scenario that is an outline carries its own Examples rows on comment lines first in its function
+(``# outline-examples: {...}``), as a ``with scenario(...)`` block of a story test carries them.
 """
 
 from __future__ import annotations
@@ -167,6 +169,7 @@ class SharedStoryFile(StoryFile):
         for name_used, example in self._examples.items():
             if name_used in read:
                 scenario.examples[name_used] = example.clone()
+        scenario.take_example_rows("\n".join(self._lines[function.lineno - 1 : function.end_lineno]))
         return scenario
 
     def _add_step(self, scenario: Scenario, code: StepCode) -> None:

@@ -19,7 +19,8 @@ if TYPE_CHECKING:
 
 class StoryTestBlock(NodeLines):
     """*StoryTestBlock* is the block of code one node of a story map is written as in a story test, such as a
-    scenario's `with scenario("Add one book"):` and every line indented under it: from the line the knowledge graph
+    scenario's `with scenario("Add one book"):` and every line indented under it, or a shared story file's decorated
+    function, `@shared_stories.scenario(...)` over `def _(s):` and its body: from the line the knowledge graph
     places the node at in the code format now (``Node.places``), or the place it is given, such as the story call a
     story is headed under, down to the last line indented further than that one. Its writes change only those lines,
     and move the places of every other node the graph read from the file, as *NodeLines* does, a render that moves a
@@ -70,8 +71,8 @@ class StoryTestBlock(NodeLines):
         start = self.line
         lines = self._stripped
         depth = depth_of(lines[start - 1])
-        end = start
-        for number in range(start + 1, len(lines) + 1):
+        end = decorated_through(lines, start)
+        for number in range(end + 1, len(lines) + 1):
             line = lines[number - 1]
             if line.strip() and depth_of(line) <= depth:
                 break
@@ -154,6 +155,16 @@ class BraceBlockWithComments(BraceBlock):
 _CHAINED_CALL = re.compile(r"^(?:\}\)\s*)?\.(?:and|but)\(", re.IGNORECASE)
 # How a line that closes a callback, or chains onto one, begins.
 _CLOSING = ("}", ")", ".")
+
+
+def decorated_through(lines: list[str], start: int) -> int:
+    """The line the function decorated at line start is defined on, such as the `def _(s):` under a shared story file's
+    `@shared_stories.scenario(...)`, its decorators and its `def` all at one depth; start itself for a line that opens a
+    block of its own, such as `with scenario(...):`."""
+    number = start
+    while number < len(lines) and lines[number - 1].strip().startswith("@"):
+        number += 1
+    return number if number > start else start
 
 
 def depth_of(line: str) -> int:
