@@ -227,3 +227,12 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - Second cause found: 50 GraphBuildFailed. A built graph is thrown away when its graph.json save hits WinError 5.
     - Both went onto Graph's card e208ac102b89 rather than to a separate fix sub-agent, so that only one writer works in harness/graph.
 78. **Reading 797e48560497 done** (c9671024b, 8c9ac0003). The six empty Example headings were cleared through scenario.edit_description. Reading has moved on to 9a4a99728aad.
+79. **Mockup 4e51459eee1f done.** Canvas version 1796985909-04c3, commits c7320fdd7, 539ee4b00, 8b87f85f9, 9ab16fe06. ux.json, the version-5 render and the six scenarios files are left uncommitted for your review. Mockup's own decisions to check:
+    - The fix tint is #4FC3F7.
+    - Explorer colours went to the nearest brand tokens.
+    - Positions are kept as an act enum, not in position_settings.
+    - "panes following a parent" was merged into the Board, Story UI and Knowledge Graph screen.
+    - Two stale artboards were deleted.
+80. **production_views stays {} (open for you).** The render takes one bundle entry {entry, folder, namespace}, and no canvas-views entry exports the Board, File Explorer, Knowledge Graph and Story UI views yet. Writing it is front_end_code work. Please decide whether to start that, and who does it.
+81. **Mockup's follow-up d59e918add46:** relink Switch Session and Restrict Actions once e208ac102b89 is done, then validate again and walk every story, step and interaction.
+    - **Analyst's follow-up 1c5dc90f214d:** the render drops a removed screen's page and writes the act enum itself.
