@@ -60,6 +60,16 @@ class ScreenPair:
             raise AssertionError(f"{self._slug}: expected the screen {self._repaired} to pass, got {found!r}")
 
 
+class SliceStepLinkPair:
+    """``step-links-reach-a-step`` with the UX map kept as the graph's slice whose When link names a step reworded
+    since, and the same slice as the graph writes it, each made when the pair is checked, since a slice is written from
+    a graph."""
+
+    def check(self) -> None:
+        failing, repaired = canvas.stale_step_link_slices()
+        canvas.CanvasPair(BY_SLUG["step-links-reach-a-step"], {canvas.UX_MAP: failing}, {canvas.UX_MAP: repaired}).check()
+
+
 _SCREEN = canvas.SCREEN_ARTBOARD
 
 
@@ -97,6 +107,7 @@ EXAMPLE_PAIRS = {
     "shown-links-name-a-node": canvas.CanvasPair(
         BY_SLUG["shown-links-name-a-node"], {canvas.UX_MAP: canvas.stale_shown_link_json()},
         {canvas.UX_MAP: canvas.paired_ux_map_json({"Add the first line": {"lines": 1}}, "Add the first line")}).check,
+    "step-links-reach-a-step": SliceStepLinkPair().check,
     "colours-from-the-theme": canvas.CanvasPair(
         BY_SLUG["colours-from-the-theme"],
         {canvas.UX_MAP: canvas.themed_ux_map_json(), canvas.THEME_TOKENS: canvas.TOKENS_TEXT, canvas.SCREEN_ARTBOARD: canvas.STRAY_COLOURED_SCREEN},

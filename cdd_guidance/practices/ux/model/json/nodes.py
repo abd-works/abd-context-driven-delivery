@@ -276,6 +276,8 @@ class JsonRecordNode:
             moved.fact_given(interaction, "step_pair", arguments["step_pair"])
             moved.fact_given(interaction, "state", arguments["state"])
             interaction.practice.reading.pair_linked(interaction)
+            if self._in_slice(interaction.source.file):
+                UxGraphSlice(interaction.practice.reading.graph).steps_forgotten(interaction.source.file, interaction)
             return
         if operation == "set_steps_served_alone":
             moved.fact_given(self._graph_node, "steps_served_alone", dict(arguments["steps_served_alone"]))
@@ -671,6 +673,17 @@ class JsonNavComponent(JsonRecordNode, NavComponent):
 class JsonUxMap(JsonRecordNode, UxMap):
     document_suffixes = (".json",)
     not_a_map_failures = (json.JSONDecodeError,)
+
+    def stale_step_relinked(self, link: str, place: str) -> "JsonUxMap":
+        """Relink link, a stale step link of the map kept as the knowledge graph's slice, to the step at place on the
+        graph (``UxGraphSlice.stale_step_relinked``), and write the slice again from the graph; a map written nested
+        keeps each step link as a path, so it keeps none stale (*OwnLinesNotWritten*)."""
+        node = self._graph_node
+        if not self._in_slice(self.change_file):
+            raise OwnLinesNotWritten(self, "relink_stale_step")
+        UxGraphSlice(node.practice.reading.graph).stale_step_relinked(self.change_file, link, place)
+        self._placed_again(node)
+        return self
 
     def reads_file(self, file: Path, text: str) -> bool:
         """A JSON file named as a UX map is, ``ux-map.json`` or ``ux.json``, that holds the nested map; a map kept as

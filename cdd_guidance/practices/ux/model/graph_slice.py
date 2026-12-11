@@ -15,7 +15,8 @@ each edge back the way the UX reading links it (``shownOn``, ``domainTerms``, ``
 holds what it holds when the map is read from any other format. Each edge to a step is written with where its step is (its
 path, its scenario's and its place there), so an edge whose step was reworded since is matched again and re-linked
 on the next read; an edge nothing matches is kept under its old id, stale, and one to a step of a deleted story is
-dropped, each named for whoever writes or renders the map (*SliceLinks*)."""
+dropped, each named for whoever writes or renders the map (*SliceLinks*); a stale link is pointed at the step now at
+its place by ``stale_step_relinked``."""
 
 from __future__ import annotations
 
@@ -25,8 +26,9 @@ from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
-from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, LinkForm, SliceLinkRead, SliceLinks, step_address
+from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, LinkForm, SliceLinkRead, SliceLinks, StaleStepLink, step_address
 from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit, StepPair, StoryLink, StoryLinkWithoutTarget
+from harness.graph.edge import Edge, EdgeType
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
 from harness.graph.location import Location
 
@@ -70,7 +72,9 @@ class UxGraphSlice:
         ids = {node.node_id for node in nodes}
         form = LinkForm(self.graph)
         edges = [self._addressed(edge, form) for edge in self.part.edge_index.of() if edge.parent.node_id in ids]
-        edges += [{**edge, "child": form.kept(edge["child"])} for edge in self.links_of(file).stale_edges if edge["parent"] in ids]
+        links = self.links_of(file)
+        edges += [{**edge, "child": form.kept(edge["child"])} for edge in links.stale_edges if edge["parent"] in ids]
+        edges += [edge for edge in links.unpaired_edges if edge["parent"] in ids]
         return {
             "version": SAVED_SHAPE_VERSION,
             "overlays": [],
@@ -119,10 +123,10 @@ class UxGraphSlice:
     @staticmethod
     def _addressed(edge, form: LinkForm) -> dict:
         """edge as the slice writes it: a link into another practice in the form the slice keeps (*LinkForm*), and an
-        edge to a step (*STEP_EDGES*) with its step's path (*step_address*)."""
+        edge to a step with its step's path (*step_address*)."""
         record = edge.saved.record
         record["child"] = form.kept(record["child"])
-        if edge.type.kind in STEP_EDGES:
+        if StepId.parse(edge.child.node_id) is not None:
             record["facts"] = {**record.get("facts", {}), **step_address(edge.child)}
             if not record["facts"]:
                 del record["facts"]
@@ -201,18 +205,69 @@ class UxGraphSlice:
                 child = read.child_for(kept)
             if parent is None or child is None:
                 continue
-            self.graph.edges.record(kept.type, parent, child, kept.facts)
-            back = _BACK.get(kept.type.kind)
-            if back is not None and child.practice is not parent.practice:
-                self.graph.edges.relate(back, child, parent, kept.facts or None)
+            self._recorded(kept.type, parent, child, kept.facts)
         for node in saved.nodes:
             if node.type == "UxMap":
                 held = self.graph.node(node.node_id)
                 if held is not None:
                     self.graph.edges.link("owns", self.part.root, held)
+        self._check_pairs(file, saved, read.links)
         read.links.keep_on(self.part.root)
-        self._check_pairs(file, saved)
         self._written_links_given(saved)
+
+    def stale_step_relinked(self, file: str, link: str, place: str) -> "Node":
+        """Point the stale link of the slice in file that names link at the step now at place (*StaleStepLink*): record
+        it on the graph with the step's path, and, for an interaction's When or Then, link its pair again once no link of
+        it is stale and its steps are a When→Then pair, or keep it broken and say why; answer the node the link is
+        from, its findings forgotten. A link the slice keeps no stale, or a place no step is at, is refused."""
+        links = self.links_of(file)
+        record = StaleStepLink(self.graph, links, link).relinked(place)
+        parent, step = self.graph.node(record["parent"]), self.graph.node(record["child"])
+        self._recorded(Edge.from_record(record).type, parent, step, record["facts"])
+        if parent.type == "Interaction":
+            self._pair_mended(file, parent, links)
+        links.keep_on(self.part.root)
+        parent.forget_rules()
+        return parent
+
+    def steps_forgotten(self, file: str, interaction: "Node") -> None:
+        """Forget every stale or broken link of interaction, in the slice in file, to a step of its pair, once an edit
+        gave it a pair of its own (``SliceLinks.steps_forgotten``)."""
+        links = self.links_of(file)
+        links.steps_forgotten(interaction.node_id)
+        links.keep_on(self.part.root)
+
+    def _recorded(self, edge_type: EdgeType, parent: "Node", child: "Node", facts: dict | None) -> None:
+        """Record the edge of edge_type from parent to child, and the one back on child when it is of another practice."""
+        self.graph.edges.record(edge_type, parent, child, facts)
+        back = _BACK.get(edge_type.kind)
+        if back is not None and child.practice is not parent.practice:
+            self.graph.edges.relate(back, child, parent, facts or None)
+
+    def _pair_mended(self, file: str, interaction: "Node", links: SliceLinks) -> None:
+        """Link interaction's pair again from the steps its links reach once one was re-linked, those its pair kept
+        broken among them, when none of them is stale any more; checked as a read checks it (``_pair_checked``)."""
+        held = self._step_edges_of(interaction) + links.unpaired_of(interaction.node_id)
+        stale = [edge for edge in links.stale_of(interaction.node_id) if edge["kind"] in STEP_EDGES]
+        links.unpaired_edges = [edge for edge in links.unpaired_edges if edge["parent"] != interaction.node_id]
+        self.graph.practices.named(UX).reading.pair_unlinked(interaction)
+        form = LinkForm(self.graph)
+        for record in held if not stale else []:
+            step = self.graph.node(form.held(record["child"])) or self.graph.node(record["child"])
+            if step is not None:
+                self._recorded(Edge.from_record(record).type, interaction, step, record.get("facts"))
+        if stale:
+            links.unpaired_edges += held
+        written = {kind: [edge["child"] for edge in held + stale if edge["kind"] == kind] for kind in (WHEN_STEP, THEN_STEPS)}
+        tree = StoryTree.of_graph(self.graph)
+        if tree is not None:
+            self._pair_checked(file, interaction, written, links, PairFit(tree))
+        self._pair_written(interaction)
+
+    def _step_edges_of(self, interaction: "Node") -> list[dict]:
+        """Each edge of interaction to a step of its pair, as the slice writes it."""
+        form = LinkForm(self.graph)
+        return [self._addressed(edge, form) for kind in (WHEN_STEP, THEN_STEPS) for edge in self.graph.edges.from_parent(kind, interaction)]
 
     def _written_links_given(self, saved: SavedPractice) -> None:
         """Give each node of the slice the stories and scenarios it shows and the pair it carries out as the formats
@@ -227,16 +282,22 @@ class UxGraphSlice:
                 links = [StoryLink.from_shown(kind, edge.child).written for edge in self.graph.edges.from_parent(edge_kind, node)]
                 if links:
                     node.set_fact(fact, [*links, *(written for written in node.get_fact(fact) or [] if _names_no_path(kind, written))])
-            when = [edge.child for edge in self.graph.edges.from_parent(WHEN_STEP, node)]
-            thens = [edge.child for edge in self.graph.edges.from_parent(THEN_STEPS, node)]
-            if when and thens:
-                node.set_fact("step_pair", StepPair.of(when[0], in_written_order(self.graph, thens)).as_record())
+            self._pair_written(node)
 
-    def _check_pairs(self, file: str, saved: SavedPractice) -> None:
+    def _pair_written(self, node: "Node") -> None:
+        """Give node, an interaction, the pair its step edges lead to as the formats write it (``step_pair``), when it
+        has a When and a Then."""
+        when = [edge.child for edge in self.graph.edges.from_parent(WHEN_STEP, node)]
+        thens = [edge.child for edge in self.graph.edges.from_parent(THEN_STEPS, node)]
+        if when and thens:
+            node.set_fact("step_pair", StepPair.of(when[0], in_written_order(self.graph, thens)).as_record())
+
+    def _check_pairs(self, file: str, saved: SavedPractice, links: SliceLinks) -> None:
         """Keep on each interaction of the slice in file whose pair a story change broke why, and link none of its steps:
         a step of it that its link reaches no more, or steps re-linked by their places that are no When→Then pair any
         more, such as a When written between the When and its Then (*NoStepPair*, kept as ``step_pair_broken``, which a
-        rule reports). A pair is never dropped or kept broken quietly, and never stops the whole read."""
+        rule reports), each edge of it the read held kept in the slice as it was (``SliceLinks.unpaired_edges``). A pair
+        is never dropped or kept broken quietly, and never stops the whole read."""
         tree = StoryTree.of_graph(self.graph)
         if tree is None:
             return
@@ -247,16 +308,22 @@ class UxGraphSlice:
                 kept.setdefault(edge.parent, {}).setdefault(edge.type.kind, []).append(edge.child)
         for interaction_id, written in kept.items():
             interaction = self.graph.node(interaction_id)
-            if interaction is None:
-                continue
-            whens = [edge.child for edge in self.graph.edges.from_parent(WHEN_STEP, interaction)]
-            thens = [edge.child for edge in self.graph.edges.from_parent(THEN_STEPS, interaction)]
-            where = f"{file}, interaction {interaction.name}"
-            record = {"when": written.get(WHEN_STEP, []), "thens": written.get(THEN_STEPS, [])}
-            why = "a step of its pair is no longer at the place its link names" if len(whens) != 1 or len(thens) != len(record["thens"]) else fit.why_not(whens[0], thens)
-            interaction.set_fact(STEP_PAIR_BROKEN, str(NoStepPair(where, record, why)) if why else "")
-            if why:
-                self.graph.practices.named("ux").reading.pair_unlinked(interaction)
+            if interaction is not None:
+                self._pair_checked(file, interaction, written, links, fit)
+
+    def _pair_checked(self, file: str, interaction: "Node", written: dict[str, list[str]], links: SliceLinks, fit: PairFit) -> None:
+        """Keep on interaction why the pair it writes, written (its links by kind), is no whole When→Then pair, and link
+        none of its steps then, each edge it held kept in the slice (``SliceLinks.unpaired_edges``); clear why when it is
+        one."""
+        whens = [edge.child for edge in self.graph.edges.from_parent(WHEN_STEP, interaction)]
+        thens = [edge.child for edge in self.graph.edges.from_parent(THEN_STEPS, interaction)]
+        where = f"{file}, interaction {interaction.name}"
+        record = {"when": written.get(WHEN_STEP, []), "thens": written.get(THEN_STEPS, [])}
+        why = "a step of its pair is no longer at the place its link names" if len(whens) != 1 or len(thens) != len(record["thens"]) else fit.why_not(whens[0], thens)
+        interaction.set_fact(STEP_PAIR_BROKEN, str(NoStepPair(where, record, why)) if why else "")
+        if why:
+            links.unpaired_edges += self._step_edges_of(interaction)
+            self.graph.practices.named(UX).reading.pair_unlinked(interaction)
 
 def _names_no_path(kind: str, written: str) -> bool:
     """Whether written, a story or scenario link, names no path, so it reaches no node and makes no edge."""

@@ -220,6 +220,21 @@ class CanvasExample:
         return [finding.message for kind in rule.node_types for node in context.nodes(kind) for finding in rule.check(node, context)]
 
 
+def stale_step_link_slices() -> tuple[str, str]:
+    """The paired UX map kept as the knowledge graph's slice twice: first with its When link written as before edges
+    kept their step's place, under an id whose checksum names no step, as a rewording leaves it; then as the graph
+    writes it, each link reaching its step."""
+    from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+
+    fixture = RuleFixture(Ux, CanvasExample({UX_MAP: paired_ux_map_json({"Add the first line": {"lines": 1}})}).files, beside=(Stories,))
+    held = UxGraphSlice(fixture.practice.reading.graph).of_file(UX_MAP)
+    stale = json.loads(json.dumps(held))
+    when = next(edge for edge in stale["practices"]["ux"]["edges"] if edge["kind"] == "whenStep")
+    when["child"] = f"{when['child'].rsplit(':', 1)[0]}:0"
+    when.pop("facts", None)
+    return json.dumps(stale, indent=2), json.dumps(held, indent=2)
+
+
 class CanvasPair:
     """One story canvas rule with the canvas files it flags and the files it passes."""
 

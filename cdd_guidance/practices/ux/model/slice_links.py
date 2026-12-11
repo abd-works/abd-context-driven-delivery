@@ -12,8 +12,15 @@ named as the graph names it, so a graph that reads the practice at another root 
 that the graph holds nothing read from it and no folder Stories reads holds it, is **dropped**. Any other link, such as one
 to a step no node is at the path of, is **stale**: kept in the slice under its old id with every fact it keeps, so the
 next write of the slice holds it still and a person can mend it, and reported with the reason no step matched it, such
-as a story the graph did not load. The practice's root keeps what each read settled, by file, and
-``SliceLinks.of_file`` reads it back for whoever writes or renders the map."""
+as a story the graph did not load. The rest of an interaction's pair that a stale link broke is linked to none of its
+steps, as a broken pair is, and kept in the slice as it was (``unpaired_edges``), so the next write keeps it whole. The
+practice's root keeps what each read settled, by file, and ``SliceLinks.of_file`` reads it back for whoever writes or
+renders the map.
+
+A stale link is named by ``step-links-reach-a-step`` and pointed at the step now at its place by
+``ux-map.relink_stale_step`` (*StaleStepLink*): the scenario its old id names, and the place the edge kept or the one
+the call names, so a step written before edges kept their place, as pml-web's old ``showsSteps`` were, is mended by
+path identity too, never by its words."""
 
 from __future__ import annotations
 
@@ -36,13 +43,13 @@ STEP_PATH_FACT = "step_path"
 SLICE_LINKS_FACT = "slice_links"
 """The fact the UX practice's root keeps of the links each read of a slice re-linked, kept stale or dropped, by file."""
 STEP_EDGES = frozenset({WHEN_STEP, THEN_STEPS})
-"""The edges of the map that lead to a step: an interaction's ``whenStep``
-and ``thenSteps``, each matched again to its step's path once the step is reworded."""
+"""The edges of an interaction that lead to the steps of its pair: its ``whenStep`` and ``thenSteps``."""
+RELINK_TOOL = "ux-map.relink_stale_step"
+"""The node tool that points a stale link at the step now at its place."""
 
 
 def step_address(step: "Node") -> dict[str, list[str]]:
-    """The facts an edge to a step (*STEP_EDGES*) keeps of it, so a read after the step is reworded matches it again:
-    its path."""
+    """The facts an edge to a step keeps of it, so a read after the step is reworded matches it again: its path."""
     return {STEP_PATH_FACT: [step.path]}
 
 
@@ -58,6 +65,9 @@ class SliceLinks:
     """Each stale link's edge as the slice keeps it, under its old id with every fact it keeps."""
     dropped: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    unpaired_edges: list[dict] = field(default_factory=list)
+    """Each edge of an interaction's pair that a stale link broke, as the slice writes it: held by the read but linked
+    to none of the pair's steps, as a broken pair is, so the slice still keeps it."""
 
     @property
     def stale(self) -> list[str]:
@@ -70,14 +80,39 @@ class SliceLinks:
         kept = (graph.practices.named("ux").reading.in_graph.root.get_fact(SLICE_LINKS_FACT) or {}).get(file)
         if not kept:
             return cls(file)
-        return cls(file, [(old, new) for old, new in kept["relinked"]], list(kept["stale_edges"]), list(kept["dropped"]), list(kept["warnings"]))
+        return cls(file, [(old, new) for old, new in kept["relinked"]], list(kept["stale_edges"]), list(kept["dropped"]), list(kept["warnings"]),
+                   list(kept.get("unpaired_edges") or []))
 
     def keep_on(self, root: "Node") -> None:
         """Keep what this read settled on the UX practice's root, in place of what an earlier read of the file settled."""
         held = dict(root.get_fact(SLICE_LINKS_FACT) or {})
         held[self.file] = {"relinked": [list(pair) for pair in self.relinked], "stale_edges": self.stale_edges, "dropped": self.dropped,
-                           "warnings": self.warnings}
+                           "warnings": self.warnings, "unpaired_edges": self.unpaired_edges}
         root.set_fact(SLICE_LINKS_FACT, held)
+
+    def stale_of(self, parent: str) -> list[dict]:
+        """Each stale link of the node whose id is parent."""
+        return [edge for edge in self.stale_edges if edge["parent"] == parent]
+
+    def unpaired_of(self, parent: str) -> list[dict]:
+        """Each edge of the pair of the interaction whose id is parent that a stale link broke."""
+        return [edge for edge in self.unpaired_edges if edge["parent"] == parent]
+
+    def steps_forgotten(self, parent: str) -> None:
+        """Forget every link of the interaction whose id is parent to a step of its pair, stale or broken, once it is
+        given a pair of its own, so the slice keeps only the pair it now has."""
+        self.stale_edges = [edge for edge in self.stale_edges if edge["parent"] != parent or edge["kind"] not in STEP_EDGES]
+        self.unpaired_edges = [edge for edge in self.unpaired_edges if edge["parent"] != parent]
+        self.warnings = [warning for warning in self.warnings if f"from {parent} to " not in warning]
+
+    def relinked_to(self, stale: dict, step: "Node", by: str) -> dict:
+        """stale, a stale link, re-linked to step, matched by by: out of the stale links, with its warning, and named among
+        those re-linked; the edge, as the slice writes it now, to step at its place."""
+        self.stale_edges = [edge for edge in self.stale_edges if edge is not stale]
+        self.warnings = [warning for warning in self.warnings if f"from {stale['parent']} to {stale['child']} stale" not in warning]
+        self.relinked.append((stale["child"], step.node_id))
+        self.warnings.append(f"Re-linked {stale['parent']} from {stale['child']}, which the graph no longer holds, to {step.node_id}, matched by {by}.")
+        return {**stale, "child": step.node_id, "facts": {**(stale.get("facts") or {}), **step_address(step)}}
 
 
 class LinkForm:
@@ -176,15 +211,16 @@ class SliceLinkRead:
             self.links.warnings.append(f"Dropped the link from {kept.parent} to {kept.child}: its story's file {deleted} is deleted.")
             return None
         self.links.stale_edges.append(dict(kept.record))
-        self.links.warnings.append(f"Kept the link from {kept.parent} to {kept.child} stale, under its old id: {self._unmatched(kept.child)}. "
+        self.links.warnings.append(f"Kept the link from {kept.parent} to {kept.child} stale, under its old id: {self.unmatched(kept.child, (kept.facts.get(STEP_PATH_FACT) or [''])[0])}. "
                                    f"Link it to the step it shows in {self.links.file}, or remove it.")
         return None
 
     def _matched(self, kept: Edge[str]) -> tuple[Optional["Node"], str]:
-        address = StepId.parse(kept.child)
-        if kept.type.kind not in STEP_EDGES or self.tree is None or address is None:
+        """The step at the path kept's edge keeps of its step, whatever its kind; none for an edge that keeps none."""
+        path = (kept.facts.get(STEP_PATH_FACT) or [""])[0]
+        if self.tree is None or StepId.parse(kept.child) is None or not path:
             return None, ""
-        return StepMatch(self.tree).step_for((kept.facts.get(STEP_PATH_FACT) or [""])[0])
+        return StepMatch(self.tree).step_for(path)
 
     def _rerooted(self, child: str) -> tuple[Optional["Node"], str]:
         """The node of any practice whose own id child is, its file named from another folder the practice's files may
@@ -215,8 +251,8 @@ class SliceLinkRead:
             return ""
         return address.file
 
-    def _unmatched(self, child: str) -> str:
-        """Why no node matched child."""
+    def unmatched(self, child: str, kept_path: str = "") -> str:
+        """Why no node matched child, whose edge kept kept_path of its step, when it kept one."""
         address = StepId.parse(child)
         if self.tree is None:
             return "the graph reads no Stories"
@@ -224,4 +260,89 @@ class SliceLinkRead:
             return "the graph holds no such node"
         if not any(self.tree.holds_file(file) for file in [address.file, *self.tree.stories.files_named(address.file)]):
             return f"story not loaded: the graph holds nothing read from {address.file}"
-        return f"no step of scenario {address.scenario!r} in {address.file} is at the path the link kept"
+        if kept_path:
+            return f"no step of scenario {address.scenario!r} in {address.file} is at {kept_path}, the path the link kept"
+        return f"its id names a checksum of words no step of scenario {address.scenario!r} in {address.file} has now"
+
+
+class StepLinkNotStale(ValueError):
+    """A relink names a link the slice keeps no stale: one it holds, or one it never had."""
+
+    def __init__(self, file: str, link: str, stale: list[str]) -> None:
+        super().__init__(f"{file} keeps no stale link to {link}, so there is nothing to relink; the stale links it keeps are: {', '.join(stale) or 'none'}")
+        self.link = link
+
+
+class PlaceNotKept(ValueError):
+    """A relink names no place for a stale link that keeps none of its step, as an edge written before edges kept
+    their step's place."""
+
+    def __init__(self, stale: dict, scenario: str) -> None:
+        super().__init__(f"The link from {stale['parent']} to {stale['child']} keeps no place of its step: name the step's place in {scenario}, "
+                         f"such as step-2, or the step's whole path")
+        self.stale = stale
+
+
+class NoStepAtPlace(ValueError):
+    """A relink names a place no step is at."""
+
+    def __init__(self, stale: dict, where: str) -> None:
+        super().__init__(f"Cannot relink {stale['child']}: {where}")
+        self.stale = stale
+
+
+class StaleStepLink:
+    """One stale link of the slice in a file, found by the old id it names, and the step now at its place: the step at
+    the place the call names, such as step-2, in the scenario the old id names, or at the place its edge kept when the
+    call names none; a place may be a step's whole path too, for a scenario renamed or moved since. Matched by path
+    alone, never by the step's words."""
+
+    def __init__(self, graph: "Graph", links: SliceLinks, link: str) -> None:
+        form = LinkForm(graph)
+        found = [edge for edge in links.stale_edges if link in (edge["child"], form.kept(edge["child"]), form.held(edge["child"]))]
+        if not found:
+            raise StepLinkNotStale(links.file, link, links.stale)
+        self.graph = graph
+        self.links = links
+        self.edge = found[0]
+        self.form = form
+        self.tree = StoryTree.of_graph(graph)
+
+    def relinked(self, place: str) -> dict:
+        """The link re-linked to the step at place (``SliceLinks.relinked_to``), as the slice writes it now."""
+        place = place or self._kept_place()
+        scenario = self._scenario()
+        paths = ([f"{scenario.path}/{place}"] if scenario is not None else []) + ([place] if "/" in place else [])
+        for path in paths:
+            step = self.tree.linked_at("Step", path) if self.tree is not None else None
+            if step is not None:
+                return self.links.relinked_to(self.edge, step, f"the place named for it, {path}")
+        if scenario is None:
+            address = StepId.parse(self.edge["child"])
+            named = f"scenario {address.scenario!r} in {address.file}" if address is not None else "the scenario of a step"
+            raise NoStepAtPlace(self.edge, f"the graph holds no {named}, and no step is at {place}; name the step's whole path, such as epic/story/scenario/step-2")
+        raise NoStepAtPlace(self.edge, f"no step is at {place} in {scenario.path}{self._places_said(scenario)}")
+
+    def _kept_place(self) -> str:
+        """The path the edge kept of its step; refused when it keeps none (*PlaceNotKept*)."""
+        kept = ((self.edge.get("facts") or {}).get(STEP_PATH_FACT) or [""])[0]
+        if not kept:
+            address = StepId.parse(self.edge["child"])
+            raise PlaceNotKept(self.edge, f"scenario {address.scenario!r} of {address.file}" if address is not None else "its scenario")
+        return kept
+
+    def _scenario(self) -> Optional["Node"]:
+        """The scenario the link's old id names, its file named as this graph names it."""
+        address = StepId.parse(self.form.held(self.edge["child"])) or StepId.parse(self.edge["child"])
+        if address is None or self.tree is None:
+            return None
+        for file in [address.file, *self.tree.stories.files_named(address.file)]:
+            scenario = self.graph.node(f"stories:Scenario:{file}:{address.scenario}")
+            if scenario is not None:
+                return scenario
+        return None
+
+    def _places_said(self, scenario: "Node") -> str:
+        """The places of scenario's steps, as a refusal names them."""
+        places = [step.path[len(scenario.path) + 1:] for step in self.tree.written_steps(scenario)]
+        return f"; its steps are at {', '.join(places)}" if places else ""

@@ -8,8 +8,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable, List
 
 from harness.agent_tools import agent_tool, agent_toolset
+from harness.graph.edit_write import EditWrite
 from harness.graph.model_node import ModelChildren
-from harness.graph.persistent_node import persisted
+from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph
 from harness.guidance.practice_formats import FormatAdapter, TextOrData
@@ -109,6 +110,34 @@ class UxMap(UxNode, FormatAdapter):
         component by its path (``screen-files-from-production``). Text for a mapping that is no JSON object is refused
         before any line is written (*FieldNotAMapping*)."""
         return self.field_edited(field, self._mapping_of(field, text) if field in self.MAPPING_FIELDS else text)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def relink_stale_step(self, link: str, place: str = "") -> UxMap:
+        """Point a link of the map that names a step the graph no longer holds, as ``step-links-reach-a-step`` names it
+        by the old id it still names (link), at the step now at its place, and answer the map: the step at place, such
+        as step-2, in the scenario the old id names, or at the place the link kept when place is empty; place may also
+        be a step's whole path, such as sell-books/browse-book-list/list-every-book/step-2, for a scenario renamed or
+        moved since. The link is found by its id and the step by its path, never by its words, and the link then keeps
+        the step's path, so the next rewording is matched again on its own. An interaction's pair is linked again once
+        none of its links is stale. Only a map kept as the knowledge graph's slice keeps such a link, as every other
+        format writes each step link as a path (*OwnLinesNotWritten*); a link the map keeps no stale
+        (*StepLinkNotStale*), no place for a link that keeps none (*PlaceNotKept*) and a place no step is at
+        (*NoStepAtPlace*) are refused before any line is written."""
+        return self.stale_step_relinked(link, place)
+
+    def stale_step_relinked(self, link: str, place: str) -> UxMap:
+        """Relink link to the step at place: a format that keeps the map as the knowledge graph's slice says how; any
+        other keeps no stale link, so it refuses."""
+        raise OwnLinesNotWritten(self, "relink_stale_step")
+
+    def writes_edit_in(self, format: str, edit: str) -> EditWrite:
+        """How format writes edit of the map: a stale step link relinked changes nothing any format but the slice
+        writes, as each writes a step link as its path; any other edit as every UX node's."""
+        if edit == "relink_stale_step" and format != self.lines_format:
+            return EditWrite.NOTHING
+        return super().writes_edit_in(format, edit)
 
     def _mapping_of(self, field: str, text: str) -> dict:
         """text, the edit of a mapping field, read as the JSON object it writes."""

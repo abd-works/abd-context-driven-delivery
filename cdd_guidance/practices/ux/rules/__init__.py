@@ -12,6 +12,7 @@ from cdd_guidance.practices.ux.rules.canvas_source_rules import ColoursFromTheTh
 from cdd_guidance.practices.ux.rules.screen_rules import (
     InteractionCarriesAWholePair,
     InteractionNamesAreUnique,
+    StepLinksReachAStep,
     StepsReachAScreenThroughPairs,
     ShownLinksNameANode,
     ScreenIsACombinationOfViews,
@@ -33,6 +34,7 @@ RULES: tuple = (
     InteractionCarriesAWholePair(),
     InteractionNamesAreUnique(),
     StepsReachAScreenThroughPairs(),
+    StepLinksReachAStep(),
     ShownLinksNameANode(),
     ScreenIsACombinationOfViews(),
     ColoursFromTheTheme(),

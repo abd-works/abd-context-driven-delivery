@@ -77,6 +77,7 @@ screen:
     - interaction-names-are-unique
     - steps-reach-a-screen-through-pairs
     - shown-links-name-a-node
+    - step-links-reach-a-step
     - ia-named-regions-only
     - system-stories-group-with-visible-trigger
     - in-scope-epics-only
@@ -130,6 +131,7 @@ control:
     - interaction-names-are-unique
     - steps-reach-a-screen-through-pairs
     - shown-links-name-a-node
+    - step-links-reach-a-step
     - brand-is-opt-in
     - stub-catalogue-honest
 
@@ -175,6 +177,7 @@ interaction:
     - key-interactions-wired
     - controls-match-interaction-decisions
     - interaction-carries-a-whole-pair
+    - step-links-reach-a-step
 
 transition:
   fidelity: ia
