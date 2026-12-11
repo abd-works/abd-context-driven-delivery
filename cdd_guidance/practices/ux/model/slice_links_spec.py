@@ -10,7 +10,11 @@ The same holds for a link into any other practice, such as a Story Demo control'
 model's property, whose id names the domain model's file from the folder the graph that wrote it read DDD from: the
 session's graph names it ``src/.context/domain-model.md``, a graph reading DDD at ``src/.context``, as pml-web's canvas
 render does, names it ``domain-model.md``. A link written by one of them is re-linked to the same node when the other
-reads the slice, so writing the slice back keeps one link, never a second copy under the other root's id."""
+reads the slice, so writing the slice back keeps one link, never a second copy under the other root's id.
+
+A project whose ``.context/config.json`` names a practice's folder, as pml-web names ``tests`` for Stories, has its
+links kept in one form: each names its node's file from that folder, whichever graph writes the slice, and a link in
+the other form is read by its path and written back in that one."""
 
 import json
 import shutil
@@ -84,6 +88,11 @@ def _slice(story_id: str, when_ids: list[str], then_ids: list[str]) -> dict:
 
 def _paired_steps(written: dict) -> list[str]:
     return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] in ("whenStep", "thenSteps")]
+
+
+def _story_links(written: dict) -> list[str]:
+    """Each link of the written slice into Stories, sorted."""
+    return sorted(edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["child"].startswith("stories:"))
 
 
 def _children(graph, kind: str, parent: str = _SCREEN_ID) -> list[str]:
@@ -266,3 +275,67 @@ with description("a UX map kept as the graph's slice") as self:
 
             with it("should write back one link to the property"):
                 expect(_bound_ids(UxGraphSlice(self.graph).of_file("ux.json"))).to(equal([self.title]))
+
+    with context("in a project whose config names the Stories practice's folder, as pml-web's names tests"):
+        with before.all:
+            self.home = ExampleHome()
+            self.project = Path(tempfile.mkdtemp(prefix="cdd-slice-form-")).resolve()
+            (self.project / ".git").mkdir()
+            _write(self.project, ".context/config.json", json.dumps({"practice_folders": {"stories": _SCENARIOS_ROOT}}))
+            _write(self.project, ".sessions/main/session.json", json.dumps(_SESSION))
+            _write(self.project, "tests/.context/story-map.md", _STORY_MAP)
+            _write(self.project, f"{_SCENARIOS_ROOT}/{_STORY_FILE}", _SCENARIOS)
+            self.session = Sessions(self.project).current()
+            graph = _read_again(self.session)
+            stories = graph.practices.named("stories").reading.in_graph
+            self.story = next(node.node_id for node in stories.nodes("Story"))
+            self.when, self.then = (next(node.node_id for node in stories.nodes(kind)) for kind in ("When", "Then"))
+            # Each link with its file named from the Stories practice's folder, tests, as the slice keeps it.
+            self.kept = [self.story.replace(":tests/.context/", ":.context/"),
+                         *(step.replace(f":{_SCENARIOS_ROOT}/{_STORY_FILE}:", f":{_STORY_FILE}:") for step in (self.when, self.then))]
+
+        with after.all:
+            shutil.rmtree(self.project, ignore_errors=True)
+            self.home.close()
+
+        with context("read by the session's graph, which names each file from the project's root"):
+            with context("with links named from the Stories practice's folder"):
+                with before.all:
+                    _write(self.project, _UX_FILE, json.dumps(_slice(self.kept[0], [self.kept[1]], [self.kept[2]]), indent=2))
+                    self.graph = _read_again(self.session)
+                    self.links = UxGraphSlice(self.graph).links_of(_UX_FILE)
+                    self.written = UxGraphSlice(self.graph).of_file(_UX_FILE)
+
+                with it("should link the screen and its interaction to the nodes this graph holds"):
+                    expect((_children(self.graph, "shows"), _children(self.graph, "whenStep", _INTERACTION_ID), _children(self.graph, "thenSteps", _INTERACTION_ID))).to(
+                        equal(([self.story], [self.when], [self.then])))
+
+                with it("should settle nothing, since each link is in the form the slice keeps"):
+                    expect((self.links.relinked, self.links.stale, self.links.dropped)).to(equal(([], [], [])))
+
+                with it("should write each link back with its file named from the Stories practice's folder"):
+                    expect(_story_links(self.written)).to(equal(sorted(self.kept)))
+
+            with context("with links an earlier write named from the project's root"):
+                with before.all:
+                    _write(self.project, _UX_FILE, json.dumps(_slice(self.story, [self.when], [self.then]), indent=2))
+                    self.graph = _read_again(self.session)
+                    self.written = UxGraphSlice(self.graph).of_file(_UX_FILE)
+
+                with it("should write each link back with its file named from the Stories practice's folder"):
+                    expect(_story_links(self.written)).to(equal(sorted(self.kept)))
+
+        with context("read by a graph that reads Stories at its folder, as a canvas render script does"):
+            with context("with links an earlier write named from the project's root"):
+                with before.all:
+                    _write(self.project, _UX_FILE, json.dumps(_slice(self.story, [self.when], [self.then]), indent=2))
+                    self.graph = Graph()
+                    self.graph.load_working_copy(str(self.project), {"stories": _SCENARIOS_ROOT, "ux": "ux"}, force=True)
+                    self.links = UxGraphSlice(self.graph).links_of("ux.json")
+                    self.written = UxGraphSlice(self.graph).of_file("ux.json")
+
+                with it("should re-link each to the node with its own id, its file named from the Stories practice's folder"):
+                    expect(sorted(new for _, new in self.links.relinked)).to(equal(sorted(self.kept)))
+
+                with it("should write each link back with its file named from the Stories practice's folder"):
+                    expect(_story_links(self.written)).to(equal(sorted(self.kept)))

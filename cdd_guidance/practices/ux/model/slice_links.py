@@ -17,12 +17,15 @@ as a story the graph did not load. The practice's root keeps what each read sett
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Optional
+from pathlib import Path
+from typing import TYPE_CHECKING, Callable, Optional
 
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.story_link import THEN_STEPS, WHEN_STEP
 from harness.graph.edge import Edge
+from harness.installation.context_config import ContextConfig
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -75,6 +78,65 @@ class SliceLinks:
         held[self.file] = {"relinked": [list(pair) for pair in self.relinked], "stale_edges": self.stale_edges, "dropped": self.dropped,
                            "warnings": self.warnings}
         root.set_fact(SLICE_LINKS_FACT, held)
+
+
+class LinkForm:
+    """The one form the slice keeps a link into another practice in: the node's id with its file named from the folder
+    the project's ``.context/config.json`` names for that practice (``practice_folders``), as pml-web names ``tests`` for
+    Stories, so a step's link reads ``stories:When:story_tests/...`` whichever folder the graph that writes the slice reads
+    the practice from: the session's graph names each file from the project's root, a canvas render script reads each
+    practice at its own folder, and both write the same link. The form is worked out from the node's path alone, never
+    from its words. A practice the config names no folder for keeps the id this graph gives it."""
+
+    def __init__(self, graph: "Graph") -> None:
+        self.graph = graph
+        project = graph.scope.folder if graph.scope is not None else None
+        self._project = Path(project).resolve() if project else None
+        self._config = ContextConfig(self._project) if self._project is not None else None
+        self._named: dict[str, Optional[Path]] = {}
+
+    def kept(self, node_id: str) -> str:
+        """node_id, as this graph names it, in the form the slice keeps."""
+        return self._renamed(node_id, self._read_from, self._named_folder)
+
+    def held(self, node_id: str) -> str:
+        """node_id, in the form the slice keeps, as this graph names it."""
+        return self._renamed(node_id, self._named_folder, self._read_from)
+
+    def _renamed(self, node_id: str, named_from: Callable[[str], Optional[Path]], named_to: Callable[[str], Optional[Path]]) -> str:
+        """node_id with its file, named from one folder of its practice, named from the other; node_id itself for a UX
+        node, a practice with either folder unknown, or a file outside the other folder."""
+        practice, node_type, file, rest = (node_id.split(":", 3) + ["", "", ""])[:4]
+        if practice == "ux" or not rest:
+            return node_id
+        source, target = named_from(practice), named_to(practice)
+        if source is None or target is None or source == target:
+            return node_id
+        path = os.path.normpath(source / file)
+        if not _lies_in(path, target):
+            return node_id
+        return f"{practice}:{node_type}:{Path(os.path.relpath(path, target)).as_posix()}:{rest}"
+
+    def _read_from(self, practice: str) -> Optional[Path]:
+        """The folder this graph names the files of practice from, when it reads practice."""
+        opened = self.graph.practices.opened.get(practice)
+        root = opened.reading.in_graph.source_root if opened is not None else ""
+        return Path(root).resolve() if root else None
+
+    def _named_folder(self, practice: str) -> Optional[Path]:
+        """The folder the project's config names for practice; none when it names none."""
+        if practice not in self._named:
+            folder = self._config.practice_folder(practice) if self._config is not None else None
+            self._named[practice] = (self._project / folder).resolve() if folder else None
+        return self._named[practice]
+
+
+def _lies_in(path: str, folder: Path) -> bool:
+    """Whether path lies in folder; never for a path on another drive."""
+    try:
+        return os.path.commonpath([path, str(folder)]) == str(folder)
+    except ValueError:
+        return False
 
 
 class StepMatch:

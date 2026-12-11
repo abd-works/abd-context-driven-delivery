@@ -4,7 +4,9 @@ the UX practice alone, with the map's nodes and the edges that leave them.
 A screen, region, control and interaction is a node with its facts; the edges that hold them (``screens``, ``regions``,
 ``controls``, ``interactions``) and the ones that point out of the map are edges, as the graph keeps them. ``shows``
 and ``showsScenarios``, and an interaction's ``whenStep`` and ``thenSteps``, its When→Then pair, point at the Stories
-nodes by node id, never by their text; where the screen is while the pair runs is the interaction's own ``state`` fact.
+nodes by node id, never by their text, each id naming its node's file from the folder the project's config names for
+that practice (*LinkForm*), whichever folder this graph reads it from; where the screen is while the pair runs is the
+interaction's own ``state`` fact.
 A node keeps no place: the file it is read from is its place, and each node sits on the line of the file that names its
 id.
 
@@ -22,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
-from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, SliceLinkRead, SliceLinks, step_address
+from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, LinkForm, SliceLinkRead, SliceLinks, step_address
 from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit, StoryLink, StoryLinkWithoutTarget
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
 
@@ -61,8 +63,9 @@ class UxGraphSlice:
         them, as the graph's JSON writes them."""
         nodes = [node for node in self.part.nodes() if node.source is not None and node.source.file == file]
         ids = {node.node_id for node in nodes}
-        edges = [self._addressed(edge) for edge in self.part.edge_index.of() if edge.parent.node_id in ids]
-        edges += [edge for edge in self.links_of(file).stale_edges if edge["parent"] in ids]
+        form = LinkForm(self.graph)
+        edges = [self._addressed(edge, form) for edge in self.part.edge_index.of() if edge.parent.node_id in ids]
+        edges += [{**edge, "child": form.kept(edge["child"])} for edge in self.links_of(file).stale_edges if edge["parent"] in ids]
         return {
             "version": SAVED_SHAPE_VERSION,
             "overlays": [],
@@ -109,9 +112,11 @@ class UxGraphSlice:
         return [f"Writing {file} keeps {after} of the {before} links it holds: {'; '.join(parts)}."]
 
     @staticmethod
-    def _addressed(edge) -> dict:
-        """edge as the slice writes it: an edge to a step (*STEP_EDGES*) with its step's path (*step_address*)."""
+    def _addressed(edge, form: LinkForm) -> dict:
+        """edge as the slice writes it: a link into another practice in the form the slice keeps (*LinkForm*), and an
+        edge to a step (*STEP_EDGES*) with its step's path (*step_address*)."""
         record = edge.saved.record
+        record["child"] = form.kept(record["child"])
         if edge.type.kind in STEP_EDGES:
             record["facts"] = {**record.get("facts", {}), **step_address(edge.child)}
             if not record["facts"]:
@@ -158,8 +163,9 @@ class UxGraphSlice:
         """Record each edge the slice in file keeps, and each one back on the node it points at; an edge whose other end
         the graph does not hold is re-linked, kept stale or dropped, and named (*SliceLinkRead*)."""
         read = SliceLinkRead(self.graph, file)
+        form = LinkForm(self.graph)
         for kept in saved.edges:
-            parent, child = self.graph.node(kept.parent), self.graph.node(kept.child)
+            parent, child = self.graph.node(kept.parent), self.graph.node(form.held(kept.child)) or self.graph.node(kept.child)
             if parent is not None and child is None:
                 child = read.child_for(kept)
             if parent is None or child is None:
