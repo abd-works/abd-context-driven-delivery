@@ -49,8 +49,10 @@ function seedLongQueue(on: TestOn) {
     reads.push(key)
     return { value: stored[key] ?? { value: undefined, version: 0 } }
   })
+  const writes: string[] = []
   on('state.set', (_, e) => {
     const { key, value } = e as { key: string; value: unknown }
+    writes.push(key)
     const version = (stored[key]?.version ?? 0) + 1
     stored[key] = { value, version }
     return { value: { isSet: true, version } }
@@ -67,7 +69,7 @@ function seedLongQueue(on: TestOn) {
     while (held.length > 0) held.shift()!()
     for (let turn = 0; turn < 1000; turn++) await Promise.resolve()
   }
-  return { reads, calls, release }
+  return { reads, writes, calls, release, stored }
 }
 
 test('a draw of a long queue reads the queue once', async ($, on) => {
@@ -117,21 +119,54 @@ test("a press on a decision's title opens it before the cdd server answers, and 
   expect([isOpenBeforeAnswer, seeded.calls]).toEqual([true, ['item.set_decision_open']])
 })
 
-/** How long a press on the band may take, from the press to the band drawn again, as the person asked: "the UI needs to be
- * right away". The desktop's own share is in ~/.cdd/queue-band-perf.log; this holds the band's share to it. */
-const PRESS_BUDGET_MS = 100
+// Review of 464bc569a503, problem 5: the band was drawn again 5 to 11 times a second on the desktop, each draw a full
+// layout there, while each press took milliseconds in the test kit. The engine draws the band again for each write of a
+// value the draw read, so the writes are what to count: about one for a press, and none for a robot check that changed
+// nothing.
+
+/** The values a draw of the long queue reads, each of whose writes draws the band again. */
+async function drawnValues($: Parameters<Parameters<typeof test>[1]>[0], seeded: ReturnType<typeof seedLongQueue>) {
+  seeded.reads.length = 0
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const drawn = new Set(seeded.reads)
+  return { ui, drawn }
+}
 
 for (const key of ['card-title-c3', 'steps-c3', 'card-decision-c3-7-fold', 'outstanding-decisions-fold'] as const) {
-  test(`a press on ${key} draws the long queue again within ${PRESS_BUDGET_MS} ms`, async ($, on) => {
+  test(`a press on ${key} draws the band again once, before the cdd server answers`, async ($, on) => {
     const seeded = seedLongQueue(on)
-    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-    const startedAt = Date.now()
+    const { ui, drawn } = await drawnValues($, seeded)
+    seeded.writes.length = 0
     await ui.press({ key })
-    await ui.find({ type: 'Box', key: 'prompt-queue' })
-    const took = Date.now() - startedAt
+    const redraws = seeded.writes.filter(written => drawn.has(written)).length
     await ui.unmount()
     await seeded.release()
 
-    expect(took).toBeLessThan(PRESS_BUDGET_MS)
+    expect(redraws).toBe(1)
   })
 }
+
+test('a check of the robots at work that finds them as they were draws nothing again', async ($, on) => {
+  const seeded = seedLongQueue(on)
+  seeded.stored.agentsAtWork = { value: [{ id: 's1', description: 'Bolt: card c3' }], version: 1 }
+  on('agent.list', () => ({ value: [{ id: 's1', status: 'running', description: 'Bolt: card c3', type: 'strategic-robot', cwd: 'C:/work' }] }) as never)
+  const waits: (() => void)[] = []
+  on('clock.after', () => new Promise<{ value: undefined }>(resolve => waits.push(() => resolve({ value: undefined }))))
+  on('command.register', () => ({ value: undefined }) as never)
+  on('session.start', (_, e) => ({ cwd: (e as { cwd: string }).cwd }))
+  on('fs.exists', () => ({ value: false }))
+  on('process.run', (() => ({ value: { exitCode: 0, stdout: '', stderr: '' } })) as never)
+  const { ui, drawn } = await drawnValues($, seeded)
+  seeded.writes.length = 0
+  let isStarted = false
+  const starting = $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true }).then(() => {
+    isStarted = true
+  })
+  // The cdd server's answers are held until released: the chat's start asks it several things in turn.
+  for (let answer = 0; answer < 50 && !isStarted; answer++) await seeded.release()
+  await starting
+  const redraws = seeded.writes.filter(written => drawn.has(written) && written !== 'queue')
+  await ui.unmount()
+
+  expect(redraws).toEqual([])
+})
