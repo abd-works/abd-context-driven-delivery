@@ -36,3 +36,11 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - movedTo is removed, and the tests now use a clock whose cancel works.
     **Check after reloading:** Tab, Tab into the band, and close and reopen it.
 23. **The restart card d5ca25161b35 goes to a new robot, Server** (harness/mcp, no robot owned it), because Queue is free and it's a real investigation. The lead's findings so far are a step on the card.
+24. **Reviewer of f8f11684f (the four band focus cards): main paths are right, 8 problems.** The summary is a step on f4998266b194. Five fix cards are queued for Queue: 601a5e6ba26a (Tab then click on the same element), 2435b6dc948f (rings never freed, and a timer outliving the band), 9144782419ab (the refused-focus test proves nothing), 71fb8ef89e43 (a failed draw, and drawsKey on component elements), and d430a51448e6 (a dead field and a wrong comment).
+25. **Analyst [b5f1327aa861] step 4 done** (6c7553188, b97eca929, 3b423a26f):
+    - when a server dies, the front door now logs its exit code and Python fault;
+    - the server imports all of cdd_guidance at start, so it runs one version of the guidance until it restarts;
+    - each canvas version records the files it was drawn from, render says "Stale: ..." when one has changed, and publish refuses to record a stale version;
+    - a 26-edit batch heavy spec.
+    Decided by Analyst: import cdd_guidance only, because importing the whole checkout hung; a guidance module that fails to import is logged and the server still starts; "stale" means the content changed, not the file time; only the UX map and scenarios files count, not the story map; and "a review step must name a published version" was left for Queue. **Check:** whether harness modules should also be imported at start (Analyst can open a card), and whether a story map rename should mark a canvas version stale.
+    The lead gave harness/mcp to the Server robot from here on, since Analyst's step touched files Server is changing.
