@@ -72,9 +72,9 @@ class NodeLink:
 _SUB_EPIC_INDENT = 12
 _CONTEXT_PANEL_STYLE = (
     f"body{{margin:0;background:{BACKGROUND}}}"
-    ".cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}"
+    ".cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#595A61;padding:4px 0}"
     ".cx-sub{padding-left:12px}"
-    ".cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#4A4A52;padding:2px 0 2px 24px}"
+    ".cx-story{font:500 13px/1.6 'Inter',system-ui,sans-serif;color:#595A61;padding:2px 0 2px 24px}"
     f".cx-story.cx-on{{color:#E8E8ED;font-weight:600;box-shadow:inset 3px 0 0 {LOOK['epic']['color']};margin-top:6px}}"
     ".cx-scenario{font:600 13px/1.6 'Inter',system-ui,sans-serif;color:#F2A07A;padding:6px 0 0 36px}"
     ".cx-steps{font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:pre-wrap;padding:2px 0 4px 48px}"

@@ -34,10 +34,10 @@ body{margin:0}
 .sm-line>.sm-row{flex:1 1 auto;min-width:0}
 .sm-test{flex-shrink:0;align-self:center;margin-left:2px;padding:2px 6px;border:1px solid #2A2A2A;border-radius:4px;background:transparent;color:#9B9BA8;font:600 11px/1 'JetBrains Mono',ui-monospace,monospace;cursor:pointer}
 .sm-test:hover{color:#E5531A;border-color:#E5531A}
-.sm-result{flex-shrink:0;align-self:center;margin-left:4px;font:600 12px/1 'JetBrains Mono',ui-monospace,monospace;color:#6B6B76;white-space:nowrap}
+.sm-result{flex-shrink:0;align-self:center;margin-left:4px;font:600 12px/1 'JetBrains Mono',ui-monospace,monospace;color:#9B9BA8;white-space:nowrap}
 .sm-result-none{font-size:10px;font-weight:400}
-.sm-result-pass,.sm-check-pass{color:#5FB878}
-.sm-result-fail,.sm-check-fail{color:#E5484D}
+.sm-result-pass,.sm-check-pass{color:#22C55E}
+.sm-result-fail,.sm-check-fail{color:#EF4444}
 .sm-check{display:block;margin-top:2px;white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace}
 .sm-resize{width:6px;flex-shrink:0;cursor:col-resize;background:#0B0B0B;border-left:1px solid #2A2A2A}
 .sm-resize:hover{background:#E5531A}
@@ -51,20 +51,20 @@ body{margin:0}
 .sm-box-top{border-radius:4px 4px 0 0;margin-top:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A}
 .sm-box-bottom{border-radius:0 0 4px 4px;margin-bottom:2px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A}
 .sm-box-top.sm-box-bottom{border-radius:4px;box-shadow:inset 6px 0 0 #E5531A,inset -1px 0 0 #E5531A}
-.sm-step-on{color:#FFFFFF;font-weight:600;background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #B8420F}
+.sm-step-on{color:#FFFFFF;font-weight:600;background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #C64514}
 .sm-step-on:hover{background:rgba(229,83,26,0.16)}
 /* The picked step group or example row inside its scenario's box: a thicker, darker orange bar flush at the box's left
    and a light orange shading, with no lines across, so it stands apart from the box's other rows; the box keeps its
    right-hand edge. */
-.sm-row.sm-box.sm-step-on,.sm-row.sm-box.sm-step-on:hover{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #B8420F,inset -1px 0 0 #E5531A}
+.sm-row.sm-box.sm-step-on,.sm-row.sm-box.sm-step-on:hover{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #C64514,inset -1px 0 0 #E5531A}
 .sm-k4{padding-left:64px;white-space:pre-wrap;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:18px;color:#9B9BA8}
 .sm-k4.sm-and{padding-left:80px}
 /* The first step of each When→Then pair after the scenario's first stands a little apart, so the reader sees where one
    pair's steps end and the next pair's begin. */
 .sm-k4.sm-pair{padding-top:11px}
-.sm-sel{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #B8420F;color:#E8E8ED;font-weight:600}
+.sm-sel{background:rgba(229,83,26,0.16);box-shadow:inset 10px 0 0 #C64514;color:#E8E8ED;font-weight:600}
 .sm-sel:hover{background:rgba(229,83,26,0.16)}
-.sm-dot{display:inline-block;width:10px;flex-shrink:0;color:#4A4A52}
+.sm-dot{display:inline-block;width:10px;flex-shrink:0;color:#595A61}
 .sm-dot.sm-shot{color:#E5531A}
 .sm-btn{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;padding:4px 10px;border:1px solid #2A2A2A;border-radius:4px;background:transparent;color:#E8E8ED;cursor:pointer}
 .sm-btn:hover{border-color:#F2A07A}
@@ -73,42 +73,42 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-tab-on{background:#E5531A;border-color:#E5531A;color:#0B0B0B}
 .sm-step{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
 .sm-id{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
-.sm-term{color:#E8A46B;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
-.sm-term:hover{color:#F0BC8C}
-.sm-real-toggle{align-self:flex-start;margin-top:2px;cursor:pointer;color:#7FA7D9;font:600 11px/16px 'JetBrains Mono',ui-monospace,monospace}
-.sm-real-toggle:hover{color:#A9C8EE}
-.sm-real{display:block;margin:4px 0 2px;padding:6px 8px;border-left:2px solid #7FA7D9;background:#141418;white-space:pre-wrap;color:#B8C4D6;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;cursor:text;user-select:text}
+.sm-term{color:#F2A07A;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
+.sm-term:hover{color:#FF6A2E}
+.sm-real-toggle{align-self:flex-start;margin-top:2px;cursor:pointer;color:#9B9BA8;font:600 11px/16px 'JetBrains Mono',ui-monospace,monospace}
+.sm-real-toggle:hover{color:#E8E8ED}
+.sm-real{display:block;margin:4px 0 2px;padding:6px 8px;border-left:2px solid #9B9BA8;background:#111113;white-space:pre-wrap;color:#9B9BA8;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;cursor:text;user-select:text}
 .sm-card-divider{flex:0 0 auto;height:10px;cursor:row-resize;margin:0 8px;display:flex;align-items:center;touch-action:none}
 .sm-dock{flex:0 0 auto;display:flex;gap:8px;box-sizing:border-box;padding:0 8px 8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain}
-.sm-card-divider::before{content:'';flex:1;height:3px;border-radius:2px;background:#3A3A40}
-.sm-card-divider:hover::before{background:#E8A46B}
+.sm-card-divider::before{content:'';flex:1;height:3px;border-radius:2px;background:#2A2A2A}
+.sm-card-divider:hover::before{background:#F2A07A}
 .sm-box{display:flex;height:100%;flex-grow:0;flex-shrink:0}
 .sm-box-resize{flex:0 0 6px;cursor:col-resize;touch-action:none;border-radius:3px}
-.sm-box-resize:hover{background:#E8A46B}
-.sm-card{flex:1 1 auto;min-width:0;height:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #E8A46B;border-radius:6px;background:#18181B;overflow-y:auto;overscroll-behavior:contain}
+.sm-box-resize:hover{background:#F2A07A}
+.sm-card{flex:1 1 auto;min-width:0;height:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #F2A07A;border-radius:6px;background:#1A1A1E;overflow-y:auto;overscroll-behavior:contain}
 .sm-card-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.sm-card-title{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font:600 13px/18px 'Inter',system-ui,sans-serif;color:#F0BC8C}
+.sm-card-title{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font:600 13px/18px 'Inter',system-ui,sans-serif;color:#FF6A2E}
 .sm-card-close{flex-shrink:0;cursor:pointer;color:#9B9BA8;font:600 16px/1 'Inter',system-ui,sans-serif;padding:0 4px}
 .sm-card-close:hover{color:#E8E8ED}
-.sm-card-body{white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;color:#C8C8D0}
-.sm-card-section{margin:8px 0 4px;padding-top:6px;border-top:1px solid #2A2A2A;font:600 10px/14px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;text-transform:uppercase;color:#E8A46B}
+.sm-card-body{white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;color:#E8E8ED}
+.sm-card-section{margin:8px 0 4px;padding-top:6px;border-top:1px solid #2A2A2A;font:600 10px/14px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;text-transform:uppercase;color:#F2A07A}
 .sm-card-head+.sm-card-section{margin-top:0;padding-top:0;border-top:0}
 .sm-card-section[role=button]{cursor:pointer}
-.sm-card-section[role=button]:hover{color:#F0BC8C}
+.sm-card-section[role=button]:hover{color:#FF6A2E}
 .sm-fold{display:inline-block;width:12px}
 .sm-model{white-space:normal}
-.sm-concept{margin-top:12px;padding:2px 0;cursor:pointer;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#E8A46B}
+.sm-concept{margin-top:12px;padding:2px 0;cursor:pointer;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#F2A07A}
 .sm-concept:first-child{margin-top:0}
-.sm-concept:hover{color:#F0BC8C}
+.sm-concept:hover{color:#FF6A2E}
 .sm-member{padding-left:12px;cursor:pointer;white-space:pre-wrap}
-.sm-member:hover{background:rgba(232,164,107,0.08)}
+.sm-member:hover{background:rgba(242,160,122,0.08)}
 .sm-member-detail{padding-left:24px;white-space:pre-wrap;color:#9B9BA8}
 .sm-card-scope{margin-left:6px;letter-spacing:0;text-transform:none;font-weight:400;color:#9B9BA8}
-.sm-card-none{overflow-wrap:anywhere;font:11px/16px 'Inter',system-ui,sans-serif;color:#6B6B76;font-style:italic}
-.sm-ex-title{margin:4px 0 2px;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#C8C8D0}
+.sm-card-none{overflow-wrap:anywhere;font:11px/16px 'Inter',system-ui,sans-serif;color:#9B9BA8;font-style:italic}
+.sm-ex-title{margin:4px 0 2px;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#E8E8ED}
 .sm-ex-grid{display:grid;gap:1px;background:#2A2A2A;border:1px solid #2A2A2A;border-radius:3px;overflow-x:auto;font:11px/15px 'JetBrains Mono',ui-monospace,monospace}
-.sm-ex-h{padding:2px 6px;background:#202024;color:#E8A46B;font-weight:600;white-space:nowrap}
-.sm-ex-v{padding:2px 6px;background:#141418;color:#C8C8D0}
+.sm-ex-h{padding:2px 6px;background:#1B1B20;color:#F2A07A;font-weight:600;white-space:nowrap}
+.sm-ex-v{padding:2px 6px;background:#111113;color:#E8E8ED}
 </style>
 </helmet>
 <div style="width: 100%; min-width: 1100px; height: 100vh; min-height: 700px; box-sizing: border-box; display: flex; flex-direction: column; background: #0B0B0B">

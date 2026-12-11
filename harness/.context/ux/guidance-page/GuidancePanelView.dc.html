@@ -20,7 +20,7 @@ body{margin:0}
 <span style="display: flex; align-items: baseline; gap: 6px; font-size: 15px">
 <button type="button" title="Repository" style="color: #9B9BA8; background: transparent; border: 0; padding: 0; font-size: 15px">{{repoLabel}}</button>
 <span style="color: #9B9BA8">/</span>
-<button type="button" title="Session" style="color: #F4F4F5; background: transparent; border: 0; padding: 0; font-size: 15px; font-weight: 600">{{sessionLabel}} ▾</button>
+<button type="button" title="Session" style="color: #E8E8ED; background: transparent; border: 0; padding: 0; font-size: 15px; font-weight: 600">{{sessionLabel}} ▾</button>
 </span>
 <span role="tablist" aria-label="Stages" style="display: flex; gap: 2px; background: #111113; border: 1px solid #2A2A2A; border-radius: 999px; padding: 2px">
 <sc-for list="{{stages}}" as="stage" hint-placeholder-count="4">
@@ -86,7 +86,7 @@ body{margin:0}
 <div style="display: flex; align-items: center; gap: 8px; padding: 8px 12px">
 <span style="{{promptStyle}}">{{promptText}}</span>
 <button type="button" title="{{sendTip}}" onClick="{{flipSend}}" style="{{sendStyle}}">{{sendLabel}}</button>
-<button type="button" title="The chat work is sent to: click for the next chat of this session" onClick="{{nextChat}}" style="color: #F4F4F5; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 4px 10px; white-space: nowrap; font-weight: 600">{{chatName}} ▾</button>
+<button type="button" title="The chat work is sent to: click for the next chat of this session" onClick="{{nextChat}}" style="color: #E8E8ED; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 4px 10px; white-space: nowrap; font-weight: 600">{{chatName}} ▾</button>
 <span style="{{commentsStyle}}">✎ {{commentsLabel}}</span>
 </div>
 </div>
@@ -111,10 +111,10 @@ class Component extends DCLogic {
     // sent or fixing, green fixed; blue, AI blue, where the chat's fix is in and waits on a reload or a reinstall. The wash is
     // what lights behind the icon on a pulse's beat.
     const FIX_TONE = { red: '#EF4444', yellow: '#F59E0B', green: '#22C55E', blue: '#4FC3F7' };
-    const FIX_WASH = { red: 'rgba(239,68,68,0.16)', yellow: 'rgba(245,158,11,0.16)', green: 'rgba(34,197,94,0.16)', blue: 'rgba(59,130,246,0.16)' };
+    const FIX_WASH = { red: 'rgba(239,68,68,0.16)', yellow: 'rgba(245,158,11,0.16)', green: 'rgba(34,197,94,0.16)', blue: 'rgba(79,195,247,0.16)' };
     const fixTone = name => FIX_TONE[name] || tone(name);
     const pill = (on, color) => 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (on ? 'color: #0B0B0B; background: ' + color + '; border: 1px solid ' + color + '; font-weight: 600;' : 'color: ' + color + '; background: transparent; border: 1px solid #2A2A2A;');
-    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 600;' : b.disabled ? 'color: #9B9BA8; opacity: 0.5; background: transparent; border: 1px solid #2A2A2A;' : 'color: #F4F4F5; background: #1B1B20; border: 1px solid #2A2A2A;') + (b.pressed ? ' outline: 2px solid #E5531A;' : '') });
+    const button = b => ({ label: b.label || b, style: 'border-radius: 4px; padding: 2px 8px; white-space: nowrap; ' + (b.primary ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 600;' : b.disabled ? 'color: #9B9BA8; opacity: 0.5; background: transparent; border: 1px solid #2A2A2A;' : 'color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A;') + (b.pressed ? ' outline: 2px solid #E5531A;' : '') });
     const status = ui.status || {};
     const failure = status.failure;
     const version = ui.version || {};
@@ -135,7 +135,7 @@ class Component extends DCLogic {
         mark: !s.practices[name] ? '–' : s.practiceOn[name] ? '◉' : '○',
         tip: !s.practices[name] ? 'disabled: double-click to enable' : (s.practiceOn[name] ? 'on' : 'off') + ': click to turn ' + (s.practiceOn[name] ? 'off' : 'on') + ', double-click to disable',
         dotStyle: 'display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; ' + (s.practices[name] && s.practiceOn[name] ? 'background: ' + colors[name] + ';' : 'border: 1px solid ' + (s.practices[name] ? colors[name] : '#2A2A2A') + ';'),
-        style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; ' + (!s.practices[name] ? 'color: #9B9BA8; opacity: 0.5; text-decoration: line-through;' : s.practiceOn[name] ? 'color: #F4F4F5;' : 'color: #9B9BA8;'),
+        style: 'border: 0; border-radius: 4px; padding: 3px 8px; background: transparent; ' + (!s.practices[name] ? 'color: #9B9BA8; opacity: 0.5; text-decoration: line-through;' : s.practiceOn[name] ? 'color: #E8E8ED;' : 'color: #9B9BA8;'),
       })),
       // the pane bar keeps one fixed order, whatever panes are on and however they are arranged
       toggles: PANE_KINDS.map(k => s.panes.find(p => p.kind === k)).map(p => {
@@ -146,7 +146,7 @@ class Component extends DCLogic {
           note: app && app.note ? ' ' + app.note : '',
           noteStyle: 'margin-left: 4px; font-size: 11px; color: ' + (app ? tone(app.tone) : '#9B9BA8') + ';',
           dotStyle: app ? 'display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 7px; vertical-align: 2px; background: ' + tone(app.tone) + ';' : 'display: none;',
-          style: 'border: 0; border-radius: 0; padding: 7px 10px 6px; background: transparent; white-space: nowrap; border-bottom: 2px solid ' + (p.on ? '#E5531A' : 'transparent') + '; color: ' + (p.on ? '#F4F4F5' : '#9B9BA8') + ';' + (p.on ? ' font-weight: 600;' : ''),
+          style: 'border: 0; border-radius: 0; padding: 7px 10px 6px; background: transparent; white-space: nowrap; border-bottom: 2px solid ' + (p.on ? '#E5531A' : 'transparent') + '; color: ' + (p.on ? '#E8E8ED' : '#9B9BA8') + ';' + (p.on ? ' font-weight: 600;' : ''),
         };
       }),
       // Board.set_sends_fixes_directly: work goes into the chat box for the person to send, or straight to the chat
@@ -178,7 +178,7 @@ class Component extends DCLogic {
       failureIconStyle: failure ? 'background: transparent; border: 0; border-radius: 4px; padding: 0 5px; font-size: 16px; line-height: 22px; color: ' + fixTone(failure.tone || 'red') + ';'
         + (failure.pressed || ui.failuresOpen ? ' text-decoration: underline; text-underline-offset: 3px;' : '')
         + (failure.pulse ? ' --gp-wash: ' + FIX_WASH[failure.tone || 'red'] + '; animation: gpFailPulse 0.8s linear infinite;' : '') : '',
-      failureTipStyle: 'position: absolute; top: 100%; right: 0; margin-top: 4px; z-index: 5; width: max-content; max-width: 360px; white-space: normal; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 4px; padding: 4px 8px; color: #F4F4F5; font-size: 12px; text-align: left;' + (failure && failure.hover ? ' display: block;' : ''),
+      failureTipStyle: 'position: absolute; top: 100%; right: 0; margin-top: 4px; z-index: 5; width: max-content; max-width: 360px; white-space: normal; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 4px; padding: 4px 8px; color: #E8E8ED; font-size: 12px; text-align: left;' + (failure && failure.hover ? ' display: block;' : ''),
       toggleFailures: () => c.toggleFailures(),
       versionLabel: 'cdd ' + (version.text || 'v1.2.0'),
       versionTip: version.tip || 'CDD v1.2.0 is the latest release.',
@@ -191,7 +191,7 @@ class Component extends DCLogic {
       healthStyle: 'font-size: 13px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap; cursor: default; color: ' + tone(health.tone || 'green') + ';',
       hasFidelities: !!ui.fidelities,
       hasFormats: !!(ui.formats && ui.formats.length), formats: (ui.formats || []).map(f => ({ name: f.name, mark: f.mark || '', tip: f.tip || '', style: pill(!!f.on, '#E5531A') + ' font-size: 11px;' })),
-      fidelities: (ui.fidelities || []).map(f => ({ name: f.name, mark: f.on ? '◉' : '○', style: pill(!!f.on, colors[f.practice] || '#F4F4F5') + ' font-size: 11px;' })),
+      fidelities: (ui.fidelities || []).map(f => ({ name: f.name, mark: f.on ? '◉' : '○', style: pill(!!f.on, colors[f.practice] || '#E8E8ED') + ' font-size: 11px;' })),
       hasGit: !!git,
       gitBranch: git ? git.branch || 'graph-fixes' : '',
       // The session's change count is the Files app's This session filter (Δ with its count), not the panel's: the git row
@@ -199,11 +199,11 @@ class Component extends DCLogic {
       gitChanges: git ? git.changes || '' : '',
       gitChangesStyle: git && git.changes ? 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 10px; color: #F59E0B;' : 'display: none;',
       gitMessage: git ? git.message || 'Commit message…' : '',
-      gitMessageColor: git && git.message ? '#F4F4F5' : '#9B9BA8',
+      gitMessageColor: git && git.message ? '#E8E8ED' : '#9B9BA8',
       gitButtons: git ? (git.buttons || ['Push', 'Push to main', 'Pull']).map(b => button(typeof b === 'string' ? { label: b, pressed: git.pressed === b } : b)) : [],
       pushChoices: git ? PUSH_WHEN.map(w => ({ label: w, style: pill((git.when || 'manually') === w, '#E5531A') + ' font-size: 11px;' })) : [],
       promptText: ui.prompt || 'Ask the ' + ['graph-fixes', 'story-editor-and-practice-editing-tools', 'cdd-main-desktop'][s.chat] + ' chat…',
-      promptStyle: 'flex-grow: 1; background: #0B0B0B; border: 1px solid ' + (ui.prompt ? '#9B9BA8' : '#2A2A2A') + '; border-radius: 4px; padding: 6px 12px; color: ' + (ui.prompt ? '#F4F4F5' : '#9B9BA8') + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
+      promptStyle: 'flex-grow: 1; background: #0B0B0B; border: 1px solid ' + (ui.prompt ? '#9B9BA8' : '#2A2A2A') + '; border-radius: 4px; padding: 6px 12px; color: ' + (ui.prompt ? '#E8E8ED' : '#9B9BA8') + '; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
     };
   }
 }

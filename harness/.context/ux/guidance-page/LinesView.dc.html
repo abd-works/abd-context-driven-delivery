@@ -22,7 +22,7 @@ body{margin:0}
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"lines": {"editor": null}, "kind": {"editor": null}, "$preview": {"width": 480, "height": 320}}'>
-const LINE_LOOK = { '': 'color: #F4F4F5;', chg: 'color: #F2A07A;', bar: 'color: #F4F4F5; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 #F2A07A;', sel: 'color: #FFFFFF; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 #C64514;', new: 'color: #22C55E; background: rgba(34,197,94,0.10);', gone: 'color: #9B9BA8; text-decoration: line-through;', open: 'color: #F4F4F5; background: #1B1B20; box-shadow: inset 2px 0 0 #E5531A;', menu: "color: #9B9BA8; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;", ro: 'color: #9B9BA8; font-style: italic;', edit: 'color: #F4F4F5; border: 1px solid #2A2A2A;', comment: 'color: #F4F4F5; background: rgba(245,158,11,0.10);', refused: 'color: #EF4444; background: rgba(239,68,68,0.10);', hit: 'color: #F4F4F5; background: rgba(229,83,26,0.10);', dim: 'color: #9B9BA8; opacity: 0.5;', warn: 'color: #F59E0B; background: rgba(245,158,11,0.10);', err: 'color: #EF4444; background: rgba(239,68,68,0.10);' };
+const LINE_LOOK = { '': 'color: #E8E8ED;', chg: 'color: #F2A07A;', bar: 'color: #E8E8ED; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 #F2A07A;', sel: 'color: #FFFFFF; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 #C64514;', new: 'color: #22C55E; background: rgba(34,197,94,0.10);', gone: 'color: #9B9BA8; text-decoration: line-through;', open: 'color: #E8E8ED; background: #1B1B20; box-shadow: inset 2px 0 0 #E5531A;', menu: "color: #9B9BA8; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;", ro: 'color: #9B9BA8; font-style: italic;', edit: 'color: #E8E8ED; border: 1px solid #2A2A2A;', comment: 'color: #E8E8ED; background: rgba(245,158,11,0.10);', refused: 'color: #EF4444; background: rgba(239,68,68,0.10);', hit: 'color: #E8E8ED; background: rgba(229,83,26,0.10);', dim: 'color: #9B9BA8; opacity: 0.5;', warn: 'color: #F59E0B; background: rgba(245,158,11,0.10);', err: 'color: #EF4444; background: rgba(239,68,68,0.10);' };
 // The mark the Knowledge Graph app draws before a node of each kind (harness/graph/app/labels/kind-mark.tsx), in place of a
 // chip naming the kind in words, so the mockup shows the icons the app shows.
 const KIND_MARKS = {
@@ -47,7 +47,7 @@ const nodeKindOf = chips => chips.length && KIND_OF_CHIP[chips[0]] && !chips.som
 const nodeKindSrc = (kind, stroke) => kind ? 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16"><g fill="none" stroke="' + (stroke || '#9B9BA8') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + KIND_MARKS[kind] + '</g></svg>') : '';
 const MONO = "font-family: 'JetBrains Mono', ui-monospace, monospace; ";
 const TREE_TEXT = {
-  Practice: MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #F4F4F5;',
+  Practice: MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #E8E8ED;',
   File: MONO + 'font-size: 12px; color: #9B9BA8;',
   Epic: MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #E5531A;',
   'Sub-epic': MONO + 'font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;',

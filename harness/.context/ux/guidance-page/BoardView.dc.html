@@ -18,11 +18,11 @@ body{margin:0}
 <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0">
 <div style="display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px">
 <span title="abd.works" style="width: 14px; height: 14px; border-radius: 3px; background: #E5531A; flex-shrink: 0"></span>
-<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; letter-spacing: 0.08em; color: #F4F4F5">BOARD<span style="color: #E5531A">_</span></span>
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; letter-spacing: 0.08em; color: #E8E8ED">BOARD<span style="color: #E5531A">_</span></span>
 <span style="color: #9B9BA8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{meta}}</span>
 <span style="flex-grow: 1"></span>
 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #9B9BA8; white-space: nowrap">{{messages}}</span>
-<button type="button" title="Open a new ticket" style="font-size: 11px; color: #F4F4F5; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 4px; padding: 2px 8px">+ Ticket</button>
+<button type="button" title="Open a new ticket" style="font-size: 11px; color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 4px; padding: 2px 8px">+ Ticket</button>
 </div>
 <div style="{{boardStyle}}">
 <sc-for list="{{columns}}" as="column" hint-placeholder-count="6">
@@ -31,7 +31,7 @@ body{margin:0}
 <sc-for list="{{column.tickets}}" as="ticket" hint-placeholder-count="2">
 <div style="{{ticket.style}}"><span style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ticket.title}}</span>
 <span style="display: flex; gap: 3px; flex-wrap: wrap"><sc-for list="{{ticket.dots}}" as="dot" hint-placeholder-count="2"><span style="{{dot.style}}">{{dot.text}}</span></sc-for></span>
-<span style="display: flex; gap: 4px"><button type="button" title="Write a handoff for this session" style="font-size: 10px; color: #F4F4F5; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px">Handoff</button><button type="button" title="Close this session" style="font-size: 10px; color: #F4F4F5; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px">Close</button></span></div>
+<span style="display: flex; gap: 4px"><button type="button" title="Write a handoff for this session" style="font-size: 10px; color: #E8E8ED; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px">Handoff</button><button type="button" title="Close this session" style="font-size: 10px; color: #E8E8ED; background: transparent; border: 1px solid #2A2A2A; border-radius: 4px; padding: 0 6px">Close</button></span></div>
 </sc-for>
 </div>
 </sc-for>
@@ -61,7 +61,7 @@ class Component extends DCLogic {
       messages: v.messages || 'no messages yet',
       boardStyle: 'display: grid; grid-template-columns: repeat(' + columns.length + ', minmax(0, 1fr)); gap: 4px; min-height: 0',
       columns: columns.map(c => ({ name: c.name, count: (c.tickets || []).length, tickets: (c.tickets || []).map(k => ({ title: k.title,
-          style: 'border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #F4F4F5; ' + (k.sel ? 'background: rgba(229,83,26,0.16); border: 1px solid #E5531A;' : 'background: #1B1B20; border: 1px solid #2A2A2A;') + (MARK[k.mark] || ''),
+          style: 'border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #E8E8ED; ' + (k.sel ? 'background: rgba(229,83,26,0.16); border: 1px solid #E5531A;' : 'background: #1B1B20; border: 1px solid #2A2A2A;') + (MARK[k.mark] || ''),
           dots: (k.dots || []).map(d => ({ text: d.text, style: 'font-size: 9px; border-radius: 4px; padding: 0 4px; color: #0B0B0B; background: ' + (COLORS[d.practice] || tone(d.tone)) + ';' })) })) }))
     };
   }

@@ -17,10 +17,10 @@ body{margin:0}
 <!-- StoryUiView: the Story UI app's story map as a pane (cdd_guidance/practices/stories/app/story-map, StoryMapToolbar and SaveStatusView): its toolbar's brand, the open file, the theme and whether its edits are saved, then an epic per column with its stories under it. As a pane it leaves out the format toggles, the ticket scope toggle and its own failure band -->
 <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0">
 <div style="display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 11px">
-<span style="font-weight: 700; color: #F4F4F5; letter-spacing: 0.02em">abd<span style="color: #E5531A">.</span>works</span>
+<span style="font-weight: 700; color: #E8E8ED; letter-spacing: 0.02em">abd<span style="color: #E5531A">.</span>works</span>
 <span title="{{file}}" style="font-family: 'JetBrains Mono', ui-monospace, monospace; color: #9B9BA8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{file}}</span>
 <span style="flex-grow: 1"></span>
-<span style="display: flex; border: 1px solid #2A2A2A; border-radius: 4px; overflow: hidden"><span style="padding: 1px 6px; color: #9B9BA8">Executive</span><span style="padding: 1px 6px; color: #F4F4F5; background: #1B1B20">Engineering</span></span>
+<span style="display: flex; border: 1px solid #2A2A2A; border-radius: 4px; overflow: hidden"><span style="padding: 1px 6px; color: #9B9BA8">Executive</span><span style="padding: 1px 6px; color: #E8E8ED; background: #1B1B20">Engineering</span></span>
 <span style="display: flex; align-items: center; gap: 4px; color: #9B9BA8"><span style="{{savedDot}}"></span>{{saved}}</span>
 </div>
 <div style="display: flex; gap: 6px; overflow: hidden; min-height: 0">
@@ -52,7 +52,7 @@ class Component extends DCLogic {
       saved,
       savedDot: 'width: 6px; height: 6px; border-radius: 50%; background: ' + (saved === 'saved' ? '#22C55E' : saved === 'not saved' ? '#EF4444' : '#F59E0B') + ';',
       epics: (v.epics || OWN_MAP).map(e => ({ name: e.name, style: 'font-weight: 700; font-size: 11px; padding: 3px 6px; border-radius: 4px; background: #1B1B20; border: 1px solid ' + (e.sel ? '#E5531A' : '#2A2A2A') + ';',
-          stories: (e.stories || []).map(st => ({ name: st.name, style: 'font-size: 11px; padding: 3px 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(245,158,11,0.16); color: #F4F4F5; border-left: 3px solid #F59E0B; ' + (st.sel ? 'outline: 2px solid #E5531A;' : '') + (st.mark === 'gone' ? 'opacity: 0.35; text-decoration: line-through;' : st.mark === 'new' ? 'outline: 2px solid #22C55E;' : st.mark === 'chg' ? 'outline: 2px solid #F2A07A; border-left: 4px solid #F2A07A;' : '') , changed: !!st.changed})) }))
+          stories: (e.stories || []).map(st => ({ name: st.name, style: 'font-size: 11px; padding: 3px 6px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(245,158,11,0.16); color: #E8E8ED; border-left: 3px solid #F59E0B; ' + (st.sel ? 'outline: 2px solid #E5531A;' : '') + (st.mark === 'gone' ? 'opacity: 0.35; text-decoration: line-through;' : st.mark === 'new' ? 'outline: 2px solid #22C55E;' : st.mark === 'chg' ? 'outline: 2px solid #F2A07A; border-left: 4px solid #F2A07A;' : '') , changed: !!st.changed})) }))
     };
   }
 }

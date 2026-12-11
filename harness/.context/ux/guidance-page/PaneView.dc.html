@@ -85,12 +85,12 @@ class Component extends DCLogic {
         title: p.title,
         app: p.app || '', hasApp: !!p.app,
         role: p.parent ? 'parent' + (followers.length ? ' of ' + followers.map(f => f.title).join(', ') : '') : follows ? 'follows ' + parent.title : '',
-        roleStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (p.parent ? 'color: #F4F4F5; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;' : 'color: #9B9BA8;'),
+        roleStyle: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (p.parent ? 'color: #E8E8ED; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;' : 'color: #9B9BA8;'),
         syncMark: p.parent ? '◆' : p.synced ? '⇄' : '○',
         syncFlip: () => (p.parent ? c.update(p.kind, { parent: false, synced: true }, p.title + ' follows again') : c.update(p.kind, { synced: !p.synced }, p.title + ' sync ' + (p.synced ? 'off' : 'on'))),
         syncParent: () => c.makeParent(p.kind),
         syncTip: (p.parent ? 'Parent' : p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to ' + (p.parent ? 'stop it being the parent' : 'make it the parent'),
-        syncStyle: 'border-radius: 4px; padding: 0 6px; font-size: 12px; background: transparent; ' + (p.parent ? 'color: #F4F4F5; border: 1px solid #9B9BA8;' : p.synced ? 'color: #22C55E; border: 1px solid #2A2A2A;' : 'color: #9B9BA8; border: 1px solid #2A2A2A;'),
+        syncStyle: 'border-radius: 4px; padding: 0 6px; font-size: 12px; background: transparent; ' + (p.parent ? 'color: #E8E8ED; border: 1px solid #9B9BA8;' : p.synced ? 'color: #22C55E; border: 1px solid #2A2A2A;' : 'color: #9B9BA8; border: 1px solid #2A2A2A;'),
         style: 'flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; background: #111113; border-radius: 4px; ' + (p.parent ? 'border: 1px solid #9B9BA8;' : 'border: 1px solid #2A2A2A;'),
         titleStyle: 'flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid #2A2A2A; cursor: grab;' + (p.parent ? ' background: #1B1B20;' : ''),
         dotStyle: 'width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: ' + paneColor(p) + ';',
@@ -107,7 +107,7 @@ class Component extends DCLogic {
         isKnowledgeGraph: kind === 'rows' && (p.kind === 'kg' || p.kind === 'classes'),
         isLines: kind === 'rows' && !['files', 'explorer', 'editor', 'kg', 'classes'].includes(p.kind),
         hasFilter: !!(p.filter && p.filter.length),
-        filter: (p.filter || []).map(f => ({ text: f, style: 'font-size: 11px; border-radius: 4px; padding: 1px 6px; color: #F4F4F5; background: #1B1B20;' })),
+        filter: (p.filter || []).map(f => ({ text: f, style: 'font-size: 11px; border-radius: 4px; padding: 1px 6px; color: #E8E8ED; background: #1B1B20;' })),
         // the board is always the kanban app's board: when the scenario hands it no columns it shows the open session's ticket
         // in the stage the session is filtered to, with the practices the session has on
         view: kind === 'board' && !v.columns ? Object.assign({}, v, { columns: s.session === null ? [] : [{ name: Object.keys(s.stages || {}).find(n => s.stages[n]) || 'Specification',
