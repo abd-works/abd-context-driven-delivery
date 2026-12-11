@@ -6,7 +6,7 @@ left as it was."""
 import json
 import shutil
 
-from expects import equal, expect, raise_error
+from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.chat_pointer import ChatPointer
@@ -140,6 +140,57 @@ with description("a story map opened in a session, an edit of one of its nodes s
 
         with it("should write only the story's heading, pointing from the new actor"):
             expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("(S) Customer --> Gift Order", "(S) Friend --> Gift Order")))
+
+    with context("of a story made a system story"):
+        with before.all:
+            self.project = _Project()
+            self.project.story(_MAP_FILE, "Gift Order").change_kind("system")
+
+        with after.all:
+            self.project.removed()
+
+        with it("should write only the story's heading, marked with its kind"):
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("(S) Customer --> Gift Order", "(S:system) Customer --> Gift Order")))
+
+        with it("should keep the kind on the story the graph then holds"):
+            expect(self.project.story(_MAP_FILE, "Gift Order").kind).to(equal("system"))
+
+    with context("of a system story made a user story again"):
+        with before.all:
+            self.project = _Project()
+            self.project.story(_MAP_FILE, "Gift Order").change_kind("technical")
+            self.project.story(_MAP_FILE, "Gift Order").change_kind("user")
+
+        with after.all:
+            self.project.removed()
+
+        with it("should write its heading with the plain story mark, as a user story is written"):
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP))
+
+    with context("of a story given a kind no story has"):
+        with before.all:
+            self.project = _Project()
+            self.story = self.project.story(_MAP_FILE, "Gift Order")
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be refused, naming the kinds a story has"):
+            expect(lambda: self.story.change_kind("epic")).to(raise_error(StoryMapEditRefused, contain("user, system, technical")))
+
+        with it("should leave the story map as it was"):
+            expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP))
+
+    with context("of a story added with a kind"):
+        with before.all:
+            self.project = _Project()
+            self.project.story(_MAP_FILE, "Gift Order").parent.new_story("Total Order", actor="Cart", kind="technical")
+
+        with after.all:
+            self.project.removed()
+
+        with it("should write the new story's heading marked with its kind"):
+            expect(self.project.text(_MAP_FILE).splitlines()).to(contain("### (S:technical) Cart --> Total Order"))
 
     with context("of a step whose words are changed"):
         with before.all:

@@ -316,14 +316,16 @@ class OutlinedNode:
         return [read.heading_written(read.span_heading).rstrip("\r\n"), *described_under(read.description_text, read.span_under)]
 
     def span_edited(self, read: "StoryNode", operation: str, arguments: Dict[str, str]) -> None:
-        """Make operation's edit on read: its name, its description, or the actor a story points from, none when the
-        actor is empty."""
+        """Make operation's edit on read: its name, its description, the actor a story points from, none when the
+        actor is empty, or a story's kind, which its heading's mark names."""
         if operation == "rename":
             read.name = arguments["name"]
         elif operation == "edit_description":
             read.description_text = arguments["description"].strip()
         elif operation == "change_actor":
             read.actors = [arguments["actor"].strip()] if arguments["actor"].strip() else []
+        elif operation == "change_kind" and isinstance(read, Story):
+            read.story_type = StoryType(arguments["kind"])
         else:
             raise OwnLinesNotWritten(self, operation)
 

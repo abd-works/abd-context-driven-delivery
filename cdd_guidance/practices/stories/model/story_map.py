@@ -1738,6 +1738,15 @@ class StoryType(str, Enum):
         return cls((kind or cls.USER.value).strip().lower())
 
 
+def _story_kind(kind: str, node: "StoryNode", operation: str) -> StoryType:
+    """The kind of story kind names, a user story when it names none; refused (*StoryMapEditRefused*) for a word that
+    names no kind of story, naming the kinds there are, so the edit is not made with a kind no format can mark."""
+    try:
+        return StoryType.from_mark(kind)
+    except ValueError:
+        raise StoryMapEditRefused(node, operation, f"{kind!r} is no kind of story: name one of {', '.join(each.value for each in StoryType)}") from None
+
+
 # The fact a story's graph node carries when a scenarios file specifies it and the story map does not hold it.
 NOT_ON_STORY_MAP = "not_on_story_map"
 # The facts a story's node keeps of the actors it serves and of its kind: user, system or technical.
@@ -1998,9 +2007,19 @@ class Story(CodeHeld):
     def change_actor(self, actor: str) -> "StoryMap":
         """Make actor the one this story's heading points from, such as Chat Bar in ``(S) Chat Bar --> Open Board``;
         none when actor is empty. Save its story map and return it: only the story's heading on the map is written
-        (``OpenedStoryMap.save_actor_changed``)."""
+        (``OpenedStoryMap.save_heading_changed``)."""
         self.actors = [actor.strip()] if actor.strip() else []
-        return self.story_map.opened.save_actor_changed(self)
+        return self.story_map.opened.save_heading_changed(self, "change_actor", {"actor": " ".join(self.actors[:1])})
+
+    @mcp
+    @agent_tool
+    @persisted
+    def change_kind(self, kind: str) -> "StoryMap":
+        """Make this story the kind named: user, system or technical, marked on its heading as ``(S)``, ``(S:system)`` or
+        ``(S:technical)``. Save its story map and return it: only the story's heading on the map is written
+        (``OpenedStoryMap.save_heading_changed``). Any other kind is refused with StoryMapEditRefused."""
+        self.story_type = _story_kind(kind, self, "change_kind")
+        return self.story_map.opened.save_heading_changed(self, "change_kind", {"kind": self.kind})
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the story's edit in the story tests of format: its name on its block's opening line and the comment
@@ -2023,6 +2042,10 @@ class Story(CodeHeld):
             return self.rendered_in_code(self.story_map.opened.path_now(self), format, "rename", {"name": self.name})
         if change.operation == "change_actor":
             return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": " ".join(self.actors[:1])})
+        if change.operation == "change_kind":
+            # A story test names a kind on its story's comment, which no story test's own lines write yet: a story one
+            # writes fails loudly, rather than keep the old kind there unseen.
+            return not self.story_map.opened.code_places_of(self.read_path, format)
         if change.operation == "new_scenario":
             return self._scenario_written_in_code(format, change)
         return super().code_edit_written(format, change)
@@ -2136,12 +2159,15 @@ class Epic(CodeHeld):
     @mcp
     @agent_tool
     @persisted
-    def new_story(self, name: str, actor: str = "") -> "StoryMap":
+    def new_story(self, name: str, actor: str = "", kind: str = "") -> "StoryMap":
         """Add a story called name after this epic's stories, for actor, the one its heading points from, when one is
-        given; save its story map and return it. A name another story on the map has is refused with
-        StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+        given, of the kind named: user (the default), system or technical; save its story map and return it. A name
+        another story on the map has is refused with StoryMapEditRefused (``StoryMap.refuse_story_named``), as is any
+        other kind."""
         self.story_map.refuse_story_named(name, self, "new_story")
+        story_type = _story_kind(kind, self, "new_story")
         added = self.story_map.story_class(name, len(self.stories) + 1)
+        added.story_type = story_type
         added.actors = [actor.strip()] if actor.strip() else []
         self.stories.append(added)
         return self.story_map.opened.save_added(added, self)
