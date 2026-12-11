@@ -135,21 +135,32 @@ class OpenedModel(ABC, Generic[Model]):
         a line naming the node by a name the edit changed, and have the knowledge graph take its change on its nodes rather
         than read the files again; answer the model edited, which the graph now holds, without reading the files back.
         When a node's lines do not write the edit, or the graph cannot take it, every file is put back as it was and
-        the edit refused (``_refused_off_own_lines``)."""
+        the edit refused (``_refused_off_own_lines``). A failure met on the way, such as the graph failing as it takes
+        the change, puts every file back too before it is passed on: a file left holding an edit no format passed would
+        take it again from every replay of the change log (issue #181)."""
         edited, texts = self._model, self._session.graph.file_texts
         with self._taking_turns:
             self._refuse_changed_by_hand()
             paths = self._paths_written(edit)
             before = {path: "".join(texts.of(path)) for path in paths}
-            if self._written_on_lines(edit) and self._taken_in_graph(edit, paths):
-                # An edit of a batch but its last sends no answer, so the model is not built again for one: the model
-                # edited stands for it, and the next edit shows the model again from the graph.
-                return edited if self.graph.answers_put_off else self._shown_as_held()
-            for path, text in before.items():
-                texts.write(path, text.splitlines(keepends=True))
-            self._session.session_graph.read_again(paths)
+            try:
+                if self._written_on_lines(edit) and self._taken_in_graph(edit, paths):
+                    # An edit of a batch but its last sends no answer, so the model is not built again for one: the model
+                    # edited stands for it, and the next edit shows the model again from the graph.
+                    return edited if self.graph.answers_put_off else self._shown_as_held()
+            except BaseException:
+                self._put_back(before)
+                raise
+            self._put_back(before)
         self._model = edited
         self._refused_off_own_lines()
+
+    def _put_back(self, before: dict[Path, str]) -> None:
+        """Write each file of before back as the text it held, and have the graph read them again."""
+        texts = self._session.graph.file_texts
+        for path, text in before.items():
+            texts.write(path, text.splitlines(keepends=True))
+        self._session.session_graph.read_again(list(before))
 
     def _paths_written(self, edit: LinesEdit) -> list[Path]:
         """The files the edit writes: each of its nodes', and its other file."""

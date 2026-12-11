@@ -4,6 +4,7 @@ whether its file already held it or not, since each format's position in the log
 import json
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import before, context, description, it
@@ -17,6 +18,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, NodeChange  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
+from space.session.session_graph import SessionGraph  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 
 SESSION = "replay-new-story"
@@ -30,6 +32,13 @@ NEW_STORY = NodeChange("cdd_guidance.practices.stories.model.story_map.Epic", "s
 def started(map_text: str, markdown_passed: int) -> tuple[Path, dict]:
     """A cdd server started on a project holding map_text, whose log keeps the new story as change 5 and markdown at
     markdown_passed, and the story map it shows."""
+    root, server = started_server(map_text, markdown_passed)
+    return root, json.loads(json.dumps(server.invoke("story-map.show", {"file": STORY_MAP}), default=data_of))
+
+
+def started_server(map_text: str, markdown_passed: int) -> tuple[Path, ProjectToolsets]:
+    """A cdd server started on a project holding map_text, whose log keeps the new story as change 5 and markdown at
+    markdown_passed, with the session open and nothing loaded yet."""
     root = ThrowawayProject().root
     (root / ".git").mkdir()
     session = root / ".sessions" / SESSION
@@ -42,7 +51,7 @@ def started(map_text: str, markdown_passed: int) -> tuple[Path, dict]:
     server = ProjectToolsets(project=root)
     server.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
     server.invoke("sessions.switch", {"name": SESSION, "create": True})
-    return root, json.loads(json.dumps(server.invoke("story-map.show", {"file": STORY_MAP}), default=data_of))
+    return root, server
 
 
 def stories_shown(shown: dict) -> list[str]:
@@ -69,3 +78,53 @@ with description("a story map whose Change Log keeps a new story when the server
 
         with it("should write the story's heading once in the file"):
             expect((self.root / STORY_MAP).read_text(encoding="utf-8").count("Add Gift Card")).to(equal(1))
+
+    # Card ed516792316e (issue #181, theme 1): after a restart the replay's own write of a file was taken for a hand
+    # edit by the next change of that file, which waited in the log until graph.synch.
+    with context("that no format wrote before the server stopped, with the map edited again once the replay wrote it"):
+        with before.all:
+            self.root, server = started_server(STORY_MAP_TEXT, 4)
+            server.invoke("story-map.show", {"file": STORY_MAP})
+            server.invoke("epic.new_story", {"file": STORY_MAP, "read_path": "sell-books/fill-cart", "name": "Add Voucher", "actor": "Shopper"})
+            self.text = (self.root / STORY_MAP).read_text(encoding="utf-8")
+
+        with it("should write the edit after the replayed story, each story once"):
+            expect([line for line in self.text.splitlines() if line.startswith("### ")]).to(equal(["### (S) Shopper --> Add Book", "### (S) Shopper --> Add Gift Card", "### (S) Shopper --> Add Voucher"]))
+
+
+class GraphTakeFailed(Exception):
+    """A failure the graph meets as it takes an edit, as a UX link it could not make again failed (NoStepPair)."""
+
+
+def _failing_once(failed: list[bool]):
+    """SessionGraph.changed_in_place failing the first time it is asked, as the graph failed taking a step's new And."""
+    taken = SessionGraph.changed_in_place
+
+    def changed_in_place(session_graph, files, change):
+        if not failed:
+            failed.append(True)
+            raise GraphTakeFailed("the graph could not take the edit")
+        return taken(session_graph, files, change)
+    return changed_in_place
+
+
+# Card ed516792316e (issue #181): the graph failed as it took a step's new And after the scenarios file was written, so
+# the file held the And though markdown never passed it, and each restart's replay of the change log wrote it again.
+with description("a story map whose Change Log keeps a new story the graph fails on as the replay makes it") as self:
+    with context("that graph.synch writes again"):
+        with before.all:
+            self.root, server = started_server(STORY_MAP_TEXT, 4)
+            with patch.object(SessionGraph, "changed_in_place", _failing_once([])):
+                try:
+                    server.invoke("story-map.show", {"file": STORY_MAP})
+                except GraphTakeFailed:
+                    pass
+            self.after_failure = (self.root / STORY_MAP).read_text(encoding="utf-8")
+            server.invoke("graph.synch", {})
+            self.synched = (self.root / STORY_MAP).read_text(encoding="utf-8")
+
+        with it("should leave the file as it was once the replay failed"):
+            expect(self.after_failure).to(equal(STORY_MAP_TEXT))
+
+        with it("should write the story once when synched"):
+            expect(self.synched.count("Add Gift Card")).to(equal(1))

@@ -25,6 +25,10 @@ class NotesEditRefused(Exception):
     """The refusal the notes practice gives an edit its nodes' lines cannot write."""
 
 
+class GraphTakeFailed(Exception):
+    """A failure the graph meets as it takes an edit, as a link of another practice it cannot make again fails."""
+
+
 class TakenNotes:
     """What the graph is asked to take of an edit of the notes: the file it was opened on, and each change it took."""
 
@@ -34,6 +38,8 @@ class TakenNotes:
 
     def renamed(self, name: str) -> bool:
         self.taken.append(name)
+        if name == "breaks the graph":
+            raise GraphTakeFailed(name)
         return name != "untakeable"
 
 
@@ -175,6 +181,26 @@ with description("a model opened from one file in a session"):
 
         with it("should put the lines it wrote back as they were"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_AS_IT_WAS))
+
+    # Card ed516792316e (issue #181): the graph failed as it took a step's new And (a UX link it could not make again),
+    # after the scenarios file was written, so the file held the And though no format passed it, and every replay of
+    # the change log as the server started wrote it again.
+    with context("with an edit the graph fails on as it takes it, after its lines are written"):
+        with before.each:
+            self.failed = None
+            try:
+                self.opened.save(self._rename("breaks the graph"))
+            except GraphTakeFailed as failed:
+                self.failed = failed
+
+        with it("should pass the failure on"):
+            expect(self.failed).to(be_a(GraphTakeFailed))
+
+        with it("should put the lines it wrote back as they were"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_AS_IT_WAS))
+
+        with it("should have the graph read the file again"):
+            expect(self.session_graph.read_again_files).to(contain(self.path))
 
     with context("with its file changed by hand since the graph read it"):
         with before.each:
