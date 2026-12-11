@@ -3,6 +3,7 @@
 import json
 import shutil
 import tempfile
+import threading
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
@@ -12,6 +13,7 @@ from harness.installation.data_class import data_of  # noqa: E402
 from harness.graph.spec_support import node_sent
 from mamba import after, before, context, description, it
 
+from harness.graph.change_log import FidelityFormat
 from harness.graph.edge import EdgeType
 from harness.graph.graph import Graph, GraphFailure, Node, Source
 from harness.graph.node_filter import Filter
@@ -1564,3 +1566,75 @@ with description("a pattern overlay asked for in a folder that holds no practice
 
     with it("should refuse, naming the folder"):
         expect(lambda: Graph().overlay_of(str(self.folder))).to(raise_error(GraphFailure, contain("missing practices/", str(self.folder))))
+
+
+class _HeldSynch:
+    """A graph's synch that holds each pass over its formats until let go, counting the passes that run at once."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.started = threading.Event()
+        self.let_go = threading.Event()
+        self.running = 0
+        self.most_at_once = 0
+        graph._synched_all = self._synched_all
+
+    def _synched_all(self, call) -> object:
+        self.running += 1
+        self.most_at_once = max(self.most_at_once, self.running)
+        self.started.set()
+        self.let_go.wait(10)
+        self.running -= 1
+        return "synched"
+
+
+class _WaitingFormats:
+    """The graph with one active format of one fidelity, the cart's markdown, as the replay asks which formats wait."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._graph = graph
+
+    def replayed(self) -> object:
+        formats = type(self._graph).active_fidelity_formats
+        type(self._graph).active_fidelity_formats = property(lambda graph: [FidelityFormat("cart", "model", "markdown")])
+        try:
+            return self._graph.replayed_from_log()
+        finally:
+            type(self._graph).active_fidelity_formats = formats
+
+
+def _synching_on_a_thread(graph: Graph) -> threading.Thread:
+    thread = threading.Thread(target=graph.synch, daemon=True)
+    thread.start()
+    return thread
+
+
+# Card beee8389496c: graph.synch and the replay of the Change Log as the graph loaded ran at once over one story map,
+# each writing the same changes.
+with description("a graph's synch of its formats with the Change Log") as self:
+    with before.each:
+        self.graph = Graph()
+        self.synching = _HeldSynch(self.graph)
+        self.first = _synching_on_a_thread(self.graph)
+        self.synching.started.wait(10)
+
+    with after.each:
+        self.synching.let_go.set()
+        self.first.join(10)
+
+    with context("that another synch is asked for while it writes"):
+        with before.each:
+            second = _synching_on_a_thread(self.graph)
+            second.join(0.05)
+            self.synching.let_go.set()
+            second.join(10)
+
+        with it("should write one synch at a time"):
+            expect(self.synching.most_at_once).to(equal(1))
+
+    with context("that the Change Log's replay as the graph loads is asked for while it writes"):
+        with before.each:
+            self.graph.changes.waiting_for = lambda written: ["a change the cart's markdown waits on"]
+            self.replayed = _WaitingFormats(self.graph).replayed()
+
+        with it("should write nothing, leaving every change to the synch writing"):
+            expect(self.replayed.written).to(equal(0))

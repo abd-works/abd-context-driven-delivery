@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
@@ -1806,6 +1807,8 @@ class Graph(GraphExplorer):
         self.reads = GraphReads(self)
         # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
         self.file_texts = FileTexts(self._read_as_is, self._written_as_is)
+        # Held while a synch writes the changes the formats are behind on (``synch``), so two never write one change.
+        self._synching = threading.Lock()
         # Whether an edit made now puts off building its tool's answer, as each edit of a batch but the last does
         # (NodeBatch), since its answer is not sent and a node tool answers its whole model.
         self.answers_put_off = False
@@ -1876,11 +1879,16 @@ class Graph(GraphExplorer):
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall
 
+        with self._synching:
+            return self._synched_all(call or ToolCall())
+
+    def _synched_all(self, call: ToolCall) -> FormatsSynched:
+        """Write every change each active format has not written, as ``synch`` says, while the synch is held."""
         written, caught_up = 0, None
         # A fidelity's format waits on another's that writes the same files and is behind on an earlier change, so the
         # formats are synched again until a pass writes nothing.
         while caught_up != 0:
-            caught_up = sum(self._synched(each, call or ToolCall()) for each in self.active_fidelity_formats)
+            caught_up = sum(self._synched(each, call) for each in self.active_fidelity_formats)
             written += caught_up
         return FormatsSynched(written, self.changes.last_position)
 
@@ -1906,19 +1914,24 @@ class Graph(GraphExplorer):
         made on its node and written in each format that has not written it (``synch``), and none twice. A file changed
         by hand since the graph read it is not read again here: the hand edit is told and its change waits for
         graph.synch, since the replay runs inside whichever call first loads the graph, and reading a story map's drawing
-        again reads every story in a worker, minutes on a large project, that call never answering meanwhile."""
+        again reads every story in a worker, minutes on a large project, that call never answering meanwhile. While a
+        synch is writing already, as graph.synch or a replay on another thread is, the replay writes nothing: that synch
+        writes every change waiting, and two writing at once each wrote the same change (card beee8389496c)."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall
 
         log = self.changes
         if not any(log.waiting_for(each) for each in self.active_fidelity_formats):
             return FormatsSynched(0, log.last_position)
+        if not self._synching.acquire(blocking=False):
+            return FormatsSynched(0, log.last_position)
         self.replaying_log = True
         try:
             # Each change is replayed in the project the graph was read from, whose open session keeps it.
-            return self.synch(ToolCall({}, self.scope.folder))
+            return self._synched_all(ToolCall({}, self.scope.folder))
         finally:
             self.replaying_log = False
+            self._synching.release()
 
     def _synched(self, written: FidelityFormat, call: ToolCall) -> int:
         log, format = self.changes, written.format
@@ -1933,6 +1946,9 @@ class Graph(GraphExplorer):
                 log.failed(format, str(unreadable), failed)
                 return 0
         for change in behind:
+            if log.position_of(written) >= change.position:
+                # Written since the changes waiting were listed, as a replay of an earlier change writes a later one.
+                continue
             if log.has_taken(written, change.position):
                 log.passed(written, change.position)
                 continue
