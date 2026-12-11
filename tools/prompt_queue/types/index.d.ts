@@ -109,6 +109,9 @@ declare module 'claude-code' {
       openCards: Record<string, boolean>
       // Each decision the person opened or closed in the band, by '<card>:<step>', drawn from here at once.
       openDecisions: Record<string, boolean>
+      // Each decision the person opened in the Outstanding decisions box, by '<card>:<step>': the band's alone, apart
+      // from its open state under its card, so opening it in one place leaves it folded in the other.
+      outstandingOpen: Record<string, boolean>
       isAwaitingDecision: boolean
       decisionWait: number
       // The cdd server that answered the queue's last call, asked first next time; empty before any answered.

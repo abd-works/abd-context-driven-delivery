@@ -96,7 +96,7 @@ const shownDoneSteps = atom({ plugin: 'prompt-queue', key: 'shownDoneSteps' } as
  * what they had looked at. Each is forgotten once the server no longer lists it. */
 const answeredDecisions = atom({ plugin: 'prompt-queue', key: 'answeredDecisions' } as const, [] as string[])
 
-function decisionKey(item: string, step: number): string {
+export function decisionKey(item: string, step: number): string {
   return `${item}:${step}`
 }
 
@@ -158,6 +158,7 @@ const openCards = atom({ plugin: 'prompt-queue', key: 'openCards' } as const, {}
 /** Each decision the person opened or closed in the band, by '<card>:<step>', as last pressed, drawn and saved as a
  * card's is (item.set_decision_open). */
 const openDecisions = atom({ plugin: 'prompt-queue', key: 'openDecisions' } as const, {} as Record<string, boolean>)
+const outstandingOpen = atom({ plugin: 'prompt-queue', key: 'outstandingOpen' } as const, {} as Record<string, boolean>)
 
 /** The cards the person selected to send to another chat, done or not. */
 const selected = atom({ plugin: 'prompt-queue', key: 'selected' } as const, [] as string[])
@@ -199,6 +200,8 @@ export type QueueState = {
   waitingDecisions: WaitingDecision[]
   /** Whether the Outstanding decisions section is open to each decision. */
   isDecisionsShown: boolean
+  // The decisions opened in the Outstanding decisions box, by decisionKey: folded there until pressed there.
+  outstandingOpen: Record<string, boolean>
   /** The tiers the full-run form has on, while it is open; null while it is closed. */
   fullRunTiers: string[] | null
   /** The other chats to send the selected cards to, while the list to pick from is open; null while it is closed. */
@@ -217,10 +220,10 @@ export type ChatChoice = { id: string; name: string }
 export async function currentQueue($: EngineInterface): Promise<QueueState> {
   // Every value is read at once, and the queue only once: each read is a call to the engine that copies what it holds,
   // and the queue is the size of every card's text, so reading it again for each field it gives made a draw slow.
-  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened] = await Promise.all([
+  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened, outstandingOpened] = await Promise.all([
     heldQueue($), read($, isExpanded), read($, isPlaying), read($, editing), read($, openSteps), read($, shownDoneSteps),
     read($, expandedAgents), read($, tasks), read($, robotAgents), read($, notice), read($, selected), read($, answeredDecisions),
-    read($, isDecisionsShown), read($, fullRunTiers), read($, chatChoices), read($, openCards), read($, openDecisions),
+    read($, isDecisionsShown), read($, fullRunTiers), read($, chatChoices), read($, openCards), read($, openDecisions), read($, outstandingOpen),
   ])
   const prompts = withCardsOpened(held.prompts, cardsOpened)
   return {
@@ -242,6 +245,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     selected: selectedOn(prompts, chosen),
     waitingDecisions: withDecisionsOpened(notAnswered(held.waiting_decisions ?? [], answered), decisionsOpened),
     isDecisionsShown: decisionsShown,
+    outstandingOpen: outstandingOpened,
     fullRunTiers: tiers,
     chatChoices: choices,
   }
@@ -1619,15 +1623,23 @@ export async function toggleCardOpen($: EngineInterface, prompt: QueuedPrompt): 
   OPEN_SAVES.save(`card:${prompt.id}`, isOpen, wanted => itemSetOpen($, prompt.id, wanted), thrown => showCallFailure($, thrown))
 }
 
-/** A press on a decision's title, under its card or in Outstanding decisions: it opens to its whole question and its
- * answer box, or closes to its title, in both places at once, drawn from openDecisions at once and kept by the cdd server
- * after the press (item.set_decision_open). */
+/** A press on a decision's title under its card: it opens to its whole question and its answer box, or closes to its
+ * title, under its card alone, drawn from openDecisions at once and kept by the cdd server after the press
+ * (item.set_decision_open). */
 export async function toggleDecisionOpen($: EngineInterface, decision: WaitingDecision): Promise<void> {
   const isOpen = !decision.is_open
   const key = decisionKey(decision.item, decision.step)
   const listed = new Set(((await heldQueue($)).waiting_decisions ?? []).map(waiting => decisionKey(waiting.item, waiting.step)))
   await update($, openDecisions, opened => ({ ...keptFor(opened, other => listed.has(other)), [key]: isOpen }))
   OPEN_SAVES.save(`decision:${key}`, isOpen, wanted => itemSetDecisionOpen($, decision.item, decision.step, wanted), thrown => showCallFailure($, thrown))
+}
+
+/** A press on a decision's title in the Outstanding decisions box: it opens or folds there alone, leaving the same
+ * decision under its card as it was; the band keeps this place's state itself, with no call to the cdd server. */
+export async function toggleOutstandingDecisionOpen($: EngineInterface, decision: WaitingDecision): Promise<void> {
+  const key = decisionKey(decision.item, decision.step)
+  const listed = new Set(((await heldQueue($)).waiting_decisions ?? []).map(waiting => decisionKey(waiting.item, waiting.step)))
+  await update($, outstandingOpen, opened => ({ ...keptFor(opened, other => listed.has(other)), [key]: !opened[key] }))
 }
 
 /** opened without the entries whose key no longer names a card or decision on the queue. */

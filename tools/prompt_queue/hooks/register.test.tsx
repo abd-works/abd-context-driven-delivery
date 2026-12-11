@@ -937,7 +937,7 @@ test("a card's text wraps onto more lines rather than being cut off with an elli
   seedQueue(on, true)
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const words = await ui.find({ type: 'Text', text: '1. Write the scenarios' })
+  const words = await ui.find({ type: 'Text', text: 'Write the scenarios' })
   await ui.unmount()
 
   expect(words?.props.wrap).toBe('wrap')
@@ -1161,7 +1161,7 @@ test('+ keeps the draft in the prompt box when the model cannot place it', async
 /** The open queue with prompts, pressing the given keys in turn, each on a fresh mount as the next render draws it. */
 async function pressedQueue($: TestEngine, on: TestOn, prompts: Prompt[], keys: string[], isSubAgentMode = false) {
   const seeded = seedQueue(on, true, '', prompts)
-  seeded.stored.openSteps = { value: prompts.map(prompt => prompt.id), version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(prompts.map(prompt => prompt.id).map(id => [id, true])), version: 1 }
   seeded.stored.isDecisionsShown = { value: true, version: 1 }
   if (isSubAgentMode) seeded.setSubAgentMode(true)
   for (const key of keys) {
@@ -1223,14 +1223,17 @@ test('with every card done, the last card is the current one, and its ▲ opens 
   expect(seeded.prompts.map(prompt => Boolean(prompt.is_done))).toEqual([true, false])
 })
 
-test('with every card done, the last card carries the orange working mark', async ($, on) => {
+// The band's one colour is the person's: the card being worked is marked bold, never orange.
+test('with every card done, the last card is drawn bold as the one being worked', async ($, on) => {
   seedQueue(on, true, '', QUEUED.map(prompt => ({ ...prompt, is_done: true })))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const last = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-b' }))
+  // The stub answers a done card without its title, as the cdd server answers it in brief.
+  const last = (await ui.findAll({ type: 'Text', text: '(untitled)' }))[1]
+  const row = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-b' }))
   await ui.unmount()
 
-  expect(last).toContain('"borderColor":"#E5531A"')
+  expect([last?.props.bold, row.includes('#E5531A')]).toEqual([true, false])
 })
 
 const STEPPED = [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'done' }, { text: 'Write them', state: 'in_progress' }] }] as Prompt[]
@@ -1249,26 +1252,37 @@ test("▼ on a card's step pointer marks its step done and points at the next", 
 
 const REVIEWED = [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'done' }, { text: '[human review] Look at the story map', state: 'pending' }, { text: 'Render the map', state: 'pending' }] }] as Prompt[]
 
-test("a human step stands out under its card, marked as the person's", async ($, on) => {
-  seedQueue(on, true, '', REVIEWED.map(prompt => ({ ...prompt })))
-  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await pressed.press({ key: 'steps-a' })
-  await pressed.unmount()
+// The person: a review step and a review summary are one thing in the band, a decision, after the card's last step.
+test("a human step is drawn only as its card's decision, after the card's steps, without its mark", async ($, on) => {
+  seedQueue(on, true, '', REVIEWED.map(prompt => ({ ...prompt, is_open: true, open_decisions: [2] })))
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const step = JSON.stringify(await ui.find({ type: 'Box', key: 'step-row-a-2' }))
+  const asStep = await ui.find({ type: 'Box', key: 'step-row-a-2' })
+  const body = JSON.stringify(await ui.find({ type: 'Box', key: 'card-body-a' }))
+  const line = JSON.stringify(await ui.find({ type: 'Box', key: 'card-decision-a-2-line' }))
   await ui.unmount()
 
-  expect([step.includes('◆') && step.includes('[human review] Look at the story map'), step.includes('#E5B81A')]).toEqual([true, true])
+  expect([asStep, body.indexOf('"steps-of-a"') < body.indexOf('"card-decision-a-2"'), line.includes('◆') && line.includes('#E5B81A'), body.includes('Look at the story map'), body.includes('[human review]')])
+    .toEqual([undefined, true, true, true, false])
 })
 
-test("▼ on a card's step pointer at a human step ticks it done as the person's review", async ($, on) => {
-  const seeded = await pressedQueue($, on, REVIEWED.map(prompt => ({ ...prompt, steps: prompt.steps!.map(step => ({ ...step })) })), ['step-pointer-down-a'])
+test("a review summary is drawn only as its card's decision, like a human step, never among the card's steps", async ($, on) => {
+  const summarised = [{ id: 'a', text: 'Write the scenarios', title: 'Write the scenarios', is_open: true, steps: [{ text: 'Read the epic', state: 'done' }, { text: '[review summary] No problems found.', title: 'No problems found', state: 'pending' }] }] as Prompt[]
+  seedQueue(on, true, '', summarised)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const body = JSON.stringify(await ui.find({ type: 'Box', key: 'card-body-a' }))
+  await ui.unmount()
+
+  expect([body.includes('"step-row-a-2"'), body.includes('[review summary]')]).toEqual([false, false])
+})
+
+test("✓ on a human step's decision in Outstanding decisions ticks it done as the person's review", async ($, on) => {
+  const seeded = await pressedQueue($, on, REVIEWED.map(prompt => ({ ...prompt, steps: prompt.steps!.map(step => ({ ...step })) })), ['outstanding-decision-a-2-review'])
 
   expect(seeded.prompts[0]!.steps!.map(step => step.state)).toEqual(['done', 'done', 'in_progress'])
 })
 
-test("✓ beside a human step ticks it done as the person's review", async ($, on) => {
-  const seeded = await pressedQueue($, on, REVIEWED.map(prompt => ({ ...prompt, steps: prompt.steps!.map(step => ({ ...step })) })), ['review-step-a-2'])
+test("✓ on a human step's decision under its card ticks it done as the person's review", async ($, on) => {
+  const seeded = await pressedQueue($, on, REVIEWED.map(prompt => ({ ...prompt, steps: prompt.steps!.map(step => ({ ...step })) })), ['card-decision-a-2-review'])
 
   expect(seeded.prompts[0]!.steps!.map(step => step.state)).toEqual(['done', 'done', 'in_progress'])
 })
@@ -1276,12 +1290,13 @@ test("✓ beside a human step ticks it done as the person's review", async ($, o
 // Card 837b2f905d8b: seen live, ticking a card's last review step finished the card, and its steps vanished from the band.
 test("a card the person's tick of its last review step finished still shows its steps", async ($, on) => {
   const lastReviewed = [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'done' }, { text: '[human review] Look at the story map', state: 'pending' }] }] as Prompt[]
-  await pressedQueue($, on, lastReviewed, ['review-step-a-2'])
+  await pressedQueue($, on, lastReviewed, ['card-decision-a-2-review'])
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const shown = [Boolean(await ui.find({ type: 'Box', key: 'step-row-a-1' })), Boolean(await ui.find({ type: 'Box', key: 'step-row-a-2' })), JSON.stringify(await ui.find({ type: 'Box', key: 'steps-a-box' })).includes('2/2')]
+  const shown = [Boolean(await ui.find({ type: 'Box', key: 'step-row-a-1' })), Boolean(await ui.find({ type: 'Box', key: 'step-row-a-2' })), JSON.stringify(await ui.find({ type: 'Box', key: 'card-controls-a' })).includes('2/2')]
   await ui.unmount()
 
-  expect(shown).toEqual([true, true, true])
+  // The ticked review step is the card's decision no more, and is never drawn among its steps.
+  expect(shown).toEqual([true, false, true])
 })
 
 const DECIDING = [
@@ -1304,7 +1319,7 @@ test('the open queue lists every decision waiting, with its card and its questio
   const listed = JSON.stringify(await ui.find({ type: 'Box', key: 'outstanding-decisions' }))
   await ui.unmount()
 
-  expect(['Outstanding decisions (2)', '1. Merge to main now?', '2. Look at the story map'].map(words => listed.includes(words))).toEqual([true, true, true])
+  expect(['Outstanding decisions', '(2)', 'Merge to main now?', 'Look at the story map'].map(words => listed.includes(words))).toEqual([true, true, true, true])
 })
 
 test('✓ on a human step in the list of waiting decisions ticks it done and takes it off the list', async ($, on) => {
@@ -1378,6 +1393,26 @@ test("a decision in Outstanding decisions folds and unfolds on a press of its ti
   expect(states).toEqual([false, true, false])
 })
 
+// The person: expanding a decision at the top expanded it under its robot's card too, and the reverse.
+test("a decision opened in Outstanding decisions stays folded under its card, and one opened under its card stays folded in Outstanding decisions", async ($, on) => {
+  const deciding = [{ id: 'b', text: 'Write the scenarios', title: 'Write the scenarios', steps: [{ text: '[human review] Look at the story map. Check each epic.', title: 'Look at the story map', state: 'pending' }] }] as Prompt[]
+  const seeded = seedQueue(on, true, '', deciding)
+  seeded.stored.isDecisionsShown = { value: true, version: 1 }
+  const openings = async (key: string) => {
+    const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await pressed.press({ key })
+    await pressed.unmount()
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    const places = [Boolean(await ui.find({ type: 'Box', key: 'outstanding-decision-b-1-opened' })), Boolean(await ui.find({ type: 'Box', key: 'card-decision-b-1-opened' }))]
+    await ui.unmount()
+    return places
+  }
+  const outstandingOpened = await openings('outstanding-decision-b-1-fold')
+  await openings('outstanding-decision-b-1-fold')
+
+  expect([outstandingOpened, await openings('card-decision-b-1-fold')]).toEqual([[true, false], [false, true]])
+})
+
 test("every card, decision, robot and the Outstanding decisions box starts folded to its ▸ line", async ($, on) => {
   const seeded = groupedQueue(on)
   seeded.stored.expandedAgents = { value: [], version: 1 }
@@ -1447,7 +1482,7 @@ test("a decision given no title shows (untitled), its whole question under it on
 
 test("a card's decision shows as its one-line title right under the card, its answer box only once opened", async ($, on) => {
   const seeded = seedQueue(on, true, '', [{ id: 'b', text: 'Write the scenarios', steps: [{ text: '[human review] Look at the story map', title: 'Look at the story map', state: 'pending' }] }])
-  seeded.stored.openSteps = { value: [], version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries([].map(id => [id, true])), version: 1 }
   const closed = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const line = JSON.stringify(await closed.find({ type: 'Box', key: 'card-decision-b-1' }))
   const hasAnswerClosed = Boolean(await closed.find({ type: 'Button', key: 'decision-answer-card-b-1' }))
@@ -1471,7 +1506,7 @@ test('every decision sits in the Outstanding decisions section, closed to one li
   const shown = JSON.stringify(await open.find({ type: 'Box', key: 'outstanding-decisions' }))
   await open.unmount()
 
-  expect([shut.includes('Outstanding decisions (2)'), shut.includes('Look at the story map'), shown.includes('2. Look at the story map')]).toEqual([true, false, true])
+  expect([shut.includes('Outstanding decisions'), shut.includes('Look at the story map'), shown.includes('Look at the story map')]).toEqual([true, false, true])
 })
 
 // The person: the section's heading and the decisions under it looked the same, ▾ ◆ and one indent for both, and the
@@ -1519,6 +1554,7 @@ test("an opened decision shows its title once, then the rest of its question und
 test("an answer box opens only where its decision was pressed, though the decision is open in both places", async ($, on) => {
   const seeded = seedQueue(on, true, '', DECIDING)
   seeded.stored.isDecisionsShown = { value: true, version: 1 }
+  seeded.stored.outstandingOpen = { value: { 'b:2': true }, version: 1 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'decision-answer-outstanding-b-2' })
   await ui.unmount()
@@ -1616,7 +1652,7 @@ async function answerSent($: TestEngine, on: TestOn, press: string, answer: stri
     return delivered ? { isDelivered: true as const } : { isDelivered: false as const, reason: 'nobody by that name' }
   })
   const seeded = seedQueue(on, true, '', structuredClone(prompts))
-  seeded.stored.openSteps = { value: prompts.map(prompt => prompt.id), version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(prompts.map(prompt => prompt.id).map(id => [id, true])), version: 1 }
   seeded.stored.robotAgents = { value: robots, version: 1 }
   seeded.stored.isDecisionsShown = { value: true, version: 1 }
   const pressing = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -2036,10 +2072,10 @@ test("a card with steps shows how many are done, and opens them under it", async
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
   expect(progress).toBeDefined()
-  expect((await ui.find({ type: 'Box', key: 'steps-a-box' }))?.text).toContain('1/2')
-  expect((await ui.find({ type: 'Box', key: 'steps-b-box' }))?.text).toContain('+')
+  expect((await ui.find({ type: 'Box', key: 'card-controls-a' }))?.text).toContain('1/2')
+  expect((await ui.find({ type: 'Box', key: 'card-controls-b' }))?.text).toContain('+')
   expect((await ui.find({ type: 'Box', key: 'step-row-a-1' }))?.text.replace(/\s+/g, '').includes('✓Readtheepic')).toBe(true)
-  expect((await ui.find({ type: 'Box', key: 'step-row-a-2' }))?.text.replace(/\s+/g, '').includes('▸Writethestories')).toBe(true)
+  expect((await ui.find({ type: 'Box', key: 'step-row-a-2' }))?.text.replace(/\s+/g, '').includes('●Writethestories')).toBe(true)
   await ui.unmount()
 })
 
@@ -2049,7 +2085,7 @@ async function openStepsBoxes($: TestEngine, on: TestOn, isSelected: boolean) {
   const seeded = seedQueue(on, true, '', [
     { id: 'a', text: 'Write the scenarios', steps: [{ text: 'Reload the plugin once no robot is running', state: 'pending' }] },
   ] as Prompt[])
-  seeded.stored.openSteps = { value: ['a'], version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
   if (isSelected) seeded.stored.selected = { value: ['a'], version: 1 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const boxes = await Promise.all(['card-a', 'steps-of-a', 'step-row-a-1'].map(key => ui.find({ type: 'Box', key })))
@@ -2066,7 +2102,7 @@ for (const isSelected of [false, true]) {
 }
 
 test('a card whose steps show draws them in the card\'s own column, under its row', async ($, on) => {
-  seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'pending' }] }] as Prompt[]).stored.openSteps = { value: ['a'], version: 1 }
+  seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'pending' }] }] as Prompt[]).stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const card = await ui.find({ type: 'Box', key: 'card-a' })
   await ui.unmount()
@@ -2074,17 +2110,18 @@ test('a card whose steps show draws them in the card\'s own column, under its ro
   expect([card?.props.flexDirection, JSON.stringify(card?.children).indexOf('card-row-a') < JSON.stringify(card?.children).indexOf('steps-of-a')]).toEqual(['column', true])
 })
 
-test("a card's progress comes before its text, so a long prompt cannot push it past the card's right edge", async ($, on) => {
+// The count sits in the controls column at the line's right, one width on every line, which a title never shrinks.
+test("a card's progress sits in its line's controls column, which a long title cannot push past the card's right edge", async ($, on) => {
   seedQueue(on, true, '', [
-    { id: 'a', text: 'Write the scenarios '.repeat(20), steps: [{ text: 'Read the epic', state: 'done' }, { text: 'Write the stories', state: 'pending' }] },
+    { id: 'a', text: 'Write the scenarios', title: 'Write the scenarios '.repeat(20), steps: [{ text: 'Read the epic', state: 'done' }, { text: 'Write the stories', state: 'pending' }] },
   ] as Prompt[])
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const controls = await ui.find({ type: 'Box', key: 'card-controls-a' })
   const row = JSON.stringify((await ui.find({ type: 'Box', key: 'card-row-a' }))?.children)
-
-  expect(row.indexOf('"steps-a"')).toBeGreaterThan(-1)
-  expect(row.indexOf('"steps-a"')).toBeLessThan(row.indexOf('"card-title-a"'))
   await ui.unmount()
+
+  expect([JSON.stringify(controls).includes('"steps-a"'), controls?.props.flexShrink, row.indexOf('"card-title-a"') < row.indexOf('"steps-a"')]).toEqual([true, 0, true])
 })
 
 const ATTACHED = [
@@ -2137,7 +2174,7 @@ test('send now on a card moves its prompt to the top and sends it to the chat at
 
 test("send now on a step sends that step of its prompt to the chat at once", async ($, on) => {
   const seeded = seedQueue(on, true, '', STEPPED.map(prompt => ({ ...prompt })))
-  seeded.stored.openSteps = { value: ['a'], version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
   const submitted: string[] = []
   on('prompt.submit', (_, e) => {
     submitted.push(e.text)
@@ -2154,7 +2191,7 @@ test("send now on a step sends that step of its prompt to the chat at once", asy
 
 test("✎ on a step opens a text box in its place holding the step's text", async ($, on) => {
   const seeded = seedQueue(on, true, '', STEPPED.map(prompt => ({ ...prompt })))
-  seeded.stored.openSteps = { value: ['a'], version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
 
   const ui = await boxOpenedBy($, 'step-text-a-2')
   const row = await ui.find({ type: 'Box', key: 'step-row-a-2' })
@@ -2166,7 +2203,7 @@ test("✎ on a step opens a text box in its place holding the step's text", asyn
 
 test("Enter in a step's text box saves the text through item-step.edit, every step keeping its state", async ($, on) => {
   const seeded = seedQueue(on, true, '', STEPPED.map(prompt => ({ ...prompt })))
-  seeded.stored.openSteps = { value: ['a'], version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
 
   const ui = await boxOpenedBy($, 'step-text-a-2')
   await ui.input({ key: EDIT_BOX, text: 'Write them all' })
@@ -2178,7 +2215,7 @@ test("Enter in a step's text box saves the text through item-step.edit, every st
 
 test("the cancel button beside a step's text box leaves the step's text unchanged", async ($, on) => {
   const seeded = seedQueue(on, true, '', STEPPED.map(prompt => ({ ...prompt })))
-  seeded.stored.openSteps = { value: ['a'], version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
 
   const ui = await boxOpenedBy($, 'step-text-a-2')
   await ui.input({ key: EDIT_BOX, text: 'Something else', kind: 'change' })
@@ -2195,7 +2232,7 @@ test("a card's button bar hangs from the last thing in the card, an anchor at it
   const row = await ui.find({ type: 'Box', key: 'card-row-a' })
   await ui.unmount()
   type Node = { type: string; key?: string; props: Record<string, unknown>; children?: unknown[] }
-  const card = (row!.children as Node[]).find(child => child.props.backgroundColor === '#303030')!
+  const card = (row!.children as Node[]).find(child => child.props.position === 'relative' && JSON.stringify(child).includes('"card-title-a"'))!
   const parts = (card.children ?? []).filter((child): child is Node => typeof child === 'object' && child !== null)
   const bar = parts.at(-1)!
 
@@ -2232,8 +2269,8 @@ test('a done prompt keeps its card, drawn dim, so the person sees it finish', as
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
-  expect((await ui.find({ type: 'Button', key: 'card-title-a' }))?.props.dimColor).toBe(true)
-  expect((await ui.find({ type: 'Button', key: 'card-title-b' }))?.props.dimColor).toBe(false)
+  expect((await ui.find({ type: 'Text', text: '(untitled)' }))?.props.dimColor).toBe(true)
+  expect((await ui.findAll({ type: 'Text', text: '(untitled)' }))[1]?.props.dimColor).toBe(false)
   await ui.unmount()
 })
 
@@ -2489,7 +2526,7 @@ test("Enter twice on a new task's text box adds the task once", async ($, on) =>
 
 test("+ under a card's open tasks opens a text box for one more, every task it had keeping its state", async ($, on) => {
   const seeded = seedQueue(on, true, '', WITH_STEPS.map(prompt => ({ ...prompt })))
-  seeded.stored.openSteps = { value: ['a'], version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
 
   const ui = await boxOpenedBy($, 'add-step-a')
   await ui.input({ key: EDIT_BOX, text: 'Render the map' })
@@ -3308,10 +3345,9 @@ async function boltLineWith($: TestEngine, on: TestOn, card: Record<string, unkn
   const held = seeded.stored.queue!.value as { prompts: Record<string, unknown>[] }
   seeded.stored.queue = { value: { ...held, prompts: held.prompts.map(prompt => prompt.id === 'b' ? { ...prompt, ...card } : prompt) }, version: 2 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const bolt = String((await ui.find({ type: 'Box', key: 'agent-robot-2' }))?.text)
+  const progress = String((await ui.find({ type: 'Button', key: 'agent-progress-2' }))?.props.label)
   await ui.unmount()
-  // The line ends in its flush button, whose tip is text: the progress is read before it.
-  return bolt.slice(0, bolt.lastIndexOf('Flush')).split('-').pop()!.trim()
+  return progress
 }
 
 // Asked 2026-12-07: Bolt read "2/2 not started" with both its cards done, and robots mid-card read "not started"
@@ -3440,7 +3476,7 @@ test('a card with no interruption still to do has no split', async ($, on) => {
 
 test("a card's finished steps fold into one line under it once there are three, the steps still to do shown", async ($, on) => {
   const seeded = seedQueue(on, true, '', GATHERED)
-  seeded.stored.openSteps = { value: ['a'], version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
@@ -3463,7 +3499,7 @@ test("pressing a card's folded finished steps shows them again", async ($, on) =
 
 test('fewer than three finished steps stay shown, with nothing folded', async ($, on) => {
   const seeded = seedQueue(on, true, '', WITH_STEPS)
-  seeded.stored.openSteps = { value: ['a'], version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
@@ -3511,15 +3547,15 @@ test("the agent's own queue.show call, answered in brief, has the band read the 
   expect((seeded.stored.queue?.value as { prompts: Prompt[] }).prompts[0]!.is_done).toBe(true)
 })
 
-test("the orange working mark stands on the pointer's card, whichever card the agent last touched, so it moves with the pointer", async ($, on) => {
+test("the working mark, a bold title, stands on the pointer's card, whichever card the agent last touched, so it moves with the pointer", async ($, on) => {
   seedQueue(on, true, '', QUEUED, false, null, 'b')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const pointed = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-a' }))
-  const below = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-b' }))
+  const pointed = await ui.find({ type: 'Text', text: 'Write the scenarios' })
+  const below = await ui.find({ type: 'Text', text: 'Run the unit tier' })
   await ui.unmount()
 
-  expect([pointed.includes('"borderColor":"#E5531A"'), below.includes('"borderColor":"#E5531A"')]).toEqual([true, false])
+  expect([pointed?.props.bold, Boolean(below?.props.bold)]).toEqual([true, false])
 })
 
 test('a set_steps call the server refused leaves the prompt being worked as it was', async ($, on) => {
@@ -3653,7 +3689,7 @@ test("work a robot finishes stays in that robot's queue, dimmed", async ($, on) 
   seeded.stored.queue = { value: { chat: CHAT, is_on: true, prompts: (seeded.prompts.map(prompt => ({ ...prompt }))).map(answered) }, version: 2 }
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const card = await ui.find({ type: 'Button', key: 'card-title-a' })
+  const card = await ui.find({ type: 'Text', text: 'Write the scenarios' })
 
   expect(JSON.stringify(await ui.find({ type: 'Box', key: 'agent-column-1' }))).toContain('"card-row-a"')
   expect(card?.props.dimColor).toBe(true)
@@ -4015,13 +4051,13 @@ test("a robot whose cards are closed shows its whole theme beside its name", asy
   await ui.unmount()
 })
 
-test("a robot whose cards are open still shows its topic, as name - topic - progress", async ($, on) => {
+test("a robot whose cards are open still shows its topic, as name, topic, progress", async ($, on) => {
   themedQueue(on, [0])
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const robot = await ui.find({ type: 'Box', key: 'agent-robot-1' })
 
-  expect(robot?.text).toMatch(/Sparky\s*-\s*Writes the story map.*-\s*\d+\/\d+/)
+  expect(robot?.text).toMatch(/Sparky\s*Writes the story map.*\d+\/\d+/)
   await ui.unmount()
 })
 
@@ -4039,7 +4075,8 @@ test("a robot's long topic shows whole on its line", async ($, on) => {
 })
 
 // Card e3240a6417a5: seen live, a long theme was cut off at the band's edge.
-test("a robot's long topic wraps onto more lines rather than being cut off", async ($, on) => {
+// The person: the robot line wrapped its theme onto two lines with … and its count floating mid-line.
+test("a robot's long topic is cut to the robot's one line, its count and flush kept in the controls column", async ($, on) => {
   const seeded = themedQueue(on, [])
   const held = seeded.stored.queue!.value as Record<string, unknown>
   const long = 'Writes the story map, its scenarios, its acceptance tests and every drawing of them'
@@ -4049,7 +4086,7 @@ test("a robot's long topic wraps onto more lines rather than being cut off", asy
   const topic = await ui.find({ type: 'Text', text: long })
   await ui.unmount()
 
-  expect(topic?.props.wrap).toBe('wrap')
+  expect(topic?.props.wrap).toBe('truncate-end')
 })
 
 test("a press on a themed robot opens its cards, and a second press closes them", async ($, on) => {
@@ -4976,7 +5013,7 @@ const SCENARIOS_TOOL = { action: 'generate', fidelity: 'stories-scenarios', form
 /** The open line of step 1 of a card whose one step is step, as the band draws it. */
 async function stepLineOf($: TestEngine, on: TestOn, step: Step) {
   const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', steps: [step] }] as Prompt[])
-  seeded.stored.openSteps = { value: ['a'], version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(['a'].map(id => [id, true])), version: 1 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const line = await ui.find({ type: 'Box', key: 'step-tool-a-1-marks' })
   const badge = await ui.find({ type: 'Box', key: 'step-tool-a-1' })
@@ -5165,7 +5202,7 @@ async function tickedLeadsQuestion($: TestEngine, on: TestOn, isPlaying: boolean
   const questioned = [{ ...LEADS_CARD[0]!, steps: [{ text: '[human review] Defer it?', state: 'in_progress' }, { text: 'Fix the brief', state: 'pending' }] }] as Prompt[]
   const seeded = seedQueue(on, true, '', questioned)
   seeded.setSubAgentMode(true)
-  seeded.stored.openSteps = { value: ['l'], version: 1 }
+  seeded.stored.openCards = { value: Object.fromEntries(['l'].map(id => [id, true])), version: 1 }
   seeded.stored.isPlaying = { value: isPlaying, version: 1 }
   seeded.stored.sentCards = { value: { lead: 'l' }, version: 1 }
   seeded.stored.isDecisionsShown = { value: true, version: 1 }
