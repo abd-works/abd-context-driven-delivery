@@ -420,6 +420,16 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             self._session.session_graph.read_again([place for pair in read_again for place in pair])
         return bool(moved)
 
+    def story_tests_moved_in_other_languages(self, old_path: str, new_path: str, written: list[str]) -> None:
+        """Move the story tests in each language Stories reads story tests in that none of written, the formats a move
+        was written in, writes, from the folder old_path names under story_tests to the one new_path names
+        (``story_folder_moved``), each by its extension, such as the board's story test in TypeScript beside story tests
+        in Python: left behind, its folder no longer gives it its path (card b96239eac850)."""
+        taken = {Format(format).extension for format in written}
+        languages = {Path(ending).suffix for reader in self._story_files.code_readers for ending in reader.story_file_suffixes}
+        for suffix in sorted(languages - taken):
+            self.story_folder_moved(old_path, new_path, suffix)
+
     def _links_to_moved_files(self, old_folder: Path, new_folder: Path) -> None:
         """Have each link this story map writes to a story file under old_folder that is now at the same place under
         new_folder lead there (``links_to_moved_files``), those a move made earlier left behind too, written through the

@@ -588,9 +588,20 @@ class StoryNode(PersistentNode, ABC):
     def written_everywhere(self, change: NodeChange) -> None:
         """Warn, once every format wrote the rename of an epic, sub-epic or story, of the scenarios and story tests still
         kept in the folder its old path names (``OpenedStoryMap.folders_disagree``): a rename changes the node at its
-        own fidelity only, so those folders keep the old name until the next fidelity is generated."""
+        own fidelity only, so those folders keep the old name until the next fidelity is generated. Once every format
+        moved its own story files for a move of the node's folder (``_story_folder_moved_from``), move the story tests
+        written in a language no active format writes, such as the board's story test in TypeScript, so the folder
+        still gives each its path (card b96239eac850)."""
         if change.operation == "rename":
             self.story_map.opened.folders_disagree(self, change.node_path)
+        moved_from = self._story_folder_moved_from(change)
+        if moved_from is not None:
+            self.story_map.opened.story_tests_moved_in_other_languages(moved_from, self.read_path, self.formats_active)
+
+    def _story_folder_moved_from(self, change: NodeChange) -> str | None:
+        """The path whose folder under story_tests change moved this node's story files from; none for a change that
+        moves no folder, as for every kind of node but an epic and a story."""
+        return None
 
     def written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write change in the story tests of format, a code format, which write no description, so a description
@@ -2004,6 +2015,11 @@ class Story(CodeHeld):
             return self._scenario_written_in_code(format, change)
         return super().code_edit_written(format, change)
 
+    def _story_folder_moved_from(self, change: NodeChange) -> str | None:
+        """The story's path before a move before a story of another epic, which moves its own folder; none for any other
+        change. A move among its siblings keeps its path, and moves nothing."""
+        return change.node_path if change.operation == "move_before" else None
+
     def _scenario_written_in_code(self, format: str, change: NodeChange) -> bool:
         """Put the scenario change added in after the block of the story's last scenario at each place a story test of
         format writes the story (``put_in_code``), with none of its steps, then each step it has, each put at its own
@@ -2164,6 +2180,15 @@ class Epic(CodeHeld):
             self.story_map.opened.story_folder_moved(str(change.arguments["old_path"]), self.read_path, Format(format).extension)
             return True
         return super().code_edit_written(format, change)
+
+    def _story_folder_moved_from(self, change: NodeChange) -> str | None:
+        """The epic's path before a move under another epic or before an epic of another parent, or the folder a move of
+        the story files left behind names (``move_story_tests``); none for any other change."""
+        if change.operation in ("move_under", "move_before"):
+            return change.node_path
+        if change.operation == "move_story_tests":
+            return str(change.arguments["old_path"])
+        return None
 
     @property
     def is_sub_epic(self) -> bool:
