@@ -5,10 +5,12 @@ a caller cannot tell which is the one the program trusts."""
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of, record_fact
+from cdd_guidance.practices.clean_engineering.reading.near_copies import KEPT_BODIES
 from cdd_guidance.practices.source_code import BracketStructure
 
 if TYPE_CHECKING:
@@ -72,23 +74,36 @@ class SecondRegistries:
 
     def _registries_in(self, file: str) -> list[tuple[str, str, set[str]]]:
         """Each collection the file assigns to a name, with the classes of the graph it names."""
-        text = self._text_of(file)
         found: list[tuple[str, str, set[str]]] = []
-        for assigned in _ASSIGNED_COLLECTION.finditer(text):
-            named = self._classes_named(text, assigned.start("open"), _VALUE_NAME[".py" if file.endswith(".py") else "script"])
-            if len(named) >= _FEWEST_CLASSES_COMPARED and assigned.group("name") not in _EXPORT_LISTS:
-                found.append((file, assigned.group("name"), named))
+        for name, values in _kept_collections(self._text_of(file), file.endswith(".py")):
+            named = set(values) & self._class_names
+            if len(named) >= _FEWEST_CLASSES_COMPARED:
+                found.append((file, name, named))
         return found
-
-    def _classes_named(self, text: str, opened: int, value_name: re.Pattern) -> set[str]:
-        """The classes of the graph the collection opened at opened names as values: its strings, which may spell a
-        class's name as a label, and an object's keys are left out."""
-        closed = BracketStructure(text).closing_bracket(opened, text[opened], _CLOSERS[text[opened]])
-        body = _STRING.sub('""', text[opened:closed]) if closed is not None else ""
-        return set(value_name.findall(body)) & self._class_names
 
     def _text_of(self, file: str) -> str:
         """The file's text, which the read has already decoded; empty for a graph with no source root, or a file gone
         from it since the graph was saved."""
         path = self._root / file if self._root is not None else None
         return path.read_text(encoding="utf-8") if path is not None and path.is_file() else ""
+
+
+@lru_cache(maxsize=KEPT_BODIES)
+def _kept_collections(text: str, python: bool) -> tuple[tuple[str, frozenset[str]], ...]:
+    """The collections text assigns, as ``_collections_in`` reads them, kept by the file's text from one check to the
+    next: a refresh compares the collections of every file of the practice again, and read each again to do it (#187)."""
+    return tuple(_collections_in(text, python))
+
+
+def _collections_in(text: str, python: bool) -> list[tuple[str, frozenset[str]]]:
+    """Each collection text assigns to a name but a list a module exports its names by, with the capitalised names it
+    holds as values: its strings, which may spell a class's name as a label, and a script object's keys are left out."""
+    value_name = _VALUE_NAME[".py" if python else "script"]
+    found: list[tuple[str, frozenset[str]]] = []
+    for assigned in _ASSIGNED_COLLECTION.finditer(text):
+        opened = assigned.start("open")
+        closed = BracketStructure(text).closing_bracket(opened, text[opened], _CLOSERS[text[opened]])
+        body = _STRING.sub('""', text[opened:closed]) if closed is not None else ""
+        if assigned.group("name") not in _EXPORT_LISTS:
+            found.append((assigned.group("name"), frozenset(value_name.findall(body))))
+    return found

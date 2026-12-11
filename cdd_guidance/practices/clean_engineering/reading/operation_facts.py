@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import ast
 import textwrap
+from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
-from cdd_guidance.practices.clean_engineering.reading.near_copies import MIN_LINES, NearCopies
+from cdd_guidance.practices.clean_engineering.reading.near_copies import KEPT_BODIES, MIN_LINES, NearCopies
 from cdd_guidance.practices.source_code import CODE_LANGUAGES
 
 if TYPE_CHECKING:
@@ -85,18 +86,26 @@ class BodyCopies:
         """True for a body that is one call given only literal values, such as a pattern's
         `super().__init__(format="typescript", default_workspace_folder="harness")`: each class's own configuration,
         not logic one function could hold."""
-        call = self._sole_call(operation.get_fact("body_text") or "")
-        return call is not None and all(isinstance(value, ast.Constant) for value in [*call.args, *(keyword.value for keyword in call.keywords)])
+        return _configures_only(str(operation.get_fact("body_text") or ""))
 
-    def _sole_call(self, body: str) -> ast.Call | None:
-        """The call a Python body makes as its one statement, its docstring aside; none for any other body."""
-        try:
-            statements = ast.parse(textwrap.dedent(body)).body
-        except SyntaxError:
-            return None
-        code = [item for item in statements if not (isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant))]
-        sole = code[0] if len(code) == 1 else None
-        return sole.value if isinstance(sole, ast.Expr) and isinstance(sole.value, ast.Call) else None
+
+@lru_cache(maxsize=KEPT_BODIES)
+def _configures_only(body: str) -> bool:
+    """True for a body that is one call given only literal values; kept by its text from one check to the next, since
+    a refresh compares every body of the practice again and parsed each again to do it (#187)."""
+    call = _sole_call(body)
+    return call is not None and all(isinstance(value, ast.Constant) for value in [*call.args, *(keyword.value for keyword in call.keywords)])
+
+
+def _sole_call(body: str) -> ast.Call | None:
+    """The call a Python body makes as its one statement, its docstring aside; none for any other body."""
+    try:
+        statements = ast.parse(textwrap.dedent(body)).body
+    except SyntaxError:
+        return None
+    code = [item for item in statements if not (isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant))]
+    sole = code[0] if len(code) == 1 else None
+    return sole.value if isinstance(sole, ast.Expr) and isinstance(sole.value, ast.Call) else None
 
 
 class FailureMessages:

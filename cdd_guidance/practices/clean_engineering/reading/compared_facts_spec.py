@@ -17,6 +17,7 @@ from harness.graph.rule_fixture import SchemaRuleRun
 from harness.graph.saved_graph import SavedGraph
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.reading import call_arguments, near_copies, operation_facts, same_bodies, second_registries
 from cdd_guidance.practices.clean_engineering.rules import BY_SLUG
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 
@@ -51,6 +52,25 @@ def _module(fixture, name: str):
 
 def _exposure(module) -> dict:
     return {key: module.get_fact(key) for key in _EXPOSURE}
+
+
+def _reads_of_refresh(fixture, file: str, readers: list) -> dict[str, list[str]]:
+    """The text each reader, a module and the name of a function of it, was given by a refresh of file alone."""
+    read: dict[str, list[str]] = {name: [] for _module, name in readers}
+    kept = [(module, name, getattr(module, name)) for module, name in readers]
+    for module, name, reader in kept:
+        setattr(module, name, lambda text, *rest, _name=name, _reader=reader: (read[_name].append(text), _reader(text, *rest))[1])
+    try:
+        fixture.practice.reading.graph.refresh([str(fixture.root / file)])
+    finally:
+        for module, name, reader in kept:
+            setattr(module, name, reader)
+    return read
+
+
+def _unchanged(texts: list[str]) -> list[str]:
+    """The texts of texts the refresh did not change: those without the line it changed."""
+    return [text for text in texts if "return total + 1" not in text]
 
 
 def _read_back(graph: Graph):
@@ -114,6 +134,38 @@ with description("compared facts"):
 
         with it("should keep it in a graph read back from its saved file"):
             expect(self.restored.get_fact("forwards_to")).to(equal("Cart"))
+
+    # Card 3010252d6928 (#187): a refresh compares every body and every file of the practice again, whatever file
+    # changed, and read each again to do it: each body into its three-token runs, its statements and its shape, and the
+    # calls it makes, and each file for the collections it assigns. Each is read once, however many refreshes compare it.
+    with context("with a refresh of one file, beside another file whose code it compares"):
+        with before.all:
+            body = "".join(f"        total = total + {step} * rate - {step}\n" for step in range(6))
+            run = f"    def run(self, rate: int) -> int:\n        total = 0\n{body}        return total\n"
+            cart = f"class Cart:\n{run}\n    def charge(self, rate: int) -> int:\n        return rate\n"
+            till = f"from shop.cart import Cart\n\n\nclass Till:\n{run}\n    def pay(self, cart: Cart, rate: int) -> int:\n        return cart.charge(rate)\n\n\nKINDS = (Cart, Till)\n"
+            self.fixture = practice_from_files({"shop/cart.py": cart, "shop/till.py": till})
+            (self.fixture.root / "shop/cart.py").write_text(cart.replace("return total", "return total + 1"), encoding="utf-8")
+            self.read = _reads_of_refresh(
+                self.fixture,
+                "shop/cart.py",
+                [(near_copies, "runs_of"), (operation_facts, "_sole_call"), (same_bodies, "_shape_of"), (second_registries, "_collections_in"), (call_arguments, "_calls_in")],
+            )
+
+        with it("should read into runs only the body that changed"):
+            expect(_unchanged(self.read["runs_of"])).to(equal([]))
+
+        with it("should read only the body that changed for whether it only configures its class"):
+            expect(_unchanged(self.read["_sole_call"])).to(equal([]))
+
+        with it("should read only the body that changed for its shape"):
+            expect(_unchanged(self.read["_shape_of"])).to(equal([]))
+
+        with it("should read only the file that changed for the collections it assigns"):
+            expect(_unchanged(self.read["_collections_in"])).to(equal([]))
+
+        with it("should read only the body that changed for the calls it makes"):
+            expect(_unchanged(self.read["_calls_in"])).to(equal([]))
 
 
 with description("a graph read back from its saved file"):

@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import hashlib
 import re
+from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
+from cdd_guidance.practices.clean_engineering.reading.near_copies import KEPT_BODIES
 from cdd_guidance.practices.clean_engineering.reading.operation_facts import code_operations, file_qualified_name
 from cdd_guidance.practices.clean_engineering.measures.read_facts import parameters_of
 
@@ -54,10 +56,10 @@ class SameBodies:
         """The operations of two or more statements by the shape of their bodies, each shape with its statements."""
         groups: dict[str, tuple[int, list["Node"]]] = {}
         for operation in self._operations:
-            code = self._code(operation)
-            statements = sum(1 for line in code.splitlines() if line.strip())
+            parameters = tuple(parameter.name for parameter in parameters_of(operation))
+            statements, shape = _kept_shape(str(operation.get_fact("body_text") or ""), parameters)
             if statements >= _FEWEST_STATEMENTS_COMPARED:
-                groups.setdefault(self._shape(operation, code), (statements, []))[1].append(operation)
+                groups.setdefault(shape, (statements, []))[1].append(operation)
         return groups
 
     def _reported_copy(self, operation: "Node") -> bool:
@@ -65,24 +67,30 @@ class SameBodies:
         duplication rule reports on its own."""
         return bool(operation.get_fact("duplicate_of") or operation.get_fact("near_copy_of"))
 
-    def _code(self, operation: "Node") -> str:
-        """The body's statements, its doc comment and comment lines left out."""
-        return _COMMENT_LINE.sub("", _DOCSTRING.sub("", str(operation.get_fact("body_text") or "")))
 
-    def _shape(self, operation: "Node", code: str) -> str:
-        """The body's tokens, each of its own names, its parameters' and its locals', as one placeholder; a member it
-        reads off another object keeps its name, since that is what the body does."""
-        own = self._own_names(operation, code)
-        tokens = _TOKEN.findall(code)
-        shaped = [
-            "_" if token in own and (index == 0 or tokens[index - 1] != ".") else token
-            for index, token in enumerate(tokens)
-        ]
-        return hashlib.sha1(" ".join(shaped).encode("utf-8")).hexdigest()
+@lru_cache(maxsize=KEPT_BODIES)
+def _kept_shape(body: str, parameters: tuple[str, ...]) -> tuple[int, str]:
+    """The statements and shape of body, as ``_shape_of`` reads them, kept by its text and parameters from one check to
+    the next: a refresh groups every body of the practice again, and read each again to do it (#187)."""
+    return _shape_of(body, parameters)
 
-    def _own_names(self, operation: "Node", code: str) -> set[str]:
-        names = {parameter.name for parameter in parameters_of(operation)}
-        for pattern in (_ASSIGNED, _LOOPED, _NAMED_AS, _DECLARED):
-            for found in pattern.finditer(code):
-                names.update(name.strip() for name in found.group(1).split(",") if name.strip())
-        return names - _OWN_NAMES
+
+def _shape_of(body: str, parameters: tuple[str, ...]) -> tuple[int, str]:
+    """How many statements body holds, its doc comment and comment lines left out, and its shape: its tokens, each of
+    its own names, its parameters' and its locals', as one placeholder; a member it reads off another object keeps its
+    name, since that is what the body does."""
+    code = _COMMENT_LINE.sub("", _DOCSTRING.sub("", body))
+    statements = sum(1 for line in code.splitlines() if line.strip())
+    own = _own_names(code, parameters)
+    tokens = _TOKEN.findall(code)
+    shaped = ["_" if token in own and (index == 0 or tokens[index - 1] != ".") else token for index, token in enumerate(tokens)]
+    return statements, hashlib.sha1(" ".join(shaped).encode("utf-8")).hexdigest()
+
+
+def _own_names(code: str, parameters: tuple[str, ...]) -> set[str]:
+    """The names code gives its own values, its parameters among them, but the names an object calls itself by."""
+    names = set(parameters)
+    for pattern in (_ASSIGNED, _LOOPED, _NAMED_AS, _DECLARED):
+        for found in pattern.finditer(code):
+            names.update(name.strip() for name in found.group(1).split(",") if name.strip())
+    return names - _OWN_NAMES

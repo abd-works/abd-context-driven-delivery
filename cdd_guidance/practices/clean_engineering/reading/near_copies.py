@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import re
 import zlib
+from array import array
+from functools import lru_cache
 from typing import TYPE_CHECKING, Iterator
 
 if TYPE_CHECKING:
@@ -33,15 +35,18 @@ _MAX_BUCKET = 40
 _TOKEN = re.compile(r"[A-Za-z_]\w*|\d+|\S")
 _COMMENT_LINE = re.compile(r"^\s*(#|//).*$", re.M)
 _DOCSTRING = re.compile(r'"""[\s\S]*?"""|' + r"'''[\s\S]*?'''")
+# How many bodies, or files, what one check read from each is kept for, so the next check reads only those that changed:
+# more than the operations of a large repository.
+KEPT_BODIES = 1 << 15
 
 
 class NearCopies:
     """The operations of one check, each read once into its runs, and the near-copy pairs among them."""
 
     def __init__(self, operations: list["Node"]) -> None:
-        self._runs: list[tuple["Node", frozenset[int]]] = []
+        self._runs: list[tuple["Node", array]] = []
         for operation in operations:
-            runs = self._runs_of(operation)
+            runs = _kept_runs(str(operation.get_fact("body_text") or ""))
             if runs:
                 self._runs.append((operation, runs))
 
@@ -54,7 +59,7 @@ class NearCopies:
                 continue
             copy, copy_runs = self._runs[later]
             original, original_runs = self._runs[earlier]
-            shared = len(copy_runs & original_runs) / len(copy_runs | original_runs)
+            shared = _shared(frozenset(copy_runs), frozenset(original_runs))
             if shared >= MIN_SHARED:
                 reported.add(later)
                 yield copy, original, shared
@@ -62,7 +67,7 @@ class NearCopies:
     def _candidates(self) -> list[tuple[int, int]]:
         buckets: dict[int, list[int]] = {}
         for index, (_operation, runs) in enumerate(self._runs):
-            for run in sorted(runs)[:_SKETCH]:
+            for run in runs[:_SKETCH]:
                 buckets.setdefault(run, []).append(index)
         pairs: set[tuple[int, int]] = set()
         for members in buckets.values():
@@ -71,14 +76,29 @@ class NearCopies:
             pairs.update((later, earlier) for position, later in enumerate(members) for earlier in members[:position])
         return sorted(pairs)
 
-    def _runs_of(self, operation: "Node") -> frozenset[int]:
-        """The checksums of the body's three-token runs, comments left out; none for a body under the token or line floor.
-        The body is the text the operation saves with the graph, and a checksum, never ``hash``, which Python salts per
-        process, places each body in the same buckets in every process that checks the graph."""
-        code = _COMMENT_LINE.sub("", _DOCSTRING.sub("", str(operation.get_fact("body_text") or "")))
-        tokens = _TOKEN.findall(code)
-        statements = sum(1 for line in code.splitlines() if line.strip())
-        if len(tokens) < MIN_TOKENS or statements + 1 < MIN_LINES or statements < MIN_STATEMENTS:
-            return frozenset()
-        runs = (" ".join(tokens[start : start + _RUN]) for start in range(len(tokens) - _RUN + 1))
-        return frozenset(zlib.crc32(run.encode("utf-8")) for run in runs)
+
+def _shared(copy: frozenset[int], original: frozenset[int]) -> float:
+    """The share of the runs of two bodies they have in common (their Jaccard similarity)."""
+    return len(copy & original) / len(copy | original)
+
+
+@lru_cache(maxsize=KEPT_BODIES)
+def _kept_runs(body: str) -> array:
+    """The runs of body in order, as ``runs_of`` reads them, kept by its text from one check to the next: a refresh
+    compares every body of the practice again, and read each into its runs again to do it, about 0.3 s of each one-file
+    refresh of this repository (#187), so a body is read once, whatever refreshes compare it since. An array of
+    unsigned ints, not a set, so a large repository's bodies keep a few hundred bytes each."""
+    return array("I", sorted(runs_of(body)))
+
+
+def runs_of(body: str) -> frozenset[int]:
+    """The checksums of the body's three-token runs, comments left out; none for a body under the token or line floor.
+    A checksum, never ``hash``, which Python salts per process, places each body in the same buckets in every process
+    that checks the graph."""
+    code = _COMMENT_LINE.sub("", _DOCSTRING.sub("", body))
+    tokens = _TOKEN.findall(code)
+    statements = sum(1 for line in code.splitlines() if line.strip())
+    if len(tokens) < MIN_TOKENS or statements + 1 < MIN_LINES or statements < MIN_STATEMENTS:
+        return frozenset()
+    runs = (" ".join(tokens[start : start + _RUN]) for start in range(len(tokens) - _RUN + 1))
+    return frozenset(zlib.crc32(run.encode("utf-8")) for run in runs)
