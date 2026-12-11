@@ -87,7 +87,7 @@ The *PersistentNode* is the base node every practice's node class extends, as *S
 	// the format's place stays before the change, so the chat's graph.synch writes it once the file or the code is fixed
 	-> [WriteFailuresTold](change-log-persistence-model.md#writefailurestold-interface).failed(write)
 
-## NodeChange <<Value Object>>
+## NodeChange
 
 A *NodeChange* is one edit to the model, as the node tool that made it was called, such as `story.rename` on `sell-books/fill-cart/add-book-to-cart`, from Add Book, to Add One Book. The NodeChange keeps its place in the log, the node path it was made on and the node's name before it, the operation with its arguments, and where it came from: the UI, a chat, or the chat applying a hand edit.
 
@@ -132,7 +132,7 @@ The *ChangeLog* is the session's record of every edit not yet folded into the sa
 + trim_to(position: int): None
 	// never drops a change an active format has not passed, or that the saved graph does not hold
 
-## FailedWrite <<Value Object>>
+## FailedWrite
 
 A *FailedWrite* is a change a node could not write in one format: the change, the format, the file and the error. It is what the chat is told, and what the chat synchs once it has fixed the file or the code.
 
@@ -143,7 +143,7 @@ A *FailedWrite* is a change a node could not write in one format: the change, th
 + file: Path
 + error: str
 
-## HandEdit <<Value Object>>
+## HandEdit
 
 A *HandEdit* is a change someone made to a format's file outside the tools, found when *FileTexts* refuses a write because the file changed since its text was kept: the file, its format, and the difference between the kept text and what the file now holds. The chat reads it and applies it through the node tools. Those changes come back through the log, and the node then writes the file again.
 
