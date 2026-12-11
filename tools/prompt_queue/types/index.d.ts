@@ -101,6 +101,9 @@ declare module 'claude-code' {
       // with, kept from a launch and a check every few seconds, so the band draws a robot working without asking the
       // engine while it draws.
       agentsAtWork: { id: string; description: string }[]
+      // When the check of the sub-agents at work waiting on the clock is due, in milliseconds since 1970; 0 while none
+      // waits. Kept with the session rather than in the module, so a wait lost with a reload holds nothing up for long.
+      agentsCheckDueAt: number
       // Which check on each sub-agent is the current one, so an older check ends quietly.
       robotChecks: Record<string, number>
       // The cards whose finished steps are shown rather than folded into one line.

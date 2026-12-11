@@ -4,6 +4,7 @@ import { QUEUE_INSTRUCTIONS_COPY } from './queue/queue-instructions.test.fixture
 import { IDLE_GREY, LOOK, robotSvgOf, strategicRobotSvgOf } from './queue/icon-button-view'
 import { shownTitleOf, storyPathRuns, titleOf } from './queue/queue-view'
 import { nodeLinkName } from './queue/decision-links'
+import { agentsAtWorkAfter } from './queue/prompt-queue'
 
 const BAND = {
   plugin: 'prompt-queue',
@@ -3598,6 +3599,105 @@ test('drawing the band never asks the engine for its sub-agents', async ($, on) 
   await ui.unmount()
 
   expect(asked).toBe(0)
+})
+
+/** How long the band waits between two checks of the sub-agents at work. */
+const AGENTS_CHECK_MS = 5_000
+
+/** The engine's answers a chat's start needs, given only the fields the mod reads. */
+function chatStartAnswers(on: TestOn) {
+  on('command.register', () => ({ value: undefined }) as never)
+  on('session.start', (_, e) => ({ cwd: (e as { cwd: string }).cwd }))
+  on('fs.exists', () => ({ value: false }))
+  on('process.run', (() => ({ value: { exitCode: 0, stdout: '', stderr: '' } })) as never)
+}
+
+/** A sub-agent as the engine lists it, at the status given. */
+function listedAgent(id: string, status: string, description: string) {
+  return { id, status, description, type: 'strategic-robot', cwd: 'C:/work' }
+}
+
+// Review of 464bc569a503, problem 1: a failed read of the engine's list stopped every later check, so a robot whose
+// sub-agent had ended stayed orange for good.
+test('a failed read of the sub-agents at work is checked again, and the next read takes a finished robot off', async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  const engine = { isAnswering: false }
+  on('agent.list', () => (engine.isAnswering ? { value: [listedAgent('s1', 'completed', 'Bolt: run the tests')] } : { deny: 'the engine is busy' }) as never)
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: 's1' }))
+  on('tool.call', async (_, e) => {
+    const call = e as unknown as { tool_use_id: string; description: string; prompt: string }
+    await $.agent.spawn({ tool_use_id: call.tool_use_id, description: call.description, prompt: call.prompt } as never)
+    return { result: { status: 'async_launched', agentId: 's1' }, text: 'Async agent launched successfully. agentId: s1' } as never
+  })
+  const waits = heldClock(on)
+  await $.tool.call({ tool: 'Agent', description: 'Bolt: run the tests', prompt: 'Card [b]: Run the unit tier', run_in_background: true } as never)
+  // The first check finds the engine busy; the band waits and checks again.
+  waits.filter(wait => wait.ms === AGENTS_CHECK_MS)[0]?.pass()
+  await unawaitedWorkSettled()
+  const checks = waits.filter(wait => wait.ms === AGENTS_CHECK_MS).length
+  engine.isAnswering = true
+  waits.filter(wait => wait.ms === AGENTS_CHECK_MS)[1]?.pass()
+  await unawaitedWorkSettled()
+
+  expect([checks, seeded.stored.agentsAtWork?.value]).toEqual([2, []])
+})
+
+// Review of 464bc569a503, problem 2: a check wrote the engine's list over agentsAtWork, wiping a launch or bringing back
+// a finish that landed while the engine answered.
+test('a launch and a finish that land while a check waits on the engine stand over what the engine listed', () => {
+  const listed = [{ id: 's1', description: 'Bolt: card b' }]
+  const now = [{ id: 's2', description: 'Sparky: card a' }]
+  const changed = new Map([['s1', 'finished'], ['s2', 'launched']] as const)
+
+  expect(agentsAtWorkAfter(listed, now, changed).map(agent => agent.id)).toEqual(['s2'])
+})
+
+test('a check with nothing launched or finished meanwhile keeps what the engine listed', () => {
+  const listed = [{ id: 's1', description: 'Bolt: card b' }]
+
+  expect(agentsAtWorkAfter(listed, [{ id: 's3', description: 'Old: gone' }], new Map())).toEqual(listed)
+})
+
+// Review of 464bc569a503, problem 3: a clock that refused stopped the launch's own bookkeeping, and the chat's start
+// began a second chain of checks beside a waiting one.
+test("a clock that refuses the next check still records the robot's launch", async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  on('clock.after', () => {
+    throw new Error('no clock')
+  })
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: 's1' }))
+  on('tool.call', async (_, e) => {
+    const call = e as unknown as { tool_use_id: string; description: string; prompt: string }
+    await $.agent.spawn({ tool_use_id: call.tool_use_id, description: call.description, prompt: call.prompt } as never)
+    return { result: { status: 'async_launched', agentId: 's1' }, text: 'Async agent launched successfully. agentId: s1' } as never
+  })
+  await $.tool.call({ tool: 'Agent', description: 'Bolt: run the tests', prompt: 'Card [b]: Run the unit tier', run_in_background: true } as never)
+
+  expect([seeded.stored.robotAgents?.value, seeded.stored.sentCards?.value]).toEqual([{ Bolt: 's1' }, { Bolt: 'b' }])
+})
+
+test("the chat's start beside a check already waiting keeps one chain of checks", async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.setSubAgentMode(true)
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  on('agent.list', () => ({ value: [listedAgent('s1', 'running', 'Bolt: run the tests')] }) as never)
+  on('agent.spawn', () => ({ model: 'sonnet', agentId: 's1' }))
+  on('tool.call', async (_, e) => {
+    const call = e as unknown as { tool_use_id: string; description: string; prompt: string }
+    await $.agent.spawn({ tool_use_id: call.tool_use_id, description: call.description, prompt: call.prompt } as never)
+    return { result: { status: 'async_launched', agentId: 's1' }, text: 'Async agent launched successfully. agentId: s1' } as never
+  })
+  const waits = heldClock(on)
+  chatStartAnswers(on)
+  await $.tool.call({ tool: 'Agent', description: 'Bolt: run the tests', prompt: 'Card [b]: Run the unit tier', run_in_background: true } as never)
+  await $.session.start({ cwd: 'C:/work', surface: 'desktop', isInteractive: true })
+  await unawaitedWorkSettled()
+
+  expect(waits.filter(wait => wait.ms === AGENTS_CHECK_MS).length).toBe(1)
 })
 
 /** The tip on Sparky's picture and on its name, its sub-agent s1 in a turn when isRunning, and Sparky's first card. */
