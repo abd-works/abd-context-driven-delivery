@@ -92,3 +92,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - positions-hold-no-data 34;
     - colours-from-the-theme 42 (the per-practice colours).
     Analyst's recheck (f45df4f13aaf) starts once a robot frees: Mockup, Graph, Server and Reading are running, the most at once.
+47. **Server's two review fixes are done.**
+    - **66d16d4e3202 (30a4c7367):** the reviewer's claim was wrong here: a read-only folder does block rmtree(ignore_errors). Marking files read-only too turned up a real bug, which Server fixed inside that card. Publish copied the checkout's read-only flag onto published files, so writing the manifest's version failed with "Access is denied". publish_from now copies file contents only.
+    - **f1a3de7c3cf2 (4c0e01317):** a withdraw now takes every folder except the kept plugins and .claude-plugin, uses delete_unheld, and logs a warning naming the files it left.
+    - **Specs:** cdd_home_spec 39/39, cdd_home_heavy_spec 9/9, claude_plugins_spec 10/10.
+    - **Earlier on these cards:** Graph's aac0b869a removes graph temp folders an ended process left behind (graph_worker heavy 37/37, worker_answer_handover 6/6). ux_render_heavy_spec fails 4/12, the same as before Graph's commits, so it went to Analyst as card 1e68931ade02.
+48. **Lead started Analyst on 1e68931ade02 ahead of its recheck f45df4f13aaf.** The recheck waits for Mockup to finish walking the canvas, and the render failure doesn't depend on it. Analyst was told to leave alone any file Mockup has uncommitted.
