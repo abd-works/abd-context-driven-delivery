@@ -122,6 +122,8 @@ function paneOnWithPractice(s, kind, practice) {
 }
 // The When of each scenario, by the act its step group names
 const ACTS = {
+  // the Person opens the page: every pane on reads its content once
+  'none': () => ({ why: 'the page opened' }),
   // Restrict Actions To Active Session: what each When changes on the board, the panel and the panes
   'ra-board-draws-billing-report': s => apply(s, [V.show('board', shopBoard([{ name: 'Discovery', tickets: [shopTicket('billing-report', false, true, 'new')] }, { name: 'Specification', tickets: [CHECKOUT_ACTIVE] }]))]),
   'ra-open-billing-report-files': s => apply(s, [V.layout([['board', 0.6], ['files', 0.4]]), s2 => ({ panes: set(s2.panes, 'files', { title: 'Files — shop-billing-report', app: '', lines: null,
@@ -223,6 +225,26 @@ const V = {
   chat: (name, prompt) => s => ({ ui: Object.assign({}, s.ui, { chatName: name }, prompt != null ? { prompt } : {}) }),
 };
 const apply = (s, verbs) => verbs.reduce((at, verb) => Object.assign(at, verb(at)), s);
+// Each screen's own state on the UX map: the page as that screen opens it, the panes its name lists on and what they show,
+// before any When. It lays the page out only for a scenario whose Givens lay out nothing, and tells no pane, since
+// nothing has happened yet. 'none' as a When is the Person opening the page, every pane on reading its content once.
+const OPENS = {
+  'sub-work-in-a-session': [V.layout([['board', 0.5], ['files', 0.5]])],
+  'sub-filter-all-uis-by-stage-and-fidelity': [V.layout([['board', 0.4], ['story-ui', 0.3], ['kg', 0.3]])],
+  'sub-filter-all-uis-by-format': [V.layout([['content', 0.4], ['files', 0.3], ['kg', 0.3]])],
+  'sub-filter-all-uis-by-rules-and-violations': [V.layout([['kg', 0.5], ['content', 0.5]])],
+  'sub-show-and-fix-errors': [V.layout([['board', 0.5], ['content', 0.5]])],
+  'sub-open-uis-and-keep-cdd-running': [V.layout([['board', 0.3], ['story-ui', 0.25], ['kg', 0.25], ['files', 0.2]])],
+  'sub-arrange-panes': [V.layout([['board', 0.3], ['story-ui', 0.25], ['explorer', 0.2], ['kg', 0.25]])],
+  'sub-explore-content-with-practice-explorer': [V.layout([['explorer', 0.5], ['kg', 0.5]])],
+  'sub-comment-on-any-window': [V.layout([['content', 0.4], ['explorer', 0.3], ['kg', 0.3]])],
+  'sub-work-fidelity-outputs-in-chat-bar': [V.layout([['editor', 0.5], ['content', 0.5]])],
+  'sub-track-changes-in-git': [V.layout([['files', 0.4], ['content', 0.6]])],
+  'kg-sell-books-closed': [V.layout([['editor', 1]]), s => ({ panes: set(s.panes, 'editor', { lines: [L('▸ Sell Books', 0, 'sel')] }) })],
+  'mockup-follows-explorer': [V.layout([['explorer', 0.5], ['mockup', 0.5]]), s => ({ panes: set(set(s.panes, 'explorer', { parent: true }), 'mockup', { synced: true }) })],
+  'kg-shows-sell-books': [V.layout([['kg', 1]]), V.select('Sell Books'), s => ({ panes: set(s.panes, 'kg', showing('kg', 'Sell Books', true)) })],
+  'content-nothing-open': [V.layout([['content', 1]]), s => ({ panes: set(s.panes, 'content', { view: { path: '', lines: [] }, lines: null, note: 'no file open' }) })],
+};
 // the board and the Story UI of the session graph-fixes, as their apps show them
 const GRAPH_FIXES_BOARD = { columns: [{ name: 'Discovery', tickets: [{ title: 'graph-fixes', sel: true }] }, { name: 'Specification', tickets: [] }, { name: 'Implementation', tickets: [] }] };
 const GRAPH_FIXES_MAP = { epics: [{ name: 'Arrange Panes', stories: [{ name: 'Choose Panes To Show' }, { name: 'Show Guidance Panel Across The Top' }] }] };
@@ -429,7 +451,7 @@ class Component extends DCLogic {
     const { paneLayout, session, scenario } = this.props;
     const example = this.props.example || {};
     // the act chosen in the editor, one of this component's scripted states, when no step group gives its own
-    const states = this.props.states || (this.props.act ? [{ act: this.props.act }] : []);
+    const states = this.props.states && this.props.states.length ? this.props.states : this.props.act ? [{ act: this.props.act }] : [];
     let s = Object.assign(JSON.parse(JSON.stringify(this.seed)), { notice: '' });
     if (session) s = Object.assign(s, sessionHeld(s, session));
     if (paneLayout) s.panes = laidOut(s.panes, paneLayout);
@@ -437,12 +459,18 @@ class Component extends DCLogic {
     if (GIVEN_ACTIONS[scenario]) s = run(s, GIVEN_ACTIONS[scenario], example);
     const givens = GIVENS[scenario];
     s = apply(s, typeof givens === 'function' ? givens(example) : givens || []);
-    states.forEach((state, i) => { s = this.effect(s, state && state.act, example, i === states.length - 1); });
+    // the screen's own state lays the page out only when the scenario's Givens lay out nothing of their own; 'none' that
+    // comes as the act alone, as the Givens' position hands it or the editor chooses it, is no act at all
+    const givensLayOut = !!(GIVEN_ACTIONS[scenario] || givens || paneLayout || (example.parent && example.child));
+    const actAlone = states !== this.props.states;
+    states.filter(state => !(state && ((givensLayOut && OPENS[state.act]) || (actAlone && state.act === 'none'))))
+      .forEach((state, i, taken) => { s = this.effect(s, state && state.act, example, i === taken.length - 1); });
     this.setState(s);
   }
   // One step group's effect on the session; the last one taken tells each pane on once, as Session.changed does
   effect(s, act, example, last) {
     if (STEP_ACTIONS[act]) return run(s, STEP_ACTIONS[act], example);
+    if (OPENS[act]) return apply(s, OPENS[act]);
     if (!ACTS[act]) return s;
     s = Object.assign(s, ACTS[act](s, example));
     if (!last || QUIET.includes(act)) return s;
