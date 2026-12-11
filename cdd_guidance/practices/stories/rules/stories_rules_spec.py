@@ -101,3 +101,34 @@ with description("ExamplesTraceDomainModel concepts"):
         steps[0].concepts, steps[0].actor = ["My Paradise"], "My Paradise"
         steps[1].concepts, steps[1].actor = ["Customer", "certificate"], "Customer"
         expect(ExamplesTraceDomainModel().domain_concepts(steps)).to(equal({"certificate"}))
+
+
+# Card b5f1327aa861, fix-plan step 12 (d): "isn't this a separate scenario?" on an ##### Example: block holding steps.
+# The scenarios file reader keeps such a block's steps as more steps of the scenario above it, so the scenario's steps
+# start again at a Given after its Then, which the shape rule now reports.
+_MAP = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n"
+_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
+_ORDER_ONE = "#### Scenario: Order one book\n\n*Given* a Customer with an empty basket\n*When* the Customer orders one book\n*Then* the order holds one line\n"
+_ANOTHER_SHOP = "*Given* a Customer of another shop with an empty basket\n*When* the Customer orders one book\n*Then* that shop's order holds one line\n"
+
+
+def _shaped(*blocks: str) -> list[str]:
+    from cdd_guidance.practices.stories.stories import Stories
+    from harness.graph.rule_fixture import RuleFixture
+    text = "# Sub-epic: Take Orders\n\n## Story: Place Order\n\n" + "\n".join(blocks)
+    return RuleFixture(Stories, {"story-map.md": _MAP, _FILE: text}).hits(ScenariosShape())
+
+
+with description("a scenario of a scenarios file, checked against its shape"):
+    with context("holding an ##### Example: block of steps of its own"):
+        with it("should say its steps start again, and how to write the block"):
+            found = _shaped(_ORDER_ONE + "\n##### Example: another shop\n\n" + _ANOTHER_SHOP)
+            expect(found).to(equal([
+                "Scenario 'Order one book' starts its steps again at *Given* 'a Customer of another shop with an empty basket', after its "
+                "Then: a block of steps under a heading of its own inside a scenario, such as ##### Example:, is read as more steps of the "
+                "scenario. Write it as a scenario of its own, or, when it runs the same steps with other values, as a row of an outline's "
+                "Examples table."]))
+
+    with context("whose block is written as a scenario of its own"):
+        with it("should pass"):
+            expect(_shaped(_ORDER_ONE, "#### Scenario: Order one book from another shop\n\n" + _ANOTHER_SHOP)).to(equal([]))

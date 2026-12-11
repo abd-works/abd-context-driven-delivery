@@ -406,6 +406,11 @@ class ScenariosNameAStoryOnTheMap(PracticeGraphRule):
 
 
 class ScenariosShape(StepRule):
+    """A scenario's steps run Givens first, then one or more Whens each answered by its Thens (``given+ (when then+)+``
+    in the schema): one with no When or no Then is missing a phase, and one whose steps start again at a Given after a
+    When or a Then is two runs written as one, as a block of steps under a heading of its own inside the scenario, such
+    as ``##### Example:``, is read as more steps of the scenario, not as an example of it."""
+
     slug = "scenarios-shape"
     node_types = ("Scenario",)
 
@@ -421,6 +426,20 @@ class ScenariosShape(StepRule):
             missing.append("Then")
         if missing:
             return [Finding(node, f"Scenario {node.name!r} is missing required phase(s): {', '.join(missing)}.")]
+        return self._started_again(node, steps)
+
+    def _started_again(self, node: Node, steps: list[Node]) -> list[Finding]:
+        """The Given the scenario's steps start again at, after a When or a Then; none when its Givens all come first."""
+        acted = ""
+        for step in sorted(steps, key=lambda step: step.source.start_line if step.source is not None else 0):
+            phase = self.phase(step)
+            if phase in ("when", "then"):
+                acted = phase
+            elif phase == "given" and acted:
+                return [Finding(node, f"Scenario {node.name!r} starts its steps again at *Given* {self.text(step)!r}, after its "
+                                      f"{acted.capitalize()}: a block of steps under a heading of its own inside a scenario, such as "
+                                      "##### Example:, is read as more steps of the scenario. Write it as a scenario of its own, or, when "
+                                      "it runs the same steps with other values, as a row of an outline's Examples table.")]
         return []
 
     def _scenario_phases(self, scenario_node: Node, context: RuleCheckContext, steps: list[Node]) -> set[str]:
