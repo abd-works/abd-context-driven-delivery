@@ -44,6 +44,12 @@ export class CddChatHasNoProject extends CddToolFailed {}
 
 // How the cdd server's failure text starts when it refuses a call for naming no project: the failure's kind.
 const PROJECT_NOT_NAMED = 'ProjectNotNamed:'
+// How the cdd server's failure text starts when a restart for a repin or an install cut the call off while it ran. The
+// server kept nothing of it and asks for the call again once it is back, so the mod calls again after a wait, each wait
+// longer than the one before, and shows the failure only when the last try is cut off too (issue 195).
+const CUT_OFF_BY_RESTART = 'ToolCallStopped:'
+export const CUT_OFF_TRIES = 5
+export const CUT_OFF_FIRST_WAIT_MILLISECONDS = 2_000
 // Atom projectRefusal, declared in pane/types/index.d.ts and kept in this file: the folder cdd refused this chat's calls
 // from as naming no project, and the server's words.
 const projectRefusal = atom({ plugin: 'cdd-board', key: 'projectRefusal' } as const, null as { root: string; reason: string } | null)
@@ -92,7 +98,7 @@ export async function callToolText($: EngineInterface, tool: string, args: ToolA
   const refused = await read($, projectRefusal)
   if (refused && refused.root === root) throw new CddChatHasNoProject(tool, refused.reason)
   const sent = { ...args, chat_folder: root, conversation_id: await $.session.id() }
-  const result = await answerOf($, tool, sent)
+  const result = await answerAfterRestarts($, tool, sent)
   const text = result.content[0]?.text ?? ''
   if (result.isError && text.startsWith(PROJECT_NOT_NAMED)) {
     await update($, projectRefusal, () => ({ root, reason: text }))
@@ -105,6 +111,22 @@ export async function callToolText($: EngineInterface, tool: string, args: ToolA
 }
 
 type McpResult = Awaited<ReturnType<EngineInterface['mcp']['call']>>
+
+// tool's answer, called again after a wait while a restart of the cdd server cuts it off, up to CUT_OFF_TRIES tries;
+// the last try's answer, cut off or not, is the one the caller reads.
+async function answerAfterRestarts($: EngineInterface, tool: string, sent: ToolArguments): Promise<McpResult> {
+  let wait = CUT_OFF_FIRST_WAIT_MILLISECONDS
+  for (let tries = 1; ; tries += 1) {
+    const result = await answerOf($, tool, sent)
+    if (tries >= CUT_OFF_TRIES || !isCutOffByRestart(result)) return result
+    await $.clock.sleep(wait)
+    wait *= 2
+  }
+}
+
+function isCutOffByRestart(result: McpResult): boolean {
+  return result.isError === true && (result.content[0]?.text ?? '').startsWith(CUT_OFF_BY_RESTART)
+}
 
 // The plugin's server's answer to tool, or, when it holds no such tool and the chat's project cdd entry does, that
 // entry's answer; otherwise the plugin's server's own failure, so the bar says what Claude Code said.
