@@ -558,3 +558,25 @@ with description("a persistent node of each practice"):
 
         with included_context("a persistent node of a practice"):
             pass
+
+
+# Card 0a377c571e0e: ooad-class.set_stereotypes answered a chat node_id "", practice "" and source {"file": "."}: the
+# node the edit stood on, a class of the model, sent its own empty fields in place of its knowledge graph node's.
+with description("a persistent node standing on its knowledge graph node, sent as data"):
+    with before.all:
+        from harness.graph.graph import Graph
+        from harness.installation.data_class import data_of
+
+        graph = Graph()
+        part = graph.practices.named("clean_engineering").reading.in_graph
+        self.held = part.add_file("OoadClass", "m/cart.py", "Cart")
+        self.data = data_of(OoadNode("Cart", 1).standing_on(self.held))
+
+    with it("should send the id of its node"):
+        expect(self.data["node_id"]).to(equal(self.held.node_id))
+
+    with it("should send the practice its node is held in"):
+        expect(self.data["practice"]).to(equal("clean_engineering"))
+
+    with it("should send the place its node was read from"):
+        expect(self.data["source"]["file"]).to(equal("m/cart.py"))

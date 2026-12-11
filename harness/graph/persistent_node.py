@@ -33,7 +33,7 @@ from harness.graph.node_lines import NodeLines
 from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import EditNotSaved, EditWaitsInChangeLog, FailedWrite, HandEdit
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
-from harness.installation.data_class import SourceFile, data_field, identity
+from harness.installation.data_class import DataField, SourceFile, data_field, identity
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
 
@@ -135,6 +135,19 @@ class OwnLinesNotWritten(Exception):
         self.edit = edit
 
 
+def _read_off_graph_node(field: property) -> property:
+    """field, a data property every node sends (``Node._node_id_data``), read off the knowledge graph node a persistent
+    node stands on rather than off the persistent node itself, which holds none of its own (card 0a377c571e0e)."""
+    name = field.fget.__name__
+
+    def read(instance: PersistentNode) -> Any:
+        return getattr(instance._graph_node, name)
+
+    read.__name__ = name
+    read.__annotations__ = dict(field.fget.__annotations__)
+    return property(DataField(read))
+
+
 @hosted_only
 @identity("file", "read_path")
 class PersistentNode(ModelNode):
@@ -152,6 +165,9 @@ class PersistentNode(ModelNode):
     # Each class of persistent node, by the name a change records it with, so a change in the log replays on the class
     # it was made on.
     kinds: dict[str, type[PersistentNode]] = {}
+    # Its id and place, sent as its knowledge graph node's, as an edit's answer names the node it edited.
+    _node_id_data = _read_off_graph_node(ModelNode._node_id_data)
+    _source_data = _read_off_graph_node(ModelNode._source_data)
     # Whether the last level of its path is its name, as a story's is, so a rename gives it the path its new name gives
     # (``Graph.node_changed_by``); a kind whose path its place gives, as a step's ``step-2``, keeps its path through one.
     path_names_it = True
@@ -159,6 +175,13 @@ class PersistentNode(ModelNode):
     def __init_subclass__(cls, **named: Any) -> None:
         super().__init_subclass__(**named)
         PersistentNode.kinds[f"{cls.__module__}.{cls.__qualname__}"] = cls
+
+    @property
+    @data_field(key="practice")
+    def practice_key(self) -> str:
+        """The key of the practice that holds its knowledge graph node; empty while it stands on none a practice holds."""
+        practice = self._graph_node.practice
+        return practice.key if practice is not None else ""
 
     @property
     def persisted_on(self) -> Graph:
