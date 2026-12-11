@@ -3460,6 +3460,57 @@ test('a robot launched once whose sub-agent is not in a turn now is grey, pictur
   expect([sparky?.props.color, sparkyRobot.includes(JSON.stringify(robotSvgOf(0, 'idle')).slice(1, -1))]).toEqual([IDLE_GREY, true])
 })
 
+/** Sparky's name colour, and whether its picture is drawn orange, with the engine listing these sub-agents and robotAgents
+ * holding these ids, no sub-agent in a turn. */
+async function sparkyWithListed($: TestEngine, on: TestOn, agents: Record<string, string>, listed: { id: string; status: string; description: string }[]) {
+  const seeded = groupedQueue(on)
+  seeded.stored.robotAgents = { value: agents, version: 1 }
+  seeded.stored.workingAgents = { value: [], version: 1 }
+  on('agent.list', () => ({ value: listed.map(agent => ({ type: 'strategic-robot', ...agent })) }) as never)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const sparky = await ui.find({ type: 'Text', text: 'Sparky' })
+  const sparkyRobot = JSON.stringify(await ui.find({ type: 'Box', key: 'robot-box-1' }))
+  await ui.unmount()
+  return [sparky?.props.color, sparkyRobot.includes(JSON.stringify(robotSvgOf(0, 'working')).slice(1, -1))]
+}
+
+// The person, 2026-12-10, in another chat: "started the queue, all bots should go orange immediately, and they never went
+// orange after agents starting". A robot is orange from its launch, while the engine lists its sub-agent at work, whether
+// or not the band heard the sub-agent's turn start.
+test('a robot whose sub-agent the engine lists as running is orange, though no turn of it was heard', async ($, on) => {
+  expect(await sparkyWithListed($, on, { Sparky: 's1' }, [{ id: 's1', status: 'running', description: 'Sparky: card 1' }])).toEqual([LOOK.accent, true])
+})
+
+test('a robot whose sub-agent the engine lists as just started (pending) is orange', async ($, on) => {
+  expect(await sparkyWithListed($, on, { Sparky: 's1' }, [{ id: 's1', status: 'pending', description: 'Sparky: card 1' }])).toEqual([LOOK.accent, true])
+})
+
+test('a robot whose sub-agent the engine lists as completed is grey', async ($, on) => {
+  expect(await sparkyWithListed($, on, { Sparky: 's1' }, [{ id: 's1', status: 'completed', description: 'Sparky: card 1' }])).toEqual([IDLE_GREY, false])
+})
+
+test('a robot whose sub-agent was killed is grey', async ($, on) => {
+  expect(await sparkyWithListed($, on, { Sparky: 's1' }, [{ id: 's1', status: 'killed', description: 'Sparky: card 1' }])).toEqual([IDLE_GREY, false])
+})
+
+test('a robot whose launch the band did not see is orange while a running sub-agent carries its name in its description', async ($, on) => {
+  expect(await sparkyWithListed($, on, {}, [{ id: 'x9', status: 'running', description: 'Sparky: card 1' }])).toEqual([LOOK.accent, true])
+})
+
+test('a running sub-agent named for another robot leaves this robot grey', async ($, on) => {
+  expect(await sparkyWithListed($, on, {}, [{ id: 'x9', status: 'running', description: 'Bolt: card 2' }])).toEqual([IDLE_GREY, false])
+})
+
+test('an Agent call that launched a robot draws it orange at once, before its sub-agent starts a turn', async ($, on) => {
+  on('agent.list', () => ({ value: [{ id: 's1', status: 'running', description: 'Bolt: run the tests', type: 'strategic-robot' }] }) as never)
+  await agentCalled($, on, { result: { status: 'async_launched', agentId: 's1' }, text: 'Async agent launched successfully. agentId: s1' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const bolt = await ui.find({ type: 'Text', text: 'Bolt' })
+  await ui.unmount()
+
+  expect(bolt?.props.color).toEqual(LOOK.accent)
+})
+
 /** The tip on Sparky's picture and on its name, its sub-agent s1 in a turn when isRunning, and Sparky's first card. */
 async function sparkyTips($: TestEngine, on: TestOn, isRunning: boolean, waiting: { item: string; step: number; question: string; title: string; is_open: boolean }[] = []) {
   const seeded = groupedQueue(on)

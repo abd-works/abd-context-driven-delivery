@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAttachment, ToolCallResult, UiCopyArgs } from 'claude-code'
+import type { AgentInfo, AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAttachment, ToolCallResult, UiCopyArgs } from 'claude-code'
 
 import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
@@ -209,6 +209,33 @@ export type QueueState = {
   chatChoices: ChatChoice[] | null
 }
 
+/** The sub-agents of this session as the engine lists them now, with where each loop stands; none where the engine
+ * answers no list, as a test that stands for no host. */
+async function liveAgentsOf($: EngineInterface): Promise<AgentInfo[]> {
+  try {
+    return await $.agent.list()
+  } catch {
+    return []
+  }
+}
+
+/** Where a sub-agent's loop stands while it is at work: started and not yet answered, running, or waiting on a
+ * permission; idle, completed, failed and killed are not at work. */
+const AT_WORK: ReadonlySet<string> = new Set(['pending', 'running', 'waiting'])
+
+/** The robots, of names, whose sub-agent is at work now: its loop is in a turn (turn.start without its turn.complete,
+ * kept in workingAgents), or the engine lists it at work, found by the id robotAgents holds for the robot or by the
+ * description the hand-out gave it, "<robot>: ...", so a robot whose launch the band did not see still shows working. */
+function runningRobotsOf(names: string[], robots: Record<string, string>, inTurn: string[], live: AgentInfo[]): string[] {
+  const atWork = live.filter(agent => AT_WORK.has(agent.status))
+  const isRunning = (robot: string) => {
+    const agentId = robots[robot]
+    if (agentId !== undefined && (inTurn.includes(agentId) || atWork.some(agent => agent.id === agentId))) return true
+    return atWork.some(agent => isSameRobot(NAMED_DESCRIPTION.exec(agent.description)?.[1], robot))
+  }
+  return [...new Set(names)].filter(isRunning)
+}
+
 /** The ids of the selected cards still on the queue, in queue order: a card taken off some other way is no longer
  * counted as selected. */
 function selectedOn(prompts: QueuedPrompt[], chosen: string[]): string[] {
@@ -221,13 +248,14 @@ export type ChatChoice = { id: string; name: string }
 export async function currentQueue($: EngineInterface): Promise<QueueState> {
   // Every value is read at once, and the queue only once: each read is a call to the engine that copies what it holds,
   // and the queue is the size of every card's text, so reading it again for each field it gives made a draw slow.
-  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened, outstandingOpened, inTurn] = await Promise.all([
+  const [held, expanded, playing, edit, open, doneShown, agentsOpen, described, robots, shownNotice, chosen, answered, decisionsShown, tiers, choices, cardsOpened, decisionsOpened, outstandingOpened, inTurn, live] = await Promise.all([
     heldQueue($), read($, isExpanded), read($, isPlaying), read($, editing), read($, openSteps), read($, shownDoneSteps),
     read($, expandedAgents), read($, tasks), read($, robotAgents), read($, notice), read($, selected), read($, answeredDecisions),
     read($, isDecisionsShown), read($, fullRunTiers), read($, chatChoices), read($, openCards), read($, openDecisions), read($, outstandingOpen),
-    read($, workingAgents),
+    read($, workingAgents), liveAgentsOf($),
   ])
   const prompts = withCardsOpened(held.prompts, cardsOpened)
+  const robotTasks = robotsOf(prompts, described)
   return {
     queue: new PromptQueue(prompts),
     doneLeftOut: held.done_left_out ?? 0,
@@ -239,10 +267,10 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     openSteps: open,
     shownDoneSteps: doneShown,
     expandedAgents: agentsOpen,
-    tasks: robotsOf(prompts, described),
+    tasks: robotTasks,
     themes: held.themes ?? {},
     kinds: held.kinds ?? {},
-    workingRobots: Object.keys(robots).filter(robot => inTurn.includes(robots[robot]!)),
+    workingRobots: runningRobotsOf([...robotTasks.map(agentNameOf), ...Object.keys(robots)], robots, inTurn, live),
     notice: shownNotice,
     selected: selectedOn(prompts, chosen),
     waitingDecisions: withDecisionsOpened(notAnswered(held.waiting_decisions ?? [], answered), decisionsOpened),
