@@ -573,11 +573,13 @@ function generateXml(state) {
     }
 
     // Callout annotation
-    // What the screen serves, one line for each kind, its domain terms, then one line for each kind of thing each
-    // control serves. A served story, scenario or step arrives as label markup: a link when it has a target.
+    // What the screen serves, one line for each kind, a line for each field of steps an old map still serves alone
+    // (its value as JSON, already escaped), its domain terms, then one line for each kind of thing each control
+    // serves. A served story or scenario arrives as label markup: a link when it has a target.
     const lines = [
       screen.stories?.length   ? `<b>Stories:</b> ${screen.stories.join(' · ')}` : '',
       screen.scenarios?.length ? `<b>Scenarios:</b> ${screen.scenarios.join(' · ')}` : '',
+      ...(screen.alone || []).map(line => `<b>${esc(line.heading)}:</b> ${line.text}`),
       screen.terms?.length     ? `<b>Domain terms:</b> ${screen.terms.join(' · ')}` : '',
       ...(screen.served || []).map(line => `<b>${esc(line.by)} serves ${line.kind}:</b> ${line.items.join(' · ')}`),
     ].filter(Boolean)

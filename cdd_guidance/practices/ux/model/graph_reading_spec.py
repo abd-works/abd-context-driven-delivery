@@ -10,7 +10,7 @@ _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
-from expects import contain, equal, expect, raise_error  # noqa: E402
+from expects import contain, equal, expect  # noqa: E402
 from mamba import before, context, description, it  # noqa: E402
 
 from harness.annotations.name import Name  # noqa: E402
@@ -20,8 +20,6 @@ import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
 from cdd_guidance.practices.ux.model.graph_reading import LINKS_WITHOUT_PATH_FACT, UNREACHED_LINKS_FACT  # noqa: E402
-from cdd_guidance.practices.ux.model.story_link import StepServedAlone  # noqa: E402
-from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 
 _STORY_MAP = (
     "# (E) Sell Books\n## (E) Browse Books\n"
@@ -418,7 +416,10 @@ with description("a UX map read into the graph") as self:
     # Card c2c04bc8625d: the refused read failed every call into a checkout whose ux.json still held step_keys.
     with context("from a project whose screen still links a step on its own"):
         with before.all:
-            alone = {"name": "Alone", "screens": [{"name": "Shelf", "step_keys": [_STEP_LINK], "regions": []}, {"name": "Counter", "regions": []}]}
+            # Card a9b751363a0e: a control holds the old fields too, and step_states maps each step to a state.
+            pick = {"name": "Pick", "control_type": "button", "step_states": {_WHEN_LINK: {"page": "picked"}, _STEP_LINK: {"page": "listed"}}}
+            alone = {"name": "Alone", "screens": [{"name": "Shelf", "step_keys": [_STEP_LINK], "regions": []},
+                                                  {"name": "Counter", "regions": [{"name": "Till", "controls": [pick]}]}]}
             self.alone = Bookshop(("ux", "stories"), {_UNPAIRED_FILE: json.dumps(alone, indent=2) + "\n"})
 
         with it("should read every screen of the map"):
@@ -428,7 +429,10 @@ with description("a UX map read into the graph") as self:
             expect(self.alone.hits("steps-reach-a-screen-through-pairs")).to(equal([
                 "Screen 'Shelf' still serves 1 step on its own in step_keys, which no tool writes now: a step reaches a screen only "
                 "in the When→Then pair an interaction carries out, so add each When and its Thens as an interaction "
-                "(screen.new_interaction), then take step_keys out (screen.remove_steps_served_alone)."]))
+                "(screen.new_interaction), then take step_keys out (screen.remove_steps_served_alone).",
+                "Control 'Pick' still serves 2 steps on its own in step_states, which no tool writes now: a step reaches a screen "
+                "only in the When→Then pair an interaction carries out, so add each When and its Thens as an interaction "
+                "(control.new_interaction), then take step_states out (control.remove_steps_served_alone)."]))
 
     with context("from a project whose map keeps a screen's state while its interaction's pair runs"):
         with before.all:

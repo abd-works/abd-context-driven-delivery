@@ -174,3 +174,42 @@ with description("a UX map kept as the graph's slice, after a refresh of the sto
 
     with it("should keep the screen's state at the Then its interaction's pair holds, which the story canvas walks"):
         expect(ShownPlaces(self.graph).state_at(self.shown, self.screen)).to(equal({"page": "list"}))
+
+
+# Card a9b751363a0e: the steps a screen or a control still serves alone survive the graph both ways, as the slice keeps
+# them and as the map followed from the graph writes them back, so the rule reports them until a tool takes them out.
+_LONE_STATES = {_WHEN: {"page": "list"}, _THEN: {"page": "list", "sheetOpen": True}}
+_ALONE_MAP = {"name": "Shelf", "screens": [{
+    "name": "Book Shelf", "story_keys": [_BROWSE], "step_keys": [_WHEN],
+    "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button", "step_states": _LONE_STATES}]}],
+}]}
+
+
+def _fields_alone(graph: Graph) -> list:
+    ux = graph.practices.named("ux").reading.in_graph
+    return [ux.nodes(kind)[0].get_fact("steps_served_alone") for kind in ("Screen", "Control")]
+
+
+with description("a UX map whose screen and control still serve steps alone, read into the graph") as self:
+    with before.all:
+        self._folder = tempfile.TemporaryDirectory()
+        root = Path(self._folder.name).resolve()
+        _write(root, ".context/story-map.md", _STORY_MAP)
+        _write(root, _STORY_FILE, _SCENARIOS)
+        _write(root, "ux/ux.json", json.dumps(_ALONE_MAP, indent=2) + "\n")
+        graph = _graph_of(root)
+        self.followed = json.loads(UxGraphSlice(graph).ux_map_of("ux.json").save())["screens"][0]
+        _write(root, "ux/ux.json", UxGraphSlice(graph).text_of("ux.json"))
+        self.again = _fields_alone(_graph_of(root))
+
+    with after.all:
+        self._folder.cleanup()
+
+    with it("should write the screen's field back as it was, from the map the graph is followed into"):
+        expect(self.followed["step_keys"]).to(equal([_WHEN]))
+
+    with it("should write the control's mapping back as it was"):
+        expect(self.followed["regions"][0]["controls"][0]["step_states"]).to(equal(_LONE_STATES))
+
+    with it("should keep both fields on their nodes once the map is kept as the graph's slice and read again"):
+        expect(self.again).to(equal([{"step_keys": [_WHEN]}, {"step_states": _LONE_STATES}]))

@@ -98,13 +98,15 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 	// composition — a region has no screen outside this screen
 + interactions: list[Interaction]
 	// the When→Then pairs carried out on the screen that no control sets off; a scenario's steps reach the screen only through interactions' pairs
++ steps_served_alone: dict[str, Any]
+	// an old map's fields that link steps on their own (step_keys, step_states, story_steps, item_story_steps), as read; a control holds them too. Every format reads, keeps and writes them (a draw.io callout or a whiteboard card as a line headed by the field, its value as JSON; an older Steps: line reads as step_keys), every copy and the graph's slice carry them, and steps-reach-a-screen-through-pairs reports each until remove_steps_served_alone takes it out
 ----
 + apply_layout(layout_id: str): None
 	// sets layout. The caller appends the regions. This does not create regions
 + append_region(region: Region): None
 + show_story(story: Story | str): None
 + show_scenario(scenario: Scenario | str): None
-	// each the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it. A step is never shown alone (StepServedAlone)
+	// each the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it. A step is never shown alone (StepServedAlone); an old map's fields of steps served alone are kept as read instead (steps_served_alone)
 + append_interaction(interaction: Interaction): None
 + attach_domain_term(term: str): None
 

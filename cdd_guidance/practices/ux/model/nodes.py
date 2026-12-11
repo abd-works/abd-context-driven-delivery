@@ -7,6 +7,7 @@ when a child is appended. Links from one screen to another hold the Screen itsel
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional
@@ -281,7 +282,11 @@ class ServesStories(UxNode):
         """Serve the stories and scenarios other serves: each Stories node other finds on its own graph, else
         the key and the link target other holds for it. A link no format can write, such as one to a step that carries
         no identity and whose scenario no file's heading holds, is left out and named in ``unwritten_links``, so it
-        never stops the copy."""
+        never stops the copy. Each field of steps other still serves alone that this node lacks is taken too, a copy of
+        its own, so a render or a copy keeps what the UX rules report (``steps_served_alone``); a field this node holds
+        is never replaced."""
+        for field, value in other.steps_served_alone.items():
+            self.steps_served_alone.setdefault(field, deepcopy(value))
         for link in other._story_links:
             resolved = link.resolved_in(StoryTree.of_graph(other.graph)) if other.practice is not None else None
             try:

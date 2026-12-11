@@ -15,7 +15,7 @@ if str(_REPO) not in sys.path:
 
 from cdd_guidance.practices.ux.model.json.nodes import JsonContentType, JsonNavComponent, JsonUxMap
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
-from cdd_guidance.practices.ux.model.story_link import HalfStepPair, StepServedAlone
+from cdd_guidance.practices.ux.model.story_link import HalfStepPair
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import BROWSE_PAIR, BROWSE_SCENARIO, BROWSE_STATE, BROWSE_STORY, OPEN_CART_PAIR, OrderingMap, outline
 
 _LIST = "#browse/list"
@@ -143,6 +143,20 @@ with description("a UX map written as JSON"):
 
         with it("should write the lone step back as it was, so nothing is lost before it is paired"):
             expect(json.loads(JsonUxMap.create().parse(self.lone).save())["screens"][0]["step_keys"]).to(equal([_OPENS_LIST]))
+
+    # Card a9b751363a0e: a control holds the old fields as a screen does, and step_states maps each step to a state.
+    with context("whose control still keeps a state for each step on its own"):
+        with before.each:
+            data = json.loads(self.rendered)
+            self.states = {_OPENS_LIST: {"page": "list"}, _EVERY_BOOK: {"page": "list", "sheetOpen": True}}
+            data["screens"][0]["regions"][0]["controls"][0]["step_states"] = self.states
+            self.parsed = JsonUxMap.create().parse(json.dumps(data))
+
+        with it("should keep the mapping on the control, by its field"):
+            expect(self.parsed.screens[0].regions[0].controls[0].steps_served_alone).to(equal({"step_states": self.states}))
+
+        with it("should write the mapping back as it was"):
+            expect(json.loads(self.parsed.save())["screens"][0]["regions"][0]["controls"][0]["step_states"]).to(equal(self.states))
 
     with context("whose interaction names a When with no Then"):
         with before.each:

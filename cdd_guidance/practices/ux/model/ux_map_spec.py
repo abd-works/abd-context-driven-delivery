@@ -145,3 +145,51 @@ with description("a UxMap copied into a format"):
 
     with it("should keep the stories each screen shows by key"):
         expect([screen.story_keys for screen in self.copy.screens]).to(equal([screen.story_keys for screen in self.source.screens]))
+
+
+# Card a9b751363a0e: a copy, as a render into drawio or a board makes, lost the steps a screen or a control still served
+# alone, so the rule that reports them found nothing there.
+_LONE_STEP = "[Browse › List › the Customer opens the list](#browse/list/step-1)"
+_LONE_STATES = {_LONE_STEP: {"page": "list"}, "[Browse › List › every book is listed](#browse/list/step-2)": {"page": "list"}}
+
+
+def _first_control(ux_map: UxMap) -> Control:
+    return next(control for screen in ux_map.screens for region in screen.regions for control in region.controls)
+
+
+with description("a UxMap whose screen and control still serve steps alone"):
+    with before.each:
+        from cdd_guidance.practices.ux.model.drawio.nodes import DrawioUxMap
+        from cdd_guidance.practices.ux.model.ux_map_spec_fixture import OrderingMap
+
+        self.build = lambda: OrderingMap().build(UxMap.create(Graph()))
+        self.source = self.build()
+        self.source.screens[0].steps_served_alone = {"step_keys": [_LONE_STEP]}
+        _first_control(self.source).steps_served_alone = {"step_states": dict(_LONE_STATES)}
+        self.format_map = DrawioUxMap
+
+    with context("copied into a format"):
+        with before.each:
+            self.copy = self.format_map.create().copy_of(self.source)
+
+        with it("should keep the fields the screen holds alone"):
+            expect(self.copy.screens[0].steps_served_alone).to(equal({"step_keys": [_LONE_STEP]}))
+
+        with it("should keep the fields the control holds alone, a mapping as it was"):
+            expect(_first_control(self.copy).steps_served_alone).to(equal({"step_states": _LONE_STATES}))
+
+        with it("should hold its own copy, so a change to the copy leaves the source as it was"):
+            self.copy.screens[0].steps_served_alone["step_keys"].append("changed")
+            expect(self.source.screens[0].steps_served_alone).to(equal({"step_keys": [_LONE_STEP]}))
+
+    with context("drawn over a map that holds what it holds alone"):
+        with before.each:
+            self.drawn = self.build()
+            self.drawn.screens[0].steps_served_alone = {"step_keys": ["[mine](#mine/step-1)"]}
+            self.drawn.keep_served_by(self.source)
+
+        with it("should keep the field the screen holds itself, not replaced"):
+            expect(self.drawn.screens[0].steps_served_alone).to(equal({"step_keys": ["[mine](#mine/step-1)"]}))
+
+        with it("should take a field only the held map's control holds"):
+            expect(_first_control(self.drawn).steps_served_alone).to(equal({"step_states": _LONE_STATES}))

@@ -4,7 +4,10 @@ draw. No example here starts the command line: drawio_ux_map_heavy_spec.py draws
 import sys
 from pathlib import Path
 
-from expects import equal, expect, raise_error
+import html
+import json
+
+from expects import equal, expect
 from mamba import before, context, description, it
 
 _REPO = Path(__file__).resolve().parents[5]
@@ -13,7 +16,6 @@ if str(_REPO) not in sys.path:
 
 from cdd_guidance.practices.ux.model.drawio.nodes import DrawioRegion, DrawioUxMap
 from cdd_guidance.practices.ux.model.nodes import ContentType, Control, NavComponent, Region, Screen, StoryDemoControl
-from cdd_guidance.practices.ux.model.story_link import StepServedAlone
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made
 
@@ -138,6 +140,11 @@ _DRAWN_WITH_NAMED_DESTINATIONS = drawing(
 )
 
 
+def _drawn_json(value) -> str:
+    """value as JSON, as a callout line draws it in the cell's value: escaped for the label, then once more for the XML."""
+    return html.escape(html.escape(json.dumps(value, ensure_ascii=False), quote=False))
+
+
 def control_named(ux_map: DrawioUxMap, screen: str, name: str):
     return next(control for region in ux_map.find_screen(screen).regions for control in region.controls if control.name == name)
 
@@ -208,10 +215,20 @@ with description("a UX map drawn as a draw.io information architecture"):
         with it("should read back the story another control serves"):
             expect(control_named(self.parsed, "Book Details", "Quantity").story_keys).to(equal([_VIEW_BOOK]))
 
-        with it("should refuse a drawing that still lists a step a screen serves on its own"):
+        # Card a9b751363a0e: an older drawing that lists steps on their own reads, as ux.json does, for the UX rules to report.
+        with it("should keep the steps an older drawing lists under Steps as the screen's step_keys held alone"):
             lone = _DRAWN_WITH_SERVED.replace("&lt;br&gt;&lt;b&gt;Domain terms:&lt;/b&gt; Book",
                                               f"&lt;br&gt;&lt;b&gt;Steps:&lt;/b&gt; {anchor(_STEP_LINK)}&lt;br&gt;&lt;b&gt;Domain terms:&lt;/b&gt; Book", 1)
-            expect(lambda: DrawioUxMap.create().parse(lone)).to(raise_error(StepServedAlone))
+            expect(DrawioUxMap.create().parse(lone).find_screen("Book Details").steps_served_alone).to(equal({"step_keys": [_STEP_LINK]}))
+
+        with it("should keep a field a control's line holds alone, its value read as JSON"):
+            states = {_STEP_LINK: {"copies": 2}}
+            lone = _DRAWN_WITH_SERVED.replace(
+                "&lt;br&gt;&lt;b&gt;Add To Cart › Quantity serves stories:",
+                f"&lt;br&gt;&lt;b&gt;Add To Cart › Quantity serves step_states:&lt;/b&gt; {_drawn_json(states)}"
+                "&lt;br&gt;&lt;b&gt;Add To Cart › Quantity serves stories:", 1)
+            expect(control_named(DrawioUxMap.create().parse(lone), "Book Details", "Quantity").steps_served_alone).to(
+                equal({"step_states": states}))
 
         with it("should read back the story a control serves"):
             expect(control_named(self.parsed, "Book Details", "Add to cart").story_keys).to(equal([_STORY_LINK]))
@@ -335,7 +352,10 @@ with description("a screen of a UX map drawn as draw.io"):
             quantity = made(Control, "Quantity", 0, control_type="number")
             quantity.show_story(_VIEW_BOOK)
             region.append_control(quantity)
-            region.append_control(made(Control, "Add to cart", 1, control_type="button"))
+            add = made(Control, "Add to cart", 1, control_type="button")
+            add.steps_served_alone = {"step_states": {_STEP_LINK: {"copies": 2}}}
+            region.append_control(add)
+            screen.steps_served_alone = {"step_keys": [_STEP_LINK]}
             screen.append_region(region)
             ux_map.append_screen(screen)
             self.record = DrawioUxMap.create().copy_of(ux_map).screens[0].cli_record(0)
@@ -346,8 +366,17 @@ with description("a screen of a UX map drawn as draw.io"):
         with it("should draw the scenarios the screen serves"):
             expect(self.record["scenarios"]).to(equal([f'<a href="#shop/add-book-to-cart/add-one-book">Add Book To Cart › Add one book</a>']))
 
+        with it("should draw each field the screen holds alone as a line of its own, its value as JSON"):
+            expect(self.record["alone"]).to(equal([{"heading": "step_keys", "text": html.escape(json.dumps([_STEP_LINK], ensure_ascii=False), quote=False)}]))
+
+        with it("should draw each field a control holds alone as a line under the control's region and name"):
+            expect(self.record["served"][1:]).to(equal([{
+                "by": "Add To Cart › Add to cart", "kind": "step_states",
+                "items": [html.escape(json.dumps({_STEP_LINK: {"copies": 2}}, ensure_ascii=False), quote=False)],
+            }]))
+
         with it("should draw what each control serves under the control's region and name, and nothing for a control that serves nothing"):
-            expect(self.record["served"]).to(equal([{
+            expect(self.record["served"][:1]).to(equal([{
                 "by": "Add To Cart › Quantity", "kind": "stories",
                 "items": ['<a href="#shop/view-book">View Book</a>'],
             }]))

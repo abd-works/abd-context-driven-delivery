@@ -60,7 +60,7 @@ _TERMS = "domain terms:"
 _CONTENT_TYPE, _HIERARCHY, _KEY_ACTIONS = "content type:", "hierarchy:", "key actions:"
 _NAV_COMPONENT, _NAV_KIND = "nav component:", "kind:"
 # A callout line that lists what one control serves: `Add To Cart › Quantity serves steps: ...`.
-_CONTROL_LINE = re.compile(r"^(?P<by>.+?) serves (?P<kind>stories|scenarios|steps):\s*(?P<items>.*)$", re.IGNORECASE)
+_CONTROL_LINE = re.compile(r"^(?P<by>.+?) serves (?P<kind>stories|scenarios|steps|step_keys|step_states|story_steps|item_story_steps):\s*(?P<items>.*)$", re.IGNORECASE)
 # A link as a cell's label draws it, which reads back as the markdown link the other formats write.
 _ANCHOR = re.compile(r"<a\s+href=\"(?P<target>[^\"]*)\"[^>]*>(?P<text>.*?)</a>", re.IGNORECASE)
 # What a draw.io file holds when it is a UX map: the command line's own mark, or one of the two pages it draws.
@@ -298,18 +298,20 @@ class DrawioScreen(Screen, DrawnServed):
             "stories": self.drawn("Story"),
             "scenarios": self.drawn("Scenario"),
             "terms": list(self.domain_terms or self.domain_concepts),
+            "alone": [{"heading": field, "text": html.escape(text, quote=False)} for field, text in self.served.alone_lines()],
             "served": self._served_by_controls(),
         }
 
     def _served_by_controls(self) -> list[Dict[str, Any]]:
-        """One callout line for each kind of thing each control serves, under the control's region and name."""
-        return [
-            {"by": f"{region.name}{KEY_SEPARATOR}{control.name}", "kind": heading.lower(), "items": control.drawn(kind)}
-            for region in self.regions
-            for control in region.controls
-            for heading, kind in Served.KINDS
-            if control.links_of(kind)
-        ]
+        """One callout line for each kind of thing each control serves, under the control's region and name, then one
+        for each field of steps it still serves alone, its value as JSON."""
+        lines: list[Dict[str, Any]] = []
+        for region in self.regions:
+            for control in region.controls:
+                by = f"{region.name}{KEY_SEPARATOR}{control.name}"
+                lines += [{"by": by, "kind": heading.lower(), "items": control.drawn(kind)} for heading, kind in Served.KINDS if control.links_of(kind)]
+                lines += [{"by": by, "kind": field, "items": [html.escape(text, quote=False)]} for field, text in control.served.alone_lines()]
+        return lines
 
     def control_at(self, place: str) -> Optional[Control]:
         """The control a callout line names by its region and its own name, `Add To Cart › Quantity`."""
@@ -355,9 +357,9 @@ class Callout(DrawnNote):
         return cls(min(below, key=lambda found: found[:2])[2]) if below else None
 
     def annotate(self, screen: "DrawioScreen") -> None:
-        """Give screen each story, scenario, and step the callout lists for it, attach each domain term it lists, and
-        give each control of screen what its own lines list."""
-        for heading, kind in (*Served.KINDS, Served.LONE_STEPS):
+        """Give screen each story and scenario the callout lists for it, keep each field of steps it lists as served
+        alone, attach each domain term it lists, and give each control of screen what its own lines list."""
+        for heading, kind in Served.KINDS:
             screen.served.serve(kind, self.listed(f"{heading.lower()}:"))
         for term in self.listed_each(_TERMS):
             screen.attach_domain_term(term)
@@ -365,7 +367,12 @@ class Callout(DrawnNote):
             served = _CONTROL_LINE.match(line)
             control = screen.control_at(served.group("by").strip()) if served is not None else None
             if control is not None:
-                control.served.serve(control.served.kind_headed(served.group("kind")), served.group("items"))
+                kind = served.group("kind")
+                if not control.served.kept_alone(kind, served.group("items")):
+                    control.served.serve(control.served.kind_headed(kind), served.group("items"))
+            elif served is None:
+                heading, _, text = line.partition(":")
+                screen.served.kept_alone(heading, text)
 
 
 
@@ -434,7 +441,7 @@ class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
     # The facts of a node the format does not hold, so an edit of one alone passes it (``PersistentNode.edit_left_out_by``):
     # a screen's description, image and prototype, and a control's interactions and bound field, as the fidelity's
     # ``leaves_out`` says.
-    facts_left_out = ("interactions", "description", "image", "prototype", "view", "theme", "theme_tokens", "prototype_screen", "production_views", "steps_served_alone", "bound_field", "bound_property")
+    facts_left_out = ("interactions", "description", "image", "prototype", "view", "theme", "theme_tokens", "prototype_screen", "production_views", "bound_field", "bound_property")
     not_a_map_failures = (UnreadableDrawio,)
 
     def reads_file(self, file: Path, text: str) -> bool:

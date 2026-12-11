@@ -1,11 +1,12 @@
 """What a screen serves, in the one notation every text format lists it in, and the kind of navigation a transition is."""
 
-from expects import be_false, be_true, equal, expect, raise_error
+import json
+
+from expects import be_false, be_true, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.ux.model.nodes import Screen, Transition
 from cdd_guidance.practices.ux.model.served import NavType
-from cdd_guidance.practices.ux.model.story_link import StepServedAlone
 
 _BROWSE = "[Browse Books](#shop/browse-books)"
 _CHECK_OUT = "[Check Out](#shop/check-out)"
@@ -27,9 +28,32 @@ with description("what a screen serves"):
             expect(self.screen.served.as_lines(lambda link: link.written)).to(
                 equal([f"Stories: {_BROWSE} · {_CHECK_OUT}", f"Scenarios: {_PAY}"]))
 
-    with context("read from a card that lists a step on its own"):
-        with it("should refuse it, since a step reaches a screen only in an interaction's When→Then pair"):
-            expect(lambda: self.screen.served.read_lines([f"Steps: {_PAID}"])).to(raise_error(StepServedAlone))
+    # Card a9b751363a0e: a drawing or a board that still lists steps on their own reads, as ux.json does, so the rest of
+    # the map reads and steps-reach-a-screen-through-pairs reports them.
+    with context("read from an older card that lists steps on their own under Steps"):
+        with before.each:
+            self.screen.served.read_lines([f"Steps: {_PAID} · {_PAY}/step-2"])
+
+        with it("should keep them as the step_keys field held alone, as ux.json names it"):
+            expect(self.screen.steps_served_alone).to(equal({"step_keys": [_PAID, f"{_PAY}/step-2"]}))
+
+        with it("should serve none of them"):
+            expect(self.screen.story_keys + self.screen.scenario_keys).to(equal([]))
+
+    with context("that holds fields of steps served alone, one of them a mapping"):
+        with before.each:
+            self.held = {"step_keys": [_PAID], "step_states": {_PAID: {"page": "paid"}, f"{_PAY}/step-2": {"page": "cart"}}}
+            self.screen.steps_served_alone = dict(self.held)
+            self.lines = self.screen.served.as_lines(lambda link: link.written)
+
+        with it("should write each field as a line of its own, headed by its field and holding its value as JSON"):
+            expect(self.lines).to(equal([f"step_keys: {json.dumps([_PAID], ensure_ascii=False)}",
+                                         f"step_states: {json.dumps(self.held['step_states'], ensure_ascii=False)}"]))
+
+        with it("should read the same fields back from those lines"):
+            again = Screen("Cart", 1)
+            again.served.read_lines(self.lines)
+            expect(again.steps_served_alone).to(equal(self.held))
 
     with context("served by a callout line's heading in any case"):
         with it("should name the kind the heading lists"):

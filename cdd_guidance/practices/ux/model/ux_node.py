@@ -55,8 +55,9 @@ class UxNode(PersistentNode):
         adapter (``PersistentNode.rendered``); a move is drawn again in a drawing that holds the order, as a region's
         strip of controls in draw.io lists them in the order the map keeps them, a drawing that keeps each element
         where it was placed passing it (``edit_left_out_by``); a screen's stories and scenarios moved to another screen
-        are drawn again too, as draw.io's callout under each screen lists them; any other edit as every node's."""
-        if edit in ("move_before", "move_shown_to", "remove_shown", "relink_shown") and format in DRAWN_FORMATS and format != self.lines_format:
+        or taken off, and a field of steps it served alone taken out, are drawn again too, as draw.io's callout under
+        each screen lists them; any other edit as every node's."""
+        if edit in ("move_before", "move_shown_to", "remove_shown", "relink_shown", "remove_steps_served_alone") and format in DRAWN_FORMATS and format != self.lines_format:
             return EditWrite.DRAWN_AGAIN
         return self._renders_in(format, edit) if edit == "edit_field" else super().writes_edit_in(format, edit)
 

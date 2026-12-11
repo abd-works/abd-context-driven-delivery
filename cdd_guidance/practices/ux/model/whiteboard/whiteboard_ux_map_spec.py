@@ -1,6 +1,7 @@
 """Claude Whiteboard UX channel - a mockup drawn as a board shows each screen and each control with the stories,
-scenarios it serves, and a board read back keeps them. A step is no line of its own: it reaches a screen only in an
-interaction's When→Then pair, and a board that still lists one is refused."""
+scenarios it serves, and a board read back keeps them. A step reaches a screen only in an interaction's When→Then
+pair; a board that still lists steps on their own reads, as ux.json does, keeping each such field for the UX rules to
+report and drawing it again as it was."""
 
 import sys
 from pathlib import Path
@@ -15,7 +16,6 @@ if str(_REPO) not in sys.path:
 from harness.whiteboard.whiteboard import Box, UnreadableBoard, Whiteboard  # noqa: E402
 
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen, Transition  # noqa: E402
-from cdd_guidance.practices.ux.model.story_link import StepServedAlone  # noqa: E402
 # Imported with the spec, not in the example, so the first load of the render action is not timed as the example.
 import tempfile  # noqa: E402
 from cdd_guidance.actions.render.rendered_file import RenderedFile  # noqa: E402
@@ -96,9 +96,11 @@ with description("a mockup drawn as a Claude Whiteboard board"):
     with it("should show a control with its type and the story it serves"):
         expect(text_of(self.board, "control", "**Quantity**")).to(equal(f"**Quantity**\n*number*\nStories: {_VIEW_BOOK}"))
 
-    with it("should refuse a board that still lists a step a control serves on its own"):
+    # Card a9b751363a0e: an older board that lists steps on their own reads, as ux.json does, for the UX rules to report.
+    with it("should keep the steps an older board lists under Steps as the control's step_keys held alone"):
         lone = self.text.replace(f"Stories: {_VIEW_BOOK}", f"Steps: {_STEP_LINK}", 1)
-        expect(lambda: WhiteboardUxMap.create().parse(lone)).to(raise_error(StepServedAlone))
+        quantity = WhiteboardUxMap.create().parse(lone).find_screen("Book Details").regions[1].controls[0]
+        expect(quantity.steps_served_alone).to(equal({"step_keys": [_STEP_LINK]}))
 
     with it("should show a control that serves nothing with its name and type alone"):
         expect(text_of(self.board, "control", "**Back to list**")).to(equal("**Back to list**\n*button*"))
@@ -164,6 +166,19 @@ with description("a mockup drawn as a Claude Whiteboard board"):
 
         with it("should draw the same board again from what it read"):
             expect(WhiteboardUxMap.create().render(self.parsed)).to(equal(self.text))
+
+    with context("whose screen and control still serve steps alone, that is read back"):
+        with before.all:
+            source = mockup()
+            source.screens[0].steps_served_alone = {"step_keys": [_STEP_LINK]}
+            source.screens[0].regions[1].controls[1].steps_served_alone = {"step_states": {_STEP_LINK: {"copies": 2}}}
+            self.alone = WhiteboardUxMap.create().parse(WhiteboardUxMap.create().render(source))
+
+        with it("should keep the field the screen holds alone"):
+            expect(self.alone.screens[0].steps_served_alone).to(equal({"step_keys": [_STEP_LINK]}))
+
+        with it("should keep the field the control holds alone, a mapping as it was"):
+            expect(self.alone.screens[0].regions[1].controls[1].steps_served_alone).to(equal({"step_states": {_STEP_LINK: {"copies": 2}}}))
 
     with context("on which a person moved a control's card to another region and wrote a story on it"):
         with before.all:

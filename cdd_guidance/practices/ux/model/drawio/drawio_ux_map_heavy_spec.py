@@ -21,6 +21,8 @@ from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made
 from harness.guidance.practice_formats import Written
 
 
+_LONE_STEP = "[Add Book To Cart › Add one book › the Customer adds 2 copies](#shop/add-book-to-cart/add-one-book/step-1)"
+
 class SpecFixture:
     def site_map(self) -> DrawioUxMap:
         ux_map = DrawioUxMap.create()
@@ -248,6 +250,24 @@ with description("a UX map drawn as a draw.io information architecture"):
 
         with it("should still read back only the regions the mockup has"):
             expect([region.name for region in self.details.regions]).to(equal(["Book Summary", "Add To Cart"]))
+
+    # Card a9b751363a0e: a render into draw.io lost the steps an old map still serves alone, so the rule found nothing there.
+    with context("of a mockup whose screen and control still serve steps alone, that is read back"):
+        with before.all:
+            source = fixture.mockup_serving_stories()
+            details = source.find_screen("Book Details")
+            details.steps_served_alone = {"step_keys": [_LONE_STEP]}
+            details.regions[1].controls[0].steps_served_alone = {"step_states": {_LONE_STEP: {"copies": 2, "note": "<two> & more"}}}
+            self.details = DrawioUxMap.create().parse(DrawioUxMap.create().render(source)).find_screen("Book Details")
+
+        with it("should keep the field the screen holds alone"):
+            expect(self.details.steps_served_alone).to(equal({"step_keys": [_LONE_STEP]}))
+
+        with it("should keep the field the control holds alone, a mapping with marks the label escapes as it was"):
+            expect(self.details.regions[1].controls[0].steps_served_alone).to(equal({"step_states": {_LONE_STEP: {"copies": 2, "note": "<two> & more"}}}))
+
+        with it("should still read back what the screen serves"):
+            expect(served_by(self.details)).to(equal(([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK])))
 
     with context("of a mockup whose controls are named otherwise than they are labelled, one a Story Demo control, that is read back"):
         with before.all:

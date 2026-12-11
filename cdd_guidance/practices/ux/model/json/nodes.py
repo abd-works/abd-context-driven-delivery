@@ -41,6 +41,7 @@ from cdd_guidance.practices.ux.model.nodes import (
     screen_reference,
     when_path_of,
 )
+from cdd_guidance.practices.ux.model.served import Served
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from harness.graph.graph import Node
 from harness.guidance.practice_formats import Written
@@ -423,7 +424,7 @@ class JsonServesStories(ServesStories):
     (``steps_served_alone``), which ``steps-reach-a-screen-through-pairs`` reports, and written back unchanged."""
 
     def read_served(self, record: dict[str, Any]) -> None:
-        self.steps_served_alone = {field: record[field] for field in _LONE_STEP_FIELDS if record.get(field)}
+        self.steps_served_alone = {field: record[field] for field in Served.STEP_FIELDS_ALONE if record.get(field)}
         for story in record.get("story_keys", []):
             self.show_story(story)
         for scenario in record.get("scenario_keys", []):
@@ -454,10 +455,6 @@ class JsonServesStories(ServesStories):
                        if interaction.example_states else {})}, interaction)
             for interaction in self.interactions
         ]
-
-
-# The fields an older map linked a step on its own with, which a map no longer writes.
-_LONE_STEP_FIELDS = ("step_keys", "step_states", "story_steps", "item_story_steps")
 
 
 class JsonControl(JsonRecordNode, Control, JsonServesStories):
