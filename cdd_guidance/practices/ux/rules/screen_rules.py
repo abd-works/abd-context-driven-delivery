@@ -10,7 +10,7 @@ from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
-from cdd_guidance.practices.ux.model.story_link import StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget
+from cdd_guidance.practices.ux.model.story_link import StoryLink, StoryLinkWithoutTarget
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -103,12 +103,17 @@ class StepsReachAScreenThroughPairs(PracticeGraphRule):
         return findings
 
 
+# What a link's path holds below its story, for each kind a screen or a control shows, as a finding writes it.
+_BELOW_STORY = {"Story": "", "Scenario": "/scenario"}
+
 class ShownLinksNameANode(PracticeGraphRule):
     """Each story and scenario a screen or a control shows is written as a link to its path (``story_keys``,
     ``scenario_keys``), and that path names a node of its kind on the story map. A link a rename or a move left on an
     old path, or one whose slug was spelled another way, links nothing on the graph and is otherwise kept out of sight;
-    it is reported, with the tools that point it at the right path or take it out. A graph that reads no Stories is
-    checked for nothing, as it holds no story map to follow a link into."""
+    it is reported, with the tools that point it at the right path or take it out. A link that names no path at all, a
+    bare key, a link to a file, or a path carrying a second anchor, is reported too, as it can reach no node. A scenario
+    link reaches a scenario or a background, never an outline's example. A graph that reads no Stories is checked for
+    nothing, as it holds no story map to follow a link into."""
 
     slug = "shown-links-name-a-node"
     node_types = ("Screen", "Control")
@@ -123,7 +128,10 @@ class ShownLinksNameANode(PracticeGraphRule):
             for written in node.get_fact(fact) or []:
                 try:
                     found = StoryLink.from_shown(kind, written).found_in(story_tree)
-                except (StoryLinkWithoutTarget, StepPlaceOutOfRange):
+                except StoryLinkWithoutTarget:
+                    findings.append(Finding(node, f"{node.type} {node.name!r} shows {written}, which names no path: write it as a markdown "
+                                                  f"link to the {kind.lower()}'s path, [key](#epic/story{_BELOW_STORY[kind]}) "
+                                                  f"({tool}.relink_shown), or take it out ({tool}.remove_shown)."))
                     continue
                 if found is None:
                     findings.append(Finding(node, f"{node.type} {node.name!r} shows {written}, whose path names no {kind.lower()} on the "

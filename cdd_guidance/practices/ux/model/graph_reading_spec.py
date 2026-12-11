@@ -183,9 +183,13 @@ _NOT_MAPS = {
     "broken/mockup.html": "<html><!-- ux-map-json: {not json --></html>",
     "broken/ux-map.json": "{not json",
     "broken/ux.json": json.dumps({"name": "Lost", "screens": [], "nav_components": [{"name": "Top", "destinations": [{"name": "Nowhere"}]}]}),
+}
+# Maps whose links name no path, a story by its key alone and a scenario linked to its file: each is read, and the links
+# kept as written for shown-links-name-a-node to report (card 24442dc53aa9), as a refused read hid them from every rule.
+_HEADLESS_LINK = f"[Browse Book List › List every book](../{_STORY_FILE})"
+_PATHLESS_MAPS = {
     "keyed/ux.json": json.dumps({"name": "Keyed", "screens": [{"name": "Shelf", "story_keys": ["Browse Book List"]}]}),
-    "headless/ux.json": json.dumps({"name": "Headless", "screens": [
-        {"name": "Shelf", "scenario_keys": [f"[Browse Book List › List every book](../{_STORY_FILE})"]}]}),
+    "headless/ux.json": json.dumps({"name": "Headless", "screens": [{"name": "Shelf", "scenario_keys": [_HEADLESS_LINK]}]}),
 }
 
 
@@ -593,9 +597,23 @@ with description("a UX map read into the graph") as self:
         with before.all:
             self.shop = Bookshop(("ux",), _NOT_MAPS)
 
-        with it("should keep each such file among the files it could not read, a map whose story link names no heading among them"):
+        with it("should keep each such file among the files it could not read"):
             unread = self.shop.ux.root.get_fact("unread_files") or []
             expect(sorted(entry["file"] for entry in unread)).to(equal(sorted(_NOT_MAPS)))
 
         with it("should still hold the map of each file that is one"):
             expect(self.shop.names("Screen")).to(equal(["Book List", "Home", "Book Details"]))
+
+    with context("from a project whose maps link a story by its key alone and a scenario by its file"):
+        with before.all:
+            self.shop = Bookshop(("ux", "stories"), _PATHLESS_MAPS)
+
+        with it("should read each map"):
+            expect([self.shop.names("Screen", file) for file in sorted(_PATHLESS_MAPS)]).to(equal([["Shelf"], ["Shelf"]]))
+
+        with it("should report each link against shown-links-name-a-node as naming no path"):
+            expect(sorted(hit for hit in self.shop.hits("shown-links-name-a-node") if "'Shelf'" in hit)).to(equal(sorted([
+                f"Screen 'Shelf' shows {_HEADLESS_LINK}, which names no path: write it as a markdown link to the scenario's path, "
+                "[key](#epic/story/scenario) (screen.relink_shown), or take it out (screen.remove_shown).",
+                "Screen 'Shelf' shows Browse Book List, which names no path: write it as a markdown link to the story's path, "
+                "[key](#epic/story) (screen.relink_shown), or take it out (screen.remove_shown)."])))

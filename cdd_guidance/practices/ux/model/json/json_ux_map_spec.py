@@ -144,6 +144,19 @@ with description("a UX map written as JSON"):
         with it("should write the lone step back as it was, so nothing is lost before it is paired"):
             expect(json.loads(JsonUxMap.create().parse(self.lone).save())["screens"][0]["step_keys"]).to(equal([_OPENS_LIST]))
 
+    # Card 24442dc53aa9: a link that names no path stopped the read of the whole map.
+    with context("whose screen shows a scenario by its key alone"):
+        with before.each:
+            data = json.loads(self.rendered)
+            data["screens"][0]["scenario_keys"] = ["Browse › List"]
+            self.parsed = JsonUxMap.create().parse(json.dumps(data))
+
+        with it("should read the rest of the map"):
+            expect([screen.name for screen in self.parsed.screens]).to(equal([screen.name for screen in self.source.screens]))
+
+        with it("should write the key back as it was, for shown-links-name-a-node to report"):
+            expect(json.loads(self.parsed.save())["screens"][0]["scenario_keys"]).to(equal(["Browse › List"]))
+
     # Card a9b751363a0e: a control holds the old fields as a screen does, and step_states maps each step to a state.
     with context("whose control still keeps a state for each step on its own"):
         with before.each:

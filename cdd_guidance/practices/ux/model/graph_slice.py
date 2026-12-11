@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
 from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, SliceLinkRead, SliceLinks, step_address
-from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit
+from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit, StoryLink, StoryLinkWithoutTarget
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -125,6 +125,11 @@ class UxGraphSlice:
     def _record(node: Node) -> dict:
         record = dict(SavedNode.from_node(node).record)
         record["facts"] = {name: value for name, value in record["facts"].items() if name not in _NAMED_BY_TEXT}
+        # A link that names no path makes no edge, so the slice keeps it as written, for the rule to report.
+        for kind, fact in (("Story", "story_keys"), ("Scenario", "scenario_keys")):
+            without_path = [written for written in node.get_fact(fact) or [] if _names_no_path(kind, written)]
+            if without_path:
+                record["facts"][fact] = without_path
         return {name: value for name, value in record.items() if name not in _PLACE}
 
     def restore_nodes(self, file: str, text: str) -> SavedPractice:
@@ -196,6 +201,15 @@ class UxGraphSlice:
             interaction.set_fact(STEP_PAIR_BROKEN, str(NoStepPair(where, record, why)) if why else "")
             if why:
                 self.graph.practices.named("ux").reading.pair_unlinked(interaction)
+
+def _names_no_path(kind: str, written: str) -> bool:
+    """Whether written, a story or scenario link, names no path, so it reaches no node and makes no edge."""
+    try:
+        StoryLink.from_shown(kind, written)
+    except StoryLinkWithoutTarget:
+        return True
+    return False
+
 
 def _written_order(node: Node) -> tuple:
     return (node.source.start_line if node.source is not None else 0, node.node_id)
@@ -314,6 +328,10 @@ class FollowedMap:
             served.show_story(edge.child)
         for edge in self.graph.edges.from_parent("showsScenarios", node):
             served.show_scenario(edge.child)
+        for kind, fact in (("Story", "story_keys"), ("Scenario", "scenario_keys")):
+            for written in node.get_fact(fact) or []:
+                if _names_no_path(kind, written):
+                    served.keep_without_path(kind, written)
 
     def _made[Made: Node](self, node_type: type[Made], node: Node, order: int) -> Made:
         made = node_type(node.name, order)

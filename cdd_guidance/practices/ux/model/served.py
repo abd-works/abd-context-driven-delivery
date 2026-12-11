@@ -47,12 +47,13 @@ class Served:
         """Serve each thing of kind one line lists in shown, the things joined by ` · `."""
         for item in (item.strip() for item in shown.split(self.BESIDE)):
             if item:
-                self._node.show(kind, item)
+                self._node.serve_as_read(kind, item)
 
     def as_lines(self, link_text: Callable[["StoryLink"], str]) -> List[str]:
         """A line for each kind it serves any of, `Stories: ...`, each thing written as link_text writes its link; then
         a line for each field of steps it still serves alone (``alone_lines``)."""
-        listed = ((heading, [link_text(link) for link in self._node.links_of(kind)]) for heading, kind in self.KINDS)
+        listed = ((heading, [*(link_text(link) for link in self._node.links_of(kind)), *self._node.links_without_path.get(kind, [])])
+                  for heading, kind in self.KINDS)
         return [*(f"{heading}: {self.BESIDE.join(items)}" for heading, items in listed if items),
                 *(f"{field}: {text}" for field, text in self.alone_lines())]
 

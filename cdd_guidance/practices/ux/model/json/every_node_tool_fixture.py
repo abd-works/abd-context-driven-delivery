@@ -103,6 +103,8 @@ CALLS = (
     ("screen.remove_shown", {**_at(LIST), "shown": [SCENARIO_LINK]}),
     ("screen.relink_shown", {**_at(LIST), "shown": SCENARIO_LINK, "to": SORT_LINK}),
     ("screen.remove_steps_served_alone", {**_at(LIST), "field": "step_keys"}),
+    ("screen.remove_step_served_alone", {**_at(LIST), "step": OPENS}),
+    ("screen.relink_step_served_alone", {**_at(LIST), "step": OPENS, "to": LISTED}),
     ("screen.move_before", {**_at(DETAILS), "other": _at(LIST)}),
     ("screen.remove", _at(DETAILS)),
     ("region.rename", {**_at(BOOKS), "name": "Shelf"}),
@@ -121,6 +123,8 @@ CALLS = (
     ("control.remove_shown", {**_at(OPEN), "shown": [SCENARIO_LINK]}),
     ("control.relink_shown", {**_at(OPEN), "shown": SCENARIO_LINK, "to": SORT_LINK}),
     ("control.remove_steps_served_alone", {**_at(OPEN), "field": "step_keys"}),
+    ("control.remove_step_served_alone", {**_at(OPEN), "step": PICKS}),
+    ("control.relink_step_served_alone", {**_at(OPEN), "step": PICKS, "to": SHOWN}),
 )
 
 

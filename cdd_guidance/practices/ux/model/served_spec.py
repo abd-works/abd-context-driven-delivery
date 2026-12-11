@@ -55,6 +55,22 @@ with description("what a screen serves"):
             again.served.read_lines(self.lines)
             expect(again.steps_served_alone).to(equal(self.held))
 
+    # Card 24442dc53aa9: a link that names no path stopped the read of the whole map; it is kept for the rule to report.
+    with context("read from a card that lists a scenario by its key alone"):
+        with before.each:
+            self.screen.served.read_lines([f"Scenarios: {_PAY} · Cart › Pay later"])
+
+        with it("should keep the key alone as written, after the links it serves"):
+            expect(self.screen.scenario_keys).to(equal([_PAY, "Cart › Pay later"]))
+
+        with it("should write it back on the same line"):
+            expect(self.screen.served.as_lines(lambda link: link.written)).to(equal([f"Scenarios: {_PAY} · Cart › Pay later"]))
+
+        with it("should be copied with the links it serves"):
+            copy = Screen("Cart", 1)
+            copy.show_what(self.screen)
+            expect(copy.scenario_keys).to(equal([_PAY, "Cart › Pay later"]))
+
     with context("served by a callout line's heading in any case"):
         with it("should name the kind the heading lists"):
             self.screen.served.serve(self.screen.served.kind_headed("scenarios"), _PAY)

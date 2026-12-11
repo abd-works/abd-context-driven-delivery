@@ -140,8 +140,8 @@ class DrawnServed(ServesStories):
     """What a screen or a control serves as the callout draws it: each story, scenario, and step a link to its path."""
 
     def drawn(self, kind: str) -> list[str]:
-        """The label markup of each thing of kind this node serves."""
-        return [self._markup(link) for link in self.links_of(kind)]
+        """The label markup of each thing of kind this node serves, then of each link of kind it holds that names no path."""
+        return [*(self._markup(link) for link in self.links_of(kind)), *(html.escape(written, quote=False) for written in self.links_without_path.get(kind, []))]
 
     def _markup(self, link: StoryLink) -> str:
         text = html.escape(link.key, quote=False)

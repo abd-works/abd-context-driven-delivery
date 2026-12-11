@@ -213,11 +213,11 @@ class JsonRecordNode:
 
     def _shown_written(self, read: Any, arguments: dict[str, Any]) -> None:
         """Write the story and scenario links arguments name as what read, the screen or control's record, shows, in
-        place of the links it showed."""
-        read._story_links = []
+        place of the links it showed, a link that names no path kept as written."""
+        read._story_links, read.links_without_path = [], {}
         for kind, fact in (("Story", "story_keys"), ("Scenario", "scenario_keys")):
             for written in arguments[fact]:
-                read.show(kind, written)
+                read.serve_as_read(kind, written)
 
     def _interaction_in(self, read: Any, key: str, operation: str) -> Any:
         """The interaction of read, the screen or control's record, that key names (``ServesStories._interaction_key``):
@@ -426,9 +426,9 @@ class JsonServesStories(ServesStories):
     def read_served(self, record: dict[str, Any]) -> None:
         self.steps_served_alone = {field: record[field] for field in Served.STEP_FIELDS_ALONE if record.get(field)}
         for story in record.get("story_keys", []):
-            self.show_story(story)
+            self.serve_as_read("Story", story)
         for scenario in record.get("scenario_keys", []):
-            self.show_scenario(scenario)
+            self.serve_as_read("Scenario", scenario)
 
     def served_record(self) -> dict[str, Any]:
         return {"story_keys": self.story_keys, "scenario_keys": self.scenario_keys, **self.steps_served_alone}

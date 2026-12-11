@@ -13,7 +13,7 @@ from mamba import before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.nodes import (Control, InteractionNameShared, InteractionNameTaken, InteractionNotFound, LinkNotShown,
-                                                   LinkReachesNothing, Screen, StepsNotServedAlone)
+                                                   LinkReachesNothing, Screen, StepNotServedAlone, StepsNotServedAlone)
 from cdd_guidance.practices.ux.rules import BY_SLUG
 from cdd_guidance.practices.ux.model.story_link import NoStepPair, StepPlaceOutOfRange
 from harness.graph.graph import Graph
@@ -64,10 +64,10 @@ _SHARED_NAME_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [{**_MAP
 class _Shop:
     """The shop's story map, scenarios and UX map in a folder of their own, read into one graph by Stories and UX."""
 
-    def __init__(self, reopened: bool = False, map_written: str = _MAP_WRITTEN) -> None:
+    def __init__(self, reopened: bool = False, map_written: str = _MAP_WRITTEN, files: dict = _FILES) -> None:
         self._folder = tempfile.TemporaryDirectory()
         self.root = Path(self._folder.name).resolve()
-        for relative, text in {**_FILES, _MAP_FILE: map_written}.items():
+        for relative, text in {**files, _MAP_FILE: map_written}.items():
             (self.root / relative).parent.mkdir(parents=True, exist_ok=True)
             (self.root / relative).write_text(text, encoding="utf-8")
         self.text_before = self.text
@@ -427,3 +427,217 @@ with description("a screen's shows links changed through its tools"):
 
         with it("should leave the file as it was"):
             expect(self.shop.text).to(equal(self.text))
+
+
+# Card 24442dc53aa9: relinking to a path the node already shows later in its list left a duplicate.
+_PICK_RETITLED = f"[Pick a book](#{_SCENARIO})"
+_STALE_FIRST_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [
+    {**_MAP["screens"][0], "scenario_keys": [_STALE, _PICK]}]})).save()
+
+with description("a screen's shows link pointed at a path it already shows later in its list"):
+    with context("written as the screen holds it"):
+        with before.all:
+            self.shop = _Shop(map_written=_STALE_FIRST_WRITTEN)
+            inspect.unwrap(Screen.relink_shown)(self.shop.node("Screen", "Book List"), _STALE, _PICK)
+
+        with it("should write the link once, in the old one's place"):
+            expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK]))
+
+    with context("written with other words for the same path"):
+        with before.all:
+            self.shop = _Shop(map_written=_STALE_FIRST_WRITTEN)
+            inspect.unwrap(Screen.relink_shown)(self.shop.node("Screen", "Book List"), _STALE, _PICK_RETITLED)
+
+        with it("should keep one link to the path, the one it was pointed at, matched by its path and not its words"):
+            expect(json.loads(self.shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK_RETITLED]))
+
+
+# Card 24442dc53aa9: a link that names no path at all was skipped by shown-links-name-a-node, so nothing reported it.
+_BARE_KEY = "Browse Book List › Pick a book"
+_NO_PATH = "[Browse Book List › Pick a book](browse_books_story.test.md)"
+_ANCHORED = f"[Browse Book List › Pick a book](#{_SCENARIO}#then)"
+_MALFORMED_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [
+    {**_MAP["screens"][0], "scenario_keys": [_PICK]}]})).save()
+
+
+def _with_scenario_links(*links: str) -> str:
+    """The map whose screen shows links, written into its JSON document as a hand or an old map wrote them."""
+    data = json.loads(_MALFORMED_WRITTEN)
+    data["screens"][0]["scenario_keys"] = [_PICK, *links]
+    return json.dumps(data, indent=2) + "\n"
+
+
+def _names_no_path(link: str) -> str:
+    return (f"Screen 'Book List' shows {link}, which names no path: write it as a markdown link to the scenario's path, "
+            "[key](#epic/story/scenario) (screen.relink_shown), or take it out (screen.remove_shown).")
+
+
+with description("a screen's shows links that name no path"):
+    with before.all:
+        self.shop = _Shop(map_written=_with_scenario_links(_BARE_KEY, _NO_PATH, _ANCHORED))
+        self.found = [finding.message for finding in BY_SLUG["shown-links-name-a-node"].check(self.shop.node("Screen", "Book List"), None)]
+
+    with it("should report a bare key against shown-links-name-a-node"):
+        expect(self.found).to(contain(_names_no_path(_BARE_KEY)))
+
+    with it("should report a link to a file with no path after #"):
+        expect(self.found).to(contain(_names_no_path(_NO_PATH)))
+
+    with it("should report a path that carries an anchor"):
+        expect(self.found).to(contain(_names_no_path(_ANCHORED)))
+
+    with it("should report nothing else"):
+        expect(len(self.found)).to(equal(3))
+
+    with it("should take out a link that names no path, matched as it is written"):
+        shop = _Shop(map_written=_with_scenario_links(_BARE_KEY))
+        inspect.unwrap(Screen.remove_shown)(shop.node("Screen", "Book List"), [_BARE_KEY])
+        expect(json.loads(shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK]))
+
+    with it("should point a link that names no path at a scenario's path"):
+        shop = _Shop(map_written=_with_scenario_links(_ANCHORED))
+        inspect.unwrap(Screen.relink_shown)(shop.node("Screen", "Book List"), _ANCHORED, _SORT)
+        expect(json.loads(shop.text)["screens"][0]["scenario_keys"]).to(equal([_PICK, _SORT]))
+
+
+# Card 24442dc53aa9: no screen of the canvas's ux.json links an outline's example (checked against the real graph), so a
+# scenario link reaches a scenario or a background only; one written to an example's path names no scenario.
+_OUTLINE_FILES = {**_FILES, "story_tests/sell-books/browse-books/browse_books_story.test.md": _FILES[
+    "story_tests/sell-books/browse-books/browse_books_story.test.md"] + (
+    "\n#### Scenario Outline: Find a book\n\n*Given* a Customer\n*When* the Customer searches for {title}\n*Then* {title} is listed\n"
+    "\n#### Examples\n\n| example | title |\n| --- | --- |\n| Dune | Dune |\n")}
+
+
+with description("a screen's scenario link written to the path of an outline's example"):
+    with before.all:
+        self.shop = _Shop(files=_OUTLINE_FILES)
+        example = next(iter(self.shop.graph.practices.named("stories").reading.in_graph.nodes("Example")))
+        self.example_link = f"[Browse Book List › Find a book › Dune](#{example.path})"
+        self.text = self.shop.text
+
+    with it("should be refused by relink_shown, as no scenario is at that path"):
+        expect(lambda: inspect.unwrap(Screen.relink_shown)(self.shop.node("Screen", "Book List"), f"[Browse Book List](#{_BROWSE})", self.example_link)).to(
+            raise_error(LinkReachesNothing))
+
+    with it("should leave the file as it was"):
+        expect(self.shop.text).to(equal(self.text))
+
+    with it("should be reported against shown-links-name-a-node when the map holds it"):
+        shop = _Shop(map_written=_with_scenario_links(self.example_link), files=_OUTLINE_FILES)
+        found = BY_SLUG["shown-links-name-a-node"].check(shop.node("Screen", "Book List"), None)
+        expect([finding.message for finding in found]).to(contain(contain(f"{self.example_link}, whose path names no scenario")))
+
+
+# Card 24442dc53aa9: one stale step link could only be cleaned by taking out its whole field.
+_STALE_STEP = _step("step-7", "a step the scenario lost")
+_STEPS_ALONE_WRITTEN = JsonUxMap().parse(json.dumps({**_MAP, "screens": [{
+    **_MAP["screens"][0], "step_keys": [_OPENS, _STALE_STEP], "step_states": {_OPENS: {"page": "list"}},
+    "regions": [{"name": "Books", "controls": [{"name": "Open", "control_type": "button", "scenario_keys": [_PICK, _STALE],
+                                                "step_keys": [_PICKS, _STALE_STEP]}]}]}]})).save()
+
+
+def _alone(shop, *holders: str) -> dict:
+    record = json.loads(shop.text)["screens"][0]
+    for name in holders:
+        record = next(each for each in record.get("regions", []) + record.get("controls", []) if each["name"] == name)
+    return {field: record[field] for field in ("step_keys", "step_states", "story_steps", "item_story_steps") if field in record}
+
+
+with description("one step link a screen or a control still serves alone, changed through its tools"):
+    with context("taken out of a screen"):
+        with before.all:
+            self.shop = _Shop(map_written=_STEPS_ALONE_WRITTEN)
+            inspect.unwrap(Screen.remove_step_served_alone)(self.shop.node("Screen", "Book List"), _OPENS)
+
+        with it("should take it out of every field that holds it, dropping a field it leaves empty"):
+            expect(_alone(self.shop)).to(equal({"step_keys": [_STALE_STEP]}))
+
+        with it("should keep the rest for steps-reach-a-screen-through-pairs to report"):
+            found = BY_SLUG["steps-reach-a-screen-through-pairs"].check(self.shop.node("Screen", "Book List"), None)
+            expect((len(found), "1 step on its own in step_keys" in found[0].message)).to(equal((1, True)))
+
+    with context("pointed at another step's path on a screen"):
+        with before.all:
+            self.shop = _Shop(map_written=_STEPS_ALONE_WRITTEN)
+            inspect.unwrap(Screen.relink_step_served_alone)(self.shop.node("Screen", "Book List"), _STALE_STEP, _LISTED)
+
+        with it("should write the new link in the old one's place"):
+            expect(_alone(self.shop)["step_keys"]).to(equal([_OPENS, _LISTED]))
+
+    with context("pointed at a step the screen already serves alone"):
+        with before.all:
+            self.shop = _Shop(map_written=_STEPS_ALONE_WRITTEN)
+            inspect.unwrap(Screen.relink_step_served_alone)(self.shop.node("Screen", "Book List"), _STALE_STEP, _OPENS)
+
+        with it("should keep one link to that step"):
+            expect(_alone(self.shop)["step_keys"]).to(equal([_OPENS]))
+
+    with context("whose key in a mapping is pointed at another step's path"):
+        with before.all:
+            self.shop = _Shop(map_written=_STEPS_ALONE_WRITTEN)
+            inspect.unwrap(Screen.relink_step_served_alone)(self.shop.node("Screen", "Book List"), _OPENS, _LISTED)
+
+        with it("should key what the mapping held for it by the new link"):
+            expect(_alone(self.shop)).to(equal({"step_keys": [_LISTED, _STALE_STEP], "step_states": {_LISTED: {"page": "list"}}}))
+
+    with context("taken out of a control"):
+        with before.all:
+            self.shop = _Shop(map_written=_STEPS_ALONE_WRITTEN)
+            inspect.unwrap(Control.remove_step_served_alone)(self.shop.node("Control", "Open"), _STALE_STEP)
+
+        with it("should take it off the control's record alone"):
+            expect((_alone(self.shop, "Books", "Open"), _alone(self.shop)["step_keys"])).to(equal(({"step_keys": [_PICKS]}, [_OPENS, _STALE_STEP])))
+
+    with context("pointed at another step's path on a control"):
+        with before.all:
+            self.shop = _Shop(map_written=_STEPS_ALONE_WRITTEN)
+            inspect.unwrap(Control.relink_step_served_alone)(self.shop.node("Control", "Open"), _STALE_STEP, _SHOWN)
+
+        with it("should write the new link in the old one's place on the control's record"):
+            expect(_alone(self.shop, "Books", "Open")).to(equal({"step_keys": [_PICKS, _SHOWN]}))
+
+
+def _refused(call, *arguments):
+    """Whether call, a tool of the shop's control Open, refused arguments, and the map's file as it was."""
+    shop = _Shop(map_written=_STEPS_ALONE_WRITTEN)
+    before_text = shop.text
+    try:
+        inspect.unwrap(call)(shop.node("Control", "Open"), *arguments)
+    except ValueError as refused:
+        return type(refused), str(refused), shop.text == before_text
+    return None, "", shop.text == before_text
+
+
+# Card 24442dc53aa9: each tool's refusals on a control, as on a screen.
+with description("a control's shows and steps-alone tools refusing an edit"):
+    with it("should refuse to take out a link it does not show, leaving the file as it was"):
+        refused, _, kept = _refused(Control.remove_shown, [_SORT])
+        expect((refused, kept)).to(equal((LinkNotShown, True)))
+
+    with it("should refuse to relink a link it does not show"):
+        refused, _, kept = _refused(Control.relink_shown, _SORT, _PICK)
+        expect((refused, kept)).to(equal((LinkNotShown, True)))
+
+    with it("should refuse to point a link at a path that names no scenario, naming the path"):
+        refused, said, kept = _refused(Control.relink_shown, _STALE, _STALE.replace("pick-the-book", "pick-it"))
+        expect((refused, f"{_BROWSE}/pick-it" in said, kept)).to(equal((LinkReachesNothing, True, True)))
+
+    with it("should refuse to take out a field of steps served alone it does not hold, naming those it holds"):
+        refused, said, kept = _refused(Control.remove_steps_served_alone, "story_steps")
+        expect((refused, "step_keys" in said, kept)).to(equal((StepsNotServedAlone, True, True)))
+
+    with it("should refuse to take out a step link it does not serve alone, naming those it does"):
+        refused, said, kept = _refused(Control.remove_step_served_alone, _OPENS)
+        expect((refused, _PICKS in said, kept)).to(equal((StepNotServedAlone, True, True)))
+
+    with it("should refuse to relink a step link it does not serve alone"):
+        refused, _, kept = _refused(Control.relink_step_served_alone, _OPENS, _LISTED)
+        expect((refused, kept)).to(equal((StepNotServedAlone, True)))
+
+    with it("should refuse to point a step link at a path past its scenario's last step"):
+        refused, said, kept = _refused(Control.relink_step_served_alone, _STALE_STEP, _PAST_END)
+        expect((refused, "step-9" in said, kept)).to(equal((LinkReachesNothing, True, True)))
+
+    with it("should refuse to point a step link at a path that names no step"):
+        refused, _, kept = _refused(Control.relink_step_served_alone, _STALE_STEP, _STALE)
+        expect((refused, kept)).to(equal((LinkReachesNothing, True)))

@@ -27,7 +27,7 @@ from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 from .served import NavType, Served
-from .story_link import SERVED_KINDS, StepPair, StepServedAlone, StoryLink, StoryLinkWithoutTarget
+from .story_link import SERVED_KINDS, StepPair, StepPlaceOutOfRange, StepServedAlone, StoryLink, StoryLinkWithoutTarget
 from .ux_node import UxNode
 
 # The edges a record of the map refers to a screen by without holding it, as the UX reading relates them: a
@@ -159,6 +159,9 @@ class LinkNotShown(ValueError):
 _SHOWN_FACTS = {"Story": "story_keys", "Scenario": "scenario_keys"}
 # The tools that change which stories and scenarios a screen or control shows, each an edit of its one ``shown`` fact.
 SHOWN_EDITS = ("move_shown_to", "remove_shown", "relink_shown")
+# The tools that change the old fields of steps a screen or control still serves alone, each an edit of its one
+# ``steps_served_alone`` fact.
+STEPS_ALONE_EDITS = ("remove_steps_served_alone", "remove_step_served_alone", "relink_step_served_alone")
 
 
 class LinkReachesNothing(ValueError):
@@ -167,6 +170,14 @@ class LinkReachesNothing(ValueError):
     def __init__(self, holder: "ServesStories", written: str, kind: str) -> None:
         super().__init__(f"{written!r} names no {kind.lower()} on the story map, so {holder.name!r} cannot show it: point it at "
                          f"the path of the {kind.lower()} as the story map holds it, such as one a rename or a move gave it.")
+
+
+class StepNotServedAlone(ValueError):
+    """A take-out or a relink names a step link that no old field of the screen or control holds."""
+
+    def __init__(self, holder: "ServesStories", step: str, held: List[str]) -> None:
+        super().__init__(f"{holder.name!r} serves no step {step!r} on its own; the step links it still holds alone: "
+                         f"{', '.join(held) or 'none'}")
 
 
 class StepsNotServedAlone(ValueError):
@@ -207,6 +218,51 @@ def when_path_of(written: Optional[Mapping[str, Any]]) -> str:
         return ""
 
 
+def _relinked(links: List[str], path: str, to: str) -> List[str]:
+    """links with to in the place of the first link to path, and every other link to path or to to's path taken out, so
+    the list holds one link to each path."""
+    target, replaced = _when_named(to), []
+    for link in links:
+        named = _when_named(link)
+        if named not in (path, target):
+            replaced.append(link)
+        elif to not in replaced:
+            replaced.append(to)
+    return replaced
+
+
+def _step_links_in(value: Any) -> List[str]:
+    """The step links an old field holds: each text of a list, or each key of a mapping."""
+    if isinstance(value, dict):
+        return [key for key in value if isinstance(key, str)]
+    if isinstance(value, list):
+        return [item for item in value if isinstance(item, str)]
+    return []
+
+
+def _step_taken_out(value: Any, path: str) -> Any:
+    """value, an old field, without its links to path."""
+    if isinstance(value, dict):
+        return {key: kept for key, kept in value.items() if not (isinstance(key, str) and _when_named(key) == path)}
+    if isinstance(value, list):
+        return [item for item in value if not (isinstance(item, str) and _when_named(item) == path)]
+    return value
+
+
+def _step_relinked(value: Any, path: str, to: str) -> Any:
+    """value, an old field, with to in the place of its link to path: a list once for each path, a mapping keeping what
+    it held for the link under to."""
+    if isinstance(value, dict):
+        relinked: Dict[Any, Any] = {}
+        for key, kept in value.items():
+            relinked.setdefault(to if isinstance(key, str) and _when_named(key) in (path, _when_named(to)) else key, kept)
+        return relinked
+    if isinstance(value, list):
+        strings = [item for item in value if isinstance(item, str)]
+        return _relinked(strings, path, to) + [item for item in value if not isinstance(item, str)]
+    return value
+
+
 def _when_named(interaction: str) -> str:
     """The When path interaction names: the target of a markdown link to the When, else interaction itself."""
     try:
@@ -241,13 +297,17 @@ class ServesStories(UxNode):
         # rather than refused, so the rest of the map reads, kept for ``steps-reach-a-screen-through-pairs`` to report and
         # written back as it was until its steps are paired.
         self.steps_served_alone: Dict[str, Any] = {}
+        # Each story or scenario link a file wrote that names no path, a bare key, a link to a file or a path carrying a
+        # second anchor, by its kind, as written: read rather than refused, so the rest of the map reads, reported by
+        # ``shown-links-name-a-node`` and written back as it was until a tool relinks it or takes it out.
+        self.links_without_path: Dict[str, List[str]] = {}
 
     def fact_edited(self, change: Any) -> str:
         """The one fact change edits: its interactions, for each tool that adds, pairs or takes out one; else as every
         node's."""
         if change.operation in INTERACTION_EDITS:
             return "interactions"
-        if change.operation == "remove_steps_served_alone":
+        if change.operation in STEPS_ALONE_EDITS:
             return "steps_served_alone"
         return "shown" if change.operation in SHOWN_EDITS else super().fact_edited(change)
 
@@ -287,6 +347,9 @@ class ServesStories(UxNode):
         is never replaced."""
         for field, value in other.steps_served_alone.items():
             self.steps_served_alone.setdefault(field, deepcopy(value))
+        for kind, links in other.links_without_path.items():
+            for written in links:
+                self.keep_without_path(kind, written)
         for link in other._story_links:
             resolved = link.resolved_in(StoryTree.of_graph(other.graph)) if other.practice is not None else None
             try:
@@ -295,6 +358,19 @@ class ServesStories(UxNode):
                 self.unwritten_links.append(f"Left out the {link.kind.lower()} link {link.key!r} of {other.name}: {unwritten}")
                 continue
             self.show(link.kind, shown)
+
+    def serve_as_read(self, kind: str, written: str) -> None:
+        """Serve written, a story or scenario link a file holds, as ``show`` does; a link that names no path is kept as
+        written (``links_without_path``) rather than stopping the read of the whole map."""
+        try:
+            self.show(kind, written)
+        except StoryLinkWithoutTarget:
+            self.keep_without_path(kind, written)
+
+    def keep_without_path(self, kind: str, written: str) -> None:
+        held = self.links_without_path.setdefault(kind, [])
+        if written not in held:
+            held.append(written)
 
     def show(self, kind: str, shown: Node | str) -> None:
         """Serve shown, a story or a scenario (kind): the Stories node, or the link a format writes to it. A step is
@@ -377,13 +453,7 @@ class ServesStories(UxNode):
         story_tree = StoryTree.of_graph(self._graph_node.practice.reading.graph)
         if story_tree is not None and StoryLink.from_shown(kind, to).found_in(story_tree) is None:
             raise LinkReachesNothing(self, to, kind)
-        replaced = []
-        for link in held[kind]:
-            if _when_named(link) != path:
-                replaced.append(link)
-            elif to not in replaced:
-                replaced.append(to)
-        held[kind] = replaced
+        held[kind] = _relinked(held[kind], path, to)
         return self.rendered("set_shown", story_keys=held["Story"], scenario_keys=held["Scenario"])
 
     def steps_served_alone_removed(self, field: str) -> "ServesStories":
@@ -396,6 +466,42 @@ class ServesStories(UxNode):
             raise StepsNotServedAlone(self, field)
         del held[field]
         return self.rendered("set_steps_served_alone", steps_served_alone=held)
+
+    def step_served_alone_removed(self, step: str) -> "ServesStories":
+        """Take step, a step link this node still serves alone, found by its path, out of every old field that holds it,
+        an item of a list or a key of a mapping, and a field it leaves empty off the record, on its record and the
+        knowledge graph; answer this node. A step link no field holds is refused before any line is written
+        (*StepNotServedAlone*)."""
+        held, path = self._steps_alone_holding(step)
+        changed = {field: _step_taken_out(value, path) for field, value in held.items()}
+        return self.rendered("set_steps_served_alone", steps_served_alone={field: value for field, value in changed.items() if value})
+
+    def step_served_alone_relinked_to(self, step: str, to: str) -> "ServesStories":
+        """Put to, a markdown link to a step's path, in the place of step, a step link this node still serves alone, found
+        by its path, in every old field that holds it: an item of a list in its place, a key of a mapping keeping what
+        it held; one link to a path, whichever field. Written on its record and the knowledge graph; answer this node.
+        A step link no field holds (*StepNotServedAlone*), and one whose path names no step of the story map
+        (*LinkReachesNothing*), are refused before any line is written."""
+        held, path = self._steps_alone_holding(step)
+        story_tree = StoryTree.of_graph(self._graph_node.practice.reading.graph)
+        if story_tree is not None:
+            try:
+                found = StoryLink.from_shown("Step", to).found_in(story_tree)
+            except (StoryLinkWithoutTarget, StepPlaceOutOfRange):
+                found = None
+            if found is None:
+                raise LinkReachesNothing(self, to, "Step")
+        return self.rendered("set_steps_served_alone", steps_served_alone={field: _step_relinked(value, path, to) for field, value in held.items()})
+
+    def _steps_alone_holding(self, step: str) -> tuple[Dict[str, Any], str]:
+        """The old fields this node holds, and step's path, once some field holds a link to that path; else refused
+        (*StepNotServedAlone*)."""
+        held = dict(self._graph_node.get_fact("steps_served_alone") or {})
+        path = _when_named(step)
+        links = [link for value in held.values() for link in _step_links_in(value)]
+        if not any(_when_named(link) == path for link in links):
+            raise StepNotServedAlone(self, step, links)
+        return held, path
 
     def interaction_taken_out(self, interaction: str) -> "ServesStories":
         """Take this node's interaction (its When's path, a link to its When, its name or its path's last part) out of its
@@ -459,7 +565,8 @@ class ServesStories(UxNode):
         return [link for link in self._story_links if link.kind == kind]
 
     def _keys(self, kind: str) -> List[str]:
-        return [link.written for link in self.links_of(kind)]
+        """Each link of kind this node serves as the formats write it, then each it holds that names no path."""
+        return [*(link.written for link in self.links_of(kind)), *self.links_without_path.get(kind, [])]
 
 
 @agent_toolset
@@ -568,6 +675,26 @@ class Control(ServesStories):
         (``steps-reach-a-screen-through-pairs``); answer this control. A field it does not hold is refused before
         any line is written (*StepsNotServedAlone*)."""
         return self.steps_served_alone_removed(field)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_step_served_alone(self, step: str) -> Control:
+        """Take step, one step link this control still serves on its own (in ``step_keys``, or a key of ``step_states``),
+        written as a markdown link to its path, out of every old field that holds it, so one stale link is cleaned
+        without the rest of its field; a field it leaves empty is taken out too. Answer this control. A step link no
+        field holds is refused before any line is written (*StepNotServedAlone*)."""
+        return self.step_served_alone_removed(step)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def relink_step_served_alone(self, step: str, to: str) -> Control:
+        """Point step, one step link this control still serves on its own, at to, a markdown link to a step's path, in its
+        place in every old field that holds it, such as a step a rename or a move gave a new path. Answer this
+        control. A step link no field holds (*StepNotServedAlone*), and one whose path names no step of the story map
+        (*LinkReachesNothing*), are refused before any line is written."""
+        return self.step_served_alone_relinked_to(step, to)
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -813,6 +940,26 @@ class Screen(ServesStories):
         (``steps-reach-a-screen-through-pairs``); answer this screen. A field it does not hold is refused before
         any line is written (*StepsNotServedAlone*)."""
         return self.steps_served_alone_removed(field)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove_step_served_alone(self, step: str) -> Screen:
+        """Take step, one step link this screen still serves on its own (in ``step_keys``, or a key of ``step_states``),
+        written as a markdown link to its path, out of every old field that holds it, so one stale link is cleaned
+        without the rest of its field; a field it leaves empty is taken out too. Answer this screen. A step link no
+        field holds is refused before any line is written (*StepNotServedAlone*)."""
+        return self.step_served_alone_removed(step)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def relink_step_served_alone(self, step: str, to: str) -> Screen:
+        """Point step, one step link this screen still serves on its own, at to, a markdown link to a step's path, in its
+        place in every old field that holds it, such as a step a rename or a move gave a new path. Answer this
+        screen. A step link no field holds (*StepNotServedAlone*), and one whose path names no step of the story map
+        (*LinkReachesNothing*), are refused before any line is written."""
+        return self.step_served_alone_relinked_to(step, to)
 
     @mcp
     @agent_tool
