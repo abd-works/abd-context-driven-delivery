@@ -21,7 +21,7 @@ from harness.graph.location import Location
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.violation import Violation, ViolationData
 from harness.installation.data_class import data_of
-from harness.installation.json_file import JsonFile, JsonFileUnreadable
+from harness.installation.json_file import JsonFile, JsonFileBusy, JsonFileUnreadable
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -609,7 +609,10 @@ class SavedFiles:
 
 
 class SavedGraphFile:
-    """The ``.context/graph.json`` a folder's graph is saved in, and whether it holds the practices a load asks for."""
+    """The ``.context/graph.json`` a folder's graph is saved in, and whether it holds the practices a load asks for.
+    One holder at a time reads or writes it, in any process (``JsonFile.held``): Windows refuses the swap of a new
+    graph.json while another process reads the old one, and a file of a hundred megabytes takes seconds to read, so two
+    servers' workers building one session's graph at once had the swap refused (GitHub #194)."""
 
     def __init__(self, folder: Path, report_progress: Callable[[str], None], path: Path | None = None) -> None:
         self.path = path if path is not None else folder / ".context" / GRAPH_FILE_NAME
@@ -624,6 +627,14 @@ class SavedGraphFile:
         or it is not a saved graph of the shape this code writes, with a manifest that can be read. The file is a copy
         of what a load reads from the folder, so a load reads the folder again instead, and says why."""
         UNSAVED_GRAPHS.save_before_reading(self.path)
+        try:
+            with self._file.held():
+                return self._read_as_held()
+        except JsonFileBusy as busy:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is held by another writer: {busy}")) from busy
+
+    def _read_as_held(self) -> SavedGraph:
+        """The saved graph, as ``read`` answers it, read while this holder has the file."""
         if not self._file.exists():
             raise SavedGraphUnusable(self.path, GraphRebuilt("no graph is saved yet"))
         self._report_progress("Reading the saved graph")
@@ -642,16 +653,18 @@ class SavedGraphFile:
         """Write saved over what the file holds: the practices it keeps that saved does not hold stay in the file. A file
         that cannot be used keeps nothing worth keeping, since a load would not read it, so saved replaces it. The file
         is read for them only when saved may not hold every practice it keeps: a graph saved after each edit holds them
-        all, and reading the whole file to keep none of it held every other call on the graph for seconds."""
-        merged = saved if self._holds_every_practice_kept(saved) else saved.merged_over(self._older())
-        written = self._file.write(merged.document)
-        self._keep_practices(merged)
+        all, and reading the whole file to keep none of it held every other call on the graph for seconds. A save waits
+        while another holder reads or writes the file, then refuses (*JsonFileBusy*)."""
+        with self._file.held():
+            merged = saved if self._holds_every_practice_kept(saved) else saved.merged_over(self._older())
+            written = self._file.write(merged.document)
+            self._keep_practices(merged)
         return written
 
     def _older(self) -> SavedGraph | None:
-        """What the file holds; none when it cannot be used."""
+        """What the file holds, read while this holder has it; none when it cannot be used."""
         try:
-            return self.read()
+            return self._read_as_held()
         except SavedGraphUnusable:
             return None
 

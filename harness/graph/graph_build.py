@@ -788,9 +788,16 @@ class GraphBuild:
         self.graph.practices.hold(saved)
 
     def _finish(self, task: BuildTask) -> None:
+        """Save the graph built when task saves it, and write the checked files' nodes when it checks any. The saved
+        graph.json is only a copy of what the build holds, so a save the file refuses, as Windows refuses the swap while
+        another process holds the file open, is said in the log and the build kept: the next save writes it (GitHub
+        #194, where each refused save threw away a whole build and the next call built it all again)."""
         if task.saves:
             report_progress("Saving the graph")
-            self.graph.save_json()
+            try:
+                self.graph.save_json()
+            except OSError as refused:
+                _LOG.warning("the graph built is kept, saved nowhere: %s", refused)
         if task.checked is not None:
             task.checked.write(self.graph)
 

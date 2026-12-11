@@ -596,3 +596,39 @@ with describe("a worker's build whose order starts from an answer removed before
 
     with it("should send the order again with the graph it holds written in"):
         expect(self.worker.orders_held_state).to(equal([False, True]))
+
+
+class _SavesRefused:
+    """A graph whose saved file refuses each save, as Windows refuses the swap of graph.json while another process
+    holds it open, counting the tries."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.tries = 0
+        graph.save_json = self._refused
+
+    def _refused(self):
+        self.tries += 1
+        raise PermissionError(13, "Access is denied", "graph.json")
+
+
+# GitHub #194: a warm build's worker built a session's whole graph, then failed in save_json with WinError 5 on the swap
+# of graph.json, so the build was thrown away and the next call that needed the graph built it all again.
+with describe("a graph build that saves the graph it built"):
+    with before.each:
+        self.graph = Graph()
+        self.graph.build._carry_out = lambda step, checks=True: None
+        self.saves = _SavesRefused(self.graph)
+
+    with context("whose save the file refuses, as Windows refuses a swap while another process holds graph.json"):
+        with before.each:
+            self.failure = None
+            try:
+                self.graph.build._run_in_process(BuildTask(BuildStep.READ, saves=True), None)
+            except OSError as failure:
+                self.failure = failure
+
+        with it("should try the save"):
+            expect(self.saves.tries).to(equal(1))
+
+        with it("should keep the graph it built, the save being only a copy of it, and fail for nothing"):
+            expect(self.failure).to(equal(None))

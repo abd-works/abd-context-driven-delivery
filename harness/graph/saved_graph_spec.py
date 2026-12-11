@@ -5,7 +5,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from expects import be_none, contain, equal, expect, raise_error
+from expects import be_a, be_none, contain, equal, expect, raise_error
 from unittest.mock import patch
 
 from mamba import after, before, context, description, it
@@ -13,6 +13,8 @@ from mamba import after, before, context, description, it
 from harness.graph.graph import Graph, NodeTree
 from harness.graph.spec_support import GraphsMade
 from harness.installation.data_class import data_of
+from harness.installation.json_file import JsonFileBusy
+from harness.process.lock_file import LockFile
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, PracticeChanges, SavedGraph, SavedGraphFile, SavedGraphOutdated, SavedGraphUnusable, SavedPractice
@@ -174,6 +176,34 @@ with description("a saved graph"):
 
         with it("should keep the practice the other save added"):
             expect(sorted(self.file.read().practices)).to(equal(["clean_engineering", "other_practice"]))
+
+    # GitHub #194: two servers' workers, one ending and one starting, built and saved one session's graph.json at once,
+    # and the one reading the file held it open past the other's swap, so Windows refused the swap with WinError 5.
+    with context("saved while another writer holds its file"):
+        with before.all:
+            self.file = SavedGraphFile(self.root / "held", lambda message: None)
+            self.file.save(SavedGraph.from_graph(self.graph))
+            self.before = self.file.path.read_bytes()
+            self.other = LockFile(self.file.path.with_name(f"{self.file.path.name}.lock"), 0)
+            self.other.claim()
+            with patch("harness.installation.json_file._HOLD_SECONDS", 0.01):
+                self.save = lambda: self.file.save(SavedGraph(["lern_domain_driven"], SavedGraph.from_graph(self.graph).practices))
+                self.refused = _raised(self.save)
+                self.read_refused = _raised(self.file.read)
+            self.other.release()
+
+        with it("should wait its turn, and refuse once the wait is over"):
+            expect(self.refused).to(be_a(JsonFileBusy))
+
+        with it("should leave the file as the other writer left it"):
+            expect(self.file.path.read_bytes()).to(equal(self.before))
+
+        with it("should not read it either while the other writer holds it, refusing it as a saved graph the next load builds again"):
+            expect(self.read_refused).to(be_a(SavedGraphUnusable))
+
+        with it("should save once the other writer lets go"):
+            self.save()
+            expect(self.file.read().overlays).to(equal(["lern_domain_driven"]))
 
     with context("saved with no manifest"):
         with it("should read back with none"):
@@ -465,3 +495,12 @@ with description("the changes a build made to a practice, whose sub-epic's story
             both = lambda practice: SavedPractice.from_fields("stories", ".", {}, [], [*practice.edges, *unchanged.edges], [])
             changes = PracticeChanges.between(both(_sub_epic_with("Place Order")), both(_sub_epic_with("Place Order", "Cancel Order")))
             expect([edge.parent for edge in changes.edges]).to(equal(["Place Orders"]))
+
+
+def _raised(call) -> Exception | None:
+    """What call raised; none when it raised nothing."""
+    try:
+        call()
+    except Exception as raised:
+        return raised
+    return None
