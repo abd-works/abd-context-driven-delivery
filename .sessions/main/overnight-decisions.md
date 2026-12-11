@@ -208,3 +208,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
 71. **Reading 797e48560497, the empty Example headings.** step.remove will take out a heading when its last step goes.
     - **Reading's choice:** keep '##### Example:' as text, not an Example node, so story_test doesn't run the scenario once per example.
     - **Lead's decision on the six headings already empty:** no hand edit. The scenarios writer drops a sub-heading that heads nothing whenever it writes the scenario. Then an ordinary node edit on each of those scenarios, one that changes no content, clears them.
+72. **Graph d1d72a7dccd0 / #193 fixed** (57d421a74).
+    - **Cause:** Graph's own ooad-class.set_stereotypes had a drawio write waiting until after its answer. That write took graph-model.drawio as the class's drawing and redrew the whole module drawing. Mockup's UX batch then ran the waiting write inside its own, which is also why the batch held the server for over 60 s.
+    - **Fix:** a node redraws only a drawing drawn from a file it is written in, and a batch runs the earlier waiting writes first. 288 node and batch examples and 1,314 drawio examples pass.
+    - **Lead's decision:** commented on and closed #193 on GitHub, as the debug command that opened it asks.
+    - **Queued for Graph as 66498bcf5fec:** the Errno 22 write failures in server.log.
+    - Live only after the next cdd.restart.
