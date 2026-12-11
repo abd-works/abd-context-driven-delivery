@@ -10,3 +10,6 @@ Decisions the lead and the robots made while the person slept, each to be checke
 4. **Mockup starts when Analyst finishes b5f1327aa861**: the lead restarts the cdd server and starts Mockup on af298cf5d02d without asking; Mockup then walks every story, step and interaction on the regenerated canvas against the scenarios and the code model, enhancing the existing screens rather than redesigning them.
 
 ## Decisions made after this point
+
+5. **Graph [b9893a823107], done in 8963201aa.** A node edit after a restart now waits only for the files it names. The cause was not the quarter check: the first node load after a restart checked every story file, and two deleted files sent a refresh to every practice through a cold worker given the whole 204 MB graph. Decided by Graph: the rest of that restart check is put off until after the edit answers rather than dropped, so the bug 415b348aa fixed stays fixed; the Story UI may show an older scenario for a moment until that read lands. Check: you're happy with that brief moment of an older scenario.
+6. **Uncommitted node-edit changes in harness/graph/node_lines.py and persistent_node.py** belong to no robot that has claimed them. Graph left them alone. The lead thinks they are Analyst's node tool work (step 2 of b5f1327aa861) and has asked Analyst. Check: they end up committed by their owner, or are dropped.
