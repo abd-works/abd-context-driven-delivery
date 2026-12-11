@@ -345,6 +345,10 @@ class ProjectStoryCanvas:
         canvas = self.drawn(ux_map, version)
         written = self._write_canvas_files(version, canvas)
         dropped = self._pages_dropped(project, [*kept, *(version.folder / path for path in written)])
+        if dropped:
+            # Drawn again without them: the first drawing placed a board for each page still in the screens folder.
+            canvas = self.drawn(ux_map, version)
+            written = self._write_canvas_files(version, canvas)
         beside = {slug: screen.beside.html for slug, screen in screens.items() if screen.beside is not None}
         report = self.walk_type(version).walk(story_map, beside)
         walk_file = report.write(version.folder / WALK_FILE)

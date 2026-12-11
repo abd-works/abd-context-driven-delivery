@@ -1,0 +1,31 @@
+{
+  "misses": [
+    "Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a \"The Story UI did not open\"",
+    "Show Failure Icon In Status Row \u203a Show a failure nobody sent to be fixed as a red icon \u203a \"Pressing the Story UI on the health panel\"",
+    "Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a \"The Story UI did not open\"",
+    "Show Failure Icon In Status Row \u203a Show a failure the chat is fixing as a yellow icon \u203a \"Pressing the Story UI on the health panel\""
+  ],
+  "walked_files": {
+    "canvas.json": "2f6a1724bb79fd4931dddc6896e795bc11ca0c550c2a941813b7580f656ae31d",
+    "context/guidance-page.dc.html": "43afc9276ebb0794ffc4852be14d13fee9c604da6624c61f84b8c90b29355666",
+    "fixtures/canvas-fixtures.js": "ad0149d50eaabe68468f3a09ed4b7de8bd2cc47cd1d83ff82dc3422ad1d9b382",
+    "graph.js": "929be483b476d81405058e182f2db3fcebafb2a83472ab0b6afd18af0f1c82f9",
+    "Main.dc.html": "8b16f523624f71c63829dc4a33f27b9f13f67482ab735e4276f4c12dbbb5e1e2",
+    "screen-sources.json": "e2befc16aa11c7aff5c6bba5c29ab07d37aa11545d071ae69fbe793677e9f3ea",
+    "screens/BoardView.dc.html": "d7130ac18c8e5400960649e3dea85d6788470fa8c03f60104cac94347932316a",
+    "screens/CardsColumnView.dc.html": "de9879c4c833c1bcd67fbe59f51999f0f7901a83cf4d0c9fd258995b2d231dff",
+    "screens/ContentViewerView.dc.html": "66b83071f989d79273dc0ebe529a7dbb5f172ae651b73e0f388e04a28959e71d",
+    "screens/DesignCanvasView.dc.html": "1e35bb78d4bdddbaaf6ac154a2ec8f262ca6ca078a63d5a0d85b6e62756ea91b",
+    "screens/explorer.dc.html": "659dbae36ae57003e04fe69bf805c8a991d6dcddc38b5f4182a437ad7a930b86",
+    "screens/FailureDashboardView.dc.html": "53dc7a9d2e90e12ff65103a279adfcefdcc2a3a56ffe08f4e28e62926b194a50",
+    "screens/FileExplorerView.dc.html": "9877d9f881228f13f9479b96e5b84cf757624fb4c84da107fd28f55fcd62cd88",
+    "screens/guidance-page.dc.html": "5bf32cb90784d426736f42c5a5dafeecc5312d970939e7a46251fe8346de1266",
+    "screens/GuidancePage.dc.html": "8dd3b3afac0768b096b6337c844cee660c69cede50427d18717bc0b5f6eb7dff",
+    "screens/GuidancePanelView.dc.html": "4a61c6b25397f352544a083bdee316b8ac615fba024b5615a5fec3777b3d2b87",
+    "screens/KnowledgeGraphView.dc.html": "cd0bf998f1b869ba426f98deed785a2f1e5019eb1c54e21ed211959330b20651",
+    "screens/LinesView.dc.html": "0cd8fdb80da213eefbdefea46a4c67b82330a18647e02596873785a3b2c87bdc",
+    "screens/PaneView.dc.html": "994448ec902c362755c416854280216b623aa2f950cd09d65dbb75512d8686d5",
+    "screens/StoryExplorerView.dc.html": "8ef8bb4af89e2508899f96a61b1fa6be6394b25ca1aee4cc4edb21d1bee0b9cf",
+    "screens/StoryUiView.dc.html": "24e8a90252f1c3ae9b8fd5f77fe10818907a0ea551eac3d564378ed6ba23aabc"
+  }
+}

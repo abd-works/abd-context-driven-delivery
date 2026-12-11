@@ -543,6 +543,12 @@ with description("a project's story canvas rendered in one call") as self:
                 expect(self.again.summary()).to(contain("context/check-out.dc.html"))
                 expect(self.again.summary()).to(contain("screens/check-out.dc.html"))
 
+            # Card 021408d03586: version-6 took out 37 pages of merged screens, and its canvas.json still placed a board
+            # and a canvas page for each of them.
+            with it("should place no board for a page it took out"):
+                boards = json.loads((self.project / "canvas.json").read_text(encoding="utf-8"))["boards"]
+                expect([name for name in boards if "check-out" in name]).to(equal([]))
+
         with context("rendered again as a new version, beside the live one"):
             with before.each:
                 self.rendered.version.publish_at("https://claude.ai/artifact/one", NoMisses())

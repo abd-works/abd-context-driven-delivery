@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Content Viewer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<!-- ContentViewerView: the Files app's source view of one file: line numbers, change marks, callouts beside a line and opened in place -->
+<div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0">
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}"><span style="font-size: 12px; color: #9B9BA8">Choose a file.</span></sc-if>
+<sc-if value="{{hasPath}}" hint-placeholder-val="{{true}}"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #9B9BA8; border-bottom: 1px solid #2A2A2A; padding-bottom: 3px">{{path}}</span></sc-if>
+<sc-for list="{{fileLines}}" as="line" hint-placeholder-count="5">
+<div style="display: flex; gap: 6px; align-items: flex-start">
+<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; color: #9B9BA8; width: 28px; text-align: right; flex-shrink: 0">{{line.n}}</span>
+<span title="{{line.changeTitle}}" style="{{line.changeStyle}}"></span>
+<span title="{{line.gutterTitle}}" style="{{line.gutterStyle}}">{{line.gutter}}</span>
+<span style="{{line.style}}">{{line.text}}<span style="{{line.labelStyle}}">{{line.label}}</span></span>
+<sc-for list="{{line.callouts}}" as="callout" hint-placeholder-count="0"><span style="{{callout.style}}">{{callout.text}}</span></sc-for>
+</div>
+<sc-for list="{{line.hoverBlocks}}" as="hover" hint-placeholder-count="0">
+<div style="margin-left: 40px; align-self: flex-start; background: #1B1B20; border: 1px solid #9B9BA8; border-radius: 4px; padding: 4px 8px">
+<sc-for list="{{hover.rows}}" as="row" hint-placeholder-count="0"><div style="{{row.style}}">{{row.text}}</div></sc-for>
+</div>
+</sc-for>
+<sc-for list="{{line.openBlocks}}" as="block" hint-placeholder-count="0">
+<div title="{{block.title}}" style="margin-left: 46px; border-left: 2px solid #E5531A; background: rgba(229,83,26,0.07); overflow: hidden">
+<sc-for list="{{block.rows}}" as="row" hint-placeholder-count="0"><div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; white-space: pre; padding: 0 4px 0 14px; color: #E8E8ED; overflow: hidden; text-overflow: ellipsis">{{row}}</div></sc-for>
+</div>
+</sc-for>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view": {"editor": null}, "$preview": {"width": 640, "height": 400}}'>
+// The brand's colours by name, as BrandTokens writes them (cdd_guidance/practices/ux/model/claude_design/brand_tokens.py): each
+// colour token of abd-works-brand.css in its engineering value, under light the default values the engineering theme
+// changes, and each practice's own colour (its COLOUR); brand_tokens_spec.py fails when this line is not that set.
+const BRAND = {"bg": "#0B0B0B", "surface": "#111113", "raised": "#1B1B20", "faint": "#1A1A1E", "border": "#2A2A2A", "borderSub": "#1A1A1E", "text": "#E8E8ED", "muted": "#9B9BA8", "accent": "#E5531A", "accentDeep": "#C64514", "accentSoft": "#F2A07A", "accentGlow": "#FF6A2E", "aiAccent": "#4FC3F7", "success": "#22C55E", "warning": "#F59E0B", "error": "#EF4444", "light": {"bg": "#F6F5F3", "surface": "#FFFFFF", "raised": "#F0ECE4", "faint": "#EFECE6", "border": "#DDD8CF", "borderSub": "#E7E1D6", "text": "#111113", "muted": "#595A61"}, "practices": {"Stories": "#6BCB77", "DDD": "#6C5CE7", "UX": "#E84393", "Clean Engineering": "#4FC3F7", "BDD": "#00B894"}};
+const LINE_LOOK = { '': ('color: ' + BRAND.text + ';'), chg: ('color: ' + BRAND.accentSoft + ';'), bar: ('color: ' + BRAND.text + '; background: rgba(242,160,122,0.08); box-shadow: inset 3px 0 0 ' + BRAND.accentSoft + ';'), sel: ('color: ' + BRAND.light.surface + '; font-weight: 600; background: rgba(229,83,26,0.16); box-shadow: inset 10px 0 0 ' + BRAND.accentDeep + ';'), new: ('color: ' + BRAND.success + '; background: rgba(34,197,94,0.10);'), gone: ('color: ' + BRAND.muted + '; text-decoration: line-through;'), open: ('color: ' + BRAND.text + '; background: ' + BRAND.raised + '; box-shadow: inset 2px 0 0 ' + BRAND.accent + ';'), menu: ("color: " + BRAND.muted + "; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em;"), ro: ('color: ' + BRAND.muted + '; font-style: italic;'), edit: ('color: ' + BRAND.text + '; border: 1px solid ' + BRAND.border + ';'), comment: ('color: ' + BRAND.text + '; background: rgba(245,158,11,0.10);'), refused: ('color: ' + BRAND.error + '; background: rgba(239,68,68,0.10);'), hit: ('color: ' + BRAND.text + '; background: rgba(229,83,26,0.10);'), dim: ('color: ' + BRAND.muted + '; opacity: 0.5;'), warn: ('color: ' + BRAND.warning + '; background: rgba(245,158,11,0.10);'), err: ('color: ' + BRAND.error + '; background: rgba(239,68,68,0.10);') };
+const mark = m => LINE_LOOK[m] || LINE_LOOK[''];
+class Component extends DCLogic {
+  renderVals() {
+    const v = this.props.view || {};
+    return {
+      path: v.path || '',
+      // nothing open: the Files app's open-file view asks for one (files-page-view.tsx OpenFileView)
+      isEmpty: !v.path && !(v.lines || []).length, hasPath: !!v.path,
+        fileLines: (v.lines || []).map(l => ({ n: l.n, text: l.text, style: 'font-family: \'JetBrains Mono\', ui-monospace, monospace; font-size: 11px; white-space: pre; overflow: hidden; text-overflow: ellipsis; flex-grow: 1; border-radius: 2px; padding: 0 4px; ' + mark(l.mark),
+          // A changed line as the Files app's source view marks it (harness/files_app/app/files/file-marks.ts, files.css):
+          // a 3px bar between the line number and the text, the change colour (accent-soft, where the app uses its select blue) for a changed line, green for an added one, a red
+          // rule where lines were removed; hovering the bar shows what changed it and the lines it replaced.
+          changeStyle: 'width: 3px; margin-left: 3px; flex-shrink: 0; align-self: stretch; cursor: default; '
+            + (l.mark === 'changed' ? ('background: ' + BRAND.accentSoft + ';') : l.mark === 'added' ? ('background: ' + BRAND.success + ';') : l.mark === 'removed' ? ('border-top: 3px solid ' + BRAND.error + ';') : ''),
+          changeTitle: l.mark === 'changed' ? 'Changed by the chat' + (l.replaced ? '\n\nReplaced:\n\n' + l.replaced.join('\n') : '') : l.mark === 'added' ? 'Added by the chat' : l.mark === 'removed' ? 'Removed by the chat' : '',
+          hoverBlocks: l.hover ? [{ rows: l.hover.map((t, i) => ({ text: t || ' ', style: i === 0 ? ("font-family: 'Inter', system-ui, sans-serif; font-size: 12px; color: " + BRAND.text + ";") : ("font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; white-space: pre; color: " + BRAND.text + ";") + (t === 'Replaced:' ? (" font-family: 'Inter', system-ui, sans-serif; color: " + BRAND.muted + ";") : '') })) }] : [],
+          // A line's callouts as the Files app's source view draws them (harness/graph/app/source/source-callouts.ts): a ▸ beside
+          // the line and, while closed, an italic label after it naming what they open; opened, a ▾ and the lines each holds,
+          // shaded once under the line, its file and lines in its tooltip. A ✎ marks a comment, as before.
+          gutter: (l.open && l.open.length) ? '▾' : (l.reaches || []).length ? '▸' : '',
+          gutterTitle: [...(l.open || []).map(o => o.title + ': ' + o.path + (o.from ? ' lines ' + o.from + ' to ' + o.to : '')), ...(l.reaches || [])].join('\n'),
+          gutterStyle: ('width: 10px; flex-shrink: 0; text-align: center; font-size: 11px; color: ' + BRAND.accent + '; cursor: pointer;'),
+          label: (l.open && l.open.length) || !(l.reaches || []).length ? '' : '  ▸ ' + l.reaches.join(', '),
+          labelStyle: ('color: ' + BRAND.muted + '; font-style: italic; cursor: pointer;'),
+          openBlocks: (l.open || []).map(o => ({ title: o.title + ': ' + o.path + (o.from ? ' lines ' + o.from + ' to ' + o.to : ''), rows: o.lines || [] })),
+          callouts: (l.callouts || []).map(c => ({ text: c, style: 'flex-shrink: 0; font-size: 10px; border-radius: 4px; padding: 0 6px; ' + (String(c).startsWith('✎') ? ('color: ' + BRAND.bg + '; background: ' + BRAND.warning + ';') : ('color: ' + BRAND.muted + '; border: 1px solid ' + BRAND.accent + ';')) })) }))
+    };
+  }
+}
+</script>
+</body>
+</html>
