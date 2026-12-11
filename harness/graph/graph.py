@@ -1969,7 +1969,9 @@ class Graph(GraphExplorer):
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall
 
-        with self._synching:
+        # The edit's turn first, then the synch's: a synch writes the log's changes as an edit does, into the writes and
+        # passes an edit or a batch holds, and one written beside a batch broke the batch's writes (card b9cd2b3b9702).
+        with self.changes.taking_turns, self._synching:
             return self._synched_all(call or ToolCall())
 
     def _synched_all(self, call: ToolCall) -> FormatsSynched:
@@ -2014,22 +2016,30 @@ class Graph(GraphExplorer):
         graph.synch, since the replay runs inside whichever call first loads the graph, and reading a story map's drawing
         again reads every story in a worker, minutes on a large project, that call never answering meanwhile. While a
         synch is writing already, as graph.synch or a replay on another thread is, the replay writes nothing: that synch
-        writes every change waiting, and two writing at once each wrote the same change (card beee8389496c)."""
+        writes every change waiting, and two writing at once each wrote the same change (card beee8389496c). Nor while
+        an edit holds the Change Log's turn: the replay would write into the writes the edit holds, and graph.synch
+        writes what waits after it (card b9cd2b3b9702)."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall
 
         log = self.changes
         if not any(log.waiting_for(each) for each in self.active_fidelity_formats):
             return FormatsSynched(0, log.last_position)
-        if not self._synching.acquire(blocking=False):
+        turns = log.taking_turns
+        if not turns.acquire(blocking=False):
             return FormatsSynched(0, log.last_position)
-        self.replaying_log = True
         try:
-            # Each change is replayed in the project the graph was read from, whose open session keeps it.
-            return self._synched_all(ToolCall({}, self.scope.folder))
+            if not self._synching.acquire(blocking=False):
+                return FormatsSynched(0, log.last_position)
+            self.replaying_log = True
+            try:
+                # Each change is replayed in the project the graph was read from, whose open session keeps it.
+                return self._synched_all(ToolCall({}, self.scope.folder))
+            finally:
+                self.replaying_log = False
+                self._synching.release()
         finally:
-            self.replaying_log = False
-            self._synching.release()
+            turns.release()
 
     def _synched(self, written: FidelityFormat, call: ToolCall) -> int:
         log, format = self.changes, written.format

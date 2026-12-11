@@ -1690,3 +1690,60 @@ with description("a graph's synch of its formats with the Change Log") as self:
 
         with it("should write nothing, leaving every change to the synch writing"):
             expect(self.replayed.written).to(equal(0))
+
+
+class _TurnHeld:
+    """The Change Log's turn held on another thread, as a node edit or a batch holds it from its first change to its
+    last write, until let go."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.taken = threading.Event()
+        self.let_go = threading.Event()
+        self._thread = threading.Thread(target=self._hold, args=(graph,), daemon=True)
+        self._thread.start()
+        self.taken.wait(10)
+
+    def _hold(self, graph: Graph) -> None:
+        turns = graph.changes.taking_turns
+        turns.acquire()
+        try:
+            self.taken.set()
+            self.let_go.wait(10)
+        finally:
+            turns.release()
+
+    def released(self) -> None:
+        self.let_go.set()
+        self._thread.join(10)
+
+
+# Card b9cd2b3b9702 (Mockup, card 021408d03586): a synch ran beside a batch on ux.json, writing into the writes and the
+# passes the batch held, and the batch answered "dictionary changed size during iteration", with OwnLinesNotWritten and
+# lost links after it. A synch and the replay as the graph loads write the log's changes as an edit does, so each takes
+# the edit's turn.
+with description("a graph's synch of its formats while a node edit holds the Change Log's turn") as self:
+    with before.each:
+        self.graph = Graph()
+        self.synching = _HeldSynch(self.graph)
+        self.synching.let_go.set()
+        self.edit = _TurnHeld(self.graph)
+
+    with after.each:
+        self.edit.released()
+
+    with context("that graph.synch is asked for"):
+        with it("should wait for the edit's turn to end before it writes"):
+            synch = _synching_on_a_thread(self.graph)
+            synch.join(0.05)
+            started_during_edit = self.synching.started.is_set()
+            self.edit.released()
+            synch.join(10)
+            expect((started_during_edit, self.synching.started.is_set())).to(equal((False, True)))
+
+    with context("that the Change Log's replay as the graph loads is asked for"):
+        with before.each:
+            self.graph.changes.waiting_for = lambda written: ["a change the cart's markdown waits on"]
+            self.replayed = _WaitingFormats(self.graph).replayed()
+
+        with it("should write nothing, leaving every change to the edit writing and the next synch"):
+            expect((self.replayed.written, self.synching.started.is_set())).to(equal((0, False)))
