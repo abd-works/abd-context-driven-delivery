@@ -535,3 +535,28 @@ with describe("a worker build of a graph"):
 
         with it("then has the worker carry out its order"):
             expect(self.second_worker.runs).to(equal(1))
+
+    # Card 71a2fc920b2c: a check that let the reads go while its worker ran held them while it waited for another
+    # check's worker, so a chat's node edit waited behind every queued check's whole worker run.
+    with context("that lets the graph's reads go, started while another build's worker runs"):
+        with before.each:
+            first = _carried_out(self.graph, _worker_build(self.graph, self.worker, True))
+            self.worker.started.wait(10)
+            self.second_worker = _HeldWorker()
+            self.second_worker.let_go.set()
+            second = _carried_out(self.graph, _worker_build(self.graph, self.second_worker, True))
+            self.reads = _ReadsTaken(self.graph)
+            self.taken_while_waiting = self.reads.taken.wait(2)
+            self.ran_beside = self.second_worker.started.is_set()
+            self.worker.let_go.set()
+            first.join(10)
+            second.join(10)
+
+        with it("lets another call take the reads while it waits for the worker"):
+            expect(self.taken_while_waiting).to(equal(True))
+
+        with it("waits for the worker until the first build's worker answers"):
+            expect(self.ran_beside).to(equal(False))
+
+        with it("then has the worker carry out its order"):
+            expect(self.second_worker.runs).to(equal(1))

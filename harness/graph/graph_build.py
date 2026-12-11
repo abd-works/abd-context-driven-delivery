@@ -469,8 +469,9 @@ class WorkerBuild:
 
         A build that lets the graph's reads go lets them go while the worker runs, so every other call may read and
         change the graph meanwhile, which it notes (*ChangedMeanwhile*), and takes them back before it takes the
-        answer. It lets go of the worker before it waits for the reads, and a build holding the reads that waits for the
-        worker never holds it, so neither ever waits on the other."""
+        answer, and lets them go while it waits for another build's worker too (``_turn_taken``). It lets go of the worker
+        before it waits for the reads, and a build holding the reads that waits for the worker never holds it, so
+        neither ever waits on the other."""
         with tempfile.TemporaryDirectory(prefix="cdd-graph-build-") as folder:
             order_file, changes_file, errors_file = (Path(folder) / name for name in ("order.json", "changes.json", "errors.txt"))
             exit_code = self._worker_answered(ordered, [str(order_file), str(answer), str(changes_file), str(errors_file)], answer)
@@ -486,7 +487,7 @@ class WorkerBuild:
         turn, the reads let go of while it runs when the build lets them go; the worker's exit code. What the worker
         holds then, the graph at answer or none, is noted before the turn is let go (``_noted``): another build may give
         the worker its order before this one takes the answer, and it must not name an answer the worker no longer holds."""
-        self._worker_turn.acquire()
+        self._turn_taken()
         try:
             if self._held is not None:
                 self._held.drop_replaced()
@@ -501,6 +502,21 @@ class WorkerBuild:
             return self._noted(self._worker.run(files), answer)
         finally:
             self._worker_turn.release()
+
+    def _turn_taken(self) -> None:
+        """Take the worker's turn. A build that lets the graph's reads go lets them go while it waits for another
+        build's worker as well, and takes them back before it tries the turn again, so it never holds the reads while
+        it waits for the worker, nor waits for the reads while it has the worker: every call waiting for the reads, such
+        as a chat's node edit, waited behind each queued check's whole worker run before (card 71a2fc920b2c). A build
+        that keeps the reads waits for the turn holding them, as the build that has the turn lets the turn go before it
+        takes the reads back."""
+        if self._meanwhile is None:
+            self._worker_turn.acquire()
+            return
+        while not self._worker_turn.acquire(blocking=False):
+            with self._graph.reads.changing.let_go():
+                self._worker_turn.acquire()
+                self._worker_turn.release()
 
     def _run_with_reads_let_go(self, files: list[str], meanwhile: ChangedMeanwhile, answer: Path) -> int:
         """Run the worker with the graph's reads let go of, noting what other calls change meanwhile, let go of the
