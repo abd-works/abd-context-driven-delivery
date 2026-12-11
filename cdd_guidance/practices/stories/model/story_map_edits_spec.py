@@ -2084,6 +2084,37 @@ with description("a story map edited through its tools") as self:
             with it("should put the new scenario in after the story's last scenario"):
                 expect(self.written.splitlines()[8:]).to(equal(['    with scenario("Press closes the editor"):', "        pass"]))
 
+        # Card 90d6cee13b0c (issue #179): a first scenario added to a story named by the story map, which shows none of
+        # the scenarios its scenarios file holds, failed in Python although no story test writes the story, so the change
+        # waited in the log and every later change waited behind it.
+        with context("with a first scenario added from a chat to a story named by the story map, no story test writing the story"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.call_from_chat("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Press opens the editor")
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should write no story test"):
+                expect((self.project.root / STORY_TEST_FILE).exists()).to(be_false)
+
+            with it("should fail in Python for nothing, no story test writing the story"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+        # Card 90d6cee13b0c: the story map shows none of a story's scenarios, so a scenario added to a story named by the
+        # map is put in its story test by the name the change gives it.
+        with context("with a scenario added from a chat to a story named by the story map, its scenarios in its sub-epic's scenarios file and its story test in Python"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(SCENARIO_FILE, "# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n\n#### Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                self.project.write(STORY_TEST_FILE, HEADED_STORY_TEST)
+                self.project.call_from_chat("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Press closes the editor")
+                self.changes = ToolCall({}, self.project.root).session.graph.changes
+
+            with it("should fail in Python for nothing"):
+                expect(self.changes.failure_of("python")).to(equal(""))
+
+            with it("should put the new scenario in after the story's last scenario in its story test"):
+                expect(self.project.text(STORY_TEST_FILE).splitlines()[7:]).to(equal(['    with scenario("Press closes the editor"):', "        pass"]))
+
         with context("with an epic renamed"):
             with before.all:
                 self.project = _snapshot_project()

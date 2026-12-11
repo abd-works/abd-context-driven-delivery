@@ -1824,16 +1824,28 @@ class Story(CodeHeld):
         return super().code_edit_written(format, change)
 
     def _scenario_written_in_code(self, format: str, change: NodeChange) -> bool:
-        # The scenario added is the one at the path its name gives it under the story; a story replayed from the log
-        # whose map does not hold it has nothing to write it from, and fails loudly.
+        """Put the scenario change added in after the block of the story's last scenario at each place a story test of
+        format writes the story (``put_in_code``). A story no story test of format writes has nothing to write there,
+        and passes; a story test that writes none of its scenarios has no place for a new one."""
         opened = self.story_map.opened
+        places = opened.code_places_of(self.read_path, format)
         path = f"{self.read_path}/{Name(change.arguments.get('name', '')).kebab}"
-        added = next((scenario for scenario in self.scenarios if opened.path_now(scenario) == path), None)
-        if added is None:
-            return False
-        if any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format)):
-            return all([self.put_in_code(holder, at, "scenario_put", {"scenario": added}, added) for holder, at in opened.code_places_of(self.read_path, format)])
-        return not opened.files_under(self, frozenset({Format(format).extension}))
+        if not places or not any(block.path != path for block in opened.scenario_blocks_under(self.read_path, format)):
+            return not opened.files_under(self, frozenset({Format(format).extension}))
+        added = self._scenario_added_at(path, change)
+        return all([self.put_in_code(holder, at, "scenario_put", {"scenario": added}, added) for holder, at in places])
+
+    def _scenario_added_at(self, path: str, change: NodeChange) -> "Scenario":
+        """The scenario change added, at path under the story: the one its map holds there, else, for a story shown
+        from a story map, which shows none of the scenarios its scenarios files hold, the new scenario the change
+        names, made again at path with no steps, as the change made it; its steps are changes of their own."""
+        opened = self.story_map.opened
+        held = next((scenario for scenario in self.scenarios if opened.path_now(scenario) == path), None)
+        if held is not None:
+            return held
+        made = type(self).scenario_class(change.arguments.get("name", ""), len(self.scenarios) + 1)
+        made.read_path = path
+        return made
 
 
 @language_adapter(language="typescript")
