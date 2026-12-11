@@ -2,20 +2,26 @@
 
 ### Behaviors
 
-#### Scenario: The person opens a new session for a robot on a new branch with a worktree
+#### Scenario: A robot with no session chosen does not start
 
-*Given* Bolt's queue holds ++Add the pause button++, and Bolt works in the chat's own session ++main++
-*When* the person opens the session window from Bolt's command bar, names the new branch ++bolt-pause-button++, asks for a worktree, and keeps the root and practice roots it offers
-*Then* the session ++bolt-pause-button++ is open on that branch in its own worktree, Bolt works ++Add the pause button++ there, and Bolt's line names the session and its branch
+*Given* session per robot is on, and Bolt has the card ++Add the pause button++ but no session chosen
+*When* the person starts Bolt, whether Bolt is new or paused
+*Then* Bolt does not start, and its line asks the person to choose its session
 
-#### Scenario: The person opens a session for a robot on an existing branch
+#### Scenario: The person opens a robot's sessions list
 
-*Given* the branch ++queue-fixes++ already exists
-*When* the person opens the session window from Sparky's command bar and picks ++queue-fixes++ without a worktree
-*Then* Sparky works its cards on ++queue-fixes++ in the main checkout, and Sparky's line names that branch
+*Given* the session ++queue-fixes++ is open, and the backlog holds the item ++Pause button++
+*When* the person clicks the sessions list on Bolt's line
+*Then* the list shows the open session ++queue-fixes++ and the backlog item ++Pause button++
 
-#### Scenario: The person picks the roots of the robot's practices
+#### Scenario: The person picks a backlog item as a robot's session
 
-*Given* the person has the session window open for Bolt
-*When* the person sets the root to ++tools/prompt_queue++ and the Stories root to ++story_tests/queue-prompts-for-later++
-*Then* the session Bolt works in reads and writes Stories under ++story_tests/queue-prompts-for-later++, and its other practices under ++tools/prompt_queue++
+*Given* the person has Bolt's sessions list open
+*When* the person picks the backlog item ++Pause button++
+*Then* the session's details show, so the person can choose its branch, whether it has its own worktree, its root and the roots of its practices
+
+#### Scenario: A robot with its session chosen starts and works in that session
+
+*Given* Bolt's session is ++Pause button++, on the branch ++pause-button++ in its own worktree
+*When* the person starts Bolt
+*Then* Bolt works ++Add the pause button++ in that session, writing in its worktree on ++pause-button++ under the roots chosen, and Bolt's line names the session and its branch
