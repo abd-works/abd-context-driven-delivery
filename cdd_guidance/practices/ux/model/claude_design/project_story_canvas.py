@@ -367,7 +367,8 @@ class ProjectStoryCanvas:
         canvas = self.drawn(ux_map)
         found: Dict[str, StoryScreen] = {}
         for node in self._ux_map_screens():
-            positions = self.positions_on(canvas, node)
+            placed = _ScreenPositions(ShownPlaces(self.graph), canvas, node)
+            positions = placed.of_scenarios()
             own = ShownPlaces.state_of_screen(node)
             if not positions and not own:
                 continue
@@ -376,7 +377,8 @@ class ProjectStoryCanvas:
             found[slug] = dataclasses.replace(
                 screen, title=slug.replace("-", " ").title(), story=stories[0].name if stories else slug,
                 story_path=stories[0].path if stories else "",
-                positions=positions, story_position=own, artboard=f"/{SCREENS_FOLDER}/{slug}.dc.html")
+                positions=positions, story_position=own, step_group_states=placed.states_of_scenarios,
+                artboard=f"/{SCREENS_FOLDER}/{slug}.dc.html")
         return found
 
     def positions_on(self, canvas: ClaudeDesignStoryMap, screen: Node) -> Dict[str, List[dict]]:
@@ -561,31 +563,37 @@ class _ScreenPositions:
         return self.places.state_of_screen(self.screen)
 
     def of_scenarios(self) -> Dict[str, List[dict]]:
-        positions: Dict[str, List[dict]] = {}
+        """Each scenario's positions, one per step group, each group without a state of its own at the state of the
+        group before it (``_filled``), kept as *states_of_scenarios* keeps them."""
+        return {key: self._filled(kept) for key, kept in self.states_of_scenarios.items()}
+
+    @cached_property
+    def states_of_scenarios(self) -> Dict[str, List[Optional[dict]]]:
+        """Each step group's own state, none for a group that keeps none of its own, such as a group of Givens alone,
+        for each scenario of which a group keeps one: by the scenario's path, then for each example row whose states
+        differ from the outline's, by the outline's path and the row's place among its examples. A screen hands its
+        markup the states the scenario's groups reach, in order (``states``)."""
+        found: Dict[str, List[Optional[dict]]] = {}
         for story in self.canvas.descendants.stories():
             for scenario in story.scenarios:
-                positions.update(self._of_scenario(story, scenario))
-        return positions
+                found.update(self._of_scenario(story, scenario))
+        return found
 
-    def _of_scenario(self, story: Story, scenario: Scenario) -> Dict[str, List[dict]]:
-        """The positions of scenario, by its path, then of each example row whose states differ from the outline's,
-        by the outline's path and the row's place among its examples."""
+    def _of_scenario(self, story: Story, scenario: Scenario) -> Dict[str, List[Optional[dict]]]:
         groups = self.canvas.step_groups_of(story, scenario)
         path = self.canvas.story_graph.path_of(scenario)
-        outline = self._filled([self._state_of_group(group) for group in groups])
-        positions = {path: outline} if outline is not None else {}
+        outline = [self._state_of_group(group) for group in groups]
+        found = {path: outline} if any(state is not None for state in outline) else {}
         for place, row in enumerate(scenario.examples.values()):
             node = self.canvas.story_graph.node_of(row)
-            kept = self._filled([self._state_of_group(group, node) for group in groups])
-            if kept is not None and kept != outline:
-                positions[f"{path}/{place}"] = kept
-        return positions
+            kept = [self._state_of_group(group, node) for group in groups]
+            if any(state is not None for state in kept) and (path not in found or self._filled(kept) != self._filled(outline)):
+                found[f"{path}/{place}"] = kept
+        return found
 
-    def _filled(self, kept: List[Optional[dict]]) -> Optional[List[dict]]:
+    def _filled(self, kept: List[Optional[dict]]) -> List[dict]:
         """kept, each group without a state of its own at the state of the group before it, the first at the screen's
-        own; none when no group keeps a state."""
-        if all(state is None for state in kept):
-            return None
+        own."""
         filled: List[dict] = []
         for state in kept:
             filled.append(state if state is not None else (filled[-1] if filled else self.own))

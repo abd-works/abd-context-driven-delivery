@@ -3,11 +3,15 @@ scratch, taken from a page of an existing app, or ported from another Claude Des
 in story_screen_heavy_spec.py."""
 
 import re
+import shutil
+import tempfile
+from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.ux.model.claude_design.screen_artboard import ScreenArtboard
+from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
 from cdd_guidance.practices.ux.model.claude_design.story_screen import AppPageMarkup, PortedCanvasMarkup, StoryScreen, WrittenMarkup
 
 
@@ -26,6 +30,7 @@ def screen(markup, **more):
         story="Add Line To Cart",
         markup=markup,
         positions={"sc-onemor": [{"page": "plans"}, {"page": "cart", "cartOpen": True}]},
+        step_group_states={"sc-onemor": [None, {"page": "cart", "cartOpen": True}]},
         **more,
     )
 
@@ -60,6 +65,22 @@ with description("a story's prototype screen") as self:
 
         with it("should load the fixtures bundle after its own stylesheets"):
             expect(self.html).to(contain('<link rel="stylesheet" href="../styles/app.css">\n<script src="../fixtures/canvas-fixtures.js"></script>'))
+
+    with context("handing the markup the scenario and the states its step groups reach"):
+        with it("should hand the markup the path of the scenario the explorer picked"):
+            expect(self.script).to(contain("scenario: (this.choice() || {}).id || '',"))
+
+        with it("should hand the markup the states of the step groups from the scenario's first to the one on show"):
+            expect(self.script).to(contain("states: this.statesShown()"))
+
+        with it("should keep each step group's own state, and none for a group that keeps none, such as the Givens"):
+            expect(self.script).to(contain('return {"sc-onemor": [null, {"page": "cart", "cartOpen": true}]};'))
+
+        with it("should leave out each group that keeps no state of its own, so the Givens reach no state"):
+            expect(self.script).to(contain("return kept.slice(0, at + 1).filter(Boolean);"))
+
+        with it("should take an outline row's own states over the outline's"):
+            expect(self.script).to(contain("const kept = all[choice.id + '/' + choice.row] || all[choice.id] || [];"))
 
     with context("with its markup written from scratch"):
         with it("should draw that markup inside the element that moves the explorer on a press"):
@@ -98,11 +119,28 @@ with description("a story's prototype screen") as self:
             self.ported_html = screen(PortedCanvasMarkup(component="flow", head='<script src="../flow.js"></script>', attributes={"theme": "dark"}, size="100%,844px",
                                                          inputs=("cart",))).html
 
-        with it("should draw the ported component with each bound object it takes and each position setting"):
-            expect(self.ported_html).to(contain('<dc-import name="flow" theme="dark" cart="{{ cart }}" cart-open="{{ position.cartOpen }}" page="{{ position.page }}" hint-size="100%,844px"></dc-import>'))
+        with it("should draw the ported component with each bound object it takes, the scenario, the states and each position setting"):
+            expect(self.ported_html).to(contain('<dc-import name="flow" theme="dark" cart="{{ cart }}" scenario="{{ scenario }}" states="{{ states }}" cart-open="{{ position.cartOpen }}" page="{{ position.page }}" hint-size="100%,844px"></dc-import>'))
+
+        with it("should hand the scenario and the states once when the component names them among the bound objects it takes"):
+            named = screen(PortedCanvasMarkup(component="flow", inputs=("cart", "states"))).html
+            expect((named.count('states="{{ states }}"'), named.count('scenario="{{ scenario }}"'))).to(equal((1, 1)))
 
         with it("should load the ported component's scripts"):
             expect(self.ported_html).to(contain('<script src="../flow.js"></script>'))
+
+    with context("with a ported component whose file declares the props it takes"):
+        with before.all:
+            self.folder = Path(tempfile.mkdtemp(prefix="cdd-story-screen-"))
+            component = self.folder / "Flow.dc.html"
+            component.write_text("""<x-dc></x-dc><script type="text/x-dc" data-dc-script data-props='{"cart":{"editor":null},"scenario":{"editor":null},"states":{"editor":null},"page":{"editor":null}}'></script>""", encoding="utf-8")
+            self.declared_html = screen(PortedCanvasMarkup(component="flow", inputs=("cart",), files=ScreenFiles(component=component))).html
+
+        with after.all:
+            shutil.rmtree(self.folder, ignore_errors=True)
+
+        with it("should hand it only the position settings it declares, so a setting the states now carry is dropped"):
+            expect(self.declared_html).to(contain('<dc-import name="flow" cart="{{ cart }}" scenario="{{ scenario }}" states="{{ states }}" page="{{ position.page }}" hint-size="100%,100%"></dc-import>'))
 
     with context("drawn in the canvas's theme"):
         with it("should hand the ported component the theme, over any it was given, and set it on the screen's frame"):

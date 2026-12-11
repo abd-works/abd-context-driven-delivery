@@ -616,6 +616,40 @@ with description("a project's story screens, placed from the UX map on the knowl
         screen = self.screens["order-plan"]
         expect((screen.title, screen.story, screen.artboard)).to(equal(("Order Plan", "Order Plan", "/screens/order-plan.dc.html")))
 
+    with it("should keep each step group's own state, in order, for the states the screen hands its markup"):
+        expect(self.screens["order-plan"].step_group_states["place-order/order-plan/customer-orders-two-plans"]).to(equal([
+            {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
+
+    with it("should keep an outline row's own states under the outline's path and the row's place, as its positions are kept"):
+        states = self.screens["order-plan"].step_group_states
+        expect((states["place-order/order-plan/customer-orders-a-plan/1"], "place-order/order-plan/customer-orders-a-plan/0" in states)).to(equal((
+            [{"page": "plans", "error": "unsold"}], False)))
+
+
+# The first order's pair keeps no state, so its step group, which holds the scenario's Givens, keeps none of its own.
+_STATELESS_FIRST_PAIR = {**PLACED_UX_MAP, "screens": [
+    {**PLACED_UX_MAP["screens"][0], "interactions": [{k: v for k, v in PLACED_UX_MAP["screens"][0]["interactions"][0].items() if k != "state"},
+                                                     *PLACED_UX_MAP["screens"][0]["interactions"][1:]]},
+    PLACED_UX_MAP["screens"][1]]}
+
+
+with description("a project's story screen whose first step group keeps no state of its own") as self:
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-screens-givens-")).resolve()
+        write(self.root, "tests/.context/story-map.md", STORY_MAP)
+        write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
+        write(self.root, "ux/ux.json", json.dumps(_STATELESS_FIRST_PAIR, indent=2))
+        self.screen = project_canvas(self.root, graph_of(self.root), RecordedFixtures()).story_screens(order_screen())["order-plan"]
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should place that group at the screen's own state"):
+        expect(self.screen.positions["place-order/order-plan/customer-orders-two-plans"][0]).to(equal({"page": "plans"}))
+
+    with it("should keep no state for that group among the step group states, so the scenario's Givens reach no state and the screen builds them"):
+        expect(self.screen.step_group_states["place-order/order-plan/customer-orders-two-plans"]).to(equal([None, {"page": "order", "cartOpen": True}]))
+
 
 with description("a project's story canvas whose ux.json is the UX map's slice of the knowledge graph") as self:
     with before.all:
