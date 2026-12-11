@@ -322,3 +322,9 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - No visual change.
     - **For the new chat:** mark the card done, publish the uncommitted version-5 render to ee95464a, and run the heavy specs (ux_render, project_story_canvas, screen_walk, story_screen). Mockup's next cards: d87e3172edec, then c6bd961c0950.
     - **Your call:** #F4F4F5 is still the text colour in cdd_guidance/practices/stories/app/workspace.css:62 and in the brand repo's SKILL.md (lines 117 and 615, which contradict its own line 205, #E8E8ED). rgba tints stay literal.
+99. **Queue 855678f71fcb stopped at the handoff; nothing changed.**
+    - Since the handoff this chat's queue is off and empty, which is right: its band draws only Start.
+    - Before the handoff the band showed Start while the server held the queue on. Lead: the band's held queue reads as off after /reload-plugins. Not yet reproduced; first step is a failing kit test that raises session.start over a stored queue.
+    - "/queue turn iton" queued the words as a card; it doesn't switch anything.
+    - Done cards showing open: item.add_step reopens a done card, so each "[review summary]" step reopened 19 cards until you tick it. This contradicts the docstring of awaits_review_tick (prompt_queue.py:518). Proposed fix: a review summary leaves the card done. Needs a spec in prompt_queue_spec.py.
+    - **For the new chat:** start Queue on 855678f71fcb from step 1, and add the review-summary fix to it.
