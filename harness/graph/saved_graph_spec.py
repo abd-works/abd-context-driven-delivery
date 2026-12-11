@@ -18,6 +18,7 @@ from harness.process.lock_file import LockFile
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, PracticeChanges, SavedGraph, SavedGraphFile, SavedGraphOutdated, SavedGraphUnusable, SavedPractice
+from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.graph.pattern_overlays import PatternOverlays
@@ -232,6 +233,46 @@ with description("a saved graph"):
         with it("should save once the other writer lets go"):
             self.save()
             expect(self.file.read().overlays).to(equal(["lern_domain_driven"]))
+
+    # Card 09397f680bfb: the save of the changes a graph held for the file, made before the read, ran outside the read's
+    # refusal of a busy file, so JsonFileBusy escaped the read in place of a saved graph the next load builds again.
+    with context("read while the graph saved in it waits to be written, and another writer holds its file"):
+        with before.all:
+            self.file = SavedGraphFile(self.root / "waiting", lambda message: None)
+            self.file.save(SavedGraph.from_graph(self.graph))
+            self.waiting = _SaveKeptBusy(self.file.path)
+            UNSAVED_GRAPHS.keep(self.file.path, self.waiting)
+            self.read_refused = _raised(self.file.read)
+            self.waiting = None
+
+        with it("should refuse it as a saved graph the next load builds again"):
+            expect(self.read_refused).to(be_a(SavedGraphUnusable))
+
+    # Card 09397f680bfb: a read held the file for the whole parse of up to a hundred megabytes, so every other reader
+    # queued behind it, and one that waited past its turn built the whole graph again.
+    with context("read while another holder may want its file"):
+        with before.all:
+            self.file = SavedGraphFile(self.root / "parsed", lambda message: None)
+            self.file.save(SavedGraph.from_graph(self.graph))
+            self.taken_while_parsing = []
+            parse = SavedGraph.from_document
+            other = LockFile(self.file.path.with_name(f"{self.file.path.name}.lock"), 0)
+
+            def parsed(document, source=""):
+                took = other.try_claim()
+                self.taken_while_parsing.append(took)
+                if took:
+                    other.release()
+                return parse(document, source)
+
+            with patch.object(SavedGraph, "from_document", side_effect=parsed):
+                self.read = self.file.read()
+
+        with it("should let the other holder take the file while it parses what it read"):
+            expect(self.taken_while_parsing).to(equal([True]))
+
+        with it("should read the graph saved"):
+            expect(sorted(self.read.practices)).to(equal(["clean_engineering"]))
 
     with context("saved with no manifest"):
         with it("should read back with none"):
@@ -523,6 +564,18 @@ with description("the changes a build made to a practice, whose sub-epic's story
             both = lambda practice: SavedPractice.from_fields("stories", ".", {}, [], [*practice.edges, *unchanged.edges], [])
             changes = PracticeChanges.between(both(_sub_epic_with("Place Order")), both(_sub_epic_with("Place Order", "Cancel Order")))
             expect([edge.parent for edge in changes.edges]).to(equal(["Place Orders"]))
+
+
+class _SaveKeptBusy:
+    """The changes a graph holds for the file at path, whose save waits past its turn, another holder keeping the file."""
+
+    is_waiting = False
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+
+    def wait_until_saved(self) -> None:
+        raise JsonFileBusy(self._path, 0, 30.0)
 
 
 def _raised(call) -> Exception | None:

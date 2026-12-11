@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import threading
-from unittest.mock import patch
+from unittest.mock import PropertyMock, patch
 
 from mamba import after, before, context, describe, it
 from expects import contain, equal, expect
@@ -15,8 +15,10 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.graph.graph import Graph, NodeTree
 from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
 from harness.graph.saved_graph import GraphChanges, SavedGraph
+from harness.graph.graph_reads import GraphReads
 from harness.graph.load_scope import LoadScope
 from harness.graph.settled_heap import SETTLED_HEAP
+from harness.installation.json_file import JsonFileBusy
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
 
@@ -601,39 +603,76 @@ with describe("a worker's build whose order starts from an answer removed before
 
 
 class _SavesRefused:
-    """A graph whose saved file refuses each save, as Windows refuses the swap of graph.json while another process
-    holds it open, counting the tries."""
+    """A graph whose saved file refuses its first save with refusal, as Windows refuses the swap of graph.json while
+    another process holds it open, or as another holder keeps its lock past the wait (*JsonFileBusy*), and takes every
+    save after it; counting the tries."""
 
-    def __init__(self, graph: Graph) -> None:
+    def __init__(self, graph: Graph, refusal: OSError) -> None:
         self.tries = 0
+        self._refusal = refusal
         graph.save_json = self._refused
 
     def _refused(self):
         self.tries += 1
-        raise PermissionError(13, "Access is denied", "graph.json")
+        if self.tries == 1:
+            raise self._refusal
+
+
+def _build_failure(graph: Graph) -> OSError | None:
+    """What a build of graph that saves the graph it built fails with; none when it fails for nothing."""
+    try:
+        graph.build._run_in_process(BuildTask(BuildStep.READ, saves=True), None)
+    except OSError as failure:
+        return failure
+    return None
+
+
+def _saved_again(graph: Graph) -> None:
+    """Save graph as it is written before its file is read, it holding the whole working copy as read."""
+    with patch.object(GraphReads, "holds_whole_read", new_callable=PropertyMock, return_value=True):
+        graph.reads.saving.wait_until_saved()
 
 
 # GitHub #194: a warm build's worker built a session's whole graph, then failed in save_json with WinError 5 on the swap
-# of graph.json, so the build was thrown away and the next call that needed the graph built it all again.
+# of graph.json, so the build was thrown away and the next call that needed the graph built it all again. Card
+# 09397f680bfb: kept, the build was saved nowhere until another change came, since nothing marked graph.json as behind.
 with describe("a graph build that saves the graph it built"):
     with before.each:
         self.graph = Graph()
         self.graph.build._carry_out = lambda step, checks=True: None
-        self.saves = _SavesRefused(self.graph)
 
     with context("whose save the file refuses, as Windows refuses a swap while another process holds graph.json"):
         with before.each:
-            self.failure = None
-            try:
-                self.graph.build._run_in_process(BuildTask(BuildStep.READ, saves=True), None)
-            except OSError as failure:
-                self.failure = failure
+            self.saves = _SavesRefused(self.graph, PermissionError(13, "Access is denied", "graph.json"))
+            self.failure = _build_failure(self.graph)
 
         with it("should try the save"):
             expect(self.saves.tries).to(equal(1))
 
         with it("should keep the graph it built, the save being only a copy of it, and fail for nothing"):
             expect(self.failure).to(equal(None))
+
+        with it("should leave the graph to be saved before its file is read, or as the process ends"):
+            expect(self.graph.reads.saving.is_waiting).to(equal(True))
+
+        with it("should write the graph at the next save, once the file lets it"):
+            _saved_again(self.graph)
+            expect(self.saves.tries).to(equal(2))
+
+    with context("whose save waits past its turn on graph.json's lock, another holder keeping it"):
+        with before.each:
+            self.saves = _SavesRefused(self.graph, JsonFileBusy(Path("graph.json"), 0, 30.0))
+            self.failure = _build_failure(self.graph)
+
+        with it("should keep the graph it built, and fail for nothing"):
+            expect(self.failure).to(equal(None))
+
+        with it("should leave the graph to be saved before its file is read, or as the process ends"):
+            expect(self.graph.reads.saving.is_waiting).to(equal(True))
+
+        with it("should write the graph at the next save, once the lock is let go"):
+            _saved_again(self.graph)
+            expect(self.saves.tries).to(equal(2))
 
 
 _CART = "export class Cart {\n  total() { return 1; }\n}\n"

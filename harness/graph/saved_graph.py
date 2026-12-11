@@ -21,7 +21,7 @@ from harness.graph.location import Location
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.violation import Violation, ViolationData
 from harness.installation.data_class import data_of
-from harness.installation.json_file import JsonFile, JsonFileBusy, JsonFileUnreadable
+from harness.installation.json_file import JsonFile, JsonFileBusy
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
@@ -652,28 +652,46 @@ class SavedGraphFile:
     def read(self) -> SavedGraph:
         """The saved graph; ``SavedGraphUnusable``, naming the reason, when no graph is saved, the file cannot be read,
         or it is not a saved graph of the shape this code writes, with a manifest that can be read. The file is a copy
-        of what a load reads from the folder, so a load reads the folder again instead, and says why."""
-        UNSAVED_GRAPHS.save_before_reading(self.path)
+        of what a load reads from the folder, so a load reads the folder again instead, and says why: also when another
+        holder keeps the file past the wait, whether for the changes this process's graph holds for it, written first,
+        or for the read itself. The file is held only while its text is copied, never while that text is parsed, which
+        takes seconds for a graph of a hundred megabytes, so no other reader queues behind the parse (card
+        09397f680bfb)."""
         try:
+            UNSAVED_GRAPHS.save_before_reading(self.path)
             with self._file.held():
-                return self._read_as_held()
+                text, stamp = self._copied()
         except JsonFileBusy as busy:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is held by another writer: {busy}")) from busy
+        saved = self._parsed(text)
+        self._practices_kept = None if stamp is None else (stamp, frozenset(saved.practices))
+        return saved
 
-    def _read_as_held(self) -> SavedGraph:
-        """The saved graph, as ``read`` answers it, read while this holder has the file."""
+    def _copied(self) -> tuple[str, tuple[int, int] | None]:
+        """The file's text and its time and size, read while this holder has the file; ``SavedGraphUnusable`` when no
+        graph is saved, or the file cannot be read."""
         if not self._file.exists():
             raise SavedGraphUnusable(self.path, GraphRebuilt("no graph is saved yet"))
         self._report_progress("Reading the saved graph")
         try:
-            saved = SavedGraph.from_document(self._file.read(), str(self.path))
-        except JsonFileUnreadable as unreadable:
-            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable.cause}")) from unreadable
+            return self.path.read_text(encoding="utf-8-sig"), self._stamp()
+        except OSError as unreadable:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
+
+    def _parsed(self, text: str) -> SavedGraph:
+        """The saved graph text holds, as ``read`` answers it."""
+        try:
+            document = json.loads(text)
+        except ValueError as unreadable:
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
+        if not isinstance(document, dict):
+            raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: expected an object, found {type(document).__name__}"))
+        try:
+            saved = SavedGraph.from_document(document, str(self.path))
         except SavedGraphOutdated as outdated:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
         except GraphManifestUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's manifest cannot be read: {unreadable}")) from unreadable
-        self._keep_practices(saved)
         return saved
 
     def save(self, saved: SavedGraph) -> Path:
@@ -691,7 +709,7 @@ class SavedGraphFile:
     def _older(self) -> SavedGraph | None:
         """What the file holds, read while this holder has it; none when it cannot be used."""
         try:
-            return self._read_as_held()
+            return self._parsed(self._copied()[0])
         except SavedGraphUnusable:
             return None
 
