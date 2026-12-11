@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import PracticeGuidance
 
 # An edge as the reach compares it: the ids of its two nodes, its kind, and its facts as text.
-EdgeKey = tuple[int, str, int, str]
+EdgeKey = tuple[int, str, int, tuple]
 
 
 class RuleReach:
@@ -139,12 +139,25 @@ class RuleReach:
         return [edge for practice in self._graph.practices.opened.values() for edge in practice.reading.in_graph.edge_index.of()]
 
     def _key(self, edge: Edge) -> EdgeKey:
-        return (id(edge.parent), edge.kind, id(edge.child), json.dumps(edge.facts, sort_keys=True, default=str))
+        """What tells edge apart as the reach compares edges: its ends, its kind and its facts. The facts are a tuple of
+        each name with its values, since nearly every edge holds none and writing each edge's facts as text took seconds
+        on a large graph (card 60058fc5eccd); a fact holding a value no tuple can hold is compared as its text."""
+        return (id(edge.parent), edge.kind, id(edge.child), _facts_key(edge.facts) if edge.facts else ())
 
     def _record(self, node: Node) -> str:
         """What a rule reads of the node itself: its place and its facts, as text."""
         source = node.source
         return json.dumps([source.file, source.start_line, source.end_line, node.facts], sort_keys=True, default=str)
+
+
+def _facts_key(facts: dict) -> tuple:
+    """facts as a value that compares equal only to the same facts: each name, in order, with its values."""
+    try:
+        key = tuple(sorted((name, tuple(values)) for name, values in facts.items()))
+        hash(key)
+        return key
+    except TypeError:
+        return (json.dumps(facts, sort_keys=True, default=str),)
 
 
 class _PracticeReach:

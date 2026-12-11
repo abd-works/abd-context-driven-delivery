@@ -96,10 +96,15 @@ class Edge(Generic[End]):
 
     def keep_facts(self, facts: EdgeFacts) -> None:
         """Add each value of facts to the fact of its name, once and in the order they come: one class reaching another
-        in two ways keeps both."""
+        in two ways keeps both. A value is looked for among those kept by a set, not along the list, since a fact can
+        hold thousands of values, such as every line one class names another on (card 60058fc5eccd)."""
         for name, values in facts.items():
             kept = self.facts.setdefault(name, [])
-            kept.extend(value for value in dict.fromkeys(values) if value not in kept)
+            held = set(kept)
+            for value in dict.fromkeys(values):
+                if value not in held:
+                    held.add(value)
+                    kept.append(value)
 
     @property
     def named_on(self) -> list[int]:
