@@ -83,7 +83,7 @@ def _relationships_of_till(fixture) -> list[tuple[str, str, str]]:
 
 class _WrittenAfterTheRead:
     """A till in pos holding a Line and a Basket, whose association with Line the read finds from its field; then a
-    person writes a relationship of kind with Line on the till's model, and a refresh of the basket links the till again
+    person writes relationships with Line on the till's model, each a member of it, and a refresh of the basket links the till again
     without reading that model. It keeps the till's relationships with Line, each with the read marks it carries, as
     first read, as written, and as a graph saved straight after the model was read (the save a refresh writes, which
     keeps what the refresh left as it was) holds them once read back, and the names of the classes the till is related
@@ -94,27 +94,28 @@ class _WrittenAfterTheRead:
         "    def __init__(self, line: Line, basket: Basket) -> None:\n        self.line: Line = line\n        self.basket: Basket = basket\n"
     )
 
-    def __init__(self, kind: str) -> None:
+    def __init__(self, *members: str) -> None:
         self.fixture = practice_from_files({
             "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    pass\n", "pos/till.py": self._TILL,
             "shop/.context/module-context.md": "# Shop\n", "pos/.context/module-context.md": "# Pos\n",
         })
         reading = self.fixture.practice.reading
         self.read_first = _relationship_marks_of_till(reading, "Line")
-        self.saved = self._written_and_saved(kind)
+        self.saved = self._written_and_saved(members)
         self.written = _relationship_marks_of_till(reading, "Line")
         self.order = [name for _kind, name, _file in _relationships_of_till(self.fixture)]
         (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    pass  # read again\n", encoding="utf-8")
         reading.graph.refresh([str(self.fixture.root / "shop/basket.py")])
 
-    def _written_and_saved(self, kind: str) -> list[tuple[str, list[str]]]:
-        """Write the till's model with a relationship of kind with Line and refresh it, and answer the till's
+    def _written_and_saved(self, members: tuple[str, ...]) -> list[tuple[str, list[str]]]:
+        """Write the till's model with members, such as ``<< composition >> line: Line``, and refresh it, and answer the till's
         relationships with Line as the graph saved after that refresh holds them once read back."""
         graph = self.fixture.practice.reading.graph
         reach = RuleReach(graph)
         kept = SavedGraph.from_graph(graph)
         model = self.fixture.root / "pos/.context/pos-model.md"
-        model.write_text(f"# pos\n\n## Till <<Entity>>\n\n------\n+ << {kind} >> line: Line\n----\n", encoding="utf-8")
+        lines = "".join(f"+ {member}\n" for member in members)
+        model.write_text(f"# pos\n\n## Till <<Entity>>\n\n------\n{lines}----\n", encoding="utf-8")
         graph.refresh([str(model)])
         restored = Graph()
         restored.practices.restore(SavedGraph.from_text(SavedGraph.after_refresh(graph, kept, reach).text))
@@ -635,7 +636,7 @@ with description("Clean Engineering reading code into its graph"):
     # so a refresh that links the till again without reading its model never drops it.
     with context("with a relationship a person writes on a class after the read found the same one"):
         with before.all:
-            self.written = _WrittenAfterTheRead("association")
+            self.written = _WrittenAfterTheRead("<< association >> line: Line")
 
         with it("should have read the association from the till's field first"):
             expect(self.written.read_first).to(equal([("association", [REACHED_FACT, THROUGH_FACT])]))
@@ -661,7 +662,7 @@ with description("Clean Engineering reading code into its graph"):
     # one, so only the graph read straight after the model shows what the written one does (card a3a5677d42c4).
     with context("with a relationship of another kind a person writes on a class after the read found one"):
         with before.all:
-            self.written = _WrittenAfterTheRead("composition")
+            self.written = _WrittenAfterTheRead("<< composition >> line: Line")
 
         with it("should have read the association from the till's field first"):
             expect(self.written.read_first).to(equal([("association", [REACHED_FACT, THROUGH_FACT])]))
@@ -671,6 +672,18 @@ with description("Clean Engineering reading code into its graph"):
 
         with it("should save only the composition the person wrote"):
             expect(self.written.saved).to(equal([("composition", [])]))
+
+    # Card af27ad3fcfee: a person wrote two relationships of different kinds between the till and Line, the association
+    # the read found first among them. Each written kind stands, so the read association keeps its place before Basket.
+    with context("with two relationships of different kinds a person writes between the same two classes"):
+        with before.all:
+            self.written = _WrittenAfterTheRead("<< association >> line: Line", "<< composition >> spare: Line")
+
+        with it("should keep both relationships the person wrote with no read mark"):
+            expect(self.written.written).to(equal([("composition", []), ("association", [])]))
+
+        with it("should keep the association with Line before the one with Basket"):
+            expect(self.written.order).to(equal(["Line", "Line", "Basket"]))
 
     with context("with a refresh that adds a class a member of another file names"):
         with before.all:

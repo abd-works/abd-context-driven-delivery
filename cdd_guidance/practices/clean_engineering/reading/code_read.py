@@ -448,10 +448,12 @@ class ClassNodes:
         stands, so the class's relationships keep their order, and is dropped when it is of another kind. A written
         relationship recorded over a read edge would keep the read's facts, and a refresh that links its class again
         without reading its model would make it a read one again; a read one of another kind beside it says the code
-        relates the two classes in two ways."""
-        pairs = {(id(cls), id(related)): kind for cls, kind, related in written}
-        read = [edge for cls, _kind, related in written for edge in self._read_between(cls, related)]
-        unmarked = [edge for edge in read if pairs[(id(edge.parent), id(edge.child))] == edge.kind]
+        relates the two classes in two ways. A person may write several kinds between the same two classes, and each
+        counts."""
+        kinds = {(id(cls), kind, id(related)) for cls, kind, related in written}
+        pairs = {(id(cls), id(related)): (cls, related) for cls, _kind, related in written}
+        read = [edge for cls, related in pairs.values() for edge in self._read_between(cls, related)]
+        unmarked = [edge for edge in read if (id(edge.parent), edge.kind, id(edge.child)) in kinds]
         for edge in unmarked:
             for name in _READ_FACTS:
                 edge.facts.pop(name, None)
