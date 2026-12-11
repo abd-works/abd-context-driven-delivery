@@ -3,6 +3,7 @@ increment's heading, which a move of the increment moves, every increment's head
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 from harness.graph.node_lines import NodeLines
@@ -14,6 +15,9 @@ from cdd_guidance.practices.stories.model.markdown.thin_slice import _INCREMENT_
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
+
+# An increment named by its number anywhere in a thin slice: its heading, or a note that mentions it.
+_MENTIONED_NUMBER = re.compile(r"\bIncrement\s+(\d+)\b", re.IGNORECASE)
 
 
 class IncrementNodeLines(NodeLines):
@@ -51,18 +55,26 @@ class IncrementNodeLines(NodeLines):
         self._numbered()
 
     def increment_put_after(self, name: str) -> None:
-        """Put a new increment called name just after its own lines, apart from them by a blank
-        line, numbered one after its own, as the thin slice writes an increment delivering no story yet: its heading
-        and the label above its stories."""
+        """Put a new increment called name just after its own lines, apart from them by a blank line, numbered one past
+        every increment number the file writes (``_highest_number``), as the thin slice writes an increment delivering no
+        story yet: its heading and the label above its stories."""
         start, end = self._span
         apart = [""] if self._stripped[end - 1].strip() else []
-        heading = f"### Increment {self.number + 1}: {name}"
+        heading = f"### Increment {self._highest_number + 1}: {name}"
         self._replace(end + 1, end, [*apart, heading, "", _STORIES_LABEL])
 
     @property
     def number(self) -> int:
         """The number its heading carries."""
         return int(_INCREMENT_H3.match(self._stripped[self._node.source.start_line - 1].strip()).group(1))
+
+    @property
+    def _highest_number(self) -> int:
+        """The highest increment number the file writes, in a heading or in a note that mentions an increment merged or
+        retired, such as "Increment 15 (Track Changes In Git) is worked with this one": a new increment numbered at or
+        below it would take a number the file already uses for another."""
+        mentioned = [int(found) for line in self._stripped for found in _MENTIONED_NUMBER.findall(line)]
+        return max([self.number, *mentioned])
 
     def _numbered(self) -> None:
         """Every increment heading of the file numbered again in order; the same lines, so no node moves."""
