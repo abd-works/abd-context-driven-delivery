@@ -198,3 +198,10 @@ Decisions the lead and the robots made while the person slept, each to be checke
     - The rewritten copy is in the scratchpad (graph-model.rewritten-0511.drawio).
     - Queued for Graph as card d1d72a7dccd0, with the exact call.
     - Reviewer of 7628576f6be6: no problems.
+69. **Graph 345c0526461c done** (c81cff58a). The cause was the change-log model document marking NodeChange, FailedWrite and HandEdit <<Value Object>>, so DDD read framework classes as value objects. Graph took the stereotype off through ooad-class.set_stereotypes. repository_scan_heavy passes 13/13.
+70. **Graph 60058fc5eccd marked done for its part.** Checking one file went from 40.6 s to 29.1 s; the budget is still 10 s.
+    - **Lead's decision:** the rest goes to Reading as card 9a4a99728aad: PracticeReading.read 8.5 s, StoriesReading._files_held 3.8 s, and the rules about 4 s.
+    - **Graph's decision, accepted:** the kept worker collects garbage only between orders. This saves 6.7 s, and a full build's peak memory goes from 1357 to 1616 MB.
+    - **Queued for Graph as 0a377c571e0e:** set_stereotypes answers an empty node_id.
+    - **Queued for Reading as 797e48560497:** empty Example headings that no node tool can remove (6 headings in 5 scenario files). No hand edit.
+    - **Debug of graph.batch's 60 s hold:** logged as issue #193, and fixed under card d1d72a7dccd0.
