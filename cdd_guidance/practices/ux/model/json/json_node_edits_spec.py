@@ -253,6 +253,18 @@ with description("a node of a UX map edited in its JSON document"):
         with it("should leave the graph as a fresh read of the file holds it"):
             expect(self.map.as_fresh_read()).to(be_true)
 
+    with context("a region added to a screen whose empty regions list has its interactions after it, under a name a later screen's region has"):
+        with before.all:
+            self.map = _EditedMap(_regions_before_interactions())
+            self.map.node("Screen", "Catalog").part_put_in("Region", "Summary", area="side")
+
+        with it("should take the region onto the graph at the line that names it on its own screen"):
+            region = next(node for node in self.map.nodes.nodes() if node.type == "Region" and node.path.endswith("catalog/summary"))
+            expect(self.map.lines[region.source.start_line - 1].strip()).to(equal('"name": "Summary",'))
+
+        with it("should leave the graph as a fresh read of the file holds it"):
+            expect(self.map.as_fresh_read()).to(be_true)
+
     with context("a screen added to the map through its tool"):
         with before.all:
             self.map = _EditedMap()
@@ -324,3 +336,14 @@ def _without_region() -> str:
     document = json.loads(_MAP)
     document["screens"][0]["regions"] = []
     return json.dumps(document)
+
+
+def _regions_before_interactions() -> str:
+    """The ordering map whose Catalog screen, named apart from its slug, holds no region and an interaction after its
+    empty regions list, and whose Cart screen, written after it, holds a region called Summary."""
+    document = json.loads(_MAP)
+    catalog, cart = document["screens"][0], document["screens"][1]
+    catalog["slug"] = "browse-the-menu"
+    catalog["regions"] = []
+    cart["regions"] = [{"type": "Region", "name": "Summary", "area": "", "controls": []}]
+    return JsonUxMap().parse(json.dumps(document)).save()

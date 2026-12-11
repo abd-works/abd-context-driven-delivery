@@ -348,7 +348,8 @@ class JsonRecordNode:
         (``UxReading.placed_again``), once an edit wrote holder's record again."""
         reading = holder.practice.reading
         relative = holder.source.file
-        reading.placed_again(relative, "".join(self.persisted_on.file_texts.of(Path(reading.in_graph.source_root) / relative)), holder)
+        reading.placed_again(relative, "".join(self.persisted_on.file_texts.of(Path(reading.in_graph.source_root) / relative)), holder,
+                             self._adapter_of(relative)())
 
     def _record_of(self, node: Node) -> JsonRecordNode:
         """node as a record of this node's format: the graph's own object when the adapter read it, else the kind the
