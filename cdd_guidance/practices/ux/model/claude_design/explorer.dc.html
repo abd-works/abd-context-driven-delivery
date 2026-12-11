@@ -264,10 +264,13 @@ this.boxToShow = null;
 card.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 closeBox(key) {
-// A box closed forgets the width it was dragged to, so it opens again a card's width.
+// A box closed forgets the width it was dragged to and how its concepts and members were folded, so it opens again a
+// card's width with each concept as a fresh box shows it.
 const widths = Object.assign({}, (this.state && this.state.widths) || {});
 delete widths[key];
-this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key), widths: widths });
+const folded = Object.assign({}, (this.state && this.state.folded) || {});
+Object.keys(folded).filter((part) => part.replace(/^(?:concept \d+|member \d+\.\d+) /, '') === key && /^(?:concept|member) /.test(part)).forEach((part) => { delete folded[part]; });
+this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key), widths: widths, folded: folded });
 }
 boxWidth(key) {
 return ((this.state && this.state.widths) || {})[key] || 360;

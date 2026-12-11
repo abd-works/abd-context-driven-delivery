@@ -131,8 +131,9 @@ setTimeout(() => console.log(JSON.stringify({ loaded, plan: screen.state.plan })
 # Runs a screen inside the story explorer on a stand-in page: its frame holds the fixture bar (its scenario list naming
 # every row), the view's plan cards, each a heading of its own, and a scroll container the cards sit in, scrolled by
 # its scrollTop; the view draws the cards only after its first redraw, as a view that asks the canvas routes for them
-# does. CARDS names each card and where it sits; OVERFLOW is the container's overflow-y. The fixtures load each row's own Givens, here a cart holding the row's plan. CALLS is the props the explorer
-# hands the screen, one after another, each followed by a redraw. Prints each load's row, the state each load left,
+# does. CARDS names each card and where it sits; OVERFLOW is the container's overflow-y. The fixtures load each row's
+# own Givens, here a cart holding the row's plan. CALLS is the props the explorer hands the screen, one after another,
+# each followed by a redraw. Prints each load's row, the state each load left,
 # every scrollTop the container was given, and whether anything called scrollIntoView.
 EXPLORED_ROWS = """
 const scrolledTo = []; let panned = false; const loads = [];
@@ -204,7 +205,7 @@ with description("a fixture-driven screen inside the story explorer, on an outli
     with it("should match the row's whole name, scrolling nothing when only a longer name that starts with it is shown"):
         shown = explored_rows(self.script, _row(2, "See the plan catalog: Data Freedom", {"example": "Data Freedom"}),
                               cards=[["Atlas", 120], ["Data Freedom Plus", 700]])
-        expect(shown["scrolledTo"]).to(equal([]))
+        expect((shown["scrolledTo"], shown["panned"])).to(equal(([], False)))
 
     with it("should scroll a container whose overflow is overlay, as one that scrolls"):
         shown = explored_rows(self.script, _row(2, "See the plan catalog: Data Freedom", {"example": "Data Freedom"}), overflow="overlay")

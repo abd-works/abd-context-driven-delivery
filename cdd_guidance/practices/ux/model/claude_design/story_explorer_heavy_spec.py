@@ -590,6 +590,13 @@ with description("a story explorer whose steps link domain terms to their classe
             shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); steps()[2].pick(click('sm-term', '" + LINE_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'language " + CART_CARD + "')); return boxes().map((box) => box.languageOpen);")
             expect(shown).to(equal([True, False]))
 
+        # Review of card 4c6d34df69a4: a box opened again showed its concepts and members as the reader left them.
+        with it("should open a box closed and opened again with each concept unfolded and each member's lines folded, as a fresh box shows them"):
+            shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-fold-line', boxes()[0].sections[0].members[0].fold)); "
+                             "explorer.renderVals().pickInDock(click('sm-fold-line', boxes()[0].sections[0].fold)); explorer.renderVals().pickInDock(click('sm-card-close', '" + CART_CARD + "')); "
+                             "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); const section = boxes()[0].sections[0]; return [section.open, section.members[0].open];")
+            expect(shown).to(equal([True, False]))
+
         with it("should open a box closed and opened again with only its Summary unfolded"):
             shown = _clicked(self.explorer, "steps()[2].pick(click('sm-term', '" + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-section', 'model " + CART_CARD + "')); explorer.renderVals().pickInDock(click('sm-card-close', '" + CART_CARD + "')); steps()[2].pick(click('sm-term', '" + CART_CARD + "')); return boxes()[0].modelOpen;")
             expect(shown).to(equal(False))
