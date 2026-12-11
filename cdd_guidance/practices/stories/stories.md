@@ -168,6 +168,19 @@ Ask what is already true, what the person or system does, what someone else can 
 
 **Use concrete examples.** Provide an example for every domain concept the scenario mentions. Put real domain values in Examples so domain experts and developers can agree on the expected result. Relate examples through domain keys when the model relates them. When a cell of one examples table names an example of another table, such as a cart whose family discount is the family discount tier *from three subscriptions*, write that example's name as a link to its path on the knowledge graph, underlined, as a step links the example it observes (`++[from three subscriptions](#choose-lines/apply-family-discount/from-three-subscriptions)++`): a reader reaches that example's own values in one step, and the graph and the story explorer follow the link, never the words. Every example field must change an input, rule, or expected result, because unused data makes the behaviour harder to see.
 
+**Write each examples table as the examples of one class, each row giving why it is there.** The knowledge graph reads a table as the examples of the one class its heading links to the domain model: the class the heading over the table links, else the class its first column's header links; a link in any other column's header names what that column holds, and makes no row an example of that class. Name each example in an `example` column, and say in a `rationale` column what case it is there to show (*A plan with a recurring discount*): the story explorer labels the row by its rationale, or by its name when it gives none, so a reader sees why each example exists before reading its values. Write no column saying which scenarios an example validates: a step that links the example by its path (`++[plan atlas](#choose-lines/display-plans/plan-atlas)++`) joins it to that step's scenario, and an outline's own rows are runs of that outline, so the explorer shows each example under the scenarios that use it and opens them from its label. Hold the tables in a story's `### Examples` section or an outline's Examples table in the scenarios file, where the graph reads them and gives each row a path; a separate examples file is read into no example. An outline whose table's first column is `example` holds its own runs, an example of no class, whatever classes its steps link; to make its rows the examples of a class, put the class's linked column first.
+
+```markdown
+### Examples
+
+#### [plan](../../../src/.context/domain-model.md#plan-aggregate-root-entity)
+
+| example | rationale | monthly price | recurring discount |
+| --- | --- | --- | --- |
+| plan atlas | A plan with a recurring discount | 30 | 5 |
+| plan ace | A plan at its full price | 25 | none |
+```
+
 **Use the correct evidence mode.** For brownfield capture, inspect the running product when it exists and reconcile the Story Map and Scenarios with observed behaviour before finalizing them. For greenfield specification, agreed Scenarios define intended behaviour before production code exists.
 
 **Read carried-over behaviour from the code.** When a story moves behaviour the product already has into a new place, such as one panel doing what several windows did, read the code and the running product that do it today and write what they do as the scenario, and ask the person only about what is new to the story. The person has already decided what the product does today, so asking them again costs a reply for an answer the code holds, and a guess invents behaviour the product does not have.
