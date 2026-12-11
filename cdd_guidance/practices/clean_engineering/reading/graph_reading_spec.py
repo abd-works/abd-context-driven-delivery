@@ -536,6 +536,11 @@ with description("Clean Engineering reading code into its graph"):
         with it("should link the member to neither class of the name once two declare it"):
             expect(_types_of_till(self.fixture)).to(equal([]))
 
+        with it("should leave the member's class depending on neither class of the name"):
+            reading = self.fixture.practice.reading
+            till = next(node for node in reading.in_graph.nodes("OoadClass") if node.name == "Till")
+            expect([edge.child.name for edge in reading.graph.edges.from_parent("dependsOn", till)]).to(equal([]))
+
     with context("with a refresh that adds a class a member of another file names"):
         with before.all:
             self.fixture = practice_from_files({"shop/cart.py": "class Item:\n    pass\n", "shop/till.py": _till_of("Line")})

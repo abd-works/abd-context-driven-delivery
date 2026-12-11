@@ -63,6 +63,9 @@ UNREADABLE_FILE, UNREADABLE_REASON = "file", "reason"
 MODEL_FIDELITY, CODE_FIDELITY = "model", "code"
 # A name a type hint writes, as the code spells an identifier: each is resolved by the file the hint is written in.
 _HINT_NAME = re.compile(r"[A-Za-z_$][\w$]*")
+# The edges link_types links from a member to the classes its type names, and the members that have them.
+_TYPE_EDGES = ("hasType", "returns")
+_TYPED_MEMBERS = ("Property", "Operation", "Parameter")
 
 
 # Source files are UTF-8; a byte-order mark an editor put first is read as the file's start, not as its first character.
@@ -417,6 +420,8 @@ class ClassNodes:
         and this links the members of the files that named them, or name a class it read now, to the classes it read
         now. Every other member keeps the edges it has; linking every member of a large repository again took about
         2 s of each refresh of one file (#187)."""
+        if relinked.is_partial:
+            self._forget_links_of(relinked)
         for edge in self._in_graph.edge_index.of("properties"):
             if relinked.links(edge.child.source.file):
                 self._link_property(edge.parent, edge.child)
@@ -431,6 +436,20 @@ class ClassNodes:
             related = self._index.file(cls.source.file).class_named(target)
             if related is not None:
                 self._graph.edges.relate(kind, cls, related)
+
+    def _forget_links_of(self, relinked: "RelinkedFiles") -> None:
+        """Drop the edges a type names from each member of the files a refresh links again, and each class's
+        dependencies there, before the read links them again: ``link_types`` here, then the calls, the statements and
+        the fields (``CallLinks``, ``StatementLinks``, ``FieldLinks``), each of which links every class of those files.
+        Linking only adds edges, so a member whose type names another class now, or none, as when a class is renamed to
+        a name another file declares too, kept the old one, which a fresh read does not make."""
+        self._in_graph.edge_index.drop(
+            lambda edge: self._is_relinked_edge(edge) and edge.parent.source is not None and relinked.links(edge.parent.source.file))
+
+    def _is_relinked_edge(self, edge) -> bool:
+        if edge.kind in _TYPE_EDGES:
+            return edge.parent.type in _TYPED_MEMBERS
+        return edge.kind == "dependsOn" and edge.parent.type == "OoadClass"
 
     def add_property(self, relative: str, cls: "Node", prop: "Operation | Property") -> "Node":
         """A field the class declares, or a getter: the operation that reads it, which is the property's node. Its type
