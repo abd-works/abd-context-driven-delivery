@@ -10,6 +10,7 @@ SETTLE_SECONDS = 2
 
 
 def is_settled(modified_ns: int) -> bool:
-    """Whether a file or folder last written at modified_ns, as its ``st_mtime_ns`` gives it, was written long enough ago
-    for its time and size to show the next write."""
-    return time.time_ns() - modified_ns >= SETTLE_SECONDS * 1_000_000_000
+    """Whether a file or folder last written at modified_ns, as its ``st_mtime_ns`` gives it, is far enough from now for
+    its time and size to show the next write: counted either way, so a time in the future, as a file copied from a
+    computer whose clock runs ahead has, is trusted once it is as far ahead, rather than read again until it passes."""
+    return abs(time.time_ns() - modified_ns) >= SETTLE_SECONDS * 1_000_000_000

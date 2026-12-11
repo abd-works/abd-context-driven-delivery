@@ -175,3 +175,11 @@ with description("the stable lane asked whether the dev lane answers a project's
 
         with it("should answer what the second write holds"):
             expect(self.lanes.dev.home.served_branch).to(equal("feature-b"))
+
+    with context("with the dev lane's runtime record withdrawn since it was read"):
+        with before.each:
+            self.lanes.other_lane_answering(self.stable, self.feature)
+            self.record.unlink()
+
+        with it("should answer that no feature is served there"):
+            expect(self.lanes.dev.home.is_installed).to(equal(False))

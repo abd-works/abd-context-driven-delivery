@@ -216,9 +216,11 @@ class ReportReadings:
 
     def forget_gone(self, folder: Path, names: list[str]) -> None:
         """Forget what was kept for each report in folder that is not among names, the reports the folder now lists, so
-        a report removed holds nothing here, and one written later under its name is read."""
+        a report removed holds nothing here, and one written later under its name is read. Folders are compared as
+        resolved, since a report may have been asked by another path to the same folder."""
         listed = set(names)
-        for file in [kept for kept in self._kept if kept.parent == folder and kept.name not in listed]:
+        resolved = folder.resolve()
+        for file in [kept for kept in self._kept if kept.name not in listed and kept.parent.resolve() == resolved]:
             del self._kept[file]
 
 

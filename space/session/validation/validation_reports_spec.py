@@ -152,6 +152,16 @@ with description("a session's validation reports folder holding many reports") a
         with it("should open no report file to find it again"):
             expect(_opened_by(lambda: ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model")))).to(equal(set()))
 
+        with context("that its newest report has since been given its result"):
+            with before.each:
+                newest = self.folder / f"ddd-model-20261204T{REPORTS_PER_FIDELITY + 2:06d}.md"
+                newest.write_text("# Graph rule validation\n\nwith its result\n", encoding="utf-8")
+                newest.with_suffix(".json").write_text("{}", encoding="utf-8")
+
+            with it("should find that report"):
+                latest = ReportFile.from_fidelity(_fidelity(self.folder, "ddd-model"))
+                expect(latest.file.name).to(equal(f"ddd-model-20261204T{REPORTS_PER_FIDELITY + 2:06d}.md"))
+
     # A report removed is forgotten, so one written again under its name later, even with the time and size the first
     # had, is read again.
     with context("whose newest report was found finished, then removed and claimed again with the time and size it had"):
@@ -167,6 +177,24 @@ with description("a session's validation reports folder holding many reports") a
 
         with it("should say its validate did not finish"):
             expect(ReportFile.from_fidelity(_fidelity(self.folder, "stories-scenarios")).is_finished).to(equal(False))
+
+    # The same report can be named by two paths to one folder, such as one through its parent's ``..``, so a report
+    # removed is forgotten by whichever path it was asked by.
+    with context("whose newest report was asked by another path to the folder, then removed and claimed again with the time and size it had"):
+        with before.each:
+            _all_settled(self.folder)
+            name = f"stories-scenarios-20261204T{REPORTS_PER_FIDELITY:06d}.md"
+            self.asked = validation_report.ValidationReport(self.folder.parent / ".." / self.folder.parent.name / self.folder.name / name, SimpleNamespace(slug="stories-scenarios"))
+            newest = self.folder / name
+            finished = newest.stat()
+            _ = self.asked.is_finished
+            newest.unlink()
+            validation_report.REPORTS_FOLDER_LISTINGS.names(self.folder)
+            newest.write_bytes(_claimed_as_long_as(finished.st_size))
+            os.utime(newest, ns=(finished.st_atime_ns, finished.st_mtime_ns))
+
+        with it("should say its validate did not finish"):
+            expect(self.asked.is_finished).to(equal(False))
 
     with context("whose fidelity's newest report was claimed and never finished"):
         with it("should answer that report, so the board says its validate did not finish"):
