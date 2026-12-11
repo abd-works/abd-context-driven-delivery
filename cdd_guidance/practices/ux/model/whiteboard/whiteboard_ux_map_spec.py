@@ -113,6 +113,14 @@ with description("a mockup drawn as a Claude Whiteboard board"):
             self.details = self.parsed.find_screen("Book Details")
             self.controls = {control.name: control for control in self.details.regions[1].controls}
 
+        # Card cb71fb2804bd: a board read back under the map path 'ux-map', not the map's name, so its nodes stood at
+        # other paths than the same nodes in ux.json.
+        with it("should read back the map's name"):
+            expect(self.parsed.name).to(equal("Bookshop"))
+
+        with it("should read back each screen at the path it has in the map drawn"):
+            expect(self.details.node_path).to(equal(mockup().find_screen("Book Details").node_path))
+
         with it("should read back the screens"):
             expect([screen.name for screen in self.parsed.screens]).to(equal(["Book Details", "Checkout"]))
 

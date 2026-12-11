@@ -21,11 +21,11 @@ from pathlib import Path
 from typing import List, Optional
 
 from harness.graph.drawn_ids import DrawnPaths
-from harness.whiteboard import Arrow, BoardElement, Box, ElementId, KeepsDocumentOnBoard, Section, Shape, Whiteboard, WhiteboardNode
+from harness.whiteboard import Arrow, BoardElement, Box, ElementId, KeepsDocumentOnBoard, Label, Section, Shape, Whiteboard, WhiteboardNode
 
 from cdd_guidance.practices.ux.model.nodes import Control, Region, Screen, StoryDemoControl, Transition
 from cdd_guidance.practices.ux.model.served import NavType, Served
-from cdd_guidance.practices.ux.model.ux_map import UxMap
+from cdd_guidance.practices.ux.model.ux_map import UNNAMED, UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
 from harness.guidance.practice_formats import Written
 
@@ -223,6 +223,10 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
     facts_left_out = ("interactions", "description", "image", "prototype", "view", "theme", "theme_tokens", "layout", "label", "order", "shown")
     first_left = 80
     first_top = 120
+    # The label above the screens that names the map, so a board read back is the same map, at the same paths, as the
+    # ux.json it was drawn from: one id whatever the map is called, so a rename keeps the label where it was put.
+    map_label_id = ElementId("map")
+    map_label_top = 40
 
     def reads_file(self, file: Path, text: str) -> bool:
         """A board that draws a UX screen; any other board is another practice's, such as a story map."""
@@ -252,8 +256,10 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
         return self.board().save()
 
     def board(self) -> Whiteboard:
-        """This map as a board: its screens side by side, then its transitions."""
+        """This map as a board: its name above, then its screens side by side, then its transitions."""
         board = Whiteboard()
+        if self.name != UNNAMED:
+            board.add(Label(self.map_label_id, x=self.first_left, y=self.map_label_top, text=self.name, size="large"))
         left = self.first_left
         for screen in self.screens:
             screen.lay_out(left, self.first_top)
@@ -265,8 +271,10 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
 
     def parse(self, text: str, file: str = "") -> UxMap:
         """A new map of this format, read from a board's text by where its elements sit."""
-        ux_map = type(self).create()
-        ux_map._take_board(Whiteboard.from_text(text).holding({"screen"}, "UX screen"))
+        board = Whiteboard.from_text(text).holding({"screen"}, "UX screen")
+        named = board.element(self.map_label_id)
+        ux_map = type(self).create(named.text.strip() if isinstance(named, Label) and named.text.strip() else UNNAMED)
+        ux_map._take_board(board)
         return ux_map
 
     def _take_board(self, board: Whiteboard) -> None:
