@@ -396,6 +396,32 @@ with description("Clean Engineering reading code into its graph"):
         with it("should no longer list the file deleted as one that does not parse"):
             expect(self.shop.get_fact("unreadable_sources") or []).to(equal([]))
 
+    # Card 7628576f6be6: a graph saved to JSON and read back keeps each file that does not parse as its path and reason
+    # apart, so the source-parses rule reports it from the graph read back as from the graph read.
+    with context("with a folder holding a file that does not parse, its graph saved and read back"):
+        with before.all:
+            from harness.graph.graph import Graph
+            from harness.graph.rule_context import RuleCheckContext
+            from harness.graph.rule_fixture import SchemaRuleRun
+            from harness.graph.saved_graph import SavedGraph
+            from cdd_guidance.practices.clean_engineering.rules.rule_examples import BY_SLUG
+
+            fixture = practice_from_files({"shop/.context/module-context.md": "# Shop\n", "shop/cart.py": _CART, "shop/broken.py": _BROKEN})
+            fixture.practice.reading.in_graph.rule_run.check()
+            graph = Graph()
+            graph.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(fixture.practice.reading.graph).text))
+            restored = graph.practices.named(fixture.practice.key)
+            self.shop = next(node for node in restored.reading.in_graph.nodes("Module") if node.name == "shop")
+            self.reported = SchemaRuleRun(BY_SLUG["source-parses"], RuleCheckContext(restored)).node_hits(self.shop)
+
+        with it("should keep the file on its folder as the same path and reason"):
+            expect(self.shop.get_fact("unreadable_sources")).to(equal([_BROKEN_REASON]))
+
+        with it("should report the file with its path and reason"):
+            expect(self.reported).to(equal([
+                "Source file shop/broken.py: Python does not parse at line 1: invalid syntax; fix it so its classes can be checked."
+            ]))
+
     # Card 6f0dc3a37b1d: the documentation a sibling wrote is kept only while the file is as the read that parsed it
     # found it, so an edit the kept time and size cannot tell apart, or one made while a read parsed the file, is read.
     with context("with a sibling edited while a read parses it"):
