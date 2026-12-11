@@ -147,6 +147,9 @@ class PersistentNode(ModelNode):
     # Each class of persistent node, by the name a change records it with, so a change in the log replays on the class
     # it was made on.
     kinds: dict[str, type[PersistentNode]] = {}
+    # Whether the last level of its path is its name, as a story's is, so a rename gives it the path its new name gives
+    # (``Graph.node_changed_by``); a kind whose path its place gives, as a step's ``step-2``, keeps its path through one.
+    path_names_it = True
 
     def __init_subclass__(cls, **named: Any) -> None:
         super().__init_subclass__(**named)

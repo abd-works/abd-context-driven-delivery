@@ -954,6 +954,8 @@ class Increment(StoryNode):
 class Step(CodeHeld):
     _semantic_type_name = "Step"
     on_the_thin_slice = False
+    # A step is at the path its place among its scenario's steps gives it, `step-2`, which a rename leaves as it was.
+    path_names_it = False
     graph_facts = ("keyword", "text", "written_text", "phase", "concepts", "values", "linked_terms", "actor", "continuation", "callees", "body_text", "realization_calls", "realization_nested_calls", "realization")
 
     @classmethod

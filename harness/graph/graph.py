@@ -1979,11 +1979,17 @@ class Graph(GraphExplorer):
     def _path_after_renames(self, change: NodeChange) -> str:
         """The path the node change was made on holds now, after the renames the log keeps from change on: a format
         switched on after a node was renamed writes the rename on the node the graph holds at its new path, which the
-        rename's own name gives it (``Name.kebab``), and so does each later rename of it or of a node above it."""
+        rename's own name gives it (``Name.kebab``), and so does each later rename of it or of a node above it. A
+        rename of a node whose path its place gives, as a step's ``step-2`` (``PersistentNode.path_names_it``), leaves
+        every path as it was."""
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import PersistentNode
+
         path = change.node_path
         for later in self.changes.after(change.position - 1):
             renamed_to = later.arguments.get("name")
-            if later.operation != "rename" or renamed_to is None:
+            kind = PersistentNode.kinds.get(later.node_type)
+            if later.operation != "rename" or renamed_to is None or (kind is not None and not kind.path_names_it):
                 continue
             if path == later.node_path or path.startswith(f"{later.node_path}/"):
                 parent, _, _ = later.node_path.rpartition("/")

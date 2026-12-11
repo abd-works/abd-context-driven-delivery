@@ -2123,6 +2123,23 @@ with description("a story map edited through its tools") as self:
             with it("should write no scenarios file in the story's folder"):
                 expect((self.project.root / FIRST_SCENARIOS_FILE).exists()).to(be_false)
 
+        # Card f21325449365: a step is at a path its place gives it (step-1), not its name, so a step renamed, then its
+        # scenario renamed, is found again at the scenario's new path and its own step-1 when a format behind writes it.
+        with context("with a step renamed, then its scenario renamed"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(FIRST_SCENARIOS_FILE, "# Story: Open Story UI Side Panel From Chat Bar\n\n## Scenario: Press opens the editor\n\n*When* the Person presses the side panel button\n")
+                step = _part_named(self.project.call("story-map.show", file=FIRST_SCENARIOS_FILE), "the Person presses the side panel button")
+                self.project.call("step.rename", **_subject(step), name="the Person presses the side panel's button")
+                self.project.call("scenario.rename", **self.project.named("Press opens the editor", FIRST_SCENARIOS_FILE), name="Press shows the editor")
+                call = ToolCall({}, self.project.root)
+                graph = call.session.graph
+                renamed = next(change for change in graph.changes.after(0) if change.node_type.endswith(".Step") and change.operation == "rename")
+                self.found = graph.node_changed_by(renamed, call)
+
+            with it("should find the step at its scenario's new path and its own place"):
+                expect(self.found.read_path).to(equal(f"{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/press-shows-the-editor/step-1"))
+
         with context("with an epic renamed"):
             with before.all:
                 self.project = _snapshot_project()
