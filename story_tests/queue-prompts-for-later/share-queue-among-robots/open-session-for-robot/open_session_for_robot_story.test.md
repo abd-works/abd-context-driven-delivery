@@ -48,8 +48,8 @@
 
 *Given* sub-agent mode is on, and session per robot is off
 *When* the Person switches session per robot on
-*Then* a dialog opens offering what closing a robot's session does, as the close dialog offers it: a handoff, commit, push, merge, delete the branch and delete the worktree, none chosen
-*When* the Person chooses a handoff, commit, push and merge, and confirms
+*Then* a dialog opens offering what closing a robot's session does, as the close dialog offers it: a handoff, commit, push, merge, delete the branch and delete the worktree, with only delete the worktree chosen
+*When* the Person also chooses a handoff, commit, push and merge, unchooses delete the worktree, and confirms
 *Then* session per robot is on, and every robot keeps those close choices
 
 #### Scenario: A robot closes its session with the close choices when its work is done
