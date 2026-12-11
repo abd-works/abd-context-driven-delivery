@@ -10,7 +10,7 @@ from __future__ import annotations
 import threading
 import time
 from contextlib import contextmanager
-from typing import Iterator
+from typing import Callable, Iterator
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
@@ -18,6 +18,8 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 # How often a call waiting for another tells its own caller what it waits on: a client hears nothing else while it
 # waits, and Claude Code gives up on a call it has heard nothing from for five minutes.
 WAIT_REPORT_SECONDS = 10.0
+# How often a call waiting for the lock unless something becomes true asks again whether it has (``taken_unless``).
+UNLESS_ASKED_SECONDS = 0.05
 
 
 class ThreadWaits:
@@ -76,12 +78,32 @@ class WaitedLock:
         self._holder: ToolCall | None = None
 
     def __enter__(self) -> WaitedLock:
+        self.taken_unless(lambda: False)
+        return self
+
+    def taken_unless(self, stop: Callable[[], bool]) -> bool:
+        """Take the lock, waiting as ``with`` does, unless stop becomes true while this thread waits for it, which it is
+        asked every ``UNLESS_ASKED_SECONDS``: whether the lock was taken. A caller that took it releases it
+        (``release``). An edit waits so for the graph's reads, and stops waiting once the call holding them builds in a
+        worker, which it can make its change beside."""
         if not self._lock.acquire(blocking=False):
             with THREAD_WAITS.waiting():
-                while not self._lock.acquire(timeout=self._report_seconds):
-                    report_progress(self.waited_for)
+                if not self._waited_for_unless(stop):
+                    return False
         self._taken()
-        return self
+        return True
+
+    def _waited_for_unless(self, stop: Callable[[], bool]) -> bool:
+        """Wait for the lock until it is taken or stop is true, telling the caller what it waits on every report
+        interval; whether it was taken."""
+        reported = time.monotonic()
+        while not self._lock.acquire(timeout=min(UNLESS_ASKED_SECONDS, self._report_seconds)):
+            if stop():
+                return False
+            if time.monotonic() - reported >= self._report_seconds:
+                report_progress(self.waited_for)
+                reported = time.monotonic()
+        return True
 
     def __exit__(self, *_exc: object) -> None:
         self.release()

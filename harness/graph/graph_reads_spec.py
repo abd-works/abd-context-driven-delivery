@@ -486,3 +486,121 @@ with description("a graph opened again from the graph saved for its folder, then
 
         with it("should read nothing when opened again with the same overlays"):
             expect(self.build.runs).to(equal(0))
+
+
+class ReplayedLog:
+    """A graph's Change Log replay made to stand for one whose changes wait on the shop's practice, which loads a node
+    of it as each change is replayed, as a story map's change loads the map (``current_of``): how many builds ran while
+    the replay ran, and which classes the replay found."""
+
+    def __init__(self, graph: Graph) -> None:
+        self.builds_while_replaying = 0
+        self.found: set[str] = set()
+        build = counted(graph)
+        graph.practices_behind_on_log = lambda: ["clean_engineering"]
+
+        def replayed() -> None:
+            before = build.runs
+            graph.reads.current(False, ["clean_engineering"])
+            self.builds_while_replaying = build.runs - before
+            self.found = classes_held(graph)
+
+        graph.replayed_from_log = replayed
+
+
+# Card 0e0b37790f77: a node tool's load after a cdd server restart replayed the Change Log, and each change it replayed
+# loaded its story map, which made the graph current again from inside the replay: the story practice, unchecked since
+# the restart, read its changed files in the cdd server's own process while the tool's call waited minutes.
+with description("a graph opened again from the graph saved for its folder, replaying its Change Log as a view of another practice loads it") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-replayed-again-"))
+        saved_shop(self.folder)
+        (self.folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+        graph = opened_again(self.folder)
+        self.replay = ReplayedLog(graph)
+        graph.reads.current(False, ["ux"])
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should read nothing while the replay runs"):
+        expect(self.replay.builds_while_replaying).to(equal(0))
+
+    with it("should replay against the files of the practice its changes wait on as they are now"):
+        expect(self.replay.found).to(equal({"Trolley", "Till", "Basket", "Receipt"}))
+
+
+class BuildGoneApart:
+    """Another call holding a graph's reads, as an after-edit check's refresh holds them while it chooses its files,
+    whose build goes to its worker once an edit waits for the reads, and holds them until it is let go."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._graph = graph
+        self._holding = threading.Event()
+        self._asked = threading.Event()
+        self._let_go = threading.Event()
+        asked_beside = graph.reads._beside_a_build
+
+        def beside() -> bool:
+            answer = asked_beside()
+            self._asked.set()
+            return answer
+
+        graph.reads._beside_a_build = beside
+        self._thread = threading.Thread(target=self._held, daemon=True)
+        self._thread.start()
+        self._holding.wait(10)
+
+    def _held(self) -> None:
+        changing = self._graph.reads.changing
+        changing.taken_unless(lambda: False)
+        try:
+            self._holding.set()
+            self._asked.wait(10)
+            self._graph.build.running_apart = True
+            self._let_go.wait(10)
+            self._graph.build.running_apart = False
+        finally:
+            changing.release()
+
+    def let_go(self) -> None:
+        self._let_go.set()
+        self._thread.join(10)
+
+
+class EditWaiting:
+    """An edit made in place on a graph on a thread of its own: whether it was made, and whether the server's turn was
+    held as it was."""
+
+    def __init__(self, graph: Graph, file: Path) -> None:
+        self.turn_held: list[bool] = []
+        self.made = threading.Event()
+        threading.Thread(target=lambda: graph.reads.changed_in_place([file], self._change) and self.made.set(), daemon=True).start()
+
+    def _change(self) -> bool:
+        self.turn_held.append(SERVER_TURN.locked())
+        return True
+
+
+# Card 0e0b37790f77: a graph.batch edit held the change log's turn and waited for the graph's reads, which an after-edit
+# check's refresh held through its worker's build; a node tool's load waited for the turn behind it, and both waited out
+# the build. The edit had asked whether a build ran apart before the check's build went to its worker, and never again.
+with description("a graph's edit in place, waiting for another call that then builds in a worker") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-edit-beside-"))
+        saved_shop(self.folder)
+        graph = opened_again(self.folder)
+        build = BuildGoneApart(graph)
+        edit = EditWaiting(graph, self.folder / FIRST)
+        self.made_while_held = edit.made.wait(5)
+        self.turn_held = list(edit.turn_held)
+        build.let_go()
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should be made while the other call's worker builds"):
+        expect(self.made_while_held).to(equal(True))
+
+    with it("should be made in the server's turn"):
+        expect(self.turn_held).to(equal([True]))

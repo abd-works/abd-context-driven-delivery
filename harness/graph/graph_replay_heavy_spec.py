@@ -79,10 +79,10 @@ class _StoppedProject:
     def _hand_edit_then_replay(self):
         replayed_once, drawing = self._replayed_once, self.root / _DRAWING
 
-        def hand_edited(reads: GraphReads) -> None:
+        def hand_edited(reads: GraphReads, apart: bool) -> None:
             if not reads._replayed and reads.holds_whole_read:
                 drawing.write_text(drawing.read_text(encoding="utf-8").replace("</root>", _HAND_CELL), encoding="utf-8")
-            replayed_once(reads)
+            replayed_once(reads, apart)
         return hand_edited
 
     def _counted_refresh(self):

@@ -116,6 +116,8 @@ class GraphReads:
         self.changing = WaitedLock()
         # Whether the changes its Change Log keeps were replayed once the graph held the files as they are (``current``).
         self._replayed = False
+        # The thread replaying the Change Log now, whose node loads make the graph current again and read nothing.
+        self._replaying_on: threading.Thread | None = None
         self._stale_because: GraphRebuilt | None = None
         # Whether the whole working copy is being read: the practices are opened empty before the read, so the graph
         # holds nothing whole to be read from until it ends.
@@ -296,27 +298,48 @@ class GraphReads:
         other files stay as the manifest kept them, so the next current naming no practice finds them changed and reads
         them. The whole working copy is still read again when what the graph was read from changed."""
         rebuilt = self._made_current(apart, practices, files)
-        self._replayed_once()
+        self._replayed_once(apart)
         return rebuilt
 
-    def _replayed_once(self) -> None:
+    def _replayed_once(self, apart: bool) -> None:
         """The first time the graph holds the files as they are now, replay every change its Change Log keeps that an
         active format has not written (``Graph.replayed_from_log``), such as a change kept before a stopped server wrote
         it: the files hold each change their format has passed, and the graph read them as they are, so no change is
-        made twice. A log that cannot be read refuses the load, and it is replayed again on the next."""
+        made twice. A log that cannot be read refuses the load, and it is replayed again on the next.
+
+        The practices whose changes wait are made current first, once, built where apart says, as the call that loads
+        the graph builds: a call naming another practice, such as a UX screen's, checked only its own files. It waits
+        for a change another call is making, rather than read the graph as last held, since the replay writes from it;
+        the graph's reads are let go of before the replay, whose edits take the change log's turn and then the reads,
+        as every edit takes them. The replay
+        then runs against the graph as it holds them: each node it loads makes the graph current again (``current_of``),
+        and on the replaying thread that reads nothing, so a log of many changes never reads the working copy again for
+        each one, in this process, while the call that loaded the graph waits."""
         graph = self._graph
         if self._replayed or graph.scope.folder is None or not self.holds_whole_read:
             return
         # Set before the replay, whose node loads make the graph current again, so they do not replay it a second time.
         self._replayed = True
         try:
-            graph.replayed_from_log()
+            waiting = graph.practices_behind_on_log()
+            if waiting:
+                # Held here, so a load another call makes now is waited for, never read as last held.
+                with self.changing:
+                    self._made_current(apart, waiting, None)
+            self._replaying_on = threading.current_thread()
+            try:
+                graph.replayed_from_log()
+            finally:
+                self._replaying_on = None
         except ChangeLogUnreadable:
             self._replayed = False
             raise
 
     def _made_current(self, apart: bool, practices: list[str] | None, files: list[Path] | None) -> GraphRebuilt | None:
         graph = self._graph
+        if self._replaying_on is threading.current_thread():
+            # A node the Change Log's replay loads: the replay runs against the graph as made current before it.
+            return None
         if practices is not None and self.holds_whole_read and not self._unchecked.intersection(practices):
             # Objects loaded through the API from a graph already loaded and checked read no file: every edit changes
             # the nodes and writes the files from them, and files are read only on load, when a command asks for a
@@ -454,24 +477,33 @@ class GraphReads:
 
         While another call's worker builds, as the warm read after a restart reads the changed code for minutes, the
         edit is made at once in the server's turn rather than waiting for it: the graph changes only as the worker's
-        answer is taken, and the files are read again after that (``_read_edited_beside_build``).
+        answer is taken, and the files are read again after that (``_read_edited_beside_build``). An edit that began
+        waiting before the other call's build went to its worker, as an after-edit check's refresh does once it has
+        chosen its files, stops waiting then and is made beside it too, so the edit, and every call waiting for the
+        change log's turn it holds, never waits out the worker.
 
         The explorer trees are not placed for change: a node's parent and children place them as they are read
         (``Node.parent``), and a change that moves a node queues its practice's tree to be placed again, so an edit
         answers without placing every node of a practice it never reads the tree of."""
-        if self._beside_a_build():
+        if self._beside_a_build() or not self.changing.taken_unless(self._beside_a_build):
             with SERVER_TURN:
                 return self._changed_beside_build(files, change)
-        with self.changing:
-            since = self._graph.build.revision
-            if not change():
-                return False
-            self._graph.build.changed_by(files, since)
-            manifest = self._graph.manifest
-            if manifest is not None:
-                self._graph.manifest = manifest.read_with_added(files)
-            self.changed_unsaved()
-            return True
+        try:
+            return self._changed_holding(files, change)
+        finally:
+            self.changing.release()
+
+    def _changed_holding(self, files: list[Path], change: Callable[[], bool]) -> bool:
+        """Make change on the graph while holding its reads, keeping files as read when it was made."""
+        since = self._graph.build.revision
+        if not change():
+            return False
+        self._graph.build.changed_by(files, since)
+        manifest = self._graph.manifest
+        if manifest is not None:
+            self._graph.manifest = manifest.read_with_added(files)
+        self.changed_unsaved()
+        return True
 
     def _beside_a_build(self) -> bool:
         """Whether another call holds the graph while its worker builds, and the graph holds the whole working copy, so

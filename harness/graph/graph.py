@@ -1893,6 +1893,13 @@ class Graph(GraphExplorer):
 
         return NodeBatch(self, call or ToolCall()).answered(edits)
 
+    def practices_behind_on_log(self) -> list[str]:
+        """The key of each practice the graph holds with a change its Change Log keeps that an active format of it has
+        not written: what a replay as the graph loads (``replayed_from_log``) makes changes on."""
+        log = self.changes
+        behind = {each.practice for each in self.active_fidelity_formats if log.waiting_for(each)}
+        return [key for key in self.practices.roots_by_key if key in behind]
+
     def replayed_from_log(self) -> FormatsSynched:
         """Replay each change the Change Log keeps after the position an active format has written, in the order made,
         as a graph loads: the graph holds every change the files hold, which it read as they are, so each change is
