@@ -115,3 +115,41 @@ with description("a building block moved before its aggregate's root, which hang
 
     with it("should hold every node's children of the file in the order a read of the file gives them"):
         expect(_children_as_read(self.graph)).to(equal(_children_as_read(_read(self.root))))
+
+
+# Issue 203: a class's members read again from its code walked every node of the practice once for each member line,
+# twice for each member added, and dropped each member it read again with an edge drop of its own.
+_LEDGER_CODE = "shop/ledger.py"
+_LEDGER = "class Ledger:\n    def post(self, entry: str) -> str:\n        return entry\n\n    def total(self) -> int:\n        return 0\n"
+_LEDGER_GROWN = _LEDGER + "\n    def close(self) -> None:\n        return None\n"
+_OTHER_NODES = 600
+
+
+with description("a class's members read again from its code, in a practice of many other nodes"):
+    with before.each:
+        from cdd_guidance.practices.clean_engineering.model.base_class_model import _MEMBER_KINDS
+        from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
+        from harness.graph.graph import PracticeNodes
+
+        fixture = practice_from_files({"shop/.context/module-context.md": "# shop\n", _LEDGER_CODE: _LEDGER})
+        self.in_graph = fixture.practice.reading.in_graph
+        for at in range(_OTHER_NODES):
+            self.in_graph.add_file("Operation", f"other/step{at}.py")
+        ledger = next(node for node in self.in_graph.nodes("OoadClass") if node.name == "Ledger")
+        root = Path(self.in_graph.source_root)
+        ledger.practice.reading.graph.file_texts.write(root / _LEDGER_CODE, _LEDGER_GROWN.splitlines(keepends=True))
+        ledger.source.end_line = len(_LEDGER_GROWN.splitlines())
+        self.walks = []
+        every = PracticeNodes.nodes
+        PracticeNodes.nodes = lambda part, type=None: (self.walks.append(part) if type is None else None, every(part, type))[1]
+        try:
+            MovedInGraph(self.in_graph, _LEDGER_CODE).parts_read_again(ledger, _MEMBER_KINDS)
+        finally:
+            PracticeNodes.nodes = every
+        self.members = sorted(edge.child.name for edge in self.in_graph.edge_index.leaving(ledger) if edge.child.type == "Operation")
+
+    with it("should hold every member the code now declares"):
+        expect(self.members).to(equal(["close", "post", "total"]))
+
+    with it("should walk no node of the practice but the class's own"):
+        expect(self.walks).to(equal([]))

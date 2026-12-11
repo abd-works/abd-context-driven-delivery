@@ -1301,6 +1301,16 @@ class PracticeNodes:
         node = Node(self.practice, NodeIdentity(type=type, node_id=node_id, name=name or Path(relative).stem), source)
         return self.add(node, node_id, Location(source.file, source.start_line, source.end_line))
 
+    def holding_mark(self) -> dict[str, int]:
+        """How many nodes of each type the practice holds now, which ``held_since`` finds the nodes held after by."""
+        return {kind: len(group) for kind, group in self._by_type.items()}
+
+    def held_since(self, mark: dict[str, int]) -> list[Node]:
+        """The nodes held since mark (``holding_mark``) was taken, each type's in the order they were held, read off
+        the end of each type's nodes rather than by walking them all (#203). It holds while no node is dropped in
+        between, as while a read records one part."""
+        return [node for kind, group in self._by_type.items() for node in group[mark.get(kind, 0):]]
+
     def hold(self, node: Node) -> None:
         """Keep node, one of this practice's, by its type and its id."""
         self.graph.build.changed()

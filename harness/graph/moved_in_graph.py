@@ -149,15 +149,25 @@ class MovedInGraph:
             return False
         dropped = [edge.child for edge in self._parts_of(node) if edge.child.type in kinds and self._is_read_here(edge.child)]
         following = self._following(node, dropped)
-        for part in dropped:
-            self._removed(part)
-        held = {each.source.start_line for each in self._nodes.nodes() if self._is_read_here(each)}
+        self._removed_together(node, dropped)
+        held = {each.source.start_line for each in self._read_here_under(node)}
         for line in range(node.source.start_line + 1, (node.source.end_line or node.source.start_line) + 1):
             taken = self.added_from(parts, line, node) if line not in held else None
             edge = self._nodes.edge_index.direct_edge(taken) if taken is not None else None
             if edge is not None and following.get(edge.kind) is not None:
                 self._nodes.edge_index.move_before(edge.kind, taken, following[edge.kind])
         return True
+
+    def _removed_together(self, node: Node, parts: list[Node]) -> None:
+        """Make the removal of parts, node's parts read from this file, as ``_removed`` makes each, in one drop: every
+        node under them read from this file dropped with the edges joining one, found by node, and node's count of
+        children counted again once."""
+        if not parts:
+            return
+        self._drop([each for part in parts for each in self._read_here_under(part)])
+        self._file_dropped_when_empty()
+        self._count_children_of(node)
+        self._tree_placed_again()
 
     def _following(self, node: Node, parts: list[Node]) -> dict[str, Node | None]:
         """By each kind of edge node hangs parts by, the first child it hangs by that edge after the last of parts that
@@ -190,10 +200,10 @@ class MovedInGraph:
         made = parts.part_at_line(line)
         if made is None:
             return None
-        held = {id(node) for node in self._nodes.nodes() if self._is_read_here(node)}
+        mark = self._nodes.holding_mark()
         with schema_sync_paused():
             parts.recorded(made, parent)
-        node = next((node for node in self._nodes.nodes() if id(node) not in held and self._is_read_here(node) and node.source.start_line == line), None)
+        node = next((node for node in self._nodes.held_since(mark) if self._is_read_here(node) and node.source.start_line == line), None)
         if node is not None:
             self._placed(node, parent)
         return node
