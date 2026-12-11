@@ -3,6 +3,7 @@ under it, which an edit rendering the node writes over, and no other line of the
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 
@@ -11,6 +12,11 @@ from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines, wi
 from cdd_guidance.practices.stories.model.story_map import Epic, StoryNode
 from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_STORY_PATTERN
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
+
+from cdd_guidance.practices.stories.model.markdown.scenario_file import ends_story_notes
+
+# A markdown heading, of one to six marks.
+_MARKED_HEADING = re.compile(r"^#{1,6}\s+\S")
 
 if TYPE_CHECKING:
     from harness.graph.file_texts import FileTexts
@@ -32,6 +38,12 @@ class OutlineNodeLines(HeadingNodeLines):
 
     def ends_outline(self, line: str) -> bool:
         return bool(_DOCUMENT_SECTION.match(line))
+
+    def heading_held_in(self, description: str) -> Optional[str]:
+        """The first line of description an outline story map would read as more than a description: a heading of any
+        level, which the outline's reading takes as an epic, a story or a section of its own; none when it holds
+        none."""
+        return next((line for line in description.splitlines() if _MARKED_HEADING.match(line) or self.heads_next(line)), None)
 
     def heading_put_after(self, part: StoryNode, level: int, under: bool) -> int:
         """Put in the heading of part, an epic or story just added, at level, carrying part's identity, just after its
@@ -57,8 +69,25 @@ def heading_lines(node: Node, texts: FileTexts, place: Optional[Location]) -> He
     outline heads it (*OutlineNodeLines*), in a scenarios file as a markdown heading heads it, up to the next heading
     (*HeadingNodeLines*)."""
     file = (place or node.source).file
-    headed = OutlineNodeLines if is_story_map_file(Path(node.practice.reading.in_graph.source_root) / file) else HeadingNodeLines
+    headed = OutlineNodeLines if is_story_map_file(Path(node.practice.reading.in_graph.source_root) / file) else NotesNodeLines
     return headed(node, texts, place)
+
+
+class NotesNodeLines(HeadingNodeLines):
+    """*NotesNodeLines* are the lines a scenarios file writes a story or sub-epic on: its heading, and the notes under
+    it, as the file's reading takes them (``ends_story_notes``): every line up to its scenarios, backgrounds, examples or
+    Behaviors heading, the next story or sub-epic, or a step, so a heading of other words, such as Domain terms or
+    Evidence, stays in its notes."""
+
+    def heads_next(self, line: str) -> bool:
+        return ends_story_notes(line)
+
+    def heading_held_in(self, description: str) -> Optional[str]:
+        """The first line of description that would not be read back as part of it: one that ends the notes, or a
+        heading as high as the node's own, which would head a part of the file's outline; none when every line is
+        read back."""
+        own = self.level_of(self.text[0])
+        return next((line for line in description.splitlines() if self.heads_next(line) or self.level_of(line) <= own), None)
 
 
 def outline_level(line: str) -> int:

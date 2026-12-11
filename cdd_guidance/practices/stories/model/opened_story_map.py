@@ -210,25 +210,57 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
     def save_described(self, part: StoryNode) -> StoryMap:
         """Save the description edit of part, made on the map last shown, by rendering it through the markdown adapter
-        on its own lines in this file (*StoryNode* ``rendered_on``), every other line left as it was, and giving the graph's node read from
-        this file the description (*MovedInGraph* ``given_descriptions``); answer the map as it then holds it. An epic or
-        story edited through a scenarios file keeps its description on the story map the graph read it from, so it is
-        written there (``_described_on``), and one no story map holds under its heading in the scenarios file. Refused
-        when the graph holds no node of part read from this file."""
+        on its own lines in this file (*StoryNode* ``rendered_on``), every other line left as it was, and giving the
+        graph's node read from this file the description (*MovedInGraph* ``given_descriptions``); answer the map as it
+        then holds it. An epic or story edited through a scenarios file is written there, under the heading the file
+        names it by, as its notes (``_save_notes``). A description holding a heading the file would read as more than
+        the description is refused (``_refuse_headings_held``), as is one the graph holds no node of read from this
+        file."""
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Increment, Scenario
 
         if isinstance(part, Increment):
             return self._save_increment_described(part)
-        on_map = is_story_map_file(self._path)
-        holding = self._map_holding(part) if not on_map and not isinstance(part, Scenario) else None
-        if holding is not None:
-            return self._described_on(holding, part)
+        if not is_story_map_file(self._path) and not isinstance(part, Scenario):
+            return self._save_notes(part)
         nodes = self._nodes_read_here(part)
         if not nodes:
             self._refused_off_own_lines()
+        self._refuse_headings_held(part, [(node, None) for node in nodes])
         described = {"description": part.description_text}
         return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "edit_description", described), lambda in_graph: in_graph.given_descriptions({part.read_path: part.description_text})))
+
+    def _save_notes(self, part: StoryNode) -> StoryMap:
+        """Save the description of part, an epic or story edited through this scenarios file, as the notes under the
+        heading this file names it by, its Domain terms and Evidence among them: the heading of its node read from this
+        file, and each heading this file writes a node read from the story map under (``StoriesReading.headings_of``),
+        rendered through the markdown adapter (*StoryNode* ``rendered_on``), and the graph's nodes at its path given the
+        notes (*MovedInGraph* ``given_notes``). Refused, naming the story map that holds it, when this file names it under
+        no heading."""
+        nodes = self._nodes_read_here(part)
+        places = [(node, place) for node in self._graph_nodes(part) for place in self._practice.reading.headings_of(node) if place.file == self._file_in_graph]
+        if not nodes and not places:
+            holding = self._map_holding(part)
+            raise StoryMapEditRefused(part, "edit_description", f"{self.file} names {part.name} under no heading of its own" + (f"; edit its description through {holding.file}, which holds it" if holding is not None else ""))
+        self._refuse_headings_held(part, [*((node, None) for node in nodes), *places])
+        described, text = {"description": part.description_text}, part.description_text
+        headings = [(place, lambda node=node, place=place: part.rendered_on(node, place, "edit_description", described)) for node, place in places]
+        return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "edit_description", described), lambda in_graph: in_graph.given_notes(part.read_path, text), None, headings))
+
+    def _refuse_headings_held(self, part: StoryNode, spans: list[tuple[Node, Location | None]]) -> None:
+        """Refuse part's description (*StoryMapEditRefused*) when it holds a heading the file of one of spans, each a
+        node of part and the place a file heads it at (none for the lines it is read from), would read as more than
+        the description (``heading_held_in``), such as an epic or story of an outline story map, or a scenario or a
+        heading as high as the story's own in a scenarios file, naming the heading: written, the next read would end
+        the description there and take the heading as a part of its own."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.outline_node_lines import heading_lines
+
+        texts = self._session.graph.file_texts
+        for node, place in spans:
+            held = heading_lines(node, texts, place).heading_held_in(part.description_text)
+            if held is not None:
+                raise StoryMapEditRefused(part, "edit_description", f"its description holds the heading '{held}', which {(place or node.source).file} would read as more than its description; write it as text, or as a heading below the node's own")
 
     def _map_holding(self, part: StoryNode) -> OpenedStoryMap | None:
         """The story map the knowledge graph read part from, opened in the session; none when it read part from no
@@ -236,12 +268,6 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         root = Path(self._practice.reading.in_graph.source_root)
         held = [root / node.source.file for node in self._graph_nodes(part) if node.source is not None]
         return next((OpenedStoryMap(path, self._session) for path in held if is_story_map_file(path) and path.resolve() != self._path), None)
-
-    def _described_on(self, holding: OpenedStoryMap, part: StoryNode) -> StoryMap:
-        """Save part's description, an epic or story edited through this file, on holding, the story map that holds it,
-        as an edit of that map's own node, then answer this file's map as the graph then holds it."""
-        holding.shown().part_with(part.read_path).edit_description(part.description_text)
-        return self.shown()
 
     def _lines_of(self, node: Node) -> NodeLines:
         """The lines node is written on, as its file's format writes them: an outline story map's
@@ -571,13 +597,15 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         if self._is_scenario_here(added) or self._is_scenario_here(parent):
             return self._save_added_to_scenarios(added, parent)
         # The story map's module imports this one.
-        from cdd_guidance.practices.stories.model.story_map import Epic, Story
+        from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Story
 
         if isinstance(parent, Story) and parent.scenarios == [added] and is_story_map_file(self._path):
             holding = self._scenarios_file_holding(parent)
             if holding is not None:
                 return self._scenario_added_on(holding, parent, added)
             return self._save_first_scenarios_file(parent)
+        if isinstance(parent, Scenario) and not is_story_map_file(self._path):
+            raise StoryMapEditRefused(added, "save", f"the knowledge graph holds no scenario {parent.read_path} read from {self.file} at this moment, as when a read of the file was taking its nodes again; send the edit again")
         if not isinstance(added, (Epic, Story)):
             self._refused_off_own_lines()
         return self._save_added_to_map(added, parent)

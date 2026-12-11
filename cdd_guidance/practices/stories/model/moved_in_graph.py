@@ -15,6 +15,7 @@ from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 
 from cdd_guidance.practices.stories.model.story_recording import StoryRecording
+from cdd_guidance.practices.stories.model.term_links import term_targets
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
@@ -29,6 +30,9 @@ _MOVED_KINDS = ("decomposedInto", "holds")
 _UNDER_KINDS = ("decomposedInto", "scenarios", "background", "steps", "ands", "examples")
 # The fact a story map node keeps the paragraphs under its heading in.
 _DESCRIPTION_FACT = "description_text"
+# What a story or sub-epic's scenarios file writes under its heading, and where each domain term those notes link leads.
+_NOTES_FACT = "notes"
+_TERM_TARGETS_FACT = "term_targets"
 
 
 @dataclass(frozen=True)
@@ -414,6 +418,17 @@ class StoryMovedInGraph(MovedInGraph):
             self._describe(node, descriptions[path])
         self._tree_placed_again()
         return True
+
+    def given_notes(self, path: str, notes: str) -> bool:
+        """Give the story or sub-epic at path notes, the lines under the heading this scenarios file names it by, which
+        the edit already wrote there, and the target each domain term they link names: on each node the graph holds at
+        path, the one read from the story map among them, since a story keeps one set of notes; whether the graph held
+        any, and so took the edit."""
+        held = self._held(path)
+        for node in held:
+            self.fact_given(node, _NOTES_FACT, notes)
+            self.fact_given(node, _TERM_TARGETS_FACT, term_targets(notes))
+        return bool(held)
 
     def _describe(self, node: Node, description: str) -> None:
         """Give node description: on the parsed part it is, or among its facts for a node a saved graph made."""

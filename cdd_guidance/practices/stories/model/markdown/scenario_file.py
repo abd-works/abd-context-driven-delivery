@@ -64,6 +64,17 @@ def heading_of(raw: str) -> tuple:
     return next(((kind, match) for kind, pattern in _HEADINGS for match in [pattern.match(raw)] if match), ("", None))
 
 
+def ends_story_notes(raw: str) -> bool:
+    """Whether raw, a line under a story's heading in a scenarios file, ends the story's notes: a step, a heading of
+    a part the file reads (a story, scenario, epic, background or examples), or the Behaviors heading its scenarios
+    stand under. A heading of any other words, such as Domain terms or Evidence, is part of the notes."""
+    kind, _ = heading_of(raw)
+    if _ITALIC_STEP.match(raw) or _BULLET_STEP.match(raw) or kind not in ("", "heading"):
+        return True
+    heading = HEADING_PATTERN.match(raw)
+    return kind == "heading" and heading is not None and strip_markup(heading.group(2)).lower() == _BEHAVIORS
+
+
 def _inferred_story_name(lines: List[str], path: Path) -> str:
     """The story a file's scenarios belong to before any story heading: a Story heading near the top, else its title,
     else the folder or file it is in."""
@@ -161,10 +172,7 @@ class ScenarioFileReading:
         section = self.section
         if section is None or not section.is_taking_notes or self.number == section.line:
             return
-        kind, match = heading_of(self.raw)
-        is_step = _ITALIC_STEP.match(self.raw) or _BULLET_STEP.match(self.raw)
-        ends_notes = is_step or kind not in ("", "heading") or (kind == "heading" and strip_markup(self._level()[1]).lower() == _BEHAVIORS)
-        section.is_taking_notes = not ends_notes
+        section.is_taking_notes = not ends_story_notes(self.raw)
         if section.is_taking_notes:
             section.notes.append(self.raw)
 

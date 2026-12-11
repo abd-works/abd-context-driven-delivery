@@ -1,7 +1,8 @@
 """Two node edits that reach one scenarios file at once, through the story map's tools, as an agent and the Story UI
-send them (issue #161): each writes its own lines, and neither is lost or moved under "Kept from this file". A story
-keeps its description on the story map, and the lines under its heading in its scenarios file are its notes, so a
-story's description edited through its scenarios file is written on the story map.
+send them (issue #161): each writes its own lines, and neither is lost or moved under "Kept from this file". A story's
+description edited through its scenarios file is written in that file, the lines under its heading there (card
+49f94b25d9f3: it was written on the story map, which read the Domain terms and Evidence headings it held as nodes of
+its own).
 
 Found live on card da1c3d65a9b5: two step.edit_text calls (the tool is step.rename now) on two Ands of one Then left one step with its old text,
 indented, and put its new text under "Kept from this file"; story.edit_description, sent beside a
@@ -15,6 +16,7 @@ from expects import contain, equal, expect
 from mamba import before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
@@ -60,6 +62,9 @@ SCENARIO = f"{STORY}/a-customer-submits-an-order"
 FIRST_AND = f"{SCENARIO}/step-3/step-1"
 SECOND_AND = f"{SCENARIO}/step-3/step-2"
 KEPT = "Kept from this file"
+# A story's description as a scenarios file writes it under the story's heading: its Domain terms and its Evidence.
+TERMS_FIRST = "### Domain terms\n\n- ++order++ - what the cart holds once placed\n\n### Evidence\n\n| Source | Note |\n|--------|------|\n| `shop.py` | Observed |"
+TERMS_AGAIN = "The customer places what the cart holds.\n\n### Domain terms\n\n- ++order++ - what the cart holds once placed\n\n### Evidence\n\n| Source | Note |\n|--------|------|\n| `shop.py` | Observed, the order placed |"
 
 
 class OrdersProject:
@@ -87,6 +92,12 @@ class OrdersProject:
 
     def call(self, tool: str, **arguments):
         return json.loads(json.dumps(self.server.invoke(tool, arguments), default=data_of))
+
+    def call_from_chat(self, tool: str, **arguments):
+        """tool called as an agent in a chat calls it, as the cdd server answers a chat's call."""
+        call = ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True))
+        with CALLS_BEING_ANSWERED.answering(call):
+            return json.loads(json.dumps(self.server.answer(tool, call), default=data_of))
 
     def at_once(self, *calls: tuple[str, dict]) -> list[Exception]:
         """Each of calls sent from a thread of its own, all let go together, as two chats send them; what each raised."""
@@ -117,6 +128,25 @@ def _ands_shown(shown: dict, step: str) -> list[tuple[str, str]]:
             return [(each["read_path"], each["text"]) for each in part.get("ands") or []]
         pending.extend(child for key in ("epics", "stories", "scenarios", "steps") for child in part.get(key) or [])
     return []
+
+
+def _failure(call) -> Exception | None:
+    """What call raised; none when it raised nothing."""
+    try:
+        call()
+    except Exception as failure:  # noqa: BLE001 - the examples check what was raised
+        return failure
+    return None
+
+
+def _names(shown: dict) -> list[str]:
+    """The name of every part the map shown holds, at every depth."""
+    found, pending = [], [shown]
+    while pending:
+        part = pending.pop()
+        found.append(part.get("name"))
+        pending.extend(child for key in ("epics", "stories", "scenarios", "steps") for child in part.get(key) or [])
+    return found
 
 
 def _said(read_path: str, text: str) -> tuple[str, dict]:
@@ -154,8 +184,8 @@ with description("Two node edits that reach one scenarios file at once") as self
         with it("should save both"):
             expect(self.failures).to(equal([]))
 
-        with it("should write the story's description under its heading on the story map, which holds it"):
-            expect(self.project.text(MAP_FILE).splitlines()).to(contain("The customer orders what the cart holds."))
+        with it("should write the story's description under its heading in the scenarios file it was given"):
+            expect(self.written.splitlines()).to(contain("The customer orders what the cart holds."))
 
         with it("should write the scenario's description under its heading"):
             expect(self.written.splitlines()).to(contain("Seen in the shop's own checkout."))
@@ -168,11 +198,54 @@ with description("Two node edits that reach one scenarios file at once") as self
             self.project = OrdersProject()
             self.project.call("story.edit_description", file=SCENARIOS_FILE, read_path=STORY, description="The customer orders what the cart holds.")
 
-        with it("should write the story's description under its heading on the story map, which holds it"):
-            expect(self.project.text(MAP_FILE)).to(equal(ORDERS_MAP + "\nThe customer orders what the cart holds.\n"))
+        with it("should write the story's description under its heading in the scenarios file it was given"):
+            expect(self.project.text()).to(equal(SCENARIOS.replace("The customer places what the cart holds.", "The customer orders what the cart holds.")))
 
-        with it("should leave the story's notes in its scenarios file as they were"):
+        with it("should leave the story map as it was"):
+            expect(self.project.text(MAP_FILE)).to(equal(ORDERS_MAP))
+
+    with context("with a story's description holding its Domain terms and Evidence headings, edited through its scenarios file"):
+        with before.all:
+            self.project = OrdersProject()
+            self.project.call("story.edit_description", file=SCENARIOS_FILE, read_path=STORY, description=TERMS_FIRST)
+            self.project.call("story.edit_description", file=SCENARIOS_FILE, read_path=STORY, description=TERMS_AGAIN)
+            self.shown = self.project.call("story-map.show", file=SCENARIOS_FILE)
+
+        with it("should write the description with its headings under the story's heading, once"):
+            expect(self.project.text()).to(equal(SCENARIOS.replace("The customer places what the cart holds.\n", TERMS_AGAIN + "\n")))
+
+        with it("should still show the story and its scenario"):
+            expect(_names(self.shown)).to(contain("Submit Order", "A customer submits an order"))
+
+    with context("with a story's description holding a heading the scenarios file heads its own parts with"):
+        with before.all:
+            self.project = OrdersProject()
+            self.refused = _failure(lambda: self.project.call("story.edit_description", file=SCENARIOS_FILE, read_path=STORY, description="Placed from the cart.\n\n#### Scenario: A customer pays"))
+
+        with it("should refuse the description, naming the heading"):
+            expect(str(self.refused)).to(contain("#### Scenario: A customer pays"))
+
+        with it("should leave the scenarios file as it was"):
             expect(self.project.text()).to(equal(SCENARIOS))
+
+    with context("with a story's description holding a heading as high as the story's own"):
+        with before.all:
+            self.project = OrdersProject()
+            self.refused = _failure(lambda: self.project.call("story.edit_description", file=SCENARIOS_FILE, read_path=STORY, description="Placed from the cart.\n\n## Evidence"))
+
+        with it("should refuse the description, naming the heading"):
+            expect(str(self.refused)).to(contain("## Evidence"))
+
+    with context("with a story's description holding a heading, edited on the story map"):
+        with before.all:
+            self.project = OrdersProject()
+            self.refused = _failure(lambda: self.project.call("story.edit_description", file=MAP_FILE, read_path=STORY, description=TERMS_FIRST))
+
+        with it("should refuse the description, naming the heading"):
+            expect(str(self.refused)).to(contain("### Domain terms"))
+
+        with it("should leave the story map as it was"):
+            expect(self.project.text(MAP_FILE)).to(equal(ORDERS_MAP))
 
     # Card beefc934b3b4: step.remove of an And chained onto a Then was refused, "cannot write this edit on its own lines
     # yet", so a line a replay wrote twice could not be taken out.
