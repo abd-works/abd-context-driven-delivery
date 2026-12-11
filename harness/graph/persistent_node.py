@@ -713,13 +713,18 @@ class PersistentNode(ModelNode):
         """Write change, the removal of a node of this kind the graph no longer holds, in format, as graph holds the
         project when it replays its log: in the file that wrote the node's own lines in format besides the file its
         tools named (``removed_from_card``), else from where the change keeps that format drew or declared the node
-        (*RemovalWritten*); whether it was written. A kind whose node another node writes, such as a block of a spec
-        its holder renders, says how instead."""
+        (*RemovalWritten*); whether it was written. A format neither drawn nor code that kept no card of the node, as
+        markdown keeps none for a screen of a UX map's JSON document, keeps no file of the node's own: the file the
+        removal was made in already holds it, so it counts as written there, rather than waiting in the log for a file
+        that is not there (GitHub #199). A kind whose node another node writes, such as a block of a spec its holder
+        renders, says how instead."""
         card = change.written_at.cards.get(format)
         if card:
             return cls.removed_from_card(graph, change, card, call)
         if Format(format).is_code:
             return cls.removed_from_code(graph, change, format)
+        if format not in DRAWN_FORMATS:
+            return True
         practice = graph.practices.named(change.practice)
         return RemovalWritten(graph.file_texts, Path(practice.reading.in_graph.source_root), change).written_in(format)
 
@@ -754,13 +759,14 @@ class PersistentNode(ModelNode):
     def removed_from_card(cls, graph: Any, change: NodeChange, card: str, call: ToolCall) -> bool:
         """Take the node change removed out of card, a file that wrote its own lines besides the file its tools named,
         found there by its path once graph reads card again, its lines and the graph's node of it taken out as its own
-        format removes a node (``removed``); whether card still held it."""
+        format removes a node (``removed``); whether it was written. A card that no longer holds the node holds the
+        removal already, so it counts as written there."""
         root = Path(graph.practices.named(change.practice).reading.in_graph.source_root)
         graph.reads.refresh([str(root / card)], apart=False, checks=False)
         try:
             node = cls.load(card, change.node_path, call=call)
-        except LookupError:
-            return False
+        except PersistentNodeNotFound:
+            return True
         node.removed()
         return True
 
