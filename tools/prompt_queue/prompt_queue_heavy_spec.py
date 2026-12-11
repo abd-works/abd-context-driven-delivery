@@ -42,7 +42,7 @@ with description("a chat's prompt queue through the cdd server") as self:
 
     with context("that the agent queues a list of work naming no chat"):
         with before.all:
-            self.queued = [self.chat.answer("queue.new_item", chat="", text=text)["id"] for text in ["Write the scenarios", "Run the unit tier"]]
+            self.queued = [self.chat.answer("queue.new_item", chat="", text=text, title=text)["id"] for text in ["Write the scenarios", "Run the unit tier"]]
 
         with it("should hold the work on the calling chat's queue, in order"):
             expect(texts(self.chat.answer("queue.show_whole", chat=""))).to(equal(["Write the scenarios", "Run the unit tier"]))
@@ -57,12 +57,12 @@ with description("a chat's prompt queue through the cdd server") as self:
 
             with context("that the person sends a message about the done goal"):
                 with before.all:
-                    self.chat.answer("item.add_interruption", chat="", item=self.queued[0], text="cut the text with an ellipsis")
+                    self.chat.answer("item.add_interruption", chat="", item=self.queued[0], text="cut the text with an ellipsis", title="cut the text with an ellipsis")
                     self.filed = self.chat.answer("queue.show_whole", chat="")
 
                 with it("should file it under that goal as a step not started, marked as the person's interruption, and open the goal again"):
                     goal = self.filed["prompts"][0]
-                    expect([goal["steps"], goal.get("is_done", False)]).to(equal([[{"text": "[interruption] cut the text with an ellipsis", "state": "pending"}], False]))
+                    expect([goal["steps"], goal.get("is_done", False)]).to(equal([[{"text": "[interruption] cut the text with an ellipsis", "state": "pending", "title": "cut the text with an ellipsis"}], False]))
 
                 with after.all:
                     self.chat.answer("item.done", chat="", item=self.queued[0])
@@ -103,7 +103,7 @@ with description("a chat's prompt queue through the cdd server") as self:
 
     with context("that an agent names a chat by a path out of the chats folder"):
         with before.all:
-            _, self.refusal = self.chat.call("queue.new_item", chat="..\\escape-chat", text="Run the heavy tier")
+            _, self.refusal = self.chat.call("queue.new_item", chat="..\\escape-chat", text="Run the heavy tier", title="Run the heavy tier")
 
         with it("should refuse the call, since a chat id is never a path"):
             expect(self.refusal).to(contain("escape-chat' is not a chat id"))
@@ -114,7 +114,7 @@ with description("a chat's prompt queue through the cdd server") as self:
     # Exploratory testing, sparky-09: a mistyped chat id made a new queue nobody reads, and the call answered success.
     with context("that an agent queues work on a chat the server has never seen"):
         with before.all:
-            _, self.unknown_refusal = self.chat.call("queue.new_item", chat="some-other-chat", text="Report the defect")
+            _, self.unknown_refusal = self.chat.call("queue.new_item", chat="some-other-chat", text="Report the defect", title="Report the defect")
 
         with it("should refuse the call, naming the chat"):
             expect(self.unknown_refusal).to(contain("no chat 'some-other-chat' is known"))
@@ -125,9 +125,9 @@ with description("a chat's prompt queue through the cdd server") as self:
     with context("that an agent splits a goal that gathered the person's interruptions"):
         with before.all:
             self.split_chat = SpecChat(self.server, self.project)
-            goal = self.split_chat.answer("queue.new_item", chat="", text="Write the scenarios")["id"]
-            self.split_chat.answer("queue.new_item", chat="", text="Run the unit tier")
-            self.split_chat.answer("item.add_interruption", chat="", item=goal, text="Fix the Files app")
+            goal = self.split_chat.answer("queue.new_item", chat="", text="Write the scenarios", title="Write the scenarios")["id"]
+            self.split_chat.answer("queue.new_item", chat="", text="Run the unit tier", title="Run the unit tier")
+            self.split_chat.answer("item.add_interruption", chat="", item=goal, text="Fix the Files app", title="Fix the Files app")
             self.split_chat.answer("item.split", chat="", item=goal)
             self.split = self.split_chat.answer("queue.show_whole", chat="")
 
@@ -140,7 +140,7 @@ with description("a chat's prompt queue through the cdd server") as self:
     with context("that the person edits in place on a done card whose steps are all done"):
         with before.all:
             self.edit_chat = SpecChat(self.server, self.project)
-            self.goal = self.edit_chat.answer("queue.new_item", chat="", text="Write the scenarios")["id"]
+            self.goal = self.edit_chat.answer("queue.new_item", chat="", text="Write the scenarios", title="Write the scenarios")["id"]
             self.edit_chat.answer("item.set_steps", chat="", item=self.goal, steps=[{"text": "Read the epic", "state": "done"}, {"text": "Write them", "state": "done"}])
             self.edit_chat.answer("item.done", chat="", item=self.goal)
             self.edit_chat.answer("item-step.edit", chat="", item=self.goal, step=2, text="Write them all")
@@ -156,7 +156,7 @@ with description("a chat's prompt queue through the cdd server") as self:
     with context("that an agent gives a step a state a step does not have"):
         with before.all:
             self.steps_chat = SpecChat(self.server, self.project)
-            self.goal = self.steps_chat.answer("queue.new_item", chat="", text="Write the scenarios")["id"]
+            self.goal = self.steps_chat.answer("queue.new_item", chat="", text="Write the scenarios", title="Write the scenarios")["id"]
             _, self.refusal = self.steps_chat.call("item.set_steps", chat="", item=self.goal, steps=[{"text": "Read the epic", "state": "completed"}])
 
         with it("should refuse the call, naming the state and the three a step has"):
@@ -168,7 +168,7 @@ with description("a chat's prompt queue through the cdd server") as self:
     with context("that an agent creates a bot with its items, then saves the queue and builds another chat's queue from it"):
         with before.all:
             self.bot_chat = SpecChat(self.server, self.project)
-            self.created = self.bot_chat.answer("bot.new", chat="", name="Spark", theme="Runs the tiers", items=[{"text": "Run the heavy tier", "steps": ["Run it", "Fix it"]}])
+            self.created = self.bot_chat.answer("bot.new", chat="", name="Spark", theme="Runs the tiers", items=[{"text": "Run the heavy tier", "title": "Run the heavy tier", "steps": ["Run it", "Fix it"]}])
             self.saved = self.project / "saved-queue.json"
             self.bot_chat.answer("queue.save_to_file", chat="", path=str(self.saved))
             self.loading_chat = SpecChat(self.server, self.project)
