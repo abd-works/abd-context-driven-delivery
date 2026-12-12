@@ -234,17 +234,22 @@ class NodeLines:
         as line_after moves a line, and each line a fact of its practice's own keeps (``PracticeReading.lines_moved``);
         and each practice's node of the file itself read again (``_file_read_again``). The file's count of lines is read
         once, not for each node, since finding the file's text resolves its path."""
-        last = len(self._file_lines)
+        last, file = len(self._file_lines), self._file
         for practice_nodes in self._practices_reading():
-            held = practice_nodes.file_node(self._file)
+            held = practice_nodes.file_node(file)
             reading = practice_nodes.practice.reading
+            own_lines = reading.moves_lines_of_its_own
+            # Every node of every practice is walked, so each is asked only what can move it: whether it is read from
+            # the file, and whether it is written in it elsewhere.
             for node in practice_nodes.nodes():
-                if node is not held:
+                source = node.source
+                if node is not held and source is not None and source.file == file:
                     self._move_source(node, line_after, last)
                 written = node.data.get(WRITTEN_IN_FACT)
-                if written:
+                if written and any(place and place[0] == file for place in written.values()):
                     node.data[WRITTEN_IN_FACT] = {name: self._place_moved(place, line_after) for name, place in written.items()}
-                reading.lines_moved(node, self._file, line_after)
+                if own_lines:
+                    reading.lines_moved(node, file, line_after)
             self._file_read_again(held)
 
     def _file_read_again(self, held: Node | None) -> None:

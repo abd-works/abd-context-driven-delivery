@@ -42,6 +42,11 @@ class GraphStoryMap:
         self._links = GraphStoryLinks(tree)
         self._root = Path(tree.stories.root).resolve()
         self._files = [_posix(os.path.relpath(Path(path).resolve(), self._root)) for path in paths]
+        # The files, and the folders as the start of a file's path under them, asked of every node the graph holds of
+        # Stories (``_holds``).
+        self._whole_graph = _GRAPH_ROOT in self._files
+        self._file_set = set(self._files)
+        self._folders = tuple(f"{path}/" for path in self._files)
         self._project = Path(project).resolve()
         self._edges = tree.stories.graph.edges
         # Each story made, by the id of the node it was made from, which an increment delivers.
@@ -146,7 +151,7 @@ class GraphStoryMap:
     def _holds(self, file: str | None) -> bool:
         """Whether file, named as the graph names it, is one of the files or sits under one of the folders."""
         written = _posix(file)
-        return bool(written) and any(path == _GRAPH_ROOT or written == path or written.startswith(f"{path}/") for path in self._files)
+        return bool(written) and (self._whole_graph or written in self._file_set or written.startswith(self._folders))
 
     def _tops(self, kept: set[str]) -> list[Node]:
         """The kept epics no kept epic holds, in the order the map gives them."""

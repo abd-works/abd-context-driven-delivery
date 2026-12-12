@@ -139,9 +139,18 @@ class LinksFollowed:
         And each Stories file writing a step that observes an example at such a path, since the step links the example
         by its path in the same file (``observes``)."""
         files: Dict[Path, List["Node"]] = {}
+        if not moved:
+            return files
+        # Whether each node a link names moved, worked out once a node: its path is worked out from every node above it,
+        # and every edge of Stories is walked (card 2f5349326f11).
+        followed: Dict[int, bool] = {}
         for edge in self._stories_nodes.edge_index.of():
             linking, linked = self._linking_of(edge)
-            if linking is not None and _followed(linked.path, moved) != linked.path:
+            if linking is None:
+                continue
+            if id(linked) not in followed:
+                followed[id(linked)] = _followed(linked.path, moved) != linked.path
+            if followed[id(linked)]:
                 for file in linking.written_files:
                     files.setdefault(file, []).append(linking)
         return files

@@ -134,6 +134,13 @@ class PracticeReading:
         story is written under in scenarios files, which a second edit in the session reads again. None for a practice
         that keeps no such fact."""
 
+    @property
+    def moves_lines_of_its_own(self) -> bool:
+        """Whether the practice keeps lines of a file in facts of its own, which ``lines_moved`` moves: an edit's move of
+        a file's lines asks it of each node only of a practice that does, since asking every node of every practice
+        took a third of a step's rename (card 2f5349326f11)."""
+        return type(self).lines_moved is not PracticeReading.lines_moved
+
     def parts_as_read(self, file: str) -> PartsAsRead | None:
         """file, a file of the practice's from its root, as it reads now, once an edit put a new node's lines in it: the
         part whose own lines begin at a line, and that part recorded under a node of the graph as a read of the file
