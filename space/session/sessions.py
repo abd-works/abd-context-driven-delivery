@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import threading
 import time
 from functools import cached_property
@@ -24,11 +23,9 @@ from harness.process.answer_reads import HeldForAnswer, ServedAnswers
 from space.session.open_sessions import OpenSessions
 from space.session.session import MAIN_SESSION_NAME, Session, SessionNotFoundError
 from space.session.session_record import SESSION_FILE, SessionFields
-from space.session.branch_owners import BranchOwners
+from space.session.branch_owners import BranchOwners, SessionClaims
 from space.session.checkout_worktrees import CheckoutWorktrees
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER, WorkState
-
-logger = logging.getLogger(__name__)
 
 BACKLOG_FOLDER = "_backlog"
 # Folders in `.sessions` whose names start with this are the ones the sessions share, such as the backlog.
@@ -239,16 +236,9 @@ class SessionListing:
         self._branch_owners = HeldForAnswer[BranchOwners]()
         # Each work session's session.json, read again only once it changes, by the session's folder.
         self._records: dict[Path, HeldJsonFile] = {}
-        # The records found unreadable, by folder, and the branches two records claim, each logged once until it is
-        # set right.
-        self._unreadable_logged: set[Path] = set()
-        self._clashes_logged: set[str] = set()
 
     def work_folders(self) -> list[Path]:
-        open_folders = self._open()
-        closed = self._sessions.closed_folder
-        closed_folders = sorted(folder for folder in closed.iterdir() if folder.is_dir()) if closed.is_dir() else []
-        return open_folders + closed_folders
+        return self._open() + self._closed()
 
     def is_work_session(self, name: str) -> bool:
         return bool(name) and name != MAIN_SESSION_NAME and not name.startswith(_SHARED_FOLDER_MARK)
@@ -281,32 +271,27 @@ class SessionListing:
         self._branch_owners.drop()
 
     def _read_branch_owners(self) -> BranchOwners:
+        open_folders = self._open()
+        closed_folders = self._closed()
+        # Records of folders no longer listed, such as one moved by a close, are let go.
+        listed = set(open_folders) | set(closed_folders)
+        self._records = {folder: record for folder, record in self._records.items() if folder in listed}
+        unreadable: dict[str, str] = {}
+        return BranchOwners(self._claims_of(open_folders, unreadable), self._claims_of(closed_folders, unreadable), unreadable)
+
+    def _claims_of(self, folders: list[Path], unreadable: dict[str, str]) -> SessionClaims:
+        """The names of the sessions in folders and the branch each one's record names; a record nobody can read is
+        added to unreadable, by its session's name, with what failed."""
         claims: dict[str, list[str]] = {}
-        unreadable: list[str] = []
-        folders = self.work_folders()
         for folder in folders:
             try:
                 branch = SessionFields(self._record_of(folder).read()).branch
             except JsonFileUnreadable as failure:
-                self._log_once(self._unreadable_logged, folder, "No branch that only holds a ticket's name is given to a session while %s cannot be read: %s", folder / SESSION_FILE, failure)
-                unreadable.append(folder.name)
+                unreadable[folder.name] = f"{folder / SESSION_FILE}: {failure}"
                 continue
-            self._unreadable_logged.discard(folder)
             if branch:
                 claims.setdefault(branch, []).append(folder.name)
-        owners = BranchOwners((folder.name for folder in folders), claims, unreadable)
-        clashes = owners.clashes()
-        self._clashes_logged &= set(clashes)
-        for branch, sessions in clashes.items():
-            self._log_once(self._clashes_logged, branch, "No session is given branch %s, which the records of %s each name as their own.", branch, ", ".join(sessions))
-        return owners
-
-    def _log_once(self, logged: set, about: object, message: str, *values: object) -> None:
-        """Warn of about, such as a record nobody can read, unless logged, the ones already warned of, holds it."""
-        if about in logged:
-            return
-        logged.add(about)
-        logger.warning(message, *values)
+        return SessionClaims((folder.name for folder in folders), claims)
 
     def _record_of(self, folder: Path) -> HeldJsonFile:
         record = self._records.get(folder)
@@ -317,6 +302,11 @@ class SessionListing:
     def _open(self) -> list[Path]:
         """The open sessions' folders, in name order, listed once for the answer being given."""
         return list(self._open_folders.get(self._sessions.answers.current, self._listed_open))
+
+    def _closed(self) -> list[Path]:
+        """The closed sessions' folders, in name order."""
+        closed = self._sessions.closed_folder
+        return sorted(folder for folder in closed.iterdir() if folder.is_dir()) if closed.is_dir() else []
 
     def _listed_open(self) -> list[Path]:
         if not self._sessions.folder.is_dir():

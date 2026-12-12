@@ -19,7 +19,7 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
 import time
 from unittest.mock import patch
 
-from expects import be, be_a, contain, end_with, equal, expect, raise_error
+from expects import be, be_a, contain, end_with, equal, expect, have_len, raise_error
 from mamba import after, before, context, description, it
 
 from harness.graph.graph_reads import GraphReads
@@ -2251,6 +2251,11 @@ def open_beside(spec, ticket: str, branch: str, recorded: bool = True) -> None:
         Sessions(spec.repo).named(ticket).record.update(lambda fields: setattr(fields, "branch", branch), f"branch {branch}")
 
 
+def unreadable(spec, folder: str) -> None:
+    """The record in folder, from the project, left half written, as a writer killed partway leaves it."""
+    (spec.repo / folder / "session.json").write_text("{ half written", encoding="utf-8")
+
+
 def record_branch(spec, ticket: str, branch: str) -> None:
     """The open or closed ticket's record names branch as its own, as the board's open records it."""
     Sessions(spec.repo).named(ticket).record.update(lambda fields: setattr(fields, "branch", branch), f"branch {branch}")
@@ -2367,15 +2372,54 @@ with description("a ticket's session whose own branch is checked out in no workt
         with it("should have no worktree of its own"):
             expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
-    # A record nobody can read may name any branch as its own, so no branch that only holds the ticket's name is taken
-    # while one is unreadable.
-    with context("beside another open ticket whose record nobody can read"):
+    # Whose a branch holding the name of a ticket whose record nobody can read is cannot be told, so nobody takes it; a
+    # record nobody can read leaves every other branch as it was.
+    with context("beside another open ticket whose record nobody can read, whose name the branch holds"):
         with before.each:
-            open_beside(self, "gamma", "claude/alpha-cef4bc")
-            (self.repo / ".sessions" / "gamma" / "session.json").write_text("{ half written", encoding="utf-8")
+            open_beside(self, "alpha-2", "claude/alpha-2-cef4bc", recorded=False)
+            unreadable(self, ".sessions/alpha-2")
 
         with it("should have no worktree of its own"):
             expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
+    with context("beside another open ticket whose record nobody can read, and the desktop app's branch made for it"):
+        with before.each:
+            Sessions(self.repo).create("gamma")
+            unreadable(self, ".sessions/gamma")
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+
+        with it("should take that branch's worktree as its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+
+    with context("beside a closed ticket whose record nobody can read, and the desktop app's branch made for it"):
+        with before.each:
+            Sessions(self.repo).create("gamma")
+            Sessions(self.repo).named("gamma").folder.move_to_closed()
+            unreadable(self, ".sessions/_complete/gamma")
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+
+        with it("should take that branch's worktree as its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+
+    # An open ticket's claim wins over a closed one's: the closed ticket's work is done, the open one's is going on.
+    with context("whose own record names a branch a closed ticket's record names too"):
+        with before.each:
+            open_beside(self, "gamma", "claude/alpha-cef4bc")
+            Sessions(self.repo).named("gamma").folder.move_to_closed()
+            record_branch(self, "alpha", "claude/alpha-cef4bc")
+
+        with it("should take that branch's worktree as its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.others / "claude-alpha-cef4bc"))
+
+    with context("beside a closed ticket that recorded the branch named as it"):
+        with before.each:
+            open_beside(self, "gamma", "alpha")
+            Sessions(self.repo).named("gamma").folder.move_to_closed()
+
+        with it("should take that branch's worktree as its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.others / "alpha"))
 
     with context("whose own record names a branch that holds no ticket's name"):
         with before.each:
@@ -2399,7 +2443,7 @@ with description("a ticket's session whose own branch is checked out in no workt
             expect(Sessions(self.repo).named("alpha").checkout.candidate_branches).to(equal([]))
 
         with it("should log the branch both records name"):
-            with LoggedWarnings("space.session.sessions") as logged:
+            with LoggedWarnings("space.session.branch_owners") as logged:
                 Sessions(self.repo).named("alpha").checkout.own_worktree
             expect(logged.text).to(contain("claude/alpha-cef4bc"))
 
@@ -2491,18 +2535,64 @@ with description("a chat in a worktree the desktop app made") as self:
             with it("should still work on the ticket the branch starts with"):
                 expect(Sessions(self.worktree).current().name).to(equal("alpha"))
 
-        with context("beside another open ticket whose record nobody can read"):
+        with context("beside another open ticket whose record nobody can read, whose name the branch does not hold"):
             with before.each:
                 Sessions(self.repo).create("gamma")
-                (self.repo / ".sessions" / "gamma" / "session.json").write_text("{ half written", encoding="utf-8")
+                unreadable(self, ".sessions/gamma")
 
-            with it("should work on no ticket, since that record may name the branch"):
-                expect(Sessions(self.worktree).current().name).not_to(equal("alpha"))
+            with it("should still work on the ticket the branch starts with"):
+                expect(Sessions(self.worktree).current().name).to(equal("alpha"))
 
-            with it("should log which record nobody can read"):
-                with LoggedWarnings("space.session.sessions") as logged:
-                    Sessions(self.worktree).current()
-                expect(logged.text).to(contain(str(Path(".sessions") / "gamma" / "session.json")))
+    with context("on a branch holding the name of an open ticket whose record nobody can read"):
+        with before.each:
+            unreadable(self, ".sessions/alpha-2")
+            self.worktree = self.others / "claude-alpha-2-cef4bc"
+            self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+
+        with it("should work on no ticket"):
+            expect(Sessions(self.worktree).current().name).to(equal("main"))
+
+        with it("should log which record nobody can read"):
+            with LoggedWarnings("space.session.branch_owners") as logged:
+                Sessions(self.worktree).current()
+            expect(logged.text).to(contain(str(Path(".sessions") / "alpha-2" / "session.json")))
+
+        with context("while answers are served"):
+            with before.each:
+                self.sessions = Sessions(self.worktree)
+
+            with it("should log it once for each answer it changes"):
+                with LoggedWarnings("space.session.branch_owners") as logged:
+                    self.sessions.answers.begin()
+                    self.sessions.current()
+                    self.sessions.current()
+                    self.sessions.answers.begin()
+                    self.sessions.current()
+                expect([line for line in logged.text.splitlines() if "alpha-2" in line]).to(have_len(2))
+
+    with context("on a branch an open and a closed ticket's records name"):
+        with before.each:
+            Sessions(self.repo).create("gamma")
+            Sessions(self.repo).create("delta")
+            record_branch(self, "gamma", "claude/alpha-cef4bc")
+            record_branch(self, "delta", "claude/alpha-cef4bc")
+            Sessions(self.repo).named("delta").folder.move_to_closed()
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+
+        with it("should work on the open ticket"):
+            expect(Sessions(self.worktree).current().name).to(equal("gamma"))
+
+    with context("on the branch named as an open ticket, that a closed ticket recorded"):
+        with before.each:
+            Sessions(self.repo).create("gamma")
+            record_branch(self, "gamma", "alpha")
+            Sessions(self.repo).named("gamma").folder.move_to_closed()
+            self.worktree = self.others / "alpha"
+            self.held.add_worktree("alpha", self.worktree)
+
+        with it("should work on the open ticket named as it"):
+            expect(Sessions(self.worktree).current().name).to(equal("alpha"))
 
     with context("on a branch two open tickets' records name"):
         with before.each:

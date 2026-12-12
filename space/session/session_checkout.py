@@ -41,9 +41,9 @@ class SessionCheckout:
     @property
     def branch(self) -> Branch:
         """The session's own branch, whether or not the repository has it yet: the recorded branch while the repository
-        has it, else the one named as the session while no other session's record names it, else the one other branch
-        that belongs to it (*BranchOwners*). With several such branches none is chosen, and the one named as the session comes back, not there yet. It
-        is found once for each answer that asks."""
+        has it, else the one named as the session while it belongs to the session, else the one other branch that
+        belongs to it (*BranchOwners*). With several such branches, or none, the one named as the session comes back,
+        which may not be there yet. It is found once for each answer that asks."""
         return self._branch.get(self._session.answer, self._found_branch)
 
     def _found_branch(self) -> Branch:
