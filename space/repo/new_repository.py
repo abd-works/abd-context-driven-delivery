@@ -26,6 +26,7 @@ CDD_WRITTEN_PATTERNS = (
     ".hook-server/",
     ".context/prompt-log.txt",
     "**/.context/graph.json",
+    "**/.context/graph.json.lock",
     ".sessions/session.json",
     ".sessions/main/session.json",
     ".sessions/main/session.log",
@@ -34,6 +35,7 @@ CDD_WRITTEN_PATTERNS = (
     ".sessions/**/logs/dispatch.debug",
     ".sessions/**/chat-injections/",
     ".sessions/**/graph.json",
+    ".sessions/**/graph.json.lock",
     ".sessions/**/progress-cache.json",
     ".sessions/**/e2e-test-results/",
 )

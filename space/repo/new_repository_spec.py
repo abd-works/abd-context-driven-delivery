@@ -34,6 +34,11 @@ with description("a plain folder a session works in") as self:
         with it("should ignore a session's working files"):
             expect(self.lines).to(contain(".sessions/main/session.log"))
 
+        # A session's saved graph keeps a lock file beside it while a reader or writer has it; counted as work, closing
+        # the ticket would warn that deleting its worktree loses it.
+        with it("should ignore the lock beside a saved graph"):
+            expect(self.lines).to(contain(".sessions/**/graph.json.lock", "**/.context/graph.json.lock"))
+
         with it("should ignore no name the CDD checkout keeps for its own scratch files"):
             expect([line for line in self.lines if line in ("_*", "conf/*", "sandbox/", "count_all.py")]).to(equal([]))
 

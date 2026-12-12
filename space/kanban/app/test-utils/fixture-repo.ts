@@ -166,7 +166,7 @@ export function createFixtureRepo(root: string): void {
   writeInto(join(root, SOURCE_FILE), '')
   // Session folders are the board's record, committed on main; their logs, chat injections, and the board's progress
   // cache stay out of git, as space/repo/new_repository.py ignores them in a CDD repository.
-  writeInto(join(root, '.gitignore'), '.sessions/**/logs/\n.sessions/**/chat-injections/\n.sessions/**/progress-cache.json\n')
+  writeInto(join(root, '.gitignore'), '.sessions/**/logs/\n.sessions/**/chat-injections/\n.sessions/**/progress-cache.json\n.sessions/**/graph.json\n.sessions/**/graph.json.lock\n')
   writeSessions(root)
   commitAll(root)
 }
