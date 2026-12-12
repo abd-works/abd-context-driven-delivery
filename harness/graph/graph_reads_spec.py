@@ -769,6 +769,13 @@ with description("a graph opened from the graph saved for its folder, as a start
         task, _ = warm_refreshes(opened_again(self.folder))[0]
         expect(task.lets_reads_go).to(equal(True))
 
+    # The warm reads its file again unchanged, so a reading that works out only what a refresh changed would work out
+    # nothing and keep its answers cold: the first body edit after a start compared every operation of this repository's
+    # code with every part's answers empty, 1.8 s against 0.45 s for the edit after it.
+    with it("should say it warms, sent to the worker with its order, so each reading works out all it keeps"):
+        task, _ = warm_refreshes(opened_again(self.folder))[0]
+        expect(BuildTask.from_document(task.document).warms).to(equal(True))
+
     # A start warmed Clean Engineering on the module card or model document written last, so the first check of a code
     # file after it still parsed and compared code with every cache cold.
     with context("whose module card was written after its code"):

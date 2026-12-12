@@ -174,6 +174,7 @@ class BuildTaskDocument(TypedDict):
     saves: bool
     checked: CheckedFilesDocument | None
     checks: bool
+    warms: bool
 
 
 class BuildTask:
@@ -184,7 +185,7 @@ class BuildTask:
     so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
     order never says apart."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, lets_reads_go: bool = False, stays_apart: bool = False) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, lets_reads_go: bool = False, stays_apart: bool = False, warms: bool = False) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
@@ -196,6 +197,10 @@ class BuildTask:
         # Whether a worker carries the task out even when it reads only a few files with no rules to run, which otherwise
         # read in this process (``GraphBuild.run``): a few code files read in process link every call over the code index.
         self.stays_apart = stays_apart
+        # Whether the build warms the caches a later check reads with, as a start's warm of the kept worker does
+        # (``GraphReads.warm_worker``): a reading that works out only what a refresh changed works it all out instead, so
+        # the answers it keeps from one refresh to the next are all there for the first check (``GraphBuild.warming``).
+        self.warms = warms
 
     def reading_again(self) -> BuildTask:
         """The task that reads again, with no rules to run, the files other calls changed while this task's worker
@@ -207,12 +212,12 @@ class BuildTask:
     @classmethod
     def from_document(cls, document: BuildTaskDocument) -> BuildTask:
         checked = CheckedFiles.from_document(document.get("checked"))
-        return cls(BuildStep(document["step"]), bool(document.get("saves")), checked, checks=bool(document.get("checks", True)))
+        return cls(BuildStep(document["step"]), bool(document.get("saves")), checked, checks=bool(document.get("checks", True)), warms=bool(document.get("warms")))
 
     @property
     def document(self) -> BuildTaskDocument:
         checked = None if self.checked is None else self.checked.document
-        return {"step": self.step.value, "saves": self.saves, "checked": checked, "checks": self.checks}
+        return {"step": self.step.value, "saves": self.saves, "checked": checked, "checks": self.checks, "warms": self.warms}
 
 
 # The exit code a kept worker answers an order with when the answer the order starts from is gone: the worker no longer
@@ -748,6 +753,8 @@ class GraphBuild:
         self._replaced_since_settle = 0
         # What the last refresh carried out in this process changed (*RuleReach*); none after any other build.
         self._reach: RuleReach | None = None
+        # Whether the build under way warms the caches a later check reads with (``BuildTask.warms``).
+        self._warming = False
         # How many changes to which nodes and edges the graph holds were counted, facts set on a node left out (``shape``).
         self._shape = 0
 
@@ -806,6 +813,12 @@ class GraphBuild:
         """The names of the facts a reading set to another value on a node practice held before the refresh under way,
         so far (*RuleReach* ``facts_set_of``); none outside a refresh."""
         return self._reach.facts_set_of(practice) if self._reach is not None else frozenset()
+
+    @property
+    def warming(self) -> bool:
+        """Whether the build under way warms the caches a later check reads with (``BuildTask.warms``): a reading that
+        keeps answers from one refresh to the next, and works out only what a refresh changed, works them all out."""
+        return self._warming
 
     def change_so_far(self, practice: PracticeGuidance) -> ChangeSoFar | None:
         """What the refresh under way changed in practice so far (*ChangeSoFar*); none for a whole read, which changes
@@ -997,7 +1010,11 @@ class GraphBuild:
         """Carry task out in this process, from state when one is given, else from what the graph holds now."""
         if state is not None:
             self._hold(state)
-        self._carry_out(task.step, task.checks)
+        self._warming = task.warms
+        try:
+            self._carry_out(task.step, task.checks)
+        finally:
+            self._warming = False
         self._finish(task)
 
     def _hold(self, saved: SavedGraph) -> None:

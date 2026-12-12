@@ -13,6 +13,7 @@ from expects import be_false, be_true, contain, equal, expect, have_len
 from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
+from harness.graph.graph_build import GraphBuild
 from harness.graph.rule_context import RuleCheckContext
 from harness.graph.rule_fixture import SchemaRuleRun
 from harness.graph.saved_graph import SavedGraph
@@ -183,9 +184,13 @@ with description("compared facts"):
             expect(_unchanged(self.read["calls"])).to(equal([]))
 
 
-def _parts_run_by_refresh(fixture, file: str) -> list[str]:
-    """The names of the parts of the compared facts a refresh of file ran, in the order it ran them."""
+def _parts_run_by_refresh(fixture, file: str, warming: bool = False) -> list[str]:
+    """The names of the parts of the compared facts a refresh of file ran, in the order it ran them; one that warms the
+    caches a later check reads with when warming, as a start's warm of the kept worker does."""
     run: list[str] = []
+    held_warming = GraphBuild.warming
+    if warming:
+        GraphBuild.warming = property(lambda self: True)
     parts = [getattr(compared_facts, name) for name in dir(compared_facts) if isinstance(getattr(compared_facts, name), type)]
     recorders = {part: part.record for part in parts if hasattr(part, "reads")}
     for part, record in recorders.items():
@@ -193,6 +198,7 @@ def _parts_run_by_refresh(fixture, file: str) -> list[str]:
     try:
         fixture.practice.reading.graph.refresh([str(fixture.root / file)])
     finally:
+        GraphBuild.warming = held_warming
         for part, record in recorders.items():
             part.record = record
     return run
@@ -223,6 +229,15 @@ with description("a refresh of one code file"):
 
         with it("should leave every compared fact as a fresh read finds it"):
             expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
+    with context("that changes nothing any compared fact reads, as a start's warm reads a file again unchanged"):
+        with before.all:
+            self.fixture = practice_from_files(_COPIED)
+            (self.fixture.root / "shop/till.py").write_text(_COPIED["shop/till.py"], encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/till.py", warming=True)
+
+        with it("should run every part, so each keeps its answers for the first check after the start"):
+            expect(self.run).to(contain("BodyCopies", "SameBodies", "HandedDownParameters", "DependenciesToOwn"))
 
     with context("that copies a body into the file"):
         with before.all:

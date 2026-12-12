@@ -121,10 +121,14 @@ class ComparedFacts:
         """What the refresh under way changed in the practice, the facts the parts write left out, since each part's own
         facts on a node read again are found again or carried; none when every part runs: on a whole read, or a
         refresh that names a file that is not a code file the graph held nodes of and is still there, such as a model
-        document, a module card or the project's config, whose change a part may read past what its nodes hold."""
+        document, a module card or the project's config, whose change a part may read past what its nodes hold; and a
+        refresh that warms the caches a later check reads with (``GraphBuild.warming``), as a start's warm reads a file
+        again unchanged: with every part carried, the first body edit after a start compared every operation with each
+        part's kept answers empty, 1.8 s against 0.45 s for the one after (card 2f5349326f11)."""
         reading = self._reading
-        change = reading.graph.build.change_so_far(reading.practice)
-        if change is None:
+        build = reading.graph.build
+        change = build.change_so_far(reading.practice)
+        if change is None or build.warming:
             return None
         named = reading.scope.named or []
         held = reading.in_graph.loading.from_root(named)

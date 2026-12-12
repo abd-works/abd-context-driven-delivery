@@ -723,7 +723,7 @@ class GraphReads:
         # takes a few tenths of a second on this repository, which every call waiting for the graph would wait out.
         for file in self._written_last_by_practice(manifest, opened):
             with self.changing:
-                self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, lets_reads_go=True))
+                self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, lets_reads_go=True, warms=True))
 
     @staticmethod
     def _written_last_by_practice(manifest: GraphManifest, opened: list[PracticeGuidance]) -> list[Path]:
