@@ -11,7 +11,7 @@ from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
 from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
-from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads, text_digest
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import names_any
 from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFiles
 from cdd_guidance.practices.source_code.test_files import ProjectTestCode
@@ -47,6 +47,8 @@ _CODE_UNDER_TEST_READS = FactReads(
     ("reached_by_a_test", "named_by_a_test"), facts=frozenset({"body_text", "is_private", "is_property", "is_setter", "bases", READ_AT_FIDELITY})
 )
 _BODY_TEXT = "body_text"
+# What each test file's code calls, kept on Clean Engineering's root so the graph's saved file keeps it (*TestFileCalls*).
+_TEST_FILE_CALLS = "test_file_calls"
 
 
 class TddOverlay(GraphOverlay):
@@ -56,7 +58,7 @@ class TddOverlay(GraphOverlay):
     # The practice and node type each test file is read into.
     TEST_FILE_NODES = ((Bdd, "Spec"), (Stories, "Story"))
     writes_facts = frozenset(
-        {"tier", "real_resources", "stubbed_boundaries", "subject", "heavy_examples", *_CODE_UNDER_TEST_READS.writes}
+        {"tier", "real_resources", "stubbed_boundaries", "subject", "heavy_examples", _TEST_FILE_CALLS, *_CODE_UNDER_TEST_READS.writes}
     )
 
     def __init__(self, pattern) -> None:
@@ -338,20 +340,63 @@ class CodeUnderTest:
         return any(self._is_exception(edge.child, seen) for edge in self._graph.edges.from_parent("baseClass", declared))
 
 
+class WalkedTestFile:
+    """One test file's code as it was last walked: its text, the members it called then, and those it looked up on a class
+    and reached none by (``looked_up_unreached``). One taken back from a saved graph knows its text only by its digest,
+    and holds the text once it is asked about the same."""
+
+    def __init__(self, text: str | None, digest: str, members: list[Node], unreached: list[str]) -> None:
+        self._text = text
+        self.digest = digest
+        self.members = members
+        self.unreached = unreached
+        # What the saved graph keeps of the walk: the digest, the members' node ids, and the lookups that reached none.
+        self.record = [digest, [member.node_id for member in members], unreached]
+
+    @classmethod
+    def from_walk(cls, text: str, members: list[Node], unreached: list[str]) -> WalkedTestFile:
+        return cls(text, text_digest(text).hex(), members, unreached)
+
+    @classmethod
+    def from_record(cls, record: list, in_graph) -> WalkedTestFile | None:
+        """The walk record keeps, its members found among the nodes in_graph holds; none when one of them is gone, so
+        the file is walked again."""
+        digest, node_ids, unreached = record
+        members = [in_graph.node(node_id) for node_id in node_ids]
+        if any(member is None for member in members):
+            return None
+        return cls(None, digest, members, list(unreached))
+
+    def moved(self, moved: dict[int, Node]) -> WalkedTestFile:
+        """This walk with each member read again in its place moved to the node that replaces it, of the same identity."""
+        if not any(id(member) in moved for member in self.members):
+            return self
+        walked = WalkedTestFile(self._text, self.digest, [moved.get(id(member), member) for member in self.members], self.unreached)
+        walked.record = self.record
+        return walked
+
+    def is_of(self, text: str) -> bool:
+        """Whether the file was walked as text."""
+        if self._text is None and text_digest(text).hex() == self.digest:
+            self._text = text
+        return self._text == text
+
+
 class TestFileCalls:
-    """The members each test file's code calls, kept from one read of a graph to the refreshes after it: walking the code
-    of every test file again on each refresh took most of a minute on a large repository, whatever file changed. A
-    refresh walks a test file again only when what it calls may have changed: its text changed, Clean Engineering's
-    read links the file again, the file names a class or a module function the read changed, or it called, or looked up
-    and missed, a member of a changed name on a class related to one declaring it (*ChangedDeclarations*), or a member
-    it called is gone from the graph, as one a refresh read again is. A whole read of the code walks every file again."""
+    """The members each test file's code calls, kept from one read of a graph to the refreshes after it, and with the
+    graph's saved file on Clean Engineering's root (``test_file_calls``): walking the code of every test file again on
+    each refresh, or on the first refresh after a start, took most of a minute on a large repository, whatever file
+    changed. A refresh walks a test file again only when what it calls may have changed: its text changed, Clean
+    Engineering's read links the file again, the file names a class or a module function the read changed, or it called,
+    or looked up and missed, a member of a changed name on a class related to one declaring it (*ChangedDeclarations*),
+    or a member it called is gone from the graph, as one a refresh read again is. A whole read of the code walks every
+    file again."""
 
     def __init__(self) -> None:
         self._in_graph: object | None = None
         self._relinked: object | None = None
-        # Each test file's text as last walked, with the members it called then and those it looked up on a class and
-        # reached none by (``looked_up_unreached``), by the file's path.
-        self._calls: dict[str, tuple[str, list[Node], list[str]]] = {}
+        # Each test file's walk, by the file's path.
+        self._calls: dict[str, WalkedTestFile] = {}
 
     def called(self, clean_reading, texts: dict[str, str]) -> list[Node]:
         """The members the code of each test file in texts calls, by its path, walked again only when it may call others
@@ -361,7 +406,7 @@ class TestFileCalls:
         self._relinked = clean_reading.relinked_files
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
-        walked: dict[str, tuple[str, list[Node], list[str]]] = {}
+        walked: dict[str, WalkedTestFile] = {}
         for file, text in texts.items():
             if not is_code_file(file):
                 continue
@@ -369,10 +414,11 @@ class TestFileCalls:
             if kept is None or self._may_call_others(file, text, kept, relinked, held):
                 reach = clean_reading.code_index.file(file).reach_of(CodeSpan(CodeSpan.code_of(text)))
                 members = list(dict.fromkeys(reach.members))
-                kept = (text, members, reach.looked_up_unreached(members))
+                kept = WalkedTestFile.from_walk(text, members, reach.looked_up_unreached(members))
             walked[file] = kept
         self._calls = walked
-        return [member for _text, members, _unreached in walked.values() for member in members]
+        self._kept_with_graph(in_graph)
+        return [member for walk in walked.values() for member in walk.members]
 
     def kept_through(self, pairs: list[tuple[Node, Node]], clean_reading, texts: dict[str, str]) -> bool:
         """Whether every test file in texts calls what it called when last walked, through a refresh that read each node
@@ -382,7 +428,7 @@ class TestFileCalls:
         self._forget_on_whole_read(clean_reading)
         moved = {id(before): now for before, now in pairs}
         if moved:
-            self._calls = {file: (text, [moved.get(id(member), member) for member in members], unreached) for file, (text, members, unreached) in self._calls.items()}
+            self._calls = {file: walk.moved(moved) for file, walk in self._calls.items()}
         relinked = clean_reading.relinked_files if self._relinked is not clean_reading.relinked_files else None
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
@@ -396,21 +442,36 @@ class TestFileCalls:
         return True
 
     def _forget_on_whole_read(self, clean_reading) -> None:
-        """Forget every file walked when the graph is another, or Clean Engineering read the whole of it again since."""
+        """Forget every file walked when Clean Engineering read the whole graph again since; on a graph not seen before,
+        take back the walks its saved file kept, unless it was read whole since it was opened."""
         relinked = clean_reading.relinked_files
-        whole_read_since = relinked is not self._relinked and not relinked.is_partial
-        if clean_reading.in_graph is not self._in_graph or whole_read_since:
+        whole_read_since = relinked is not None and relinked is not self._relinked and not relinked.is_partial
+        if clean_reading.in_graph is not self._in_graph:
             self._in_graph = clean_reading.in_graph
+            self._calls = {} if whole_read_since else self._taken_back(clean_reading.in_graph)
+        elif whole_read_since:
             self._calls = {}
 
-    def _may_call_others(self, file: str, text: str, kept: tuple[str, list[Node], list[str]], relinked, held: set[int]) -> bool:
+    def _taken_back(self, in_graph) -> dict[str, WalkedTestFile]:
+        """The walks the graph's saved file kept on Clean Engineering's root, each whose members it still holds."""
+        saved = in_graph.root.facts.get(_TEST_FILE_CALLS) or {}
+        taken = {file: WalkedTestFile.from_record(record, in_graph) for file, record in saved.items()}
+        return {file: walk for file, walk in taken.items() if walk is not None}
+
+    def _kept_with_graph(self, in_graph) -> None:
+        """Keep each file's walk on Clean Engineering's root, so the graph's saved file keeps them; set again only when
+        one changed, so a refresh that walked nothing again changes no fact."""
+        records = {file: walk.record for file, walk in self._calls.items()}
+        if records != in_graph.root.facts.get(_TEST_FILE_CALLS):
+            in_graph.root.set_fact(_TEST_FILE_CALLS, records)
+
+    def _may_call_others(self, file: str, text: str, kept: WalkedTestFile, relinked, held: set[int]) -> bool:
         """Whether the test file at file may call other members than it did when it was walked: its text changed, a
         member it called is gone, or Clean Engineering's read since links it again or changed what its code reaches by.
         relinked is none when Clean Engineering read nothing since the last walk."""
-        was, members, unreached = kept
-        if was != text or any(id(member) not in held for member in members):
+        if not kept.is_of(text) or any(id(member) not in held for member in kept.members):
             return True
         declared = relinked.declarations if relinked is not None else None
         if declared is None:
             return False
-        return relinked.links(file) or names_any(text, declared.names_found_by_word) or declared.changes_reach(unreached, members)
+        return relinked.links(file) or names_any(text, declared.names_found_by_word) or declared.changes_reach(kept.unreached, kept.members)
