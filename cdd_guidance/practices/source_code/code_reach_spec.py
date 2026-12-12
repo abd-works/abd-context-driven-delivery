@@ -16,6 +16,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.source_code import code_reach
 from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFiles, WaysCodeIsReached
 from harness.graph.graph import Graph
+from harness.graph.kept_scans import KeptScans
 from harness.graph.rule_fixture import RuleFixture
 
 # The project's ways of reaching code, one of each kind, as its config names them.
@@ -273,12 +274,12 @@ with description("the ways a project reaches code") as self:
     # Another chat can delete a code file between the project's listing and its read, as a scratch spec run by a robot.
     with context("that its config names, with a code file deleted after it was listed"):
         with before.all:
-            listed = code_reach.scanned_files
-            code_reach.scanned_files = lambda root, suffixes: [*listed(root, suffixes), Path(root) / "gone_since_listed.py"]
+            listed = KeptScans.files
+            KeptScans.files = lambda kept, scope, root, suffixes=None: (*listed(kept, scope, root, suffixes), Path(root) / "gone_since_listed.py")
             try:
                 self.operations, self.classes = _reached({**_FILES, ".context/config.json": json.dumps({"code_reach": _WAYS})})
             finally:
-                code_reach.scanned_files = listed
+                KeptScans.files = listed
 
         with it("should reach what the files still there reach, reading the deleted file as nothing"):
             expect(self.operations).to(equal(["componentDidCatch", "for_call", "instructions", "label", "last_activity", "last_activity", "main", "on_close", "open_shop", "orders", "publish_at", "read", "release", "render", "render", "stamp"]))

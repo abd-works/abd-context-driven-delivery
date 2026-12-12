@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Iterable
 
 from harness.graph.graph import Graph, Node
-from harness.graph.skipped_folders import scanned_files
+from harness.graph.kept_scans import KeptScans
 from harness.installation.context_config import ContextConfig
 
 if TYPE_CHECKING:
@@ -469,7 +469,7 @@ class CodeReach:
         registry."""
         if self._registered is None:
             registries = tuple(self._ways.registries)
-            files = scanned_files(self._root, _CODE_SUFFIXES) if registries else []
+            files = KeptScans.of(self._graph).files(self._graph.scope, self._root, _CODE_SUFFIXES) if registries else ()
             self._registered = {name for path in files if (kept := self._kept.file(path)) is not None for name in kept.registered_names(registries)}
         return self._registered
 

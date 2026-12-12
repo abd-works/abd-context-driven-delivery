@@ -14,10 +14,12 @@ from cdd_guidance.practices.clean_engineering.reading.compared_reads import Fact
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import names_any
 from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFiles
+from cdd_guidance.practices.source_code.test_files import ProjectTestCode
 from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.tdd.tiers import TEST_CODE_SUFFIXES, is_code_file, real_resources_in, stubs_in, tier_of
 from harness.graph.graph import READ_AT_FIDELITY, Graph, Node
+from harness.graph.kept_scans import KeptScans
 from harness.graph.load_scope import LoadScope
 from harness.graph.rule_reach import ChangeSoFar
 from harness.graph.pattern_overlays import GraphOverlay
@@ -61,6 +63,9 @@ class TddOverlay(GraphOverlay):
         super().__init__(pattern)
         # What each test file's code calls, kept from one read of the graph to the refreshes after it.
         self._test_file_calls = TestFileCalls()
+        # The files of test code under the graph's folder, from the paths a scan listed (*KeptScans*), kept with that
+        # scan and the test code they were told apart by while the scan stays as it was.
+        self._test_code_files: tuple[tuple[Path, ...], ProjectTestCode, list[str]] | None = None
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root in a language test code is written in: the overlay reads each file of test code for the
@@ -132,14 +137,31 @@ class TddOverlay(GraphOverlay):
         spec names would read as named by no test. A refresh of named files in a graph of the whole working copy reads
         every file of test code, as the whole read did: what a test reaches is worked out again over all the code, so a
         test left out would leave the operations only it reaches unreached."""
+        for relative in self._test_code_under(graph, clean):
+            if relative not in texts:
+                texts.add(relative)
+
+    def _test_code_under(self, graph: Graph, clean: CleanEngineering) -> list[str]:
+        """Each file of test code under the graph's folder, from it: on a read of the whole working copy, or a refresh of
+        named files in it, each a scan of its folders lists, worked out again only when that scan changed; on a load of
+        named files alone, each of those."""
         root = Path(graph.folder)
         test_code = clean.reading.test_code
         scope = graph.scope
-        whole = LoadScope(scope.folder, under=scope.under) if scope.over_whole else scope
-        for path in whole.source_files(root, set(TEST_CODE_SUFFIXES)):
-            relative = path.relative_to(root).as_posix() if path.is_absolute() else path.as_posix()
-            if relative not in texts and test_code.is_test_code(relative):
-                texts.add(relative)
+        if not scope.over_whole:
+            return self._test_code_in(scope.source_files(root, set(TEST_CODE_SUFFIXES)), root, test_code)
+        kept = KeptScans.of(graph)
+        scans = tuple(file for folder in LoadScope(scope.folder, under=scope.under).roots(root) for file in kept.files(scope, folder, set(TEST_CODE_SUFFIXES)))
+        last = self._test_code_files
+        if last is not None and last[1] is test_code and last[0] == scans:
+            return last[2]
+        found = self._test_code_in(sorted(set(scans)), root, test_code)
+        self._test_code_files = (scans, test_code, found)
+        return found
+
+    def _test_code_in(self, paths: list[Path], root: Path, test_code: ProjectTestCode) -> list[str]:
+        relatives = (path.relative_to(root).as_posix() if path.is_absolute() else path.as_posix() for path in paths)
+        return [relative for relative in relatives if test_code.is_test_code(relative)]
 
     def _test_files_of(self, node: Node) -> list[str]:
         """The files of test code node is written in: its own file when it stands in one, as a spec or a story read
