@@ -271,25 +271,46 @@ class EdgeIndex:
         """Hold an edge of edge_type from parent to child in every index, or keep facts on the one held: true for a new
         edge, false for facts kept on one held, none when nothing changed."""
         kind = edge_type.kind
-        pairs = self._pairs.setdefault(kind, set())
-        if (id(parent), id(child)) in pairs:
+        pairs = self._pairs.get(kind)
+        if pairs is None:
+            pairs = self._pairs[kind] = set()
+        parent_id, child_id = id(parent), id(child)
+        if (parent_id, child_id) in pairs:
             if not facts:
                 return None
-            held = next(edge for edge in self._from_parent[kind][id(parent)] if edge.child is child)
+            held = next(edge for edge in self._from_parent[kind][parent_id] if edge.child is child)
             self._logged(WENT, held)
             held.keep_facts(facts)
             self._logged(CAME, held)
             return False
-        self.types.setdefault(kind, edge_type)
+        if kind not in self.types:
+            self.types[kind] = edge_type
         edge = Edge(edge_type, parent, child, facts)
-        self._edges.setdefault(kind, []).append(edge)
-        pairs.add((id(parent), id(child)))
-        self._from_parent.setdefault(kind, {}).setdefault(id(parent), []).append(edge)
-        self._to_child.setdefault(id(child), []).append(edge)
-        self._touch(edge)
-        self._logged(CAME, edge)
-        if edge_type.display == "direct" and self._direct_edges is not None:
-            self._direct_edges.setdefault(id(child), edge)
+        # Each index looked up once and set only when missing: a restore records 400,000 edges here (card 2f5349326f11).
+        of_kind = self._edges.get(kind)
+        if of_kind is None:
+            of_kind = self._edges[kind] = []
+        of_kind.append(edge)
+        pairs.add((parent_id, child_id))
+        leaving = self._from_parent.get(kind)
+        if leaving is None:
+            leaving = self._from_parent[kind] = {}
+        from_parent = leaving.get(parent_id)
+        if from_parent is None:
+            leaving[parent_id] = [edge]
+        else:
+            from_parent.append(edge)
+        to_child = self._to_child.get(child_id)
+        if to_child is None:
+            self._to_child[child_id] = [edge]
+        else:
+            to_child.append(edge)
+        if self._touched is not None:
+            self._touch(edge)
+        if self._log is not None:
+            self._logged(CAME, edge)
+        if edge_type.display == "direct" and self._direct_edges is not None and child_id not in self._direct_edges:
+            self._direct_edges[child_id] = edge
         return True
 
     def keep_log(self) -> None:
