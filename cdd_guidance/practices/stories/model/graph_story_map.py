@@ -13,7 +13,6 @@ from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from harness.annotations.name import Name
-from harness.graph.saved_graph import WRITTEN_IN_FACT
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -145,15 +144,8 @@ class GraphStoryMap:
         """The ids of the nodes written in the files and of the nodes above each, up to the nearest epic, or to the
         map's own epics when to_the_top; each file a node is written in is held."""
         kept: set[str] = set()
-        # Whether the paths hold each file a node names, worked out once a file: every node of Stories is asked, and most
-        # are written only in their own file (card 2f5349326f11).
-        holds: dict[str | None, bool] = {}
-        for node in self._tree.stories.in_graph.nodes():
-            file = node.source.file if node.source is not None else ""
-            if file not in holds:
-                holds[file] = self._holds(file)
-            if not holds[file] and not node.data.get(WRITTEN_IN_FACT):
-                continue
+        # Only the nodes that name a line of one of the files are asked, not every node of Stories (card 2f5349326f11).
+        for node in self._tree.stories.in_graph.naming_lines_where(self._holds):
             written = self._files_written(node)
             if not written:
                 continue

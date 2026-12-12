@@ -107,7 +107,7 @@ class FileAsItReads:
         stories."""
         if is_story_map_file(Path(self._file)):
             return []
-        return [node for node in self._nodes.nodes() if node.type == "Story" and self._places_here(node)]
+        return [node for node in self._nodes.nodes("Story") if self._places_here(node)]
 
     def _places_here(self, node: Node) -> bool:
         """Whether the graph reads node from this file or heads it in this file."""

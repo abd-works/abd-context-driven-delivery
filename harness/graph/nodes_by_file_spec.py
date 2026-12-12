@@ -49,6 +49,11 @@ with description("the nodes of a practice by the files they name lines of"):
     with it("should find each node placed in a file by a fact too, once"):
         expect(self.practice.is_named_by(_SCENARIOS, self.practice.story, self.practice.scenario)).to(be_true)
 
+    with it("should find each node that names one of several files, once"):
+        found = self.practice.by_file.naming_where(lambda file: file.endswith(".md"))
+        expect([sum(each is node for each in found) for node in (self.practice.story, self.practice.scenario)]).to(equal([1, 1]))
+        expect(len(found)).to(equal(2))
+
     with it("should find none for a file no node names"):
         expect(self.practice.by_file.naming("thin-slice.md")).to(be_empty)
 

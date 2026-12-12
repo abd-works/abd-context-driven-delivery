@@ -36,6 +36,8 @@ class PracticeSchema:
         self.overlays = tuple(overlays)
         # What the applied patterns' schemas add to this practice's.
         self._added = SchemaOverlays(self.key, self.overlays)
+        # The schema type that writes each field for each node type, worked out once (``declaring``).
+        self._declaring: dict[tuple[str, str], SchemaType | None] = {}
 
     @cached_property
     def types(self) -> frozenset[str]:
@@ -96,7 +98,14 @@ class PracticeSchema:
     def declaring(self, node_type: str, field: str) -> SchemaType | None:
         """The schema type that writes field for a node of node_type: its own type, else the nearest type its ``is:``
         chain in this practice reaches, in the practice's schema or a pattern's; none when none writes it. A step is
-        named by its place because ``step`` says so, and a Given is a step."""
+        named by its place because ``step`` says so, and a Given is a step. Every level of every node's path asks it, so
+        each answer is worked out once and kept, as the schema's other tables are (card 2f5349326f11)."""
+        asked = (node_type, field)
+        if asked not in self._declaring:
+            self._declaring[asked] = self._found_declaring(node_type, field)
+        return self._declaring[asked]
+
+    def _found_declaring(self, node_type: str, field: str) -> SchemaType | None:
         key, seen = SchemaKey.from_node_type(node_type).key, set()
         while key and key not in seen:
             kind = next((schema.types[key] for schema in (self._base, *self._added.schemas) if key in schema.types and schema.types[key].field(field)), None)

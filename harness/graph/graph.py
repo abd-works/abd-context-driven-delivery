@@ -1515,6 +1515,11 @@ class PracticeNodes:
         in it by a fact, such as a story headed in a scenarios file (*NodesByFile*)."""
         return self._by_file.naming(file)
 
+    def naming_lines_where(self, wanted: Callable[[str], bool]) -> list[Node]:
+        """Each node of the practice that names a line of a file wanted says is one of those asked for, such as every
+        file under a folder."""
+        return self._by_file.naming_where(wanted)
+
     def files_changed(self, node: Node) -> None:
         """Note that the files node names lines of may have changed (``Node.files_changed``)."""
         self._by_file.changed(node)

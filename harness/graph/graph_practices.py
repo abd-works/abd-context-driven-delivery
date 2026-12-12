@@ -151,6 +151,9 @@ class GraphPractices:
         folder = self._graph.scope.folder
         self._close_all()
         kept = {self.held[key]: record for key, record in saved.practices.items() if key in self.held}
+        # The practices' own reads recorded every edge saved keeps, so no model object held later records one by its schema
+        # (``SchemaEdges``), as after a build; asking walked every node of the graph at each edit (card 2f5349326f11).
+        self._graph.schema_edges.syncs = False
         with SETTLED_HEAP.paused():
             for practice, record in kept.items():
                 report_progress(f"Loading saved {practice.key} nodes")

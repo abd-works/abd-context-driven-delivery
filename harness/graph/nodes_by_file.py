@@ -4,7 +4,7 @@ the nodes to move."""
 from __future__ import annotations
 
 import threading
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
@@ -31,11 +31,15 @@ class NodesByFile:
     def naming(self, file: str) -> list[Node]:
         """Each node that names a line of file, a path from the practice's source root, once."""
         with self._taking_turns:
-            if self._found is None:
-                self._gather()
-            elif self._changed:
-                self._take_changed(self._found)
+            self._made_current()
             return self._still_naming(file)
+
+    def naming_where(self, wanted: Callable[[str], bool]) -> list[Node]:
+        """Each node that names a line of a file wanted says is one of those asked for, once."""
+        with self._taking_turns:
+            self._made_current()
+            files = [file for file in self._found if wanted(file)]
+            return list({id(node): node for file in files for node in self._still_naming(file)}.values())
 
     def changed(self, node: Node) -> None:
         """Look at node again when a file is next asked for: it was held, let go of, or given another source or place."""
@@ -51,6 +55,12 @@ class NodesByFile:
         with self._taking_turns:
             self._found = None
             self._changed = {}
+
+    def _made_current(self) -> None:
+        if self._found is None:
+            self._gather()
+        elif self._changed:
+            self._take_changed(self._found)
 
     def _gather(self) -> None:
         self._found, self._changed = {}, {}
