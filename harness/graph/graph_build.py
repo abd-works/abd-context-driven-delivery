@@ -725,6 +725,12 @@ class GraphBuild:
         if reach is not None:
             reach.setting_fact(node, key, held, fact)
 
+    @property
+    def refreshing(self) -> bool:
+        """Whether the build under way in this process, or the last one when none is, is a refresh, whose reach notes
+        what it changes (*RuleReach*) until the next build starts."""
+        return self._reach is not None
+
     def facts_may_be_set_on(self, node: Node) -> bool:
         """Whether the read under way may have set a fact on node, or on a node whose facts it answers as its own: always
         outside a refresh, which reads everything anew; within one, when its reach noted a fact set there (*RuleReach*

@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from cdd_guidance.practices.clean_engineering.measures.code_measures import CLASS, FUNCTION, MEASURES, MODULE, ChosenTools, CodeMeasure, MeasureNotTaken
+from cdd_guidance.practices.clean_engineering.measures.code_measures import CLASS, CLASSES_DEPENDED_ON, FUNCTION, MEASURES, METHODS_SET_OFF, MODULE, ChosenTools, CodeMeasure, MeasureNotTaken
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import MeasuredNode, MeasuringTool, ToolDoesNotTakeMeasure
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT, is_under
@@ -26,6 +26,9 @@ _LANGUAGE_OF = {suffix: language.name for language in CODE_LANGUAGES for suffix 
 # taken over all of them: its longest file read 56 lines after a refresh and 1,599 after a whole read (card
 # 2f5349326f11).
 FILES_MEASURED_FACT = "files_measured"
+# The measures of a class counted from its edges and its members' edges alone, which a refresh takes again of a class
+# of a file it did not read whose edges came or went, as its calls into a file read again are linked again.
+_READ_FROM_EDGES = (CLASSES_DEPENDED_ON, METHODS_SET_OFF)
 
 
 class CheckedCodeMeasures:
@@ -35,8 +38,10 @@ class CheckedCodeMeasures:
     not installed, is kept as its reason on the first function or class of the file it was asked of, and on the
     module, so its rule reports it once for the file and not for every function in it."""
 
-    def __init__(self, reading: "MeasuredReading", files: list[Path], chosen: ChosenTools, tools: dict[str, type[MeasuringTool]]) -> None:
+    def __init__(self, reading: "MeasuredReading", files: list[Path], chosen: ChosenTools, tools: dict[str, type[MeasuringTool]], linked_again: list["Node"] = ()) -> None:
         self._reading = reading
+        # The classes of other files whose edges a refresh changed, whose measures read from edges are taken again.
+        self._linked_again = linked_again
         self._chosen = chosen
         # One of each tool for this taking, made when first asked, so a file a tool reads is read once.
         self._tool_types = tools
@@ -62,11 +67,25 @@ class CheckedCodeMeasures:
                 file = self._files.get(node.source.file or "")
                 if file is not None:
                     self._measure(node, of, {_LANGUAGE_OF[file.suffix]: (file,)})
+        self._measure_linked_again(classes)
         modules = in_graph.nodes("Module")
         for module in modules:
             others = [other.source.file for other in modules if other is not module]
             if any(self._holds(module, relative, others) for relative in self._files):
                 self._measure_module(module, others)
+
+    def _measure_linked_again(self, classes: list["Node"]) -> None:
+        """Take again the measures read from edges (``_READ_FROM_EDGES``) of each class linked again that the files read
+        do not hold and that is measured at all, production code in a language with a tool: what it depends on and the
+        methods it can set off changed with its edges, though its own text did not."""
+        measured = {id(node) for node in classes}
+        for node in self._linked_again:
+            relative = node.source.file or ""
+            file = self._root / relative
+            if id(node) not in measured or relative in self._files or not self._is_production_code(relative, file):
+                continue
+            for measure in (measure for measure in _READ_FROM_EDGES if self._chosen.supplied_by_a_tool(measure)):
+                self._measure_as_one(node, measure, {_LANGUAGE_OF[file.suffix]: (file,)})
 
     def _is_production_code(self, relative: str, file: Path) -> bool:
         return file.suffix in _LANGUAGE_OF and not self._reading.test_code.is_test_code(relative)
@@ -148,10 +167,8 @@ class CheckedCodeMeasures:
         self._keep(node, measure, value)
 
     def _keep(self, node: "Node", measure: CodeMeasure, value: float | int) -> None:
-        if measure.name in node.graph_facts:
-            setattr(node, measure.name, value)
-        else:
-            node.set_fact(measure.name, value)
+        """Keep value through the node, on its parsed object's field or among its facts, so a refresh's reach notes it."""
+        node.keep_fact(measure.name, value)
 
     def _answer(self, measure: CodeMeasure, language: str, measured: MeasuredNode) -> float | int | None:
         """The measure of the node, from the tool chosen for it in language; none when the project says it is not

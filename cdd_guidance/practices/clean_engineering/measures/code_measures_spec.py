@@ -596,6 +596,32 @@ with description("the methods one call into a class can set off") as self:
         with it("should count the class's coupling: the other classes it depends on"):
             expect(_kept(self.fixture, "OoadClass", "Invoice", ["classes_depended_on"])).to(equal({"classes_depended_on": 2}))
 
+    # Card 2f5349326f11: a refresh measured only the classes of the files it read, so a class whose calls into another
+    # file were linked again kept the count of the methods it called before (JsonParts: 5 after a refresh, 4 after a
+    # whole read, once a subclass that overrode one of its methods was taken out).
+    with context("with a class whose method calls a method of another file, refreshed after that method is renamed"):
+        with before.all:
+            files = {
+                **MEASURES_CHOSEN,
+                "shop/tax.py": "class Tax:\n    def rate(self) -> int:\n        return 2\n",
+                "shop/bill.py": (
+                    "from shop.tax import Tax\n\n\nclass Bill:\n    def __init__(self, tax: Tax) -> None:\n        self._tax = tax\n\n"
+                    "    def total(self) -> int:\n        return self._tax.rate()\n"
+                ),
+            }
+            self.fixture = measured(practice_from_files(files), _READER_ALONE)
+            self.before = _kept(self.fixture, "OoadClass", "Bill", ["methods_set_off"])
+            tax = self.fixture.root / "shop/tax.py"
+            tax.write_text(files["shop/tax.py"].replace("rate", "levy"), encoding="utf-8")
+            checked = Path(tempfile.mkdtemp(prefix="cdd-checked-")) / "checked.json"
+            self.fixture.practice.reading.graph.reads.refreshed([str(tax)], checked)
+
+        with it("should have counted the method of the other file"):
+            expect(self.before).to(equal({"methods_set_off": 3}))
+
+        with it("should count it no longer, as a whole read does"):
+            expect(_kept(self.fixture, "OoadClass", "Bill", ["methods_set_off"])).to(equal({"methods_set_off": 2}))
+
 
 with description("a module's average class complexity") as self:
     with context("with two classes the tool measured and a package inside the module"):

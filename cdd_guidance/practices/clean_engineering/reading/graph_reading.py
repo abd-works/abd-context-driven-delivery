@@ -14,6 +14,7 @@ from pathlib import Path
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.documents_read import DocumentsRead
+from harness.graph.edge import CAME
 from harness.graph.graph import Node
 from harness.guidance.guidance import PracticeGuidance
 from harness.graph.node_metric import NodeMetric
@@ -152,7 +153,38 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         any fact. A project whose config chooses no tools keeps none."""
         if files and self.chosen_tools.measures_code:
             report_progress("clean_engineering · code measures")
-            CheckedCodeMeasures(self, files, self.chosen_tools, self.measuring_tools).take()
+            CheckedCodeMeasures(self, files, self.chosen_tools, self.measuring_tools, self._classes_linked_again()).take()
+
+    def _classes_linked_again(self) -> list[Node]:
+        """The classes the refresh under way kept whose own edges, or their members' edges, came or went, as a class
+        whose calls into a file read again are linked again; none outside a refresh, and every class when the refresh's
+        log of edges could not keep them all. A refresh measures only the classes of the files it read, so such a class
+        kept the count of the methods it called before (card 2f5349326f11)."""
+        if not self.graph.build.refreshing:
+            return []
+        log = self.in_graph.edge_index.logged_so_far()
+        if log is None:
+            return self.in_graph.nodes("OoadClass")
+        net: dict[tuple, int] = {}
+        parents: dict[tuple, Node] = {}
+        for change, key, edge in log:
+            net[key] = net.get(key, 0) + (1 if change == CAME else -1)
+            parents[key] = edge.parent
+        found: dict[int, Node] = {}
+        for key, count in net.items():
+            held = self._class_holding(parents[key]) if count else None
+            if held is not None:
+                found[id(held)] = held
+        return list(found.values())
+
+    def _class_holding(self, node: Node) -> Node | None:
+        """node when it is a class, the class that owns it when it is a member, else none."""
+        if node.type == "OoadClass":
+            return node
+        if node.type in ("Operation", "Property"):
+            owner = self.graph.edges.direct_parent(node)
+            return owner if owner is not None and owner.type == "OoadClass" else None
+        return None
 
     def read_with(self, files: list[Path]) -> list[Path]:
         """The code files of the classes a model document among files describes: the class a document and code both
