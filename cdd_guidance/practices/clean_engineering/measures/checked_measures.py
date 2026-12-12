@@ -21,6 +21,11 @@ if TYPE_CHECKING:
 
 # The language each file extension is written in, as the practice's readers name it.
 _LANGUAGE_OF = {suffix: language.name for language in CODE_LANGUAGES for suffix in language.suffixes}
+# The fact a module keeps of each of its files measured, by the file's path from the source root: what each measure
+# of one file, such as its lines of code, answered for it. A refresh reads only some files, and a module's measure is
+# taken over all of them: its longest file read 56 lines after a refresh and 1,599 after a whole read (card
+# 2f5349326f11).
+FILES_MEASURED_FACT = "files_measured"
 
 
 class CheckedCodeMeasures:
@@ -41,7 +46,11 @@ class CheckedCodeMeasures:
         root = Path(reading.in_graph.source_root).resolve()
         named = {self._from_root(file, root): file.resolve() for file in files}
         # Each checked production code file, by its path from the source root.
-        self._files = {relative: file for relative, file in named.items() if relative and file.suffix in _LANGUAGE_OF and not reading.test_code.is_test_code(relative)}
+        self._files = {relative: file for relative, file in named.items() if relative and self._is_production_code(relative, file)}
+        self._root = root
+        # Each production code file a node of the graph was read from, by its path from the source root, found when a
+        # module is first measured.
+        self._held: dict[str, Path] | None = None
 
     def take(self) -> None:
         """Keep each measure of each function, class and module read from the checked files on its node."""
@@ -55,47 +64,94 @@ class CheckedCodeMeasures:
                     self._measure(node, of, {_LANGUAGE_OF[file.suffix]: (file,)})
         modules = in_graph.nodes("Module")
         for module in modules:
-            by_language = self._files_in(module, [other.source.file for other in modules if other is not module])
-            if by_language:
-                self._measure(module, MODULE, by_language)
+            others = [other.source.file for other in modules if other is not module]
+            if any(self._holds(module, relative, others) for relative in self._files):
+                self._measure_module(module, others)
+
+    def _is_production_code(self, relative: str, file: Path) -> bool:
+        return file.suffix in _LANGUAGE_OF and not self._reading.test_code.is_test_code(relative)
+
+    def _held_files(self) -> dict[str, Path]:
+        """Each production code file the graph read a class or a member from, and that is still on disk."""
+        if self._held is None:
+            named = {node.source.file for kind in ("OoadClass", "Operation", "Property") for node in self._reading.in_graph.nodes(kind) if node.source.file}
+            self._held = {relative: self._root / relative for relative in sorted(named) if self._is_production_code(relative, Path(relative))}
+        return self._held
 
     def _is_function(self, node: "Node") -> bool:
         """An operation, or a property a getter backs, whose node holds the getter's code."""
         return node.type == "Operation" or bool(node.get_fact("is_property"))
 
-    def _files_in(self, module: "Node", others: list[str]) -> dict[str, tuple[Path, ...]]:
-        """The checked files the module holds, by the language each is written in: those in its folder and in the
-        packages inside it, whose folders own no module card, and not those of a module nested in it, which is
-        measured on its own."""
+    def _holds(self, module: "Node", relative: str, others: list[str]) -> bool:
+        """Whether the file is the module's: in its folder or in a package inside it, whose folder owns no module card,
+        and not in a module nested in it, which is measured on its own."""
         held = module.source.file or ""
-        nested = [other for other in others if other and other != held and is_under(other, held)]
+        return is_under(relative, held) and not any(other and other != held and is_under(other, held) and is_under(relative, other) for other in others)
+
+    def _measure_module(self, module: "Node", others: list[str]) -> None:
+        """Keep the module's measures, each taken over all its production code files: those the read names, those an
+        earlier read measured, and those the graph read a class or a member from, each still on disk. A measure of one
+        file is asked of a file the read names, or one with no answer to it kept (``FILES_MEASURED_FACT``); every other
+        measure is asked of all the module's files."""
+        kept = dict(module.get_fact(FILES_MEASURED_FACT) or {}) if module.has_fact(FILES_MEASURED_FACT) else {}
+        named = {relative: file for relative, file in self._files.items() if self._holds(module, relative, others)}
+        earlier = {**{relative: self._root / relative for relative in kept}, **self._held_files()}
+        earlier = {relative: file for relative, file in earlier.items() if relative not in named and self._holds(module, relative, others) and file.is_file()}
+        files = dict(sorted({**named, **earlier}.items()))
+        answered = {relative: {} if relative in named else dict(kept.get(relative) or {}) for relative in files}
+        for measure in (measure for measure in MEASURES if measure.of == MODULE and self._chosen.supplied_by_a_tool(measure)):
+            if measure.combined is None:
+                self._measure_as_one(module, measure, self._by_language(files.values()))
+                continue
+            for relative, file in files.items():
+                if measure.name not in answered[relative]:
+                    answered[relative][measure.name] = self._answer(measure, _LANGUAGE_OF[file.suffix], MeasuredNode(module, self._reading, (file,)))
+            self._keep_combined(module, measure, {relative: answers[measure.name] for relative, answers in answered.items() if answers.get(measure.name) is not None})
+        module.set_fact(FILES_MEASURED_FACT, answered)
+
+    def _by_language(self, files) -> dict[str, tuple[Path, ...]]:
         found: dict[str, tuple[Path, ...]] = {}
-        for relative, file in self._files.items():
-            if is_under(relative, held) and not any(is_under(relative, inner) for inner in nested):
-                language = _LANGUAGE_OF[file.suffix]
-                found[language] = (*found.get(language, ()), file)
+        for file in files:
+            language = _LANGUAGE_OF[file.suffix]
+            found[language] = (*found.get(language, ()), file)
         return found
+
+    def _keep_combined(self, module: "Node", measure: CodeMeasure, answers: dict[str, float | int]) -> None:
+        """Keep on the module the measure its files' answers make one, and the first file that answered it."""
+        if not answers:
+            return
+        value = measure.combine(list(answers.values()))
+        module.set_fact(measure.file_fact, next(relative for relative, answer in answers.items() if answer == value))
+        self._keep(module, measure, value)
 
     def _measure(self, node: "Node", of: str, files: dict[str, tuple[Path, ...]]) -> None:
         """Keep each measure taken of this kind of node: the answers of the languages its files are written in, each
-        asked of the tool chosen for the measure in that language, made one as the measure combines them. A measure
-        taken of one of a module's files keeps the file of the answer it took."""
+        asked of the tool chosen for the measure in that language, made one as the measure combines them."""
         for measure in (measure for measure in MEASURES if measure.of == of and self._chosen.supplied_by_a_tool(measure)):
-            given: list[tuple[float | int, object]] = []
-            for language, held in files.items():
-                answer = self._answer(measure, language, MeasuredNode(node, self._reading, held))
-                if answer is not None:
-                    given.append((answer, node.get_fact(measure.file_fact, None)))
-            if not given:
-                continue
-            value = measure.combine([answer for answer, _file in given])
-            file = next((file for answer, file in given if answer == value), None)
-            if file:
-                node.set_fact(measure.file_fact, file)
-            if measure.name in node.graph_facts:
-                setattr(node, measure.name, value)
-            else:
-                node.set_fact(measure.name, value)
+            self._measure_as_one(node, measure, files)
+
+    def _measure_as_one(self, node: "Node", measure: CodeMeasure, files: dict[str, tuple[Path, ...]]) -> None:
+        """Keep the measure of node, asked of the tool chosen in each language its files are written in, the answers
+        made one as the measure combines them. A measure taken of one of a module's files keeps the file of the answer
+        it took."""
+        given: list[tuple[float | int, object]] = []
+        for language, held in files.items():
+            answer = self._answer(measure, language, MeasuredNode(node, self._reading, held))
+            if answer is not None:
+                given.append((answer, node.get_fact(measure.file_fact, None)))
+        if not given:
+            return
+        value = measure.combine([answer for answer, _file in given])
+        file = next((file for answer, file in given if answer == value), None)
+        if file:
+            node.set_fact(measure.file_fact, file)
+        self._keep(node, measure, value)
+
+    def _keep(self, node: "Node", measure: CodeMeasure, value: float | int) -> None:
+        if measure.name in node.graph_facts:
+            setattr(node, measure.name, value)
+        else:
+            node.set_fact(measure.name, value)
 
     def _answer(self, measure: CodeMeasure, language: str, measured: MeasuredNode) -> float | int | None:
         """The measure of the node, from the tool chosen for it in language; none when the project says it is not

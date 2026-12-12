@@ -29,6 +29,7 @@ from cdd_guidance.practices.clean_engineering.measures.code_measures import (
     MeasureNotTaken,
     NoToolChosen,
 )
+from cdd_guidance.practices.clean_engineering.measures.checked_measures import FILES_MEASURED_FACT
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool, MeasuringToolNotInstalled, ToolDoesNotTakeMeasure
 from cdd_guidance.practices.clean_engineering.rules import BY_SLUG
 from cdd_guidance.practices.clean_engineering.rules.code_measure_limits import MEASURE_LIMIT_RULES
@@ -157,6 +158,25 @@ class StandInRadon(MeasuringTool):
     def __init__(self) -> None:
         super().__init__()
         self._takes = {LEAST_MAINTAINABILITY.name: lambda measured: 65}
+
+
+class LinesLizard(MeasuringTool):
+    """Lizard, stood in for where a module's longest file is read: each file's lines, counted, the longest kept."""
+
+    name = "lizard"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._takes = {LONGEST_FILE_LINES.name: self._longest}
+
+    def value(self, measure, measured):
+        return super().value(measure, measured) if measure.name in self._takes else None
+
+    def _longest(self, measured) -> int:
+        counted = {file: len(file.read_text(encoding="utf-8").splitlines()) for file in measured.files}
+        longest = max(counted, key=lambda file: counted[file])
+        measured.keep_file(LONGEST_FILE_LINES, longest)
+        return counted[longest]
 
 
 class MeasuresNothing(MeasuringTool):
@@ -521,6 +541,48 @@ with description("the code measures the reader keeps of the files a read names")
             saved = SavedGraph.from_file(self.checked).practices["clean_engineering"]
             total = next(node for node in saved.nodes if node.name == "total")
             expect(total.facts["paths_through"]).to(equal(14))
+
+
+def _refreshed_measures(files: dict, refreshed: str, tools: dict, kept: bool = True) -> object:
+    """A practice read whole from files and measured, then refreshed with the one file refreshed, as a validate after an
+    edit refreshes the files it names; with kept off, its modules keep no file's answers, as in a graph saved before
+    they kept them."""
+    fixture = measured(practice_from_files(files), tools)
+    if not kept:
+        for module in fixture.practice.reading.in_graph.nodes("Module"):
+            module.forget_fact(FILES_MEASURED_FACT)
+    checked = Path(tempfile.mkdtemp(prefix="cdd-checked-")) / "checked.json"
+    fixture.practice.reading.graph.reads.refreshed([refreshed], checked)
+    return fixture
+
+
+# A refresh measured a module over the files it read alone: harness/graph's longest file read 56 lines after a refresh,
+# 1,599 after a whole read (card 2f5349326f11).
+with description("a module's measures after a refresh of one of its files") as self:
+    with context("with another file of the module longer than the one refreshed"):
+        with before.all:
+            files = {**MEASURES_CHOSEN, **_SHOP_CARD, "shop/cart.py": _CART, "shop/invoice.py": _INVOICE}
+            self.fixture = _refreshed_measures(files, "shop/cart.py", {"lizard": LinesLizard, "radon": MeasuresNothing})
+            self.invoice_lines = len(_INVOICE.splitlines())
+
+        with it("should keep the module's longest file the longer one the refresh did not read"):
+            expect(_kept(self.fixture, "Module", "shop", ["longest_file_lines", "longest_file_lines_file"])).to(equal({"longest_file_lines": self.invoice_lines, "longest_file_lines_file": "shop/invoice.py"}))
+
+    with context("in a graph saved before its modules kept their files' answers"):
+        with before.all:
+            files = {**MEASURES_CHOSEN, **_SHOP_CARD, "shop/cart.py": _CART, "shop/invoice.py": _INVOICE}
+            self.fixture = _refreshed_measures(files, "shop/cart.py", {"lizard": LinesLizard, "radon": MeasuresNothing}, kept=False)
+
+        with it("should measure again the module's files the graph read classes from, and keep the longer one"):
+            expect(_kept(self.fixture, "Module", "shop", ["longest_file_lines_file"])).to(equal({"longest_file_lines_file": "shop/invoice.py"}))
+
+    with context("with a block of code the refreshed file's module repeats in a file the refresh did not read"):
+        with before.all:
+            files = {**_COPIED_ACROSS_MODULES, "shop/till.py": "class Till:\n    def open(self) -> int:\n        return 0\n"}
+            self.fixture = _refreshed_measures(files, "shop/till.py", _READER_ALONE)
+
+        with it("should still count the block on the module"):
+            expect(_kept(self.fixture, "Module", "shop", ["copied_code_blocks"])).to(equal({"copied_code_blocks": 1}))
 
 
 with description("the methods one call into a class can set off") as self:
