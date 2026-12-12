@@ -10,7 +10,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from harness.installation.context_config import CONTEXT_FOLDER
-from space.session.validation.validation_report import CHECKED_GRAPHS_FOLDER, ValidationReport
+from space.repo.cdd_written import CHECKED_GRAPHS_FOLDER
+from space.session.validation.validation_report import ValidationReport
 
 if TYPE_CHECKING:
     from cdd_guidance.actions.validate.checked_fidelity import CheckedFidelity

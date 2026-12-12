@@ -21,7 +21,7 @@ from harness.chat.chat import CHAT_GONE_SECONDS, Chat  # noqa: E402
 from harness.installation.data_class import DataClass  # noqa: E402
 from space.repo.repo import Branch, Repo  # noqa: E402
 from space.session import Sessions  # noqa: E402
-from space.kanban.progress_cache import PROGRESS_CACHE_FILE  # noqa: E402
+from space.repo.cdd_written import PROGRESS_CACHE_FILE  # noqa: E402
 
 from space.kanban.board_tools_examples import ProjectTools  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS

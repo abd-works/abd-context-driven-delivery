@@ -16,6 +16,7 @@ from harness.installation.data_class import data_field, identity, language_adapt
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp, waits_for_news
 from harness.installation.context_config import CONTEXT_FOLDER, ContextConfig
+from space.repo.cdd_written import VALIDATION_REPORTS_FOLDER
 from space.repo.repo import Repo
 from space.session.chat_injections import ChatInjections
 from space.session.decision_records import FORMAT_FILE, DecisionRecords
@@ -47,7 +48,6 @@ if TYPE_CHECKING:
     from space.session.sessions import Sessions
 
 MAIN_SESSION_NAME = "main"
-_REPORT_FOLDER = "validation-reports"
 _DECISION_RECORDS_FOLDER = "cdr"
 
 
@@ -758,7 +758,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
     @property
     def reports_folder(self) -> Path:
         """Where Validate saves its reports in this session, each with the graph it checked beside it."""
-        return self.work_folder / _REPORT_FOLDER
+        return self.work_folder / VALIDATION_REPORTS_FOLDER
 
     def practice(self, name: str) -> PracticeSessionOutput:
         """The practice called name in this session, on or off for it: the session's one instance of it, so a practice

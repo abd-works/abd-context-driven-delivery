@@ -133,6 +133,31 @@ with description("a ticket's branch and worktree, as its card shows them") as se
         with it("should leave its own branch"):
             expect(self.world.project.has_branch("alpha")).to(equal(True))
 
+    # What closing warns is lost is the person's work, read the same in every repository, whatever its .gitignore: the
+    # files CDD writes into a session's folder as it saves, validates and logs an edit are never counted.
+    with context("whose worktree holds only what CDD wrote after a save, a validate and a logged edit, in a repository ignoring none of it"):
+        with before.each:
+            self.worktree = self.others / "alpha"
+            self.world.project.seed_worktree("alpha", self.worktree)
+            opened(self.world, "alpha", "alpha", self.worktree)
+            work = self.worktree / ".sessions" / "alpha"
+            for written in ("graph.json", "graph.json.lock", "session.json.lock", "edited-graph.json", "change-log.jsonl", "progress-cache.json", "session.err", "logs/events.log", "chat-injections/injected.md", "validation-reports/stories-story-map-20261101T100000.json", ".context/checked-graphs/stories-story-map-20261101T100000/graph.json", "e2e-test-results/results.json"):
+                (work / written).parent.mkdir(parents=True, exist_ok=True)
+                (work / written).write_text("{}", encoding="utf-8")
+
+        with it("should name no unsaved work"):
+            expect(self.world.Ticket.load("alpha").close_choices().unsaved_work).to(equal([]))
+
+        with it("should warn of nothing lost"):
+            expect(self.world.Ticket.load("alpha").close_choices().warning).to(equal(""))
+
+        with context("and a file of the person's work"):
+            with before.each:
+                (self.worktree / "notes.txt").write_text("my notes", encoding="utf-8")
+
+            with it("should still name that file as unsaved work"):
+                expect(self.world.Ticket.load("alpha").close_choices().unsaved_work).to(equal(["notes.txt"]))
+
     with context("whose worktree is on no branch, as while a rebase runs"):
         with before.each:
             self.worktree = self.others / "alpha"

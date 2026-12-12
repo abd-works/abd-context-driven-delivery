@@ -157,6 +157,19 @@ function removeTicketBranches(root: string): void {
   for (const branch of branches.filter(name => name && name !== 'main')) execFileSync('git', ['branch', '-D', branch], { cwd: root, stdio: 'ignore' })
 }
 
+// What a repository CDD makes ignores: CDD_WRITTEN_PATTERNS in space/repo/new_repository.py, whose files CDD writes as it
+// works are the list (CddWrittenFiles in space/repo/cdd_written.py) closing a ticket never warns it loses.
+export const CDD_REPOSITORY_IGNORES = [
+  '.claude/', '.cursor/', '.kilo/', '.mcp.json', '**/.install-state.json', '**/.install-lock', '.hook-server/',
+  '.context/prompt-log.txt', '.sessions/session.json', '.sessions/main/session.json', '.sessions/main/session.log',
+  '.sessions/main/validation-reports/', '**/.context/graph.json', '**/.context/graph.json*.tmp', '**/.context/graph.json*.lock',
+  '.sessions/**/*.tmp', '.sessions/**/*.lock', '.sessions/**/graph.json', '.sessions/**/edited-graph.json',
+  '.sessions/**/change-log.jsonl', '.sessions/**/progress-cache.json', '.sessions/**/session.err',
+  '.sessions/**/last-chat-injected-rules.md', '.sessions/**/injected-rules.txt', '.sessions/**/checked-graphs/',
+  '.sessions/**/chat-injections/', '.sessions/**/logs/', '.sessions/**/e2e-test-results/', '.sessions/**/_removing-*/',
+  '.sessions/**/validation-reports/*.json',
+]
+
 export function createFixtureRepo(root: string): void {
   removeWorktrees(root)
   rmSync(root, { recursive: true, force: true })
@@ -164,9 +177,9 @@ export function createFixtureRepo(root: string): void {
   writeInto(join(root, STORY_MAP_FILE), STORY_MAP_TEXT)
   // A folder of code, so a person choosing a root has a folder to pick: the story map's .context is hidden from that list.
   writeInto(join(root, SOURCE_FILE), '')
-  // Session folders are the board's record, committed on main; their logs, chat injections, and the board's progress
-  // cache stay out of git, as space/repo/new_repository.py ignores them in a CDD repository.
-  writeInto(join(root, '.gitignore'), '.sessions/**/logs/\n.sessions/**/chat-injections/\n.sessions/**/progress-cache.json\n.sessions/**/graph.json\n.sessions/**/graph.json.lock\n')
+  // Session folders are the board's record, committed on main; the files CDD writes as it works stay out of git, as in
+  // a repository CDD makes.
+  writeInto(join(root, '.gitignore'), CDD_REPOSITORY_IGNORES.map(pattern => `${pattern}\n`).join(''))
   writeSessions(root)
   commitAll(root)
 }

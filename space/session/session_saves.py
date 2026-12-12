@@ -5,11 +5,10 @@ import logging
 import threading
 import time
 from pathlib import Path
-from typing import ClassVar
 
 from harness.installation.data_class import data_field
-from harness.installation.json_file import LEFT_BESIDE
 from harness.git.git import RepoConnectError
+from space.repo.cdd_written import CDD_WRITTEN
 from space.repo.repo import Repo
 
 logger = logging.getLogger(__name__)
@@ -63,18 +62,6 @@ class SessionSaves:
     A save git refuses is kept as the failure, which the board shows with a way to save again; the next save that
     succeeds clears it. Work that needs main committed before it goes on, such as opening a ticket's worktree, saves
     ``now``, which waits for the queued saves and makes its own in the caller's thread."""
-
-    # The files in the session folders that no save commits, each a .gitignore pattern: what every JSON file's writes
-    # leave beside it for a moment (``LEFT_BESIDE``), since git would add staged text that is renamed away as it reads
-    # it; and each pattern a module that writes such a file registers when it is imported (``leave_out``), such as the
-    # board's progress caches, which are worked out again wherever they are missing.
-    _left_out: ClassVar[list[str]] = [f"**/{pattern}" for pattern in LEFT_BESIDE]
-
-    @classmethod
-    def leave_out(cls, pattern: str) -> None:
-        """Leave every file pattern names, a .gitignore pattern such as ``**/progress-cache.json``, out of every save."""
-        if pattern not in cls._left_out:
-            cls._left_out.append(pattern)
 
     def __init__(self, repository: Repo, folder: Path, settle_seconds: float = SETTLE_SECONDS) -> None:
         self._repository = repository
@@ -187,11 +174,12 @@ class SessionSaves:
         self._failure = None
 
     def _keep_left_out(self) -> None:
-        """List each file the saves leave out (``leave_out``) in the session folders' own .gitignore, so a save never
-        commits one, in a project whose own .gitignore does not name it."""
+        """List each file CDD writes into the session folders (*CddWrittenFiles*), such as the lock and staged text every
+        JSON file's writes leave beside it for a moment, which git would add as it is renamed away, in the session
+        folders' own .gitignore, so a save never commits one, in a project whose own .gitignore does not name it."""
         ignore = self._folder / ".gitignore"
         written = ignore.read_text(encoding="utf-8") if ignore.is_file() else ""
-        missing = [pattern for pattern in self._left_out if pattern not in written.splitlines()]
+        missing = [pattern for pattern in CDD_WRITTEN.in_sessions if pattern not in written.splitlines()]
         if not missing:
             return
         lead = "" if not written or written.endswith("\n") else "\n"

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.installation.data_class import data_field
+from space.repo.cdd_written import EDITED_GRAPH_FILE
 from space.session.files.session_files import EmptyPathNamedError
 
 # What a check answers when another call is changing the session's graph, so it runs once that change ends.
@@ -15,7 +16,6 @@ PUT_OFF = "the session's graph is being changed by another call; the file is che
 # What a check answers for a path not there, deleted or renamed, while another call is changing the session's graph.
 PUT_OFF_GONE = "the session's graph is being changed by another call; the path is not there, so the graph drops what it read from it once that change ends"
 # Where the nodes read from an edited file, refreshed before its check decides its fidelities, are written.
-EDITED_GRAPH_FILE = "edited-graph.json"
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall

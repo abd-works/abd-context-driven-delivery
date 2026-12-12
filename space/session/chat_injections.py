@@ -5,12 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from space.repo.cdd_written import CHAT_INJECTIONS_FOLDER, LAST_INJECTED_RULES_FILE
+
 if TYPE_CHECKING:
     from harness.hooks.hook_server import HookPayload, HookResult
     from space.session.session import Session
 
-_FOLDER = "chat-injections"
-_LAST_RULES_FILE = "last-chat-injected-rules.md"
 
 
 class ChatInjections:
@@ -42,7 +42,7 @@ class ChatInjections:
     def path_for(self, chat_id: str) -> Path:
         """The file that keeps chat_id's injection."""
         safe = "".join(ch if ch.isalnum() or ch in "._-" else "-" for ch in chat_id)
-        return self._session.work_folder / _FOLDER / f"{safe.strip('-') or 'unknown'}.md"
+        return self._session.work_folder / CHAT_INJECTIONS_FOLDER / f"{safe.strip('-') or 'unknown'}.md"
 
     def keep(self, result: HookResult, payload: HookPayload) -> None:
         """Remember result's rules for the chat the event came from, and the last rules sent in the session."""
@@ -54,7 +54,7 @@ class ChatInjections:
             dest.write_text(body, encoding="utf-8")
         folder = self._session.work_folder
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / _LAST_RULES_FILE).write_text(result.messages.additional_context or "", encoding="utf-8")
+        (folder / LAST_INJECTED_RULES_FILE).write_text(result.messages.additional_context or "", encoding="utf-8")
 
     def replay(self, payload: HookPayload, result: HookResult) -> HookResult:
         """result with the rules kept for the prompt's chat, when the hooks gave none of their own."""

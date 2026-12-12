@@ -8,9 +8,9 @@ import stat
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from space.repo.cdd_written import BEING_REMOVED_PREFIX, HOOK_LOGS_FOLDER
 from space.repo.repo import Repo
 from space.session.session_log import HookLog
-from space.session.session_saves import SessionSaves
 from space.work_state import COMPLETE_FOLDER
 from space.session.validation.violation_history import VIOLATION_HISTORY_FILE, ViolationHistory
 
@@ -18,13 +18,6 @@ if TYPE_CHECKING:
     from space.session.session import Session
 
 ARCHIVE_FOLDER = "_archive"
-_HOOK_LOGS_FOLDER = "logs"
-# The name a record folder takes for the moment between leaving the sessions and being deleted; its first character
-# marks a folder the sessions share, so no board lists it as a session.
-_BEING_REMOVED = "_removing-"
-# What a removal could not delete stays set aside, and is no session's record, so no save commits it; the save that
-# records the removal commits only that the session's files are gone.
-SessionSaves.leave_out(f"**/{_BEING_REMOVED}*")
 
 
 class SessionFolderHeldError(RuntimeError):
@@ -47,7 +40,7 @@ class SessionFolder:
     def hook_log(self, filename: str) -> HookLog:
         """The log called filename that a hook appends to while this session is open, such as dispatch.debug, in the
         ``logs`` folder of the session's work folder."""
-        return HookLog(self._session.work_folder / _HOOK_LOGS_FOLDER / filename)
+        return HookLog(self._session.work_folder / HOOK_LOGS_FOLDER / filename)
 
     @property
     def violation_history(self) -> ViolationHistory:
@@ -124,7 +117,7 @@ def _free_name_beside(record_folder: Path) -> Path:
     """The name record_folder takes while it is removed, free to rename onto: the folder an earlier removal left under
     that name is removed first, and where some of it cannot be, the name takes a number. A name is taken while anything
     is there, a link to a folder now gone included, since the rename cannot land on it."""
-    aside = record_folder.with_name(f"{_BEING_REMOVED}{record_folder.name}")
+    aside = record_folder.with_name(f"{BEING_REMOVED_PREFIX}{record_folder.name}")
     if not os.path.lexists(aside) or _removed_whole(aside):
         return aside
     taken = 2

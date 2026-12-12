@@ -15,10 +15,9 @@ if str(_REPO_ROOT) not in sys.path:
 
 from harness.git.git import RepoConnectError
 from space.repo.built_once import BuiltOnce
+from space.repo.cdd_written import PROGRESS_CACHE_FILE
 from space.repo.repo import Repo
-from space.kanban.progress_cache import PROGRESS_CACHE_FILE  # registers the board's progress caches as left out of every save
 from space.session.session_saves import SessionSaves
-from space.session import session_folder  # noqa: F401 - registers the folders a removal sets aside as left out of every save
 
 _WAIT_SECONDS = 20
 # No settle: every example queues its one change before it waits, so nothing is left to gather into the commit.

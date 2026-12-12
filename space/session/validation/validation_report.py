@@ -18,6 +18,7 @@ from harness.graph.violation import FoundBy, FoundOn, Violation
 from harness.process.file_settling import is_settled
 from harness.process.file_swap import FileSwap
 from harness.process.log_timestamp import REPORT_DATE_FORMAT, LogTimestamp
+from space.repo.cdd_written import CHECKED_GRAPHS_FOLDER
 from space.session.validation.validation_judgment import JUDGMENT_SECTION, ReportJudgment
 
 if TYPE_CHECKING:
@@ -27,7 +28,6 @@ if TYPE_CHECKING:
 # Where, in the session's work folder, the whole graph a validate builds is written for its judge to read: a graph of
 # its own for each report, ignored by git as every saved graph is (``graph.json``), and only the latest of each fidelity
 # kept.
-CHECKED_GRAPHS_FOLDER = "checked-graphs"
 # How many characters the moment a report's name ends with takes: ``20261116T075749``.
 REPORT_STAMP_LENGTH = 15
 # One graph hit as a saved report lists it under its rule's ``### `rule``` heading.

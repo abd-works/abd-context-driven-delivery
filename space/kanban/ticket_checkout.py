@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from harness.chat.chat import Chat
 from harness.installation.data_class import data_field
 from space.kanban.leaving_handoff import LeavingHandoff
+from space.repo.cdd_written import CDD_WRITTEN
 from space.repo.latest_release import LatestRelease
 from space.repo.repo import Branch, Repo
 from space.repo.worktree import WorktreeFolderTakenError
@@ -432,9 +433,12 @@ class LeaveChoices:
     def unsaved_work(self) -> list[str]:
         """The files in the ticket's own worktree with changes nobody committed, new files among them: deleting the
         worktree or the branch without a commit loses them, since closing does only what the person ticks. None while
-        the ticket has no worktree of its own."""
+        the ticket has no worktree of its own. The files CDD writes as it works (*CddWrittenFiles*), such as a saved
+        graph and the lock beside it, are no one's work, so they are never named, whatever the repository ignores."""
         worktree = self._own_worktree
-        return worktree.working_tree.uncommitted() if worktree is not None else []
+        if worktree is None:
+            return []
+        return [path for path in worktree.working_tree.uncommitted() if not CDD_WRITTEN.holds(path)]
 
     @property
     @data_field

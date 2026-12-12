@@ -8,14 +8,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from space.repo.cdd_written import CDD_WRITTEN
+
 if TYPE_CHECKING:
     from space.repo.repo import Repo
 
 DEFAULT_BRANCH = "main"
 _GITIGNORE_HEADER = "# What CDD writes into a project and no repository keeps (written by CDD)"
 # What CDD writes into a project it works in: each IDE's install, the per-machine MCP entry and install record, the hook
-# daemon's files, and a session's working files. A new repository ignores these and nothing else, so no file of the
-# person's own is left out of a commit because the CDD checkout happens to ignore a name like it.
+# daemon's files, the main session's record and log, and the files CDD writes as it works (*CddWrittenFiles*), the one
+# list closing a ticket reads too, so what a new repository ignores is what closing never warns it loses. A new
+# repository ignores these and nothing else, so no file of the person's own is left out of a commit because the CDD
+# checkout happens to ignore a name like it.
 CDD_WRITTEN_PATTERNS = (
     ".claude/",
     ".cursor/",
@@ -25,19 +29,11 @@ CDD_WRITTEN_PATTERNS = (
     "**/.install-lock",
     ".hook-server/",
     ".context/prompt-log.txt",
-    "**/.context/graph.json",
-    "**/.context/graph.json.lock",
     ".sessions/session.json",
     ".sessions/main/session.json",
     ".sessions/main/session.log",
     ".sessions/main/validation-reports/",
-    ".sessions/**/session.err",
-    ".sessions/**/logs/dispatch.debug",
-    ".sessions/**/chat-injections/",
-    ".sessions/**/graph.json",
-    ".sessions/**/graph.json.lock",
-    ".sessions/**/progress-cache.json",
-    ".sessions/**/e2e-test-results/",
+    *CDD_WRITTEN.in_project,
 )
 _FIRST_COMMIT = "Initial commit"
 

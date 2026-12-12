@@ -13,7 +13,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from space.kanban.progress_cache import HAS_OUTPUT, PROGRESS_CACHE_FILE, VIOLATION_COUNT, ProgressCache
+from space.kanban.progress_cache import HAS_OUTPUT, VIOLATION_COUNT, ProgressCache
+from space.repo.cdd_written import PROGRESS_CACHE_FILE
 
 
 _WAIT_SECONDS = 10

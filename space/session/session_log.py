@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Iterable
 from harness.agent_tools.chat_pointer import NO_CHAT, ChatPointer
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.log_timestamp import LogTimestamp
+from space.repo.cdd_written import INJECTED_RULES_FILE, SESSION_ERROR_FILE
 from space.work_state import SESSIONS_FOLDER
 
 if TYPE_CHECKING:
@@ -23,12 +24,8 @@ if TYPE_CHECKING:
     from space.session.session import Session
 
 LOG_FILE = "session.log"
-ERROR_FILE = "session.err"
 # How an agent keeps the log: the text sessions.switch answers with.
 _INSTRUCTIONS_FILE = Path(__file__).parent / "SESSION-LOG.md"
-# The rules a hook gave the agent since the last log line. The hook server notes them and the cdd server writes the next
-# line, so they wait in the session's work folder rather than in either process.
-_INJECTED_RULES_FILE = "injected-rules.txt"
 # The verb of the line a tool call writes first, naming the tool: every line that call writes follows it.
 _TOOL_VERB = "tool"
 # The verb of the line that says the session's graph was rebuilt whole, and why.
@@ -190,7 +187,7 @@ class InjectedRules:
     def _path(self) -> Path | None:
         """``injected-rules.txt`` beside the log, wherever the session's work folder is now; none before it has one."""
         log_path = self._log.path
-        return log_path.with_name(_INJECTED_RULES_FILE) if log_path is not None else None
+        return log_path.with_name(INJECTED_RULES_FILE) if log_path is not None else None
 
     def note(self, rules: RulesCollection, matched_path: str) -> None:
         """Note that rules were given for the edited file at matched_path, each named with its practice and fidelity."""
@@ -412,7 +409,7 @@ class SessionLog:
     def error_path(self) -> Path | None:
         """The session's session.err, which keeps the full trace of each failure that session.log points at."""
         folder = self._session.work_folder
-        return folder / ERROR_FILE if folder is not None else None
+        return folder / SESSION_ERROR_FILE if folder is not None else None
 
     @property
     def entries(self) -> list[LogLine]:
@@ -553,7 +550,7 @@ class SessionLog:
         """How an agent keeps this log: what every line points at, how loops are marked and read, and where the
         session's files go."""
         guide = _INSTRUCTIONS_FILE.read_text(encoding="utf-8").strip()
-        return f"{guide}\n\nLog file: {self.path or LOG_FILE}. Errors: {self.error_path or ERROR_FILE}."
+        return f"{guide}\n\nLog file: {self.path or LOG_FILE}. Errors: {self.error_path or SESSION_ERROR_FILE}."
 
 
 class ChatLog:
