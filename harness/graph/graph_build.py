@@ -1092,7 +1092,7 @@ class GraphBuild:
         for practice in opened:
             # An edge from a node the refresh keeps into a node of a practice that carries edges stays, to be led to the
             # node read again under its identity (``_carried``).
-            kept = practice.reading.in_graph.edge_index.drop(lambda edge: (id(edge.parent) in dropped or id(edge.child) in dropped) and not self._carried(practice, edge, dropped))
+            kept = practice.reading.in_graph.edge_index.drop_touching_where(dropped, lambda edge: not self._carried(practice, edge, dropped))
             if any(edge.kind != LINKS and not self._made_by_a_later_reader(practice, edge, dropped) for edge in kept):
                 changed.add(practice)
             lost.extend(end for edge in kept for end in (edge.parent, edge.child) if id(end) not in dropped and end.practice is not None and not self._linked_from_its_parent(practice, edge, dropped))

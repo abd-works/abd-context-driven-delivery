@@ -118,3 +118,35 @@ with description("an edge led to the node read again under its child's identity"
 
         with it("should hold one call to it, with the facts of both"):
             expect([(edge.child, edge.facts) for edge in self.index.of("calls")]).to(equal([(self.again, {"named_on": [2, 1]})]))
+
+
+_OWNS = EdgeType("owns", 1, "direct")
+
+
+# Card 2f5349326f11: a refresh forgot the nodes of the files it reads again by asking every edge of the graph whether it
+# touches one, a tenth of a second of a one-file check on this repository; it finds them by node instead.
+with description("an edge index dropping the edges touching some nodes that a test says to drop"):
+    with context("given a caller's calls to three members and an owner of the caller, the first and last members dropped"):
+        with before.each:
+            self.first, self.middle, self.last, self.owner = _Node("first"), _Node("middle"), _Node("last"), _Node("owner")
+            self.index, self.caller = _index_of_calls(self.first, self.middle, self.last)
+            self.index.record(_OWNS, self.owner, self.caller)
+            self.asked = []
+
+            def dropped(edge) -> bool:
+                self.asked.append(edge.child)
+                return edge.child is not self.last
+
+            self.dropped = self.index.drop_touching_where({id(self.first), id(self.last)}, dropped)
+
+        with it("should ask the test of each edge touching them, in the order they were recorded"):
+            expect(self.asked).to(equal([self.first, self.last]))
+
+        with it("should drop the edges the test says to"):
+            expect([edge.child for edge in self.dropped]).to(equal([self.first]))
+
+        with it("should keep every other edge"):
+            expect([edge.child for edge in self.index.of("calls")]).to(equal([self.middle, self.last]))
+
+        with it("should keep the edges of another kind"):
+            expect([edge.child for edge in self.index.of("owns")]).to(equal([self.caller]))

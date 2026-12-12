@@ -339,6 +339,23 @@ class EdgeIndex:
         self._taken_out(removed)
         return removed
 
+    def drop_touching_where(self, ids: set[int], dropped: Callable[[Edge], bool]) -> list[Edge]:
+        """Drop each edge leaving or reaching a node whose ``id`` is among ids that dropped says to, found by node,
+        reading no other edge of a kind none of them has; answer the edges dropped, asked and dropped in the order they
+        were recorded, as ``drop`` asks them. A refresh forgets the nodes of the files it reads again so: asking every
+        edge of the graph whether it touches one took a tenth of a second of a one-file check on this repository (card
+        2f5349326f11)."""
+        found = {id(edge) for key in ids for edge in self._to_child.get(key, [])}
+        for by_parent in self._from_parent.values():
+            for key in ids:
+                found.update(id(edge) for edge in by_parent.get(key, []))
+        if not found:
+            self._changed()
+            return []
+        kinds = {kind for kind, by_parent in self._from_parent.items() if any(key in by_parent for key in ids)}
+        kinds |= {edge.kind for key in ids for edge in self._to_child.get(key, [])}
+        return self.drop_edges([edge for kind, edges in self._edges.items() if kind in kinds for edge in edges if id(edge) in found and dropped(edge)])
+
     def drop_touching(self, nodes: Iterable[Node]) -> list[Edge]:
         """Drop every edge leaving or reaching one of nodes, found by node, reading no other edge (#203); answer the
         edges dropped, in the order they were recorded."""
