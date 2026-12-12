@@ -4,7 +4,7 @@
 The repository tools (space/repo), the session's file reads (space/session), the catalog's source links, the release and the test cadence (harness/diagnostics), and the pinned cdd runtime (harness/mcp) all run git through it.
 
 - **Purpose:** Run git the same way everywhere, with one set of time limits and one error, so no caller has to stop a hung git or read its exit code.
-- **Seam (terms):** Git, RepoConnectError, Checkout, GitFacts, GitFolder, PackedRefs, AskedOfGit, NoGitFacts.
+- **Seam (terms):** Git, RepoConnectError, Checkout, GitFacts, GitFolder, PackedRefs, AskedOfGit, NoGitFacts, `local_branch_name(name)` (the name git lists a local branch by, from its name or its full ref refs/heads/<name>).
 - **Dependencies (one-way):** none (standard library only).
 
 So harness/catalog_generator, harness/diagnostics, harness/mcp, space/repo, and space/session all use it without depending on each other.

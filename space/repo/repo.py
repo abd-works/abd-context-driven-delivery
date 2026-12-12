@@ -13,6 +13,7 @@ from harness.installation.data_class import data_field, language_adapter
 from harness.installation.files import command
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.git.checkout import Checkout
+from harness.git.git_facts import local_branch_name
 from harness.git.git import Git, RepoConnectError
 from space.repo.origin import Merges, Origin
 from space.repo.worktree import Worktrees
@@ -488,7 +489,7 @@ class Branch:
 
     def __init__(self, repo: Repo, name: str) -> None:
         self._repo = repo
-        self._name = (name or "").strip()
+        self._name = local_branch_name(name)
 
     def __eq__(self, other: object) -> bool:
         # A branch is its name: every checkout of one repository shares the same branches.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Iterable
 
 logger = logging.getLogger(__name__)
@@ -40,8 +41,10 @@ class BranchOwners:
         self._closed = closed_sessions
         # What could not be read of each session whose record nobody can read, by the session's name.
         self._unreadable = dict(unreadable)
-        # The branches whose withheld answer was logged.
+        # The branches whose withheld answer was logged, and the lock the board's threads log under, so each is logged
+        # once.
         self._logged: set[str] = set()
+        self._logging = threading.Lock()
 
     def owner_of(self, branch: str) -> str | None:
         """The name of the session branch belongs to; none when it belongs to none, or cannot be told."""
@@ -72,9 +75,10 @@ class BranchOwners:
         return named[0] if len(named) == 1 else None
 
     def _log_once(self, branch: str, message: str, *values: object) -> None:
-        if branch in self._logged:
-            return
-        self._logged.add(branch)
+        with self._logging:
+            if branch in self._logged:
+                return
+            self._logged.add(branch)
         logger.warning(message, *values)
 
 

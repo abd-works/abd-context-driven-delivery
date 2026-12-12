@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Callable, Generic, Iterator, TypeVar
 
 from harness.installation.json_file import LEFT_BESIDE, HeldJsonFile, JsonFile
 from harness.process.answer_reads import ANSWER_READS, HeldForAnswer
+from harness.git.git_facts import local_branch_name
 
 if TYPE_CHECKING:
     from space.session.session import Session
@@ -33,9 +34,6 @@ _LEFT_BESIDE = tuple(f"{SESSION_FILE}{pattern}" for pattern in LEFT_BESIDE)
 
 Value = TypeVar("Value")
 
-
-# Where git keeps a repository's own branches, the start of a branch's full ref.
-_LOCAL_BRANCHES = "refs/heads/"
 
 class _Field(Generic[Value]):
     """One top-level field of session.json, read with its default when the file does not hold it."""
@@ -61,7 +59,7 @@ class _BranchField(_Field[str]):
     def __get__(self, fields: SessionFields | None, owner: type) -> str:
         if fields is None:
             return self  # type: ignore[return-value]
-        return str(super().__get__(fields, owner) or "").strip().removeprefix(_LOCAL_BRANCHES)
+        return local_branch_name(str(super().__get__(fields, owner) or ""))
 
 
 class FidelityFields:

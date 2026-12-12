@@ -41,15 +41,16 @@ class SessionCheckout:
     @property
     def branch(self) -> Branch:
         """The session's own branch, whether or not the repository has it yet: the recorded branch while the repository
-        has it, else the one named as the session while it belongs to the session, else the one other branch that
-        belongs to it (*BranchOwners*). With several such branches, or none, the one named as the session comes back,
-        which may not be there yet. It is found once for each answer that asks."""
+        has it and it belongs to the session, never one another record names too, else the one named as the session
+        while it belongs to the session, else the one other branch that belongs to it (*BranchOwners*). With several
+        such branches, or none, the one named as the session comes back, which may not be there yet. It is found once
+        for each answer that asks."""
         return self._branch.get(self._session.answer, self._found_branch)
 
     def _found_branch(self) -> Branch:
         repo = self._main_clone
         recorded = self._session.record.fields.branch
-        if recorded and repo.branch_named(recorded).exists:
+        if recorded and repo.branch_named(recorded).exists and self._owns(recorded):
             return repo.branch_named(recorded)
         named = repo.branch_named(self._session.name)
         if not self._has_own_branch or (named.exists and self._owns(named.name)):
@@ -73,11 +74,11 @@ class SessionCheckout:
 
     @property
     def own_worktree(self) -> Repo | None:
-        """The linked worktree of the session's own: the one recorded while git lists it among this repository's
-        worktrees, else the one its branch is checked out in while that branch belongs to it alone (*BranchOwners*), so
-        the board and a chat in the worktree agree whose it is; none for main, a closed session whose close removed its
-        worktree, or a session with no worktree of its own. A
-        recorded folder git does not list is another repository's checkout, such as the one a clone's committed
+        """The linked worktree of the session's own, while the branch it has out belongs to the session alone
+        (*BranchOwners*), so the board and a chat in the worktree agree whose it is: the one recorded while git lists it
+        among this repository's worktrees, else the one its branch is checked out in; none for main, a closed session
+        whose close removed its worktree, or a session with no worktree of its own, or whose branch another record names
+        too. A recorded folder git does not list is another repository's checkout, such as the one a clone's committed
         session.json names, so the session never reads or writes its work there.
 
         A closed session keeps the worktree its close left, since deleting it is a step the person may leave unticked,
@@ -91,7 +92,7 @@ class SessionCheckout:
         if self._session.is_closed:
             folder = self._kept_worktree(recorded)
         elif recorded and sessions.worktrees.has(Path(recorded)):
-            folder = Path(recorded).resolve()
+            folder = Path(recorded).resolve() if self._owns(sessions.worktrees.branch_at(Path(recorded)) or "") else None
         elif self._owns(self.branch.name):
             folder = sessions.worktrees.of_branch_named(self.branch.name)
         else:

@@ -20,6 +20,12 @@ _URL = re.compile(r"^\s*url\s*=\s*(.+?)\s*$")
 _REFTABLE = re.compile(r"^\s*refstorage\s*=\s*reftable\s*$", re.IGNORECASE)
 
 
+def local_branch_name(name: str) -> str:
+    """The name git lists a local branch by, from its name or its full ref: refs/heads/claude/alpha-cef4bc and
+    claude/alpha-cef4bc name the same branch, so a record holding either matches git's listing."""
+    return (name or "").strip().removeprefix(_HEADS)
+
+
 class GitFacts(ABC):
     """The facts a checkout's git holds, each answered as git itself answers it."""
 
