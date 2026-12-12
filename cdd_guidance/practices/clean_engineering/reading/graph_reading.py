@@ -40,7 +40,7 @@ from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
-from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByNode, KeptReads
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
@@ -107,6 +107,9 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         # The attributes each class's own body assigns, by the class's id with the class and the text they were read
         # from, from the last read: a refresh works out only the classes read again or written since (``ClassLinks``).
         self.class_attributes: dict[int, tuple[Node, str, set[str]]] = {}
+        # What the parts of the compared facts read of each operation, by the part's name, kept by the operation from one
+        # record to the next (*KeptByNode*): a refresh works out again only the operations it read again or reached.
+        self.kept_by_node: dict[str, KeptByNode] = {}
         # The documentation of each public source file a read parsed, kept for the refreshes after it.
         self.kept_documentation = KeptDocumentation()
         # The drawings rendered beside what the last read read, looked for as its files are placed.

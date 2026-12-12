@@ -3,7 +3,7 @@
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads, pair_key, text_digest, text_key
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByNode, KeptReads, pair_key, text_digest, text_key
 
 
 def _counting_reads(size: int) -> tuple[KeptReads, list[str]]:
@@ -108,3 +108,61 @@ with description("the key of a text"):
 
     with it("should tell apart a pair from the same texts the other way round"):
         expect(pair_key(text_key("cart"), text_key("till")) == pair_key(text_key("till"), text_key("cart"))).to(equal(False))
+
+
+class _Operation:
+    """An operation node, told apart from another of the same name only by being another object."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+
+def _counting_answers() -> tuple[KeptByNode, list[str]]:
+    """Answers kept by node, with the names of the nodes the read itself was asked about."""
+    return KeptByNode(), []
+
+
+with description("answers kept by the node they were read for"):
+    with context("that is asked again about the same node, read from the same objects"):
+        with before.all:
+            self.kept, self.read = _counting_answers()
+            total, body = _Operation("total"), "return sum(lines)"
+            self.kept.answer(total, (body,), lambda: self.read.append("total"))
+            self.kept.keep_asked()
+            self.kept.answer(total, (body,), lambda: self.read.append("total"))
+
+        with it("should read the node once"):
+            expect(self.read).to(equal(["total"]))
+
+    with context("that is asked about a node read again, under the same name"):
+        with before.all:
+            self.kept, self.read = _counting_answers()
+            self.kept.answer(_Operation("total"), (), lambda: self.read.append("total"))
+            self.kept.keep_asked()
+            self.kept.answer(_Operation("total"), (), lambda: self.read.append("total again"))
+
+        with it("should read the new node"):
+            expect(self.read).to(equal(["total", "total again"]))
+
+    with context("that is asked about the same node, now calling another object"):
+        with before.all:
+            self.kept, self.read = _counting_answers()
+            total = _Operation("total")
+            self.kept.answer(total, (_Operation("add"),), lambda: self.read.append("total"))
+            self.kept.keep_asked()
+            self.kept.answer(total, (_Operation("add"),), lambda: self.read.append("total calling the add read again"))
+
+        with it("should read the node again"):
+            expect(self.read).to(equal(["total", "total calling the add read again"]))
+
+    with context("that was not asked about a node in the record before"):
+        with before.all:
+            self.kept, self.read = _counting_answers()
+            total = _Operation("total")
+            self.kept.answer(total, (), lambda: self.read.append("total"))
+            self.kept.keep_asked()
+            self.kept.keep_asked()
+            self.kept.answer(total, (), lambda: self.read.append("total after a record that let it go"))
+
+        with it("should have let the node go"):
+            expect(self.read).to(equal(["total", "total after a record that let it go"]))

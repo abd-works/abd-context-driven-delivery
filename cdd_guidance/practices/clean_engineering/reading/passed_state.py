@@ -16,6 +16,8 @@ from cdd_guidance.practices.clean_engineering.measures.read_facts import paramet
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
+    from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByNode
+
     from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
 
 # The fact the operation that starts handing a value down keeps: the parameter, and each operation it passes through.
@@ -41,12 +43,12 @@ class HandedDownParameters:
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
     reads = FactReads((HANDS_DOWN,), types=frozenset({"Operation"}), facts=frozenset({"body_text", "owner"}), edges=frozenset({"hasParameter", "invokes"}))
 
-    def __init__(self, operations: list["Node"]) -> None:
+    def __init__(self, operations: list["Node"], kept: "KeptByNode[list[tuple[_Step, _Step]]]", kept_names: "KeptByNode[list[str]]") -> None:
         self._operations = {node.node_id: node for node in operations}
-        self._parameters = {
-            node_id: [parameter.name for parameter in parameters_of(node) if parameter.name not in _OWN_OBJECT]
-            for node_id, node in self._operations.items()
-        }
+        # Each operation's hand-ons and parameters, kept by the operation from the record before: a refresh works out
+        # again only the operations it read again and those whose calls lead to one of them (card 2f5349326f11).
+        self._kept = kept
+        self._kept_names = kept_names
         # The longest chain of hand-ons from each step, once it is worked out.
         self._chains: dict[_Step, list[_Step]] = {}
 
@@ -61,6 +63,8 @@ class HandedDownParameters:
                 chains[step[0]] = [step[1], self._crossings(chain), [qualified_name(self._operations[node_id]) for node_id, _name in chain]]
         for node_id, operation in self._operations.items():
             record_fact(operation, HANDS_DOWN, chains.get(node_id, []))
+        self._kept.keep_asked()
+        self._kept_names.keep_asked()
 
     def _hands(self) -> dict[_Step, list[_Step]]:
         """Each step a value is handed from, with each step it is handed to."""
@@ -73,16 +77,25 @@ class HandedDownParameters:
     def _hand_ons(self, node_id: str, operation: "Node") -> list[tuple[_Step, _Step]]:
         """Each of the operation's parameters it hands, as written, to an operation of the code it calls. A value handed to a
         constructor is how the object built comes to hold it, which is what the rule asks for, so it ends the chain."""
-        calls = CallArguments(str(operation.get_fact("body_text") or ""))
-        callees = [edge.child for edge in operation.graph.edges.from_parent("invokes", operation)]
+        body = operation.get_fact("body_text")
+        callees = tuple(edge.child for edge in operation.graph.edges.from_parent("invokes", operation))
+        return self._kept.answer(operation, (body, *callees), lambda: self._read_hand_ons(node_id, operation, str(body or ""), callees))
+
+    def _read_hand_ons(self, node_id: str, operation: "Node", body: str, callees: tuple["Node", ...]) -> list[tuple[_Step, _Step]]:
+        calls = CallArguments(body)
         handed = [callee for callee in callees if callee.node_id in self._operations and callee is not operation and callee.name not in CONSTRUCTOR_NAMES]
-        return [((node_id, value), onward) for callee in handed for value, onward in self._handed_to(callee, calls, self._parameters[node_id])]
+        return [((node_id, value), onward) for callee in handed for value, onward in self._handed_to(callee, calls, self._parameters(operation))]
 
     def _handed_to(self, callee: "Node", calls: CallArguments, taken: list[str]) -> list[tuple[str, _Step]]:
         """Each parameter of taken the body hands to callee, with the step of callee that receives it."""
-        receiving = self._parameters[callee.node_id]
+        receiving = self._parameters(callee)
         received = [self._received(argument, place, receiving) for arguments in calls.of(callee.name) for place, argument in enumerate(arguments)]
         return [(value, (callee.node_id, receiver)) for value, receiver in received if value in taken and receiver]
+
+    def _parameters(self, operation: "Node") -> list[str]:
+        """The names of the parameters operation takes, its own object's aside, kept by the operation: its parameters are
+        read with it, so an operation read again is a new node."""
+        return self._kept_names.answer(operation, (), lambda: [parameter.name for parameter in parameters_of(operation) if parameter.name not in _OWN_OBJECT])
 
     def _received(self, argument: str, place: int, receiving: list[str]) -> tuple[str, str]:
         """The value an argument hands, and the callee's parameter that takes it: by keyword, the parameter of that

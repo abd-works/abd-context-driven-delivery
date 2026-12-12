@@ -29,7 +29,8 @@ from cdd_guidance.practices.clean_engineering.reading.operation_facts import Bod
 from cdd_guidance.practices.clean_engineering.reading.card_drift import CardDrift
 from cdd_guidance.practices.clean_engineering.reading.operation_verbs import VerbsForOneTarget
 from cdd_guidance.practices.clean_engineering.reading.owned_dependencies import DependenciesToOwn
-from cdd_guidance.practices.clean_engineering.reading.passed_state import HandedDownParameters, ParameterEveryOperationTakes
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByNode
+from cdd_guidance.practices.clean_engineering.reading.passed_state import HANDS_DOWN, HandedDownParameters, ParameterEveryOperationTakes
 from cdd_guidance.practices.clean_engineering.reading.same_bodies import SameBodies
 from cdd_guidance.practices.clean_engineering.reading.second_registries import SecondRegistries
 from cdd_guidance.practices.source_code import CODE_LANGUAGES
@@ -70,7 +71,7 @@ class ComparedFacts:
             (FailureMessages.reads, lambda: FailureMessages(in_graph, self.classes)),
             (DependenciesToOwn.reads, lambda: DependenciesToOwn(self.classes)),
             (SameBodies.reads, lambda: SameBodies(self.operations)),
-            (HandedDownParameters.reads, lambda: HandedDownParameters(self.operations)),
+            (HandedDownParameters.reads, lambda: HandedDownParameters(self.operations, *self._kept(HANDS_DOWN, "parameter_names"))),
             (ParameterEveryOperationTakes.reads, lambda: ParameterEveryOperationTakes(self.classes)),
             (SecondRegistries.reads, lambda: SecondRegistries(in_graph, self.classes)),
             (VerbsForOneTarget.reads, lambda: VerbsForOneTarget(self.operations)),
@@ -98,6 +99,12 @@ class ComparedFacts:
         if self._operations is None:
             self._operations = code_operations(self._reading.in_graph)
         return self._operations
+
+    def _kept(self, *names: str) -> list[KeptByNode]:
+        """What the parts that compare every operation keep of each operation from one record to the next, by name, kept
+        on the reading, so a refresh works out again only the operations it reached (*KeptByNode*)."""
+        kept = self._reading.kept_by_node
+        return [kept.setdefault(name, KeptByNode()) for name in names]
 
     def _changed(self, writes: frozenset[str], change: "ChangeSoFar") -> frozenset[str]:
         """The facts of writes a part just recorded that may differ from what the graph held before the refresh: each the

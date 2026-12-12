@@ -87,3 +87,34 @@ class KeptReads(Generic[_Read]):
 
     def clear(self) -> None:
         self._kept.clear()
+
+
+class KeptByNode(Generic[_Read]):
+    """What one read gives for each node, kept by the node object itself from one record to the next, with the objects
+    the answer was read from, such as the node's body text and the operations it calls: given again while those are the
+    same objects, read again when any is another. A refresh makes new nodes only for what it read again, so a part that
+    compares every operation of the practice reads again only those, and the operations whose calls now lead to one of
+    them (card 2f5349326f11). Each record keeps only the nodes it asked about, so a node a refresh dropped is let go."""
+
+    def __init__(self) -> None:
+        self._held: dict[int, tuple[object, tuple, _Read]] = {}
+        self._asked: dict[int, tuple[object, tuple, _Read]] = {}
+
+    def answer(self, node: object, read_from: tuple, read: Callable[[], _Read]) -> _Read:
+        """What read gives for node, kept while node and every object of read_from are the ones it was read from."""
+        key = id(node)
+        held = self._held.get(key)
+        if held is not None and held[0] is node and len(held[1]) == len(read_from) and all(map(_same_object, held[1], read_from)):
+            found = held[2]
+        else:
+            found = read()
+        self._asked[key] = (node, read_from, found)
+        return found
+
+    def keep_asked(self) -> None:
+        """Keep from now on only what this record asked about, letting go of the nodes it no longer holds."""
+        self._held, self._asked = self._asked, {}
+
+
+def _same_object(held: object, now: object) -> bool:
+    return held is now
