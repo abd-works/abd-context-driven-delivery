@@ -47,7 +47,7 @@ class StoryBlockMovedInGraph:
     def held(self) -> None:
         """Take each node read, or written, within the block, with where, before the block leaves shared."""
         for nodes in self._practices():
-            for node in nodes.nodes():
+            for node in nodes.naming_lines_of(self._shared):
                 source = node.source
                 if source is not None and source.file == self._shared and self._within(source.start_line):
                     self._held.append(_Held(nodes, node, source.start_line, source.end_line or source.start_line))
@@ -57,6 +57,7 @@ class StoryBlockMovedInGraph:
                 headings = node.data.get(_HEADED_IN_FACT) or []
                 if any(file == self._shared and self._within(line) for file, line in headings):
                     node.data[_HEADED_IN_FACT] = [[self._own, line + self._offset] if file == self._shared and self._within(line) else [file, line] for file, line in headings]
+                    node.files_changed()
 
     def made(self) -> bool:
         """Have each node taken read from own, at the line the block puts it on there; always taken."""
@@ -66,6 +67,7 @@ class StoryBlockMovedInGraph:
             self._whole_file_nodes_given(nodes)
         for node, within in self._places:
             node.data[WRITTEN_IN_FACT] = {**(node.data.get(WRITTEN_IN_FACT) or {}), **{name: self._place_in_own(place) for name, place in within.items()}}
+            node.files_changed()
         for nodes in {id(held.nodes): held.nodes for held in self._held}.values():
             self._graph.practices.rebuild_trees([nodes.root.practice])
         return True
@@ -73,13 +75,14 @@ class StoryBlockMovedInGraph:
     def _whole_file_nodes_given(self, nodes: PracticeNodes) -> None:
         """Give own the node of each type nodes holds for the whole of shared, such as the spec a story test is, named
         as own is: a read of own would make one, and a view that lists what a file holds finds own by it."""
-        for node in nodes.nodes():
+        for node in nodes.naming_lines_of(self._shared):
             if node.source is not None and node.source.file == self._shared and node.node_id.endswith(f":{self._shared}"):
                 nodes.add_file(node.type, self._own, Path(self._own).name if node.name == Path(self._shared).name else Path(self._own).stem)
 
     def _read_from_own(self, held: _Held) -> None:
         node = held.node
         node.source.file = self._own
+        node.files_changed()
         node.source.start_line, node.source.end_line = held.start + self._offset, held.end + self._offset
         if node.data.get(_CODE_FILE_FACT) == self._shared:
             node.data[_CODE_FILE_FACT] = self._own

@@ -10,7 +10,7 @@ from harness.graph.earlier_reads import EarlierReads
 from harness.graph.load_scope import LoadScope, lies_under
 from harness.graph.practice_files import PracticeFiles
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
-from harness.graph.saved_graph import GRAPH_FILE_NAME
+from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT
 from harness.graph.skipped_folders import CONTEXT_FOLDER, scanned_files
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE, PracticeCatalogue, PracticesNotRegistered
@@ -97,6 +97,9 @@ class PracticeReading:
     reads them, a whole read neither, and no save keeps them, so a graph is never slowed or changed by them until a view
     asks, such as the test runs a walk report is drawn from. A type is not on demand unless the practice names it."""
 
+    facts_naming_lines: tuple[str, ...] = (WRITTEN_IN_FACT,)
+    """The facts that name lines of files besides the one a node is read from, each place a file and its lines: an edit
+    that moves a file's lines asks only the nodes read from it or named in one of these (*NodesByFile*)."""
     types: PracticeNodeTypes = PracticeNodeTypes()
     """What the practice says of its node types to the graph's shared tables (``NODE_TYPE_TABLES``): its schema keys,
     child lists and edge order, the relationships its nodes' evidence decides, and the types a session's stories
@@ -133,13 +136,6 @@ class PracticeReading:
         once an edit wrote lines of file (*NodeLines*): the facts a practice keeps of its own, such as the headings a
         story is written under in scenarios files, which a second edit in the session reads again. None for a practice
         that keeps no such fact."""
-
-    @property
-    def moves_lines_of_its_own(self) -> bool:
-        """Whether the practice keeps lines of a file in facts of its own, which ``lines_moved`` moves: an edit's move of
-        a file's lines asks it of each node only of a practice that does, since asking every node of every practice
-        took a third of a step's rename (card 2f5349326f11)."""
-        return type(self).lines_moved is not PracticeReading.lines_moved
 
     def parts_as_read(self, file: str) -> PartsAsRead | None:
         """file, a file of the practice's from its root, as it reads now, once an edit put a new node's lines in it: the

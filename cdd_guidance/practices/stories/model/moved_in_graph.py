@@ -267,6 +267,7 @@ class StoryMovedInGraph(MovedInGraph):
         for places, node in zip(written, nodes):
             if places and node is not None:
                 node.data[WRITTEN_IN_FACT] = places
+                node.files_changed()
 
     def _step_held_at(self, scenario: str, place: int) -> _HeldStep | None:
         """The step at place among the steps of the scenario carrying scenario, as the file now reads it and as the

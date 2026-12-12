@@ -150,6 +150,7 @@ class NodeLines:
         at = above._span[1] + 1 if above is not None else 1
         self._replace(at, at - 1, lines)
         self._node.source.file, self._node.source.start_line, self._node.source.end_line = self._file, at, at
+        self._node.files_changed()
 
     def rewrite_file(self, text: str) -> None:
         """Write its file as text, as a format writes a change it makes in it, such as a thin slice's bullet taken out:
@@ -245,18 +246,13 @@ class NodeLines:
                 self._file_read_again(held)
                 continue
             reading = practice_nodes.practice.reading
-            own_lines = reading.moves_lines_of_its_own
-            # Every node of every practice is walked, so each is asked only what can move it: whether it is read from
-            # the file, and whether it is written in it elsewhere.
-            for node in practice_nodes.nodes():
-                source = node.source
-                if node is not held and source is not None and source.file == file:
+            for node in practice_nodes.naming_lines_of(file):
+                if node is not held:
                     self._move_source(node, line_after, last)
                 written = node.data.get(WRITTEN_IN_FACT)
                 if written and any(place and place[0] == file for place in written.values()):
                     node.data[WRITTEN_IN_FACT] = {name: self._place_moved(place, line_after) for name, place in written.items()}
-                if own_lines:
-                    reading.lines_moved(node, file, line_after)
+                reading.lines_moved(node, file, line_after)
             self._file_read_again(held)
 
     def _file_read_again(self, held: Node | None) -> None:

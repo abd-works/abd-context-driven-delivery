@@ -49,6 +49,7 @@ from harness.graph.schema_edges import SchemaEdges
 from harness.graph.schema_rules import PracticeSchema
 from harness.graph.document_files import DocumentFiles
 from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
+from harness.graph.nodes_by_file import NodesByFile
 from harness.graph.nodes_by_path import NodesByPath
 from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
 
@@ -568,6 +569,8 @@ class Node:
         self.data[key] = fact
         if held:
             self.graph.build.facts_changed()
+            if key in self.practice.reading.facts_naming_lines:
+                self.files_changed()
 
     def set_facts(self, facts: NodeFacts) -> None:
         """Record each of facts on this node, as ``set_fact`` records one."""
@@ -789,6 +792,14 @@ class Node:
         """Put this node at the lines location names, in its file under its practice's source root. A node its
         practice's reader found by a nearby line, such as a story's step, moves onto the lines that declare it."""
         self.source = Source.from_root(self.practice.reading.in_graph.source_root, location)
+        self.files_changed()
+
+    def files_changed(self) -> None:
+        """Note that this node may name lines of other files than before, read from another or written in another place,
+        so an edit of one of them finds it (``PracticeNodes.naming_lines_of``). Whatever gives a node the graph holds
+        another file says so."""
+        if self.practice is not None and self.practice.reading.in_graph is not None:
+            self.practice.reading.in_graph.files_changed(self)
 
     def written_span(self, lines: list[str]) -> tuple[int, int]:
         """The first and last line it is written on in lines, its file's lines: its source's. A format whose node is
@@ -1295,6 +1306,7 @@ class PracticeNodes:
         # forgotten.
         self._node_log: list[tuple[str, Node]] | None = None
         self._by_path = NodesByPath(self)
+        self._by_file = NodesByFile(self)
         self.rule_run = PracticeRuleRun(self)
         self.loading = PracticeLoading(self)
         self.restore = PracticeRestore(self)
@@ -1459,6 +1471,7 @@ class PracticeNodes:
         self._by_type.setdefault(node.type, []).append(node)
         self._by_id[node.node_id] = node
         self.node_changed(node, node.path_kept)
+        self.files_changed(node)
         self._logged_node(CAME, node)
 
     def keep_node_log(self) -> None:
@@ -1496,6 +1509,15 @@ class PracticeNodes:
         """Every node of the practice at path, in the order they were held: one node as each file it is written in reads
         it, such as a story on the story map and in its scenarios file; none for a path no node is at."""
         return self._by_path.at(path)
+
+    def naming_lines_of(self, file: str) -> list[Node]:
+        """Each node of the practice that names a line of file, a path from its source root: one read from it, or placed
+        in it by a fact, such as a story headed in a scenarios file (*NodesByFile*)."""
+        return self._by_file.naming(file)
+
+    def files_changed(self, node: Node) -> None:
+        """Note that the files node names lines of may have changed (``Node.files_changed``)."""
+        self._by_file.changed(node)
 
     def node_changed(self, node: Node, path: str | None) -> None:
         """Note that node was held, let go of, renamed or moved, and was at path until then, so the nodes by path look at
@@ -1538,6 +1560,7 @@ class PracticeNodes:
         if node in bucket:
             bucket.remove(node)
             self.node_changed(node, node.path_kept)
+            self.files_changed(node)
             self._logged_node(WENT, node)
 
     def drop(self, nodes: Iterable[Node]) -> set[int]:
@@ -1557,6 +1580,7 @@ class PracticeNodes:
                 self._by_type[kind] = [node for node in self._by_type[kind] if id(node) not in gone]
         for node in dropped.values():
             self.node_changed(node, node.path_kept)
+            self.files_changed(node)
             self._logged_node(WENT, node)
         return set(dropped)
 
@@ -1568,6 +1592,7 @@ class PracticeNodes:
         self._by_id.clear()
         self._by_type.clear()
         self._by_path.forget()
+        self._by_file.forget()
         self._groups.clear()
         self._node_log = None
 
@@ -2009,6 +2034,7 @@ class PracticeRestore:
         node.source = Source.from_root(part.source_root, kept.location)
         node.stage = kept.stage
         node.data = dict(kept.facts)
+        part.files_changed(node)
         if counted:
             part.graph.build.changed()
 

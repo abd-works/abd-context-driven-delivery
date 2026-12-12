@@ -70,6 +70,7 @@ class StorySectionMovedInGraph:
             for node in self._nodes.nodes_at_path(path):
                 if node.source is not None and node.source.file == self._own:
                     node.data[WRITTEN_IN_FACT] = {**(node.data.get(WRITTEN_IN_FACT) or {}), **places}
+                    node.files_changed()
 
     def _parts_read_from_shared(self, story: Node) -> list[Node]:
         """Each node story holds directly that was read from shared: its scenarios, its Background and its examples."""

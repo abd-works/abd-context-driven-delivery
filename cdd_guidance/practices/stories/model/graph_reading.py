@@ -16,6 +16,7 @@ from harness.graph.location import Location
 from harness.graph.practice_reading import PracticeReading, files_read_under
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.realization_documents import RealizationDocuments, is_realization_document
+from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.format import Format
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
@@ -95,6 +96,7 @@ class StoriesReading(PracticeReading):
     reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"owner"})), Ddd: EarlierReads()}
     source_ordered_types = frozenset({"Background", "Scenario", "Step", "Story"})
     on_demand_types = TEST_RUN_TYPES
+    facts_naming_lines = (WRITTEN_IN_FACT, HEADED_IN_FACT)
     types = StoryNodeTypes()
     # The scenario realizations beside the files one read read, looked for once for each read.
     _realizations: RealizationDocuments | None = None

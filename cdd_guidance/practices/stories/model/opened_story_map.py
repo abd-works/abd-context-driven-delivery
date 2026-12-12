@@ -710,6 +710,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         later edits find its block (``story_test_blocks``)."""
         for node in self._held_nodes(part):
             node.data[WRITTEN_IN_FACT] = {**(node.data.get(WRITTEN_IN_FACT) or {}), format: [place.file, place.line, place.end_line]}
+            node.files_changed()
 
     def _held_nodes(self, part: StoryNode) -> list[Node]:
         """The knowledge graph's nodes of part: those at the path it was read at, or for a part just added, which was

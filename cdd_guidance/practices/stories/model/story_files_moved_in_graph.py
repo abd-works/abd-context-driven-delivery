@@ -74,7 +74,7 @@ class StoryFilesMovedInGraph:
         if not file.resolve().is_relative_to(root):
             return []
         name = file.resolve().relative_to(root).as_posix()
-        return [node for node in nodes.nodes() if (node.source is not None and node.source.file == name) or any(place[0] == name for place in (node.data.get(WRITTEN_IN_FACT) or {}).values())]
+        return [node for node in nodes.naming_lines_of(name) if (node.source is not None and node.source.file == name) or any(place[0] == name for place in (node.data.get(WRITTEN_IN_FACT) or {}).values())]
 
     def _made_in(self, nodes: PracticeNodes, held: list[tuple[Path, Path]]) -> None:
         root = Path(nodes.source_root).resolve()
@@ -120,6 +120,7 @@ class StoryFilesMovedInGraph:
         its id, held again by the practice under the id a read of now gives it."""
         if node.source.file == was:
             node.source.file = now
+            node.files_changed()
         places = node.data.get(WRITTEN_IN_FACT) or {}
         if any(place[0] == was for place in places.values()):
             node.set_fact(WRITTEN_IN_FACT, {name: [now, *place[1:]] if place[0] == was else place for name, place in places.items()})
