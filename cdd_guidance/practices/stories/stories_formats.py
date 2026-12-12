@@ -9,10 +9,11 @@ from pathlib import Path
 from typing import Any
 
 from harness.graph.held_still import HeldStill
-from harness.guidance.practice_formats import PracticeFormats, Rendered, RenderRequest, Written
+from harness.guidance.practice_formats import DrawnPart, PracticeFormats, Rendered, RenderRequest, Written
 from harness.markdown.format import Format
 
 from cdd_guidance.practices.stories.model.diagram_story_map import DiagramStoryMap
+from cdd_guidance.practices.stories.model.drawn_map import DrawnMap
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, preferred_maps
@@ -108,6 +109,20 @@ class StoriesFormats(PracticeFormats):
             drawn = GraphStoryMap(tree, [file for file in files if not is_story_map_file(file)], project).on_their_map()
             return drawn if drawn.epics else None
         return self.drawn_in(graph, files)
+
+    def drawn_parts(self, drawn: StoryMap | ThinSlicedMap) -> tuple[DrawnPart, ...]:
+        """Every epic, sub-epic and story of drawn as a drawing shows it, and each increment's stories when it is drawn as
+        a thin slice: a story's name is written only on its own cells and its lane cards, an epic's on its own bar, and
+        nothing is laid out by a name no other part has (*DrawnMap*)."""
+        return self._drawn_map(drawn).parts()
+
+    def part_drawn(self, drawn: StoryMap | ThinSlicedMap, path: str) -> StoryMap | ThinSlicedMap:
+        """The part of drawn that holds the node at path, drawn as drawn is (*DrawnMap* ``part_at``)."""
+        part = self._drawn_map(drawn).part_at(path)
+        return ThinSlicedMap(part) if isinstance(drawn, ThinSlicedMap) else part
+
+    def _drawn_map(self, drawn: StoryMap | ThinSlicedMap) -> DrawnMap:
+        return DrawnMap(drawn.story_map, with_slice=True) if isinstance(drawn, ThinSlicedMap) else DrawnMap(drawn, with_slice=False)
 
     def drawn_order(self, model: Any) -> str:
         """model, drawn from the graph, as a render's worker process is handed it; a thin slice as its story map, under

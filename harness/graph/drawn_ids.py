@@ -14,6 +14,7 @@ Every other line of the drawing is as it was."""
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
@@ -36,6 +37,13 @@ _PAGE_CELLS = frozenset({"0", "1"})
 # break after it, so taking it out leaves every other line as it was.
 _CELL = re.compile(r'[ \t]*<(mxCell|UserObject)\b[^>]*?(?:/>|>.*?</\1>)[ \t]*(?:\r?\n)?', re.DOTALL)
 _DRAWIO = "drawio"
+_NAMING_ATTRIBUTES = ("id", "parent", "source", "target")
+# The words a draw.io cell says: its value, or the label of the object that wraps it to carry a link.
+_WORDS = re.compile(r'(?<![\w-])(value|label)="([^"]*)"')
+# What comes before an element's words in a `.whiteboard` file, as ``Whiteboard.save`` lays it out.
+_ELEMENT_WORDS = '\n   "text": '
+# The most ids looked for one by one in a draw.io drawing; more are found in one pass over every cell's tag.
+_FEW_IDS = 12
 
 
 # A cell's key: the paths, on the knowledge graph, of the nodes it draws, an arrow's both ends', then the part of them it
@@ -252,6 +260,74 @@ class DrawnIds:
             return _CELL_TAG.sub(lambda tag: _NAMING.sub(lambda named: f'{named.group(1)}="{keys.get(named.group(2), named.group(2))}"', tag.group(0)), text)
         board = Whiteboard.from_text(text)
         return board.save() if board.ids_moved(keys) else text
+
+    def words_on(self, text: str, cells: Collection[str]) -> dict[str, str]:
+        """The words text, a render in the format, writes on each of cells, as the format writes them in its file: a
+        draw.io cell's escaped, a whiteboard element's as JSON. A cell that text does not draw has none."""
+        if self._format.name == _DRAWIO:
+            found = {dict(_NAMING.findall(tag)).get("id", ""): _WORDS.search(tag) for tag in _CELL_TAG.findall(text)}
+            return {cell: found[cell].group(2) for cell in cells if found.get(cell) is not None}
+        elements = json.loads(text).get("elements", {})
+        return {cell: json.dumps(elements[cell]["text"], ensure_ascii=False) for cell in cells if "text" in elements.get(cell, {})}
+
+    def cells_renamed(self, text: str, ids: dict[str, str], words: dict[str, str]) -> str | None:
+        """text, a drawing in the format, with each cell of ids given its new id wherever text names it, and each cell of
+        words, named by its new id, saying those words, every other character as it was; none when it cannot be written
+        so: a cell of words is not in text, or is wrapped to carry a link, or another cell says its new words already,
+        which the merge of a render onto the drawing may tell from a cell a person drew."""
+        write = self._drawio_cell_said if self._format.name == _DRAWIO else self._element_said
+        renamed = self._ids_replaced(text, ids)
+        for cell, said in words.items():
+            renamed = write(renamed, cell, said) if renamed is not None else None
+        return renamed
+
+    def _ids_replaced(self, text: str, ids: dict[str, str]) -> str:
+        if self._format.name != _DRAWIO:
+            for was, now in ids.items():
+                text = text.replace(f'"{was}"', f'"{now}"')
+            return text
+        if len(ids) > _FEW_IDS:
+            return self.rekeyed(text, ids)
+        for was, now in ids.items():
+            for attribute in _NAMING_ATTRIBUTES:
+                text = self._attribute_replaced(text, f' {attribute}="{was}"', f' {attribute}="{now}"')
+        return text
+
+    def _attribute_replaced(self, text: str, was: str, now: str) -> str:
+        """text with was, an attribute naming a cell, written now in each draw.io cell's tag that has it."""
+        at = text.find(was)
+        while at >= 0:
+            if _CELL_TAG.match(text, text.rfind("<", 0, at)):
+                text = text[:at] + now + text[at + len(was):]
+            at = text.find(was, at + 1)
+        return text
+
+    def _drawio_cell_said(self, text: str, cell: str, words: str) -> str | None:
+        at = text.find(f' id="{cell}"')
+        tag = _CELL_TAG.match(text, text.rfind("<", 0, at)) if at >= 0 else None
+        held = _WORDS.search(tag.group(0)) if tag is not None and tag.group(0).startswith("<mxCell") else None
+        if held is None:
+            return None
+        if held.group(2) == words:
+            return text
+        if f'="{words}"' in text:
+            return None
+        return text[:tag.start() + held.start(2)] + words + text[tag.start() + held.end(2):]
+
+    def _element_said(self, text: str, cell: str, words: str) -> str | None:
+        at = text.find(f'\n  "{cell}": {{\n')
+        ends = text.find("\n  }", at) if at >= 0 else -1
+        said = text.find(_ELEMENT_WORDS, at, ends) if ends >= 0 else -1
+        if said < 0:
+            return None
+        starts = said + len(_ELEMENT_WORDS)
+        line = text[starts:text.find("\n", starts)]
+        held = line.removesuffix(",")
+        if held == words:
+            return text
+        if f"{_ELEMENT_WORDS}{words}" in text:
+            return None
+        return text[:starts] + words + text[starts + len(held):]
 
     def taken_out(self, text: str, ids: Collection[str]) -> str:
         """text, a drawing in the format, without each cell or element keyed by one of ids, each cell drawn inside one

@@ -7,7 +7,7 @@ import json
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Protocol, Self
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol, Self
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.guidance.documents import document_in
@@ -23,6 +23,15 @@ if TYPE_CHECKING:
 
 # Text or data a format's adapter parses: a document's text, a code format's tree of files by path, or nothing.
 TextOrData = str | bytes | dict[str, Any] | list[Any] | None
+
+
+class DrawnPart(NamedTuple):
+    """One part of a model as its drawings show it: the path the knowledge graph holds its node at, its name, and
+    everything else of it a drawing shows, such as a story's kind and its actor (``PracticeFormats.drawn_parts``)."""
+
+    path: str
+    name: str
+    shown: tuple[str, ...] = ()
 
 
 class ObjectModel(Protocol):
@@ -576,6 +585,18 @@ class PracticeFormats:
         """The model graph holds of files as a render into format draws it: the model ``drawn_in`` gives, here, for a
         practice that draws every render of the files alike."""
         return self.drawn_in(graph, files)
+
+    def drawn_parts(self, drawn: ObjectModel) -> tuple[DrawnPart, ...] | None:
+        """Every part of drawn, a model drawn from the graph, as a drawing of it drawn alone shows it, in the order it is
+        drawn, so a rename that changed nothing else is drawn by the part that holds the renamed node alone
+        (``part_drawn``); none, as here, for a practice whose drawings may write a node's name, or lay it out, on the
+        cells of other nodes, each drawn again whole."""
+        return None
+
+    def part_drawn(self, drawn: ObjectModel, path: str) -> ObjectModel:
+        """The part of drawn, a model ``drawn_parts`` reads, that holds the node at path: that node with every node under
+        it, and the nodes above it, each drawn as a render of the whole model draws it but for where it stands."""
+        raise NotImplementedError(f"{type(self).__name__} reads the parts of a model it draws and must draw one alone")
 
     def unlinked_parts(self, model: ObjectModel) -> list[str]:
         """The parts of model, drawn from the graph, that carry no link, since no node is written at their place; none

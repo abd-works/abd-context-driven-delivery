@@ -13,7 +13,7 @@ from typing import Any
 from harness.drawio import DrawioFile
 from harness.graph.drawn_ids import DrawnPaths
 from harness.graph.graph import Graph, Node, PracticeNodes
-from harness.guidance.practice_formats import Rendered
+from harness.guidance.practice_formats import DrawnPart, Rendered
 from harness.markdown.format import Format
 from harness.whiteboard import Box
 
@@ -122,12 +122,19 @@ class DrawingFormats:
 
     def __init__(self) -> None:
         self.renders = 0
+        # How many nodes its renders drew, one for each cell.
+        self.nodes_drawn = 0
 
     def drawn_for(self, format: Format, graph: GraphOfModel, files: list[Path]) -> DrawnModel | None:
         return graph.model
 
+    def drawn_parts(self, drawn: DrawnModel) -> tuple[DrawnPart, ...] | None:
+        """None: a rename is drawn by rendering the whole model."""
+        return None
+
     def render(self, request: Any) -> Rendered:
         self.renders += 1
+        self.nodes_drawn += len(request.drawn.nodes)
         drawing = DrawioFile()
         page = drawing.add_page("Model", "model")
         for turn, (path, label) in enumerate(request.drawn.nodes):
@@ -135,3 +142,14 @@ class DrawingFormats:
             DrawnPaths.drawn(cell, path)
             page.add(cell, label, "rounded=1;", Box(40 + 200 * turn, 40, 160, 60))
         return Rendered(request.format, drawing.save())
+
+
+class PartDrawingFormats(DrawingFormats):
+    """*DrawingFormats* that say the parts a drawing shows, each a node by its path and its label, and draw the node
+    renamed alone."""
+
+    def drawn_parts(self, drawn: DrawnModel) -> tuple[DrawnPart, ...]:
+        return tuple(DrawnPart(path, label) for path, label in drawn.nodes)
+
+    def part_drawn(self, drawn: DrawnModel, path: str) -> DrawnModel:
+        return DrawnModel(*[node for node in drawn.nodes if node[0] == path or node[0].startswith(path + "/")])

@@ -10,7 +10,7 @@ from mamba import before, context, description, it
 
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.file_texts import FileTexts
-from harness.graph.spec_support import DrawingFormats, DrawnModel, GraphOfModel
+from harness.graph.spec_support import DrawingFormats, DrawnModel, GraphOfModel, PartDrawingFormats
 from harness.markdown.format import Format
 
 _DRAWIO = Format("drawio")
@@ -129,3 +129,76 @@ with description("a drawing drawn again from the model the graph holds") as self
     with context("with no model of the file on the graph"):
         with it("should draw nothing, and say so"):
             expect(DrawnAgain(self.texts, self.drawing, _DRAWIO).drawn_from_graph(self.formats, GraphOfModel(None), [self.file])).to(equal(False))
+
+
+# A rename draws only the part of the model that holds the renamed node when nothing else the drawing shows changed
+# since its last render (card 2f5349326f11): each drawing comes out as a render of the whole model writes it.
+with description("a drawing of a practice that says the parts its drawings show") as self:
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        self.file = self.root / "model.md"
+        self.file.write_text("# Model\n", encoding="utf-8")
+        self.drawing = self.root / "model.drawio"
+
+    def drawn_after(self, formats: DrawingFormats, after: DrawnModel, now: str, moved: bool = False) -> str:
+        """The drawing formats leave once the node at m/order is renamed to now in the model after, drawn before with a
+        person's note beside it, and the person moving Line's cell just before the rename when moved."""
+        texts = FileTexts()
+        graph = GraphOfModel(DrawnModel(("m/order", "Order"), ("m/order/total", "Total"), ("m/line", "Line")))
+        self.drawing.unlink(missing_ok=True)
+        again = DrawnAgain(texts, self.drawing, _DRAWIO)
+        again.drawn_from_graph(formats, graph, [self.file])
+        note = '<mxCell id="note" value="ask Pat" vertex="1" parent="1"><mxGeometry x="900" y="40" width="80" height="40" as="geometry" /></mxCell></root>'
+        self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace("</root>", note), encoding="utf-8")
+        # Drawn again over the note, so the drawing is as a render writes it.
+        again.drawn_from_graph(formats, graph, [self.file])
+        kept = again.before(formats, graph, self.file, self.root, "m/order")
+        if moved:
+            self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace('x="440"', 'x="700"'), encoding="utf-8")
+        graph.model = after
+        self.drawn_before = formats.nodes_drawn
+        again.renamed(formats, graph, [self.file], kept, now)
+        self.nodes_drawn = formats.nodes_drawn - self.drawn_before
+        return self.drawing.read_text(encoding="utf-8")
+
+    with context("that renames a node with a node under it"):
+        with before.each:
+            after = DrawnModel(("m/purchase", "Purchase"), ("m/purchase/total", "Total"), ("m/line", "Line"))
+            self.whole = self.drawn_after(DrawingFormats(), after, "m/purchase")
+            self.alone = self.drawn_after(PartDrawingFormats(), after, "m/purchase")
+
+        with it("should render only the renamed node and the node under it"):
+            expect(self.nodes_drawn).to(equal(2))
+
+        with it("should write the drawing a render of the whole model writes"):
+            expect(self.alone).to(equal(self.whole))
+
+    with context("that renames a node a person moved the cells beside"):
+        with before.each:
+            after = DrawnModel(("m/purchase", "Purchase"), ("m/purchase/total", "Total"), ("m/line", "Line"))
+            self.whole = self.drawn_after(DrawingFormats(), after, "m/purchase", moved=True)
+            self.alone = self.drawn_after(PartDrawingFormats(), after, "m/purchase", moved=True)
+
+        with it("should write the drawing a render of the whole model writes"):
+            expect(self.alone).to(equal(self.whole))
+
+    with context("that renames a node to a name a person's cell says"):
+        with before.each:
+            after = DrawnModel(("m/ask-pat", "ask Pat"), ("m/ask-pat/total", "Total"), ("m/line", "Line"))
+            self.whole = self.drawn_after(DrawingFormats(), after, "m/ask-pat")
+            self.alone = self.drawn_after(PartDrawingFormats(), after, "m/ask-pat")
+
+        with it("should write the drawing a render of the whole model writes"):
+            expect(self.alone).to(equal(self.whole))
+
+    with context("that renames a node while another node changed as well"):
+        with before.each:
+            after = DrawnModel(("m/purchase", "Purchase"), ("m/purchase/total", "Total"), ("m/line", "Lines"))
+            self.whole = self.drawn_after(DrawingFormats(), after, "m/purchase")
+            self.alone = self.drawn_after(PartDrawingFormats(), after, "m/purchase")
+
+        with it("should render the whole model"):
+            expect(self.nodes_drawn).to(equal(3))
+
+        with it("should write the drawing a render of the whole model writes"):
+            expect(self.alone).to(equal(self.whole))
