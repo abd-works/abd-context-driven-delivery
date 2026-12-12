@@ -400,3 +400,40 @@ nothing the graph does not already hold, would take the cold refresh off the fir
 does, so it is a decision for the lead. Next by gain on a warm one-file refresh (2.7 s against 300 ms): Clean
 Engineering's call links (needs `MemberAnswers` kept by node id first, the lead's decision), the compared facts, the
 code read, the rules, writing the checked files, `_forget`.
+
+## Done: a start warms the kept worker, taking a worker's answer places no tree, rules made lazily (9d349ea47, cbce3969d, d262f5a6d)
+
+Clone, server code imported from the main checkout, no profiler (timings vary with machine load by about 10 %), on a
+saved graph of the clone that keeps the test files' calls. Colours: <span style="color:green">green is better</span>,
+<span style="color:goldenrod">amber about the same</span>, <span style="color:red">red worse</span>.
+
+| What was timed | Before (55c9d614c) | After (d262f5a6d) | Change |
+|---|---|---|---|
+| The first check after a start, in a real kept worker | 14.5 s (12.85 s in the last run) | 3.8 s, once the start has warmed the worker | <span style="color:green">better (a quarter of it)</span> |
+| — the server's turn taking the first answer after a start (placing the changed practices' trees) | 2.0–2.2 s | 0.1 s | <span style="color:green">better</span> |
+| The warm itself, in the worker, in the background after the saved graph is restored | none | 24–27 s | new work, off every call's path |
+| A check after the first (warm) | 2.7–3.0 s | 2.7 s | <span style="color:goldenrod">about the same</span> |
+| Graph load at start (`open_saved`, budget 3 s), on a saved graph that keeps the test files' calls | 2.8–3.2 s | 2.7–3.1 s | <span style="color:goldenrod">about the same</span> |
+| — restoring the saved edges and violations | 0.84 s | 0.74 s | <span style="color:green">better</span> |
+| A statement added to a body, whole refresh, warm, in this process | 2.7 s | 2.7 s | <span style="color:goldenrod">the same</span> |
+| Differences from a whole read after nine edits and put-backs (`roundtrip3`) | 0 | 0 | <span style="color:goldenrod">the same</span> |
+
+- `GraphReads.warm_worker`, which a session's warm read calls once the open sessions' saved graphs have taken their
+  turns being restored, has the kept worker hold the graph while it still stands on its saved file: for each open
+  practice, the file it may read that the manifest says was written last, each read again with the rules in a refresh
+  of its own, letting the graph's reads go as a check does. One refresh of all five files at once took 75 s in the
+  worker against about 18 s for the five one by one, so each has its own; a zero-file refresh warms nothing that
+  matters (the first check after it still took 9.3 s).
+- `GraphPractices.take` no longer places the changed practices' explorer trees; a tree is placed when a node's place
+  in it is first read, as after a build.
+- `GraphRule.runs` is worked out the first time it is asked; a restore asks none of the 245,000 rules it makes.
+- The 95 Clean Engineering edges the last run found in another order after the server took a worker's changes did not
+  come back on a freshly saved graph at cbce3969d: every edge in the same order, every change between the server's
+  graph and the worker's whole answer empty.
+
+Where a warm one-file refresh goes now (2.7 s against 300 ms, unprofiled): Clean Engineering's read 1.7 s (call links
+0.55 s, compared facts 0.50 s, of which handed-down parameters 0.14 s and body copies 0.12 s; the code read 0.31 s;
+measures 0.15 s; class links 0.09 s), the rules 0.31–0.39 s, writing the checked files 0.19–0.25 s (it surveys every
+node and every edge of the graph for one file's nodes), the TDD overlay 0.17 s, dropping the file's nodes 0.10 s,
+document links 0.06 s. Graph load at start: decoding and making the saved graph 1.5–1.7 s, restoring edges and
+violations 0.74 s, nodes 0.4 s.
