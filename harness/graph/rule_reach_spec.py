@@ -17,6 +17,7 @@ from mamba import before, context, description, it  # noqa: E402
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files  # noqa: E402
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall  # noqa: E402
 from harness.graph.rule_fixture import RuleFixture  # noqa: E402
+from harness.graph.saved_graph import SavedGraph  # noqa: E402
 
 _PRICE_LIST = "class PriceList:\n    def price(self, sku: str) -> int:\n        return len(sku)\n"
 # A shop whose cart holds the price list it is handed, and a ledger nothing uses, whose operation takes five parameters.
@@ -379,6 +380,78 @@ with description("a graph refreshed with a decorator written above a class nothi
 
     with it("should run the checks of how code is used again, since a way the project reaches code may read the decorator"):
         expect(_checks_run(self.progress)).to(contain(_UNUSED_CLASS_CHECK))
+
+    with it("should hold the violations a fresh build of the changed files finds"):
+        expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+
+def _refreshed_unchecked_then_checked(files: dict[str, str], price_list: str, saved_between: bool = False) -> tuple[RuleFixture, list[str]]:
+    """The files read whole, then refreshed with no rules after the price list is written as price_list, as a cdd server
+    restarted or a view reads the files it finds changed; with saved_between, the graph then held again from what it saves,
+    as a worker's answer or the next restart holds it; then the same file refreshed with the rules, as a validate
+    refreshes it, with that refresh's progress."""
+    held = practice_from_files(files)
+    graph = held.practice.reading.graph
+    written = held.root / "shop/price_list.py"
+    written.write_text(price_list, encoding="utf-8")
+    graph.reads.refresh([str(written)], apart=False, checks=False)
+    if saved_between:
+        graph.practices.hold(SavedGraph.from_text(SavedGraph.from_graph(graph).text))
+    progress: list[str] = []
+    with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=progress.append)):
+        graph.refresh([str(written)])
+    return held, progress
+
+
+# Card d21dd2050118: a cdd server restarted with a file changed while it was down read that file again with no rules, and
+# the nodes read again lost what the checks over the whole practice found on them; the validate after it read the file
+# again as it was, so its change reached no such check, and put-logic-on-the-owning-resource was never found again.
+with description("a graph refreshed with no rules, then with the rules, on one file whose nodes are read again as they were"):
+    with before.all:
+        self.edited = _DUPLICATED_PRICE_LIST + "\n# priced in cents\n"
+        self.held, self.progress = _refreshed_unchecked_then_checked(_DUPLICATED_SHOP, self.edited)
+        self.fresh = practice_from_files({**_DUPLICATED_SHOP, "shop/price_list.py": self.edited})
+
+    with it("should hold the violations a fresh build of the changed files finds"):
+        expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+    with context("held again from what the graph saved between the two"):
+        with before.all:
+            self.held, self.progress = _refreshed_unchecked_then_checked(_DUPLICATED_SHOP, self.edited, saved_between=True)
+
+        with it("should hold the violations a fresh build of the changed files finds"):
+            expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+
+with description("a graph refreshed with no rules on a change a check over the whole practice reads, then with the rules"):
+    with before.all:
+        self.held, self.progress = _refreshed_unchecked_then_checked(_SHOP_MODULE, _PRICE_LIST_WITH_BASKET)
+        self.fresh = practice_from_files({**_SHOP_MODULE, "shop/price_list.py": _PRICE_LIST_WITH_BASKET})
+
+    with it("should run that check with the rules, though the second refresh read the file as the first left it"):
+        expect(_checks_run(self.progress)).to(contain(_CARD_CHECK))
+
+    with it("should hold the violations a fresh build of the changed files finds"):
+        expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+    with context("held again from what the graph saved between the two"):
+        with before.all:
+            self.held, self.progress = _refreshed_unchecked_then_checked(_SHOP_MODULE, _PRICE_LIST_WITH_BASKET, saved_between=True)
+
+        with it("should hold the violations a fresh build of the changed files finds"):
+            expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+
+# A price list whose operation takes another name moves Cart's call off it: the node rules of Cart, one edge away, read it.
+_PRICE_LIST_RENAMED = "class PriceList:\n    def cost(self, sku: str) -> int:\n        return len(sku)\n"
+
+with description("a graph refreshed with no rules on a change that reaches a node one edge away, then with the rules"):
+    with before.all:
+        self.held, self.progress = _refreshed_unchecked_then_checked(_SHOP, _PRICE_LIST_RENAMED)
+        self.fresh = practice_from_files({**_SHOP, "shop/price_list.py": _PRICE_LIST_RENAMED})
+
+    with it("should check the rules again on that node"):
+        expect(_checked_nodes(self.progress)).to(contain("Cart"))
 
     with it("should hold the violations a fresh build of the changed files finds"):
         expect(_violations(self.held)).to(equal(_violations(self.fresh)))

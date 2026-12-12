@@ -44,6 +44,7 @@ from harness.graph.pattern_overlays import GraphChecks, GraphOverlay, PatternOve
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.rule_context import RuleCheckContext
+from harness.graph.rules_owed import RulesOwed
 from harness.graph.schema_edges import SchemaEdges
 from harness.graph.schema_rules import PracticeSchema
 from harness.graph.document_files import DocumentFiles
@@ -1742,24 +1743,52 @@ class PracticeRuleRun:
         After a refresh, reach says what its change reached (*RuleReach*): each node it reached is checked again from
         nothing, and every other node keeps what the node rules found on it before, since nothing they read there
         changed. A check over the whole practice runs again only when the change reached what it reads, and finds again
-        everywhere what it found; every node keeps what the others found."""
+        everywhere what it found; every node keeps what the others found. What the refreshes that ran no rules since
+        changed (*RulesOwed*) is checked as well, and is then paid."""
         practice = self._part.practice
+        owed = RulesOwed(self._part.root)
         checks = list(practice.reading.checks().values())
         if not checks:
+            owed.paid()
             return
         context = RuleCheckContext(practice)
         whole = [check for check in checks if _checks_whole_practice(check)]
-        run = [check for check in whole if reach is None or reach.reaches(check, practice)]
+        owed_checks = owed.checks
+        run = [check for check in whole if reach is None or check.slug in owed_checks or reach.reaches(check, practice)]
+        reached = None if reach is None else self._reached_with_owed(reach, owed)
         if reach is not None:
             kept = frozenset(check.slug for check in whole) - {check.slug for check in run}
-            self._forget_found(reach.reached, {check.slug for check in run}, kept)
+            self._forget_found(reached, {check.slug for check in run}, kept)
             self._keep_found(reach, kept)
+        owed.paid()
         for index, check in enumerate(run, start=1):
             report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(run)}")
             for finding in check.check_practice(context):
                 finding.node.rules.record(check, finding)
         both = {check.slug for check in run if check.checks_each_node}
-        self._check_each_node(context, reach.reached if reach is not None else None, both)
+        self._check_each_node(context, reached, both)
+
+    def owe(self, reach: RuleReach) -> None:
+        """After a refresh that ran no rules, keep what its change reached for the next run of the rules (*RulesOwed*):
+        each check over the whole practice that reads what it changed, and each node it reached. The nodes it read again
+        take what every other such check found on the nodes they replace, at the lines they moved to, as a refresh that
+        runs the rules gives them, since those checks would find it again."""
+        practice = self._part.practice
+        checks = list(practice.reading.checks().values())
+        if not checks or not reach.changes(practice):
+            return
+        whole = [check for check in checks if _checks_whole_practice(check)]
+        owed = {check.slug for check in whole if reach.reaches(check, practice)}
+        self._keep_found(reach, frozenset(check.slug for check in whole) - owed)
+        reached = reach.reached
+        RulesOwed(self._part.root).add(owed, {node.node_id for node in self._part.nodes() if id(node) in reached})
+
+    def _reached_with_owed(self, reach: RuleReach, owed: RulesOwed) -> set[int]:
+        """The nodes reach reached, with each node held now whose node rules are owed."""
+        owed_nodes = owed.nodes
+        if not owed_nodes:
+            return reach.reached
+        return reach.reached | {id(node) for node_id in owed_nodes if (node := self._part.node(node_id)) is not None}
 
     def _keep_found(self, reach: RuleReach, kept: frozenset[str]) -> None:
         """Give each node read again the violations the checks over the whole practice that do not run again (kept)

@@ -34,6 +34,7 @@ from harness.graph.json_parts import JsonParts
 from harness.graph.load_scope import LoadScope
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.rule_reach import ChangeSoFar, RuleReach
+from harness.graph.rules_owed import RulesOwed
 from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.process.file_swap import FileSwap
@@ -860,9 +861,18 @@ class GraphBuild:
         # as the checked files' text (*CheckedTexts*), is not kept for it now.
         self._answer.changed()
         self._answer.keep(answer)
+        if task.checks:
+            self._owed_paid()
         if meanwhile is not None:
             self._changed_meanwhile_kept(meanwhile)
         return build.replaced
+
+    def _owed_paid(self) -> None:
+        """Owe the rules nothing once a worker ran them: it started from the whole graph, with what the rules owed, or
+        from its last answer with every file read since in this process read again, so its change took in what a
+        refresh here that ran no rules changed (*RulesOwed*), and an answer of changes leaves the root's owed as held."""
+        for practice in self.graph.practices.opened.values():
+            RulesOwed(practice.reading.in_graph.root).paid()
 
     def _changed_meanwhile_kept(self, meanwhile: ChangedMeanwhile) -> None:
         """Keep what other calls changed while a build's worker ran with the reads let go, since its answer was made
@@ -1142,6 +1152,9 @@ class GraphBuild:
         self._offer_overlay_types()
         if checks:
             self._check(reach)
+        elif reach is not None:
+            for practice in graph.practices.opened.values():
+                practice.reading.in_graph.rule_run.owe(reach)
 
     def _offer_overlay_types(self) -> None:
         """Offer the overlay schemas' node and relationship types in the filter lists before rules run."""
