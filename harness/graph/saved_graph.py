@@ -43,9 +43,11 @@ WRITTEN_IN_FACT = "written_in"
 # relationship Clean Engineering reads from a class's field as read (``reached``), so a refresh makes it again, where
 # shape 9 kept it unmarked, like one a person wrote; shape 11 keeps each lookup Clean Engineering's code made of a member
 # on a class that reached no member (``looked_up_unreached``), which a refresh follows to the files a new member changes,
-# and which a graph of shape 10 lacks for every member. A node is named by its path, so an ``identity`` key an older
+# and which a graph of shape 10 lacks for every member; shape 12 keeps the types a member answers whatever member a read
+# asked first (*AnswerGroups*) and the edges a refresh carried to the nodes it read again, where a graph of shape 11 may
+# keep an answer read in another order. A node is named by its path, so an ``identity`` key an older
 # graph.json still writes on a node is not read.
-SAVED_SHAPE_VERSION = 11
+SAVED_SHAPE_VERSION = 12
 
 # What a node knows about itself beyond its place, by name, as a graph's parser read it and ``graph.json`` keeps it.
 # One fact a node records: plain JSON data, as a parser read it.
