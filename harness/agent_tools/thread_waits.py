@@ -27,11 +27,19 @@ UNLESS_ASKED_SECONDS = 0.05
 # a large saved graph (#207).
 GIVE_WAY_EVERY = 1_000
 GIVE_WAY_SECONDS = 0.001
+# The longest a run in the background goes on between two pauses, whatever the batch: a call that comes back from a
+# system call while the run holds the interpreter waits for it, so the run holds it only a couple of milliseconds.
+GIVE_WAY_AFTER_SECONDS = 0.002
 # A call that began less than this long ago and is running Python, not waiting, goes first: a run in the background waits
 # at its next pause until it ends or is older (#211). Three warm reads restoring large saved graphs at a start stretched
 # board.overview, a fraction of a second of Python, to over 10 s by the clock. A call still running after it, such as
 # one waiting on the very graph the run restores, no longer holds the run back.
 CALLS_GO_FIRST_SECONDS = 1.0
+# A call older than that still running Python is given most of the interpreter: at each pause the run waits this many
+# times as long as it went on since the last, so it runs a tenth of the time beside such a call and still ends, even
+# beside a call that waits for it without saying so. Giving way only in a call's first second let one restore of a saved
+# graph stretch board.overview, a little longer than a second, past 10 s after a restart (#213).
+CALLS_SHARE = 9
 # How long a run in the background sleeps between two looks at whether a call still goes first.
 CALL_LOOK_SECONDS = 0.005
 # How often a call waiting for a run in the background to end looks whether that run waits its turn behind another.
@@ -107,7 +115,8 @@ class BackgroundRuns:
     the one interpreter, so such a run slows every call beside it: it gives way to them between batches of what it
     goes through (``through``), and the slow-call watch names it beside the calls running when it tells a chat its
     call was slow, since the run, not the call, may be what held the interpreter (#207); at each pause it also waits
-    while a call begun less than a second ago runs Python (#211). Runs that restore a saved graph take turns
+    while a call begun less than a second ago runs Python (#211), and gives most of the interpreter to an older one still
+running Python (#213). Runs that restore a saved graph take turns
     (``one_at_a_time``). A thread marks its run (``running``); a run inside another is the outer one. The process keeps
     one (``BACKGROUND_RUNS``)."""
 
@@ -179,25 +188,35 @@ class BackgroundRuns:
             return run.ident in self._turn_waiters
 
     def _given_way(self, items: Iterable[Item]) -> Iterator[Item]:
+        since = time.perf_counter()
         for index, item in enumerate(items, start=1):
             yield item
-            if not index % GIVE_WAY_EVERY:
-                self._give_way()
+            went_on = time.perf_counter() - since
+            if not index % GIVE_WAY_EVERY or went_on >= GIVE_WAY_AFTER_SECONDS:
+                self._give_way(went_on)
+                since = time.perf_counter()
 
-    def _give_way(self) -> None:
-        """Sleep ``GIVE_WAY_SECONDS``, then for as long as a call goes first (``_calls_go_first``)."""
+    def _give_way(self, went_on: float = 0.0) -> None:
+        """Sleep ``GIVE_WAY_SECONDS``, then for as long as a call goes first (``_calls_go_first``), then, while an older
+        call runs Python, ``CALLS_SHARE`` times as long as the run went on, went_on seconds, since its last pause."""
         with THREAD_WAITS.waiting():
             time.sleep(GIVE_WAY_SECONDS)
             while self._calls_go_first():
                 time.sleep(CALL_LOOK_SECONDS)
+            if self._calls_running():
+                time.sleep(went_on * CALLS_SHARE)
 
     def _calls_go_first(self) -> bool:
-        """Whether a call on another thread, begun less than ``CALLS_GO_FIRST_SECONDS`` ago, is running Python now: a
-        thread waiting, on a worker process or a lock, or one that is itself a run in the background, goes not first."""
+        """Whether a call on another thread, begun less than ``CALLS_GO_FIRST_SECONDS`` ago, is running Python now."""
+        return self._calls_running(CALLS_GO_FIRST_SECONDS)
+
+    def _calls_running(self, under: float | None = None) -> bool:
+        """Whether a call on another thread, begun less than under seconds ago when under is given, is running Python
+        now: a thread waiting, on a worker process or a lock, or one that is itself a run in the background, is not."""
         now = time.monotonic()
         with self._guard:
             background = set(self._runs)
-        return any(now - began < CALLS_GO_FIRST_SECONDS and thread not in background and not THREAD_WAITS.is_waiting(thread)
+        return any((under is None or now - began < under) and thread not in background and not THREAD_WAITS.is_waiting(thread)
                    for thread, began in CALLS_BEING_ANSWERED.threads_answering.items())
 
     @property

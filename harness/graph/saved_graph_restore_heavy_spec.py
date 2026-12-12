@@ -7,7 +7,11 @@ of its own, as ``SessionGraph.warm`` does, while this thread answers a call that
 Right after a restart the server warms every open session's graph (#211): three restores of 100-200 MB each, all at
 once, took turns with board.overview, which then took over 10 s by the clock though its own Python takes a fraction
 of a second. The last examples restore three saved graphs of over 60 MB at once, each as a session's warm read does,
-while this thread answers one call as board.overview does, at once."""
+while this thread answers one call as board.overview does, at once.
+
+A call gave way to the restore only in its first second (#211), so board.overview, running a little longer, held a
+thread over 10 s beside one restore after a restart (#213). The last examples restore one session's saved graph while
+this thread answers board.overview again and again, each answer counted as past its first second."""
 
 import json
 import shutil
@@ -15,6 +19,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import be_above, be_below, expect
 from mamba import after, before, description, it
@@ -114,6 +119,9 @@ class _RestoresAtOnce:
                 with self._guard:
                     self._now -= 1
 
+    def running(self) -> bool:
+        return any(thread.is_alive() for thread in self._threads)
+
     def held(self) -> list[int]:
         return [len(graph.practices.named("clean_engineering").reading.in_graph.nodes()) for graph in self.graphs]
 
@@ -140,11 +148,28 @@ def _sessions_saved(root: Path) -> list[Path]:
         (folder / ".context" / "graph.json").write_text(text.replace(json.dumps(str(first))[1:-1], json.dumps(str(folder))[1:-1]), encoding="utf-8")
         shutil.copytree(first / "shop", folder / "shop")
         folders.append(folder)
+    _board_written(root)
+    return folders
+
+
+def _board_written(root: Path) -> None:
+    """The board's small files, which board.overview reads (``_overview_answered``)."""
     for index in range(_OVERVIEW_FILES_READ):
         file = root / "board" / f"ticket{index}.json"
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(json.dumps({"ticket": file.stem, "stage": "Implementation"}), encoding="utf-8")
-    return folders
+
+
+def _overviews_answered_while(restores: _RestoresAtOnce, root: Path) -> list[float]:
+    """The seconds by the clock each board.overview took, answered again and again while restores run, each counted as
+    a call past its first second (#213)."""
+    took: list[float] = []
+    with patch("harness.agent_tools.thread_waits.CALLS_GO_FIRST_SECONDS", 0.0):
+        restores.start()
+        while restores.running():
+            took.append(_overview_answered(root))
+    restores.join()
+    return took
 
 
 with description("a saved graph of tens of megabytes restored by a warm read in the background") as self:
@@ -204,3 +229,28 @@ with description("the saved graphs of three open sessions, each over 60 MB, rest
 
     with it("should hold every node each saved once restored"):
         expect(min(self.restores.held())).to(be_above(_SESSION_COPIES * 4))
+
+
+with description("a session's saved graph of over 60 MB restored beside board.overview past its first second") as self:
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-restore-old-call-heavy-"))
+        folder = self.root / "session0"
+        self.size = _saved_shop_copies(folder, _SESSION_COPIES)
+        _board_written(self.root)
+        self.restore = _RestoresAtOnce([folder])
+        self.took = _overviews_answered_while(self.restore, self.root)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should be a graph of over 60 MB"):
+        expect(self.size).to(be_above(60_000_000))
+
+    with it("should answer board.overview again and again while it restores"):
+        expect(len(self.took)).to(be_above(3))
+
+    with it("should answer each board.overview within a second by the clock"):
+        expect(max(self.took)).to(be_below(_OVERVIEW_BUDGET_SECONDS))
+
+    with it("should hold every node it saved once restored"):
+        expect(min(self.restore.held())).to(be_above(_SESSION_COPIES * 4))

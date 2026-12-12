@@ -8,7 +8,7 @@ from unittest.mock import patch
 from expects import be, be_above, be_below, contain, equal, expect
 from mamba import before, context, description, it
 
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS, CALLS_GO_FIRST_SECONDS, GIVE_WAY_EVERY, GIVE_WAY_SECONDS, THREAD_WAITS, WaitedLock, WaitedTurn
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, CALLS_GO_FIRST_SECONDS, CALLS_SHARE, GIVE_WAY_AFTER_SECONDS, GIVE_WAY_EVERY, GIVE_WAY_SECONDS, THREAD_WAITS, WaitedLock, WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
@@ -278,6 +278,31 @@ def _gone_through_in_the_background() -> float:
     return time.perf_counter()
 
 
+def _held_long(items: int) -> list[int]:
+    """items items, each holding the interpreter a little longer than a run goes on between two pauses."""
+    found = []
+    for item in range(items):
+        began = time.perf_counter()
+        while time.perf_counter() - began < GIVE_WAY_AFTER_SECONDS * 1.2:
+            pass
+        found.append(item)
+    return found
+
+
+def _long_items_gone_through_in_the_background(items: int) -> float:
+    """The seconds this thread, running in the background, took to go through items that each hold it a while."""
+    began = time.perf_counter()
+    with BACKGROUND_RUNS.running("warm-up"):
+        for _ in BACKGROUND_RUNS.through(_long_items(items)):
+            pass
+    return time.perf_counter() - began
+
+
+def _long_items(items: int):
+    for item in range(items):
+        yield _held_long(1)[0] + item
+
+
 def _turn_held_beside(work) -> None:
     """Run work while another thread, running in the background, holds the background's turn."""
     holding, done = threading.Event(), threading.Event()
@@ -333,6 +358,13 @@ with description("a long run of Python in the background"):
                 list(BACKGROUND_RUNS.through(range(GIVE_WAY_EVERY * 3 + 1)))
             expect(paused.count).to(equal(3))
 
+        # #213: a batch of parts of a saved graph held the interpreter several milliseconds, and every call coming back
+        # from a system call waited for it.
+        with it("should give way once it has gone on a couple of milliseconds, before its batch ends"):
+            with BACKGROUND_RUNS.running("warm-up"), Paused() as paused:
+                list(BACKGROUND_RUNS.through(_long_items(3)))
+            expect(paused.count).to(equal(3))
+
         with it("should be named among the runs going on"):
             with BACKGROUND_RUNS.running("warm-up"):
                 expect([run.name for run in BACKGROUND_RUNS.now]).to(contain("warm-up"))
@@ -369,12 +401,18 @@ with description("a long run of Python in the background"):
                     finished = _gone_through_in_the_background()
                 expect(finished).to(be_below(call.ended))
 
+        # #213: board.overview, running a little over a second, waited over 10 s beside one restore of a saved graph.
         with context("while a call on another thread has run longer than a second"):
 
-            with it("should not wait for that call"):
+            with it("should not wait for that call to end"):
                 with patch("harness.agent_tools.thread_waits.CALLS_GO_FIRST_SECONDS", 0.0), _CallBeside(0.08) as call:
                     finished = _gone_through_in_the_background()
                 expect(finished).to(be_below(call.ended))
+
+            with it("should leave the interpreter to that call for most of the time it goes on"):
+                with patch("harness.agent_tools.thread_waits.CALLS_GO_FIRST_SECONDS", 0.0), _CallBeside(0.08):
+                    took = _long_items_gone_through_in_the_background(2)
+                expect(took).to(be_above(2 * GIVE_WAY_AFTER_SECONDS * CALLS_SHARE))
 
         with context("that restores a saved graph while another such run holds the background's turn"):
 
