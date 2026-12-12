@@ -36,10 +36,13 @@ _SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
 _CHECKED = "harness/graph/json_parts.py"
 _WARMED_WITH = ["harness/graph/saved_graph.py", _CHECKED]
 _CHECK_BUDGET_SECONDS = 4.5
-# The first check after a start: the worker is sent the whole graph, reads it, and its first refresh works out what
-# every test file's code calls, which no saved graph keeps. On 2026-12-12 it took 42 s against the plan's 2 s for the
-# first edit after a start, so this budget only keeps it from growing while that is worked on (card 2f5349326f11).
-_FIRST_CHECK_BUDGET_SECONDS = 60.0
+# The first check after a start: the worker is sent the whole graph, reads it, and runs its first refresh cold. On
+# 2026-12-12 it took 42 s, most of it working out again what every test file's code calls, which no saved graph kept;
+# kept with the saved graph since (card 62a0e1cfa506), it took 19.4 s, so this budget holds that with a margin for a
+# loaded machine, against the plan's 2 s for the first edit after a start.
+_FIRST_CHECK_BUDGET_SECONDS = 30.0
+# What Clean Engineering's root keeps of each test file's calls, in a graph saved by this code (*TestFileCalls*).
+_TEST_FILE_CALLS = "test_file_calls"
 # Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000
 
@@ -95,6 +98,8 @@ class _CheckOfOneFile:
             # No saved graph, or one of an older shape, which is read as none: build the working copy, so the check is
             # timed on the repository's whole graph, never on an empty one.
             self.graph.reads.current(True)
+        if not self._keeps_test_file_calls():
+            self._saved_with_test_file_calls()
         self.held = self.held_nodes
         started = time.monotonic()
         self._checked(_WARMED_WITH, "warm.json")
@@ -102,6 +107,21 @@ class _CheckOfOneFile:
         started = time.monotonic()
         self.checked_file = self._checked([_CHECKED], "checked.json")
         self.seconds = time.monotonic() - started
+
+    def _keeps_test_file_calls(self) -> bool:
+        """Whether the graph held keeps what each test file's code calls, as a graph this code saved keeps it."""
+        clean = self.graph.practices.opened.get("clean_engineering")
+        return clean is not None and bool(clean.reading.in_graph.root.facts.get(_TEST_FILE_CALLS))
+
+    def _saved_with_test_file_calls(self) -> None:
+        """Save the graph again once a refresh here has worked out what each test file calls, then open it as a start
+        opens it: the main session's saved graph can be one a server saved before it kept them, and a first check
+        timed on it would time the walk this code no longer makes after a start."""
+        self.graph.reads.refreshed([str(_REPOSITORY / path) for path in _WARMED_WITH], self.kept / "prepared.json", apart=False)
+        self.graph.save_json()
+        self.graph = Graph()
+        self.graph.kept_in = self.kept
+        self.graph.reads.open_saved(_REPOSITORY)
 
     @property
     def held_nodes(self) -> int:
@@ -135,7 +155,7 @@ with description("the check after an edit of one file, on this repository's grap
     with it("should write the nodes read from the checked file"):
         expect(_CHECKED in self.run.checked_file.read_text(encoding="utf-8")).to(be_true)
 
-    with it("should take under the budget the first check after a start has, 60 seconds"):
+    with it("should take under the budget the first check after a start has, 30 seconds"):
         expect(self.run.first_seconds).to(be_below(_FIRST_CHECK_BUDGET_SECONDS))
 
     with it("should take under the budget a check of one file has, 4.5 seconds"):
