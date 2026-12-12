@@ -1,6 +1,8 @@
 """Every node tool of a UX map, called from a chat while every format the session offers is active, as in
 *every_node_tool_spec*, the map's drawing drawn beside it, so each edit a drawing draws runs the drawio_ux command line
-in Node: heavy for that."""
+in Node: heavy for that. Each call also reads a whole session graph and writes every format on a project of its own,
+about 0.2 s a call over 47 calls, so these five checks live only here (card 2b97d5c37fa7); the unit spec only checks each
+call names a published tool."""
 
 from expects import equal, expect
 from mamba import before, description, it

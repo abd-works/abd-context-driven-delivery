@@ -1,31 +1,22 @@
-"""Every node tool of a UX map, called from a chat on a map kept in its JSON document while every format the session
-offers is active: the map's board and context of the information architecture beside it, the mockup's page, and the
-code formats other fidelities choose, the drawing active with none drawn yet (*every_node_tool_heavy_spec* draws it).
-Each tool is called on a project of its own, so one tool's failure leaves no change waiting in front of another's, and
-each must change the JSON document, fail in no format, leave no format waiting and write every format within a second
-(card b5f1327aa861, fix-plan step 8: tools were fixed one at a time as the canvas met them, and no spec held them all
-against every format; a front-end view refused every interaction edit and a screen's stories moved)."""
+"""The node tools of a UX map the calls of *every_node_tool_fixture* name: each call names a tool the map's toolsets
+publish. Calling each tool from a chat on a project of its own reads a whole session graph and writes every format, about
+0.2 s a call, so those runs (raising nothing, changing the JSON document, failing in no format, leaving no format waiting,
+writing within a second) sit in *every_node_tool_heavy_spec*, which also draws the drawing (card 2b97d5c37fa7)."""
 
-from expects import equal, expect
-from mamba import before, description, it
+from expects import be_empty, expect
+from mamba import description, it
 
-from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import CALLS, ToolRun
+from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import CALLS, TOOLSETS
+from harness.agent_tools.agent_tools import ToolsetReference
 
-with description("every node tool of a UX map, called from a chat while every format the session offers is active") as self:
-    with before.all:
-        self.runs = {f"{tool} {arguments.get('field', '')}".strip(): ToolRun(tool, arguments) for tool, arguments in CALLS}
+NODE_TOOLSETS = TOOLSETS[:4]
+PREFIXES = {"UxMap": "ux-map", "Screen": "screen", "Region": "region", "Control": "control"}
 
-    with it("should raise nothing"):
-        expect({tool: run.raised for tool, run in self.runs.items() if run.raised}).to(equal({}))
-
-    with it("should change the map's JSON document"):
-        expect([tool for tool, run in self.runs.items() if not run.changed_map]).to(equal([]))
-
-    with it("should fail in no format"):
-        expect({tool: run.failures for tool, run in self.runs.items() if run.failures}).to(equal({}))
-
-    with it("should leave no format waiting"):
-        expect({tool: run.behind for tool, run in self.runs.items() if run.behind}).to(equal({}))
-
-    with it("should write every format within a second"):
-        expect({tool: round(run.took, 3) for tool, run in self.runs.items() if run.took >= 1.0}).to(equal({}))
+with description("the node tools of a UX map that every node tool call names") as self:
+    with it("should each be published by the map's toolsets"):
+        published = {
+            f"{PREFIXES[reference.toolset_class.__name__]}.{tool}"
+            for reference in map(ToolsetReference.parsed, NODE_TOOLSETS)
+            for tool in reference.made().tools
+        }
+        expect(sorted({tool for tool, _ in CALLS} - published)).to(be_empty)
