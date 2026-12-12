@@ -118,8 +118,9 @@ each practice reads (`EarlierReadsRecorder`) and fails on anything its declarati
 edits and put-backs gives the same four fact differences from a whole read as the code before.
 
 Where a statement added to a body now goes (best of three, 5.2 s): Clean Engineering's read 1.8 s (compared facts
-0.6 s, call links 0.54 s, code read 0.33 s, code measures 0.16 s), the rules 1.3 s, the rule reach's records 0.34 s
-before and about 0.2 s after, saving 0.32 s, the TDD overlay 0.26 s, the saved graph 0.26 s, DDD 0.25 s.
+0.6 s, call links 0.54 s, code read 0.33 s, code measures 0.16 s), the rules 1.3 s, the rule reach's records of
+every node 0.34 s before the read and about 0.2 s after it, writing the checked graph 0.32 s, the TDD overlay 0.26 s,
+the saved graph 0.26 s, DDD 0.25 s.
 
 Next, by what they save:
 
