@@ -37,6 +37,8 @@ _STUB = re.compile(
     r"|jest\.mock|jest\.spyOn|vi\.mock|vi\.spyOn|sinon\.stub)\s*\("
     r"|(?<!class )\b((?:Fake|Stub|Mock)[A-Z]\w*)\s*\("
 )
+# A word each stand-in's call above writes, so a text that writes none holds none.
+_STUB_WORDS = ("patch", "mock", "Mock", "spyOn", "stub", "Stub", "Fake")
 
 
 def tier_of(file: str) -> str | None:
@@ -79,5 +81,15 @@ def real_resources_in(text: str) -> list[tuple[int, str]]:
 
 
 def stubs_in(text: str) -> list[tuple[int, str]]:
-    """Each line that puts a stand-in at a boundary, with the line's number and what it stubs with."""
-    return [(text.count("\n", 0, found.start()) + 1, found.group(1) or found.group(2)) for found in _STUB.finditer(text)]
+    """Each line that puts a stand-in at a boundary, with the line's number and what it stubs with. A text that writes
+    none of the words every stand-in's call holds is not searched, and each line is counted from the stand-in before
+    it: the first refresh after a start read every test file this way, a quarter of a second (card 2f5349326f11)."""
+    if not any(word in text for word in _STUB_WORDS):
+        return []
+    found: list[tuple[int, str]] = []
+    line, counted_to = 1, 0
+    for stub in _STUB.finditer(text):
+        line += text.count("\n", counted_to, stub.start())
+        counted_to = stub.start()
+        found.append((line, stub.group(1) or stub.group(2)))
+    return found
