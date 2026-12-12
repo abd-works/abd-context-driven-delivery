@@ -80,7 +80,25 @@ def _at_or_under(path: str, node: str) -> bool:
     return path == node or path.startswith(node + "/")
 
 
-_GATHERED: ContextVar[dict[str, CellKey] | None] = ContextVar("drawn_paths", default=None)
+class _GatheredKeys(dict):
+    """The key of each cell a render draws, by the cell's id, and every key given so far (``taken``), kept as each is
+    given: a set of every key made again for each cell took the 2,100 lane cards of this repository's thin slice a
+    time that grew with each card (card 2f5349326f11)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.taken: set[CellKey] = set()
+
+    def keyed(self, cell_id: str, key: CellKey) -> None:
+        """cell_id keyed as key, in place of any key it had."""
+        before = self.get(cell_id)
+        if before is not None:
+            self.taken.discard(before)
+        self[cell_id] = key
+        self.taken.add(key)
+
+
+_GATHERED: ContextVar[_GatheredKeys | None] = ContextVar("drawn_paths", default=None)
 
 
 class DrawnPaths:
@@ -90,7 +108,7 @@ class DrawnPaths:
     @contextmanager
     def gathering() -> Iterator[dict[str, CellKey]]:
         """Gather, while the block runs, the key of each cell a render draws, by the cell's id; it fills as it runs."""
-        found: dict[str, CellKey] = {}
+        found = _GatheredKeys()
         token = _GATHERED.set(found)
         try:
             yield found
@@ -104,14 +122,14 @@ class DrawnPaths:
         found = _GATHERED.get()
         if found is None:
             return
-        key, taken, again = (*paths, part), set(found.values()), 1
+        key, again = (*paths, part), 1
         if found.get(str(cell_id)) == key:
             return
-        while key in taken:
+        while key in found.taken:
             # A second cell drawn for the same nodes, such as a card a page draws twice, is keyed by its turn.
             again += 1
             key = (*paths, f"{part}#{again}")
-        found[str(cell_id)] = key
+        found.keyed(str(cell_id), key)
 
     @staticmethod
     def drawn_round(cell_id: str, paths: Collection[str], part: str, above: int = 1) -> None:
