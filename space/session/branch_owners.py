@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 from collections.abc import Iterable
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -14,12 +15,17 @@ _SUFFIX_SEPARATORS = "-_"
 
 
 class SessionClaims:
-    """The sessions of one kind, open or closed: their names, and the sessions whose records name each branch as their
-    own, by that branch."""
+    """The sessions of one kind, open or closed: their names, the sessions whose records name each branch as their own,
+    by that branch, and the worktree folder each record names, by the session."""
 
-    def __init__(self, names: Iterable[str], claims: dict[str, list[str]]) -> None:
+    def __init__(self, names: Iterable[str], claims: dict[str, list[str]], worktrees: dict[str, str] | None = None) -> None:
         self.names = set(names)
         self._claims = {branch: list(sessions) for branch, sessions in claims.items()}
+        self._worktrees = dict(worktrees or {})
+
+    def claiming_worktree(self, folder: Path) -> list[str]:
+        """The sessions whose records name the worktree at folder, resolved, as their own."""
+        return [name for name, recorded in self._worktrees.items() if Path(recorded).resolve() == folder]
 
     def claiming(self, branch: str) -> list[str]:
         """The sessions whose records name branch as their own."""
@@ -88,6 +94,35 @@ class BranchOwners:
                 return branch
         return self._held_most_fully(branch)
 
+    def owner_of_worktree(self, folder: Path) -> str | None:
+        """The one open session whose record names the worktree at folder as its own; none when no open record or two
+        name it. A worktree on no branch, as git leaves one while a rebase runs, is found by its folder."""
+        claimed = self._open.claiming_worktree(Path(folder).resolve())
+        return claimed[0] if len(claimed) == 1 else None
+
+    def is_unowned(self, branch: str) -> bool:
+        """Whether branch belongs to no session and could belong to none: no record names it, no session is named as
+        it, and it holds no session's name, readable or not."""
+        held = self._held_names(branch)
+        return not any(sessions.claiming(branch) or branch in sessions.names for sessions in (self._open, self._closed)) and not any(held.values())
+
+    def why_not(self, branch: str, name: str) -> str:
+        """Why branch is not the session called name's; empty when it is."""
+        owner = self.owner_of(branch)
+        if owner == name:
+            return ""
+        for sessions in (self._open, self._closed):
+            claimed = sessions.claiming(branch)
+            if len(claimed) > 1:
+                return f"the records of {', '.join(claimed)} each name {branch} as their own"
+            if claimed:
+                return f"{branch} is {claimed[0]}'s, whose record names it"
+            if branch in sessions.names:
+                return f"{branch} is the branch of {branch}, named as it"
+        if owner is not None:
+            return f"{branch} is {owner}'s, whose name it holds most fully"
+        return f"whose {branch} is cannot be told"
+
     def clashes(self) -> dict[str, list[str]]:
         """Each branch two records of one kind name as their own, with the sessions whose records name it; a closed
         record never clashes with an open one, which comes first."""
@@ -101,10 +136,9 @@ class BranchOwners:
         """The open session whose name branch starts with most fully after its last ``/``, else the closed one; none
         when it starts with none, with two of the same length, or with the name of a session nobody can read as fully
         as with any other."""
-        part = branch.rsplit("/", 1)[-1]
-        held = {kind: [name for name in sessions.names if _starts_with_name(part, name)] for kind, sessions in (("open", self._open), ("closed", self._closed))}
-        fullest = max((len(name) for names in held.values() for name in names), default=0)
-        unreadable = [name for name in self._unreadable if _starts_with_name(part, name) and len(name) >= fullest]
+        held = self._held_names(branch)
+        fullest = max((len(name) for name in held["open"] + held["closed"]), default=0)
+        unreadable = [name for name in held["unreadable"] if len(name) >= fullest]
         if unreadable:
             self._withheld.withheld(branch, _unreadable_cause(unreadable[0]), "No session is given branch %s, since the record of %s cannot be read: %s", branch, unreadable[0], self._unreadable[unreadable[0]])
             return None
@@ -114,6 +148,13 @@ class BranchOwners:
         longest = max(len(name) for name in names)
         named = [name for name in names if len(name) == longest]
         return named[0] if len(named) == 1 else None
+
+    def _held_names(self, branch: str) -> dict[str, list[str]]:
+        """The names of the open, the closed and the unreadable sessions that the part after branch's last ``/``
+        starts with."""
+        part = branch.rsplit("/", 1)[-1]
+        kinds = (("open", self._open.names), ("closed", self._closed.names), ("unreadable", self._unreadable))
+        return {kind: [name for name in names if _starts_with_name(part, name)] for kind, names in kinds}
 
     def _causes(self) -> set[str]:
         return {_clash_cause(sessions) for sessions in self.clashes().values()} | {_unreadable_cause(name) for name in self._unreadable}

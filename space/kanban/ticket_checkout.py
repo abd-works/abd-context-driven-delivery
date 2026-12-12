@@ -116,9 +116,30 @@ class TicketCheckout:
     @property
     def worktree(self) -> str:
         """The folder of the ticket's own worktree, where its chat works, as git lists it; empty while it has none. It
-        is read from git each time and never written to the session, so switching never changes a tracked file."""
+        is its session's checkout's own worktree, so the card and a chat in the worktree agree whose it is, else the
+        repository's own folder while its branch is checked out there, as main's is; none while its branch is not its
+        own. It is never written to the session here, so switching never changes a tracked file."""
+        if self.branch_refused:
+            return ""
+        own = self._ticket.session.checkout.own_worktree
+        if own is not None:
+            return str(own.root)
         found = self._ticket.board.worktrees.get(self.branch)
-        return str(found.root) if found else ""
+        return str(found.root) if found is not None and found.is_main_clone else ""
+
+    @property
+    def branch_refused(self) -> str:
+        """Why the ticket may not act on the branch it would work on, such as one another ticket's record names, or two
+        records name; empty while its branch is its own."""
+        return self._ticket.session.checkout.branch_refused
+
+    def refuse_unowned_branch(self) -> None:
+        """Refuse, before anything changes, to open or close the ticket while its branch is not its own: closing would
+        commit, push, merge or delete another ticket's work, or act on a new empty branch while the work stays where it
+        is."""
+        refused = self.branch_refused
+        if refused:
+            raise TicketBranchNotOwnedError(self._ticket.name, refused)
 
     @property
     def chat(self) -> Chat | None:
@@ -148,7 +169,9 @@ class TicketCheckout:
     @property
     def _own_branch(self) -> Branch | None:
         """The ticket's own branch while git has it, checked out or not, and it is not the default branch: leaving can
-        merge and delete it. None otherwise."""
+        merge and delete it. None otherwise, and while the branch is not its own."""
+        if self.branch_refused:
+            return None
         return self.branch if self.branch.exists and not self.branch.is_default else None
 
     def open(self) -> None:
@@ -159,6 +182,7 @@ class TicketCheckout:
         and pushed. Two branches that could each be the ticket's are named instead of either being guessed, and a
         folder in the way of its worktree raises ``TicketWorktreeBlockedError``."""
         board = self._ticket.board
+        self.refuse_unowned_branch()
         if not self.worktree:
             self._refuse_unclear_branch()
             board.sessions.saves.now(f"sessions: save before opening {self._ticket.name}")
@@ -315,6 +339,17 @@ class EditsInTheWayOfMergeError(RuntimeError):
         self.ticket = ticket
         self.folder = folder
         self.files = files
+
+
+class TicketBranchNotOwnedError(RuntimeError):
+    """Raised when a ticket is opened or closed while the branch it would work on is not its own, such as one another
+    ticket's record names, or two records name. It names the ticket and why, and nothing of the ticket changes, so a
+    person sets the records right before closing or opening it again."""
+
+    def __init__(self, ticket: str, refused: str) -> None:
+        super().__init__(f"{ticket} is neither opened nor closed: {refused}; set its session's recorded branch right, then try again")
+        self.ticket = ticket
+        self.refused = refused
 
 
 class TicketBranchUnclearError(LookupError):

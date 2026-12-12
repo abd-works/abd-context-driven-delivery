@@ -285,18 +285,21 @@ class SessionListing:
         return BranchOwners(self._claims_of(open_folders, unreadable), self._claims_of(closed_folders, unreadable), unreadable, self._withheld)
 
     def _claims_of(self, folders: list[Path], unreadable: dict[str, str]) -> SessionClaims:
-        """The names of the sessions in folders and the branch each one's record names; a record nobody can read is
-        added to unreadable, by its session's name, with what failed."""
+        """The names of the sessions in folders and the branch and worktree each one's record names; a record nobody can
+        read is added to unreadable, by its session's name, with what failed."""
         claims: dict[str, list[str]] = {}
+        worktrees: dict[str, str] = {}
         for folder in folders:
             try:
-                branch = SessionFields(self._record_of(folder).read()).branch
+                fields = SessionFields(self._record_of(folder).read())
             except JsonFileUnreadable as failure:
                 unreadable[folder.name] = str(failure)
                 continue
-            if branch:
-                claims.setdefault(branch, []).append(folder.name)
-        return SessionClaims((folder.name for folder in folders), claims)
+            if fields.branch:
+                claims.setdefault(fields.branch, []).append(folder.name)
+            if str(fields.worktree or "").strip():
+                worktrees[folder.name] = str(fields.worktree).strip()
+        return SessionClaims((folder.name for folder in folders), claims, worktrees)
 
     def _record_of(self, folder: Path) -> HeldJsonFile:
         with self._records_lock:

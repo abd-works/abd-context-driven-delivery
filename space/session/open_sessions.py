@@ -122,10 +122,11 @@ class OpenSessions:
         branch belongs to no open ticket, or cannot be told."""
         sessions = self._sessions
         repo = sessions.repo
-        if not repo.is_linked_worktree or not repo.is_on_branch:
-            # A worktree on no branch, such as one detached at a commit, names no ticket.
+        if not repo.is_linked_worktree:
             return None
-        owner = sessions.listing.branch_owners().owner_of(repo.current_branch.name)
+        owners = sessions.listing.branch_owners()
+        # A worktree on no branch, as git leaves one while a rebase runs, is the ticket's whose record names its folder.
+        owner = owners.owner_of(repo.current_branch.name) if repo.is_on_branch else owners.owner_of_worktree(repo.root)
         return sessions.named(owner) if owner is not None and owner in sessions.listing.open_names() else None
 
     def switch(self, name: str, workpath: Path | None, create: bool, call: ToolCall | None) -> SwitchedSession:

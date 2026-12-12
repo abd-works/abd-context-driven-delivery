@@ -2466,6 +2466,9 @@ with description("a ticket's session whose own branch is checked out in no workt
         with it("should still count no branch as its own"):
             expect(Sessions(self.repo).named("alpha").checkout.candidate_branches).to(equal([]))
 
+        with it("should say it has no branch of its own, naming the records that name the branch"):
+            expect(Sessions(self.repo).named("alpha").checkout.branch_refused).to(contain("claude/alpha-cef4bc", "alpha, gamma"))
+
         with it("should log the branch both records name once while they both name it"):
             sessions = Sessions(self.repo)
             with LoggedWarnings("space.session.branch_owners") as logged:
@@ -2512,6 +2515,12 @@ with description("a ticket's session whose own branch is checked out in no workt
         with it("should still leave the worktree to the ticket that recorded it"):
             expect(Sessions(self.repo).named("gamma").checkout.own_worktree.root).to(equal(self.others / "alpha"))
 
+        with it("should say it has no branch of its own, naming the ticket whose record names it"):
+            expect(Sessions(self.repo).named("alpha").checkout.branch_refused).to(contain("alpha", "gamma"))
+
+        with it("should leave the ticket that recorded it nothing to say"):
+            expect(Sessions(self.repo).named("gamma").checkout.branch_refused).to(equal(""))
+
         with context("after it was opened on that branch itself"):
             with before.each:
                 record_opening(self, "alpha", "alpha", self.others / "alpha")
@@ -2530,10 +2539,48 @@ with description("a ticket's session whose own branch is checked out in no workt
         with it("should have no worktree of its own"):
             expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
+    # A ticket's worktree stays its own while the branch git has out there is nobody else's: a branch renamed, or no
+    # branch at all while a rebase runs.
+    with context("whose recorded worktree has a branch out that no session owns"):
+        with before.each:
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            record_opening(self, "alpha", "claude/alpha-cef4bc", self.worktree)
+            self.held.check_out(self.worktree.resolve(), "zeta-renamed")
+
+        with it("should keep that worktree as its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+
+    with context("whose recorded worktree has another ticket's branch out, while its own branch is open in another"):
+        with before.each:
+            self.first = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.first)
+            record_opening(self, "alpha", "claude/alpha-cef4bc", self.first)
+            Sessions(self.repo).create("gamma")
+            self.held.check_out(self.first.resolve(), "gamma")
+            self.second = self.others / "alpha-again"
+            self.held.add_worktree("claude/alpha-cef4bc", self.second)
+
+        with it("should take the worktree its own branch is open in"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.second))
+
+    with context("whose recorded worktree git lists on no branch, as while a rebase runs"):
+        with before.each:
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            record_opening(self, "alpha", "claude/alpha-cef4bc", self.worktree)
+            self.held.detach(self.worktree.resolve())
+
+        with it("should keep that worktree as its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+
     with context("beside the desktop app's branch made for it, which no other open ticket owns"):
         with before.each:
             self.worktree = self.others / "claude-alpha-cef4bc"
             self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+
+        with it("should say nothing of its branch"):
+            expect(Sessions(self.repo).named("alpha").checkout.branch_refused).to(equal(""))
 
         with it("should take that branch's worktree as its own"):
             expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
@@ -2662,6 +2709,16 @@ with description("a chat in a worktree the desktop app made") as self:
             self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
 
         with it("should work on the open ticket"):
+            expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+
+    with context("in an open ticket's recorded worktree that git lists on no branch, as while a rebase runs"):
+        with before.each:
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            record_opening(self, "alpha", "claude/alpha-cef4bc", self.worktree)
+            self.held.detach(self.worktree.resolve())
+
+        with it("should work on that ticket"):
             expect(Sessions(self.worktree).current().name).to(equal("alpha"))
 
     with context("on a branch an open and a closed ticket's records name"):

@@ -228,7 +228,8 @@ class TicketCheckoutTools:
     @agent_tool
     @noSessionLog
     def activate(self) -> Ticket:
-        """Open ticket in its own worktree, where its own chat works on it: the worktree it has, else a new one on its own branch, made when missing, after the session folders not yet committed are committed on main and pushed. A closed ticket reopens first, as moving it out of Complete does: its folder back among the open sessions, on the stage it was closed from. Sessions open only from main: the chat that asks keeps its own session, the repository's own folder stays on main, and nothing is left or moved."""
+        """Open ticket in its own worktree, where its own chat works on it: the worktree it has, else a new one on its own branch, made when missing, after the session folders not yet committed are committed on main and pushed. A closed ticket reopens first, as moving it out of Complete does: its folder back among the open sessions, on the stage it was closed from. Sessions open only from main: the chat that asks keeps its own session, the repository's own folder stays on main, and nothing is left or moved. A ticket whose branch is not its own, such as one another ticket's record names or two records name, is refused with TicketBranchNotOwnedError before anything changes."""
+        self.checkout.refuse_unowned_branch()
         opened = self.moves.reopened()
         opened.checkout.open()
         opened.forget_reads()
@@ -349,11 +350,12 @@ class TicketEnding:
     @agent_tool
     @noSessionLog
     def close(self, leaving: list[str] | None = None) -> Ticket:
-        """Close ticket: leaving names what to do with its work first, and the close does only that (handoff, commit, push, merge, delete_branch, delete_worktree; any other is refused with UnknownLeavingStepError, before anything changes), its work committed where it is and its branch merged before anything is removed or moved, so a merge git refuses, or a worktree a running program holds open, stops the close with ticket still open, and a ticket with an open child is refused with ParentMovesWithChildrenError before anything changes, since a parent moves only with its children; then its session ends, its record folder moves to _complete/ with the work the merge brought beside it, that move is committed on main and pushed, and it shows in Complete; a worktree deleted without a commit goes as it is, and the closed ticket's dropped_work names the files whose uncommitted work went with it. The repository's own folder stays on main, and what is uncommitted there is never committed for a ticket that has its own worktree: a merge that would run over it is refused with EditsInTheWayOfMergeError before anything changes."""
+        """Close ticket: leaving names what to do with its work first, and the close does only that (handoff, commit, push, merge, delete_branch, delete_worktree; any other is refused with UnknownLeavingStepError, before anything changes), its work committed where it is and its branch merged before anything is removed or moved, so a merge git refuses, or a worktree a running program holds open, stops the close with ticket still open, and a ticket with an open child is refused with ParentMovesWithChildrenError before anything changes, since a parent moves only with its children; then its session ends, its record folder moves to _complete/ with the work the merge brought beside it, that move is committed on main and pushed, and it shows in Complete; a worktree deleted without a commit goes as it is, and the closed ticket's dropped_work names the files whose uncommitted work went with it. The repository's own folder stays on main, and what is uncommitted there is never committed for a ticket that has its own worktree: a merge that would run over it is refused with EditsInTheWayOfMergeError before anything changes. A ticket whose branch is not its own, such as one another ticket's record names or two records name, is refused with TicketBranchNotOwnedError before anything changes, naming why, so it never commits, pushes, merges or deletes another ticket's work."""
         self._refuse_main("close")
         self.tree.refuse_closing_before_children()
         chosen = Leaving(leaving or [])
         checkout = self.checkout
+        checkout.refuse_unowned_branch()
         checkout.refuse_edits_merge_would_overwrite(chosen)
         checkout.write_handoff(chosen)
         # The work is saved and the branch merged while the ticket still has its worktree and its open session, so a
@@ -689,6 +691,14 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     def worktree(self) -> str:
         """The folder of the ticket's own worktree, where its chat works; empty while it has none."""
         return self.checkout.worktree
+
+    @property
+    @data_field
+    def branch_refused(self) -> str:
+        """Why the ticket may not act on the branch it would work on, shown on its card: another ticket's record names
+        that branch, or two records do, so it has no worktree, and opening or closing it is refused until the records
+        are set right; empty while its branch is its own."""
+        return self.checkout.branch_refused
 
     @property
     @data_field

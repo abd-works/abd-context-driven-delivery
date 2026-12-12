@@ -193,6 +193,12 @@ class MockGit:
             self.checked_out[checkout] = branch
             self.calls.append(("check_out", branch))
 
+    def detach(self, checkout: Path) -> None:
+        """The checkout at checkout left on no branch, as git leaves a worktree while a rebase runs."""
+        with self.lock:
+            self.checked_out[checkout] = ""
+            self.calls.append(("detach", str(checkout)))
+
     def remove_worktree(self, folder: Path) -> None:
         with self.lock:
             self.checked_out.pop(folder, None)
@@ -208,10 +214,10 @@ class MockGitFacts(GitFacts):
         self._root = root
 
     def head_branch(self) -> str:
-        return self._held.branch_of(self._root)
+        return self._held.branch_of(self._root) or "HEAD"
 
     def is_on_branch(self) -> bool:
-        return True
+        return bool(self._held.branch_of(self._root))
 
     def head_commit(self) -> str:
         log = self._held.branches.logs.get(self._held.branch_of(self._root), [])

@@ -24,8 +24,9 @@ class CheckoutWorktrees:
 
     def __init__(self, sessions: Sessions) -> None:
         self._sessions = sessions
-        # When the worktrees were last listed, each linked worktree by its branch, and each branch by its worktree's
-        # folder resolved once for the listing, since every session placed asks whether its recorded folder is one.
+        # When the worktrees were last listed, each linked worktree on a branch by that branch, and the branch each linked
+        # worktree has out (empty on none) by its folder resolved once for the listing, since every session placed asks
+        # whether its recorded folder is one.
         self._listing: tuple[float, dict[str, Path], dict[Path, str]] = _NOT_LISTED
         # When the branches were last listed, and their names.
         self._branch_listing: tuple[float, list[str]] = (0.0, [])
@@ -41,8 +42,8 @@ class CheckoutWorktrees:
         return Path(folder).resolve() in self._read()[2]
 
     def branch_at(self, folder: Path) -> str | None:
-        """The branch the linked worktree at folder has out, as git lists them now; none when folder is no linked
-        worktree of this repository."""
+        """The branch the linked worktree at folder has out, as git lists them now; empty while it is on no branch, as
+        while a rebase runs, and none when folder is no linked worktree of this repository."""
         return self._read()[2].get(Path(folder).resolve())
 
     def branch_names(self) -> list[str]:
@@ -77,17 +78,18 @@ class CheckoutWorktrees:
         return (checkout / resolved.relative_to(top)).resolve()
 
     def _read(self) -> tuple[float, dict[str, Path], dict[Path, str]]:
-        """The worktrees as git lists them now: when they were listed, each linked worktree by its branch, and each
-        branch by its worktree's folder resolved. Each ask answers from the one listing it read, since a forget on another thread empties the
+        """The worktrees as git lists them now: when they were listed, each linked worktree on a branch by that branch,
+        and the branch each linked worktree has out, empty for one on no branch, by its folder resolved. Each ask answers from the one listing it read, since a forget on another thread empties the
         listing kept while an ask is reading it."""
         listing = self._listing
         if listing[0] and time.monotonic() - listing[0] < _LISTING_SECONDS:
             return listing
         try:
-            checkouts = self._sessions.repo.main_clone.worktrees.by_branch
+            clone = self._sessions.repo.main_clone
+            out = {folder: branch for folder, branch in clone.worktrees.branches_out.items() if folder != clone.root}
         except (RuntimeError, OSError):  # a folder in no repository has no worktrees
-            checkouts = {}
-        worktrees = {branch.name: checkout.root for branch, checkout in checkouts.items() if not checkout.is_main_clone}
-        listing = (time.monotonic(), worktrees, {folder.resolve(): branch for branch, folder in worktrees.items()})
+            out = {}
+        worktrees = {branch: folder for folder, branch in out.items() if branch}
+        listing = (time.monotonic(), worktrees, out)
         self._listing = listing
         return listing

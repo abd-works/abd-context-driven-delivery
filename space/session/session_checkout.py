@@ -68,6 +68,27 @@ class SessionCheckout:
         owned = [branch for branch in self._session.sessions.worktrees.branch_names() if self._owns(branch)]
         return [self._main_clone.branch_named(branch) for branch in owned]
 
+    @property
+    def branch_refused(self) -> str:
+        """Why the session may not act on the branch it would work on, such as a branch another session's record names,
+        or one two records name, so its close and its opening are refused rather than committing, pushing, merging or
+        deleting another session's work; empty while its branch is its own, or the repository does not have it."""
+        if not self._has_own_branch:
+            return ""
+        owners = self._session.sessions.listing.branch_owners()
+        name = self._session.name
+        branch = self.branch
+        reason = owners.why_not(branch.name, name) if branch.exists else ""
+        recorded = self._session.record.fields.branch
+        if not reason and recorded and recorded != branch.name and self._main_clone.branch_named(recorded).exists:
+            reason = owners.why_not(recorded, name)
+        return f"{name} has no branch of its own: {reason}" if reason else ""
+
+    def _keeps(self, branch: str) -> bool:
+        """Whether the session keeps the worktree it recorded while that worktree has branch out: its own, one nobody
+        owns, such as one renamed, or none, as while a rebase runs."""
+        return not branch or self._owns(branch) or self._session.sessions.listing.branch_owners().is_unowned(branch)
+
     def _owns(self, branch: str) -> bool:
         """Whether branch belongs to this session (*BranchOwners*), so the board and a chat in its worktree agree."""
         return self._session.sessions.listing.branch_owners().owner_of(branch) == self._session.name
@@ -91,8 +112,8 @@ class SessionCheckout:
         sessions = self._session.sessions
         if self._session.is_closed:
             folder = self._kept_worktree(recorded)
-        elif recorded and sessions.worktrees.has(Path(recorded)):
-            folder = Path(recorded).resolve() if self._owns(sessions.worktrees.branch_at(Path(recorded)) or "") else None
+        elif recorded and sessions.worktrees.has(Path(recorded)) and self._keeps(sessions.worktrees.branch_at(Path(recorded)) or ""):
+            folder = Path(recorded).resolve()
         elif self._owns(self.branch.name):
             folder = sessions.worktrees.of_branch_named(self.branch.name)
         else:

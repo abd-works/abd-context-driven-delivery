@@ -82,6 +82,12 @@ class Worktrees:
         """The checkout each branch is checked out in, for every branch some checkout has out."""
         return {self._repo.branch_named(name): self.repository_at(path) for path, name in self._on_disk() if name}
 
+    @property
+    def branches_out(self) -> dict[Path, str]:
+        """The branch each checkout has out, by its folder, resolved; empty for a checkout on no branch, as git leaves
+        one while a rebase runs, which is still a checkout of the repository."""
+        return dict(self._on_disk())
+
     def primary_root(self) -> Path:
         """The repository's main checkout. A linked worktree's ``.git`` is a file naming its git folder, whose
         ``commondir`` leads back to the main checkout's ``.git``; any other checkout is its own main checkout."""
