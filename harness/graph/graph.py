@@ -1538,10 +1538,22 @@ class PracticeNodes:
 @dataclass(frozen=True)
 class CarriedEdge:
     """An edge of holder's that a refresh kept from a node it kept to a node it dropped, still leading to the dropped
-    node, until it is led to the node read again under that node's identity."""
+    node, until it is led to the node read again under that node's identity; or, ``from_parent``, from a node it dropped
+    to a node it kept, until it is led from the node read again under the dropped node's identity."""
 
     holder: PracticeGuidance
     edge: Edge
+    from_parent: bool = False
+
+    @property
+    def dropped(self) -> Node:
+        """The end of the edge the refresh dropped."""
+        return self.edge.parent if self.from_parent else self.edge.child
+
+    @property
+    def kept(self) -> Node:
+        """The end of the edge the refresh kept, which loses the edge when no node holds the dropped end's identity."""
+        return self.edge.child if self.from_parent else self.edge.parent
 
 
 class PracticeLoading:
@@ -1608,28 +1620,41 @@ class PracticeLoading:
         if node.source.file:
             self.unlinked_files.add(node.source.file)
 
-    def carry(self, holder: PracticeGuidance, edge: Edge) -> None:
+    def carry(self, holder: PracticeGuidance, edge: Edge, from_parent: bool = False) -> None:
         """Keep edge, one of holder's, which the refresh kept from a node it kept to a node of this practice it dropped,
-        to be led to the node read again under the same identity once the practice has read its files (``carry_edges``)."""
-        self._carried.append(CarriedEdge(holder, edge))
+        to be led to the node read again under the same identity once the practice has read its files (``carry_edges``);
+        from_parent, an edge from a node of this practice it dropped to a node it kept, to be led from that node."""
+        self._carried.append(CarriedEdge(holder, edge, from_parent))
 
     def carry_edges(self) -> None:
         """Lead each edge the refresh kept from a node it kept into a node of this practice it dropped to the node read
         again under the same identity, in its place among its parent's edges, with its facts; drop it when no node holds
-        that identity now, and the node it came from loses it, so what it reaches is worked out again. A practice calls
+        that identity now, and the node it came from loses it, so what it reaches is worked out again. An edge carried
+        from its parent's side is made again from the node read again under the parent's identity. A practice calls
         it once it has read its files and before it links them: a refresh of a much-used file dropped every edge into it,
         and linking again every file that imports it took most of six seconds on this repository (card 2f5349326f11)."""
         carried, self._carried = self._carried, []
+        # The edges each index drops, in one pass of it, and the edges each makes again from a node read again.
+        dropping: dict[int, tuple[EdgeIndex, list[Edge]]] = {}
+        led_from: list[tuple[EdgeIndex, Edge, Node]] = []
         for held in carried:
-            edge, index = held.edge, held.holder.reading.in_graph.edge_index
-            now = self._part.node(edge.child.node_id)
-            if now is not None and now is not edge.child and now.type == edge.child.type:
+            edge, index, dropped = held.edge, held.holder.reading.in_graph.edge_index, held.dropped
+            now = self._part.node(dropped.node_id)
+            found = now is not None and now is not dropped and now.type == dropped.type
+            if found and not held.from_parent:
                 index.lead_to(edge, now)
                 continue
-            index.drop_edges([edge])
-            holder = edge.parent.practice
+            dropping.setdefault(id(index), (index, []))[1].append(edge)
+            if found:
+                led_from.append((index, edge, now))
+                continue
+            holder = held.kept.practice
             if holder is not None:
-                holder.reading.in_graph.loading.lost_edge(edge.parent)
+                holder.reading.in_graph.loading.lost_edge(held.kept)
+        for index, edges in dropping.values():
+            index.drop_edges(edges)
+        for index, edge, now in led_from:
+            index.record(edge.type, now, edge.child, edge.facts or None)
 
     @property
     def carries(self) -> bool:

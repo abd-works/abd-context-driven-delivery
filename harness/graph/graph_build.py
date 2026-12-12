@@ -1002,14 +1002,22 @@ class GraphBuild:
 
     def _carried(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
         """Whether edge, one of practice's, leads from a node the refresh kept to a node it dropped of a practice that
-        leads such edges to the node read again under the same identity (``carries_edges``); if so, the edge stays where
-        it is, that practice keeps it to lead on, and the kept node loses it only when no node holds that identity then."""
-        child = edge.child
-        if id(edge.parent) in dropped or id(child) not in dropped or child.practice is None or edge.parent.practice is None:
+        leads such edges to the node read again under the same identity (``carries_edges``), or from a node it dropped of
+        such a practice to a node it kept, of a kind the kept node's side links (``linked_from_child_kinds``); if so, the
+        edge stays where it is, the dropped node's practice keeps it to lead on, and the kept node loses it only when no
+        node holds that identity then."""
+        parent, child = edge.parent, edge.child
+        if parent.practice is None or child.practice is None or (id(parent) in dropped) == (id(child) in dropped):
             return False
-        if not child.practice.reading.carries_edges:
+        if id(child) in dropped:
+            if not child.practice.reading.carries_edges:
+                return False
+            child.practice.reading.in_graph.loading.carry(practice, edge)
+            return True
+        reading = parent.practice.reading
+        if not reading.carries_edges or edge.kind not in reading.linked_from_child_kinds:
             return False
-        child.practice.reading.in_graph.loading.carry(practice, edge)
+        reading.in_graph.loading.carry(practice, edge, from_parent=True)
         return True
 
     def _linked_from_its_parent(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:

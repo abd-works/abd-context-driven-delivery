@@ -48,6 +48,12 @@ class PracticeReading:
     refresh dropped from a node it kept to one of its nodes read again (``PracticeLoading.carry_edges``): such a node
     then keeps what reaches it. A practice that does not loses those edges, and the files that held them link again."""
 
+    linked_from_child_kinds: frozenset[str] = frozenset()
+    """The kinds of edge from one of the practice's nodes to a node of another file that the other node's practice links
+    from the other node's side, as a member's ``invokedBy`` an observation is linked from the spec that calls it: a
+    refresh that reads the member's file again, in a practice that carries edges, leads such an edge from the node read
+    again under the member's identity (``PracticeLoading.carry_edges``), so the spec has nothing to link again for it."""
+
     node_types: tuple[str, ...] = ()
     """Node types the graph explorer offers for this practice even before any node of them is read."""
 

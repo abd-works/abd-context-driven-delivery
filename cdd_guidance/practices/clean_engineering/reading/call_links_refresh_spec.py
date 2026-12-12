@@ -208,6 +208,37 @@ with description("the files a refresh of a file that calls into another links"):
         expect(_invokes(self.fixture.practice)).to(equal(self.whole))
 
 
+# Card 2f5349326f11: a comment added to a file of the DDD reading linked again the fifteen files whose classes its classes
+# extend, hold or belong to, since each lost the edge the refreshed class held to it; the refreshed class's own file
+# makes those edges again.
+_VEHICLE = "class Vehicle:\n    def drive(self) -> None:\n        pass\n"
+_ENGINE = "class Engine:\n    def start(self) -> None:\n        pass\n"
+_CAR = (
+    "from shop.engine import Engine\nfrom shop.vehicle import Vehicle\n\n\nclass Car(Vehicle):\n"
+    "    def __init__(self) -> None:\n        self.engine = Engine()\n"
+)
+
+
+def _related(practice) -> list:
+    """Each edge by which a class extends, holds or belongs to another node, by its kind and its ends' names."""
+    kinds = ("baseClass", "composition", "aggregation", "association", "belongsTo")
+    return sorted((edge.kind, edge.parent.name, edge.child.name) for edge in practice.reading.in_graph.edge_index.of() if edge.kind in kinds)
+
+
+with description("the files a refresh of a class that extends, holds and belongs to nodes of other files links"):
+    with before.all:
+        self.fixture = practice_from_files({"shop/vehicle.py": _VEHICLE, "shop/engine.py": _ENGINE, "shop/car.py": _CAR})
+        self.whole = _related(self.fixture.practice)
+        (self.fixture.root / "shop/car.py").write_text(_CAR + "\n# parked\n", encoding="utf-8")
+        self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/car.py")])
+
+    with it("should link the class's file alone, the files of what it extends and holds holding no edge to link again"):
+        expect(self.fixture.practice.reading.relinked_files.files).to(equal({"shop/car.py"}))
+
+    with it("should leave the relationships a whole read relates"):
+        expect(_related(self.fixture.practice)).to(equal(self.whole))
+
+
 # Card 2f5349326f11: a class added that declares a member name many other classes declare, as `__init__` or `label`, is
 # reached only by code that looks that member up on it or on a class related to it; every other file that writes the
 # name, for a member of its own or a call on an unrelated class, keeps its edges.

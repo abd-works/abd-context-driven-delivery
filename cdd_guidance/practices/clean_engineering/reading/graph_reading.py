@@ -29,7 +29,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import MODE
 from cdd_guidance.practices.clean_engineering.measures.checked_measures import CheckedCodeMeasures
 from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
-from cdd_guidance.practices.clean_engineering.reading.call_links import CallLinks, ClassLinks, FieldLinks
+from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawingsRead, DrawnDocuments, is_drawing
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
@@ -66,8 +66,11 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     # files that call or name it keep their links (``PracticeLoading.carry_edges``).
     carries_edges = True
     # A call, a dependency, a member's type and an operation's return are linked from the file of the class or member
-    # that calls or names the other.
-    linked_from_parent_kinds = frozenset({"invokes", "dependsOn", "hasType", "returns"})
+    # that calls or names the other; a class's module, the classes it extends or satisfies and those its fields hold,
+    # from the class's own file.
+    linked_from_parent_kinds = frozenset({"invokes", "dependsOn", "hasType", "returns", "belongsTo", "baseClass", "realizes", *FIELD_RELATIONSHIPS})
+    # A member is invokedBy each spec observation or story step that calls it, linked from the spec's or story's side.
+    linked_from_child_kinds = frozenset({"invokedBy"})
     class_node_type = "OoadClass"
     folder_types = frozenset(FOLDER_TYPES)
     types = CodeNodeTypes()

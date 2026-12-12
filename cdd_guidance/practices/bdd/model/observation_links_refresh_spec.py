@@ -55,6 +55,12 @@ def _observation_links(graph: Graph) -> list:
     return sorted((edge.kind, edge.parent.source.file, edge.parent.name, edge.child.name) for edge in in_graph.edge_index.of() if edge.kind in ("invokes", "alignsWith"))
 
 
+def _invoked_by(graph: Graph) -> list:
+    """Each member's invokedBy edge back to a spec's block, by the member's name and the block's file and name."""
+    in_graph = graph.practices.named("clean_engineering").reading.in_graph
+    return sorted((edge.parent.name, edge.child.source.file, edge.child.name) for edge in in_graph.edge_index.of("invokedBy"))
+
+
 def _whole(files: dict[str, str]) -> Graph:
     """The graph a whole read of files builds."""
     return RuleFixture(Bdd, files, beside=(CleanEngineering,)).practice.reading.graph
@@ -85,6 +91,7 @@ with description("the specs a refresh of one code file links"):
         self.fixture = RuleFixture(Bdd, _FILES, beside=(CleanEngineering,))
         self.graph = self.fixture.practice.reading.graph
         self.whole = _observation_links(self.graph)
+        self.whole_invoked_by = _invoked_by(self.graph)
         self.counted = _CountedLinks()
         self.counted.start()
         self.graph.refresh([str(self.fixture.root / "src/shop/cart.py")])
@@ -93,12 +100,18 @@ with description("the specs a refresh of one code file links"):
     with after.all:
         self.counted.stop()
 
+    # Card 2f5349326f11: a spec whose observations reached the file was linked again because each member read again
+    # lost its invokedBy edge back to the observation; the refresh now makes that edge again from the member read again
+    # under the same identity, as it leads the observation's invokes edge to it.
     with context("whose names other specs use for things of their own, and test support names but calls nothing of"):
-        with it("should link only the specs whose observations reached the file"):
-            expect(sorted(set(self.counted.files))).to(equal(["src/shop/cart_spec.py", "src/shop/checked_cart_spec.py"]))
+        with it("should link no spec, those whose observations reached the file keeping their links to its members read again"):
+            expect(sorted(set(self.counted.files))).to(equal([]))
 
         with it("should leave the links a whole read links"):
             expect(_observation_links(self.graph)).to(equal(self.whole))
+
+        with it("should leave each member invokedBy the blocks a whole read links"):
+            expect(_invoked_by(self.graph)).to(equal(self.whole_invoked_by))
 
 
 with description("the specs a refresh of test support links"):
@@ -135,11 +148,14 @@ with description("the specs a refresh links when a class comes to declare a memb
     with after.all:
         self.counted.stop()
 
-    with it("should link only the specs whose observations reached the shelf"):
-        expect(sorted(set(self.counted.files))).to(equal(["src/shop/shelf_spec.py", "src/shop/shelved_spec.py"]))
+    with it("should link no spec, those whose observations reached the shelf keeping their links to its members read again"):
+        expect(sorted(set(self.counted.files))).to(equal([]))
 
     with it("should leave the links a fresh build of the files links"):
         expect(_observation_links(self.graph)).to(equal(_observation_links(self.fresh)))
+
+    with it("should leave each member invokedBy the blocks a fresh build links"):
+        expect(_invoked_by(self.graph)).to(equal(_invoked_by(self.fresh)))
 
 
 # A spec calling a member on a class that declares none of that name, a shelf asked for a total before it keeps one,
