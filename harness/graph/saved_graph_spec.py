@@ -435,6 +435,15 @@ with description("a saved graph"):
             saved.write_text(json.dumps(self.old), encoding="utf-8")
             expect(SavedGraphFile(self.root / "unmarked", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape 9, not {SAVED_SHAPE_VERSION}")))
 
+    # #210: a warm read let go of the saved graph it had restored all at once, which held the interpreter 200 ms.
+    with context("read from its file, then let go of once a graph holds it"):
+        with before.all:
+            self.read_back = SavedGraph.from_file(SavedGraph.from_graph(self.graph).written_at(self.root / "let-go.json"))
+            self.read_back.let_go()
+
+        with it("should hold no node, edge or violation of any practice"):
+            expect([(len(practice.nodes), len(practice.edges), len(practice.violations)) for practice in self.read_back.practices.values()]).to(equal([(0, 0, 0)]))
+
     with context("in a folder where no graph is saved"):
         with it("should refuse to be read, saying no graph is saved there"):
             expect(SavedGraphFile(self.root / "nothing-saved", lambda message: None).read).to(raise_error(SavedGraphUnusable, contain("no graph is saved")))

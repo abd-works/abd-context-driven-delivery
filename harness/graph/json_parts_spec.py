@@ -7,10 +7,11 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from expects import be_below, equal, expect
+from expects import be_above, be_below, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.graph.json_parts import JsonParts
+from harness.graph import json_parts
+from harness.graph.json_parts import JsonParts, JsonPartsRead
 from harness.graph.saved_graph import GraphChanges, SavedGraph
 
 _SEPARATORS = (",", ":")
@@ -31,6 +32,19 @@ def _graph_document(nodes: int) -> dict:
             },
         },
     }
+
+
+class _CountedDecoder(json.JSONDecoder):
+    """A decoder that keeps how much text each decode read."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.lengths: list[int] = []
+
+    def raw_decode(self, s, idx=0):
+        value, end = super().raw_decode(s, idx)
+        self.lengths.append(end - idx)
+        return value, end
 
 
 class _Writes:
@@ -85,3 +99,61 @@ with description("a JSON document written a part at a time"):
 
         with it("should write the changes' text"):
             expect(self.changes.written_at(self.folder / "changes.json").read_text(encoding="utf-8")).to(equal(self.changes.text))
+
+
+with description("a JSON document read a part at a time"):
+    with before.each:
+        self.document = _graph_document(200)
+        self.text = json.dumps(self.document, separators=_SEPARATORS)
+        self.expected = json.loads(self.text)
+
+    with context("read from its text in small pieces"):
+        with it("should hold what json.loads reads"):
+            expect(JsonPartsRead.of_text(self.text, 4, piece=7).document()).to(equal(self.expected))
+
+        with it("should read a number cut at the end of a piece whole"):
+            expect(JsonPartsRead.of_text('{"a":12345,"b":[1.5e3,true,null]}', 1, piece=3).document()).to(equal({"a": 12345, "b": [1.5e3, True, None]}))
+
+        with it("should read the text json.dumps writes with spaces"):
+            spaced = json.dumps(self.document, indent=2)
+            expect(JsonPartsRead.of_text(spaced, 4, piece=5).document()).to(equal(self.expected))
+
+        with it("should read empty objects and arrays"):
+            expect(JsonPartsRead.of_text('{"a":{},"b":[],"c":[{}]}', 3, piece=2).document()).to(equal({"a": {}, "b": [], "c": [{}]}))
+
+    with context("read from its UTF-8 bytes in small pieces"):
+        with it("should hold what json.loads reads, a character cut between two pieces read whole"):
+            data = "\ufeff".encode("utf-8") + json.dumps(self.document, separators=_SEPARATORS, ensure_ascii=False).encode("utf-8")
+            expect(JsonPartsRead.of_bytes(data, 4, piece=5).document()).to(equal(self.expected))
+
+    with context("its parts decoded"):
+        with before.each:
+            self.decoder = _CountedDecoder()
+            self.kept = json_parts._DECODER
+            json_parts._DECODER = self.decoder
+
+        with after.each:
+            json_parts._DECODER = self.kept
+
+        with it("should never decode more than one node's text at once"):
+            JsonPartsRead.of_text(self.text, 4).document()
+            longest_node = max(len(json.dumps(node, separators=_SEPARATORS)) for node in self.document["practices"]["stories"]["nodes"])
+            expect(max(self.decoder.lengths)).to(equal(longest_node))
+
+        with it("should go through the given way after each part, so a run in the background can give way"):
+            turns = []
+            JsonPartsRead.of_text(self.text, 4, lambda items: (turns.append(item) or item for item in items)).document()
+            expect(len(turns)).to(be_above(400))
+
+    with context("that cannot be read"):
+        with it("should refuse a part that is not JSON"):
+            expect(lambda: JsonPartsRead.of_text('{"a":[1,nope]}', 4, piece=3).document()).to(raise_error(ValueError))
+
+        with it("should refuse a document cut short"):
+            expect(lambda: JsonPartsRead.of_text(self.text[:-40], 4, piece=64).document()).to(raise_error(ValueError))
+
+        with it("should refuse text after the document"):
+            expect(lambda: JsonPartsRead.of_text('{"a":1} {"b":2}', 4).document()).to(raise_error(ValueError))
+
+        with it("should refuse empty text"):
+            expect(lambda: JsonPartsRead.of_text("  ", 4).document()).to(raise_error(ValueError))

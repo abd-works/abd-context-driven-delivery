@@ -57,6 +57,14 @@ class SettledHeap:
         gc.collect(0)
         gc.freeze()
 
+    def settle_held(self) -> None:
+        """Freeze everything held now without walking it, as after a saved graph is restored with the collector paused
+        (``paused``): what the restore made is the graph it holds, so a collection walking it would find nothing to
+        free, and the whole collection ``settle`` makes held every call of the cdd server for over a second after a
+        warm read restored a graph of 214 MB (#210). Garbage made in a cycle since the last collection waits for the
+        next ``settle``."""
+        gc.freeze()
+
     @property
     def frozen(self) -> int:
         """How many objects the collector does not walk."""

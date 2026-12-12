@@ -642,7 +642,9 @@ class WorkerBuild:
             if not answer.is_file() or self._graph.practices.takes_in_place(changes):
                 self._take(changes)
                 return
-        self._graph.practices.hold(SavedGraph.from_file(answer))
+        saved = SavedGraph.from_file(answer)
+        self._graph.practices.hold(saved)
+        saved.let_go()
 
     def _take(self, changes: GraphChanges) -> None:
         """Change what the open practices hold as a worker's changes say (*GraphPractices* ``take``): the graph then
@@ -788,6 +790,17 @@ class GraphBuild:
             return
         self._replaced_since_settle = 0
         SETTLED_HEAP.settle()
+
+    def heap_settled_after_restore(self, replaced: int) -> None:
+        """Settle the heap after the graph's nodes were restored from a saved graph with the collector paused, without
+        walking it (``SettledHeap.settle_held``): a whole settle there held the cdd server's interpreter for over a second
+        after a warm read restored a graph of 214 MB (#210). replaced, the nodes the graph held before, count towards
+        the next whole settle, which frees them; a smaller graph is not settled, as ``heap_settled`` leaves it."""
+        held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
+        if held < NODES_WORTH_SETTLING:
+            return
+        self._replaced_since_settle += replaced
+        SETTLED_HEAP.settle_held()
 
     def _reads_a_few_files(self, task: BuildTask, state: SavedGraph | None) -> bool:
         """Whether task refreshes only a few files of what the graph holds now and runs no rules: quick enough to read

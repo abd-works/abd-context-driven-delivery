@@ -17,8 +17,9 @@ from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
 from harness.graph.graph_rebuilt import GraphRebuilt
-from harness.graph.json_parts import JsonParts
+from harness.graph.json_parts import JsonParts, JsonPartsRead
 from harness.graph.location import Location
+from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.violation import Violation, ViolationData
 from harness.installation.data_class import data_of
@@ -260,6 +261,13 @@ class SavedPractice:
             [violation for node in nodes for violation in node.violations],
         )
 
+    def let_go(self) -> None:
+        """Let go of the nodes, edges and violations this saved practice holds, one at a time, giving way between them
+        on a run in the background (``BACKGROUND_RUNS.through``), once a graph holds what it keeps of them."""
+        for records in (self.nodes, self.edges, self.violations):
+            for _ in BACKGROUND_RUNS.through(range(len(records))):
+                records.pop()
+
     def holds_as_it_is(self, practice: PracticeGuidance) -> bool:
         """Whether this saved practice holds practice's root, the facts about it as a whole and the violations of its
         nodes as the graph holds them now; its nodes and edges the caller compares."""
@@ -451,7 +459,16 @@ class SavedGraph:
         answers with, whose rules' violations and candidates it keeps, each under the practice of its node (a node list keeps
         no pattern overlays, so only each practice's own scanners count); empty text holds no practices.
         ``SavedGraphOutdated`` for a saved graph in another shape."""
-        document = json.loads(text) if text.strip() else {"version": SAVED_SHAPE_VERSION}
+        return cls.from_read(JsonPartsRead.of_text(text, _RECORDS_DEPTH, BACKGROUND_RUNS.through) if text and not text.isspace() else None, source)
+
+    @classmethod
+    def from_read(cls, read: JsonPartsRead | None, source: str = "") -> SavedGraph:
+        """The graph read holds, as ``from_text`` reads a checked graph's text; none holds no practices. The document is
+        read a part at a time (*JsonPartsRead*), never in one call that holds the interpreter of every thread, and the
+        collector waits while it is made (``SETTLED_HEAP.paused``): a saved graph of 214 MB decoded whole held every
+        call of the cdd server for seconds (#210)."""
+        with SETTLED_HEAP.paused():
+            document = read.document() if read is not None else {"version": SAVED_SHAPE_VERSION}
         if isinstance(document, list):
             return cls.from_violations([
                 Violation.from_data({"practice": node.get("practice", ""), **hit})
@@ -462,14 +479,17 @@ class SavedGraph:
             ])
         if not isinstance(document, dict):
             raise SavedGraphOutdated(source, type(document).__name__)
-        return cls.from_document(document, source)
+        saved = cls.from_document(document, source)
+        _let_go(document)
+        return saved
 
     @classmethod
     def from_file(cls, path: Path) -> SavedGraph:
         """The graph a checked graph file holds, read as ``from_text`` reads its text; a graph of this process saved
         there writes the changes it holds first (*UnsavedGraphs*)."""
         UNSAVED_GRAPHS.save_before_reading(path)
-        return cls.from_text(path.read_text(encoding="utf-8"), str(path))
+        data = path.read_bytes()
+        return cls.from_read(JsonPartsRead.of_bytes(data, _RECORDS_DEPTH, BACKGROUND_RUNS.through) if data and not data.isspace() else None, str(path))
 
     @classmethod
     def from_violations(cls, violations: list[Violation], overlays: list[str] | None = None) -> SavedGraph:
@@ -511,6 +531,13 @@ class SavedGraph:
         """This graph keeping, in each practice, only its violations and the nodes they were found on, with the overlays
         it was loaded with: what a validation report keeps beside it, so the board shows each violation on its node."""
         return SavedGraph(self.overlays, {name: practice.violated for name, practice in self.practices.items()})
+
+    def let_go(self) -> None:
+        """Let go of every practice's nodes, edges and violations, a record at a time (``SavedPractice.let_go``), once a
+        graph holds what it keeps of them: a saved graph of 97 000 nodes and 400 000 edges let go of at once held the
+        interpreter for 200 ms after a warm read had restored it (#210). It holds none of them after."""
+        for practice in self.practices.values():
+            practice.let_go()
 
     def of_practices(self, keys: list[str]) -> SavedGraph:
         """This saved graph holding only the practices keys names."""
@@ -670,6 +697,17 @@ class SavedFiles:
         return sorted({"/".join(folder.parts[:2]) or "." for folder in beside})
 
 
+def _let_go(document: GraphDocument) -> None:
+    """Let go of the records of a graph document read here, one at a time, giving way between them on a run in the
+    background (``BACKGROUND_RUNS.through``), once the saved graph made from it holds what it keeps of them: a document
+    of 214 MB let go of at once freed its 400 000 edge records in one step that held the interpreter for 100 ms (#210)."""
+    for practice in (document.get("practices") or {}).values():
+        for records in (practice.get("nodes"), practice.get("edges"), practice.get("violations")):
+            if isinstance(records, list):
+                for _ in BACKGROUND_RUNS.through(range(len(records))):
+                    records.pop()
+
+
 class SavedGraphFile:
     """The ``.context/graph.json`` a folder's graph is saved in, and whether it holds the practices a load asks for.
     One holder at a time reads or writes it, in any process (``JsonFile.held``): Windows refuses the swap of a new
@@ -695,28 +733,31 @@ class SavedGraphFile:
         try:
             UNSAVED_GRAPHS.save_before_reading(self.path)
             with self._file.held():
-                text, stamp = self._copied()
+                data, stamp = self._copied()
         except JsonFileBusy as busy:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is held by another writer: {busy}")) from busy
-        saved = self._parsed(text)
+        saved = self._parsed(data)
         self._practices_kept = None if stamp is None else (stamp, frozenset(saved.practices))
         return saved
 
-    def _copied(self) -> tuple[str, tuple[int, int] | None]:
-        """The file's text and its time and size, read while this holder has the file; ``SavedGraphUnusable`` when no
+    def _copied(self) -> tuple[bytes, tuple[int, int] | None]:
+        """The file's bytes and its time and size, read while this holder has the file; ``SavedGraphUnusable`` when no
         graph is saved, or the file cannot be read."""
         if not self._file.exists():
             raise SavedGraphUnusable(self.path, GraphRebuilt("no graph is saved yet"))
         self._report_progress("Reading the saved graph")
         try:
-            return self.path.read_text(encoding="utf-8-sig"), self._stamp()
+            return self.path.read_bytes(), self._stamp()
         except OSError as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
 
-    def _parsed(self, text: str) -> SavedGraph:
-        """The saved graph text holds, as ``read`` answers it."""
+    def _parsed(self, data: bytes) -> SavedGraph:
+        """The saved graph data holds, as ``read`` answers it, read a part at a time (*JsonPartsRead*), giving way to the
+        calls beside a run in the background, with the collector waiting (``SETTLED_HEAP.paused``): ``json.loads`` of a
+        214 MB graph held every call of the cdd server for seconds (#210)."""
         try:
-            document = json.loads(text)
+            with SETTLED_HEAP.paused():
+                document = JsonPartsRead.of_bytes(data, _RECORDS_DEPTH, BACKGROUND_RUNS.through).document()
         except ValueError as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable}")) from unreadable
         if not isinstance(document, dict):
@@ -727,6 +768,7 @@ class SavedGraphFile:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
         except GraphManifestUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's manifest cannot be read: {unreadable}")) from unreadable
+        _let_go(document)
         return saved
 
     def save(self, saved: SavedGraph) -> Path:
@@ -982,7 +1024,9 @@ class GraphChanges:
 
     @classmethod
     def from_text(cls, text: str) -> GraphChanges:
-        document = json.loads(text)
+        """The changes text holds, read a part at a time (*JsonPartsRead*), as a saved graph's are (#210)."""
+        with SETTLED_HEAP.paused():
+            document = JsonPartsRead.of_text(text, _RECORDS_DEPTH, BACKGROUND_RUNS.through).document()
         return cls({key: PracticeChanges.from_record(record) for key, record in (document.get("practices") or {}).items()})
 
     @property

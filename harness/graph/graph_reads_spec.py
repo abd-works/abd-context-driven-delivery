@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import threading
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
@@ -14,6 +15,7 @@ from harness.graph.graph import Graph
 from harness.graph.graph_build import SERVER_TURN, BuildTask
 from harness.graph.load_scope import LoadScope
 from harness.graph.saved_graph import SavedGraph
+from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -601,6 +603,34 @@ with description("a graph opened again from the graph saved for its folder") as 
 
         with it("should hold the file as it is now, since no node of the graph was read from it"):
             expect(self.again.file_texts.of(self.board)).to(equal(['{"elements": {"story.user.1": {}}}\n']))
+
+
+# #210: a warm read opening a saved graph of 214 MB settled the heap after it with a whole collection, which walked
+# every object of the cdd server for over a second while every call waited for the interpreter.
+with description("a graph opened from the graph saved for its folder, as a warm read opens it") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-opened-settled-"))
+        saved_shop(self.folder)
+        self.settles: list[str] = []
+        patches = [
+            patch.object(SETTLED_HEAP, "settle", lambda: self.settles.append("whole")),
+            patch.object(SETTLED_HEAP, "settle_new", lambda: self.settles.append("new")),
+            patch.object(SETTLED_HEAP, "settle_held", lambda: self.settles.append("held")),
+            patch("harness.graph.graph_build.NODES_WORTH_SETTLING", 0),
+        ]
+        for each in patches:
+            each.start()
+        try:
+            opened_again(self.folder)
+        finally:
+            for each in patches:
+                each.stop()
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should settle what it restored without walking the heap"):
+        expect(self.settles).to(equal(["held"]))
 
 
 def overlays_kept(folder: Path) -> tuple[list[str], list[str]]:

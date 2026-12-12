@@ -1,15 +1,25 @@
-"""JsonParts - a JSON document written to a file a part at a time, never held as one text."""
+"""JsonParts - a JSON document written to a file a part at a time, never held as one text; JsonPartsRead - one read
+back a part at a time, never decoded in one call."""
 
 from __future__ import annotations
 
+import codecs
+import itertools
 import json
+import re
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, Callable, Iterable, Iterator, TextIO
 
 # The separators every graph file is written with: no spaces, as ``json.dumps(..., separators=(",", ":"))`` writes it.
 _SEPARATORS = (",", ":")
 # How much text the file gathers before it writes to disk.
 _BUFFER_BYTES = 1 << 20
+# How much text a read decodes from its bytes, or takes from its text, at once: a few milliseconds of the interpreter.
+_PIECE = 1 << 20
+# The decoder that decodes each part a read takes whole.
+_DECODER = json.JSONDecoder()
+# The white space JSON allows between its tokens.
+_SPACE = re.compile(r"[ \t\n\r]*")
 
 
 class JsonParts:
@@ -54,3 +64,141 @@ class JsonParts:
             out.write("]")
         else:
             out.write(json.dumps(value, separators=_SEPARATORS))
+
+
+class JsonPartsRead:
+    """A JSON document read a part at a time, as ``JsonParts`` writes one: each object and array down to depth levels is
+    read key by key and item by item, and each part below them is decoded on its own, from text taken a piece at a time.
+    ``json.loads`` decodes a whole document in one call into C, which holds the interpreter every thread of the process
+    shares until it ends: a graph of 214 MB held it for seconds, and every call of the cdd server waited behind it
+    (#210). A part decodes in microseconds, so the interpreter changes threads between parts as it does between any
+    two lines of Python, and the read goes through the turns ``through`` gives it after each part, which a run in the
+    background pauses in (``BackgroundRuns.through``). It holds what ``json.loads`` holds, and refuses with ``ValueError``
+    what ``json.loads`` refuses."""
+
+    def __init__(self, pieces: Iterable[str], depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter) -> None:
+        self._pieces = iter(pieces)
+        self._depth = depth
+        self._turns = iter(through(itertools.count()))
+        # The text taken so far and not yet read, and where the read is in it.
+        self._text = ""
+        self._at = 0
+        self._ended = False
+
+    @classmethod
+    def of_text(cls, text: str, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, piece: int = _PIECE) -> "JsonPartsRead":
+        """The document text holds, taken a piece of piece characters at a time."""
+        return cls((text[start:start + piece] for start in range(0, len(text), piece)), depth, through)
+
+    @classmethod
+    def of_bytes(cls, data: bytes, depth: int, through: Callable[[Iterable[int]], Iterable[int]] = iter, piece: int = _PIECE) -> "JsonPartsRead":
+        """The document data holds as UTF-8, with or without a byte order mark, decoded a piece of piece bytes at a time."""
+        return cls(_decoded(data, piece), depth, through)
+
+    def document(self) -> Any:
+        """The whole document; ``ValueError`` when it is not one JSON value with nothing after it."""
+        value = self._value(self._depth)
+        if self._has_more():
+            raise json.JSONDecodeError("Extra data", self._text, self._at)
+        return value
+
+    def _value(self, depth: int) -> Any:
+        if not self._has_more():
+            raise json.JSONDecodeError("Expecting value", self._text, self._at)
+        opening = self._text[self._at]
+        if depth > 0 and opening == "{":
+            return self._object(depth)
+        if depth > 0 and opening == "[":
+            return self._array(depth)
+        return self._part()
+
+    def _object(self, depth: int) -> dict:
+        self._at += 1
+        found: dict = {}
+        if self._closes("}"):
+            return found
+        while True:
+            if not self._has_more() or self._text[self._at] != '"':
+                raise json.JSONDecodeError("Expecting property name enclosed in double quotes", self._text, self._at)
+            key = self._part()
+            self._expect(":")
+            found[key] = self._value(depth - 1)
+            if self._closes("}"):
+                return found
+            self._expect(",")
+
+    def _array(self, depth: int) -> list:
+        self._at += 1
+        found: list = []
+        if self._closes("]"):
+            return found
+        while True:
+            found.append(self._value(depth - 1))
+            if self._closes("]"):
+                return found
+            self._expect(",")
+
+    def _closes(self, closing: str) -> bool:
+        """Whether the next token is closing, read past it when it is."""
+        if self._has_more() and self._text[self._at] == closing:
+            self._at += 1
+            return True
+        return False
+
+    def _expect(self, token: str) -> None:
+        if not self._has_more() or self._text[self._at] != token:
+            raise json.JSONDecodeError(f"Expecting {token!r} delimiter", self._text, self._at)
+        self._at += 1
+
+    def _part(self) -> Any:
+        """The value at the read's place, decoded whole, taking more text while what is taken ends inside it: a value
+        is followed by a delimiter in every document but at its end, so one that reaches the end of the text taken may
+        be cut, as a number is."""
+        while True:
+            try:
+                value, end = _DECODER.raw_decode(self._text, self._at)
+            except json.JSONDecodeError:
+                if self._took_more():
+                    continue
+                raise
+            if end < len(self._text) or not self._took_more():
+                self._at = end
+                next(self._turns)
+                return value
+
+    def _has_more(self) -> bool:
+        """Whether a token follows, past any white space, taking more text when the text taken ends first."""
+        while True:
+            self._at = _SPACE.match(self._text, self._at).end()
+            if self._at < len(self._text):
+                return True
+            if not self._took_more():
+                return False
+
+    def _took_more(self) -> bool:
+        """Take more text after what is left to read, at least as much as is left, so a part that will not decode takes
+        the rest of a big text in a few doublings rather than one piece at a time; False when the text has ended."""
+        left = self._text[self._at:]
+        taken: list[str] = []
+        size = 0
+        while not self._ended and (not taken or size < len(left)):
+            piece = next(self._pieces, None)
+            if piece is None:
+                self._ended = True
+            else:
+                taken.append(piece)
+                size += len(piece)
+        if not taken:
+            return False
+        self._text = left + "".join(taken)
+        self._at = 0
+        return True
+
+
+def _decoded(data: bytes, piece: int) -> Iterator[str]:
+    """data's UTF-8 text a piece at a time, a character cut between two pieces decoded whole, a byte order mark left out."""
+    decoder = codecs.getincrementaldecoder("utf-8-sig")()
+    view = memoryview(data)
+    for start in range(0, len(data), piece):
+        yield decoder.decode(view[start:start + piece], final=False)
+    yield decoder.decode(b"", final=True)

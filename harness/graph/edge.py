@@ -9,6 +9,7 @@ import json
 
 from typing import TYPE_CHECKING, Callable, Generic, Iterable, NotRequired, TypedDict, TypeVar
 
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.installation.data_class import attribute_data, data_field
 
@@ -242,9 +243,11 @@ class EdgeIndex:
         """Record each of edges, its type, parent, child and facts, as ``record`` does, counting one change for them all
         and forgetting every node's path once, not once an edge: a restore of this repository's saved graph records
         396 000 edges, and counting each, and forgetting the paths under each child it placed, took 2 s of the cdd
-        server's start (#207)."""
+        server's start (#207). A run in the background, as a warm read restoring a saved graph, gives way to the calls
+        beside it as it goes (``BACKGROUND_RUNS``): recording them in one go held every call of the cdd server for a
+        tenth of a second and more (#210)."""
         changed = placed = False
-        for edge_type, parent, child, facts in edges:
+        for edge_type, parent, child, facts in BACKGROUND_RUNS.through(edges):
             added = self._added(edge_type, parent, child, facts)
             if added is not None:
                 changed = True

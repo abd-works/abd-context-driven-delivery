@@ -172,11 +172,13 @@ class GraphReads:
         practice on the source root it was read from, with the violations it was saved with: a session opened again
         shows what was loaded in it before. Its rules run again on the next load or refresh, which a call makes and
         which builds where that call says; opening a session runs no build. A folder with nothing saved opens holding
-        no node until a load reads it. The saved graph held, the heap is settled (``GraphBuild.heap_settled``), as after
-        a build, so an edit after a restart is never held by a collection walking it; the collector waits until then
-        (``SETTLED_HEAP.paused``), since the objects read set off thousands of collections that settle walks once."""
-        self.open(folder)
+        no node until a load reads it. The saved graph held, the heap is settled without walking it
+        (``GraphBuild.heap_settled_after_restore``), so an edit after a restart is never held by a collection walking
+        it; the collector waits until then (``SETTLED_HEAP.paused``), since the objects read set off thousands of
+        collections."""
         graph = self._graph
+        held_before = sum(len(practice.reading.in_graph.nodes()) for practice in graph.practices.opened.values())
+        self.open(folder)
         with self.changing, SETTLED_HEAP.paused():
             try:
                 saved = graph.saved_file.read()
@@ -184,11 +186,12 @@ class GraphReads:
                 return
             graph.overlays = list(saved.overlays)
             graph.practices.reopen(saved)
-            graph.build.heap_settled()
+            graph.build.heap_settled_after_restore(held_before)
             if saved.holds(graph.practices.roots_by_key, graph.overlays):
                 graph.scope = LoadScope(folder)
                 graph.manifest = saved.manifest
                 self._unchecked = set(graph.practices.roots_by_key)
+            saved.let_go()
 
     def load_saved(self, folder: Path, apart: bool, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
         """Hold the graph saved in its JSON file for folder, unless the graph is open on folder already, then read again

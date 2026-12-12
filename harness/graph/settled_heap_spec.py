@@ -69,6 +69,30 @@ with describe("the heap settled after a graph is built"):
             SETTLED_HEAP.settle_new()
             expect(self.cycle()).to(be_none)
 
+    # Issue #210: settling after a warm read restored a 214 MB saved graph walked every object of the cdd server, over a
+    # second in which every call waited for the interpreter.
+    with describe("with what a restore made held, settled without walking it"):
+
+        with before.each:
+            gc.unfreeze()
+            self.frozen_before = SETTLED_HEAP.frozen
+            self.made = [Held() for _ in range(100)]
+            self.collections = []
+            gc.callbacks.append(self._counted)
+            SETTLED_HEAP.settle_held()
+
+        with after.each:
+            gc.callbacks.remove(self._counted)
+
+        with it("keeps what it made out of the collector's reach"):
+            expect(SETTLED_HEAP.frozen).to(be_above(self.frozen_before + 99))
+
+        with it("runs no collection"):
+            expect(self.collections).to(equal([]))
+
+        def _counted(self, phase, info):
+            self.collections.append(phase)
+
     # Issue #207: the cdd server's warm-up restored the saved graph with the collector running, and the collections the
     # objects it made set off took 6.4 s of the 10.4 s restore, while every call waited for the interpreter.
     with describe("with the collector paused while a graph is made"):
