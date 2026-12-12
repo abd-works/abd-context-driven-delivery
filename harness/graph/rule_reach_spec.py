@@ -62,10 +62,11 @@ def _checks_run(lines: list[str]) -> list[str]:
     return [line.split(" · ")[1].removeprefix("rule ") for line in lines if " · rule " in line]
 
 
-def _refreshed(files: dict[str, str], price_list: str) -> tuple[RuleFixture, list[str]]:
-    """The files read whole, then refreshed after the price list is written as price_list, with the refresh's progress."""
+def _refreshed(files: dict[str, str], price_list: str, file: str = "shop/price_list.py") -> tuple[RuleFixture, list[str]]:
+    """The files read whole, then refreshed after the price list, or file, is written as price_list, with the refresh's
+    progress."""
     held = practice_from_files(files)
-    written = held.root / "shop/price_list.py"
+    written = held.root / file
     written.write_text(price_list, encoding="utf-8")
     progress: list[str] = []
     with CALLS_BEING_ANSWERED.answering(ToolCall(reporter=progress.append)):
@@ -141,7 +142,7 @@ with description("a graph held from its saved file, refreshed with one changed f
 
     with it("should make no rules on a node the change does not reach, whose type carries no rule it runs again"):
         unmade = [(node.type, node.name) for node in self.held.practice.reading.in_graph.nodes() if node._rules is None]
-        expect(unmade).to(equal([("Parameter", "sku")]))
+        expect(unmade).to(equal([("Operation", "__init__"), ("Parameter", "sku")]))
 
 
 def _reach_over_shop() -> tuple[RuleFixture, "RuleReach"]:
@@ -315,3 +316,47 @@ with description("what a refresh changed so far in a practice (ChangeSoFar)") as
 
         with it("should count the fact as changed"):
             expect(self.change.facts).to(equal({"weights"}))
+
+
+# Card 2f5349326f11: a statement added to a body, below a comment added above its class, moves the lines of every node
+# of the file and changes the body's facts, but joins no nodes in another way: the checks of how code is used, which
+# read which classes and members there are, how they join and the decorators above them, find what they found.
+_LEDGER = "shop/ledger.py"
+_LEDGER_EDITED = "# The shop's books.\nclass Ledger:\n    def record(self, day, amount, payer, payee, note):\n        kept = day\n        return kept\n"
+_UNUSED_CLASS_CHECK = "delete-unused-classes"
+
+
+def _line_of(held: RuleFixture, rule: str, name: str) -> tuple:
+    """The lines of the violation of rule on the node called name, with the node's own."""
+    node = _node_called(held, name)
+    return [(violation.line, violation.end_line) for violation in node.rules.violations if violation.rule == rule], (node.source.start_line, node.source.end_line)
+
+
+with description("a graph refreshed with a statement added to a body of a class nothing uses, and its lines moved"):
+    with before.all:
+        self.held, self.progress = _refreshed(_SHOP, _LEDGER_EDITED, _LEDGER)
+        self.fresh = practice_from_files({**_SHOP, _LEDGER: _LEDGER_EDITED})
+
+    with it("should not run again the checks of how code is used"):
+        expect(_checks_run(self.progress)).not_to(contain(_UNUSED_CLASS_CHECK))
+
+    with it("should keep what they found on the class read again, at the class's new lines"):
+        found, lines = _line_of(self.held, _UNUSED_CLASS_CHECK, "Ledger")
+        expect(found).to(equal([lines]))
+
+    with it("should hold the violations a fresh build of the changed files finds"):
+        expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+
+_LEDGER_DECORATED = "@total_ordering\nclass Ledger:\n    def record(self, day, amount, payer, payee, note):\n        return day\n"
+
+with description("a graph refreshed with a decorator written above a class nothing uses"):
+    with before.all:
+        self.held, self.progress = _refreshed(_SHOP, _LEDGER_DECORATED, _LEDGER)
+        self.fresh = practice_from_files({**_SHOP, _LEDGER: _LEDGER_DECORATED})
+
+    with it("should run the checks of how code is used again, since a way the project reaches code may read the decorator"):
+        expect(_checks_run(self.progress)).to(contain(_UNUSED_CLASS_CHECK))
+
+    with it("should hold the violations a fresh build of the changed files finds"):
+        expect(_violations(self.held)).to(equal(_violations(self.fresh)))

@@ -3,6 +3,7 @@ it runs again: CDR 0005, build step 6 (harness/graph/.context/cdr/0005-session-g
 
 from __future__ import annotations
 
+import itertools
 import json
 from functools import cached_property
 from typing import TYPE_CHECKING
@@ -20,6 +21,8 @@ EdgeKey = tuple[str, str, str, tuple]
 # What writes a node's record as text: made once, and without the check for a value holding itself, which facts read
 # from files never do, since every node of the graph is written twice a refresh (card 6f44516a7acf).
 _RECORD_TEXT = json.JSONEncoder(sort_keys=True, default=str, check_circular=False)
+# Numbers each refresh's reach, so what a reading worked out for one refresh is told from what it worked out for another.
+_REFRESHES = itertools.count(1)
 
 
 class RuleReach:
@@ -36,6 +39,7 @@ class RuleReach:
 
     def __init__(self, graph: Graph) -> None:
         self._graph = graph
+        self.number = next(_REFRESHES)
         opened = list(graph.practices.opened.values())
         # Each open practice's nodes as they were.
         self._held_before = {practice: practice.reading.in_graph.nodes() for practice in opened}
@@ -51,6 +55,11 @@ class RuleReach:
         # The names of the facts set to another value on a node each practice held before, while the refresh reads
         # (``setting_fact``).
         self._facts_set: dict[PracticeGuidance, set[str]] = {}
+        # Each practice's log of edges once the refresh is checked and the logs are taken (``_changed_keys``): none for a
+        # practice whose log could not keep its edges.
+        self._taken_logs: dict[PracticeGuidance, list | None] = {}
+        # What the refresh changed in each practice, as its checks over the whole practice weigh it (``checked_change``).
+        self._checked: dict[PracticeGuidance, ChangeSoFar] = {}
 
     @cached_property
     def reached(self) -> set[int]:
@@ -93,9 +102,19 @@ class RuleReach:
         """Whether the change reaches what check reads over the whole of practice: always for a check that declares no
         facts; else when one of the facts it reads changed on a node of the practice, or a node of its types came, went or
         moved."""
+        if check.reads is not None:
+            return check.changed_by(self.checked_change(practice), practice)
         if check.reads_facts is None:
             return True
         return self._change_in(practice).reaches(check)
+
+    def checked_change(self, practice: PracticeGuidance) -> ChangeSoFar:
+        """What the refresh changed in practice once every practice has read and every overlay written its facts, as a
+        check that declares what it reads (``PracticeGraphRule.reads``) weighs it: worked out once."""
+        change = self._checked.get(practice)
+        if change is None:
+            change = self._checked[practice] = self.so_far(practice)
+        return change
 
     def setting_fact(self, node: Node, key: str, held: object, fact: object) -> None:
         """Note that node is about to hold fact under key in place of held: a fact set to another value on a node the
@@ -134,14 +153,21 @@ class RuleReach:
             facts |= self._facts_between(records[id(before)], self._record(node))
         types |= {node.type for node in went.values()}
         edge_kinds, joined_kinds = self._edge_kinds_so_far(practice)
-        return ChangeSoFar(pairs, types, facts, edge_kinds, joined_kinds, dropped_files)
+        return ChangeSoFar(pairs, types, facts, edge_kinds, joined_kinds, dropped_files, refresh=self.number)
+
+    def _log_of(self, practice: PracticeGuidance) -> list | None:
+        """Practice's log of edges so far: the one its edges keep while the refresh reads, the one taken once it is
+        checked; none when it could not keep them."""
+        if practice in self._taken_logs:
+            return self._taken_logs[practice]
+        return practice.reading.in_graph.edge_index.logged_so_far()
 
     def _edge_kinds_so_far(self, practice: PracticeGuidance) -> tuple[set[str] | None, set[str] | None]:
         """The kinds of practice's edges that came, went or changed their facts so far, from its log as ``_changed_keys``
         reads it, and the kinds of those that came or went between other nodes, their facts left out, so an edge whose
         facts alone changed, as the lines an invokes edge keeps after a comment moved them, counts among the first and
         not the second; none for both when no log holds them."""
-        log = practice.reading.in_graph.edge_index.logged_so_far()
+        log = self._log_of(practice)
         if log is None:
             return None, None
         first: dict[EdgeKey, str] = {}
@@ -165,7 +191,7 @@ class RuleReach:
         joins_first: dict[tuple, str] = {}
         joins_last: dict[tuple, str] = {}
         for held in (practice, other):
-            log = held.reading.in_graph.edge_index.logged_so_far()
+            log = self._log_of(held)
             if log is None:
                 return True
             for change, key, edge in log:
@@ -226,7 +252,7 @@ class RuleReach:
         self._logged_edges: list[Edge] = []
         for practice in self._graph.practices.opened.values():
             index = practice.reading.in_graph.edge_index
-            log = index.take_log()
+            log = self._taken_logs[practice] = index.take_log()
             if log is None:
                 edges = index.of()
                 own = {edge.compared_as() for edge in edges}
@@ -340,12 +366,16 @@ class ChangeSoFar:
         edge_kinds: set[str] | None,
         joined_kinds: set[str] | None,
         dropped_files: set[str],
+        refresh: int = 0,
     ) -> None:
         self.pairs = pairs
         self.types = types
         self.facts = facts
         self.edge_kinds = edge_kinds
         self.dropped_files = dropped_files
+        # The number of the refresh that made the change (``RuleReach.number``), so what a reading worked out for one
+        # refresh is told from what it worked out for another; 0 for none.
+        self.refresh = refresh
         # The kinds of the edges that came or went between other nodes, an edge whose facts alone changed left out; none
         # for every kind, as edge_kinds.
         self.joined_kinds = joined_kinds

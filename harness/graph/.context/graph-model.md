@@ -409,9 +409,15 @@ One graph rule: the node types it checks and what it reports on a node or on the
 ------
 + slug: str
 + node_types: tuple[str, ...]
++ reads_facts: frozenset[str] | None
++ reads: EarlierReads | None
+	// what check_practice reads of its practice; a refresh runs it again only when its change there (ChangeSoFar)
+	// reaches that, and a node read again keeps what it found on the node it replaces, at the lines it moved to
++ checks_each_node: bool
 ----
 + check(node, context: RuleCheckContext): list[Finding]
 + check_practice(context: RuleCheckContext): list[Finding]
++ changed_by(change: ChangeSoFar, practice): bool
 + applies_to(node_type: str): bool
 ---<<checks a node within>>--> RuleCheckContext
 

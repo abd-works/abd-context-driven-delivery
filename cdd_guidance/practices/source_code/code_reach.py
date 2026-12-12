@@ -179,6 +179,7 @@ class CodeReach:
         under = self._answered_under()
         held = answered.get(practice)
         kept_answers = held if held is not None and held.under == under else KeptAnswers(under)
+        change = None
         if guidance is not None:
             change = self._graph.build.change_so_far(guidance)
             carried = kept_answers.carried(change, self._decorators_of)
@@ -214,7 +215,7 @@ class CodeReach:
             answers[id(operation)] = ReachedMember(operation, operation.source.start_line, publishes, owner, around, reached)
             if reached:
                 found.append(operation)
-        answered[practice] = KeptAnswers(under, answers, self._decorators_read(operations, kept_answers.decorators))
+        answered[practice] = KeptAnswers(under, answers, self._decorators_read(operations, kept_answers.decorators), _AnsweredFor.worked_out(change))
         return found
 
     def _decorators_read(self, operations: list[Node], kept: dict[int, tuple[Node, frozenset[str]]]) -> dict[int, tuple[Node, frozenset[str]]]:
@@ -246,6 +247,26 @@ class CodeReach:
         if held is None or held.under != self._answered_under():
             return False
         carried = held.carried(self._graph.build.change_so_far(practice), self._decorators_of)
+        if carried is None:
+            return False
+        answered[practice.key] = carried
+        return True
+
+    def reaches_as_before(self, nodes: PracticeNodes) -> bool:
+        """Whether the ways reach what they reached among the members and classes of nodes' practice before the refresh
+        under way: its answers moved to the nodes the refresh read again, each holding the decorators its predecessor
+        held, under the same ways, registered names and instructed calls (*KeptAnswers*), whoever asked first this
+        refresh. A check of how code is used then finds what it found, as far as the ways go (card 2f5349326f11). Never
+        for a whole read, or for a practice whose members were never asked about."""
+        practice = nodes.practice
+        answered = self._ANSWERS.get(self._graph, {})
+        held = answered.get(practice.key)
+        change = self._graph.build.change_so_far(practice)
+        if held is None or change is None or held.under != self._answered_under():
+            return False
+        if held.answered_for.is_for(change):
+            return held.answered_for.as_before
+        carried = held.carried(change, self._decorators_of)
         if carried is None:
             return False
         answered[practice.key] = carried
@@ -477,11 +498,17 @@ class KeptAnswers:
     node's id, with the node, since a refresh reads the decorators from the file's text, which no fact of a node keeps."""
 
     def __init__(
-        self, under: tuple, answers: dict[int, ReachedMember] | None = None, decorators: dict[int, tuple[Node, frozenset[str]]] | None = None
+        self,
+        under: tuple,
+        answers: dict[int, ReachedMember] | None = None,
+        decorators: dict[int, tuple[Node, frozenset[str]]] | None = None,
+        answered_for: _AnsweredFor | None = None,
     ) -> None:
         self.under = under
         self.answers = answers or {}
         self.decorators = decorators or {}
+        # The refresh these answers stand for, and whether they are the ones before it moved (*_AnsweredFor*).
+        self.answered_for = answered_for or _AnsweredFor()
 
     def carried(self, change, decorators_of) -> KeptAnswers | None:
         """These answers, each moved to the nodes a refresh read again under the identities of those it read (change, a
@@ -492,7 +519,7 @@ class KeptAnswers:
         otherwise they stay as they are, so the members of the file read again are worked out again. An answer moved is
         kept still only when the classes around the member's class are those it read (``ReachedMember.read_around``).
         Themselves when there is nothing to move; none when they cannot move."""
-        if change is None or not change.pairs or not self.answers:
+        if change is None or not change.pairs or not self.answers or self.answered_for.is_for(change):
             return self
         if change.types or "bases" in change.facts:
             return None
@@ -514,7 +541,7 @@ class KeptAnswers:
                 around = arounds[id(answer.around)] = _moved_nodes(answer.around, moved)
             moved_answer = answer.moved(moved, around)
             answers[id(moved_answer.member)] = moved_answer
-        return KeptAnswers(self.under, answers, decorators)
+        return KeptAnswers(self.under, answers, decorators, _AnsweredFor.moved(change))
 
     def answering(self, members: list[Node]) -> list[Node] | None:
         """The members among members a way reached, when each of them is answered here and no node they read changed
@@ -529,6 +556,30 @@ class KeptAnswers:
             if answer.reached:
                 found.append(member)
         return found
+
+
+class _AnsweredFor:
+    """The refresh a practice's answers stand for (``ChangeSoFar.refresh``), with the nodes it had read again then, and
+    whether they are the answers from before it, moved to those nodes, or worked out again: answers moved once for a
+    refresh are not moved again by whoever asks next, which would find no decorators kept for the nodes it reads, so it
+    could not tell whether they changed."""
+
+    def __init__(self, refresh: int = 0, pairs: int = 0, as_before: bool = False) -> None:
+        self.refresh = refresh
+        self.pairs = pairs
+        self.as_before = as_before
+
+    @classmethod
+    def moved(cls, change) -> _AnsweredFor:
+        return cls(change.refresh, len(change.pairs), True)
+
+    @classmethod
+    def worked_out(cls, change) -> _AnsweredFor:
+        return cls(change.refresh, len(change.pairs), False) if change is not None else cls()
+
+    def is_for(self, change) -> bool:
+        """Whether these answers stand for change: the same refresh, with the same nodes read again so far."""
+        return bool(self.refresh) and change is not None and change.refresh == self.refresh and len(change.pairs) == self.pairs
 
 
 class ReachedMember:

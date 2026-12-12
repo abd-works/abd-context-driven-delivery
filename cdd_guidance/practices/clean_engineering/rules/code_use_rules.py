@@ -8,14 +8,20 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import SCOPE_ALL
 from harness.graph.violation import Finding
 
-from cdd_guidance.practices.clean_engineering.rules.code_use import CodeUse
+from cdd_guidance.practices.clean_engineering.reading.code_read import OTHER_FILES_FACT
+from cdd_guidance.practices.clean_engineering.reading.receiver_causes import ON_UNTYPED_VALUES, OTHERWISE, UNRESOLVED_CALLS_FACTS
+from cdd_guidance.practices.clean_engineering.rules.code_use import CLASS_EDGES, CodeUse
 from cdd_guidance.practices.clean_engineering.rules.production_code_rule import ProductionCodeRule
+from cdd_guidance.practices.source_code.code_reach import CodeReach
 
 if TYPE_CHECKING:
     from harness.graph.rule_context import RuleCheckContext
+    from harness.graph.rule_reach import ChangeSoFar
+    from harness.guidance.guidance import PracticeGuidance
 
 # What each kind of node a rule reports is called in its message.
 _KIND = {"OoadClass": "Class", "Operation": "Operation", "Property": "Property"}
@@ -23,13 +29,35 @@ _KIND = {"OoadClass": "Class", "Operation": "Operation", "Property": "Property"}
 _WAYS = "the `code_reach` ways its `.context/config.json` names"
 
 
-class DeleteUnusedClasses(ProductionCodeRule):
+class _CodeUseRule(ProductionCodeRule):
+    """A rule of how code is used, which checks the whole working copy. It reads which classes, members and folders
+    there are, with their names and files, the facts below, the edges below, and what the project's ways reach
+    (*CodeReach*), which reads the decorators above each node in its file; no line of a node, and no fact of an edge. A
+    refresh runs it again only when one of those changed, or the ways may reach something else
+    (``CodeReach.reaches_as_before``); a statement or a comment added to a file changes none of them (card 2f5349326f11).
+    ``code_use_reads_heavy_spec`` records what each reads and fails on anything this leaves out."""
+
+    scope = SCOPE_ALL
+    reads = EarlierReads(
+        facts=frozenset({
+            "is_setter", "is_property", "is_private", "bases", "public_classes", "imported_classes_by_file", "imported_classes_outside",
+            OTHER_FILES_FACT, UNRESOLVED_CALLS_FACTS[ON_UNTYPED_VALUES], UNRESOLVED_CALLS_FACTS[OTHERWISE],
+        }),
+        edge_kinds=frozenset({*CLASS_EDGES, "realizes", "invokes", "properties", "owns", "relative"}),
+        edge_fact_kinds=frozenset(),
+        lines_in=frozenset(),
+    )
+
+    def changed_by(self, change: ChangeSoFar, practice: PracticeGuidance) -> bool:
+        return super().changed_by(change, practice) or not CodeReach.of(practice.reading.graph).reaches_as_before(practice.reading.in_graph)
+
+
+class DeleteUnusedClasses(_CodeUseRule):
     """A production class no other class uses, which uses no other class, which no member of another class or module
     function calls into, and which no way the project reaches code reaches: no use, delete it with its specs."""
 
     slug = "delete-unused-classes"
     node_types = ("OoadClass",)
-    scope = SCOPE_ALL
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         return [
@@ -38,13 +66,12 @@ class DeleteUnusedClasses(ProductionCodeRule):
         ]
 
 
-class DeleteUnusedOperations(ProductionCodeRule):
+class DeleteUnusedOperations(_CodeUseRule):
     """A public production operation of a used class that nothing calls, through its class or its family, and that no
     way the project reaches code reaches: no use, delete it with its specs."""
 
     slug = "delete-unused-operations"
     node_types = ("Operation", "Property")
-    scope = SCOPE_ALL
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         return [
@@ -53,7 +80,7 @@ class DeleteUnusedOperations(ProductionCodeRule):
         ]
 
 
-class CheckUseTheGraphCannotSee(ProductionCodeRule):
+class CheckUseTheGraphCannotSee(_CodeUseRule):
     """A class or a public operation nothing the graph sees uses, which a call the read could not join may reach: a
     call on a value no type says, near it. The graph cannot tell whether that call reaches it, so it requires a judge:
     whoever reads the calls deletes it when none does."""
@@ -61,7 +88,6 @@ class CheckUseTheGraphCannotSee(ProductionCodeRule):
     slug = "check-use-the-graph-cannot-see"
     requires_judge = True
     node_types = ("OoadClass", "Operation", "Property")
-    scope = SCOPE_ALL
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         use = context.worked_out(CodeUse)
@@ -76,7 +102,7 @@ class CheckUseTheGraphCannotSee(ProductionCodeRule):
         return f"{kind} '{node.name}': no use the graph can see, but {why}. Read them, and delete it with its specs if none reaches it."
 
 
-class MakeModuleOnlyOperationsPrivate(ProductionCodeRule):
+class MakeModuleOnlyOperationsPrivate(_CodeUseRule):
     """A public operation of a class on its module's seam that only code inside the module calls, which no way the
     project reaches code reaches, and which overrides nothing: the module's seam is wider than its use. Whether to make it private, or whether another
     module should call it, is a reading, so it requires a judge."""
@@ -84,7 +110,6 @@ class MakeModuleOnlyOperationsPrivate(ProductionCodeRule):
     slug = "make-module-only-operations-private"
     requires_judge = True
     node_types = ("Operation",)
-    scope = SCOPE_ALL
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         return [
@@ -94,7 +119,7 @@ class MakeModuleOnlyOperationsPrivate(ProductionCodeRule):
         ]
 
 
-class ConnectDisconnectedClasses(ProductionCodeRule):
+class ConnectDisconnectedClasses(_CodeUseRule):
     """A used class joined to other classes only by inheritance, or by nothing: no class of its family holds, is
     handed, creates, calls or reads another, or is held or reached by one. Either the model misses a relationship, or
     the class is a helper callers hand data to instead of an object its owner holds; which, needs a reading."""
@@ -102,7 +127,6 @@ class ConnectDisconnectedClasses(ProductionCodeRule):
     slug = "connect-disconnected-classes"
     requires_judge = True
     node_types = ("OoadClass",)
-    scope = SCOPE_ALL
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         return [Finding(node, self._said(node.name, family)) for node, family in context.worked_out(CodeUse).disconnected_classes()]
@@ -113,7 +137,7 @@ class ConnectDisconnectedClasses(ProductionCodeRule):
             "(association) of that class, or say why it stands alone.")
 
 
-class MergeOneClassPackages(ProductionCodeRule):
+class MergeOneClassPackages(_CodeUseRule):
     """A package, a folder with no module card of its own, that holds one class, no folder, and no file beside its
     source but a README; a folder that keeps a document or template beside its class is more than the class. A package groups
     cohesive classes; one class alone is unused (delete), part of a bigger package (merge), or not fully modelled,
@@ -122,7 +146,6 @@ class MergeOneClassPackages(ProductionCodeRule):
     slug = "merge-one-class-packages"
     requires_judge = True
     node_types = ("Package",)
-    scope = SCOPE_ALL
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         return [

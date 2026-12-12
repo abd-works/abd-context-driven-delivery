@@ -4,6 +4,8 @@ reads, to hold each practice to what it declares there (*EarlierReads*, ``Practi
 from __future__ import annotations
 
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -56,7 +58,11 @@ class EarlierReadsRecorder:
     practices a practice reads after, by their keys (*RecordedReads*). It wraps how every node, source and edge is read,
     so it is spec support only: a read under it takes many times as long."""
 
-    def __init__(self, earlier: list[PracticeGuidance]) -> None:
+    def __init__(self, earlier: list[PracticeGuidance], everything: bool = False) -> None:
+        # Whether the graph's own code's reads count too, as they do for a check, whose reads through the graph's
+        # helpers (an edge's targets, a node's parent) are what it reads; a reading's are how the graph keeps its nodes.
+        self._everything = everything
+        self._paused = False
         self.reads: dict[str, RecordedReads] = {practice.key: RecordedReads() for practice in earlier}
         self._edges: dict[int, str] = {id(edge): practice.key for practice in earlier for edge in practice.reading.in_graph.edge_index.of()}
         # The practice key and node type of each source of an earlier practice's node read while open, by its id.
@@ -69,29 +75,32 @@ class EarlierReadsRecorder:
 
         def node_attribute(node: Node, name: str) -> object:
             value = _SEEN(node, name)
-            if not name.startswith("__") and _outside_the_graph():
+            if not name.startswith("__") and recorder._recording():
                 recorder._node_read(node, name, value)
             return value
 
         def fact_got(node: Node, key: str, default: object = None) -> object:
-            if _outside_the_graph():
+            if recorder._recording():
                 recorder._fact_read(node, key)
-            return get_fact(node, key, default)
+            # What the graph reads to find the fact, on the node or the nearest node above it, is the fact.
+            with recorder.paused():
+                return get_fact(node, key, default)
 
         def fact_held(node: Node, key: str) -> bool:
-            if _outside_the_graph():
+            if recorder._recording():
                 recorder._fact_read(node, key)
-            return has_fact(node, key)
+            with recorder.paused():
+                return has_fact(node, key)
 
         def source_attribute(source: Source, name: str) -> object:
             value = _SEEN(source, name)
-            if name in ("start_line", "end_line", "text", "_text") and _outside_the_graph():
+            if name in ("start_line", "end_line", "text", "_text") and recorder._recording():
                 recorder._source_read(source, name)
             return value
 
         def edge_attribute(edge: Edge, name: str) -> object:
             value = _SEEN(edge, name)
-            if name in ("parent", "child", "facts", "named_on") and _outside_the_graph():
+            if name in ("parent", "child", "facts", "named_on") and recorder._recording():
                 recorder._edge_read(edge, name)
             return value
 
@@ -101,6 +110,18 @@ class EarlierReadsRecorder:
         self._patch(Source, "__getattribute__", source_attribute)
         self._patch(Edge, "__getattribute__", edge_attribute)
         return self
+
+    @contextmanager
+    def paused(self) -> Iterator[None]:
+        """Record nothing while the block runs, as while a check asks what a reading declared for apart works out."""
+        held, self._paused = self._paused, True
+        try:
+            yield
+        finally:
+            self._paused = held
+
+    def _recording(self) -> bool:
+        return not self._paused and (self._everything or _outside_the_graph(3))
 
     def __exit__(self, *_exception: object) -> None:
         for (owner, name), held in self._held.items():
@@ -160,8 +181,8 @@ def _left_out(read: set[str], declared: frozenset[str] | None) -> list[str]:
     return [] if declared is None else sorted(read - declared)
 
 
-def _outside_the_graph() -> bool:
-    """Whether the code reading, two frames up from the wrapper that asks, is not the graph's own: a spec of it reads as a
-    practice does."""
-    file = sys._getframe(2).f_code.co_filename
+def _outside_the_graph(up: int = 2) -> bool:
+    """Whether the code reading, two frames up from the wrapper that asks (up from here), is not the graph's own: a spec
+    of it reads as a practice does."""
+    file = sys._getframe(up).f_code.co_filename
     return not file.startswith(_GRAPH_CODE) or file.endswith("_spec.py")
