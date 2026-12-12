@@ -146,54 +146,80 @@ class DiagramStoryCell:
             return max(spanning, key=lambda bar: bar.depth)
         return min(bars, key=lambda bar: abs(bar.center - where), default=None)
 
-    def owner_among(self, bars: List["DiagramStoryCell"]) -> Optional["DiagramStoryCell"]:
+    def owner_among(self, bars: "_BarsInColumns") -> Optional["DiagramStoryCell"]:
         """The bar that holds this story. The bar its id names holds it while the story sits under that bar, under one
         of the bars over that bar, or under no bar at all, so a story drawn past its bar's edge stays where it was
         written. A story a person dragged under another bar, and one whose id names no bar, goes by where it sits."""
         named_id = self.cell_id.rpartition("/")[0]
-        named = next((bar for bar in bars if named_id and bar.cell_id == named_id), None)
-        over = max((bar for bar in bars if bar.spans(self.center)), key=lambda bar: bar.depth, default=None)
+        named, over = bars.named(named_id), bars.deepest_at(self.center)
         if named is not None and (over is None or over is named or named_id.startswith(f"{over.cell_id}/")):
             return named
-        return self.beneath(bars)
+        return over if over is not None else self.beneath(bars.cells)
 
 
-class _StoriesInColumns:
-    """Story cells kept by the stretches of the drawing's width each spans, so the story an actor names, the nearest one
-    beneath it in the same column, is looked for among the stories spanning the actor's middle rather than among every
-    story: on this repository's story map that search ran once for every actor over every story (card 2f5349326f11)."""
+class _CellsInColumns:
+    """Cells kept by the stretches of the drawing's width each spans, so the ones spanning a place are looked for among
+    the few near it rather than among every cell: on this repository's story map, the story an actor names was looked for
+    over every story, and the bar over each story over every bar (card 2f5349326f11)."""
 
     # How wide each stretch is, in the drawing's units.
     _STRETCH = 40.0
-    # A story spanning more stretches than this is looked at for every actor instead.
+    # A cell spanning more stretches than this is looked at for every place instead.
     _MOST_STRETCHES = 256
 
-    def __init__(self, stories: List[DiagramStoryCell]) -> None:
-        self._stories = stories
+    def __init__(self, cells: List[DiagramStoryCell]) -> None:
+        self.cells = cells
         self._by_stretch: Dict[int, List[tuple]] = {}
         self._wide: List[tuple] = []
-        for place, story in enumerate(stories):
-            self._kept(place, story)
+        for place, cell in enumerate(cells):
+            self._kept(place, cell)
 
-    def _kept(self, place: int, story: DiagramStoryCell) -> None:
-        if not (story.width > 0 and math.isfinite(story.x) and math.isfinite(story.x + story.width)):
-            # A story no middle lies within, or one too far out to place, is looked at for every actor.
-            self._wide.append((place, story))
+    def _kept(self, place: int, cell: DiagramStoryCell) -> None:
+        if not (cell.width > 0 and math.isfinite(cell.x) and math.isfinite(cell.x + cell.width)):
+            # A cell no place lies within, or one too far out to place, is looked at for every place.
+            self._wide.append((place, cell))
             return
-        first, last = math.floor(story.x / self._STRETCH), math.floor((story.x + story.width) / self._STRETCH)
+        first, last = math.floor(cell.x / self._STRETCH), math.floor((cell.x + cell.width) / self._STRETCH)
         if last - first > self._MOST_STRETCHES:
-            self._wide.append((place, story))
+            self._wide.append((place, cell))
             return
         for stretch in range(first, last + 1):
-            self._by_stretch.setdefault(stretch, []).append((place, story))
+            self._by_stretch.setdefault(stretch, []).append((place, cell))
+
+    def spanning(self, across: float) -> List[tuple]:
+        """Each cell spanning across, with its place in the order the cells were given."""
+        near = self._by_stretch.get(math.floor(across / self._STRETCH), []) if math.isfinite(across) else list(enumerate(self.cells))
+        return [(place, cell) for place, cell in [*near, *self._wide] if cell.spans(across)]
+
+
+class _StoriesInColumns(_CellsInColumns):
+    """The story cells of a drawing, which an actor is drawn above one of."""
 
     def below(self, actor: DiagramStoryCell) -> Optional[DiagramStoryCell]:
         """The story actor names: the nearest one beneath it in the same column, the first of them in the order the
         stories were given when several are as near."""
-        across = actor.center
-        near = self._by_stretch.get(math.floor(across / self._STRETCH), []) if math.isfinite(across) else list(enumerate(self._stories))
-        column = [(story.y, place, story) for place, story in [*near, *self._wide] if story.spans(across) and story.y > actor.y]
+        column = [(story.y, place, story) for place, story in self.spanning(actor.center) if story.y > actor.y]
         return min(column, key=lambda each: (each[0], each[1]))[2] if column else None
+
+
+class _BarsInColumns(_CellsInColumns):
+    """The epic and sub-epic bars of a drawing, which each story is held by one of."""
+
+    def __init__(self, bars: List[DiagramStoryCell]) -> None:
+        super().__init__(bars)
+        self._by_id: Dict[str, DiagramStoryCell] = {}
+        for bar in bars:
+            self._by_id.setdefault(bar.cell_id, bar)
+
+    def named(self, cell_id: str) -> Optional[DiagramStoryCell]:
+        """The first bar with cell_id; none for an empty one."""
+        return self._by_id.get(cell_id) if cell_id else None
+
+    def deepest_at(self, across: float) -> Optional[DiagramStoryCell]:
+        """The deepest bar spanning across, the first of them in the order the bars were given when several are as
+        deep; none when none spans it."""
+        over = self.spanning(across)
+        return max(over, key=lambda each: (each[1].depth, -each[0]))[1] if over else None
 
 
 class DiagramStory(Story, DiagramStoryNode):
@@ -305,9 +331,9 @@ class DiagramStoryMap(StoryMap):
 
     def _place_stories(self, cells: List[DiagramStoryCell], owners: List[DiagramStoryCell]) -> None:
         stories = sorted((c for c in cells if c.role == "story"), key=lambda c: (c.x, c.y))
-        actors = self._actors_of(stories, [cell for cell in cells if cell.role == "actor"])
+        actors, bars = self._actors_of(stories, [cell for cell in cells if cell.role == "actor"]), _BarsInColumns(owners)
         for cell in stories:
-            owner = cell.owner_among(owners)
+            owner = cell.owner_among(bars)
             if owner is None:
                 continue
             story = self.story_class(cell.text, len(owner.node.stories) + 1, cell.story_type)
