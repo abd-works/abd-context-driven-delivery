@@ -36,6 +36,10 @@ _SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
 _CHECKED = "harness/graph/json_parts.py"
 _WARMED_WITH = ["harness/graph/saved_graph.py", _CHECKED]
 _CHECK_BUDGET_SECONDS = 4.5
+# The first check after a start: the worker is sent the whole graph, reads it, and its first refresh works out what
+# every test file's code calls, which no saved graph keeps. On 2026-12-12 it took 42 s against the plan's 2 s for the
+# first edit after a start, so this budget only keeps it from growing while that is worked on (card 2f5349326f11).
+_FIRST_CHECK_BUDGET_SECONDS = 60.0
 # Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000
 
@@ -130,6 +134,9 @@ with description("the check after an edit of one file, on this repository's grap
 
     with it("should write the nodes read from the checked file"):
         expect(_CHECKED in self.run.checked_file.read_text(encoding="utf-8")).to(be_true)
+
+    with it("should take under the budget the first check after a start has, 60 seconds"):
+        expect(self.run.first_seconds).to(be_below(_FIRST_CHECK_BUDGET_SECONDS))
 
     with it("should take under the budget a check of one file has, 4.5 seconds"):
         expect(self.run.seconds).to(be_below(_CHECK_BUDGET_SECONDS))
