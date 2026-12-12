@@ -253,12 +253,16 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         """A spec, a test, or test support is no part of the model the schema describes, as no production rule judges it
         either: none of its nodes, and no folder holding only them, is held to the relationships its type requires."""
         requirements = self.in_graph.rule_run.schema.requirements
+        # The fields each node type is required to relate by, worked out once a type: a node of a type required to
+        # relate by none is never exempted, so whether it is test code is never asked (card 2f5349326f11).
+        fields_of: dict[str, list[str]] = {}
         for node in self.in_graph.nodes():
-            if not self.test_code.is_test_code(node.source.file) and node.get_fact(PRODUCTION_FACT, True):
+            fields = fields_of.get(node.type)
+            if fields is None:
+                fields = fields_of[node.type] = list({requirement.field for requirement in requirements if node.type in requirement.owner.node_types})
+            if not fields or (not self.test_code.is_test_code(node.source.file) and node.get_fact(PRODUCTION_FACT, True)):
                 continue
-            fields = {requirement.field for requirement in requirements if node.type in requirement.owner.node_types}
-            if fields:
-                node.merge_fact(EXEMPT_FACT, list(fields))
+            node.merge_fact(EXEMPT_FACT, list(fields))
 
 
 class CodeIndex:
