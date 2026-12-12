@@ -6,6 +6,7 @@ import re
 
 from typing import TYPE_CHECKING
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
@@ -61,7 +62,7 @@ class NoImplementation(PracticeGraphRule):
 
     slug = "no-implementation"
     node_types = ("Observation", "Context")
-    reads_facts = frozenset({"in_developed_spec", "has_implementation"})
+    reads = EarlierReads(frozenset({"in_developed_spec", "has_implementation"}))
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         return [

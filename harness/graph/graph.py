@@ -1748,7 +1748,7 @@ class PracticeRuleRun:
         if reach is not None:
             kept = frozenset(check.slug for check in whole) - {check.slug for check in run}
             self._forget_found(reach.reached, {check.slug for check in run}, kept)
-            self._keep_found(reach, kept, frozenset(check.slug for check in whole if check.reads is not None))
+            self._keep_found(reach, kept)
         for index, check in enumerate(run, start=1):
             report_progress(f"{practice.key} · rule {check.slug} · {index}/{len(run)}")
             for finding in check.check_practice(context):
@@ -1756,28 +1756,15 @@ class PracticeRuleRun:
         both = {check.slug for check in run if check.checks_each_node}
         self._check_each_node(context, reach.reached if reach is not None else None, both)
 
-    def _keep_found(self, reach: RuleReach, kept: frozenset[str], declared: frozenset[str]) -> None:
+    def _keep_found(self, reach: RuleReach, kept: frozenset[str]) -> None:
         """Give each node read again the violations the checks over the whole practice that do not run again (kept)
-        found on the node it replaces: every one of them when the two are the same, in the same place with the same facts;
-        else those of the checks that declare what they read (declared, ``PracticeGraphRule.reads``), which the change
-        did not reach, at the lines the node moved to."""
+        found on the node it replaces, at the lines the node moved to: each such check declares what it reads
+        (``PracticeGraphRule.reads``), and the change did not reach it."""
         if not kept:
             return
-        practice = self._part.practice
-        same = reach.same_again(practice)
-        for before, now in same:
+        for before, now in reach.checked_change(self._part.practice).pairs:
             for violation in before.violations:
                 if violation.rule in kept:
-                    now.rules.restore(violation)
-        moving = kept & declared
-        if not moving:
-            return
-        paired = {id(now) for _before, now in same}
-        for before, now in reach.checked_change(practice).pairs:
-            if id(now) in paired:
-                continue
-            for violation in before.violations:
-                if violation.rule in moving:
                     now.rules.restore(violation.moved(before.source, now.source))
 
     def _forget_found(self, reached: set[int], run: set[str], kept: frozenset[str]) -> None:

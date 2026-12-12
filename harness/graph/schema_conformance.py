@@ -9,9 +9,11 @@ schema naming it in a ``rules:`` block: the graph's pattern overlays add it to t
 
 from __future__ import annotations
 
+import weakref
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.graph.schema_edges import SchemaKey
@@ -21,6 +23,8 @@ from harness.guidance.rule import Rule
 if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.rule_context import RuleCheckContext
+    from harness.graph.rule_reach import ChangeSoFar
+    from harness.guidance.guidance import PracticeGuidance
 
 
 EXEMPT_FACT = "exempt_relationships"
@@ -96,6 +100,18 @@ class ConformsToSchema(PracticeGraphRule):
             "the AI judge weighs them."
         ),
     )
+    # It reads the phase and exempt relationships of its practice's nodes and the ends of every edge they keep: an edge
+    # is kept on its parent's practice, so the edges leaving them are the practice's own.
+    reads = EarlierReads(frozenset({"phase", EXEMPT_FACT}), edge_kinds=None)
+
+    def __init__(self) -> None:
+        # What each practice was last checked against (``_checked_against``), by the practice, so a refresh after its
+        # fidelity, or the practices the graph holds, changed checks it again though no node did.
+        self._checked: weakref.WeakKeyDictionary[PracticeGuidance, tuple] = weakref.WeakKeyDictionary()
+
+    def changed_by(self, change: ChangeSoFar, practice: PracticeGuidance) -> bool:
+        """Whether a refresh changed what the check reads (``reads``), or what it last checked practice against."""
+        return self._checked.get(practice) != self._checked_against(practice) or super().changed_by(change, practice)
 
     def applies_to(self, node_type: str) -> bool:
         """Every node type: every type a schema names may require a relationship."""
@@ -103,6 +119,7 @@ class ConformsToSchema(PracticeGraphRule):
 
     def check_practice(self, context: RuleCheckContext) -> list[Finding]:
         """Each node missing a relationship its schema requires at the practice's current fidelity, with what it lacks."""
+        self._checked[context.practice] = self._checked_against(context.practice)
         if self._reads_only_named_files(context):
             return []
         schema = context.practice.reading.in_graph.rule_run.schema
@@ -111,6 +128,15 @@ class ConformsToSchema(PracticeGraphRule):
         found = ((node, requirement.gap_on(node, context)) for requirement in due for node in requirement.owners(context))
         return [Finding(node, gap) for node, gap in found if gap]
 
+
+    def _checked_against(self, practice: PracticeGuidance) -> tuple:
+        """What the check judges practice against beside its nodes and edges: the stage of the fidelity it works at, which
+        relationships are due, whether the graph holds the whole working copy, and the practices it holds, whose types a
+        relationship can lead to."""
+        graph = practice.reading.graph
+        opened = frozenset(graph.practices.opened) if graph is not None else frozenset()
+        over_whole = graph is not None and graph.scope.over_whole
+        return practice.reading.in_graph.rule_run.schema.current_stage, over_whole, opened
 
     def _reads_only_named_files(self, context: RuleCheckContext) -> bool:
         """Whether the graph holds only the files a load named (`graph.load_files`), not the session's whole working

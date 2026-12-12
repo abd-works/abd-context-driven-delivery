@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import SCOPE_ALL, PracticeGraphRule
 from harness.graph.violation import Finding
 
@@ -385,7 +386,7 @@ class EliminateDuplication(PracticeGraphRule):
 
     slug = "eliminate-duplication"
     node_types = ("Operation",)
-    reads_facts = frozenset({"duplicate_of", "near_copy_of", SAME_BODY_ELSEWHERE})
+    reads = EarlierReads(frozenset({"duplicate_of", "near_copy_of", SAME_BODY_ELSEWHERE}))
     scope = SCOPE_ALL
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
@@ -26,7 +27,7 @@ class DependTowardStability(PracticeGraphRule):
 
     slug = "depend-toward-stability"
     node_types = ("Module",)
-    reads_facts = frozenset({IMPORTED_MODULES_FACT})
+    reads = EarlierReads(frozenset({IMPORTED_MODULES_FACT}))
     requires_judge = True
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:

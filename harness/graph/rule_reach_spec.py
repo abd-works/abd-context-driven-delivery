@@ -236,6 +236,28 @@ with description("a graph refreshed with one file whose nodes are read again as 
         expect(_violations(self.held)).to(equal(_violations(self.fresh)))
 
 
+# Card 2f5349326f11: a comment written above the price list moves every line of it, and nothing a check over the whole
+# practice that declares its facts reads; running such checks again for a line move took most of a second a refresh.
+_MOVED_PRICE_LIST = "# priced in cents\n" + _DUPLICATED_PRICE_LIST
+
+with description("a graph refreshed with one file whose nodes moved lines and kept their facts"):
+    with before.all:
+        self.held, self.progress = _refreshed(_DUPLICATED_SHOP, _MOVED_PRICE_LIST)
+        self.fresh = practice_from_files({**_DUPLICATED_SHOP, "shop/price_list.py": _MOVED_PRICE_LIST})
+
+    with it("should run again no check over the whole practice, since none reads lines"):
+        expect(_checks_run(self.progress)).to(be_empty)
+
+    with it("should hold the violations a fresh build of the changed files finds, at the lines they moved to"):
+        expect(_violations_at(self.held)).to(equal(_violations_at(self.fresh)))
+
+
+def _violations_at(fixture: RuleFixture) -> list[tuple[str, str, str, int]]:
+    """Every violation on the fixture's nodes, as the node, the rule, the message and its line, sorted."""
+    nodes = fixture.practice.reading.in_graph.nodes()
+    return sorted((node.node_id, violation.rule, violation.message, violation.line or 0) for node in nodes for violation in node.rules.violations)
+
+
 def _change_so_far(changed) -> "ChangeSoFar":
     """What a refresh started over the shop changed so far, once changed has changed the shop's practice."""
     held, reach = _reach_over_shop()

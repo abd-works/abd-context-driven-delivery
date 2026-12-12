@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.practice_rule import PracticeGraphRule
 from harness.graph.violation import Finding
 
@@ -35,7 +36,7 @@ class OneWayDeps(PracticeGraphRule):
 
     slug = "one-way-deps"
     node_types = FOLDER_TYPES
-    reads_facts = frozenset({"import_cycles"})
+    reads = EarlierReads(frozenset({"import_cycles"}))
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:
         return [hit for folder in self._folders(context) for hit in self._folder_cycles(folder)]
@@ -84,7 +85,7 @@ class DeepModule(PracticeGraphRule):
 
     slug = "deep-module"
     node_types = ("Module",)
-    reads_facts = frozenset({"operations_total", "seam_operations", "public_classes", "subtree_class_count"})
+    reads = EarlierReads(frozenset({"operations_total", "seam_operations", "public_classes", "subtree_class_count"}))
 
     def check_practice(self, context: "RuleCheckContext") -> list[Finding]:
         hits: list[Finding] = []
