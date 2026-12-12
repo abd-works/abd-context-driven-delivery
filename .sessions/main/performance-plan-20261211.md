@@ -94,3 +94,49 @@ record of every node, which cannot be narrowed while parsed attributes can be wr
 left as they are only when no node of the practice they read after moved lines or changed a fact: DDD copies every fact
 of a class and keeps its lines, so a wider skip needs each practice to declare which of Clean Engineering's facts it
 reads. SettledHeap.settle is not touched yet.
+
+## Done: later practices declare what they read of the practices they read after (52b00e977)
+
+Measured on the clone, one run each after a warm refresh, the DDD reading module edited and put back; timings vary with
+machine load by about 10 %. Colours: <span style="color:green">green is better</span>,
+<span style="color:goldenrod">amber about the same</span>, <span style="color:red">red worse</span>.
+
+| What was timed | Before this pass | After | Change |
+|---|---|---|---|
+| A comment added in the middle of the file, whole refresh | 8.1 s | 5.7 s | <span style="color:green">better</span> |
+| A statement added to a method body, whole refresh | 9.9 s | 7.2 s (best of three: 5.2 s) | <span style="color:green">better</span> |
+| A method added to a class, whole refresh | 8.5 s | 7.0 s | <span style="color:green">better</span> |
+| A comment added at the end of the file, whole refresh | 5.6 s | 5.0 s | <span style="color:green">better</span> |
+| — Stories read again after a body statement or a mid-file comment | 0.5–0.96 s | 0 s, not read | <span style="color:green">better</span> |
+| — BDD read again after any production code edit | 0.22–0.29 s | 0 s, not read | <span style="color:green">better</span> |
+| — DDD read again after a body statement or a mid-file comment | 0.33 s | 0.25 s, still read | <span style="color:goldenrod">about the same</span> |
+
+How: each practice names what it reads of the practices it reads after when a refresh reads it again only because they
+were (`PracticeReading.reads_of_earlier`, `EarlierReads`); Stories and UX read only which nodes they hold, BDD the calls
+between Clean Engineering's nodes. BDD is no longer named by a production file. `earlier_reads_heavy_spec` records what
+each practice reads (`EarlierReadsRecorder`) and fails on anything its declaration leaves out. A round trip of eight
+edits and put-backs gives the same four fact differences from a whole read as the code before.
+
+Where a statement added to a body now goes (best of three, 5.2 s): Clean Engineering's read 1.8 s (compared facts
+0.6 s, call links 0.54 s, code read 0.33 s, code measures 0.16 s), the rules 1.3 s, the rule reach's records 0.34 s
+before and about 0.2 s after, saving 0.32 s, the TDD overlay 0.26 s, the saved graph 0.26 s, DDD 0.25 s.
+
+Next, by what they save:
+
+1. **The code-use rules** (delete-unused-classes, delete-unused-operations, check-use-the-graph-cannot-see,
+   make-module-only-operations-private, connect-disconnected-classes, merge-one-class-packages) declare no facts, so
+   they run over the whole practice on every refresh, and every node carrying them is checked again: 31,690 nodes for a
+   body statement, against 909 the change reached. About 1 s of the rules with the profiler on. Plan: each declares the
+   facts and edge kinds it reads, proved by the same recorder over its check; a node read again with the same facts at
+   other lines keeps what the kept checks found there, its lines moved with it, so a line move alone runs none of them.
+2. **The rule reach's records** of every node, before and after (0.34 s and about 0.2 s): record only the practices a
+   refresh reads or sets facts in.
+3. **DDD's building blocks** take the classes read again (its blocks hold their classes' objects, and a kept block a
+   copy of their facts), then DDD declares what it reads: stereotypes, described_by_model_document, owns, returns and
+   returnType edges.
+4. Clean Engineering's compared facts, call links and code read; SettledHeap.settle.
+
+Found, not in this pass: a refresh measures a module's longest file and least maintainable file over the files it read
+again alone (the module `harness/graph`: longest_file_lines 56 from graph_temp_folders.py after a refresh, 1,599 from
+graph.py after a whole read), so limit-module-file-lines and keep-module-files-maintainable can differ between the two;
+likely part of the 1,247 violation differences between a whole read and a refresh.
