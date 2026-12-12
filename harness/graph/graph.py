@@ -538,13 +538,6 @@ class Node:
             return True
         return not asked and self.graph.edges.direct_edge(self) is None and self.type not in self.schema.types
 
-    def answers_facts_of(self, node: Node) -> bool:
-        """Whether this node answers node's facts as its own, so a fact set on node changes this node's facts too, as a
-        DDD building block answers the facts of the class it is, as its practice's reading tells
-        (``PracticeReading.answers_facts_of``). A refresh's reach asks it of each node joined to one whose fact a reading
-        sets (*RuleReach* ``setting_fact``)."""
-        return self.practice is not None and self.practice.reading.answers_facts_of(self, node)
-
     def set_fact(self, key: str, fact: FactValue) -> None:
         """Record one fact on this node for rules to read; facts save with the graph."""
         held = self.practice is not None and self.practice.reading.in_graph is not None

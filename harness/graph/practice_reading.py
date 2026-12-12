@@ -281,10 +281,12 @@ class PracticeReading:
         refresh takes seconds however few they are. A practice that reads each file by itself never does."""
         return False
 
-    def answers_facts_of(self, node: Node, other: Node) -> bool:
-        """Whether node, one of this practice's, answers the facts of other, a node joined to it by an edge, as its own,
-        so a fact a reading sets on other changes node's facts too (``Node.answers_facts_of``); none does by default."""
-        return False
+    def nodes_answering_facts_of(self, other: Node) -> list[Node]:
+        """This practice's nodes that answer the facts of other, a node of an earlier practice, as their own, so a fact a
+        reading sets on other changes theirs too; none by default. A refresh's reach asks it of every practice for each
+        node a reading sets a fact on (*RuleReach* ``setting_fact``), so it answers from what the practice keeps by
+        other, without walking every edge that touches it."""
+        return []
 
     def may_read(self, files: list[Path]) -> bool:
         """Whether a read of files, each an absolute path, as a refresh names them, may give this practice a node or a

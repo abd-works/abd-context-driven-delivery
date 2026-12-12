@@ -281,11 +281,10 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         (*DomainModelAsRead*)."""
         return DomainModelAsRead(self, file)
 
-    def answers_facts_of(self, node: Node, other: Node) -> bool:
-        """Whether node is a building block and other the class it is (``isA``), whose facts it answers as its own: a
-        block read now asks its class, a block kept as a plain node holds a copy that its next read renews
-        (``_renew_kept_blocks``)."""
-        return node.type in BLOCK_KINDS and any(edge.child is other for edge in self.graph.edges.from_parent("isA", node))
+    def nodes_answering_facts_of(self, other: Node) -> list[Node]:
+        """The building blocks that are other (``isA``), a class, whose facts each answers as its own: a block read now
+        asks its class, a block kept as a plain node holds a copy that its next read renews (``_renew_kept_blocks``)."""
+        return [edge.parent for edge in self.in_graph.edge_index.reaching(other) if edge.kind == "isA" and edge.parent.type in BLOCK_KINDS]
 
     def block_retyped(self, block: Node, kind: str | None) -> None:
         """Make block, a building block read from code, kind, the building block its class's stereotypes now name, as a

@@ -91,7 +91,7 @@ class RuleReach:
 
     def facts_set_on(self, node: Node) -> bool:
         """Whether a reading set a fact on node, held before the refresh, since the refresh began, or on a node whose facts
-        it answers as its own (``Node.answers_facts_of``)."""
+        it answers as its own (``PracticeReading.nodes_answering_facts_of``)."""
         return id(node) in self._records_before
 
     def facts_set_in(self, practice: PracticeGuidance) -> bool:
@@ -138,14 +138,16 @@ class RuleReach:
                 self._facts_set.setdefault(setting.practice, set()).add(key)
 
     def _answering(self, node: Node) -> list[Node]:
-        """Each node held before, joined to node by an edge, that answers node's facts as its own (``Node.answers_facts_of``),
+        """Each node held before that answers node's facts as its own (``PracticeReading.nodes_answering_facts_of``),
         so a fact set on node changes it too, or is copied onto it by its practice's next read: a DDD building block a
         worker or a build holds as the class it is, whose facts a refresh's read of a file it calls sets
-        (graph_incremental_heavy_spec, renaming a TypeScript file). Found once for each node."""
+        (graph_incremental_heavy_spec, renaming a TypeScript file). Found once for each node, from what each practice
+        keeps by node: walking every edge touching each node a fact was set on took 0.2 s of a body edit's refresh on
+        this repository (card 2f5349326f11)."""
         found = self._answers.get(id(node))
         if found is None:
-            ends = (edge.parent if edge.child is node else edge.child for edge in self._edges_touching(node))
-            found = self._answers[id(node)] = [end for end in dict.fromkeys(ends) if id(end) in self._places_before and end.answers_facts_of(node)]
+            answering = (end for practice in self._graph.practices.opened.values() for end in practice.reading.nodes_answering_facts_of(node))
+            found = self._answers[id(node)] = [end for end in dict.fromkeys(answering) if id(end) in self._places_before]
         return found
 
     def _means_another(self, held: object, fact: object) -> bool:
