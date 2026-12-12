@@ -251,3 +251,41 @@ overlay (0.27 s: it lists every test file from disk on each refresh, 0.09 s, and
 (0.17 s) and SettledHeap.settle. Next in order: a per-file node index for the checked files' save; the test files the
 TDD overlay lists kept between refreshes that name only files the graph holds; copied bodies and same bodies worked out
 for the changed operations only; call links carried for the operations whose bodies did not change.
+
+## Done: checked files from a per-file index, kept scans, the change so far kept, the first body edit's cold reads (dba35f9d8, 411076401, 00e2accce, 26609c692); two more budgets held (2ccacda7c)
+
+Clone, server code imported from the main checkout, the DDD reading module edited, no profiler, one run each after a
+warm-up (timings vary with machine load by about 10 %). Colours: <span style="color:green">green is better</span>,
+<span style="color:goldenrod">amber about the same</span>, <span style="color:red">red worse</span>.
+
+| What was timed | Before (670e8cbef) | After (2ccacda7c) | Change |
+|---|---|---|---|
+| A statement added to a body, whole refresh, warm | about 3.1 s | 2.78 s | <span style="color:green">better</span> |
+| The first statement added to a body after the graph is opened | 7.4 s | 4.1 s | <span style="color:green">better (nearly half)</span> |
+| A comment added mid-file, whole refresh | 3.50 s | 2.2 s | <span style="color:green">better (a third less)</span> |
+| — writing the checked files (`SavedGraph.from_graph` of one file) | 0.25 s | about 0.15 s | <span style="color:green">better</span> |
+| — the TDD overlay | 0.30 s | about 0.22 s | <span style="color:green">better</span> |
+| — what the refresh changed so far, worked out over every node of a practice | 24 times, 0.25 s | 8 times, 0.12 s | <span style="color:green">better</span> |
+| — compared facts of the first body edit (under the profiler) | 5.0 s | 3.7 s | <span style="color:green">better</span> |
+| Differences from a whole read after nine edits and put-backs (`roundtrip3`, all facts and violations) | 0 | 0 | <span style="color:goldenrod">the same</span> |
+| This repository's saved graph opened, as a start opens it (`graph_load_heavy_spec`) | not held | 4.0 s, budget 6 s | new budget held |
+| The first check after a start, in a worker (`check_one_file_heavy_spec`) | not held | 42 s, budget 60 s | new budget held |
+
+- A save of checked files indexes each practice's nodes by file in one look (`SavedFiles.survey`) and asks a node's
+  failing rules' scope rather than copying its violations; eight sets of files give the same text as before.
+- *KeptScans* keeps the files a scan of the working copy found while each refresh names only files it holds as they are,
+  so the TDD overlay and the project's ways of reaching code no longer walk the folders on every refresh;
+  `kept_scans_spec` holds when it scans again.
+- *RuleReach* works a practice's change so far out again only after the graph counted a change or a fact was about to be
+  set on a parsed object's field.
+- A body's calls of a name are found among the calls of every name it makes, once a body (8,000 patterns made on the
+  first body edit before); near copies make each body's set of runs once a check, not once a pair.
+
+The plan's budgets against where they stand: the first edit after a start is 42 s against 2 s, and most of it is the
+first refresh in a process working out what each of 1,207 test files' code calls (`TestFileCalls.called`, about 15 s
+without the profiler), which no saved graph keeps: keeping those calls with the saved graph, keyed by each test file's
+text, is the next pass with the most to gain. Then, in order: Clean Engineering's call links carried for operations
+whose bodies did not change (about 0.5 s of a body edit), its compared facts for the changed operations only (copied
+bodies, same bodies, handed-on parameters, about 0.5 s), the code read (about 0.4 s), the rules (about 0.3 s) and
+SettledHeap.settle. Still to hold with a heavy spec: node edit 100 ms (describe_edit_heavy_spec holds 1 s), validate of
+one fidelity 2 s, an overlay's refresh 100 ms; board.overview's 100 ms is held by board_overview_heavy_spec.
