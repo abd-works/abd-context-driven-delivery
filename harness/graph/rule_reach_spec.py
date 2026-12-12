@@ -341,6 +341,88 @@ with description("what a refresh changed so far in a practice (ChangeSoFar)") as
             expect(self.change.facts).to(equal({"weights"}))
 
 
+def _read_again(held: RuleFixture, node):
+    """A node of node's identity and place, as a refresh reads a node again from its file, held in node's place."""
+    from harness.graph.graph import Node
+    from harness.graph.location import Location
+    from harness.graph.saved_graph import NodeIdentity
+
+    part = held.practice.reading.in_graph
+    part.drop([node])
+    again = Node(held.practice, NodeIdentity(type=node.type, node_id=node.node_id, name=node.name), node.source)
+    return part.add(again, node.node_id, Location(node.source.file, node.source.start_line, node.source.end_line))
+
+
+def _nodes_walked_by(ask) -> int:
+    """How many times ask walks a practice's every node (``PracticeNodes.nodes``) while it runs."""
+    from harness.graph.graph import PracticeNodes
+
+    walked = PracticeNodes.nodes
+    counted = [0]
+
+    def counting(part, type=None):
+        counted[0] += type is None
+        return walked(part, type)
+
+    PracticeNodes.nodes = counting
+    try:
+        ask()
+    finally:
+        PracticeNodes.nodes = walked
+    return counted[0]
+
+
+# Card 2f5349326f11: what a refresh changed so far was worked out by walking every node of the practice, before and now,
+# about two dozen times a refresh, 0.13 s of a one-file check on this repository; the nodes that came and went are read
+# from the log each practice's nodes keep, as its edges keep theirs.
+with description("what a refresh changed so far in a practice, from the log of the nodes that came and went") as self:
+    with context("with a node dropped and read again under its identity"):
+        with before.all:
+            held, reach = _reach_over_shop()
+            self.before = _node_called(held, "Ledger")
+            self.again = _read_again(held, self.before)
+            self.walked = _nodes_walked_by(lambda: setattr(self, "change", reach.so_far(held.practice)))
+
+        with it("should pair the node read again with the one it replaces"):
+            expect([(before.name, id(now)) for before, now in self.change.pairs]).to(equal([("Ledger", id(self.again))]))
+
+        with it("should count no type as come or gone"):
+            expect(self.change.types).to(be_empty)
+
+        with it("should walk none of the practice's nodes"):
+            expect(self.walked).to(equal(0))
+
+    with context("with a node dropped"):
+        with before.all:
+            held, reach = _reach_over_shop()
+            self.ledger = _node_called(held, "Ledger")
+            held.practice.reading.in_graph.drop([self.ledger])
+            self.change = reach.so_far(held.practice)
+
+        with it("should count its type as come or gone"):
+            expect(self.change.types).to(equal({self.ledger.type}))
+
+        with it("should name the file it was read from"):
+            expect(self.change.dropped_files).to(equal({self.ledger.source.file}))
+
+    with context("with every node forgotten, then one read again"):
+        with before.all:
+            held, reach = _reach_over_shop()
+            ledger = _node_called(held, "Ledger")
+            part = held.practice.reading.in_graph
+            root = part.root
+            part.forget_all()
+            part.hold_root(root)
+            self.again = _read_again(held, ledger)
+            self.change = reach.so_far(held.practice)
+
+        with it("should pair the node read again with the one it replaces, as a walk of every node finds it"):
+            expect([(before.name, id(now)) for before, now in self.change.pairs]).to(equal([("Ledger", id(self.again))]))
+
+        with it("should count the types of the nodes gone as come or gone"):
+            expect(self.change.types).to(contain("OoadClass"))
+
+
 # Card 2f5349326f11: a statement added to a body, below a comment added above its class, moves the lines of every node
 # of the file and changes the body's facts, but joins no nodes in another way: the checks of how code is used, which
 # read which classes and members there are, how they join and the decorators above them, find what they found.

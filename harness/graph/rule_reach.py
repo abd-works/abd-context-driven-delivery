@@ -52,8 +52,10 @@ class RuleReach:
         self._records_before: dict[int, str] = {}
         # Each open practice's edges are compared through the log its edge index keeps from now until the refresh is
         # checked, not by keying every edge before and after it (card 2f5349326f11).
+        # So are the nodes that came and went, through the log each practice's nodes keep (``PracticeNodes.keep_node_log``).
         for practice in opened:
             practice.reading.in_graph.edge_index.keep_log()
+            practice.reading.in_graph.keep_node_log()
         # The names of the facts set to another value on a node each practice held before, while the refresh reads
         # (``setting_fact``).
         self._facts_set: dict[PracticeGuidance, set[str]] = {}
@@ -62,6 +64,8 @@ class RuleReach:
         # Each practice's log of edges once the refresh is checked and the logs are taken (``_changed_keys``): none for a
         # practice whose log could not keep its edges.
         self._taken_logs: dict[PracticeGuidance, list | None] = {}
+        # Each practice's log of nodes, taken with its log of edges: none for a practice whose log could not keep them.
+        self._taken_node_logs: dict[PracticeGuidance, list | None] = {}
         # What the refresh changed in each practice, as its checks over the whole practice weigh it (``checked_change``).
         self._checked: dict[PracticeGuidance, ChangeSoFar] = {}
         # How many facts a reading was about to set on any node so far (``setting_fact``), which with the graph's count
@@ -85,13 +89,37 @@ class RuleReach:
         its explorer tree, placed from its nodes and edges, stays as it was. The first ask ends every practice's log of
         edges, which the refresh asks once it has read its files."""
         changed_keys = self._changed_keys
-        now = practice.reading.in_graph.nodes()
-        if {id(node) for node in now} != {id(node) for node in self._held_before.get(practice, [])}:
+        came, went = self._came_and_went(practice)
+        if came or went:
             return True
-        moved = self._moved
-        if any(id(node) in moved for node in now):
+        if self._moved_of.get(practice):
             return True
         return bool(changed_keys) and bool(self._changed_of.get(practice, True))
+
+    def _came_and_went(self, practice: PracticeGuidance) -> tuple[list[Node], list[Node]]:
+        """The nodes practice holds now that it did not hold before, and those it held before that it holds no longer:
+        read from its log of nodes (``PracticeNodes.keep_node_log``), a node's last change saying whether it is held,
+        else from every node it holds now and held before. What a reading or a check does with them is the same in any
+        order."""
+        places = self._places_before
+        log = self._node_log_of(practice)
+        if log is None:
+            now = practice.reading.in_graph.nodes()
+            held_now = {id(node) for node in now}
+            return [node for node in now if id(node) not in places], [node for node in self._held_before.get(practice, []) if id(node) not in held_now]
+        last: dict[int, tuple[str, Node]] = {}
+        for change, node in log:
+            last[id(node)] = (change, node)
+        came = [node for change, node in last.values() if change == CAME and id(node) not in places]
+        went = [node for change, node in last.values() if change == WENT and id(node) in places]
+        return came, went
+
+    def _node_log_of(self, practice: PracticeGuidance) -> list | None:
+        """Practice's log of nodes so far: the one its nodes keep while the refresh reads, the one taken once it is
+        checked; none when it could not keep them."""
+        if practice in self._taken_node_logs:
+            return self._taken_node_logs[practice]
+        return practice.reading.in_graph.node_log_so_far()
 
     def facts_set_on(self, node: Node) -> bool:
         """Whether a reading set a fact on node, held before the refresh, since the refresh began, or on a node whose facts
@@ -185,17 +213,13 @@ class RuleReach:
         return change
 
     def _so_far_now(self, practice: PracticeGuidance) -> ChangeSoFar:
-        now = practice.reading.in_graph.nodes()
-        held_now = {id(node) for node in now}
-        places = self._places_before
-        went = {(node.type, node.node_id): node for node in self._held_before.get(practice, []) if id(node) not in held_now}
+        came, gone = self._came_and_went(practice)
+        went = {(node.type, node.node_id): node for node in gone}
         dropped_files = {node.source.file for node in went.values() if node.source.file}
         pairs: list[tuple[Node, Node]] = []
         types: set[str] = set()
         facts = set(self._facts_set.get(practice, ()))
-        for node in now:
-            if id(node) in places:
-                continue
+        for node in came:
             before = went.pop((node.type, node.node_id), None)
             if before is None:
                 types.add(node.type)
@@ -263,6 +287,7 @@ class RuleReach:
         self._logged_edges: list[Edge] = []
         for practice in self._graph.practices.opened.values():
             index = practice.reading.in_graph.edge_index
+            self._taken_node_logs[practice] = practice.reading.in_graph.take_node_log()
             log = self._taken_logs[practice] = index.take_log()
             if log is None:
                 edges = index.of()
@@ -296,8 +321,12 @@ class RuleReach:
     def _moved(self) -> dict[int, Node]:
         """Each node the graph holds now whose place or facts are not those it held before, by its id: every node read now
         among them."""
-        nodes = [node for practice in self._graph.practices.opened.values() for node in practice.reading.in_graph.nodes()]
-        return {id(node): node for node in nodes if self._moved_since(node)}
+        return {key: node for moved in self._moved_of.values() for key, node in moved.items()}
+
+    @cached_property
+    def _moved_of(self) -> dict[PracticeGuidance, dict[int, Node]]:
+        """The nodes of ``_moved``, by the practice that holds them."""
+        return {practice: {id(node): node for node in practice.reading.in_graph.nodes() if self._moved_since(node)} for practice in self._graph.practices.opened.values()}
 
     def _moved_since(self, node: Node) -> bool:
         """Whether node holds another place, or other facts, than it held before: always for a node read now."""

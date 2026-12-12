@@ -21,7 +21,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import SourceFile, attribute_data, data_field, language_adapter
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
-from harness.graph.edge import GATHERED, Edge, EdgeFacts, EdgeIndex, EdgeType
+from harness.graph.edge import CAME, GATHERED, WENT, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.node_batch import BatchAnswered, NodeBatch
 from harness.graph.explorer import ExplorerEntry, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.fidelities_disagree import FidelitiesDisagree
@@ -76,6 +76,9 @@ READ_AT_FIDELITY = "read_at_fidelity"
 # The operations that move a node to another place, which a replay passes in its own format once the graph holds the node
 # where the move put it (``Graph._found_for``).
 MOVES = frozenset({"move_under", "move_before"})
+# The most nodes a practice's log of nodes held and let go of keeps (``PracticeNodes.keep_node_log``): a whole read holds
+# every node again, which a reach compares by walking every node instead.
+_NODES_LOGGED_AT_MOST = 200_000
 
 
 class _BracketDepth:
@@ -1269,6 +1272,10 @@ class PracticeNodes:
         # practice, so the practice's nodes and rules leave them out, but an explorer opens them by id.
         self._groups: dict[str, Node] = {}
         self.edge_index = EdgeIndex(graph.build.changed, graph.paths.placed)
+        # Each node held and let go of since a refresh's rule reach began the log (``keep_node_log``), in order, with
+        # whether it came or went; none while no log is kept, or once the log could no longer say, as when every node is
+        # forgotten.
+        self._node_log: list[tuple[str, Node]] | None = None
         # The practice's nodes by path, with the count of changes and the schema they were gathered under (``_by_path``).
         self._paths: tuple[int, PracticeSchema, dict[str, list[Node]]] | None = None
         self.rule_run = PracticeRuleRun(self)
@@ -1432,6 +1439,30 @@ class PracticeNodes:
         self.graph.paths.held()
         self._by_type.setdefault(node.type, []).append(node)
         self._by_id[node.node_id] = node
+        self._logged_node(CAME, node)
+
+    def keep_node_log(self) -> None:
+        """Start a log of each node held and let go of, which a refresh's rule reach reads to find the nodes that came
+        and went: walking every node of the practice before and after, about two dozen times a refresh, took 0.13 s of
+        a one-file check on this repository (card 2f5349326f11). A log started again forgets what it held."""
+        self._node_log = []
+
+    def take_node_log(self) -> list[tuple[str, Node]] | None:
+        """The log kept since ``keep_node_log``, ending it; none when no log was kept, or it could no longer say."""
+        log, self._node_log = self._node_log, None
+        return log
+
+    def node_log_so_far(self) -> list[tuple[str, Node]] | None:
+        """The log kept since ``keep_node_log``, still kept, as ``take_node_log`` answers it."""
+        return self._node_log
+
+    def _logged_node(self, change: str, node: Node) -> None:
+        log = self._node_log
+        if log is None:
+            return
+        log.append((change, node))
+        if len(log) > _NODES_LOGGED_AT_MOST:
+            self._node_log = None
 
     def node_at_path(self, path: str) -> Node | None:
         """The practice's node at path (``Node.path``), matched exactly: the first held of those read from each file it
@@ -1485,6 +1516,7 @@ class PracticeNodes:
         bucket = self._by_type.get(node.type, [])
         if node in bucket:
             bucket.remove(node)
+            self._logged_node(WENT, node)
 
     def drop(self, nodes: Iterable[Node]) -> set[int]:
         """Drop nodes, each found by its id and its type, reading no other node (#203); answer the ``id`` of each."""
@@ -1501,6 +1533,8 @@ class PracticeNodes:
         for kind, gone in by_type.items():
             if kind in self._by_type:
                 self._by_type[kind] = [node for node in self._by_type[kind] if id(node) not in gone]
+        for node in dropped.values():
+            self._logged_node(WENT, node)
         return set(dropped)
 
     def forget_all(self) -> None:
@@ -1511,6 +1545,7 @@ class PracticeNodes:
         self._by_id.clear()
         self._by_type.clear()
         self._groups.clear()
+        self._node_log = None
 
     def put_in_source_order(self) -> None:
         """Hold the nodes of each type in the order their files and lines give them. A refresh holds the nodes it read
