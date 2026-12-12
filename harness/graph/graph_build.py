@@ -966,10 +966,10 @@ class GraphBuild:
         and a rule over a whole practice everywhere when the change reaches the facts it reads, since such a rule can
         change its finding on a node no file in scope holds. A read rebuilds each practice's tree, a refresh only the
         trees of the practices its change reached. A working copy's edges are the ones its practices read; its parsed
-        objects never add schema edges of their own. A check only runs the rules on what the graph holds. The trees still
-        to place are placed first, since a reader may set or read a node's place while it reads. A step that checks
-        nothing (checks off) reads and runs no rule."""
-        self.graph.practices.place_trees()
+        objects never add schema edges of their own. A check only runs the rules on what the graph holds. A tree still to
+        place is placed when a reader first reads a node's place in it (``Node.parent``), never all of them first: the
+        first refresh after a start placed every practice's tree, about 2 s on this repository, though it read none of
+        them (card 2f5349326f11). A step that checks nothing (checks off) reads and runs no rule."""
         since = self.revision
         self.changed()
         self._reach = None

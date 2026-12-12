@@ -814,6 +814,42 @@ with describe("a build carried out apart, on a graph whose explorer trees are st
         expect(sorted(child.name for child in cart.children)).to(equal(["count", "total"]))
 
 
+# Card 2f5349326f11: the first refresh after a cdd server started placed every practice's explorer tree, still to place
+# since the graph was held from its saved file, before it read anything: about 2 s of the first edit's check on this
+# repository, for trees the refresh never read.
+with describe("a refresh in this process, on a graph whose explorer trees are still to place"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "src").mkdir()
+        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
+        self.graph = _loaded(self.root)
+        self.graph.practices.rebuild_trees()
+        (self.root / "src" / "cart.ts").write_text(_CART_GROWN, encoding="utf-8")
+        self.placed: list[str] = []
+        populate = NodeTree.populate
+
+        def recorded(tree, parent=None):
+            self.placed.append(tree._node.practice.key)
+            populate(tree, parent)
+
+        NodeTree.populate = recorded
+        try:
+            self.graph.refresh([str(self.root / "src" / "cart.ts")])
+            self.placed_while_refreshed = list(self.placed)
+        finally:
+            NodeTree.populate = populate
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should place no tree the refresh does not read"):
+        expect(self.placed_while_refreshed).not_to(contain("ddd"))
+
+    with it("should place each node under its parent once asked, as a graph read anew places it"):
+        cart = next(node for node in self.graph.practices.named("clean_engineering").reading.in_graph.nodes() if node.name == "Cart")
+        expect(sorted(child.name for child in cart.children)).to(equal(["count", "total"]))
+
+
 class _Settles:
     """Each settle of the heap made while it is open: whole, or of only what was made since the last."""
 
