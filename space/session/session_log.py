@@ -8,7 +8,7 @@ import threading
 import traceback
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Iterable
+from typing import TYPE_CHECKING, Iterable
 
 from harness.agent_tools.chat_pointer import NO_CHAT, ChatPointer
 from harness.process.capped_log_file import CappedLogFile
@@ -97,7 +97,11 @@ class LogLine:
     def read(cls, text: str) -> LogLine:
         """The line as the log holds it, ``<time> <verb> <words...>``: its time, its verb, and the rest of its words."""
         parts = text.split()
-        return cls(parts[1] if len(parts) > 1 else "", subject=" ".join(parts[2:]), time=parts[0] if parts else "")
+        line = cls(parts[1] if len(parts) > 1 else "", subject=" ".join(parts[2:]), time=parts[0] if parts else "")
+        # A line read back holds only its verb and subject, so its words are the subject's, taken from the parts already
+        # split: working them out from ``written`` joined and split each line again, most of a long log's parse.
+        line.__dict__["words"] = [word.rstrip(",") for word in parts[2:]]
+        return line
 
     @property
     def written(self) -> str:
@@ -214,14 +218,18 @@ class InjectedRules:
 
 class KeptLines:
     """The lines of one session log parsed so far, oldest first, which only grow, and where each verb and each word
-    stands among them, worked out for a verb or a word the first time it is asked about and kept up with each line
-    appended after: a board asks every ticket's log for its moves and for the lines naming each fidelity on each read,
-    and main's log holds tens of thousands of lines."""
+    stands among them: a verb's places worked out the first time it is asked about, every word's in one pass through
+    the lines the first time any word is, and both kept up with each line appended after. A board asks every ticket's
+    log for its moves and for the lines naming each fidelity on each read, and main's log holds tens of thousands of
+    lines."""
 
     def __init__(self) -> None:
         self._lines: list[LogLine] = []
-        # For each verb and each word asked about: how many lines were looked through, and the places of those holding it.
-        self._places: dict[tuple[str, str], tuple[int, list[int]]] = {}
+        # For each verb asked about: how many lines were looked through, and the places of those whose verb it is.
+        self._places: dict[str, tuple[int, list[int]]] = {}
+        # The places of the lines holding each word after its verb, and how many lines were looked through for them.
+        self._word_places: dict[str, list[int]] = {}
+        self._words_looked = 0
         self._lock = threading.Lock()
 
     def __len__(self) -> int:
@@ -238,19 +246,30 @@ class KeptLines:
 
     def places_of_verb(self, verb: str, count: int) -> list[int]:
         """The places, among the first count lines, of each line whose verb is verb, in log order."""
-        return self._places_of(("verb", verb), lambda line: line.verb == verb, count)
+        with self._lock:
+            looked, places = self._places.get(verb, (0, []))
+            lines = self._lines
+            places = places + [place for place in range(looked, len(lines)) if lines[place].verb == verb] if looked < len(lines) else places
+            self._places[verb] = (len(lines), places)
+        return places[:bisect.bisect_left(places, count)]
 
     def places_holding(self, word: str, count: int) -> list[int]:
         """The places, among the first count lines, of each line holding word after its verb, in log order."""
-        return self._places_of(("word", word), lambda line: word in line.word_set, count)
-
-    def _places_of(self, asked: tuple[str, str], holds: Callable[[LogLine], bool], count: int) -> list[int]:
         with self._lock:
-            looked, places = self._places.get(asked, (0, []))
-            lines = self._lines
-            places = places + [place for place in range(looked, len(lines)) if holds(lines[place])] if looked < len(lines) else places
-            self._places[asked] = (len(lines), places)
-        return places[:bisect.bisect_left(places, count)]
+            self._look_through_words()
+            places = self._word_places.get(word, [])
+            return places[:bisect.bisect_left(places, count)]
+
+    def _look_through_words(self) -> None:
+        # A board asks for the lines naming each fidelity of a stage, so placing every word in one pass reads each
+        # line's words once, where looking for each word read them once for each fidelity.
+        word_places = self._word_places
+        for place in range(self._words_looked, len(self._lines)):
+            for word in self._lines[place].words:
+                places = word_places.setdefault(word, [])
+                if not places or places[-1] != place:
+                    places.append(place)
+        self._words_looked = len(self._lines)
 
 
 class LogReading:

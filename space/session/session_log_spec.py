@@ -383,7 +383,7 @@ with description("a log line"):
                 key = "stories"
 
             self.fidelity = lambda name: type("Fidelity", (), {"name": name, "practice_guidance": Stories()})()
-            self.line = LogLine.read("2026-10-31T01:00:01Z validate stories scenarios no-chat")
+            self.line = LogLine("validate", subject="stories scenarios no-chat")
             self.writes = []
             written = LogLine.written
             self.patched = patch.object(LogLine, "written", property(lambda line: self.writes.append(line) or written.fget(line)))

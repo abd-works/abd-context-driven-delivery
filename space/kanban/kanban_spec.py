@@ -1,4 +1,5 @@
 """The session kanban board (model: space/kanban/.context/kanban-model.md)."""
+import gc
 import json
 import os
 import tempfile
@@ -25,6 +26,7 @@ from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 from harness.catalog_generator.catalog_practice import CatalogPractice  # noqa: E402
 from space.work_state import WorkState
 from space.kanban.board_practices import BoardPractices  # noqa: E402
+from space.session.session_log import ParsedLog  # noqa: E402
 from space.session.sessions import Sessions  # noqa: E402
 from harness.guidance.guidance import FidelityGuidance  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
@@ -592,10 +594,12 @@ with description("a backlog item") as self:
         with it("should refuse it, since that folder keeps the ticket's work"):
             expect(lambda: self.board.reads.backlog_item_called("Returns").nest_under(self.board.reads.backlog_item_called("Gift cards"))).to(raise_error(BacklogNestingError))
 
-# Lines of other work a long session's log holds before a ticket's own, and how long reading the ticket's progress from
-# them may take: the log's lines are each read once, never once for each fidelity a stage requires (#159).
+# Lines of other work a long session's log holds before a ticket's own, and the share of the time reading the log once
+# for each fidelity a stage requires that reading the ticket's progress from them may take: the log's lines are each read
+# once, never once for each fidelity (#159). Measured against a read of the same lines on the same machine, not seconds,
+# because a machine busy with other work slows both alike.
 OTHER_WORK_LINES = 5000
-PROGRESS_READ_SECONDS = 0.05
+PROGRESS_SHARE_OF_A_READ_FOR_EACH_FIDELITY = 0.5
 GENERATE_STORY_MAP = "generate /work, /work/docs stories story_map markdown stories no-chat"
 VALIDATE_STORY_MAP_WITH_VIOLATIONS = "validate Stories story_map graph-rule actor-named-in-step map.md:12 no-chat"
 VALIDATE_STORY_MAP = "validate Stories story_map no-chat"
@@ -620,6 +624,24 @@ def board_with(lines: list):
 
 def ticket_with(lines: list):
     return board_with(lines)[1].placement.ticket("pet-visits")
+
+
+def seconds_taken(call):
+    """How long call takes, and what it answers. The garbage collector waits meanwhile: a collection that falls in the
+    call looks through every object the whole spec run holds, and took the call from about 20 to over 60 milliseconds."""
+    gc.collect()
+    gc.disable()
+    try:
+        started = time.perf_counter()
+        answer = call()
+        return time.perf_counter() - started, answer
+    finally:
+        gc.enable()
+
+
+def read_afresh(log: Path) -> list:
+    """A session log read afresh once, as a ticket's progress reads it: each line parsed, with its words."""
+    return [line.words for line in ParsedLog(log).read().lines]
 
 
 def story_map(ticket):
@@ -713,16 +735,17 @@ with description("a ticket") as self:
         with context("among thousands of lines of other work in its session's log"):
             with before.all:
                 other_work = [f"tool prompt-queue.show chat-{number} C:\chats\chat-{number}.jsonl 1-{number}" for number in range(OTHER_WORK_LINES)]
-                ticket = ticket_with([*other_work, GENERATE_STORY_MAP])
-                started = time.perf_counter()
-                self.read_story_map = story_map(ticket)
-                self.read_seconds = time.perf_counter() - started
+                sessions, board = board_with([*other_work, GENERATE_STORY_MAP])
+                ticket = board.placement.ticket("pet-visits")
+                self.read_seconds, self.read_story_map = seconds_taken(lambda: story_map(ticket))
+                self.log_read_seconds, _ = seconds_taken(lambda: read_afresh(sessions / "pet-visits" / "session.log"))
+                self.fidelities = len(ticket.progress)
 
             with it("should still find Generate done for that fidelity"):
                 expect(data_of(self.read_story_map.action_states)["generate"]).to(equal("done"))
 
             with it("should read its progress in a fraction of the time reading the log takes for each fidelity"):
-                expect(self.read_seconds).to(be_below(PROGRESS_READ_SECONDS))
+                expect(self.read_seconds).to(be_below(self.log_read_seconds * self.fidelities * PROGRESS_SHARE_OF_A_READ_FOR_EACH_FIDELITY))
 
         with context("with log lines whose paths hold spaces and commas"):
             with it("should still find the practice and fidelity by name"):
