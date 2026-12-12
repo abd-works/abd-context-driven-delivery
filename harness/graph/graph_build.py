@@ -725,6 +725,12 @@ class GraphBuild:
         if reach is not None:
             reach.setting_fact(node, key, held, fact)
 
+    def facts_may_be_set_on(self, node: Node) -> bool:
+        """Whether the read under way may have set a fact on node, or on a node whose facts it answers as its own: always
+        outside a refresh, which reads everything anew; within one, when its reach noted a fact set there (*RuleReach*
+        ``facts_set_on``)."""
+        return self._reach is None or self._reach.facts_set_on(node)
+
     def change_so_far(self, practice: PracticeGuidance) -> ChangeSoFar | None:
         """What the refresh under way changed in practice so far (*ChangeSoFar*); none for a whole read, which changes
         everything."""
@@ -1168,6 +1174,10 @@ class PracticesReadAgain:
         to it is then what it linked, so its read would give it again. An edge between the two practices' nodes that came
         or went, as one practice links to a node of the other that the refresh dropped and no practice carries to the node
         read again, is made by practice's read, so it reads again (card 2f5349326f11)."""
+        if reach.facts_set_in(practice):
+            # A reading set a fact on a node of practice, or on one whose facts a node of practice answers as its own, as
+            # a DDD building block a worker holds as a plain node answers its class's: practice's read renews them.
+            return False
         declared = practice.reading.reads_of_earlier
         for kind in practice.reading.reads_after:
             found = practice.reading.graph.practices.loaded(kind)

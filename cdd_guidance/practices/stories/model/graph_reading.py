@@ -90,8 +90,9 @@ class StoriesReading(PracticeReading):
 
     reads_after = (CleanEngineering, Ddd)
     # Read again only because Clean Engineering or DDD was, it links again only the steps and examples that reached a
-    # node that came or went (*RelinkedSteps*), and reads of the rest only which nodes they hold.
-    reads_of_earlier = {CleanEngineering: EarlierReads(), Ddd: EarlierReads()}
+    # node that came or went (*RelinkedSteps*), and reads of the rest only which nodes they hold and the class that owns
+    # each operation a realization names.
+    reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"owner"})), Ddd: EarlierReads()}
     source_ordered_types = frozenset({"Background", "Scenario", "Step", "Story"})
     on_demand_types = TEST_RUN_TYPES
     types = StoryNodeTypes()

@@ -71,8 +71,8 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
 
     reads_after = (CleanEngineering,)
     # Read again only because Clean Engineering was, it follows the calls between its nodes from what each observation
-    # reaches, and reads of the rest only which nodes it holds.
-    reads_of_earlier = {CleanEngineering: EarlierReads(edge_kinds=frozenset({"invokes", "invokedBy"}))}
+    # reaches, and reads of the rest only which nodes it holds and the class that owns each member a toolset names.
+    reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"owner"}), edge_kinds=frozenset({"invokes", "invokedBy"}))}
     node_types = ("Spec", "Description", "Context", "Observation")
     types = BddNodeTypes()
     # A describe's states and observations are listed as its spec writes them, in turn, not kind by kind.

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph import READ_AT_FIDELITY, Node, PracticeNodes
 from harness.graph.load_scope import lies_under
@@ -167,10 +168,6 @@ class BuildingBlock(Node):
         held = {key: value for key, value in self.ooad_class.facts.items() if key != WRITTEN_IN_FACT}
         return {**held, **super().facts}
 
-    def answers_facts_of(self, node: Node) -> bool:
-        """Whether node is the class this building block is, whose facts it answers as its own."""
-        return node is self.ooad_class
-
     def has_fact(self, key: str) -> bool:
         return super().has_fact(key) or self.ooad_class.has_fact(key)
 
@@ -255,6 +252,11 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
     Engineering's."""
 
     reads_after = (CleanEngineering,)
+    # What DDD reads of Clean Engineering's classes when a refresh reads it again only because Clean Engineering was:
+    # whether a class carries a DDD stereotype or a model document describes it, the members each class owns, and the
+    # classes its operations return. Its building blocks' copies of their classes' facts are renewed only where a
+    # reading set one, which reads DDD again by itself (``PracticesReadAgain``).
+    reads_of_earlier = {CleanEngineering: EarlierReads(facts=frozenset({"stereotypes", DESCRIBED_FACT}), edge_kinds=frozenset({"owns", "returns"}))}
     types = DddNodeTypes()
     class_types = (*BUILDING_BLOCK_KINDS, "Aggregate", "DomainEvent")
     # The drawings rendered beside the documents the last read read, looked for as its files are placed.
@@ -278,6 +280,12 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         """file, a domain model document, as it reads now, once an edit put a new aggregate's lines in it
         (*DomainModelAsRead*)."""
         return DomainModelAsRead(self, file)
+
+    def answers_facts_of(self, node: Node, other: Node) -> bool:
+        """Whether node is a building block and other the class it is (``isA``), whose facts it answers as its own: a
+        block read now asks its class, a block kept as a plain node holds a copy that its next read renews
+        (``_renew_kept_blocks``)."""
+        return node.type in BLOCK_KINDS and any(edge.child is other for edge in self.graph.edges.from_parent("isA", node))
 
     def block_retyped(self, block: Node, kind: str | None) -> None:
         """Make block, a building block read from code, kind, the building block its class's stereotypes now name, as a
@@ -759,8 +767,11 @@ class _WorkingCopyRead:
         of them, and the code read again beside it, such as a class it calls moved to another file, changes its class's
         linked facts. The block's own facts, worked out from its class's operations, and its own places stay
         (``_OWN_BLOCK_FACTS``). Each fact is set or forgotten through the block, so a refresh's reach notes it: a worker
-        answers only the nodes its reach noted as changed."""
-        for block in [node for node in self._in_graph.nodes() if node.type in BLOCK_KINDS and not isinstance(node, BuildingBlock)]:
+        answers only the nodes its reach noted as changed. A refresh renews only the blocks whose classes a reading set a
+        fact on, which its reach notes (``facts_may_be_set_on``), so DDD reads no other class's facts."""
+        build = self._graph.build
+        kept = [node for node in self._in_graph.nodes() if node.type in BLOCK_KINDS and not isinstance(node, BuildingBlock)]
+        for block in (block for block in kept if build.facts_may_be_set_on(block)):
             classes = [edge.child for edge in self._graph.edges.from_parent("isA", block)]
             if classes:
                 taken = {key: value for key, value in classes[0].facts.items() if key not in _OWN_BLOCK_FACTS}

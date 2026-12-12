@@ -160,6 +160,23 @@ with description("DDD's reading of a working copy into the graph"):
         with it("should count the fact among those changed in DDD"):
             expect(self.facts).to(contain("unresolved_calls_otherwise"))
 
+    # Card 2f5349326f11: DDD declares what it reads of Clean Engineering, so a comment added to code DDD holds nothing of
+    # leaves it as it is, where it read every bounded context, aggregate and building block again.
+    with context("refreshed after a comment is added to code that holds no building block"):
+        with before.all:
+            fixture = RuleFixture(Ddd, {**_SALES, "lib/format.ts": "export class Formatter {\n  text() { return 1; }\n}\n"})
+            reading = fixture.practice.reading
+            self.reads = []
+            read = reading.read_working_copy
+            reading.read_working_copy = lambda: (self.reads.append(1), read())[1]
+            code = fixture.root / "lib/format.ts"
+            code.write_text("// Formats what a page shows.\n" + code.read_text(encoding="utf-8"), encoding="utf-8")
+            reading.graph.refresh([str(code)])
+            del reading.read_working_copy
+
+        with it("should leave DDD as it is"):
+            expect(self.reads).to(equal([]))
+
     # CDR 0005, graph_incremental_heavy_spec: a refresh of a bounded context's file read the context again under its new
     # name, but kept each aggregate of its folders, whose edges to the context it was under went with that context, so
     # they stood under no context until a full load.
