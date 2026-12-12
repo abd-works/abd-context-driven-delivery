@@ -72,9 +72,12 @@ class NamedNodes:
             return
         held = {id(node) for kind in {node.type for node in touched} for node in in_graph.nodes(kind)}
         gone = {id(node) for node in touched}
-        now = [node for node in touched if id(node) in held]
-        for name in {self._name_of.pop(key) for key in gone if key in self._name_of} | {node.name for node in now}:
+        # Those still held by name, since a refresh in the graph's worker touches thousands.
+        now: dict[str, list[Node]] = {}
+        for node in (node for node in touched if id(node) in held):
+            now.setdefault(node.name, []).append(node)
+        for name in {self._name_of.pop(key) for key in gone if key in self._name_of} | now.keys():
             kept = [node for node in self._by_name.get(name, []) if id(node) not in gone]
-            self._by_name[name] = sorted([*kept, *(node for node in now if node.name == name)], key=self._order)
+            self._by_name[name] = sorted([*kept, *now.get(name, [])], key=self._order)
             self._made.pop(name, None)
-        self._name_of.update((id(node), node.name) for node in now)
+        self._name_of.update((id(node), name) for name, nodes in now.items() for node in nodes)
