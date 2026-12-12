@@ -72,6 +72,14 @@ class KeptReads(Generic[_Read]):
             self._kept.popitem(last=False)
         return found
 
+    def kept(self, key: Hashable) -> _Read | None:
+        """What read gave for what key stands for, when it is kept; none when nothing kept answers, so a caller makes
+        what read is given only then, as the sets of runs two bodies compare."""
+        if key not in self._kept:
+            return None
+        self._kept.move_to_end(key)
+        return self._kept[key]
+
     def keep_at_least(self, size: int) -> None:
         """Keep at least size results from now on: past its size, each check would drop the results the next one
         asks for first, and keep none it can use."""

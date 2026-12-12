@@ -57,15 +57,20 @@ class NearCopies:
         reported: set[int] = set()
         candidates = self._candidates()
         _KEPT_SHARES.keep_at_least(2 * len(candidates))
-        # Each body's runs as a set, made once for this check rather than once for each pair it is in: a body is in a
-        # dozen pairs on average, and the first check after a start compares every pair (card 2f5349326f11).
+        # Each body's runs as a set, made once for this check rather than once for each pair it is in, and only for a
+        # pair whose share no check before kept: a body is in a dozen pairs on average, the first check after a start
+        # compares every pair, and a refresh after it compares again only the pairs of a body that changed (card
+        # 2f5349326f11).
         as_sets: dict[int, frozenset[int]] = {}
         for later, earlier in candidates:
             if later in reported:
                 continue
-            copy, copy_key, copy_runs = self._runs[later]
-            original, original_key, original_runs = self._runs[earlier]
-            shared = _KEPT_SHARES.keyed(pair_key(copy_key, original_key), self._set_of(as_sets, later), self._set_of(as_sets, earlier))
+            copy, copy_key, _copy_runs = self._runs[later]
+            original, original_key, _original_runs = self._runs[earlier]
+            key = pair_key(copy_key, original_key)
+            shared = _KEPT_SHARES.kept(key)
+            if shared is None:
+                shared = _KEPT_SHARES.keyed(key, self._set_of(as_sets, later), self._set_of(as_sets, earlier))
             if shared >= MIN_SHARED:
                 reported.add(later)
                 yield copy, original, shared

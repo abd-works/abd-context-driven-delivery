@@ -77,6 +77,25 @@ with description("a read of texts kept from one check to the next"):
         with it("should answer what is kept under the key"):
             expect(self.found).to(equal(len("first")))
 
+    # Card 2f5349326f11: a near-copy check made the sets of runs of both bodies of every pair before it asked whether
+    # the pair's share was kept, which it nearly always is after the first check.
+    with context("that is asked only whether a result is kept under a key"):
+        with before.all:
+            self.kept, self.read = _counting_reads(4)
+            key = pair_key(text_key("cart"), text_key("till"))
+            self.missing = self.kept.kept(key)
+            self.kept.keyed(key, "first")
+            self.found = self.kept.kept(key)
+
+        with it("should answer none while nothing is kept under it"):
+            expect(self.missing).to(equal(None))
+
+        with it("should answer what is kept under it once it is"):
+            expect(self.found).to(equal(len("first")))
+
+        with it("should read nothing for the asking"):
+            expect(self.read).to(equal(["first"]))
+
 
 with description("a digest of a text"):
     with it("should tell apart two texts of the same length"):
