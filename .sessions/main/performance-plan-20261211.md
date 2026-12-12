@@ -437,3 +437,44 @@ measures 0.15 s; class links 0.09 s), the rules 0.31–0.39 s, writing the check
 node and every edge of the graph for one file's nodes), the TDD overlay 0.17 s, dropping the file's nodes 0.10 s,
 document links 0.06 s. Graph load at start: decoding and making the saved graph 1.5–1.7 s, restoring edges and
 violations 0.74 s, nodes 0.4 s.
+
+## Done: the start's worker warm limited to live chats' sessions, the node log, edges forgotten by node (3ec31ea4a, 75946927e, 8244ea82e)
+
+Clone, server code imported from the main checkout, no profiler (timings vary with machine load by about 10 %), on the
+clone's saved graph. Colours: <span style="color:green">green is better</span>, <span style="color:goldenrod">amber
+about the same</span>, <span style="color:red">red worse</span>.
+
+| What was timed | Before (32f9a1648) | After (8244ea82e) | Change |
+|---|---|---|---|
+| Kept workers a start warms | one for every open session, all at once | one for each session a live chat working in the checkout has open, one at a time | <span style="color:green">better (memory and page file)</span> |
+| Clean Engineering's warm file | the file it may read written last, a module card or model document included | its newest code file | <span style="color:green">better</span> |
+| First check after a start on the main checkout (`check_one_file` heavy, budget 6 s) | 12.4 s, failing | 3.8 s on two files the saved graph holds as they are | <span style="color:green">better, passing</span> |
+| — what the 12.4 s was | | catching up saved_graph.py and json_parts.py, changed since the main session's graph was saved (saved_graph.py alone 8.4 s) | not a cold worker |
+| What a refresh changed so far (`RuleReach.so_far`), a one-file check | about 0.13 s | 0.055 s | <span style="color:green">better</span> |
+| Dropping the file's nodes and their edges (`GraphBuild._forget`) | about 0.10 s | 0.073–0.09 s | <span style="color:green">better</span> |
+| A statement added to a body, whole refresh, warm, in this process | 2.7 s | 2.55–2.7 s | <span style="color:goldenrod">about the same</span> |
+| Graph load at start (`open_saved`, budget 3 s) | 2.7–3.1 s | 2.85–2.93 s | <span style="color:goldenrod">about the same</span> |
+| Differences from a whole read after nine edits and put-backs (`roundtrip3`) | 0 | 0 | <span style="color:goldenrod">the same</span> |
+
+- `SessionGraph._warmed` warms the kept worker only while `_open_in_a_live_chat`: a chat that checked in lately
+  (`Chats.list`), working in the session's checkout or a folder inside it, has the session open (`OpenSessions.name_for`).
+  It asks once the turn of `_WORKER_WARMS` comes, so the kept workers warm one session at a time. A session no live chat
+  has open warms its worker when a chat opens it, which warms the graph again (`OpenSessions._warmed`).
+- `PracticeReading.warms_caches_with` says which files warm a practice's caches; Clean Engineering answers only for its
+  code files.
+- `check_one_file_heavy_spec` times the first check on two graph code files the saved graph holds as they are
+  (`_held_as_saved`), then catches up the checked file untimed, then times its check: the main session's saved graph
+  predates many robot commits, and catching them up timed how stale it was.
+- `PracticeNodes.keep_node_log` logs each node held and let go of while a refresh's rule reach runs; `RuleReach` reads
+  the nodes that came and went from it (`_came_and_went`), and keeps the moved nodes by practice (`_moved_of`).
+- `EdgeIndex.drop_touching_where` finds the edges of the dropped nodes by node, asked and dropped in the order recorded.
+
+Where a warm one-file refresh goes now (2.6 s against 300 ms; profiled 6.5 s): Clean Engineering's read 4.1 s profiled
+(compared facts 1.18 s, of which handed-down parameters `PassedState` 0.31 s, `OperationFacts` 0.23 s, owned
+dependencies 0.14 s, same bodies 0.13 s; call links 1.1 s; code read 0.98 s; measures 0.5 s), the rules 0.78 s
+(each reached node 0.36 s, 984 nodes; `RuleReach._moved` still walks every node, 0.157 s, since a node's place is set in
+many places no log can follow), the TDD overlay 0.47 s (`HeavyExamples` walks every observation, 0.10 s, though a body
+edit changes nothing in BDD), `SavedGraph.from_graph` 0.35 s (the survey of every node 0.19 s, every edge in
+`kept_edges` 0.06 s). Each is a whole-practice walk asked again on every refresh: the next big step is keeping each
+compared fact's answer per node and working out only the operations the change reaches, in Clean Engineering's
+compared facts first.
