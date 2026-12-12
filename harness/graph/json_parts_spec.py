@@ -121,6 +121,15 @@ with description("a JSON document read a part at a time"):
         with it("should read empty objects and arrays"):
             expect(JsonPartsRead.of_text('{"a":{},"b":[],"c":[{}]}', 3, piece=2).document()).to(equal({"a": {}, "b": [], "c": [{}]}))
 
+    # Card 2f5349326f11: each item of an array went through four calls, a third of opening a saved graph; the items the
+    # compact separators write are read in one loop now.
+    with context("read from its text in one piece, as a saved graph is read"):
+        with it("should hold what json.loads reads"):
+            expect(JsonPartsRead.of_text(self.text, 4).document()).to(equal(self.expected))
+
+        with it("should read an array whose items have white space around them"):
+            expect(JsonPartsRead.of_text('[1 , {"b":2},"c" ,[3] ]', 1).document()).to(equal([1, {"b": 2}, "c", [3]]))
+
     with context("read from its UTF-8 bytes in small pieces"):
         with it("should hold what json.loads reads, a character cut between two pieces read whole"):
             data = "\ufeff".encode("utf-8") + json.dumps(self.document, separators=_SEPARATORS, ensure_ascii=False).encode("utf-8")

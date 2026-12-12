@@ -133,10 +133,37 @@ class JsonPartsRead:
         if self._closes("]"):
             return found
         while True:
+            if depth == 1 and self._parts_until_closed(found):
+                return found
             found.append(self._value(depth - 1))
             if self._closes("]"):
                 return found
             self._expect(",")
+
+    def _parts_until_closed(self, found: list) -> bool:
+        """Read the items of an array that are each decoded whole onto found, while the text holds each one whole and
+        followed by its comma or by the array's closing bracket, as the compact separators write it, in one loop: a saved
+        graph's 500,000 records went through four calls each, a third of opening it (card 2f5349326f11). True once the
+        closing bracket is read; False at anything else, such as white space or an item the text taken ends inside,
+        which ``_array`` reads its own way from where this loop stopped."""
+        decode = _DECODER.raw_decode
+        text, at = self._text, self._at
+        length = len(text)
+        while True:
+            try:
+                value, end = decode(text, at)
+            except json.JSONDecodeError:
+                break
+            if end >= length or text[end] not in ",]":
+                break
+            found.append(value)
+            next(self._turns)
+            at = end + 1
+            if text[end] == "]":
+                self._at = at
+                return True
+        self._at = at
+        return False
 
     def _closes(self, closing: str) -> bool:
         """Whether the next token is closing, read past it when it is."""
