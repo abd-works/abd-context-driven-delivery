@@ -43,7 +43,13 @@ class RuleReach:
         opened = list(graph.practices.opened.values())
         # Each open practice's nodes as they were.
         self._held_before = {practice: practice.reading.in_graph.nodes() for practice in opened}
-        self._records_before = {id(node): self._record(node) for nodes in self._held_before.values() for node in nodes}
+        # Each node's place as it was, by its id: its record (``_record``), its facts as text, is taken only of a node
+        # whose facts a reading sets (``setting_fact``), just before it does, since every write of a fact goes through
+        # the node (``Node.set_fact``, ``keep_fact``, ``forget_fact``); recording every node's facts before and after a
+        # refresh took most of half a second on a graph of 100,000 nodes (card 2f5349326f11).
+        self._places_before = {id(node): self._place(node) for nodes in self._held_before.values() for node in nodes}
+        # The record of each node held before whose facts a reading set, taken before the first of them.
+        self._records_before: dict[int, str] = {}
         # Each open practice's edges are compared through the log its edge index keeps from now until the refresh is
         # checked, not by keying every edge before and after it (card 2f5349326f11).
         for practice in opened:
@@ -83,7 +89,7 @@ class RuleReach:
 
     def left(self, node: Node) -> bool:
         """Whether the change left node as it was: held before, in the same place, with the same facts."""
-        return id(node) in self._records_before and id(node) not in self._moved
+        return id(node) in self._places_before and id(node) not in self._moved
 
     def left_edge(self, edge: Edge) -> bool:
         """Whether the change left edge as it was: held before, between the same nodes, with the same facts. An edge
@@ -110,7 +116,11 @@ class RuleReach:
     def setting_fact(self, node: Node, key: str, held: object, fact: object) -> None:
         """Note that node is about to hold fact under key in place of held: a fact set to another value on a node the
         graph held before the refresh, as a folder's imports are set again when one of its files is read again."""
-        if id(node) in self._records_before and node.practice is not None and held != fact and self._means_another(held, fact):
+        if id(node) not in self._places_before:
+            return
+        if id(node) not in self._records_before:
+            self._records_before[id(node)] = self._record(node)
+        if node.practice is not None and held != fact and self._means_another(held, fact):
             self._facts_set.setdefault(node.practice, set()).add(key)
 
     def _means_another(self, held: object, fact: object) -> bool:
@@ -127,21 +137,21 @@ class RuleReach:
         Worked out again each time it is asked, since the readings change the practice as they go."""
         now = practice.reading.in_graph.nodes()
         held_now = {id(node) for node in now}
-        records = self._records_before
+        places = self._places_before
         went = {(node.type, node.node_id): node for node in self._held_before.get(practice, []) if id(node) not in held_now}
         dropped_files = {node.source.file for node in went.values() if node.source.file}
         pairs: list[tuple[Node, Node]] = []
         types: set[str] = set()
         facts = set(self._facts_set.get(practice, ()))
         for node in now:
-            if id(node) in records:
+            if id(node) in places:
                 continue
             before = went.pop((node.type, node.node_id), None)
             if before is None:
                 types.add(node.type)
                 continue
             pairs.append((before, node))
-            facts |= self._facts_between(records[id(before)], self._record(node))
+            facts |= self._facts_between(self._record_before(before), self._record(node))
         types |= {node.type for node in went.values()}
         edge_kinds, joined_kinds = self._edge_kinds_so_far(practice)
         return ChangeSoFar(pairs, types, facts, edge_kinds, joined_kinds, dropped_files, refresh=self.number)
@@ -237,7 +247,15 @@ class RuleReach:
         """Each node the graph holds now whose place or facts are not those it held before, by its id: every node read now
         among them."""
         nodes = [node for practice in self._graph.practices.opened.values() for node in practice.reading.in_graph.nodes()]
-        return {id(node): node for node in nodes if self._records_before.get(id(node)) != self._record(node)}
+        return {id(node): node for node in nodes if self._moved_since(node)}
+
+    def _moved_since(self, node: Node) -> bool:
+        """Whether node holds another place, or other facts, than it held before: always for a node read now."""
+        place = self._places_before.get(id(node))
+        if place is None:
+            return True
+        record = self._records_before.get(id(node))
+        return record != self._record(node) if record is not None else place != self._place(node)
 
     def _edges_touching(self, node: Node) -> list[Edge]:
         """Every edge, in any open practice, leaving or reaching node."""
@@ -272,10 +290,21 @@ class RuleReach:
             return set()
         return self._facts_between(before, self._record(node))
 
+    def _record_before(self, node: Node) -> str:
+        """Node's record as it was before the refresh: as taken before a reading first set one of its facts, else as it
+        holds them now, since nothing set them."""
+        record = self._records_before.get(id(node))
+        return record if record is not None else self._record(node)
+
     def _facts_between(self, before: str, now: str) -> set[str]:
         """The names of the facts that differ between two records of a node (``_record``)."""
         held, now_held = json.loads(before)[3], json.loads(now)[3]
         return {fact for fact in held.keys() | now_held.keys() if held.get(fact) != now_held.get(fact)}
+
+    def _place(self, node: Node) -> tuple:
+        """Where node stands: its file and lines."""
+        source = node.source
+        return source.file, source.start_line, source.end_line
 
     def _record(self, node: Node) -> str:
         """What a rule reads of the node itself: its place and its facts, as text."""
