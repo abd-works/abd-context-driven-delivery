@@ -57,6 +57,8 @@ class RuleReach:
         # The names of the facts set to another value on a node each practice held before, while the refresh reads
         # (``setting_fact``).
         self._facts_set: dict[PracticeGuidance, set[str]] = {}
+        # The nodes that answer each node's facts as their own, by its id, found the first time a fact is set on it.
+        self._answers: dict[int, list[Node]] = {}
         # Each practice's log of edges once the refresh is checked and the logs are taken (``_changed_keys``): none for a
         # practice whose log could not keep its edges.
         self._taken_logs: dict[PracticeGuidance, list | None] = {}
@@ -118,10 +120,23 @@ class RuleReach:
         graph held before the refresh, as a folder's imports are set again when one of its files is read again."""
         if id(node) not in self._places_before:
             return
-        if id(node) not in self._records_before:
-            self._records_before[id(node)] = self._record(node)
-        if node.practice is not None and held != fact and self._means_another(held, fact):
-            self._facts_set.setdefault(node.practice, set()).add(key)
+        changes = held != fact and self._means_another(held, fact)
+        for setting in [node, *self._answering(node, key)]:
+            if id(setting) not in self._records_before:
+                self._records_before[id(setting)] = self._record(setting)
+            if setting.practice is not None and changes:
+                self._facts_set.setdefault(setting.practice, set()).add(key)
+
+    def _answering(self, node: Node, key: str) -> list[Node]:
+        """Each node held before, joined to node by an edge, that answers node's facts as its own (``Node.answers_facts_of``)
+        and holds no fact key of its own, so a fact key set on node changes it too: a DDD building block a worker or a
+        build holds as the class it is, whose facts a refresh's read of a file it calls sets (graph_incremental_heavy_spec,
+        renaming a TypeScript file). Found once for each node."""
+        found = self._answers.get(id(node))
+        if found is None:
+            ends = (edge.parent if edge.child is node else edge.child for edge in self._edges_touching(node))
+            found = self._answers[id(node)] = [end for end in dict.fromkeys(ends) if id(end) in self._places_before and end.answers_facts_of(node)]
+        return [end for end in found if key not in end.data]
 
     def _means_another(self, held: object, fact: object) -> bool:
         """Whether fact means another value than held as the graph saves and compares them, as text: a folder's imports

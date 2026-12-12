@@ -137,6 +137,29 @@ with description("DDD's reading of a working copy into the graph"):
         with it("should keep the class code declares it as"):
             expect([edge.child for edge in self.reading.in_graph.edge_index.of() if edge.parent is self.cart and edge.kind == "isA"]).to(equal(self.classes))
 
+    # graph_incremental_heavy_spec, renaming a TypeScript file, in a worker: a root read as its class answers the class's
+    # facts, so a fact a refresh sets on the class changes the root's too; a reach that noted only the class answered the
+    # root as it was before.
+    with context("whose root's class has a fact set while a refresh reads"):
+        with before.all:
+            from harness.graph.rule_reach import RuleReach
+
+            fixture = RuleFixture(Ddd, _SALES)
+            graph = fixture.practice.reading.graph
+            self.cart = cart_root(graph)
+            reach = graph.build._reach = RuleReach(graph)
+            cart_class = next(edge.child for edge in graph.edges.from_parent("isA", self.cart) if edge.child.type == "OoadClass")
+            cart_class.set_fact("unresolved_calls_otherwise", 7)
+            self.left = reach.left(self.cart)
+            self.facts = reach.so_far(fixture.practice).facts
+            graph.build._reach = None
+
+        with it("should count the root as changed"):
+            expect(self.left).to(equal(False))
+
+        with it("should count the fact among those changed in DDD"):
+            expect(self.facts).to(contain("unresolved_calls_otherwise"))
+
     # CDR 0005, graph_incremental_heavy_spec: a refresh of a bounded context's file read the context again under its new
     # name, but kept each aggregate of its folders, whose edges to the context it was under went with that context, so
     # they stood under no context until a full load.
@@ -179,6 +202,7 @@ with description("DDD's reading of a working copy into the graph"):
             built.practice.reading.graph.save_json()
             self.reopened = Graph()
             self.reopened.reads.open_saved(built.root)
+            self.facts_before = dict(cart_root(self.reopened).facts)
             (built.root / "src/invoice/invoice.ts").rename(built.root / "src/invoice/bill.ts")
             self.reopened.refresh([str(built.root / "src/invoice/invoice.ts"), str(built.root / "src/invoice/bill.ts")])
             # The fixture keeps the folder the reopened graph reads, which goes when the fixture does.
@@ -188,6 +212,14 @@ with description("DDD's reading of a working copy into the graph"):
 
         with it("should give the kept root the facts a fresh build gives it"):
             expect(cart_root(self.reopened).facts).to(equal(cart_root(self.fresh.practice.reading.graph).facts))
+
+        # A worker answers only the nodes the refresh's reach noted as changed, so a fact renewed without the reach
+        # noting it was answered as it was before (graph_incremental_heavy_spec, renaming a TypeScript file).
+        with it("should tell the refresh each fact of the kept root it changed"):
+            now = cart_root(self.reopened).facts
+            changed = {key for key in self.facts_before.keys() | now.keys() if self.facts_before.get(key) != now.get(key)}
+            noted = self.reopened.build.change_so_far(self.reopened.practices.named("ddd")).facts
+            expect((bool(changed), sorted(changed - noted))).to(equal((True, [])))
 
 
 with description("DDD's reading of a building block whose class a Clean Engineering model document describes"):

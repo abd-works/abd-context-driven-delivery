@@ -167,6 +167,10 @@ class BuildingBlock(Node):
         held = {key: value for key, value in self.ooad_class.facts.items() if key != WRITTEN_IN_FACT}
         return {**held, **super().facts}
 
+    def answers_facts_of(self, node: Node) -> bool:
+        """Whether node is the class this building block is, whose facts it answers as its own."""
+        return node is self.ooad_class
+
     def has_fact(self, key: str) -> bool:
         return super().has_fact(key) or self.ooad_class.has_fact(key)
 
@@ -754,13 +758,17 @@ class _WorkingCopyRead:
         class holds now: a block read now holds its class and answers the class's facts, but a kept block holds a copy
         of them, and the code read again beside it, such as a class it calls moved to another file, changes its class's
         linked facts. The block's own facts, worked out from its class's operations, and its own places stay
-        (``_OWN_BLOCK_FACTS``)."""
+        (``_OWN_BLOCK_FACTS``). Each fact is set or forgotten through the block, so a refresh's reach notes it: a worker
+        answers only the nodes its reach noted as changed."""
         for block in [node for node in self._in_graph.nodes() if node.type in BLOCK_KINDS and not isinstance(node, BuildingBlock)]:
             classes = [edge.child for edge in self._graph.edges.from_parent("isA", block)]
             if classes:
-                own = {key: block.data[key] for key in _OWN_BLOCK_FACTS if key in block.data}
                 taken = {key: value for key, value in classes[0].facts.items() if key not in _OWN_BLOCK_FACTS}
-                block.data = {**taken, **own}
+                for key in [key for key in block.data if key not in _OWN_BLOCK_FACTS and key not in taken]:
+                    block.forget_fact(key)
+                for key, value in taken.items():
+                    if key not in block.data or block.data[key] != value:
+                        block.set_fact(key, value)
 
     def _link_blocks(self) -> None:
         """Link the building blocks DDD holds, those read now and those it built before: each repository accesses the
