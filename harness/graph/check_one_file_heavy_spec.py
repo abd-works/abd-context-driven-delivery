@@ -23,9 +23,13 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 _SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
-# The first check after the worker starts sends it the whole graph; the edit checked after it is the one timed.
-_WARMED_WITH = "harness/graph/saved_graph.py"
+# The first check after the worker starts sends it the whole graph; the edit checked after it is the one timed. The
+# first check also reads the checked file, so the timed check reads it as it stands in the saved graph: the main
+# session's saved graph can predate a change to it, and a check that catches up a class added since, with an
+# ``__init__`` and a ``document`` as json_parts.py's JsonPartsRead has, relinks every file naming either, 905 files and
+# 80 s, which times how stale the saved graph is rather than a check of one file (card 0691998bc64e).
 _CHECKED = "harness/graph/json_parts.py"
+_WARMED_WITH = ["harness/graph/saved_graph.py", _CHECKED]
 _CHECK_BUDGET_SECONDS = 10.0
 # Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000
@@ -51,16 +55,16 @@ class _CheckOfOneFile:
         self._checked(_WARMED_WITH, "warm.json")
         self.first_seconds = time.monotonic() - started
         started = time.monotonic()
-        self.checked_file = self._checked(_CHECKED, "checked.json")
+        self.checked_file = self._checked([_CHECKED], "checked.json")
         self.seconds = time.monotonic() - started
 
     @property
     def held_nodes(self) -> int:
         return sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
 
-    def _checked(self, path: str, name: str) -> Path:
+    def _checked(self, paths: list[str], name: str) -> Path:
         checked = self.kept / name
-        self.graph.reads.refreshed([str(_REPOSITORY / path)], checked, apart=True, joins=True)
+        self.graph.reads.refreshed([str(_REPOSITORY / path) for path in paths], checked, apart=True, joins=True)
         return checked
 
     def leave(self) -> None:
