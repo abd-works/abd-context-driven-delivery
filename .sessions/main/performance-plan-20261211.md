@@ -359,3 +359,44 @@ biggest share left is the call links of every member of the relinked files, whic
 carrying them over for unchanged bodies, done only after the code index keeps its inferred answers (`MemberAnswers`) by
 node id and compares them. Next by gain on the first edit after a start: send a worker the graph's file rather than the
 whole graph written again (the worker's first check 18.9 s), then the cold Clean Engineering read.
+
+## Done: the worker sent the graph's saved file, saved graphs decoded faster, a worker's first refresh answered from its order (608ae17ea, d5aebefab, 177aeb239)
+
+Clone, server code imported from the main checkout, no profiler (timings vary with machine load by about 10 %). The
+first check is timed in a real kept worker, on a saved graph of the clone that keeps the test files' calls (the clone's
+`clone-graph.json` keeps none, so a first check there walks every test file's calls, as a server's saved graph before
+9f0b8f52f did). Colours: <span style="color:green">green is better</span>, <span style="color:goldenrod">amber about
+the same</span>, <span style="color:red">red worse</span>.
+
+| What was timed | Before (f7f30b338) | After (177aeb239) | Change |
+|---|---|---|---|
+| The first check after a start, in a real kept worker (saved_graph.py) | 16.6 s | 12.85 s | <span style="color:green">better (a fifth less)</span> |
+| — the server making and writing the worker's order (the whole graph written in) | 2.8 s | 0 (the order names the saved file) | <span style="color:green">better</span> |
+| — the worker decoding the graph it starts from | about 1.6 s, twice | about 0.65 s, once | <span style="color:green">better</span> |
+| — the worker working out what the refresh changed | 1.6 s | 0.55 s | <span style="color:green">better</span> |
+| Decoding the clone's saved graph a part at a time (224 MB) | 1.5 s | 1.0 s | <span style="color:green">better</span> |
+| Graph load at start (`open_saved`, budget 3 s) | 3.2–3.4 s | 2.8–2.9 s | <span style="color:green">better, under budget</span> |
+| The first refresh after opening the saved graph, in this process (a body statement) | 6.5 s | 6.5 s | <span style="color:goldenrod">the same</span> |
+| A statement added to a body, whole refresh, warm | 2.7 s | 2.7 s | <span style="color:goldenrod">the same</span> |
+| Differences from a whole read after nine edits and put-backs (`roundtrip3`, all facts and violations) | 0 | 0 | <span style="color:goldenrod">the same</span> |
+
+- *HeldAnswer* notes the graph's own saved file as standing for the graph when a start opens the graph from it and when
+  a save writes it (`saved_as`), never removes it, and keeps a worker's answer that still stands in its place, since
+  the kept worker holds that in memory. The order carries the file's time and size; the worker reads the file under
+  its lock only while it still has them, else answers *AnswerGone* and the server sends the graph written in, and takes
+  only the practices the graph holds. A graph opened from its saved file was compared with that file: 0 changes
+  between them.
+- *JsonPartsRead* reads the items of an array that are each decoded whole in one loop while the compact text holds
+  them whole; it holds exactly what `json.loads` holds of the clone's saved graph.
+- A worker's first refresh answers from the graph as its order sent it (`SavedGraph.after_refresh`), as a refresh on a
+  graph it held already did. After the server takes the changes it holds the same nodes, violations and edges as the
+  worker's whole answer; 95 Clean Engineering edges stand in another order, as they did before this change.
+
+Where the first check after a start goes now (12.85 s in a real worker): the worker's cold refresh about 5 to 8 s (the
+compared facts read every body cold, 2.6 s more than warm under the profiler; the TDD overlay's `CodeReach.reached_in`
+1.3 s profiled cold; the rules 1.2 s more than warm), holding the graph 1.25 s, writing its whole answer 1.3 s, the
+server taking it 1.7 s. A worker warmed right after a start, by an order that holds the saved file and refreshes
+nothing the graph does not already hold, would take the cold refresh off the first check; that changes what a start
+does, so it is a decision for the lead. Next by gain on a warm one-file refresh (2.7 s against 300 ms): Clean
+Engineering's call links (needs `MemberAnswers` kept by node id first, the lead's decision), the compared facts, the
+code read, the rules, writing the checked files, `_forget`.
