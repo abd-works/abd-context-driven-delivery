@@ -1,19 +1,21 @@
-"""Every node tool of a UX map, called from a chat while every format the session offers is active, as in
-*every_node_tool_spec*, the map's drawing drawn beside it, so each edit a drawing draws runs the drawio_ux command line
-in Node: heavy for that. Each call also reads a whole session graph and writes every format on a project of its own,
-about 0.2 s a call over 47 calls, so these five checks live only here (card 2b97d5c37fa7); the unit spec only checks each
-call names a published tool."""
+"""Every node tool of a UX map, called from a chat on a map kept in its JSON document while every format the session
+offers is active, as the cdd server answers a chat: with the map's drawing not drawn yet, and with it drawn, so each edit
+a drawing draws runs the drawio_ux command line in Node. Each call builds a project of its own, writes its files, reads a
+whole session graph and writes every format, about 0.2 s a call over every tool, so these runs sit here and not in the
+unit tier; *every_node_tool_spec* only checks that each published tool has a call (card 2b97d5c37fa7). The five checks
+are written once, as a shared context, and run for each."""
 
 from expects import equal, expect
-from mamba import before, description, it
+from mamba import before, context, description, included_context, it, shared_context
 
 from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import CALLS, ToolRun, drawn_shop_map
 
-with description("every node tool of a UX map, called from a chat while every format the session offers is active, its drawing drawn") as self:
-    with before.all:
-        drawing = drawn_shop_map()
-        self.runs = {f"{tool} {arguments.get('field', '')}".strip(): ToolRun(tool, arguments, drawing) for tool, arguments in CALLS}
 
+def _runs(drawing: str) -> dict[str, ToolRun]:
+    return {f"{tool} {arguments.get('field', '')}".strip(): ToolRun(tool, arguments, drawing) for tool, arguments in CALLS}
+
+
+with shared_context("the runs of every node tool"):
     with it("should raise nothing"):
         expect({tool: run.raised for tool, run in self.runs.items() if run.raised}).to(equal({}))
 
@@ -28,3 +30,19 @@ with description("every node tool of a UX map, called from a chat while every fo
 
     with it("should write every format within a second"):
         expect({tool: round(run.took, 3) for tool, run in self.runs.items() if run.took >= 1.0}).to(equal({}))
+
+
+with description("every node tool of a UX map, called from a chat while every format the session offers is active") as self:
+    with context("its drawing not drawn yet"):
+        with before.all:
+            self.runs = _runs("")
+
+        with included_context("the runs of every node tool"):
+            pass
+
+    with context("its drawing drawn"):
+        with before.all:
+            self.runs = _runs(drawn_shop_map())
+
+        with included_context("the runs of every node tool"):
+            pass

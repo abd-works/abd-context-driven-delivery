@@ -6,15 +6,20 @@ asked, since each drawing written runs the drawio_ux command line in Node."""
 from __future__ import annotations
 
 import json
+import tempfile
 import time
+from functools import cache
+from pathlib import Path
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.ux.model.drawio.nodes import DrawioUxMap
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.model.whiteboard.nodes import WhiteboardUxMap
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.graph.graph import Graph
 from harness.graph.persistent_node import OwnLinesNotWritten
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
 from harness.installation.data_class import data_of
@@ -132,7 +137,39 @@ CALLS = (
     ("control.remove_steps_served_alone", {**_at(OPEN), "field": "step_keys"}),
     ("control.remove_step_served_alone", {**_at(OPEN), "step": PICKS}),
     ("control.relink_step_served_alone", {**_at(OPEN), "step": PICKS, "to": SHOWN}),
+    ("ux-map.relink_stale_step", {**_at("shop"), "place": "step-2"}),
 )
+# The tool that relinks a stale step link needs a map kept as the knowledge graph's slice whose link is stale: its call
+# is made on a project holding that map (*StaleSlice*), and its `link` is the stale step's old id.
+STALE_TOOL = "ux-map.relink_stale_step"
+REWORDED = ("the Customer opens the book list", "the Customer opens the shelf")
+
+
+class StaleSlice:
+    """The shop's map kept as the knowledge graph's slice by a write older than step places, its interaction's When
+    written with no place, and then that step reworded in the scenarios: the When's old id names no step the graph holds."""
+
+    def __init__(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            for file in (".context/story-map.md", "story_tests/sell-books/browse-books/browse_books_story.test.md", MAP_FILE):
+                (root / file).parent.mkdir(parents=True, exist_ok=True)
+                (root / file).write_text(FILES[file], encoding="utf-8")
+            graph = Graph()
+            graph.load_working_copy(str(root), {"stories": str(root), "ux": str(root / "ux")}, force=True)
+            self.old_when = next(node for node in graph.practices.named("stories").reading.in_graph.nodes() if node.name == f"when {REWORDED[0]}").node_id
+            written = UxGraphSlice(graph).of_file("ux.json")
+            for edge in written["practices"]["ux"]["edges"]:
+                if edge["kind"] == "whenStep" and edge["child"] == self.old_when:
+                    edge.pop("facts", None)
+        self.ux_map = json.dumps(written, indent=2) + "\n"
+        story_file = "story_tests/sell-books/browse-books/browse_books_story.test.md"
+        self.files = {story_file: FILES[story_file].replace(*REWORDED)}
+
+
+@cache
+def stale_slice() -> StaleSlice:
+    return StaleSlice()
 
 
 class ShopProject:
@@ -140,10 +177,10 @@ class ShopProject:
     mockup's page, or the files beside given in their place, and its drawing when drawing is given, every format the
     session offers active, whose tools run on a ProjectToolsets as the cdd server answers a chat."""
 
-    def __init__(self, drawing: str = "", ux_map: str = FILES[MAP_FILE], beside: dict | None = None) -> None:
+    def __init__(self, drawing: str = "", ux_map: str = FILES[MAP_FILE], beside: dict | None = None, files: dict | None = None) -> None:
         self.root = ThrowawayProject().root
         (self.root / ".git").mkdir()
-        files = {**FILES, MAP_FILE: ux_map, **(BESIDE if beside is None else beside), **({DRAWING_FILE: drawing} if drawing else {})}
+        files = {**FILES, MAP_FILE: ux_map, **(files or {}), **(BESIDE if beside is None else beside), **({DRAWING_FILE: drawing} if drawing else {})}
         for file, text in {".sessions/shop/session.json": json.dumps({"name": "shop"}), **files}.items():
             (self.root / file).parent.mkdir(parents=True, exist_ok=True)
             (self.root / file).write_text(text, encoding="utf-8")
@@ -190,7 +227,11 @@ class ToolRun:
     it changed the map's JSON document, and each format's failure and changes waiting after it."""
 
     def __init__(self, tool: str, arguments: dict, drawing: str = "") -> None:
-        project = ShopProject(drawing)
+        if tool == STALE_TOOL:
+            stale = stale_slice()
+            project, arguments = ShopProject(drawing, stale.ux_map, files=stale.files), {**arguments, "link": stale.old_when}
+        else:
+            project = ShopProject(drawing)
         before = project.map_text
         started = time.monotonic()
         self.raised = project.call_from_chat(tool, arguments)
