@@ -10,7 +10,7 @@ is no use, since code only its own spec keeps alive is deleted with that spec.""
 
 from __future__ import annotations
 
-from functools import cached_property
+from functools import cached_property, lru_cache
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
@@ -42,8 +42,10 @@ _CONSTRUCTOR = "constructor"
 _EXAMPLES = "examples"
 
 
+@lru_cache(maxsize=65_536)
 def _names_examples(file: str) -> bool:
-    """Whether the file is named as examples: its last word, a dotted role, or an examples folder."""
+    """Whether the file is named as examples: its last word, a dotted role, or an examples folder. Kept for each file,
+    since a check of the whole code asks it of every node of a file (card 2f5349326f11)."""
     name = TestFileName(file)
     return name.is_example or (name.words[-1:] == [_EXAMPLES] and not name.is_spec) or _EXAMPLES in name.roles
 

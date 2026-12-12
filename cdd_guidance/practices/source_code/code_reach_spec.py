@@ -393,3 +393,29 @@ with description("the code files kept for a graph") as self:
 
         with it("should drop the file asked for longest ago"):
             expect([path in self.kept for path in (self.cart, self.till, self.line)]).to(equal([True, False, True]))
+
+
+# Card 2f5349326f11: a check of the whole code asks whether each of tens of thousands of members is an entry point.
+with description("the ways a project reaches code, asked of many members of one file"):
+    with before.each:
+        self.matched: list[str] = []
+        original, matched = code_reach.fnmatch, self.matched
+
+        def counting(file, pattern):
+            matched.append(file)
+            return original(file, pattern)
+
+        code_reach.fnmatch = counting
+        self.original = original
+        ways = code_reach.WaysCodeIsReached({"entry_points": ["scripts/*.py:main", "tools/*.py:run"], "generated_adapters": ["gen/*.py"]})
+        self.answers = [ways.is_entry_point("scripts/install.py", name) for name in ("main", "run", "other", "main")]
+        self.generated = [ways.is_generated_adapter("scripts/install.py") for _ in range(3)]
+
+    with after.each:
+        code_reach.fnmatch = self.original
+
+    with it("should answer which of them the file's entry points name"):
+        expect(self.answers).to(equal([True, False, False, True]))
+
+    with it("should match the file against each pattern once"):
+        expect(len(self.matched)).to(equal(3))

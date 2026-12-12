@@ -68,6 +68,10 @@ class WaysCodeIsReached:
         self.naming_conventions = [re.compile(pattern) for pattern in section.get("naming_conventions") or []]
         self.generated_adapters = list(section.get("generated_adapters") or [])
         self.instruction_files = list(section.get("instruction_files") or [])
+        # Whether each file's name, or each file with a member's name, matches a pattern, worked out once for each: a
+        # check of the whole code asks it of each of tens of thousands of members (card 2f5349326f11).
+        self._entry_points_of: dict[str, frozenset[str]] = {}
+        self._generated: dict[str, bool] = {}
 
     @classmethod
     def from_project(cls, root: Path | str) -> WaysCodeIsReached:
@@ -75,13 +79,19 @@ class WaysCodeIsReached:
         return cls(ContextConfig(root).load().get(CODE_REACH_SECTION))
 
     def is_entry_point(self, file: str, name: str) -> bool:
-        return any(fnmatch(file, pattern) and name == operation for pattern, operation in self.entry_points)
+        names = self._entry_points_of.get(file)
+        if names is None:
+            names = self._entry_points_of[file] = frozenset(operation for pattern, operation in self.entry_points if fnmatch(file, pattern))
+        return name in names
 
     def follows_a_naming_convention(self, name: str) -> bool:
         return any(pattern.search(name) for pattern in self.naming_conventions)
 
     def is_generated_adapter(self, file: str) -> bool:
-        return any(fnmatch(file, pattern) for pattern in self.generated_adapters)
+        generated = self._generated.get(file)
+        if generated is None:
+            generated = self._generated[file] = any(fnmatch(file, pattern) for pattern in self.generated_adapters)
+        return generated
 
 
 class CodeReach:
