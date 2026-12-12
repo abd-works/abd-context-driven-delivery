@@ -250,18 +250,27 @@ class HeavyExamples:
     def _examples_by_file(self) -> dict[str, dict[tuple[str, str], str]]:
         """Each spec file's examples, as (subject, sentence) in lower case, each with its subject as written."""
         found: dict[str, dict[tuple[str, str], str]] = {}
+        subjects: dict[int, str] = {}
         for observation in self._bdd.nodes("Observation"):
-            subject = self._subject_of(observation)
+            subject = self._subject_of(observation, subjects)
             if subject:
                 found.setdefault(observation.source.file, {})[(subject.casefold(), observation.name.strip().casefold())] = subject
         return found
 
-    def _subject_of(self, observation: Node) -> str:
-        """The outermost describe an observation sits under; empty for one under none."""
-        node, subject = observation, ""
-        while node is not None and node.type != "Spec":
-            subject = node.name.strip() if node.type == "Description" else subject
+    def _subject_of(self, observation: Node, subjects: dict[int, str]) -> str:
+        """The outermost describe an observation sits under; empty for one under none. Each describe's subject is kept
+        in subjects, by the describe's id, so the observations under one describe walk up to it once between them, where
+        each walking up to its spec took a third of the overlay's read in a one-file refresh (card 2f5349326f11)."""
+        above: list[Node] = []
+        node = self._graph.edges.direct_parent(observation)
+        while node is not None and node.type != "Spec" and id(node) not in subjects:
+            above.append(node)
             node = self._graph.edges.direct_parent(node)
+        subject = subjects.get(id(node), "") if node is not None else ""
+        for described in reversed(above):
+            if not subject and described.type == "Description":
+                subject = described.name.strip()
+            subjects[id(described)] = subject
         return subject
 
 

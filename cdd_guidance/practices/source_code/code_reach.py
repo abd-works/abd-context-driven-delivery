@@ -470,7 +470,7 @@ class CodeReach:
         if self._registered is None:
             registries = tuple(self._ways.registries)
             files = KeptScans.of(self._graph).files(self._graph.scope, self._root, _CODE_SUFFIXES) if registries else ()
-            self._registered = {name for path in files if (kept := self._kept.file(path)) is not None for name in kept.registered_names(registries)}
+            self._registered = _RegisteredNames.of(self._graph).among(files, registries, self._graph.scope.named, self._kept)
         return self._registered
 
     def _file_of(self, node: Node) -> str:
@@ -481,6 +481,44 @@ class CodeReach:
             kept = self._kept.file(self._root / file) if file else None
             self._texts[file] = kept.lines if kept is not None else []
         return self._texts[file]
+
+
+class _RegisteredNames:
+    """The names the registry calls of each code file list, kept for a graph from one refresh to the next while its
+    scan lists the same files under the same registries: a refresh of named files reads again only the files it names,
+    as no practice reads any other again either, where asking each of the repository's 3,500 code files whether it
+    changed took a quarter of the TDD overlay's read in a one-file refresh (card 2f5349326f11)."""
+
+    _BY_GRAPH: weakref.WeakKeyDictionary[Graph, _RegisteredNames] = weakref.WeakKeyDictionary()
+
+    def __init__(self) -> None:
+        self._files: tuple[Path, ...] | None = None
+        self._registries: tuple[str, ...] = ()
+        self._of_file: dict[str, frozenset[str]] = {}
+
+    @classmethod
+    def of(cls, graph: Graph) -> _RegisteredNames:
+        kept = cls._BY_GRAPH.get(graph)
+        if kept is None:
+            kept = cls._BY_GRAPH[graph] = cls()
+        return kept
+
+    def among(self, files: tuple[Path, ...], registries: tuple[str, ...], named: list[Path] | None, kept: KeptCodeFiles) -> set[str]:
+        """Each name a registry call of registries lists in files: those of the files named read again, each other file's
+        as last read, when files and registries are those last read and a refresh names the files; else every file's."""
+        if files is not self._files or registries != self._registries or named is None:
+            self._files, self._registries = files, registries
+            self._of_file = {_key(path): self._names_in(path, kept) for path in files}
+        else:
+            for path in named:
+                key = _key(path)
+                if key in self._of_file:
+                    self._of_file[key] = self._names_in(path, kept)
+        return {name for names in self._of_file.values() for name in names}
+
+    def _names_in(self, path: Path, kept: KeptCodeFiles) -> frozenset[str]:
+        read = kept.file(path)
+        return read.registered_names(self._registries) if read is not None else frozenset()
 
 
 def _moved_nodes(nodes: tuple[Node, ...], moved: dict[int, Node]) -> tuple[Node, ...]:

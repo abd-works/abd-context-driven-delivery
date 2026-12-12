@@ -333,6 +333,30 @@ with description("the ways a project reaches code") as self:
         with it("should reach the class the changed file registers now"):
             expect("Leftover" in self.classes).to(equal(True))
 
+    # Card 2f5349326f11: a refresh of one file asked each of this repository's 3,500 code files whether it changed, for
+    # the names its registry calls list, a quarter of the TDD overlay's read; a refresh names the files it changed.
+    with context("that its config names, asked again after a refresh names the one file that changed"):
+        with before.all:
+            fixture = RuleFixture(CleanEngineering, {**_FILES, ".context/config.json": json.dumps({"code_reach": _WAYS})})
+            reading = fixture.practice.reading
+            CodeReach.of(reading.graph).classes(reading.in_graph.nodes("OoadClass"))
+            (fixture.root / "practices.py").write_text(_PRACTICES + "\n\nCATALOGUE.register(Leftover)\n", encoding="utf-8")
+            asked: list[str] = []
+            names_in = code_reach._RegisteredNames._names_in
+            code_reach._RegisteredNames._names_in = lambda kept, path, files: (asked.append(Path(path).name), names_in(kept, path, files))[1]
+            try:
+                reading.graph.refresh([str(fixture.root / "practices.py")])
+                self.classes = sorted(node.name for node in CodeReach.of(reading.graph).classes(reading.in_graph.nodes("OoadClass")))
+            finally:
+                code_reach._RegisteredNames._names_in = names_in
+            self.asked = sorted(set(asked))
+
+        with it("should read the registry calls of only the file the refresh names"):
+            expect(self.asked).to(equal(["practices.py"]))
+
+        with it("should reach the class the named file registers now"):
+            expect("Leftover" in self.classes).to(equal(True))
+
     # Card 2f5349326f11: the TDD overlay and the code-use checks both ask what the ways reach on every refresh, and each
     # worked it out again over tens of thousands of members, about half a second each on this repository.
     with context("that its config names, asked again while the graph holds the same nodes and edges"):

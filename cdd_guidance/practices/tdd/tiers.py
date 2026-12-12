@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from pathlib import PurePosixPath
 
 # The suffixes that name each tier, longest first so a heavy or e2e spec is not read as unit.
@@ -41,6 +42,8 @@ _STUB = re.compile(
 _STUB_WORDS = ("patch", "mock", "Mock", "spyOn", "stub", "Stub", "Fake")
 
 
+# A refresh asks the tier of each test file once for each story or spec in it, thousands of times a read.
+@lru_cache(maxsize=8192)
 def tier_of(file: str) -> str | None:
     """The tier a spec file's name puts it in; none for a name no tier suffix ends."""
     name = PurePosixPath(file.replace("\\", "/")).name
