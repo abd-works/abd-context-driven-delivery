@@ -468,10 +468,10 @@ class PersistentNode(ModelNode):
         return operation in ("remove", "rename")
 
     def keep_models_held_still(self) -> None:
-        """Keep, while the graph is held still before an edit it has yet to take, each model of it this node already
-        stands on, made from the graph as it is held, under the key the practice's formats make it by (*HeldStill*
-        ``keep``), so the renders of each drawing before the edit draw that model rather than make it again; nothing for
-        a kind of node that stands on none."""
+        """Keep, while the graph is held still before an edit it has yet to take, or while the edit's other formats are
+        written once it took it, each model of it this node already stands on, made from the graph as it is held, under
+        the key the practice's formats make it by (*HeldStill* ``keep``), so the renders of each drawing draw that model
+        rather than make it again; nothing for a kind of node that stands on none."""
 
     def other_drawings_before(self) -> dict[str, dict[str, DrawnBefore]]:
         """What each other drawing its practice keeps beside the node's file draws before a rename or a removal the graph
@@ -1098,6 +1098,9 @@ class PersistentNode(ModelNode):
         drawings of the story map and the thin slice (card 2f5349326f11)."""
         graph = self.persisted_on
         with graph.changes.making(), HeldStill.held(lambda: (graph.build.revision, graph.changes.last_position)):
+            # The model the edit's answer showed, made from the graph once it took the edit, is drawn rather than made
+            # again, while the graph has changed in nothing since.
+            self.keep_models_held_still()
             for format in self.persisted_on.active_formats:
                 if format != self.lines_format:
                     self.write_in(format, change)

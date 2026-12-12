@@ -128,6 +128,18 @@ class DrawnPaths:
             DrawnPaths.drawn(cell_id, "/".join(common), part=part)
 
 
+def _longest_keyed_above(cell: str, keys: dict[str, CellKey]) -> str | None:
+    """The longest id among keys that cell's id goes on from, `/` between; none when it goes on from none. Each such id
+    is cell's id cut before one of its `/`, so only those are asked, longest first, rather than every key for every cell
+    (card 2f5349326f11)."""
+    cut = cell.rfind("/")
+    while cut >= 0:
+        if cell[:cut] in keys:
+            return cell[:cut]
+        cut = cell.rfind("/", 0, cut)
+    return None
+
+
 def _shared_start(one: list[str], other: list[str]) -> list[str]:
     """The parts one and other start with alike."""
     shared: list[str] = []
@@ -190,7 +202,7 @@ class DrawnIds:
         for cell in self.of(text):
             if cell in keys:
                 continue
-            above = max((held for held in keys if cell.startswith(held + "/")), key=len, default=None)
+            above = _longest_keyed_above(cell, keys)
             if above is not None:
                 key = keys[above]
                 keys[cell] = (*key[:-1], f"{key[-1]}{cell[len(above):]}")

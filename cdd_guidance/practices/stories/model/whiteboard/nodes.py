@@ -282,6 +282,9 @@ class _ThinSliceBoard(ThinSliceSurface):
         self.left = WhiteboardEpic.first_x + self.LABEL_WIDTH + self.LANE_GAP
         self.layout = ThinSliceLayout(story_map, CardSpacing(WhiteboardStory.pitch, WhiteboardStory.column_pad, self.left))
         self._top = self.layout.headers_bottom + self.LANE_GAP
+        # The map's own story of each name, the first in map order, found once for every lane card rather than by a
+        # search of the whole map for each (card 2f5349326f11).
+        self._stories_by_name = story_map.descendants.stories_by_name()
 
     def board(self) -> Whiteboard:
         self.layout.draw_on(self)
@@ -313,7 +316,7 @@ class _ThinSliceBoard(ThinSliceSurface):
 
     def _map_story(self, story: Story) -> Story:
         """The map's own whiteboard story of this name, which carries the card's actor and size."""
-        return next((held for held in self.story_map.descendants.stories() if held.name == story.name), story)
+        return self._stories_by_name.get(story.name, story)
 
 
 def _span(columns: List[ThinSliceColumn]) -> tuple:

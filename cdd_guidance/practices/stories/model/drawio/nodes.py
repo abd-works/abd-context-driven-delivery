@@ -8,9 +8,10 @@ Two views:
 from __future__ import annotations
 
 import itertools
+import math
 import re
 from pathlib import Path
-from typing import Dict, List, NamedTuple, Optional, Set, Tuple
+from typing import Dict, Iterable, List, NamedTuple, Optional, Set, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import (
     DiagramEpic,
@@ -579,7 +580,7 @@ class _ThinSlicePlaces:
         drawn = {cell_id for named in self._named for _, cell_id, _ in named}
         # Every place a card stands in: the drawing's cards that are not drawn again, which the save puts back where
         # they stood, and each card placed since.
-        self._taken: List[Box] = [box for name, box in kept.thin_slice_cards().items() if name not in drawn]
+        self._taken = _TakenPlaces(self._pitch, [box for name, box in kept.thin_slice_cards().items() if name not in drawn])
         self.cards: List[List[Tuple[str, Story, Box]]] = [[] for _ in layout.lanes]
         self.columns: List[Box] = self._laid_columns()
 
@@ -671,15 +672,56 @@ class _ThinSlicePlaces:
         across = max(1, int((at.width - DrawIOIncrement.card_gap - DiagramStory.size) // self._pitch) + 1)
         inside = (self._place(first, row, slot) for row in range(rows) for slot in range(across))
         beyond = (self._place(first, 0, slot) for slot in itertools.count(across))
-        return next(place for place in itertools.chain(inside, beyond) if not self._is_taken(place))
+        return next(place for place in itertools.chain(inside, beyond) if not self._taken.overlaps(place))
 
     def _place(self, first: Box, row: int, slot: int) -> Box:
         """The card place slot steps along row of the column whose first card place is first."""
         return Box(first.x + slot * self._pitch, first.y + row * self._pitch, first.w, first.h)
 
-    def _is_taken(self, place: Box) -> bool:
-        return any(place.x < card.x + card.w and card.x < place.x + place.w and place.y < card.y + card.h and card.y < place.y + place.h
-                   for card in self._taken)
+
+
+class _TakenPlaces:
+    """The places cards stand in on a thin slice drawing, each kept in every square of a grid, pitch on a side, that it
+    reaches, so a place is checked against the cards in its own squares rather than against every card drawn: on this
+    repository's thin slice that check, asked for every free place tried, was asked about four million times a render
+    (card 2f5349326f11)."""
+
+    # A card reaching more squares than this, along either side, is checked against every place instead.
+    _MOST_SQUARES = 64
+
+    def __init__(self, pitch: float, cards: List[Box]) -> None:
+        self._pitch = pitch
+        self._squares: Dict[Tuple[int, int], List[Box]] = {}
+        self._wide: List[Box] = []
+        self.extend(cards)
+
+    def append(self, card: Box) -> None:
+        """Note card as standing where its box is."""
+        columns, rows = self._reach(card.x, card.w), self._reach(card.y, card.h)
+        if len(columns) > self._MOST_SQUARES or len(rows) > self._MOST_SQUARES:
+            self._wide.append(card)
+            return
+        for column in columns:
+            for row in rows:
+                self._squares.setdefault((column, row), []).append(card)
+
+    def extend(self, cards: Iterable[Box]) -> None:
+        for card in cards:
+            self.append(card)
+
+    def overlaps(self, place: Box) -> bool:
+        """Whether a card stands anywhere inside place, edges touching not counted."""
+        near = [card for column in self._reach(place.x, place.w) for row in self._reach(place.y, place.h) for card in self._squares.get((column, row), ())]
+        return any(_overlapping(place, card) for card in itertools.chain(near, self._wide))
+
+    def _reach(self, start: float, length: float) -> range:
+        """The squares along one side from start to start and length, whichever way length runs."""
+        low, high = min(start, start + length), max(start, start + length)
+        return range(math.floor(low / self._pitch), math.floor(high / self._pitch) + 1)
+
+
+def _overlapping(place: Box, card: Box) -> bool:
+    return place.x < card.x + card.w and card.x < place.x + place.w and place.y < card.y + card.h and card.y < place.y + place.h
 
 
 class _ThinSliceDrawing(ThinSliceSurface):

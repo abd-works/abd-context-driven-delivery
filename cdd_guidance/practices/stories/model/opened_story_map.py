@@ -86,6 +86,9 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # The last change of the session graph's change log when the map was last shown: an edit on it made after
         # another edit is made on the map shown again.
         self.shown_at = 0
+        # How many changes the session's graph had counted when the map was last shown (``build.revision``): with
+        # shown_at, what says the graph holds what it held then (``keep_held_still``).
+        self._shown_revision = -1
         # The map last shown from the graph, which stands for the graph as held while no edit is made since.
         self._shown: StoryMap | None = None
         # The thin slice's text as the map was last shown, so a save merges its own change to the increments into the
@@ -1187,8 +1190,14 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # The Stories formats import the story map's module, which imports this one.
         from cdd_guidance.practices.stories.stories_formats import drawn_key
 
-        if self._shown is not None and self._model is self._shown and self.shown_at == self.graph.changes.last_position:
+        if self._shown is not None and self._model is self._shown and self._held_as_shown:
             HeldStill.keep(drawn_key([self._path]), self._shown)
+
+    @property
+    def _held_as_shown(self) -> bool:
+        """Whether the session's graph has changed in nothing since the map was last shown: its change log holds the same
+        last change and it counted no change."""
+        return self.shown_at == self.graph.changes.last_position and self._shown_revision == self.graph.build.revision
 
     def _shown_as_held(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file now, without making the graph current first: what an
@@ -1202,6 +1211,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             self._model = shown
             self._shown = shown
             self.shown_at = self.graph.changes.last_position
+            self._shown_revision = self.graph.build.revision
             self._read_from = self._path
             self._shown_slice = self._slice_now()
             self._headed_shown = _headed_parts(shown)
@@ -1341,6 +1351,9 @@ class UnopenedStoryMap:
     def shown_with_hand_edits(self) -> StoryMap:
         """A map opened from no file has no file a hand could change: it is shown as it is."""
         return self._model
+
+    def keep_held_still(self) -> None:
+        """A map opened from no file was made from no graph, so no render of the graph draws it: nothing is kept."""
 
     def links_followed(self) -> LinksFollowed:
         """No graph reads a map opened from no file, so no link to it is followed: its save is refused."""

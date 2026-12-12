@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from functools import cached_property
 from typing import Any, Callable, Dict, List, NamedTuple, Optional
 
@@ -136,11 +137,6 @@ class DiagramStoryCell:
     def spans(self, across: float) -> bool:
         return self.x <= across < self.x + self.width
 
-    def story_below(self, stories: List["DiagramStoryCell"]) -> Optional["DiagramStoryCell"]:
-        """The story an actor names: the nearest one beneath it in the same column."""
-        column = [story for story in stories if story.spans(self.center) and story.y > self.y]
-        return min(column, key=lambda story: story.y, default=None)
-
     def beneath(self, bars: List["DiagramStoryCell"], across: Optional[float] = None) -> Optional["DiagramStoryCell"]:
         """The deepest bar spanning this cell's center, or ``across`` when given; the nearest bar when the cell was
         dragged past every bar's edge."""
@@ -160,6 +156,44 @@ class DiagramStoryCell:
         if named is not None and (over is None or over is named or named_id.startswith(f"{over.cell_id}/")):
             return named
         return self.beneath(bars)
+
+
+class _StoriesInColumns:
+    """Story cells kept by the stretches of the drawing's width each spans, so the story an actor names, the nearest one
+    beneath it in the same column, is looked for among the stories spanning the actor's middle rather than among every
+    story: on this repository's story map that search ran once for every actor over every story (card 2f5349326f11)."""
+
+    # How wide each stretch is, in the drawing's units.
+    _STRETCH = 40.0
+    # A story spanning more stretches than this is looked at for every actor instead.
+    _MOST_STRETCHES = 256
+
+    def __init__(self, stories: List[DiagramStoryCell]) -> None:
+        self._stories = stories
+        self._by_stretch: Dict[int, List[tuple]] = {}
+        self._wide: List[tuple] = []
+        for place, story in enumerate(stories):
+            self._kept(place, story)
+
+    def _kept(self, place: int, story: DiagramStoryCell) -> None:
+        if not (story.width > 0 and math.isfinite(story.x) and math.isfinite(story.x + story.width)):
+            # A story no middle lies within, or one too far out to place, is looked at for every actor.
+            self._wide.append((place, story))
+            return
+        first, last = math.floor(story.x / self._STRETCH), math.floor((story.x + story.width) / self._STRETCH)
+        if last - first > self._MOST_STRETCHES:
+            self._wide.append((place, story))
+            return
+        for stretch in range(first, last + 1):
+            self._by_stretch.setdefault(stretch, []).append((place, story))
+
+    def below(self, actor: DiagramStoryCell) -> Optional[DiagramStoryCell]:
+        """The story actor names: the nearest one beneath it in the same column, the first of them in the order the
+        stories were given when several are as near."""
+        across = actor.center
+        near = self._by_stretch.get(math.floor(across / self._STRETCH), []) if math.isfinite(across) else list(enumerate(self._stories))
+        column = [(story.y, place, story) for place, story in [*near, *self._wide] if story.spans(across) and story.y > actor.y]
+        return min(column, key=lambda each: (each[0], each[1]))[2] if column else None
 
 
 class DiagramStory(Story, DiagramStoryNode):
@@ -289,8 +323,9 @@ class DiagramStoryMap(StoryMap):
         found: Dict[int, DiagramStoryCell] = {}
         by_id = {story.cell_id: story for story in stories if story.cell_id}
         placed = []
+        columns = _StoriesInColumns(stories)
         for actor in actors:
-            below = actor.story_below(stories)
+            below = columns.below(actor)
             own = self._own_story_of(actor, by_id, below)
             if own is not None:
                 found[id(own)] = actor
@@ -472,7 +507,8 @@ class ThinSliceLayout:
     def __init__(self, story_map: "DiagramStoryMap", spacing: CardSpacing) -> None:
         self._epics = list(story_map.epics)
         held = [(epic, sub, node) for epic in self._epics for sub in (epic.epics or [epic]) for node in self._columns_of(sub)]
-        self.lanes = [ThinSliceLane(increment, self._by_column(increment, held)) for increment in story_map.increments]
+        columns = self._column_of_name(held)
+        self.lanes = [ThinSliceLane(increment, self._by_column(increment, columns, len(held))) for increment in story_map.increments]
         widths = [max([1] + [len(lane.stories.get(index, [])) for lane in self.lanes]) * spacing.pitch + spacing.gap for index in range(len(held))]
         starts = [spacing.left + sum(widths[:index]) for index in range(len(held))]
         self.columns = [ThinSliceColumn(epic, sub, node, x, width) for (epic, sub, node), x, width in zip(held, starts, widths)]
@@ -482,14 +518,22 @@ class ThinSliceLayout:
         epic, so a sub-epic with nothing in it still has room for its header."""
         return [node for node in [sub, *sub.descendants.epics()] if node.stories or not node.epics]
 
-    def _by_column(self, increment: Increment, held: List[tuple]) -> Dict[int, List[Story]]:
-        """The increment's stories by the column of the epic that holds each as its own, in the increment's order; a
-        story the map lacks goes under the last column."""
+    def _column_of_name(self, held: List[tuple]) -> Dict[str, int]:
+        """Each name a story of held's epics has, mapped to the first column whose epic holds a story of that name as its
+        own: found once for every increment, where a search of every column for each story of each increment took a
+        tenth of a second on this repository's thin slice (card 2f5349326f11)."""
+        columns: Dict[str, int] = {}
+        for index, (*_, node) in enumerate(held):
+            for own in node.stories:
+                columns.setdefault(own.name, index)
+        return columns
+
+    def _by_column(self, increment: Increment, columns: Dict[str, int], count: int) -> Dict[int, List[Story]]:
+        """The increment's stories by the column of the epic that holds each as its own (columns, by the story's name),
+        in the increment's order; a story the map lacks goes under the last of the count columns."""
         by_column: Dict[int, List[Story]] = {}
         for story in increment.stories:
-            column = next((index for index, (*_, node) in enumerate(held)
-                           if any(own.name == story.name for own in node.stories)), len(held) - 1)
-            by_column.setdefault(column, []).append(story)
+            by_column.setdefault(columns.get(story.name, count - 1), []).append(story)
         return by_column
 
     @property

@@ -555,7 +555,7 @@ class StoryNode(PersistentNode, ABC):
 
     def keep_models_held_still(self) -> None:
         """Keep the story map this node stands on, when the graph took no edit since it was shown, as the map each
-        drawing's render before the edit draws (``OpenedStoryMap.keep_held_still``)."""
+        drawing's render draws, before the edit or once the graph took it (``OpenedStoryMap.keep_held_still``)."""
         self.story_map.opened.keep_held_still()
 
     def other_drawings_before(self) -> Dict[str, Dict[str, DrawnBefore]]:
