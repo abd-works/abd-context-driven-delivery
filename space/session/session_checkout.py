@@ -78,18 +78,36 @@ class SessionCheckout:
     @property
     def own_worktree(self) -> Repo | None:
         """The linked worktree of the session's own: the one recorded while git lists it among this repository's
-        worktrees, else the one its branch is checked out in; none for main, a closed session, whose close removed its
-        worktree before its record moved to the closed sessions' folder, or a session with no worktree of its own. A
+        worktrees, else the one its branch is checked out in; none for main, a closed session whose close removed its
+        worktree, or a session with no worktree of its own. A
         recorded folder git does not list is another repository's checkout, such as the one a clone's committed
-        session.json names, so the session never reads or writes its work there. A board read places every session,
-        most of them closed, and looking for a closed one's branch, long removed, held its overview for a third of its
-        time (#208)."""
-        if not self._has_own_branch or self._session.is_closed:
+        session.json names, so the session never reads or writes its work there.
+
+        A closed session keeps the worktree its close left, since deleting it is a step the person may leave unticked,
+        and its log and handoffs are there; it finds that worktree from git's listing alone, by its record or by the
+        branch it names, and never asks git for its branch: a board read places every session, most of them closed, and
+        looking for each closed one's branch, long removed, held its overview for a third of its time (#208)."""
+        if not self._has_own_branch:
             return None
         recorded = str(self._session.record.fields.worktree or "").strip()
         sessions = self._session.sessions
-        folder = Path(recorded).resolve() if recorded and sessions.worktrees.has(Path(recorded)) else sessions.worktrees.of_branch(self.branch.name)
+        if self._session.is_closed:
+            folder = self._kept_worktree(recorded)
+        elif recorded and sessions.worktrees.has(Path(recorded)):
+            folder = Path(recorded).resolve()
+        else:
+            folder = sessions.worktrees.of_branch(self.branch.name)
         return sessions.repo.worktrees.repository_at(folder) if folder is not None else None
+
+    def _kept_worktree(self, recorded: str) -> Path | None:
+        """The worktree a closed session's close left on disk: the recorded one while git lists it, else the one its
+        recorded branch, or a branch named as the session, is open in; none once its folder is gone."""
+        worktrees = self._session.sessions.worktrees
+        if recorded and worktrees.has(Path(recorded)):
+            folder = Path(recorded).resolve()
+        else:
+            folder = worktrees.of_branch(str(self._session.record.fields.branch or "") or self._session.name)
+        return folder if folder is not None and folder.is_dir() else None
 
     @property
     def repo(self) -> Repo:

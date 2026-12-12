@@ -529,11 +529,20 @@ with description("a session"):
                 with it("should leave its work in its worktree"):
                     expect(self.session.work_folder).to(equal(self.worktree / ".sessions" / "alpha"))
 
-                # A board read places every session, most of them closed, and looking for each closed one's branch, long
-                # removed, held board.overview for a third of its time (#208): a close removes the worktree before the
-                # record moves, so a closed session has none of its own.
-                with it("should have no worktree of its own once the board reads it among the closed sessions"):
-                    expect(self.session.checkout.own_worktree).to(equal(None))
+                # Deleting the worktree is a close step the person may leave unticked: a later read of the closed
+                # session, such as the board's, still finds its work, its log among it, in the worktree kept.
+                with context("that the board reads again"):
+                    with before.each:
+                        self.read_again = Sessions(self.repo).named("alpha")
+
+                    with it("should keep its worktree as its own"):
+                        expect(self.read_again.checkout.own_worktree.root.resolve()).to(equal(self.worktree))
+
+                    with it("should read its work in its worktree"):
+                        expect(self.read_again.work_folder).to(equal(self.worktree / ".sessions" / "alpha"))
+
+                    with it("should read the log its work wrote there"):
+                        expect(any("--- 1" in entry.text for entry in self.read_again.log.entries)).to(equal(True))
 
             # Closing a ticket merges its branch first, which brings its work folder beside its record, then deletes the
             # worktree; the record's move then takes that work along.
@@ -546,6 +555,26 @@ with description("a session"):
 
                 with it("should keep its work beside its record among the closed sessions"):
                     expect(self.session.work_folder).to(equal(self.repo.resolve() / ".sessions" / "_complete" / "alpha"))
+
+                # A board read places every session, most of them closed, and asking git for each closed one's branch,
+                # long removed, held board.overview for a third of its time (#208).
+                with context("that the board reads again"):
+                    with before.each:
+                        self.branches_asked = []
+                        asked = Repo.branch_named
+                        self.patched = patch.object(Repo, "branch_named", lambda repo, name: self.branches_asked.append(name) or asked(repo, name))
+                        self.patched.start()
+                        self.read_again = Sessions(self.repo).named("alpha")
+                        self.worktree_found = self.read_again.checkout.own_worktree
+
+                    with after.each:
+                        self.patched.stop()
+
+                    with it("should have no worktree of its own"):
+                        expect(self.worktree_found).to(equal(None))
+
+                    with it("should ask git for no branch"):
+                        expect(self.branches_asked).to(equal([]))
 
             # The board and the chat bar name the active ticket by the open session's name, so it follows the worktree
             # as current does: the ticket's own chat shows the ticket, not main.
