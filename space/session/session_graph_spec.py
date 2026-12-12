@@ -21,6 +21,7 @@ from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from harness.agent_tools.progress import report_progress
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.explorer import ExplorerEntry
 from harness.graph.graph import Graph
@@ -292,6 +293,40 @@ with description("a session's graph"):
 
         with it("should make the graph current without waiting for the warm read"):
             expect(self.answered).to(equal(True))
+
+    # #211: the open sessions' warm reads restore their saved graphs one at a time as the server starts; a call on a
+    # session whose warm read still waits its turn behind another session's makes its own graph current at once.
+    with context("warmed while another session's warm read holds the background's turn, then made current"):
+        with before.all:
+            def warmed_behind_another(session):
+                holding, done = threading.Event(), threading.Event()
+
+                def other_session_restoring():
+                    with BACKGROUND_RUNS.running("warm-graph-other"), BACKGROUND_RUNS.one_at_a_time():
+                        holding.set()
+                        done.wait(5)
+
+                other = threading.Thread(target=other_session_restoring, daemon=True)
+                other.start()
+                holding.wait(1)
+                try:
+                    with patch.object(Graph, "load_json", return_value=None):
+                        session.session_graph.warm()
+                        while not THREAD_WAITS.is_waiting(session.session_graph._warming.ident):
+                            time.sleep(0.001)
+                        began = time.perf_counter()
+                        session.session_graph.current()
+                        took = time.perf_counter() - began
+                finally:
+                    done.set()
+                    other.join(5)
+                    session.session_graph._warming.join(5)
+                return took
+
+            self.took = _read_once(warmed_behind_another)
+
+        with it("should make the graph current without waiting for the other session's restore"):
+            expect(self.took).to(be_below(0.5))
 
     # A view never builds the graph (CDR 0005 §1): once the whole graph is current, a practice switched on, another
     # file list, or a node filter only narrows it.

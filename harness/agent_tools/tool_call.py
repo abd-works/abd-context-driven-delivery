@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -104,11 +106,21 @@ class CallsBeingAnswered:
 
     def __init__(self) -> None:
         self._answering: ContextVar[ToolCall | None] = ContextVar("answering_call", default=None)
+        # When each thread answering a call began its outermost one, by the thread, so a run in the background gives
+        # way to the calls running beside it (``BackgroundRuns``, #211).
+        self._began: dict[int, float] = {}
+        self._guard = threading.Lock()
 
     @property
     def current(self) -> ToolCall | None:
         """The call a tool is answering now on this thread; none outside a call."""
         return self._answering.get()
+
+    @property
+    def threads_answering(self) -> dict[int, float]:
+        """Each thread answering a call now, with when it began its outermost one (``time.monotonic``)."""
+        with self._guard:
+            return dict(self._began)
 
     @contextmanager
     def answering(self, call: ToolCall) -> Iterator[ToolCall]:
@@ -117,11 +129,19 @@ class CallsBeingAnswered:
         outer = self._answering.get()
         if outer is not None and call.reporter is None:
             call.reporter = outer.reporter
+        thread = threading.get_ident()
+        with self._guard:
+            outermost = thread not in self._began
+            if outermost:
+                self._began[thread] = time.monotonic()
         token = self._answering.set(call)
         try:
             yield call
         finally:
             self._answering.reset(token)
+            if outermost:
+                with self._guard:
+                    self._began.pop(thread, None)
 
 
 CALLS_BEING_ANSWERED = CallsBeingAnswered()

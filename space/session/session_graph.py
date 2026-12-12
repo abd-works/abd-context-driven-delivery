@@ -233,8 +233,9 @@ class SessionGraph(WriteFailuresTold):
         any more, so the read builds in a worker and the changes it makes are written to the graph's file once they stop
         (#157): a restart that comes later then loads them instead of reading the same files again. It is a run in the
         background (``BACKGROUND_RUNS``): a saved graph it restores gives way to the calls beside it, and the slow-call
-        watch names it (#207)."""
-        with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"):
+        watch names it (#207). The open sessions' warm reads take turns (``BACKGROUND_RUNS.one_at_a_time``), so one
+        session's saved graph is restored at a time, never every one at once as the server starts (#211)."""
+        with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"), BACKGROUND_RUNS.one_at_a_time():
             self._warmed_here(call)
 
     def _warmed_here(self, call: ToolCall | None) -> None:
@@ -255,15 +256,14 @@ class SessionGraph(WriteFailuresTold):
         turn (``_takes_the_log_turn``), or the graph already holds the whole working copy as saved: a view then answers from it at once, as ``GraphReads.current`` reads a graph as
         last held while another call changes it, and the warm read's changed files reach the next read. While it waits,
         it tells its own caller every few seconds what the warm read last said it is doing, so a client waiting minutes
-        for a whole read begun as the server started hears progress and does not give up on the call."""
+        for a whole read begun as the server started hears progress and does not give up on the call. A warm read still
+        waiting its turn behind another session's is not waited for: the call makes the graph current itself, at once
+        (#211)."""
         warming = self._warming
         if warming is None or warming is threading.current_thread() or self.graph.reads.holds_whole_read or self._takes_the_log_turn:
             return
         with THREAD_WAITS.waiting():
-            warming.join(WAIT_REPORT_SECONDS)
-            while warming.is_alive():
-                report_progress(self._warm_waited_for)
-                warming.join(WAIT_REPORT_SECONDS)
+            BACKGROUND_RUNS.joined(warming, lambda: report_progress(self._warm_waited_for), WAIT_REPORT_SECONDS)
 
     @property
     def _takes_the_log_turn(self) -> bool:

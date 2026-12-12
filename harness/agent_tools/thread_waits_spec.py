@@ -8,7 +8,7 @@ from unittest.mock import patch
 from expects import be, be_above, be_below, contain, equal, expect
 from mamba import before, context, description, it
 
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS, GIVE_WAY_EVERY, GIVE_WAY_SECONDS, THREAD_WAITS, WaitedLock, WaitedTurn
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, CALLS_GO_FIRST_SECONDS, GIVE_WAY_EVERY, GIVE_WAY_SECONDS, THREAD_WAITS, WaitedLock, WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
@@ -243,6 +243,65 @@ def _wait(seconds: float) -> None:
         time.sleep(seconds)
 
 
+class _CallBeside:
+    """A call answered on another thread for seconds, running Python or waiting, and when it ended."""
+
+    def __init__(self, seconds: float, waits: bool = False) -> None:
+        self.ended = 0.0
+        self._seconds = seconds
+        self._waits = waits
+        self._began = threading.Event()
+        self._thread = threading.Thread(target=self._answer)
+
+    def __enter__(self) -> "_CallBeside":
+        self._thread.start()
+        self._began.wait(1)
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        self._thread.join(1)
+
+    def _answer(self) -> None:
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(tool="board.overview"))):
+            self._began.set()
+            if self._waits:
+                _wait(self._seconds)
+            else:
+                time.sleep(self._seconds)
+        self.ended = time.perf_counter()
+
+
+def _gone_through_in_the_background() -> float:
+    """When this thread, running in the background, went through one batch of items and its pause."""
+    with BACKGROUND_RUNS.running("warm-up"):
+        list(BACKGROUND_RUNS.through(range(GIVE_WAY_EVERY)))
+    return time.perf_counter()
+
+
+def _turn_held_beside(work) -> None:
+    """Run work while another thread, running in the background, holds the background's turn."""
+    holding, done = threading.Event(), threading.Event()
+
+    def restore():
+        with BACKGROUND_RUNS.running("warm-graph-other"), BACKGROUND_RUNS.one_at_a_time():
+            holding.set()
+            done.wait(1)
+
+    other = threading.Thread(target=restore)
+    other.start()
+    holding.wait(1)
+    try:
+        work()
+    finally:
+        done.set()
+        other.join(1)
+
+
+def _queued_behind_the_turn() -> None:
+    with BACKGROUND_RUNS.running("warm-graph-queued"), BACKGROUND_RUNS.one_at_a_time():
+        pass
+
+
 class Paused:
     """The pauses a run in the background makes to give way, counted in place of sleeping them."""
 
@@ -294,6 +353,64 @@ with description("a long run of Python in the background"):
                 with BACKGROUND_RUNS.running("warm-up"):
                     pass
                 expect(BACKGROUND_RUNS.now).to(equal([]))
+
+        # #211: three warm reads restoring large saved graphs at a start stretched board.overview to over 10 s.
+        with context("while a call begun under a second ago runs Python on another thread"):
+
+            with it("should wait at its pause until that call ends"):
+                with _CallBeside(0.03) as call:
+                    finished = _gone_through_in_the_background()
+                expect(finished).to(be_above(call.ended))
+
+        with context("while a call on another thread only waits"):
+
+            with it("should not wait for that call"):
+                with _CallBeside(0.08, waits=True) as call:
+                    finished = _gone_through_in_the_background()
+                expect(finished).to(be_below(call.ended))
+
+        with context("while a call on another thread has run longer than a second"):
+
+            with it("should not wait for that call"):
+                with patch("harness.agent_tools.thread_waits.CALLS_GO_FIRST_SECONDS", 0.0), _CallBeside(0.08) as call:
+                    finished = _gone_through_in_the_background()
+                expect(finished).to(be_below(call.ended))
+
+        with context("that restores a saved graph while another such run holds the background's turn"):
+
+            with it("should begin only once the other lets go of the turn"):
+                began: list[float] = []
+                let_go: list[float] = []
+
+                def mine():
+                    with BACKGROUND_RUNS.running("warm-graph-mine"), BACKGROUND_RUNS.one_at_a_time():
+                        began.append(time.perf_counter())
+
+                def work():
+                    waiting = threading.Thread(target=mine)
+                    waiting.start()
+                    time.sleep(0.02)
+                    let_go.append(time.perf_counter())
+                    return waiting
+
+                waiting: list[threading.Thread] = []
+                _turn_held_beside(lambda: waiting.append(work()))
+                waiting[0].join(1)
+                expect(began[0]).to(be_above(let_go[0]))
+
+            with it("should not be waited for by a call that waits for it to end"):
+                def waited_for() -> None:
+                    queued = threading.Thread(target=_queued_behind_the_turn)
+                    queued.start()
+                    while queued.ident is None or not THREAD_WAITS.is_waiting(queued.ident):
+                        time.sleep(0.001)
+                    began = time.perf_counter()
+                    BACKGROUND_RUNS.joined(queued, lambda: None, 10.0)
+                    took.append(time.perf_counter() - began)
+
+                took: list[float] = []
+                _turn_held_beside(waited_for)
+                expect(took[0]).to(be_below(0.05))
 
     with context("on a thread that answers a call or makes an edit"):
 

@@ -1,6 +1,7 @@
 """Specs for the project a tool call works on, which follows the folder its chat works in now."""
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -10,7 +11,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
-from harness.agent_tools.tool_call import SessionOpening, SessionsNotLoaded, ToolCall
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, SessionOpening, SessionsNotLoaded, ToolCall
 
 
 with description("a tool call a chat sent"):
@@ -76,3 +77,23 @@ with description("a session asked for by its file in a process where no sessions
     with it("should refuse, naming the session file"):
         opening = lambda: SessionOpening().named_in(".sessions/sign-up/session.json", ToolCall({}, Path(".")))
         expect(opening).to(raise_error(SessionsNotLoaded, contain(".sessions/sign-up/session.json")))
+
+
+# #211: a run in the background gives way to the calls running beside it, so it asks which threads answer a call.
+with description("a call being answered on a thread"):
+    with it("should name that thread among the threads answering a call"):
+        with CALLS_BEING_ANSWERED.answering(ToolCall()):
+            expect(list(CALLS_BEING_ANSWERED.threads_answering)).to(contain(threading.get_ident()))
+
+    with context("inside another call on the same thread"):
+        with it("should keep the thread named until the outer call ends"):
+            with CALLS_BEING_ANSWERED.answering(ToolCall()):
+                with CALLS_BEING_ANSWERED.answering(ToolCall()):
+                    pass
+                expect(list(CALLS_BEING_ANSWERED.threads_answering)).to(contain(threading.get_ident()))
+
+    with context("that has ended"):
+        with it("should no longer name the thread"):
+            with CALLS_BEING_ANSWERED.answering(ToolCall()):
+                pass
+            expect(list(CALLS_BEING_ANSWERED.threads_answering)).not_to(contain(threading.get_ident()))
