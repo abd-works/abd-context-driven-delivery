@@ -232,11 +232,18 @@ class NodeLines:
         """Every node the graph read from this file, in every practice it holds, since a code file one practice reads
         as classes another reads as building blocks: its source and each other place it is written in this file moved
         as line_after moves a line, and each line a fact of its practice's own keeps (``PracticeReading.lines_moved``);
-        and each practice's node of the file itself read again (``_file_read_again``). The file's count of lines is read
+        and each practice's node of the file itself read again (``_file_read_again``). A line_after that moves no line
+        moves no node, so only the file's node is read again. The file's count of lines is read
         once, not for each node, since finding the file's text resolves its path."""
         last, file = len(self._file_lines), self._file
+        moves = not getattr(line_after, "moves_no_line", False)
         for practice_nodes in self._practices_reading():
             held = practice_nodes.file_node(file)
+            if not moves:
+                # Lines written over by as many lines, as a rename writes a heading, move no node: walking every node
+                # of every practice to move none took 40 to 50 ms of a story's rename on this repository, twice.
+                self._file_read_again(held)
+                continue
             reading = practice_nodes.practice.reading
             own_lines = reading.moves_lines_of_its_own
             # Every node of every practice is walked, so each is asked only what can move it: whether it is read from
@@ -320,6 +327,8 @@ def _replaced(start: int, end: int, added: int) -> Callable[[int], int]:
     if not added:
         # The lines taken out, which a node holding them at its end keeps its end by (``NodeLines._move_source``).
         line_after.span = (start, end)
+    # As many lines written over as were there move no line (``NodeLines._moved``).
+    line_after.moves_no_line = added == removed
     return line_after
 
 
