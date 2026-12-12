@@ -92,8 +92,10 @@ class IncreaseReusePerStory(PracticeGraphRule):
     def _code_lines(self, context: "RuleCheckContext") -> int:
         """The lines of the operations read from production code files, not from a model document or a test."""
         operations: list["Node"] = context.nodes("Operation")
-        production = [operation for operation in operations if self._is_production_code(context, operation.source.file or "")]
-        return sum(operation.get_fact("line_count", 0) or 0 for operation in production)
+        # Each file is weighed once: the graph holds tens of thousands of operations in a few thousand files.
+        files = {operation.source.file or "" for operation in operations}
+        production = {file for file in files if self._is_production_code(context, file)}
+        return sum(operation.get_fact("line_count", 0) or 0 for operation in operations if (operation.source.file or "") in production)
 
     def _is_production_code(self, context: "RuleCheckContext", file: str) -> bool:
         return Path(file).suffix in _CODE_SUFFIXES and context.practice.is_production_code(file)
