@@ -639,7 +639,10 @@ class KeptFile:
     def registered_names(self, registries: tuple[str, ...]) -> frozenset[str]:
         """Each name a call of one of registries lists in the file."""
         if registries not in self._registered:
-            calls = [re.compile(rf"(?<![\w.]){re.escape(registry)}\(([^()]*)\)") for registry in registries]
+            # A registry the text does not write is not searched for: most files call none, and searching every code file
+            # of this repository for each registry took a second of the first refresh after a start (card 2f5349326f11).
+            written = [registry for registry in registries if registry in self._text]
+            calls = [re.compile(rf"(?<![\w.]){re.escape(registry)}\(([^()]*)\)") for registry in written]
             self._registered[registries] = frozenset(name for call in calls for listed in call.findall(self._text) for name in _NAME.findall(listed))
         return self._registered[registries]
 
