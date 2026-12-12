@@ -141,3 +141,35 @@ Found, not in this pass: a refresh measures a module's longest file and least ma
 again alone (the module `harness/graph`: longest_file_lines 56 from graph_temp_folders.py after a refresh, 1,599 from
 graph.py after a whole read), so limit-module-file-lines and keep-module-files-maintainable can differ between the two;
 likely part of the 1,247 violation differences between a whole read and a refresh.
+
+## Done: the code-use rules declare what they read; a module's measures over all its files (7c4fb5fd9, 8ad84d67d)
+
+Clone, server code imported from the main checkout, a statement added to a body of the DDD reading module, no profiler:
+
+| What was timed | Before (60efcba00) | After (7c4fb5fd9) | Change |
+|---|---|---|---|
+| The whole refresh | 7.86 s | 6.88 s | better |
+| The rules (`_check`) | 1.49 s | 0.98 s | better |
+| The six code-use rules | 0.42 s | none run | better |
+| Clean Engineering's node pass | 0.25 s (31,690 nodes) | 0.10 s | better |
+| Stories' check, mostly the rule reach's records of every node | 0.43 s | 0.40 s | about the same |
+
+- The six code-use rules declare their facts and edge kinds (`_CodeUseRule.reads`), and run again only when the
+  refresh's change reaches those, or the project's ways may reach something else (`CodeReach.reaches_as_before`).
+  What they found stays on the nodes read again, at the lines they moved to. `code_use_reads_heavy_spec` records what
+  each reads and fails on anything its declaration leaves out. Nine edits and put-backs give the same 513,808
+  violation lines, lines included, as the code before.
+- A refresh takes a module's measures over all its files, keeping each file's answers on the module
+  (`files_measured`). The two violations only a whole read held (limit-module-file-lines and
+  keep-module-files-maintainable on `harness/graph`) are gone: 1,247 differences to 1,245. The 1,245 left are
+  conforms-to-schema violations that only the refreshed graph holds (Stories 1,033, BDD 206, Clean Engineering 3, DDD
+  2, UX 1), against a saved clone graph; they were there before both changes. Whether the saved graph or the refresh is
+  wrong is still to find.
+- #213 (card cf99ee2c1753, 45a704f2d): a saved graph restored in the background gives older calls running Python nine
+  tenths of the interpreter and pauses every 2 ms. board.overview beside a 60 MB restore: 1.11 s before, 0.33 s after.
+
+Next, by what they save: the whole-practice checks that still run on a line move (eliminate-duplication 0.10 s,
+increase-reuse-per-story 0.06 s, conforms-to-schema 0.04 s in each of five practices, and four DDD-shaped checks),
+each declaring what it reads as the code-use rules do; the rule reach's records (0.40 s); DDD's declaration; then
+JsonParts.methods_set_off (4 after a refresh, 5 after a whole read), Clean Engineering's compared facts, call links and
+code read, and SettledHeap.settle.
