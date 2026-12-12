@@ -63,6 +63,8 @@ class WaysCodeIsReached:
 
     def __init__(self, section: dict[str, Any] | None = None) -> None:
         section = section or {}
+        # The section as the config writes it, which two sets of ways are compared by.
+        self.section = section
         self.decorator_members: dict[str, frozenset[str]] = dict(_base_and_members(str(entry)) for entry in section.get("publishing_decorators") or [])
         self.publishing_decorators = frozenset(self.decorator_members)
         self.registries = list(section.get("registries") or [])
@@ -105,6 +107,10 @@ class CodeReach:
     # What the ways reach in each graph, with the count of the graph's nodes and edges and the config's ways it was
     # worked out for, which goes when the graph does.
     _KEPT: weakref.WeakKeyDictionary[Graph, tuple[int, Any, CodeReach]] = weakref.WeakKeyDictionary()
+    # What the ways reached among each graph's members the last time it was worked out, by the member's id, with what
+    # that answer read (*ReachedMember*), and the ways, registered names and instructed calls it was worked out under.
+    # Kept for each practice whose members were asked about, by its key.
+    _ANSWERS: weakref.WeakKeyDictionary[Graph, dict[str, tuple[tuple, dict[int, ReachedMember]]]] = weakref.WeakKeyDictionary()
 
     def __init__(self, graph: Graph, ways: WaysCodeIsReached) -> None:
         self._graph = graph
@@ -129,6 +135,8 @@ class CodeReach:
         self._receivers_of: dict[tuple[str, int], frozenset[str]] = {}
         # The members each practice's graph holds that the ways reach, by their ids, by the practice's nodes.
         self._reached_in: dict[int, frozenset[int]] = {}
+        # Each class with every class whose facts, members and decorators an answer about one of its members reads.
+        self._read_around: dict[int, tuple[Node, ...]] = {}
 
     @classmethod
     def of(cls, graph: Graph) -> CodeReach:
@@ -159,19 +167,61 @@ class CodeReach:
         return reached
 
     def operations(self, operations: list[Node]) -> list[Node]:
-        """The operations and properties among operations that one of the project's ways reaches."""
+        """The operations and properties among operations that one of the project's ways reaches. A member the graph
+        held the last time this was worked out, at the same line, whose class and every class an answer about it reads
+        are the same nodes (``_classes_read_around``), under the same ways, registered names and instructed calls, keeps
+        that answer: a refresh reads only some files again, and every node of the rest is the node it was, while working
+        each of tens of thousands of members out again took about half a second of each refresh (card 2f5349326f11)."""
+        practice = operations[0].practice.key if operations and operations[0].practice is not None else ""
+        answered = self._ANSWERS.setdefault(self._graph, {})
+        under = self._answered_under()
+        held = answered.get(practice)
+        before = held[1] if held is not None and held[0] == under else {}
         names_by_class: dict[int, set[str]] = {}
         published_by_class: dict[int, set[str]] = {}
+        owners: list[Node | None] = []
+        published: list[bool] = []
         for operation in operations:
             owner = self._owner(operation)
+            kept = before.get(id(operation))
+            owners.append(owner)
+            published.append(kept.published if kept is not None and kept.is_of(operation) else self._is_published(operation))
             if owner is not None:
                 names_by_class.setdefault(id(owner), set()).add(operation.name)
-                if self._is_published(operation):
+                if published[-1]:
                     published_by_class.setdefault(id(owner), set()).add(operation.name)
-        return [
-            operation for operation in operations
-            if self._reaches_operation(operation, names_by_class) or self._overrides_a_published_member(operation, published_by_class)
-        ]
+        answers: dict[int, ReachedMember] = {}
+        found: list[Node] = []
+        for operation, owner, publishes in zip(operations, owners, published):
+            around = self._classes_read_around(owner)
+            kept = before.get(id(operation))
+            if kept is not None and kept.is_of(operation) and kept.read_around(owner, around):
+                reached = kept.reached
+            else:
+                reached = self._reaches_operation(operation, names_by_class) or self._overrides_a_published_member(operation, published_by_class)
+            answers[id(operation)] = ReachedMember(operation, operation.source.start_line, publishes, owner, around, reached)
+            if reached:
+                found.append(operation)
+        answered[practice] = (under, answers)
+        return found
+
+    def _answered_under(self) -> tuple:
+        """What an answer about any member reads besides the member and the classes around it: the ways, the names the
+        registry calls list, and the calls the instruction files name."""
+        registered = frozenset(self._registered_names()) if self._ways.registries else frozenset()
+        return (repr(self._ways.section), registered, frozenset(self._instructed_calls()))
+
+    def _classes_read_around(self, owner: Node | None) -> tuple[Node, ...]:
+        """The class owner, each class it extends, each class that extends it, and each class those extend: whose bases,
+        members and decorators an answer about a member of owner reads."""
+        if owner is None:
+            return ()
+        if id(owner) not in self._read_around:
+            classes = [owner, *self._base_chain(owner)]
+            for extending in self._extending(owner):
+                classes += [extending, *self._base_chain(extending)]
+            self._read_around[id(owner)] = tuple(classes)
+        return self._read_around[id(owner)]
 
     def _overrides_a_published_member(self, operation: Node, published_by_class: dict[int, set[str]]) -> bool:
         """Whether operation overrides a member a base publishes, such as a property a base marks as data, which
@@ -364,6 +414,28 @@ class CodeReach:
             kept = self._kept.file(self._root / file) if file else None
             self._texts[file] = kept.lines if kept is not None else []
         return self._texts[file]
+
+
+class ReachedMember:
+    """What the ways reached of one member, as ``CodeReach.operations`` last answered it: the member and the line it
+    started at, whether a decorator on it publishes it, its class and the classes read around that class, and whether a
+    way reaches it. The nodes are kept, not their ids, so a node made later under a freed id is never taken for one."""
+
+    def __init__(self, member: Node, line: int | None, published: bool, owner: Node | None, around: tuple[Node, ...], reached: bool) -> None:
+        self.member = member
+        self.line = line
+        self.published = published
+        self.owner = owner
+        self.around = around
+        self.reached = reached
+
+    def is_of(self, member: Node) -> bool:
+        """Whether this answers member: the same node, at the same line."""
+        return self.member is member and self.line == member.source.start_line
+
+    def read_around(self, owner: Node | None, around: tuple[Node, ...]) -> bool:
+        """Whether owner and the classes around it are the same nodes, in the same order, as when this was answered."""
+        return owner is self.owner and len(around) == len(self.around) and all(now is then for now, then in zip(around, self.around))
 
 
 class KeptFile:
