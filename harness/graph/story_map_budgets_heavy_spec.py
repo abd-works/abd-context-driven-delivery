@@ -11,9 +11,11 @@ to 1.2 s on a copy of the whole repository, most of it making the story map from
 it, and drawing the story map and the thin slice again after it; a step's rename in a scenarios file took 0.11 to
 0.14 s here and 181 to 206 ms on the whole repository. That evening, with the map an edit saved kept for the next call
 and the lines a rename writes over moving no node, a story's rename took 0.66 to 0.68 s here and 0.84 to 0.99 s on the
-whole repository, and a step's 0.083 to 0.097 s here and 119 to 210 ms on the whole repository. Each edit's budget below is therefore its time here with a
-margin for a loaded machine, so an edit that grows slower fails here and says how long it took, and it comes down to
-the plan's as the story map is made and drawn from less."""
+whole repository, and a step's 0.083 to 0.097 s here and 119 to 210 ms on the whole repository. With only the renamed
+part drawn, and an edit asking only the nodes it changes, a story's rename took 0.20 to 0.27 s here and 135 to 170 ms in
+the cdd server's own settings on the whole repository, and a step renamed or added 0.026 to 0.052 s here and 42 to 66 ms
+there. A step's budgets are therefore the plan's, and a story's rename its time here with a margin for a loaded machine,
+so an edit that grows slower fails here and says how long it took."""
 
 import json
 import shutil
@@ -45,17 +47,18 @@ _TOOLSETS = (
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
+    "cdd_guidance.practices.stories.model.story_map:Scenario",
     "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.actions.validate.validate:Validate",
 )
 # The plan's budget for validate of one fidelity, which it holds.
 _VALIDATE_BUDGET_SECONDS = 2.0
-# A story's rename with every format written: 0.66 to 0.68 s here on the evening of 2026-12-12 (card 2f5349326f11,
-# 53b7dfc57 and f298717fa), so 1.0 s; the plan's budget is 100 ms.
-_STORY_RENAME_BUDGET_SECONDS = 1.0
-# A step's rename in its scenarios file: 0.083 to 0.097 s here on the evening of 2026-12-12, so 0.2 s; the plan's
-# budget is 100 ms.
-_STEP_RENAME_BUDGET_SECONDS = 0.2
+# A story's rename with every format written: 0.20 to 0.27 s here at the end of 2026-12-12 (card 2f5349326f11), so
+# 0.45 s; the plan's budget is 100 ms.
+_STORY_RENAME_BUDGET_SECONDS = 0.45
+# A step renamed, or added, in its scenarios file: the plan's budget, which each holds.
+_STEP_RENAME_BUDGET_SECONDS = 0.1
+_STEP_ADDED_BUDGET_SECONDS = 0.1
 
 
 class _StoryMapProject:
@@ -129,6 +132,11 @@ with description("this repository's story map, with every format of it chosen") 
         self.project.timed("step.rename", file=step["file"], read_path=step["read_path"], name=f"{step['text']} edited")
         edited = self.project.first("Step", step["file"])
         self.step_took, _ = self.project.timed("step.rename", file=edited["file"], read_path=edited["read_path"], name=step["text"])
+        scenario = {"file": step["file"], "read_path": step["read_path"].rsplit("/", 1)[0]}
+        # The first edit that moves lines gathers the nodes by the files they name, which the next finds kept.
+        self.project.timed("scenario.new_step", **scenario, step_type="then", text="the first step added is shown")
+        self.added_took, _ = self.project.timed("scenario.new_step", **scenario, step_type="then", text="the second step added is shown")
+        self.scenarios = self.project.text_of(step["file"])
         self.validate_took, self.report = self.project.timed("validate.validate", guidance=["stories-story-map"], graph=True)
 
     with it("should write the story's name back in the story map's drawing"):
@@ -139,6 +147,10 @@ with description("this repository's story map, with every format of it chosen") 
 
     with it("should rename a step of a scenarios file, every format written, within its budget"):
         expect(self.step_took).to(be_below(_STEP_RENAME_BUDGET_SECONDS))
+
+    with it("should add a step to a scenarios file, every format written, within its budget"):
+        expect(self.scenarios).to(contain("the second step added is shown"))
+        expect(self.added_took).to(be_below(_STEP_ADDED_BUDGET_SECONDS))
 
     with it("should report the story map's validation"):
         expect(self.report).to(contain("Validation report for these artifacts"))
