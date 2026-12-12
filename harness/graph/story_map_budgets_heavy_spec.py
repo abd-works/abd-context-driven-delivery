@@ -47,6 +47,7 @@ _TOOLSETS = (
     "harness.graph.graph:Graph",
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
+    "cdd_guidance.practices.stories.model.story_map:Epic",
     "cdd_guidance.practices.stories.model.story_map:Scenario",
     "cdd_guidance.practices.stories.model.story_map:Step",
     "cdd_guidance.actions.validate.validate:Validate",
@@ -58,6 +59,11 @@ _VALIDATE_BUDGET_SECONDS = 2.0
 _STORY_RENAME_BUDGET_SECONDS = 0.45
 # A step renamed, or added, in its scenarios file: the plan's budget, which each holds.
 _STEP_RENAME_BUDGET_SECONDS = 0.1
+# A story added, or given another actor, draws the story map's drawings again: 0.39 to 0.50 s on a copy of the whole
+# repository, where adding took 0.76 to 0.86 s and another actor 23 s; a story taken off is 0.12 to 0.17 s, where it took
+# 0.77 to 0.83 s (card 2f5349326f11). The plan's budget is 100 ms for each.
+_STORY_ADDED_BUDGET_SECONDS = 0.8
+_STORY_REMOVED_BUDGET_SECONDS = 0.35
 _STEP_ADDED_BUDGET_SECONDS = 0.1
 # A refresh after the four drawings beside the maps changed on disk, which reads no story file: 0.66 to 0.77 s on a copy
 # of the whole repository, where it took 68 to 98 s before card 1fe90e0e984f, and less here.
@@ -142,6 +148,14 @@ with description("this repository's story map, with every format of it chosen") 
         moved = self.project.first("Story", _STORY_MAP)
         self.story_took, _ = self.project.timed("story.rename", file=moved["file"], read_path=moved["read_path"], name=story["name"])
         self.story_name = story["name"]
+        epic = {"file": _STORY_MAP, "read_path": story["read_path"].rsplit("/", 1)[0]}
+        # A story added and taken off again, then each once more: the first of each is the warm-up.
+        new = {"file": _STORY_MAP, "read_path": f"{epic['read_path']}/try-a-new-story"}
+        self.project.timed("epic.new_story", **epic, name="Try A New Story")
+        self.project.timed("story.remove", **new)
+        self.story_added_took, _ = self.project.timed("epic.new_story", **epic, name="Try A New Story")
+        self.actor_took, _ = self.project.timed("story.change_actor", **new, actor="Coach")
+        self.story_removed_took, _ = self.project.timed("story.remove", **new)
         step = self.project.first_scenarios_step()
         self.project.timed("step.rename", file=step["file"], read_path=step["read_path"], name=f"{step['text']} edited")
         edited = self.project.first("Step", step["file"])
@@ -165,6 +179,15 @@ with description("this repository's story map, with every format of it chosen") 
 
     with it("should rename a story, every format written, within its budget"):
         expect(self.story_took).to(be_below(_STORY_RENAME_BUDGET_SECONDS))
+
+    with it("should add a story, every format written, within its budget"):
+        expect(self.story_added_took).to(be_below(_STORY_ADDED_BUDGET_SECONDS))
+
+    with it("should take a story off, every format written, within its budget"):
+        expect(self.story_removed_took).to(be_below(_STORY_REMOVED_BUDGET_SECONDS))
+
+    with it("should give a story another actor, every format written, within its budget"):
+        expect(self.actor_took).to(be_below(_STORY_ADDED_BUDGET_SECONDS))
 
     with it("should rename a step of a scenarios file, every format written, within its budget"):
         expect(self.step_took).to(be_below(_STEP_RENAME_BUDGET_SECONDS))

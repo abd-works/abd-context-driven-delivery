@@ -140,6 +140,6 @@ with story("Switch Format On And Synch It"):
         with when("the Person switches the drawio format on"):
             self.project.call("story-map.activate_format", file=STORY_MAP, format="drawio")
         with then("the drawio badge is red, its tooltip naming the error"):
-            expect(self.project.badge("drawio")["failure"]).to(contain("Not valid draw.io XML"))
+            expect(self.project.badge("drawio")["failure"]).to(contain("cannot be read"))
         with and_("the Change Log keeps both changes"):
             expect(self.project.badge("drawio")["behind"]).to(equal(2))

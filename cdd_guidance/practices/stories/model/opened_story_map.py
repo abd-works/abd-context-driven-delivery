@@ -13,7 +13,7 @@ from harness.graph.location import Location
 from harness.graph.drawn_again import DrawnAgain, DrawnBefore
 from harness.graph.held_still import HeldStill
 from harness.graph.node_lines import NodeLines
-from harness.graph.opened_model import LinesEdit, OpenedModel
+from harness.graph.opened_model import EditKind, LinesEdit, OpenedModel
 from harness.graph.persistent_node import DRAWN_FORMATS
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.guidance.practice_formats import Rendered
@@ -159,25 +159,20 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         delivered = any(part in increment.stories for increment in self._model.increments)
         renamed = {"name": part.name}
         headings = [(place, lambda node=node, place=place: part.rendered_on(node, place, "rename", renamed)) for node in nodes for place in self._practice.reading.headings_of(node) if self._holds_own_lines(place.file)]
-        return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None, headings, renames=True))
+        return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None, headings, EditKind.RENAME))
 
     def save_heading_changed(self, story: StoryNode, operation: str, arguments: dict[str, str]) -> StoryMap:
         """Save a change of story's heading made on the map last shown, the actor it points from (``change_actor``) or
         its kind (``change_kind``), by rendering its heading on the story map with operation's edit (*StoryNode*
-        ``rendered_on``), every other line left as it was, and having the knowledge graph read the map again; answer
-        the map as it then holds it. Refused (``_refused_off_own_lines``) when the story is not written on its own lines
+        ``rendered_on``), every other line left as it was, and giving the knowledge graph's node of the story what its
+        heading now says (*MovedInGraph* ``heading_given``), where reading the whole map again took 23 s on this
+        repository's (card 2f5349326f11); answer the map as it then holds it. Refused (``_refused_off_own_lines``) when the story is not written on its own lines
         of an outline story map."""
         root = Path(self._practice.reading.in_graph.source_root)
         nodes = [node for node in self._nodes_on_own_lines(story) if is_story_map_file(root / node.source.file)]
         if not nodes:
             self._refused_off_own_lines()
-        with self._taking_turns:
-            self._refuse_changed_by_hand()
-            wrote = [story.rendered_on(node, None, operation, arguments) for node in nodes]
-            self._session.session_graph.read_again(sorted({(root / node.source.file).resolve() for node in nodes}))
-        if not all(wrote):
-            self._refused_off_own_lines()
-        return self.shown()
+        return self._save_on_own_lines(LinesEdit(story, nodes, lambda lines, node: story.rendered_on(node, None, operation, arguments), lambda in_graph: in_graph.heading_given(story.read_path, story.actors, story.kind), kind=EditKind.HEADING))
 
     def _slice_renamed(self, old: str, new: str) -> tuple[Path, Callable[[], bool]] | None:
         """The thin slice beside the file, and the write of it with each bullet naming the story called old naming new
@@ -631,7 +626,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         also = self._slice_undelivered(delivered) if delivered else None
         if delivered and also is None:
             self._refused_off_own_lines()
-        return self._save_on_own_lines(LinesEdit(removed, nodes, lambda lines, node: lines.taken_out_with_under() is None, lambda in_graph: in_graph.removed(removed.read_path), also))
+        return self._save_on_own_lines(LinesEdit(removed, nodes, lambda lines, node: lines.taken_out_with_under() is None, lambda in_graph: in_graph.removed(removed.read_path), also, kind=EditKind.REMOVAL))
 
     @property
     def fidelities(self) -> list[FidelityGuidance]:
@@ -737,7 +732,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         (``_drawing_in``), through the practice's formats, keeping what only the drawing held, and the thin slice's
         drawing in format beside it when there is one, as its increments' lanes; each written through the text the
         graph keeps of it, so a drawing changed by hand is refused (*FileChangedOutside*)."""
-        self._drawn_over(self._drawing_in(format), Format(format), self._model)
+        self._drawn_over(self._drawing_in(format), Format(format), self._model, self._path)
         self.slice_drawn_again(format)
 
     def first_drawn(self, format: str) -> bool:
@@ -755,9 +750,9 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # The Stories formats import the story map's module, which imports this one.
         from cdd_guidance.practices.stories.stories_formats import ThinSlicedMap
 
-        drawing = self._slice_drawing(format)
-        if drawing is not None:
-            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model))
+        drawing, file = self._slice_drawing(format), self._slice_path
+        if drawing is not None and file is not None:
+            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model), file)
 
     def slice_renamed(self, format: str, before: DrawnBefore | None, now_path: str) -> None:
         """Draw a rename on the thin slice's drawing in format beside the file, when there is one, from the slice the
@@ -768,14 +763,15 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         if drawing is not None and before is not None:
             DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).renamed(self._practice.formats, self._session.graph, [self._slice_path], before, now_path)
 
-    def slices_drawn_before(self, path: str) -> dict[str, DrawnBefore]:
-        """What the thin slice's drawing in each drawn format beside the file draws before an edit the graph has yet to
-        take of the node at path, by format (*DrawnBefore*), so a removal takes off each lane card it drew before the
+    def slices_drawn_before(self, path: str, operation: str) -> dict[str, DrawnBefore]:
+        """What the thin slice's drawing in each drawn format beside the file draws before operation, an edit the graph
+        has yet to take of the node at path, by format (*DrawnBefore*), so a removal takes off each lane card it drew before the
         removal for the removed node or a node under it, and a rename pairs each card by the path of its node; none for
         a format with no such drawing."""
         root = Path(self._practice.reading.in_graph.source_root)
         drawings = {format: self._slice_drawing(format) for format in DRAWN_FORMATS}
-        return {format: DrawnAgain(self._session.graph.file_texts, drawing, Format(format)).before(self._practice.formats, self._session.graph, self._slice_path, root, path) for format, drawing in drawings.items() if drawing is not None}
+        graph, kept = self._session.graph, DrawnAgain.before_removal if operation == "remove" else DrawnAgain.before
+        return {format: kept(DrawnAgain(graph.file_texts, drawing, Format(format)), self._practice.formats, graph, self._slice_path, root, path) for format, drawing in drawings.items() if drawing is not None}
 
     def slice_taken_out(self, format: str, before: DrawnBefore | None) -> None:
         """Take a removal off the thin slice's drawing in format beside the file, when there is one: each lane card it
@@ -841,7 +837,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
             put_on.append(lines.heading_put_after(added, lines.level + (0 if is_sibling else 1), is_sibling or is_epic))
             return True
 
-        return self._save_on_own_lines(LinesEdit(added, nodes, put, lambda in_graph: self._took(added, in_graph.added_at(put_on[0], under))))
+        return self._save_on_own_lines(LinesEdit(added, nodes, put, lambda in_graph: self._took(added, in_graph.added_at(put_on[0], under)), kind=EditKind.ADDITION))
 
     def _took(self, added: StoryNode, node: Node | None) -> bool:
         """Whether the knowledge graph took added as node, which then names the path added is read at."""
@@ -1224,28 +1220,41 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         return shown
 
     def _shown_after(self, edit: LinesEdit) -> StoryMap:
-        """The map the graph holds once it took edit: for a rename on a story map, the map edited, whose renamed part
-        and the parts under it take their new paths and links from the graph (``GraphStoryMap.take_renamed``), every
-        other part being as the graph holds it already; else the map made from the graph again (``_shown_as_held``), as
-        it is when another part's path ends as the part's old or new one does, whose heading's anchor a file may number
-        by how many are named alike."""
-        # The story map's module imports this one, so the map made from the graph is imported when it is shown.
-        from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
-
-        if not edit.renames or self._model is not self._shown or not is_story_map_file(self._path):
-            return self._shown_as_held()
-        renamed = edit.part
-        node = next((each for each in edit.nodes if each.source.file == self._file_in_graph), None)
-        if node is None:
-            return self._shown_as_held()
-        ends = {path.rsplit("/", 1)[-1] for path in (renamed.read_path, node.path)}
-        if any(part is not renamed and part.read_path.rsplit("/", 1)[-1] in ends for part in self._model.written_parts):
+        """The map the graph holds once it took edit: for a story given another actor or kind, and a story or an epic renamed,
+        added to or removed from a story map, the map edited, whose part renamed or added takes its path and links from the graph
+        (``GraphStoryMap.take_now``), every other part being as the graph holds it already; else the map made from the
+        graph again (``_shown_as_held``), as it is when another part's path ends as the old or new one of a part edited
+        does, whose heading's anchor a file may number by how many are named alike."""
+        if edit.kind is None or self._model is not self._shown or not is_story_map_file(self._path):
             return self._shown_as_held()
         with self._taking_turns:
-            held = GraphStoryMap(self._practice.reading.story_tree, [self._path], self._session.checkout.root)
-            if not held.take_renamed(renamed, node):
-                return self._shown_as_held()
-            return self._kept_for_next_call(self._showing(self._model))
+            return self._kept_for_next_call(self._showing(self._model)) if self._takes_in_place(edit) else self._shown_as_held()
+
+    def _takes_in_place(self, edit: LinesEdit) -> bool:
+        """Whether the map last shown, with edit made on it, is the one the graph now holds, the part renamed or added
+        having taken its path and links from its node (``_shown_after``)."""
+        # The story map's module imports this one, so the map made from the graph is imported when it is shown.
+        from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap, with_parts
+
+        part, in_graph = edit.part, GraphStoryMap(self._practice.reading.story_tree, [self._path], self._session.checkout.root)
+        if edit.kind is EditKind.REMOVAL:
+            if not self._no_other_ends_as({each.read_path for each in with_parts(part)}, part):
+                return False
+            in_graph.take_places(self._model)
+            return True
+        held = self._practice.reading.in_graph.nodes_at_path(part.read_path) if edit.kind is EditKind.ADDITION else edit.nodes
+        node = next((each for each in held if each.source.file == self._file_in_graph), None)
+        if node is None or not self._no_other_ends_as({part.read_path, node.path}, part):
+            return False
+        taken = in_graph.take_now(part, node)
+        if taken and edit.kind is EditKind.ADDITION:
+            in_graph.take_places(self._model)
+        return taken
+
+    def _no_other_ends_as(self, paths: set[str], edited: StoryNode) -> bool:
+        """Whether no part of the map but edited has a path whose last part is the last of one of paths."""
+        ends = {path.rsplit("/", 1)[-1] for path in paths if path}
+        return not any(part is not edited and part.read_path.rsplit("/", 1)[-1] in ends for part in self._model.written_parts)
 
     def _made_from_graph(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file now, made from its nodes, without making the graph

@@ -16,6 +16,56 @@ from harness.markdown.format import Format
 _DRAWIO = Format("drawio")
 
 
+with description("a drawing whose formats say the parts it draws") as self:
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        self.file, self.drawing = self.root / "model.md", self.root / "model.drawio"
+        self.file.write_text("# Model\n", encoding="utf-8")
+        self.formats = PartDrawingFormats()
+        self.nodes = (("m/order", "Order"), ("m/order/total", "Total"), ("m/line", "Line"))
+        self.graph = GraphOfModel(DrawnModel(*self.nodes))
+        self.again = DrawnAgain(FileTexts(), self.drawing, _DRAWIO)
+        self.again.drawn_from_graph(self.formats, self.graph, [self.file])
+
+    with context("drawn again once the graph changed in nothing it draws"):
+        with it("should render nothing"):
+            self.graph.model = DrawnModel(*self.nodes)
+            self.again.drawn_from_graph(self.formats, self.graph, [self.file])
+            expect(self.formats.renders).to(equal(1))
+
+    with context("drawn again once the graph holds another node"):
+        with it("should draw that node"):
+            self.graph.model = DrawnModel(*self.nodes, ("m/gift", "Gift"))
+            self.again.drawn_from_graph(self.formats, self.graph, [self.file])
+            expect(self.drawing.read_text(encoding="utf-8")).to(contain('id="n--gift"'))
+
+    with context("drawn again once a person changed it by hand"):
+        with it("should render the model over it"):
+            self.drawing.write_text(self.drawing.read_text(encoding="utf-8").replace('value="Line"', 'value="Row"'), encoding="utf-8")
+            DrawnAgain(FileTexts(), self.drawing, _DRAWIO).drawn_from_graph(self.formats, self.graph, [self.file])
+            expect(self.formats.renders).to(equal(2))
+
+    with context("before the removal of the node at m/order"):
+        with before.each:
+            self.kept = self.again.before_removal(self.formats, self.graph, self.file, self.root, "m/order")
+
+        with it("should keep the cells drawn for the node and the nodes under it alone"):
+            expect(self.kept.drawn.keys).to(equal({"n--order": ("m/order", ""), "n--total": ("m/order/total", "")}))
+
+        with it("should render that node and the nodes under it alone"):
+            expect(self.formats.nodes_drawn).to(equal(5))
+
+    with context("before the removal of a node another node has the name of"):
+        with it("should render the whole model, which tells the two apart"):
+            self.graph.model = DrawnModel(*self.nodes, ("m/gift/total", "Total"))
+            self.again.before_removal(self.formats, self.graph, self.file, self.root, "m/order/total")
+            expect(self.formats.nodes_drawn).to(equal(7))
+
+    with context("before the removal of a node it draws no part for"):
+        with it("should keep no cell"):
+            expect(self.again.before_removal(self.formats, self.graph, self.file, self.root, "m/gift").ids).to(equal(()))
+
+
 with description("a drawing drawn again from the model the graph holds") as self:
     with before.each:
         self.root = Path(tempfile.mkdtemp())

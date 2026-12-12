@@ -448,8 +448,8 @@ class PersistentNode(ModelNode):
         # they are done, so the model is made once for all of them, or not at all when the node stands on it (*HeldStill*).
         with HeldStill.held():
             self.keep_models_held_still()
-            drawings = {format: before for format in DRAWN_FORMATS if (before := self._drawn_before(format, root)) is not None}
-            others = {name: drawn for name, drawn in self.other_drawings_before().items() if drawn}
+            drawings = {format: before for format in DRAWN_FORMATS if (before := self._drawn_before(format, root, change.operation)) is not None}
+            others = {name: drawn for name, drawn in self.other_drawings_before(change.operation).items() if drawn}
         if change.operation != "remove":
             return replace(change, written_at=RemovalPlaces.of(root, drawings=drawings, code={}, cards={}, other_drawings=others)) if drawings or others else change
         # A node drawn with cells of its own keeps only those, which its removal takes off; one drawn only inside another
@@ -473,8 +473,8 @@ class PersistentNode(ModelNode):
         the key the practice's formats make it by (*HeldStill* ``keep``), so the renders of each drawing draw that model
         rather than make it again; nothing for a kind of node that stands on none."""
 
-    def other_drawings_before(self) -> dict[str, dict[str, DrawnBefore]]:
-        """What each other drawing its practice keeps beside the node's file draws before a rename or a removal the graph
+    def other_drawings_before(self, operation: str) -> dict[str, dict[str, DrawnBefore]]:
+        """What each other drawing its practice keeps beside the node's file draws before operation, an edit the graph
         has yet to take, by the drawing's name and its format (*DrawnBefore*), such as the thin slice beside a story
         map, which the practice writes the edit in itself, finding it on the change (``RemovalPlaces.other_drawing``);
         none for a kind whose practice keeps no other drawing."""
@@ -818,14 +818,16 @@ class PersistentNode(ModelNode):
         drawing, file = drawn
         return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).removed(self._practice.formats, self.persisted_on, [file], before)
 
-    def _drawn_before(self, format: str, root: Path) -> DrawnBefore | None:
-        """What the drawing in format beside a file this node is written in draws before an edit the graph has yet to
-        take (*DrawnBefore*), each path from root; none when no such drawing is there."""
+    def _drawn_before(self, format: str, root: Path, operation: str) -> DrawnBefore | None:
+        """What the drawing in format beside a file this node is written in draws before operation, an edit the graph has
+        yet to take (*DrawnBefore*), each path from root; none when no such drawing is there."""
         drawn = self._drawn_in(format)
         if drawn is None:
             return None
         drawing, file = drawn
-        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).before(self._practice.formats, self.persisted_on, file, root, self.graph_path)
+        again = DrawnAgain(self.persisted_on.file_texts, drawing, Format(format))
+        kept = again.before_removal if operation == "remove" else again.before
+        return kept(self._practice.formats, self.persisted_on, file, root, self.graph_path)
 
     def _drawn_renamed(self, format: str, change: NodeChange) -> bool:
         """Draw change, a rename, in the drawing in format beside a file this node is written in, from the model the

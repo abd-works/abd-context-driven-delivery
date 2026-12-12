@@ -15,7 +15,7 @@ from harness.graph.change_log import NodeChange
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused
-from cdd_guidance.practices.stories.model.story_map import StoryMap
+from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap
 from space.session.spec_support.throwaway_project import ThrowawayProject
 
 _MAP_FILE = ".context/story-map.md"
@@ -110,9 +110,25 @@ class _Project:
 
 
 def _said(story_map: StoryMap) -> list[tuple]:
-    """What each part of story_map says and where the graph holds it: its kind, name, description, node id, path and
-    links."""
-    return [(part.semantic_type(), part.name, part.description_text, part.node_id, part.read_path, part.node_links) for part in story_map.written_parts]
+    """What each part of story_map says and where the graph holds it: its kind, name, description, node id, path, number
+    and links."""
+    return [(part.semantic_type(), part.name, part.description_text, part.node_id, part.read_path, part.sequential_order, part.node_links) for part in story_map.written_parts]
+
+
+def _headed(story_map: StoryMap) -> list[tuple]:
+    """What the heading of each epic and story of story_map says, in map order."""
+    parts = [part for part in story_map.written_parts if isinstance(part, (Epic, Story))]
+    return [(part.name, part.read_path, getattr(part, "actors", None), getattr(part, "kind", None)) for part in parts]
+
+
+def _map_read_again(project: _Project) -> StoryMap:
+    """The map a fresh read of the project's story map gives, in a session that has read nothing yet."""
+    other = _Project()
+    try:
+        other.write(_MAP_FILE, project.text(_MAP_FILE))
+        return other.map_held()
+    finally:
+        other.removed()
 
 
 with description("a story map opened in a session, an edit of one of its nodes saved on the node's own lines"):
@@ -140,6 +156,38 @@ with description("a story map opened in a session, an edit of one of its nodes s
 
         with it("should say each part, its path and its links as the graph holds them"):
             expect(self.said).to(equal(self.held))
+
+    with context("of a story and a sub-epic added and removed, and a story given another actor and kind, each edit after the last"):
+        with before.all:
+            self.project = _Project()
+            edits = (
+                lambda story_map: story_map.epics[0].epics[0].new_story("Ship Order", actor="Clerk", kind="system"),
+                lambda story_map: story_map.epics[0].new_epic("Return Orders"),
+                lambda story_map: story_map.epics[0].epics[0].stories[0].change_actor("Friend"),
+                lambda story_map: story_map.epics[0].epics[0].stories[0].change_kind("technical"),
+                lambda story_map: story_map.epics[0].epics[0].stories[0].remove(),
+                lambda story_map: story_map.epics[0].epics[1].remove(),
+            )
+            self.same_map, self.said, self.held = [], [], []
+            for edit in edits:
+                edited = StoryMap.load(_MAP_FILE, call=self.project.call)
+                saved = edit(edited)
+                self.same_map.append(saved is edited)
+                self.said.append(_said(saved))
+                self.held.append(_said(self.project.map_held()))
+            self.headed, self.read_again = _headed(saved), _headed(_map_read_again(self.project))
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be the map each was made on, not one made again"):
+            expect(self.same_map).to(equal([True] * 6))
+
+        with it("should say each part, its path, its number and its links as the graph holds them"):
+            expect(self.said).to(equal(self.held))
+
+        with it("should hold the parts a read of the story map gives"):
+            expect(self.headed).to(equal(self.read_again))
 
     with context("of a story renamed to the name of a sub-epic on its map"):
         with before.all:

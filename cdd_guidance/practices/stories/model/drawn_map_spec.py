@@ -123,6 +123,27 @@ with description("a rename of a story, a sub-epic and an epic, drawn from the pa
         expect({what: parts for what, (*_, parts) in self.drawn.items()}).to(equal({what: 2 for what in self.drawn}))
 
 
+with description("a removal of a story, a sub-epic and an epic, its cells found from the part of a story map that holds it, in each drawing") as self:
+    with it("should find the cells a render of the whole map draws for it"):
+        formats, found = Stories().formats, {}
+        for drawing, (format, sliced) in _RENDERS.items():
+            graph = GraphOfModel(ThinSlicedMap(_bookshop()) if sliced else _bookshop())
+            for node, (path, *_) in _RENAMES.items():
+                root = Path(tempfile.mkdtemp())
+                alone, whole = (kept(DrawnAgain(FileTexts(), root / f"map.{format}", Format(format)), wrapped, GraphOfModel(graph.model), root / "map.md", root, path)
+                                for kept, wrapped in ((DrawnAgain.before_removal, _PartsOfMaps(formats)), (DrawnAgain.before, _WholeMaps(formats))))
+                found[f"{node} on {drawing}"] = (alone.of_its_node(), whole.of_its_node())
+        expect([what for what, (alone, whole) in found.items() if alone != whole]).to(equal([]))
+
+
+with description("the parts of a story map drawn as a thin slice") as self:
+    with it("should hold no story an increment does not name, which the thin slice does not show"):
+        undelivered = _story("Return Book", "Buyer", "sell-books/fill-cart")
+        with_one_more = _bookshop()
+        with_one_more.epics[0].epics[0].stories.append(undelivered)
+        expect(DrawnMap(with_one_more, with_slice=True).parts()).to(equal(DrawnMap(_bookshop(), with_slice=True).parts()))
+
+
 with description("the part of a story map that holds the node at a path") as self:
     with before.each:
         self.part = DrawnMap(_bookshop(), with_slice=True).part_at("sell-books/fill-cart/add-book")

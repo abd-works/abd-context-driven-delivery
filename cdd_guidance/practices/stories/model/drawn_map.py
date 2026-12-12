@@ -19,10 +19,13 @@ class DrawnMap:
     def __init__(self, story_map: StoryMap, with_slice: bool) -> None:
         self._map = story_map
         self._with_slice = with_slice
+        self._sliced = {story.name for increment in story_map.increments for story in [*increment.stories, *increment.retires]} if with_slice else set()
 
     def parts(self) -> Tuple[DrawnPart, ...]:
         """Every part a drawing shows, in map order, then each increment's: a story with its kind and actors, an epic
-        with its estimate, each with how deep it is nested; a story on an increment by its place on the map and name."""
+        with its estimate, each with how deep it is nested; a story on an increment by its place on the map and name. A
+        thin slice shows, of the map, only the stories its increments name and whether an epic takes a column of its own
+        (``ThinSliceLayout``), so an edit of a story no increment names changes nothing it shows."""
         parts: List[DrawnPart] = []
         for epic in self._map.epics:
             self._epic_parts(epic, 0, parts)
@@ -34,8 +37,11 @@ class DrawnMap:
         return tuple(parts)
 
     def _epic_parts(self, epic: Epic, depth: int, parts: List[DrawnPart]) -> None:
-        parts.append(DrawnPart(epic.read_path, epic.name, (str(depth), epic.estimate or "")))
+        takes_column = [str(bool(epic.stories) or not epic.epics)] if self._with_slice else []
+        parts.append(DrawnPart(epic.read_path, epic.name, (str(depth), epic.estimate or "", *takes_column)))
         for story in epic.stories:
+            if self._with_slice and story.name not in self._sliced:
+                continue
             parts.append(DrawnPart(story.read_path, story.name, (str(depth), story.story_type.value, *story.actors)))
         for child in epic.epics:
             self._epic_parts(child, depth + 1, parts)

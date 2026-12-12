@@ -67,21 +67,34 @@ class GraphStoryMap:
             shown.epics.extend(self._as_scenarios_file_reads(self._with_unplaced(tops, kept)))
         return shown
 
-    def take_renamed(self, renamed: StoryNode, node: Node) -> bool:
-        """Have renamed, an epic, sub-epic or story of a map this reading of the graph made before, and each part under
-        it, take what the graph holds of it now that node, its node, has a new name: its path, its node's id and its
-        links. Only those parts are made again, not the whole map (card 2f5349326f11); whether the graph holds renamed
-        and each part under it as the map does, by kind and name, and so each took it."""
+    def take_now(self, edited: StoryNode, node: Node) -> bool:
+        """Have edited, an epic, sub-epic or story of a map this reading of the graph made before, just renamed or added
+        there, and each part under it, take what the graph holds of it now from node, its node: its path, its node's id
+        and its links. Only those parts are made again, not the whole map (card 2f5349326f11); whether the graph holds
+        edited and each part under it as the map does, by kind and name, and so each took it."""
         if not self._tree.is_epic(node) and node.type != "Story":
             return False
         kept = self._kept()
         made = self._epic(node, kept) if self._tree.is_epic(node) else self._story(node, kept)
-        held_parts, parts_now = _with_parts(renamed), _with_parts(made)
+        held_parts, parts_now = with_parts(edited), with_parts(made)
         if [(held.semantic_type(), held.name) for held in held_parts] != [(now.semantic_type(), now.name) for now in parts_now]:
             return False
         for held, now in zip(held_parts, parts_now):
             held.node_id, held.read_path, held.node_links = now.node_id, now.read_path, now.node_links
         return True
+
+    def take_places(self, shown: StoryMap) -> None:
+        """Have each epic and story of shown, a map this reading of the graph made before, take the line its node is on
+        now, which a story or epic added or removed above it moved, and the number a map made from the graph gives it: a
+        top epic its place, and none for a part under one, which the graph orders by where it is written."""
+        in_graph = self._tree.stories.in_graph
+        for part in (part for top in shown.epics for part in with_parts(top) if isinstance(part, (Epic, Story))):
+            node = in_graph.node(part.node_id)
+            part.sequential_order = 0
+            if node is not None and part.node_links is not None:
+                part.node_links = self._links.entry_now(part.node_links, node)
+        for place, top in enumerate(shown.epics, start=1):
+            top.sequential_order = place
 
     def node_of(self, part: StoryNode) -> Node | None:
         """The node part, an epic or story of a map this made, was made from; none for a part it did not make."""
@@ -237,7 +250,7 @@ class GraphStoryMap:
         return os.path.relpath(self._root / file, self._project).replace("\\", "/")
 
 
-def _with_parts(part: StoryNode) -> list[StoryNode]:
+def with_parts(part: StoryNode) -> list[StoryNode]:
     """part and every part under it, each before the parts under it, in map order."""
     found: list[StoryNode] = []
     pending = [part]

@@ -559,14 +559,14 @@ class StoryNode(PersistentNode, ABC):
         drawing's render draws, before the edit or once the graph took it (``OpenedStoryMap.keep_held_still``)."""
         self.story_map.opened.keep_held_still()
 
-    def other_drawings_before(self) -> Dict[str, Dict[str, DrawnBefore]]:
-        """What the thin slice's drawing beside its story map draws before a rename or removal of this node, by format
+    def other_drawings_before(self, operation: str) -> Dict[str, Dict[str, DrawnBefore]]:
+        """What the thin slice's drawing beside its story map draws before operation on this node, by format
         (``OpenedStoryMap.slices_drawn_before``), kept on the change so the lane cards of its stories are renamed or taken
         off by whichever node the graph holds once the edit is answered (``_slice_before``); none for a kind whose
         drawings take nothing from the thin slice, such as a scenario, a step or an example."""
         if not self.on_the_thin_slice:
             return {}
-        return {THIN_SLICE_DRAWING: self.story_map.opened.slices_drawn_before(self.read_path)}
+        return {THIN_SLICE_DRAWING: self.story_map.opened.slices_drawn_before(self.read_path, operation)}
 
     def drawn_in(self, format: str, change: NodeChange) -> bool:
         """Write change in the drawing of its story map in format, which draws its epics and stories and leaves out

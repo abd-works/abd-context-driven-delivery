@@ -5,6 +5,7 @@ edges lead to. Nothing is found by a name or by walking a folder."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Sequence, Tuple
 
@@ -49,6 +50,13 @@ class GraphStoryLinks:
         if node.type != "Story":
             return NodeLinks(entry)
         return NodeLinks(entry, self._story_file(node, tests), self._screens(node))
+
+    def entry_now(self, links: NodeLinks, node: Node) -> NodeLinks:
+        """links, those node gave before, its entry at the line node is on now: an edit above it on the story map moved
+        it; links itself when it did not move."""
+        if links.entry is None or node.source is None or links.entry.line == node.source.start_line:
+            return links
+        return replace(links, entry=self._entry(node))
 
     def _entry(self, node: Node) -> Optional[LinkTarget]:
         """The heading of the markdown story map node was read from; none for a node read from any other file."""

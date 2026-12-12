@@ -85,12 +85,13 @@ class DrawnBefore:
 
 @dataclass(frozen=True)
 class RenderKept:
-    """The last render of one drawing made onto no drawing: the ids it gave its cells, the parts of the model it drew as
-    a drawing shows them, none when the practice says none (``PracticeFormats.drawn_parts``), the drawing as it was
-    written from it, or what it rendered when it was made for its ids alone, and how many changes the graph had counted
-    and which change of its Change Log it held then."""
+    """The last render of one drawing: the ids it gave its cells, none when it was made over the drawing, whose cells may
+    keep ids a render alone does not give; the parts of the model it drew as a drawing shows them, none when the practice
+    says none (``PracticeFormats.drawn_parts``); the drawing as it was written from it, or what it rendered when it was
+    made for its ids alone; and how many changes the graph had counted and which change of its Change Log it held
+    then."""
 
-    keys: DrawnKeys
+    keys: DrawnKeys | None
     parts: tuple[DrawnPart, ...] | None = None
     written: str | None = None
     rendered: Any = None
@@ -98,7 +99,7 @@ class RenderKept:
 
 
 class RendersKept:
-    """The last render of each drawing made onto no drawing (*RenderKept*). The render before an edit, made only for its
+    """The last render of each drawing (*RenderKept*). The render before an edit, made only for its
     ids, is the render after the edit before it while the graph has changed in nothing since, so it is taken from here:
     a rename of a story on this repository's story map rendered each of its four drawings twice, before the edit and
     after it, and the renders before it took about a third of the rename (card 2f5349326f11)."""
@@ -155,11 +156,33 @@ class DrawnAgain:
         self._drawing = drawing
         self._format = format
 
-    def drawn(self, formats: Any, drawn: object) -> None:
-        """Draw drawn, the model the graph holds, over the drawing through formats, the practice's, keeping what only
-        the drawing held."""
+    def drawn(self, formats: Any, drawn: object, graph: Any, files: list[Path]) -> None:
+        """Draw drawn, the model graph holds of files, the file the drawing is beside, over the drawing through formats,
+        the practice's, keeping what only the drawing held; nothing is rendered when the drawing already stands as drawn
+        draws it (``_stands_as_drawn``)."""
+        parts = formats.drawn_parts(drawn)
+        if self._stands_as_drawn(graph, files, parts):
+            return
         held = self._held
-        self._kept_onto(held, formats.render(RenderRequest(self._format, previous=held, drawn=drawn)))
+        written = self._kept_onto(held, formats.render(RenderRequest(self._format, previous=held, drawn=drawn)))
+        if parts is not None:
+            self._keep(graph, files, RenderKept(None, parts, written))
+
+    def _stands_as_drawn(self, graph: Any, files: list[Path], parts: tuple[DrawnPart, ...] | None) -> bool:
+        """Whether the drawing is as its last render wrote it, and that render drew the same parts, so drawing them again
+        would write the same text: a story added to the story map, which no increment delivers yet, changed nothing the
+        thin slice shows, and each of its two drawings was drawn whole for it (card 2f5349326f11)."""
+        last = renders_kept(graph).last(self._drawing, self._format, files) if parts is not None else None
+        if last is None or last.parts != parts or not self._is_as_written(last):
+            return False
+        self._keep(graph, files, last)
+        return True
+
+    def _is_as_written(self, last: RenderKept) -> bool:
+        """Whether the drawing is as last, its last render, wrote it, or would write it now when it was made for its ids
+        alone."""
+        held = self._held
+        return held == (last.written if last.rendered is None else self._merged(held, last.rendered))
 
     def _kept_onto(self, before: str, rendered: Any) -> str:
         """Write rendered, a render of the model, onto before, the drawing as it is to be drawn over, keeping each cell
@@ -182,13 +205,42 @@ class DrawnAgain:
         drawn = formats.drawn_for(self._format, graph, files)
         if drawn is None:
             return False
-        self.drawn(formats, drawn)
+        self.drawn(formats, drawn, graph, files)
         return True
 
     def before(self, formats: Any, graph: Any, file: Path, root: Path, path: str) -> DrawnBefore:
         """What the drawing draws of file, the file it is beside, before an edit the graph has yet to take of the node
         at path, each file's path from root, the project's folder (*DrawnBefore*)."""
         return DrawnBefore(_relative(self._drawing, root), _relative(file, root), self.ids(formats, graph, [file]), path)
+
+    def before_removal(self, formats: Any, graph: Any, file: Path, root: Path, path: str) -> DrawnBefore:
+        """What the drawing draws of file before a removal the graph has yet to take of the node at path: only the cells
+        drawn for that node and the nodes under it, all a removal takes off (*DrawnBefore* ``of_its_node``), found by
+        rendering the part of the model that holds them alone (``_ids_alone``); as before any other edit (``before``) when
+        they cannot be told so."""
+        keys = self._ids_alone(formats, graph, [file], path)
+        return DrawnBefore(_relative(self._drawing, root), _relative(file, root), keys, path) if keys is not None else self.before(formats, graph, file, root, path)
+
+    def _ids_alone(self, formats: Any, graph: Any, files: list[Path], path: str) -> DrawnKeys | None:
+        """The ids a render of the model graph holds of files gives the cells of the node at path and of the nodes under
+        it, with only the part that holds them rendered; none when the practice draws no part alone, or another part has
+        the name or the last part of the path of one of them, which the render may tell apart by their order. The render
+        of the whole map before a story's removal, for its four drawings, was half of the removal (card 2f5349326f11)."""
+        kept = renders_kept(graph).keys_of(self._drawing, self._format, files, graph)
+        if kept is not None:
+            return kept.under(path)
+        drawn = formats.drawn_for(self._format, graph, files)
+        parts = formats.drawn_parts(drawn) if drawn is not None else None
+        if parts is None:
+            return None
+        own = [part for part in parts if part.path == path or part.path.startswith(f"{path}/")]
+        if not own:
+            return DrawnKeys()
+        named = {said for part in own for said in (part.name, part.path.rsplit("/", 1)[-1])}
+        ours = {part.path for part in own}
+        if any(part.path not in ours and (part.name in named or part.path.rsplit("/", 1)[-1] in named) for part in parts):
+            return None
+        return self._rendered_alone(formats, formats.part_drawn(drawn, path))[0].under(path)
 
     def ids(self, formats: Any, graph: Any, files: list[Path]) -> DrawnKeys:
         """The ids the practice's adapter gives the cells of the model graph holds of files, the file the drawing is
@@ -217,7 +269,7 @@ class DrawnAgain:
         drawn = formats.drawn_for(self._format, graph, files)
         if drawn is None:
             return False
-        if self._renamed_alone(formats, drawn, graph, files, before.path, now):
+        if self._stands_as_drawn(graph, files, formats.drawn_parts(drawn)) or self._renamed_alone(formats, drawn, graph, files, before.path, now):
             return True
         after, rendered = self._rendered_alone(formats, drawn)
         ids, drawn_before = DrawnIds(self._format), before.drawn.renamed(before.path, now)
@@ -231,11 +283,11 @@ class DrawnAgain:
         rendering only the part of drawn that holds it; whether it could: the drawing is as the last render wrote it, and
         drawn differs from what that render drew in the node's name alone (*RenamedAlone*)."""
         last = renders_kept(graph).last(self._drawing, self._format, files)
-        parts = formats.drawn_parts(drawn) if last is not None and last.parts is not None else None
+        parts = formats.drawn_parts(drawn) if last is not None and last.keys is not None and last.parts is not None else None
         rename = RenamedAlone.between(last.parts, parts, was, now) if parts is not None else None
-        held = self._held
-        if rename is None or held != (last.written if last.rendered is None else self._merged(held, last.rendered)):
+        if rename is None or not self._is_as_written(last):
             return False
+        held = self._held
         part, rendered = self._rendered_alone(formats, formats.part_drawn(drawn, now))
         ids, words = rename.ids_of(last.keys, part), DrawnIds(self._format)
         text = words.cells_renamed(held, ids, words.words_on(str(rendered.content), rename.own_cells(part))) if ids is not None else None

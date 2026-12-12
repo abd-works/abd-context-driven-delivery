@@ -7,6 +7,7 @@ from __future__ import annotations
 import threading
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Generic, NoReturn, TypeVar
 
@@ -26,6 +27,16 @@ if TYPE_CHECKING:
 Model = TypeVar("Model")
 
 
+class EditKind(Enum):
+    """The one way an edit changes a model, its every other part staying as it was."""
+
+    RENAME = "rename"
+    ADDITION = "addition"
+    REMOVAL = "removal"
+    # What the part's own heading says of it, such as a story's actor or kind.
+    HEADING = "heading"
+
+
 @dataclass(frozen=True)
 class LinesEdit:
     """An edit written on the own lines of the nodes the graph holds of part: write writes it on each node's lines,
@@ -40,8 +51,10 @@ class LinesEdit:
     # Each heading that another file, in the format of the nodes' own lines, writes one of the nodes under, paired
     # with the write of the edit there.
     headings: list[tuple[Location, Callable[[], bool]]] = field(default_factory=list)
-    # Whether the edit only gives part a new name.
-    renames: bool = False
+    # The one way the edit changes the model when it only renames, adds or removes part, or says something else of it
+    # on its heading (*EditKind*): the model shown then takes the edit in place (``OpenedModel._shown_after``). None for
+    # any other edit.
+    kind: EditKind | None = None
 
 
 class OpenedModel(ABC, Generic[Model]):
@@ -242,10 +255,11 @@ class OpenedModel(ABC, Generic[Model]):
         """Whether the session keeps a drawing of the file in format beside it."""
         return long_path(self._drawing_in(format)).is_file()
 
-    def _drawn_over(self, drawing: Path, format: Format, drawn: object) -> None:
-        """Draw drawn, the model the graph holds, over drawing in format through the practice's formats, keeping what
-        only the drawing held."""
-        DrawnAgain(self._session.graph.file_texts, drawing, format).drawn(self._practice.formats, drawn)
+    def _drawn_over(self, drawing: Path, format: Format, drawn: object, file: Path) -> None:
+        """Draw drawn, the model the graph holds of file, over drawing in format, the one beside it, through the
+        practice's formats, keeping what only the drawing held."""
+        graph = self._session.graph
+        DrawnAgain(graph.file_texts, drawing, format).drawn(self._practice.formats, drawn, graph, [file])
 
     def _drawing_in(self, format: str) -> Path:
         """The drawing in format the session keeps beside the file: where the fidelity declaring the file places it

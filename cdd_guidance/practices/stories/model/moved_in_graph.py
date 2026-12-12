@@ -420,6 +420,22 @@ class StoryMovedInGraph(MovedInGraph):
         self._tree_placed_again()
         return True
 
+    def heading_given(self, path: str, actors: list[str], kind: str) -> bool:
+        """Give the story at path, read from this file, the actors and the kind its heading now says, and have the rules
+        of its scenarios, which read both, made again; whether the graph held it, and so took the edit."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, STORY_KIND_FACT
+
+        node = self._read_here(path)
+        if node is None:
+            return False
+        self.fact_given(node, ACTORS_FACT, list(actors))
+        self.fact_given(node, STORY_KIND_FACT, kind)
+        for edge in self._nodes.edge_index.from_parent("scenarios", node):
+            edge.child.forget_rules()
+        self._read_sections_of(self._file)
+        return True
+
     def given_notes(self, path: str, notes: str) -> bool:
         """Give the story or sub-epic at path notes, the lines under the heading this scenarios file names it by, which
         the edit already wrote there, and the target each domain term they link names: on each node the graph holds at
