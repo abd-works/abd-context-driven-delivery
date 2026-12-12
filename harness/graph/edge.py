@@ -79,6 +79,10 @@ class EdgeType:
         return cls(kind, order, display)
 
 
+# The type of each kind, place and display a saved edge record names, made once: no edge changes the type it holds.
+_TYPES_RECORDED: dict[tuple, EdgeType] = {}
+
+
 class Edge(Generic[End]):
     """One edge: the EdgeType of its kind, which says where its group sits and how its nodes show, the two ends it
     joins, and the facts it keeps about the relationship, which a rule reads as it reads a node's. On a graph the ends
@@ -95,7 +99,13 @@ class Edge(Generic[End]):
 
     @classmethod
     def from_record(cls, record: EdgeRecord) -> Edge[str]:
-        edge_type = EdgeType(str(record["kind"]), int(record.get("order") or 0), str(record.get("display") or "direct"))
+        """The edge a saved record keeps, its ends by their ids. Its type is the one every record of the same kind, place
+        and display shares: a restore of this repository's graph reads 400,000 edges of a few dozen types, and made a
+        type for each (card 2f5349326f11)."""
+        written = (record["kind"], record.get("order") or 0, record.get("display") or "direct")
+        edge_type = _TYPES_RECORDED.get(written)
+        if edge_type is None:
+            edge_type = _TYPES_RECORDED[written] = EdgeType(str(written[0]), int(written[1]), str(written[2]))
         return Edge(edge_type, str(record["parent"]), str(record["child"]), record.get("facts"))
 
     def compared_as(self) -> tuple:
