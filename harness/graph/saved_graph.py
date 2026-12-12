@@ -745,6 +745,15 @@ def _let_go(document: GraphDocument) -> None:
                     records.pop()
 
 
+def file_stamp(path: Path) -> tuple[int, int] | None:
+    """The file's modification time and size, which change whenever it is written again; none when it is not there."""
+    try:
+        status = path.stat()
+    except FileNotFoundError:
+        return None
+    return status.st_mtime_ns, status.st_size
+
+
 class SavedGraphFile:
     """The ``.context/graph.json`` a folder's graph is saved in, and whether it holds the practices a load asks for.
     One holder at a time reads or writes it, in any process (``JsonFile.held``): Windows refuses the swap of a new
@@ -841,12 +850,22 @@ class SavedGraphFile:
         self._practices_kept = None if stamp is None else (stamp, frozenset(saved.practices))
 
     def _stamp(self) -> tuple[int, int] | None:
-        """The file's modification time and size; none when it is not there."""
+        return file_stamp(self.path)
+
+    @property
+    def stamp_held(self) -> tuple[int, int] | None:
+        """The file's time and size when this object last read or wrote it; none before it did."""
+        return None if self._practices_kept is None else self._practices_kept[0]
+
+    def bytes_at(self, stamp: tuple[int, int]) -> bytes | None:
+        """The file's bytes while it still holds what it held at stamp, its time and size then, read while this holder
+        has the file; none once it was written again since, is gone, or another holder keeps it past the wait: a worker
+        sent the file as the graph it starts from then starts from the graph written into its order instead."""
         try:
-            status = self.path.stat()
-        except FileNotFoundError:
+            with self._file.held():
+                return self.path.read_bytes() if self._stamp() == stamp else None
+        except JsonFileBusy:
             return None
-        return status.st_mtime_ns, status.st_size
 
     def holding(self, practice_roots: dict[str, Path], overlays: list[str]) -> SavedGraph:
         """The saved graph, when it holds these practices, each on the same root, and these overlays;

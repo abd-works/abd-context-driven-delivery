@@ -14,8 +14,8 @@ from expects import be_false, be_true, contain, equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph, NodeTree
-from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
-from harness.graph.saved_graph import GraphChanges, SavedGraph
+from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, AnswerGone, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
+from harness.graph.saved_graph import GraphChanges, SavedGraph, SavedPractice, file_stamp
 from harness.graph.graph_reads import GraphReads
 from harness.graph.load_scope import LoadScope
 from harness.graph.settled_heap import SETTLED_HEAP
@@ -291,6 +291,148 @@ with describe("a worker's order that starts from an answer on disk"):
             built = self.order.state
             self.state_file.unlink()
             expect(self.order.changes(built).practices).to(equal({}))
+
+
+def _saved_file_in(folder: Path, text: str = "{}") -> Path:
+    """A graph's saved file in folder, holding text."""
+    saved = folder / "graph.json"
+    saved.write_text(text, encoding="utf-8")
+    return saved
+
+
+# Card 2f5349326f11: the first check after a start wrote the whole graph the server had just opened from its saved
+# file into the worker's order, 2.8 s of the server's turn on this repository, and the worker read it back, when the
+# saved file on disk held exactly that graph.
+with describe("the graph's saved file, holding what the graph holds"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp())
+        self.answer = HeldAnswer(_LiveWorker())
+        self.saved = _saved_file_in(self.folder)
+        self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("stands for the graph, so a worker's order names it instead of holding the graph written in"):
+        expect(self.answer.file).to(equal(self.saved))
+
+    with it("names the file's time and size, so a worker reads it only as it was saved"):
+        expect(self.answer.saved_stamp).to(equal(file_stamp(self.saved)))
+
+    with context("that the graph changed in place since, as an edit writing a file changes it"):
+        with before.each:
+            since = self.answer.revision
+            self.answer.changed()
+            self.answer.changed_by([self.folder / "story-map.md"], since)
+
+        with it("stands for the graph no longer"):
+            expect(self.answer.file).to(equal(None))
+
+        with it("stands for the graph once the files the edit wrote are read again"):
+            expect(self.answer.file_with_edits).to(equal((self.saved, [self.folder / "story-map.md"])))
+
+    with context("written again since by another hand, as another cdd server saving the same session's graph writes it"):
+        with it("stands for the graph no longer"):
+            _saved_file_in(self.folder, '{"version": 0}')
+            expect(self.answer.file).to(equal(None))
+
+    with context("that a worker's answer replaced, once another build takes the worker's turn"):
+        with it("stays on disk, since the graph's own saved file is never one of the worker's answers to remove"):
+            self.answer.keep(_answer_on_disk(self.folder, "answer-1.json"))
+            self.answer.keep(_answer_on_disk(self.folder, "answer-2.json"))
+            _answered_another(self.answer, 0)
+            expect(self.saved.is_file()).to(equal(True))
+
+    with context("whose order a worker found gone"):
+        with it("stands for the graph no longer"):
+            self.answer.answer_gone()
+            expect([self.answer.file, self.answer.saved_stamp]).to(equal([None, None]))
+
+    with context("saved again at once"):
+        with it("stands for the graph as saved again"):
+            self.answer.changed()
+            _saved_file_in(self.folder, '{"version": 0}')
+            self.answer.saved_as(self.saved, file_stamp(self.saved), self.answer.revision)
+            expect(self.answer.file).to(equal(self.saved))
+
+
+with describe("the graph's saved file, saved while a worker's answer stands for the graph"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp())
+        self.answer = HeldAnswer(_LiveWorker())
+        self.answered = self.folder / "answer-1.json"
+        self.answer.worker_gave(self.answered)
+        self.answer.keep(self.answered)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("leaves the answer standing, which the kept worker holds in memory and reads no file for"):
+        saved = _saved_file_in(self.folder)
+        self.answer.saved_as(saved, file_stamp(saved), self.answer.revision)
+        expect([self.answer.file, self.answer.saved_stamp]).to(equal([self.answered, None]))
+
+    with context("with edits since that the next refresh reads again"):
+        with it("leaves the answer and the edits standing"):
+            since = self.answer.revision
+            self.answer.changed()
+            self.answer.changed_by([self.folder / "story-map.md"], since)
+            saved = _saved_file_in(self.folder)
+            self.answer.saved_as(saved, file_stamp(saved), self.answer.revision)
+            expect(self.answer.file_with_edits).to(equal((self.answered, [self.folder / "story-map.md"])))
+
+    with context("that no longer stands for the graph"):
+        with it("has the saved file stand for it instead"):
+            self.answer.changed()
+            saved = _saved_file_in(self.folder)
+            self.answer.saved_as(saved, file_stamp(saved), self.answer.revision)
+            expect(self.answer.file).to(equal(saved))
+
+
+with describe("the graph's saved file, saved at a count of changes the graph has gone past since"):
+    with it("does not stand for the graph"):
+        folder = Path(tempfile.mkdtemp())
+        try:
+            answer = HeldAnswer(_LiveWorker())
+            saved = _saved_file_in(folder)
+            before_change = answer.revision
+            answer.changed()
+            answer.saved_as(saved, file_stamp(saved), before_change)
+            expect(answer.file).to(equal(None))
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
+def _practice_saved(name: str) -> SavedPractice:
+    return SavedPractice.from_fields(name, "", {}, [], [], [])
+
+
+with describe("a worker's order that starts from the graph's saved file"):
+    with before.each:
+        self.graph = Graph()
+        self.folder = Path(tempfile.mkdtemp())
+        held = sorted(self.graph.practices.held)
+        # The file keeps a practice the graph does not hold, as a save keeps the practices on disk another load read.
+        self.saved = self.folder / "graph.json"
+        self.saved.write_text(SavedGraph([], {name: _practice_saved(name) for name in [*held, "retired"]}).text, encoding="utf-8")
+        self.held = held
+        self.order = BuildOrder.from_text(BuildOrder.from_graph(self.graph, BuildTask(BuildStep.REFRESH), self.saved, file_stamp(self.saved)).text)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("holds only the practices the graph holds, so the worker answers what its refresh changed"):
+        expect(sorted(self.order.state.practices)).to(equal(self.held))
+
+    with context("written again since the order was made"):
+        with it("is gone, so the server sends the order again with the graph written in"):
+            self.saved.write_text(SavedGraph([], {name: _practice_saved(name) for name in self.held}).text + "\n", encoding="utf-8")
+            try:
+                self.order.state
+                gone = False
+            except AnswerGone:
+                gone = True
+            expect(gone).to(be_true)
 
 
 # Card 2fc3793687e8: graph.refresh failed with FileNotFoundError on answer-2.json while a story.move_before ran beside

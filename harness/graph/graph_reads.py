@@ -191,6 +191,8 @@ class GraphReads:
                 graph.scope = LoadScope(folder)
                 graph.manifest = saved.manifest
                 self._unchecked = set(graph.practices.roots_by_key)
+                # The graph holds what its saved file holds, so the first build in a worker names that file.
+                graph.build.saved_as(graph.saved_file.path, graph.saved_file.stamp_held, graph.build.revision)
             saved.let_go()
 
     def load_saved(self, folder: Path, apart: bool, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:

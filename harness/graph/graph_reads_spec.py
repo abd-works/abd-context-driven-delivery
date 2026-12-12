@@ -13,7 +13,7 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
-from harness.graph.graph_build import SERVER_TURN, BuildTask
+from harness.graph.graph_build import SERVER_TURN, BuildStep, BuildTask
 from harness.graph.load_scope import LoadScope
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
@@ -689,6 +689,40 @@ with description("a graph opened from the graph saved for its folder, as a warm 
 
     with it("should settle what it restored without walking the heap"):
         expect(self.settles).to(equal(["held"]))
+
+
+def first_order_starts_from(graph: Graph) -> str:
+    """The file the order of graph's next refresh in a worker starts from; empty when the order holds the graph written
+    in."""
+    return graph.build._order(BuildTask(BuildStep.REFRESH), None).state_file
+
+
+# Card 2f5349326f11: the first check after a start wrote the whole graph the server had just opened into the worker's
+# order, 2.8 s of the server's turn on this repository, though its saved file held exactly that graph.
+with description("a graph opened from the graph saved for its folder, whose next refresh runs in a worker") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-opened-sends-saved-"))
+        saved_shop(self.folder)
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should send the worker its saved file rather than the graph written into the order"):
+        graph = opened_again(self.folder)
+        expect(first_order_starts_from(graph)).to(equal(str(graph.saved_file.path)))
+
+    with context("that changed since it was opened, by a change no file read again accounts for"):
+        with it("should send the worker the graph written into the order"):
+            graph = opened_again(self.folder)
+            graph.build.changed()
+            expect(first_order_starts_from(graph)).to(equal(""))
+
+    with context("that changed since it was opened, then was saved"):
+        with it("should send the worker its saved file as saved again"):
+            graph = opened_again(self.folder)
+            graph.build.changed()
+            graph.save_json()
+            expect(first_order_starts_from(graph)).to(equal(str(graph.saved_file.path)))
 
 
 def overlays_kept(folder: Path) -> tuple[list[str], list[str]]:

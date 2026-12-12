@@ -28,7 +28,7 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 
 _REPOSITORY = Path(__file__).resolve().parents[2]
 _SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
-# The first check after the worker starts sends it the whole graph; the edit checked after it is the one timed. The
+# The first check after the worker starts sends it the graph's saved file; the edit checked after it is the one timed. The
 # first check also reads the checked file, so the timed check reads it as it stands in the saved graph: the main
 # session's saved graph can predate a change to it, and a check that catches up a class added since, with an
 # ``__init__`` and a ``document`` as json_parts.py's JsonPartsRead has, relinks every file naming either, 905 files and
@@ -36,7 +36,8 @@ _SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
 _CHECKED = "harness/graph/json_parts.py"
 _WARMED_WITH = ["harness/graph/saved_graph.py", _CHECKED]
 _CHECK_BUDGET_SECONDS = 4.5
-# The first check after a start: the worker is sent the whole graph, reads it, and runs its first refresh cold. On
+# The first check after a start: the worker is sent the graph's saved file, which the graph was opened from, reads
+# it, and runs its first refresh cold (it was sent the whole graph written into its order until card 2f5349326f11). On
 # 2026-12-12 it took 42 s, most of it working out again what every test file's code calls, which no saved graph kept;
 # kept with the saved graph since (card 62a0e1cfa506), it took 19.4 s, so this budget holds that with a margin for a
 # loaded machine, against the plan's 2 s for the first edit after a start.

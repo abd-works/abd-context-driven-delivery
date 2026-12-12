@@ -69,6 +69,9 @@ class _RecordingBuild:
     def changed_by(self, files: list[Path], since: int) -> None:
         """Nothing to note: this build keeps no worker's answer."""
 
+    def saved_as(self, file: Path, stamp: tuple[int, int] | None, revision: int) -> None:
+        """Nothing to note: this build sends no worker the graph's saved file."""
+
     def read_again_after_build(self) -> list[Path]:
         """None: this build lets no other call change the graph while it runs."""
         return []

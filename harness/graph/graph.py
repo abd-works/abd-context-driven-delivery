@@ -2602,8 +2602,11 @@ class Graph(GraphExplorer):
             return GraphSaved("")
         log = self.changes
         position = log.last_position
+        revision = self.build.revision
         saved = SavedGraph.from_graph(self).at_log_position(position)
         path = self.saved_file.save(saved if self.manifest is None else saved.with_manifest(self.manifest))
+        # The file now holds what the graph held as it was written, so the next build in a worker can name it.
+        self.build.saved_as(path, self.saved_file.stamp_held, revision)
         log.trim_to(min([position, *(log.held_by(each) for each in self.active_fidelity_formats), *log.held_positions, *self._changes_kept(log)]))
         return GraphSaved(str(path))
 

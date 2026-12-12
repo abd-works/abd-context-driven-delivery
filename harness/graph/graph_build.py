@@ -35,7 +35,7 @@ from harness.graph.load_scope import LoadScope
 from harness.graph.earlier_reads import EarlierReads
 from harness.graph.rule_reach import ChangeSoFar, RuleReach
 from harness.graph.rules_owed import RulesOwed
-from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
+from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph, SavedGraphFile, file_stamp
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.process.file_swap import FileSwap
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -224,8 +224,8 @@ class AnswerGone(FileNotFoundError):
     """The answer a worker's order starts from is held neither by the worker nor by a file: the server sends the order
     again with the graph it holds written in."""
 
-    def __init__(self, state_file: str) -> None:
-        super().__init__(f"the answer {state_file} the order starts from is gone: the worker no longer holds it and its file was removed")
+    def __init__(self, state_file: str, why: str = "the worker no longer holds it and its file was removed") -> None:
+        super().__init__(f"the answer {state_file} the order starts from is gone: {why}")
         self.state_file = state_file
 
 
@@ -252,6 +252,7 @@ class BuildOrderDocument(TypedDict):
     patterns_project: str
     state: GraphDocument | None
     state_file: str
+    state_stamp: list[int] | None
     modules: list[str]
     held: list[str]
     manifest: dict[str, object] | None
@@ -264,18 +265,20 @@ class BuildOrder:
     and patterns the graph holds, which the worker imports so its catalogues hold the same classes.
 
     The graph before the step is written into the order (a *SavedGraph*), or named by the file of the worker's last
-    answer when the graph holds exactly what that answer says (its path): the server then writes no graph of its own,
-    and the worker answers a refresh with what it changed (``GraphChanges``), which is all the server reads back."""
+    answer, or by the graph's own saved file with its time and size, when the graph holds exactly what that file says
+    (its path): the server then writes no graph of its own, and the worker answers a refresh with what it changed
+    (``GraphChanges``), which is all the server reads back."""
 
     def __init__(self, document: BuildOrderDocument) -> None:
         self._document = document
-        # The text of the state file, once read (``state``).
-        self._state_text: str | None = None
+        # The document the state file holds, once read (``state``).
+        self._state_document: GraphDocument | None = None
 
     @classmethod
-    def from_graph(cls, graph: Graph, task: BuildTask, before: SavedGraph | Path) -> BuildOrder:
+    def from_graph(cls, graph: Graph, task: BuildTask, before: SavedGraph | Path, saved_stamp: tuple[int, int] | None = None) -> BuildOrder:
         """task as a worker carries it out on what graph is set to now, from before: the graph written in, or the file
-        that holds it."""
+        that holds it, which is the graph's own saved file when saved_stamp names its time and size as it held the
+        graph."""
         scope = graph.scope
         return cls({
             "task": task.document,
@@ -289,6 +292,7 @@ class BuildOrder:
             "patterns_project": "" if graph.patterns_project is None else str(graph.patterns_project),
             "state": before.document if isinstance(before, SavedGraph) else None,
             "state_file": str(before) if isinstance(before, Path) else "",
+            "state_stamp": None if saved_stamp is None or not isinstance(before, Path) else list(saved_stamp),
             "modules": sorted({type(item).__module__ for item in [*graph.practices.held.values(), *graph.applied_patterns.patterns]}),
             "held": sorted(graph.practices.held),
             "manifest": None if graph.manifest is None else graph.manifest.record,
@@ -364,13 +368,35 @@ class BuildOrder:
     def state(self) -> SavedGraph:
         """The graph before the step: the one written into the order, else the one its state file holds, made anew
         each time it is asked for, so a build that changes the graph it read leaves this one as it was. The file is
-        read once, the first time: the server may remove it once the graph has taken a newer answer."""
+        read once, the first time, and decoded in one call, since a worker is a process of its own with no call beside
+        it to give way to (twice as fast as a part at a time, *JsonPartsRead*, as the server reads a graph): the server
+        may remove it once the graph has taken a newer answer. The graph's own
+        saved file is read only while it holds what it held when the order was made, else the order's answer is gone
+        (*AnswerGone*), and only the practices the graph holds are taken from it, since a save keeps on disk the
+        practices other loads read."""
         embedded = self._document.get("state")
         if embedded is not None:
             return SavedGraph.from_document(embedded)
-        if self._state_text is None:
-            self._state_text = Path(self._document["state_file"]).read_text(encoding="utf-8")
-        return SavedGraph.from_text(self._state_text, self._document["state_file"])
+        file = self._document["state_file"]
+        if self._state_document is None:
+            self._state_document = json.loads(self._state_read(Path(file)))
+        saved = SavedGraph.from_document(self._state_document, file)
+        return saved.of_practices(self.held_keys) if self.names_saved_file else saved
+
+    def _state_read(self, file: Path) -> bytes:
+        """The bytes of the state file: of the graph's saved file only while it holds what it held when the order was
+        made, by its time and size."""
+        if not self.names_saved_file:
+            return file.read_bytes()
+        held = SavedGraphFile(file.parent, report_progress, file).bytes_at(tuple(self._document["state_stamp"]))
+        if held is None:
+            raise AnswerGone(str(file), "was written again since the order was made, or another holder keeps it")
+        return held
+
+    @property
+    def names_saved_file(self) -> bool:
+        """Whether the order starts from the graph's own saved file, as it stood for the graph when the order was made."""
+        return self.state_file != "" and bool(self._document.get("state_stamp"))
 
     @property
     def state_file(self) -> str:
@@ -400,15 +426,20 @@ class BuildOrder:
 
 
 class HeldAnswer:
-    """The file of the last answer a worker gave one graph, while the graph holds exactly what it says. It counts every
-    change to what the graph holds: the count when the graph took the answer names the graph as it was then, and any
-    change since makes the file stale. A change an edit made in place by writing files leaves the file standing for the
-    graph once those files are read again (``file_with_edits``), so the next refresh starts from it rather than from the
-    whole graph. The files live in a folder of the graph's own, removed with it."""
+    """The file of the last answer a worker gave one graph, or the graph's own saved file, while the graph holds exactly
+    what it says. It counts every change to what the graph holds: the count when the graph took the answer, or was
+    opened from or saved to its file, names the graph as it was then, and any change since makes the file stale. A
+    change an edit made in place by writing files leaves the file standing for the graph once those files are read again
+    (``file_with_edits``), so the next refresh starts from it rather than from the whole graph. The answers live in a
+    folder of the graph's own, removed with it; the saved file is never removed, and stands only while it holds what it
+    held then, by its time and size (``saved_stamp``), since another cdd server may save the same session's graph."""
 
     def __init__(self, worker: KeptWorkerProcess) -> None:
         self._folder: Path | None = None
         self._file: Path | None = None
+        # The saved file's time and size when it stood for the graph, while _file is the graph's own saved file; none
+        # while _file is a worker's answer.
+        self._saved_stamp: tuple[int, int] | None = None
         self._revision = 0
         self._taken_at = -1
         # The count up to which every change since the answer was taken came from edits writing the files in _edited.
@@ -477,13 +508,37 @@ class HeldAnswer:
         """The graph now holds what file says; the answer it held before is no longer needed, though a worker carrying
         out another build's order may still be reading it, so it is removed only once a build next takes the worker's
         turn (``drop_replaced``)."""
-        if self._file is not None and self._file != file:
+        self._stand_on(file, None, self._revision)
+        self._generation = self._worker.generation
+
+    def saved_as(self, file: Path, stamp: tuple[int, int] | None, revision: int) -> None:
+        """Note that the graph's saved file, at stamp, its time and size, holds what the graph held at revision, as it
+        does once a start opens the graph from it or the graph is saved: the next order names that file rather than
+        holding the whole graph written in, which took the server's turn seconds on a large repository (card
+        2f5349326f11). A worker's answer that still stands, with or without edits since, stays standing, since the kept
+        worker holds it in memory and reads no file for it; a revision the graph has gone past since stands for nothing."""
+        if stamp is None or revision != self._revision:
+            return
+        if self._saved_stamp is None and self.file_with_edits is not None:
+            return
+        self._stand_on(file, stamp, revision)
+
+    def _stand_on(self, file: Path, stamp: tuple[int, int] | None, revision: int) -> None:
+        """Have file, the graph's saved file at stamp or a worker's answer when stamp is none, stand for the graph as it
+        was at revision, with no edit since; a worker's answer it replaces is removed later (``drop_replaced``)."""
+        if self._file is not None and self._saved_stamp is None and self._file != file:
             self._replaced.append(self._file)
         self._file = file
-        self._taken_at = self._revision
-        self._edited_at = self._revision
+        self._saved_stamp = stamp
+        self._taken_at = revision
+        self._edited_at = revision
         self._edited = set()
-        self._generation = self._worker.generation
+
+    @property
+    def saved_stamp(self) -> tuple[int, int] | None:
+        """The saved file's time and size, when the file standing for the graph is the graph's own saved file, which a
+        worker reads only while it still holds them; none for a worker's answer."""
+        return self._saved_stamp if self._kept_file is not None else None
 
     @property
     def file(self) -> Path | None:
@@ -499,9 +554,10 @@ class HeldAnswer:
         return self._kept_file, sorted(self._edited)
 
     def answer_gone(self) -> None:
-        """Note that the answer the graph holds is gone, held neither by the worker nor by its file, so the next order
-        starts from the graph itself (#192)."""
+        """Note that the answer the graph holds is gone, held neither by the worker nor by its file, or that the saved
+        file was written again since, so the next order starts from the graph itself (#192)."""
         self._file = None
+        self._saved_stamp = None
 
     def why_whole(self) -> str:
         """Why a build sends the worker the whole graph rather than this answer: no answer is kept, or the graph changed
@@ -516,6 +572,8 @@ class HeldAnswer:
         refresh writes no file for (#129)."""
         if self._file is None:
             return None
+        if self._saved_stamp is not None:
+            return self._file if file_stamp(self._file) == self._saved_stamp else None
         if self._file.is_file() or (self._worker.is_alive and self._worker.generation == self._generation and self._worker_holds == self._file):
             return self._file
         return None
@@ -748,6 +806,10 @@ class GraphBuild:
         everything."""
         return self._reach.so_far(practice) if self._reach is not None else None
 
+    def saved_as(self, file: Path, stamp: tuple[int, int] | None, revision: int) -> None:
+        """Note that the graph's saved file, at stamp, holds what the graph held at revision (``HeldAnswer.saved_as``)."""
+        self._answer.saved_as(file, stamp, revision)
+
     def changed_by(self, files: list[Path], since: int) -> None:
         """Note that the changes counted after since came from an edit that wrote files (``HeldAnswer.changed_by``)."""
         self._answer.changed_by(files, since)
@@ -954,7 +1016,7 @@ class GraphBuild:
         if state is not None:
             return BuildOrder.from_graph(graph, task, state)
         if self._answer.file is not None:
-            return BuildOrder.from_graph(graph, task, self._answer.file)
+            return BuildOrder.from_graph(graph, task, self._answer.file, self._answer.saved_stamp)
         edited = self._answer.file_with_edits if task.step is BuildStep.REFRESH else None
         if edited is None or any(graph.file_texts.changed_since_kept(file) for file in edited[1]):
             # A file the edits wrote that another hand changed since, such as a story map written back by hand, no
@@ -967,7 +1029,7 @@ class GraphBuild:
         # writing the whole graph into the order and taking the whole graph back held the server's turn for a minute.
         answer, files = edited
         graph.scope = graph.scope.also_naming(files)
-        return BuildOrder.from_graph(graph, task, answer)
+        return BuildOrder.from_graph(graph, task, answer, self._answer.saved_stamp)
 
     def _carry_out(self, step: BuildStep, checks: bool = True) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;

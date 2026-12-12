@@ -128,8 +128,11 @@ class KeptGraph:
         graph this worker holds is of the same practices, roots and overlays; none for any other order. The server
         sends the whole graph once something no file read again accounts for changed it, such as a story map write
         recording where a story is drawn; a graph made anew from it here reads every cache cold, and on a large
-        repository the TDD overlay alone walked every test file's calls again for most of a minute (#197)."""
-        if self._graph is None or self._built is None or order.task.step is not BuildStep.REFRESH or order.state_file:
+        repository the TDD overlay alone walked every test file's calls again for most of a minute (#197). An order that
+        names the graph's own saved file holds the whole graph as much as one with the graph written in."""
+        if self._graph is None or self._built is None or order.task.step is not BuildStep.REFRESH:
+            return None
+        if order.state_file and not order.names_saved_file:
             return None
         if order.held_keys != sorted(self._graph.practices.held):
             return None
