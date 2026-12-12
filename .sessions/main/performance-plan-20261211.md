@@ -478,3 +478,45 @@ edit changes nothing in BDD), `SavedGraph.from_graph` 0.35 s (the survey of ever
 `kept_edges` 0.06 s). Each is a whole-practice walk asked again on every refresh: the next big step is keeping each
 compared fact's answer per node and working out only the operations the change reaches, in Clean Engineering's
 compared facts first.
+
+## Done: compared facts kept by operation, the warm fills them, equal facts left as they are, a lighter restore (de9011ba8, 0c0cca8a4, 000e5d799, 50db212f4, eb375bf2f, 21488b91e, c1bb776e7, 87d9421fd)
+
+Clone, server code imported from the main checkout, no profiler, on the clone's saved graph; the machine was loaded
+(timings varied by 10-15 % from run to run), so load times are alternating runs of the code before and after. Colours:
+<span style="color:green">green is better</span>, <span style="color:goldenrod">amber about the same</span>,
+<span style="color:red">red worse</span>.
+
+| What was timed | Before (d30405ea2) | After (87d9421fd) | Change |
+|---|---|---|---|
+| The first body edit after a start's warm, whole refresh | about 4.2 s (compared facts 1.8 s, every part's kept answers empty) | 2.33 s (compared facts 0.38 s) | <span style="color:green">better</span> |
+| A warm one-file check, whole refresh (a statement added to a body) | 2.55-2.7 s | 2.33-2.51 s | <span style="color:green">better</span> |
+| Compared facts in that refresh | 0.50 s | 0.38-0.42 s | <span style="color:green">better</span> |
+| Handed-down parameters in it | 0.14 s | 0.077 s | <span style="color:green">better</span> |
+| The rules in it (`GraphBuild._check`) | 0.31 s | 0.22-0.25 s | <span style="color:green">better</span> |
+| Graph load at start (`open_saved`) | 2.64-2.9 s | 2.3-2.55 s | <span style="color:green">better</span> |
+| `check_one_file` heavy, run alone | 6 of 6 (the lead's 6.64 s run at d30405ea2 was the machine's load) | 6 of 6 | <span style="color:goldenrod">the same</span> |
+| `graph_load` heavy, `graph_worker` heavy (41), `graph_incremental` heavy (18) | pass | pass | <span style="color:goldenrod">the same</span> |
+| Differences from a whole read after nine edits and put-backs (`roundtrip3`, all facts and violations) | 0 | 0 | <span style="color:goldenrod">the same</span> |
+
+- `KeptByNode` (kept_reads.py) keeps what a part read of each operation by the operation object, with the objects it was
+  read from; the Clean Engineering reading holds one for each part (`kept_by_node`). `HandedDownParameters` keeps each
+  operation's hand-ons, checked against the same body text and callee objects, and its parameter names, so a refresh
+  works out again only the operations it read again and those whose calls lead to one of them.
+- `Node.set_fact` leaves a node holding an equal fact, as another object of the same type, as it is: a refresh set most
+  facts it walks to what they held (the TDD overlay's tiers and resources of every spec and story, the compared facts
+  of every operation), and each was noted for the reach and counted as a change.
+- A start's warm says it warms (`BuildTask.warms`, sent with the order, `GraphBuild.warming`), and the compared facts
+  then run every part, so the first body edit after a start finds every part's answers kept.
+- `keep-operations-small-focused` counts a body's statements once for its text; the read of the imports outside the
+  scope asks once per folder whether the graph holds it.
+- A restore counts its nodes as one change to the graph, a node made holds its name as given, a saved edge record's
+  type is shared by every record of its kind, and `EdgeIndex._added` looks each index up once.
+
+Where a warm one-file refresh goes now (2.33 s against 300 ms, unprofiled): Clean Engineering's call links 0.53 s, the
+compared facts 0.38-0.42 s (body copies 0.13 s, handed-down parameters 0.08 s, same bodies 0.05 s, dependencies to own
+0.05 s), the code read 0.28-0.30 s (most of it `PythonOperation.measure` walking each function's syntax tree several
+times), the rules 0.22-0.25 s (`RuleReach._moved` still walks every node), writing the checked files 0.19-0.20 s
+(`SavedFiles.survey` asks every node whether it holds a violation over all), the measures 0.16-0.2 s (lizard and radon
+on the file itself), the TDD overlay 0.13-0.17 s (`CodeReach.carries`, `HeavyExamples` over every observation),
+dropping the file's nodes 0.08 s. Graph load: decoding the saved file and making the saved graph about 1.3 s, the
+edges about 0.6 s (400,000 made twice, once as the saved record and once on the graph), the nodes 0.35 s.
