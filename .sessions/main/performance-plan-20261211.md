@@ -557,3 +557,50 @@ robots' code); `OpenedStoryMap._shown_as_held` makes the story map from the grap
 from `OpenedModel._save_on_own_lines`); `LinksFollowed.saved_with` 0.3 s. A step's rename: `NodeLines._moved` walks
 every node of every practice on the file's root to move their lines (0.15 s), `LinksFollowed._nodes_linking` 0.3 s,
 `Graph._by_path` gathered again after each edit.
+
+## Robot 11: node edits, a story's and a step's rename (2026-12-12, card 2f5349326f11)
+
+Measured on the copy of this repository (C:/g2f5, the code imported from the main checkout), session `perf`, each run
+its own CDD home; every edit's story map, thin slice and four drawings compared file by file with a run before the
+change, the same over four renames. The machine was loaded: one edit in three took 0.7-0.8 s longer than the others, a
+full collection of the interpreter's heap. The plan's budgets are in brackets. Colours: <span style="color:green">green
+is better</span>, <span style="color:goldenrod">amber about the same</span>, <span style="color:red">red worse</span>.
+
+| What was timed | Before (b55d2ba6f) | After (f1d2a007e) | Change |
+|---|---|---|---|
+| A story's rename on the story map, every format written, after the first (100 ms) | 1.65-1.86 s | 1.07-1.2 s | <span style="color:green">better</span> |
+| The same on the budget spec's throwaway project | 1.86 s | 0.82-0.86 s | <span style="color:green">better</span> |
+| A step's rename in a scenarios file, every format written, after the first (100 ms) | 260-400 ms | 181-206 ms | <span style="color:green">better</span> |
+| The same on the budget spec's throwaway project | 0.12 s | 0.11-0.14 s | <span style="color:goldenrod">about the same</span> |
+| The story map made from the graph in a story's rename | 3 times, 140-150 ms each | 2 times | <span style="color:green">better</span> |
+| Moving the lines of the nodes an edit's file holds (`NodeLines._moved`), each | 42-60 ms | 31 ms | <span style="color:green">better</span> |
+| Finding the files that link a moved node (`LinksFollowed._nodes_linking`) in a step's rename | 46-138 ms | 0 ms (the rename moves no path) | <span style="color:green">better</span> |
+| Budget spec: story rename, step rename | 2.8 s, 0.3 s | 1.3 s, 0.25 s | <span style="color:green">tighter</span> |
+| Validate of the story map, the scenarios, the Clean Engineering code (2 s) | 0.66, 0.52, 1.29 s | 0.53, 0.47, 2.02 s | <span style="color:goldenrod">about the same; code at the budget on a loaded machine</span> |
+
+- 67b1f8006: the renders after a story's rename searched every story for each card: the thin slice's columns by story
+  name (`ThinSliceLayout._column_of_name`), the whiteboard thin slice's lane stories by name, a drawio lane's free place
+  against every card drawn (`_TakenPlaces`, a grid of squares), an actor's story against every story
+  (`_StoriesInColumns`), a cell's keyed parent against every key (`_longest_keyed_above`); and the map shown after the
+  edit is kept for the drawings while the graph counts no change (`keep_models_held_still` in
+  `_written_in_other_formats`, `OpenedStoryMap._held_as_shown`).
+- f3a9216f7: `NodeLines._moved` asks each node only what can move it, and the practice's own lines only of a practice
+  that keeps some (`PracticeReading.moves_lines_of_its_own`); `LinksFollowed._nodes_linking` walks no link when the
+  edit moves no path and works each linked node's path out once; `GraphStoryMap._holds` asks by set and prefix.
+- f1d2a007e: the budget heavy spec tightened to the new times with a margin.
+
+Validate's answer to a chat: 48-61 thousand characters for the story map and the scenarios, but 2.43 million characters
+(about 7,300 violations named) for the Clean Engineering code. Serialising it takes 6 ms; the cost is the chat receiving
+2.4 MB, more than a chat's context holds. Proposed, not made (it changes what validate answers, so it waits for the lead):
+answer the counts per rule and per file, with the whole report written to its file, which the answer names.
+
+Where a story's rename goes now (1.07 s): the story map made from the graph twice, about 150 ms each (on the call's load
+and after the edit); the four drawings rendered whole after the edit, about 70 ms each, and written onto the drawings,
+75 ms; `NodeLines._moved` twice, 30 ms each; `LinksFollowed` 70 ms. A step's rename (185 ms): `NodeLines._moved` twice
+(30 ms each, a walk of every node of every practice), the scenarios file's map made three times (27 ms each, a walk of
+every Stories node), the story test in code written, 55 ms. Reaching 100 ms needs the story map kept and changed in place
+by each edit rather than made again, a drawing's cells of the edited nodes written alone rather than the drawing rendered
+whole, and an index of each file's nodes kept as nodes are held, let go of and placed, so a line move and a map of one
+file walk only that file's nodes. The TDD overlay's read on the whole graph, warm, is 250-263 ms (its scan of the working
+copy 92 ms of it, profiled); the CDD architecture overlay's read is a scan of the working copy and a stat of each of its
+2,185 code files, 100-160 ms; no overlay budget spec is written yet.
