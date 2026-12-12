@@ -1165,10 +1165,14 @@ class PracticesReadAgain:
     def _left_as_it_was(self, practice: PracticeGuidance, reach: RuleReach, read: list[PracticeGuidance], overlay_facts: frozenset[str]) -> bool:
         """Whether the refresh changed nothing practice reads of each practice it reads after that was read again, as
         practice declares what it reads there (``PracticeReading.reads_of_earlier``, *EarlierReads*): what practice links
-        to it is then what it linked, so its read would give it again."""
+        to it is then what it linked, so its read would give it again. An edge between the two practices' nodes that came
+        or went, as one practice links to a node of the other that the refresh dropped and no practice carries to the node
+        read again, is made by practice's read, so it reads again (card 2f5349326f11)."""
         declared = practice.reading.reads_of_earlier
         for kind in practice.reading.reads_after:
             found = practice.reading.graph.practices.loaded(kind)
-            if found in read and (declared.get(kind) or EarlierReads.every()).changed_by(reach.so_far(found), overlay_facts):
+            if found not in read:
+                continue
+            if reach.joins_between(practice, found) or (declared.get(kind) or EarlierReads.every()).changed_by(reach.so_far(found), overlay_facts):
                 return False
         return True

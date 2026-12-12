@@ -372,6 +372,30 @@ def _reading_adds_a_node(graph: Graph, key: str, read: list[str], node_type: str
         practice.reading.in_graph.drop(added)
 
 
+@contextmanager
+def _class_read_again(graph: Graph, read: list[str], file: str, name: str):
+    """While the block runs, Clean Engineering holds a class of file, which its read, stood in for as
+    ``_practices_read`` stands it in, reads again under the same identity, as a comment added to the file leaves it; and
+    Stories holds an example. Yields both; both go once it ends."""
+    clean = graph.practices.held["clean_engineering"]
+    stories = graph.practices.held["stories"].reading.in_graph
+    stood_in = clean.reading.read
+
+    def reading_again() -> None:
+        stood_in()
+        clean.reading.in_graph.add_file("OoadClass", file, name)
+
+    cart = clean.reading.in_graph.add_file("OoadClass", file, name)
+    example = stories.add_file("Example", "tests/cart.examples.ts", "fullCart")
+    clean.reading.read = reading_again
+    try:
+        yield cart, example
+    finally:
+        clean.reading.read = stood_in
+        clean.reading.in_graph.drop([node for node in clean.reading.in_graph.nodes() if node.source.file == file])
+        stories.drop([example])
+
+
 # Defect #127: in pml-web, a render that wrote one drawio file refreshed the session's graph, and the refresh ran every
 # practice's read again. Clean Engineering reads nothing from a drawio, yet its read linked every call and statement of
 # the whole working copy's code again, for over three minutes in a worker while validate calls waited on the graph.
@@ -440,6 +464,34 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
             with it("reads again Clean Engineering alone: no other practice may read production code, and those that read after it read nothing it changed"):
                 self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
                 expect(sorted(self.read)).to(equal(["clean_engineering"]))
+
+        # Card 2f5349326f11: graph_worker_heavy_spec found Stories left as it was while the refresh dropped the edges its
+        # examples make from the class read again, so the class lost what demonstrates it.
+        with context("whose read leaves Clean Engineering holding what it held, but drops an edge it holds to a node of Stories"):
+            with it("reads Stories again, which makes that edge"):
+                with _class_read_again(self.graph, self.read, "src/cart.py", "Cart") as (cart, example):
+                    self.graph.edges.relate("shownOn", cart, example)
+                    self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
+                expect(self.read).to(contain("stories"))
+
+        with context("whose read leaves Clean Engineering holding what it held, and an example demonstrates the class read again"):
+            with before.all:
+                self.read.clear()
+                with _class_read_again(self.graph, self.read, "src/cart.py", "Cart") as (cart, example):
+                    self.graph.edges.group("demonstrates", cart, example)
+                    self.graph.edges.relate("demonstratedThrough", cart, example)
+                    self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
+                    clean = self.graph.practices.held["clean_engineering"].reading.in_graph
+                    self.now = clean.node(cart.node_id)
+                    self.led = sorted((edge.kind, edge.child.node_id) for edge in clean.edge_index.leaving(self.now) if edge.child is example)
+                    self.example = example
+                    self.read_then = list(self.read)
+
+            with it("leads the edges the example makes from the class read again under the same identity"):
+                expect(self.led).to(equal([("demonstratedThrough", self.example.node_id), ("demonstrates", self.example.node_id)]))
+
+            with it("reads Stories no more, since it would make those edges again"):
+                expect(self.read_then).to(equal(["clean_engineering"]))
 
         with context("whose read changes what Clean Engineering holds"):
             with it("reads again Clean Engineering and every practice that reads after it"):

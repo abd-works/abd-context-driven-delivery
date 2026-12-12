@@ -69,8 +69,10 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
     # that calls or names the other; a class's module, the classes it extends or satisfies and those its fields hold,
     # from the class's own file.
     linked_from_parent_kinds = frozenset({"invokes", "dependsOn", "hasType", "returns", "belongsTo", "baseClass", "realizes", *FIELD_RELATIONSHIPS})
-    # A member is invokedBy each spec observation or story step that calls it, linked from the spec's or story's side.
-    linked_from_child_kinds = frozenset({"invokedBy"})
+    # A member is invokedBy each spec observation or story step that calls it, and a class or module demonstrates and is
+    # demonstratedThrough the examples that show it, is namedBy the steps that name it, retrievedUsing the examples that
+    # retrieve it and usedBy the epics whose steps reach it: each linked from the spec's or story's side.
+    linked_from_child_kinds = frozenset({"invokedBy", "demonstrates", "demonstratedThrough", "namedBy", "retrievedUsing", "usedBy"})
     class_node_type = "OoadClass"
     folder_types = frozenset(FOLDER_TYPES)
     types = CodeNodeTypes()

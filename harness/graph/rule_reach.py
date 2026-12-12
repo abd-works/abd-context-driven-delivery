@@ -158,6 +158,22 @@ class RuleReach:
         joined = {join[1] for join, change in joins_last.items() if joins_first[join] == change}
         return changed, joined
 
+    def joins_between(self, practice: PracticeGuidance, other: PracticeGuidance) -> bool:
+        """Whether an edge joining a node of practice and a node of other came or went so far, its facts aside, in the log
+        of either one's edges; or either log could not keep its edges. An edge one practice makes to a node of the other
+        that the refresh dropped goes with it, unless the dropped node's practice carries it to the node read again."""
+        joins_first: dict[tuple, str] = {}
+        joins_last: dict[tuple, str] = {}
+        for held in (practice, other):
+            log = held.reading.in_graph.edge_index.logged_so_far()
+            if log is None:
+                return True
+            for change, key, edge in log:
+                if {edge.parent.practice, edge.child.practice} == {practice, other}:
+                    joins_first.setdefault(key[:3], change)
+                    joins_last[key[:3]] = change
+        return any(joins_first[join] == change for join, change in joins_last.items())
+
     def same_again(self, practice: PracticeGuidance) -> list[tuple[Node, Node]]:
         """Each node of practice the refresh dropped, with the node it read again under the same identity, in the same
         place and with the same facts: what a check over the whole practice that does not run again found on the one

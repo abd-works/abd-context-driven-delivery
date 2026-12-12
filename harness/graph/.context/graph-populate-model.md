@@ -450,7 +450,8 @@ What one practice gives the graph is its reading part, a *PracticeReading* (`har
 + reads_of_earlier: dict[type[PracticeGuidance], EarlierReads]
 	// what it reads of each of reads_after when a refresh reads it again only because that one was: the facts, the
 	// edge kinds whose ends and whose facts, the file suffixes whose lines; none declared = EarlierReads.every().
-	// PracticesReadAgain leaves it as it is when the change so far there (ChangeSoFar) reaches none of it;
+	// PracticesReadAgain leaves it as it is when the change so far there (ChangeSoFar) reaches none of it and no
+	// edge between the two practices came or went (RuleReach.joins_between), as one it makes from a dropped node;
 	// earlier_reads_heavy_spec records each read (EarlierReadsRecorder) and fails on anything it leaves out
 + node_types: tuple[str, ...]
 	// offered by the explorer before any node of them is read
