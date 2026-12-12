@@ -278,12 +278,21 @@ class OutsideScope:
         if self._scope.edited_files is None:
             return []
         held = {node.source.file for node in folders_of(self._in_graph)}
-        return [
-            path
-            for top in self._scope.roots(self._root)
-            for path in scanned_files(top, self._suffixes)
-            if path not in self._parsed and path.parent.relative_to(self._root).as_posix() not in held
-        ]
+        # Whether each folder is held, asked once for each folder rather than once for each of its files: a refresh scans
+        # every code file of the scope, some two thousand on this repository (card 2f5349326f11).
+        folder_held: dict[Path, bool] = {}
+        found = []
+        for top in self._scope.roots(self._root):
+            for path in scanned_files(top, self._suffixes):
+                if path in self._parsed:
+                    continue
+                folder = path.parent
+                outside = folder_held.get(folder)
+                if outside is None:
+                    outside = folder_held[folder] = folder.relative_to(self._root).as_posix() not in held
+                if outside:
+                    found.append(path)
+        return found
 
     def _module_folder_of(self, folder: Path) -> str:
         """The root-relative path of the nearest folder at or above this one that holds a module card; empty for none."""
