@@ -40,6 +40,8 @@ class LinesEdit:
     # Each heading that another file, in the format of the nodes' own lines, writes one of the nodes under, paired
     # with the write of the edit there.
     headings: list[tuple[Location, Callable[[], bool]]] = field(default_factory=list)
+    # Whether the edit only gives part a new name.
+    renames: bool = False
 
 
 class OpenedModel(ABC, Generic[Model]):
@@ -127,6 +129,11 @@ class OpenedModel(ABC, Generic[Model]):
         """The model as the session's knowledge graph holds its file now, without making the graph current first: what
         an edit just made on the graph reads back as, since the graph took the edit in place."""
 
+    def _shown_after(self, edit: LinesEdit) -> Model:
+        """The model as the graph holds its file once it took edit, made on the model last shown: made from the graph
+        again (``_shown_as_held``), unless a practice has the model shown take an edit that changes only a few parts."""
+        return self._shown_as_held()
+
     def _lines_of(self, node: Node) -> NodeLines:
         """The lines node is written on, as its file's format writes them."""
         return NodeLines(node, self._session.graph.file_texts)
@@ -149,7 +156,7 @@ class OpenedModel(ABC, Generic[Model]):
                 if written and self._taken_in_graph(edit, paths):
                     # An edit of a batch but its last sends no answer, so the model is not built again for one: the model
                     # edited stands for it, and the next edit shows the model again from the graph.
-                    return edited if self.graph.answers_put_off else self._shown_as_held()
+                    return edited if self.graph.answers_put_off else self._shown_after(edit)
             except BaseException:
                 self._put_back(before)
                 raise

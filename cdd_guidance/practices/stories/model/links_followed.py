@@ -9,12 +9,11 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, List, NamedTuple, Optional, Sequence
 
 from harness.graph.node_names import NodeNames
 
 if TYPE_CHECKING:
-    from harness.graph.edge import Edge
     from harness.graph.graph import Node
     from space.session.session import Session
 
@@ -141,30 +140,29 @@ class LinksFollowed:
         files: Dict[Path, List["Node"]] = {}
         if not moved:
             return files
-        # Whether each node a link names moved, worked out once a node: its path is worked out from every node above it,
-        # and every edge of Stories is walked (card 2f5349326f11).
-        followed: Dict[int, bool] = {}
-        for edge in self._stories_nodes.edge_index.of():
-            linking, linked = self._linking_of(edge)
-            if linking is None:
-                continue
-            if id(linked) not in followed:
-                followed[id(linked)] = _followed(linked.path, moved) != linked.path
-            if followed[id(linked)]:
-                for file in linking.written_files:
-                    files.setdefault(file, []).append(linking)
+        stories = self._stories_nodes
+        edges, practice = stories.edge_index, stories.root.practice
+        # Only the edges of the nodes the edit moved are read, not every edge of Stories (card 2f5349326f11).
+        for linked in self._nodes_moved(moved):
+            linking = [edge.child for edge in edges.leaving(linked) if edge.child.practice is not None and edge.child.practice is not practice]
+            linking.extend(edge.parent for edge in edges.reaching(linked) if edge.kind == _OBSERVES)
+            for node in linking:
+                for file in node.written_files:
+                    files.setdefault(file, []).append(node)
         return files
 
-    def _linking_of(self, edge: "Edge") -> Tuple[Optional["Node"], Optional["Node"]]:
-        """The node whose file links a Stories node along edge, and the Stories node it links: the other practice's node
-        at the edge's far end, or a Stories step that observes an example; neither when the edge links nothing written
-        in a file, such as one inside Stories that is not ``observes``."""
-        other = edge.child
-        if other.practice is None:
-            return None, None
-        if other.practice is self._stories_nodes.root.practice:
-            return (edge.parent, other) if edge.kind == _OBSERVES else (None, None)
-        return other, edge.parent
+    def _nodes_moved(self, moved: Dict[str, str]) -> List["Node"]:
+        """Every Stories node at a path in moved, or under one, each once."""
+        stories = self._stories_nodes
+        found: Dict[int, "Node"] = {}
+        pending = [node for path in moved for node in stories.nodes_at_path(path)]
+        while pending:
+            node = pending.pop()
+            if id(node) in found:
+                continue
+            found[id(node)] = node
+            pending.extend(child for child in stories.edge_index.direct_children(node) if child.practice is node.practice)
+        return list(found.values())
 
     def _rewritten(self, path: Path, moved: Dict[str, str]) -> bool:
         """Write path again with each link to a path in moved naming its new path, through the text the graph keeps of

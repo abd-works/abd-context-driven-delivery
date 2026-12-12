@@ -13,6 +13,7 @@ from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from harness.annotations.name import Name
+from harness.graph.saved_graph import WRITTEN_IN_FACT
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -66,6 +67,22 @@ class GraphStoryMap:
         else:
             shown.epics.extend(self._as_scenarios_file_reads(self._with_unplaced(tops, kept)))
         return shown
+
+    def take_renamed(self, renamed: StoryNode, node: Node) -> bool:
+        """Have renamed, an epic, sub-epic or story of a map this reading of the graph made before, and each part under
+        it, take what the graph holds of it now that node, its node, has a new name: its path, its node's id and its
+        links. Only those parts are made again, not the whole map (card 2f5349326f11); whether the graph holds renamed
+        and each part under it as the map does, by kind and name, and so each took it."""
+        if not self._tree.is_epic(node) and node.type != "Story":
+            return False
+        kept = self._kept()
+        made = self._epic(node, kept) if self._tree.is_epic(node) else self._story(node, kept)
+        held_parts, parts_now = _with_parts(renamed), _with_parts(made)
+        if [(held.semantic_type(), held.name) for held in held_parts] != [(now.semantic_type(), now.name) for now in parts_now]:
+            return False
+        for held, now in zip(held_parts, parts_now):
+            held.node_id, held.read_path, held.node_links = now.node_id, now.read_path, now.node_links
+        return True
 
     def node_of(self, part: StoryNode) -> Node | None:
         """The node part, an epic or story of a map this made, was made from; none for a part it did not make."""
@@ -128,7 +145,15 @@ class GraphStoryMap:
         """The ids of the nodes written in the files and of the nodes above each, up to the nearest epic, or to the
         map's own epics when to_the_top; each file a node is written in is held."""
         kept: set[str] = set()
+        # Whether the paths hold each file a node names, worked out once a file: every node of Stories is asked, and most
+        # are written only in their own file (card 2f5349326f11).
+        holds: dict[str | None, bool] = {}
         for node in self._tree.stories.in_graph.nodes():
+            file = node.source.file if node.source is not None else ""
+            if file not in holds:
+                holds[file] = self._holds(file)
+            if not holds[file] and not node.data.get(WRITTEN_IN_FACT):
+                continue
             written = self._files_written(node)
             if not written:
                 continue
@@ -218,6 +243,17 @@ class GraphStoryMap:
     def _from_project(self, file: str) -> str:
         """file, named as the graph names it, named from the project."""
         return os.path.relpath(self._root / file, self._project).replace("\\", "/")
+
+
+def _with_parts(part: StoryNode) -> list[StoryNode]:
+    """part and every part under it, each before the parts under it, in map order."""
+    found: list[StoryNode] = []
+    pending = [part]
+    while pending:
+        each = pending.pop()
+        found.append(each)
+        pending.extend(reversed(each.parts))
+    return found
 
 
 def _posix(file: str | None) -> str:

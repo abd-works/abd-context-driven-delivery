@@ -100,11 +100,60 @@ class _Project:
     def text(self, file: str) -> str:
         return (self.root / file).read_text(encoding="utf-8")
 
+    def map_held(self) -> StoryMap:
+        """The map of the story map's file, made from what the session's graph holds now."""
+        opened = StoryMap.load(_MAP_FILE, call=self.call).opened
+        return opened._made_from_graph()
+
     def removed(self) -> None:
         shutil.rmtree(self.root, ignore_errors=True)
 
 
+def _said(story_map: StoryMap) -> list[tuple]:
+    """What each part of story_map says and where the graph holds it: its kind, name, description, node id, path and
+    links."""
+    return [(part.semantic_type(), part.name, part.description_text, part.node_id, part.read_path, part.node_links) for part in story_map.written_parts]
+
+
 with description("a story map opened in a session, an edit of one of its nodes saved on the node's own lines"):
+    with context("of a story, a sub-epic and an epic renamed in turn, the map then shown"):
+        with before.all:
+            self.project = _Project()
+            edited = StoryMap.load(_MAP_FILE, call=self.project.call)
+            self.same_map, self.said, self.held = [], [], []
+            for find, named in (
+                (lambda story_map: story_map.epics[0].epics[0].stories[0], "Wrap Order"),
+                (lambda story_map: story_map.epics[0].epics[0], "Sell Orders"),
+                (lambda story_map: story_map.epics[0], "Sell Novels"),
+            ):
+                saved = find(edited).rename(named)
+                self.same_map.append(saved is edited)
+                self.said.append(_said(saved))
+                self.held.append(_said(self.project.map_held()))
+                edited = StoryMap.load(_MAP_FILE, call=self.project.call)
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be the map each was made on, not one made again"):
+            expect(self.same_map).to(equal([True, True, True]))
+
+        with it("should say each part, its path and its links as the graph holds them"):
+            expect(self.said).to(equal(self.held))
+
+    with context("of a story renamed to the name of a sub-epic on its map"):
+        with before.all:
+            self.project = _Project()
+            self.project.write(_MAP_FILE, _STORY_MAP + "\n## (E) Ship Orders\n\n### (S) Customer --> Track Order\n")
+            self.said = _said(self.project.story(_MAP_FILE, "Gift Order").rename("Ship Orders"))
+            self.held = _said(self.project.map_held())
+
+        with after.all:
+            self.project.removed()
+
+        with it("should say the links to both headings by the anchors the file gives them now"):
+            expect(self.said).to(equal(self.held))
+
     with context("of a story renamed"):
         with before.all:
             self.project = _Project()

@@ -159,7 +159,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         delivered = any(part in increment.stories for increment in self._model.increments)
         renamed = {"name": part.name}
         headings = [(place, lambda node=node, place=place: part.rendered_on(node, place, "rename", renamed)) for node in nodes for place in self._practice.reading.headings_of(node) if self._holds_own_lines(place.file)]
-        return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None, headings))
+        return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: part.rendered_on(node, None, "rename", renamed), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None, headings, renames=True))
 
     def save_heading_changed(self, story: StoryNode, operation: str, arguments: dict[str, str]) -> StoryMap:
         """Save a change of story's heading made on the map last shown, the actor it points from (``change_actor``) or
@@ -1214,10 +1214,37 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         """The map as the session's knowledge graph holds its file now, once an edit saved it, without making the graph
         current first: what an edit just made on the graph reads back as, since the graph took the edit in place. It is
         kept for the next call that opens the file (*MapsKeptAfterEdits*)."""
-        shown = self._made_from_graph()
+        return self._kept_for_next_call(self._made_from_graph())
+
+    def _kept_for_next_call(self, shown: StoryMap) -> StoryMap:
+        """shown, the map an edit saved, kept for the next call that opens the file (*MapsKeptAfterEdits*)."""
         self._kept_after_save = True
         MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
         return shown
+
+    def _shown_after(self, edit: LinesEdit) -> StoryMap:
+        """The map the graph holds once it took edit: for a rename on a story map, the map edited, whose renamed part
+        and the parts under it take their new paths and links from the graph (``GraphStoryMap.take_renamed``), every
+        other part being as the graph holds it already; else the map made from the graph again (``_shown_as_held``), as
+        it is when another part's path ends as the part's old or new one does, whose heading's anchor a file may number
+        by how many are named alike."""
+        # The story map's module imports this one, so the map made from the graph is imported when it is shown.
+        from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
+
+        if not edit.renames or self._model is not self._shown or not is_story_map_file(self._path):
+            return self._shown_as_held()
+        renamed = edit.part
+        node = next((each for each in edit.nodes if each.source.file == self._file_in_graph), None)
+        if node is None:
+            return self._shown_as_held()
+        ends = {path.rsplit("/", 1)[-1] for path in (renamed.read_path, node.path)}
+        if any(part is not renamed and part.read_path.rsplit("/", 1)[-1] in ends for part in self._model.written_parts):
+            return self._shown_as_held()
+        with self._taking_turns:
+            held = GraphStoryMap(self._practice.reading.story_tree, [self._path], self._session.checkout.root)
+            if not held.take_renamed(renamed, node):
+                return self._shown_as_held()
+            return self._kept_for_next_call(self._showing(self._model))
 
     def _made_from_graph(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file now, made from its nodes, without making the graph
@@ -1226,7 +1253,12 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
         with self._taking_turns:
-            shown = GraphStoryMap(self._practice.reading.story_tree, [self._path], self._session.checkout.root).story_map()
+            return self._showing(GraphStoryMap(self._practice.reading.story_tree, [self._path], self._session.checkout.root).story_map())
+
+    def _showing(self, shown: StoryMap) -> StoryMap:
+        """shown, as the map the session's knowledge graph holds its file as now, taken as the map last shown, which the
+        next edit is made on and compared with."""
+        with self._taking_turns:
             shown.opened = self
             self._model = shown
             self._shown = shown
