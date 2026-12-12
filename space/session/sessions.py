@@ -279,6 +279,8 @@ class HeldSessions:
         self._sessions = sessions
         self._held: dict[Path, Session] = {}
         self._held_lock = threading.Lock()
+        # Each record folder as asked for, resolved.
+        self._resolved_folders: dict[Path, Path] = {}
         # When the held sessions' idle graphs were last let go of.
         self._swept_at = time.monotonic()
 
@@ -290,23 +292,32 @@ class HeldSessions:
     def at(self, folder: Path) -> Session:
         """The one Session held for the record folder folder, made the first time it is asked for, its work kept beside
         its record until it is placed."""
-        key = folder.resolve()
+        key = self._resolved(folder)
         with self._held_lock:
             held = self._held.get(key)
             if held is None:
                 held = self._held[key] = Session(self._sessions, folder)
-            others = [session for path, session in self._held.items() if path != key]
-        self._let_go_of_idle_graphs(others)
+        self._let_go_of_idle_graphs(key)
         return held
 
-    def _let_go_of_idle_graphs(self, sessions: list[Session]) -> None:
-        """Let go of the graph of each of sessions nobody has asked for in a while, at most once a minute, so a server
-        that has worked in many sessions holds only the graphs still in use."""
+    def _resolved(self, folder: Path) -> Path:
+        """folder resolved, as the sessions are held: resolved once for each way a folder is named, since a board read
+        asks for every session's folder and resolving a path asks the disk for each of its parts."""
+        resolved = self._resolved_folders.get(folder)
+        if resolved is None:
+            resolved = self._resolved_folders[folder] = folder.resolve()
+        return resolved
+
+    def _let_go_of_idle_graphs(self, asked: Path) -> None:
+        """Let go of the graph of each session held but the one asked for at asked that nobody has asked for in a while,
+        at most once a minute, so a server that has worked in many sessions holds only the graphs still in use."""
         now = time.monotonic()
         if now - self._swept_at < SECONDS_BETWEEN_IDLE_SWEEPS:
             return
         self._swept_at = now
-        for session in sessions:
+        with self._held_lock:
+            others = [session for path, session in self._held.items() if path != asked]
+        for session in others:
             session.session_graph.let_go_when_idle(now)
 
     def moved(self, session: Session, moved_from: Path) -> None:

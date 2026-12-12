@@ -22,7 +22,7 @@ from harness.process.capped_log_file import LOG_SIZE_LIMIT_BYTES
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.process.log_timestamp import LogTimestamp
 from harness.graph.graph_rebuilt import GraphRebuilt
-from space.session.session_log import LogLine
+from space.session.session_log import LogLine, ParsedLog
 from space.session.sessions import SERVED_SESSIONS, Sessions
 from space.session.spec_support.throwaway_project import ExampleHome
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -401,3 +401,80 @@ with description("a log line"):
             self.line.names(self.fidelity("story_map"))
             self.line.subject = "stories story_map no-chat"
             expect(self.line.names(self.fidelity("story_map"))).to(equal(True))
+
+
+def _write_log(path: Path, *lines: str) -> None:
+    """path holding lines, each ended as a log ends it."""
+    path.write_bytes("".join(f"{line}\n" for line in lines).encode("utf-8"))
+
+
+def _append_to_log(path: Path, text: str) -> None:
+    """text appended to the log at path, as another process appends a line."""
+    path.write_bytes(path.read_bytes() + text.encode("utf-8"))
+
+
+# Reported 2026-12-12 (#208): board.overview held a server thread for 10 to 28 seconds. Every tool call appends a line
+# to main's log of four megabytes, and each board read parsed the whole log again.
+with description("a session log read again"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp())
+        self.path = self.folder / "session.log"
+        self.parsed = ParsedLog(self.path)
+        _write_log(self.path, "2026-12-12T00:00:01Z --- 1 no-chat", "2026-12-12T00:00:02Z move Discovery no-chat")
+        self.first = self.parsed.read()
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with lines appended since it was read"):
+        with before.each:
+            _append_to_log(self.path, "2026-12-12T00:00:03Z generate stories scenarios no-chat\n")
+            self.reads = []
+            read = LogLine.read
+            with patch.object(LogLine, "read", side_effect=lambda text: self.reads.append(text) or read(text)):
+                self.again = self.parsed.read()
+
+        with it("should read the lines it read before and the appended ones, in order"):
+            expect([line.verb for line in self.again.lines]).to(equal(["---", "move", "generate"]))
+
+        with it("should parse only the appended lines"):
+            expect(len(self.reads)).to(equal(1))
+
+        with it("should keep the earlier read as it was"):
+            expect(len(self.first.lines)).to(equal(2))
+
+        with it("should find where a verb stands among its lines"):
+            expect(self.again.places_of_verb("generate")).to(equal([2]))
+
+        with it("should find where a word stands among its lines"):
+            expect(self.again.places_holding("scenarios")).to(equal([2]))
+
+        with it("should find nothing appended after an earlier read in that read"):
+            expect(self.first.places_of_verb("generate")).to(equal([]))
+
+    with context("whose last line was read before its end was written"):
+        with before.each:
+            _append_to_log(self.path, "2026-12-12T00:00:03Z generate stories")
+            self.parsed.read()
+            _append_to_log(self.path, " scenarios no-chat\n")
+
+        with it("should read that line whole once its end is written"):
+            expect(self.parsed.read().lines[-1].words).to(equal(["stories", "scenarios", "no-chat"]))
+
+        with it("should read the line once"):
+            expect(len(self.parsed.read().lines)).to(equal(3))
+
+    with context("started again once full"):
+        with it("should read only the lines of the new log"):
+            _write_log(self.path, "2026-12-12T00:00:09Z --- 1 continued from session.log.1")
+            expect([line.verb for line in self.parsed.read().lines]).to(equal(["---"]))
+
+    with context("written anew, longer than it was"):
+        with it("should read only the lines it holds now"):
+            _write_log(self.path, *(f"2026-12-12T00:01:0{number}Z validate stories scenarios no-chat" for number in range(4)))
+            expect([line.verb for line in self.parsed.read().lines]).to(equal(["validate"] * 4))
+
+    with context("removed"):
+        with it("should hold no line"):
+            self.path.unlink()
+            expect(self.parsed.read().lines).to(equal([]))

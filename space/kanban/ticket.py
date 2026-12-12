@@ -40,7 +40,7 @@ from space.kanban.ticket_tree import NotAChildError, ParentLoopError, TicketTree
 from space.repo.repo import Branch
 from space.session import Session
 from space.kanban.progress_cache import ACCEPTED_COUNT, HAS_OUTPUT, NAMED_FILES, PROGRESS_CACHES, VIOLATION_COUNT, FidelityAnswers
-from space.session.session_log import LogLine
+from space.session.session_log import LogLine, LogReading
 from space.session.practices.guidance_selection import GuidanceSelection
 from space.session.session_record import OwnedFields
 from space.session.files.file_comments import CommentSubject
@@ -1047,34 +1047,33 @@ class TicketWork:
         self._read: list[FidelityProgress] | None = None
         # The enabled part of that reading, with the reading it was picked from.
         self._enabled: tuple[list[FidelityProgress], list[FidelityProgress]] | None = None
-        # Its session's log entries as last read; none until asked for, and none again once a line is written.
+        # Its session's log as last read, its lines and where each verb and word stands among them; none until asked
+        # for, and none again once a line is written.
+        self._reading: LogReading | None = None
+        # Those lines, taken from the reading once.
         self._entries: list[LogLine] | None = None
-        # The entries naming each fidelity name its stages require, by that name, with the entries they were taken from.
-        self._by_fidelity_name: tuple[list[LogLine], dict[str, list[tuple[int, LogLine]]]] | None = None
+
+    @property
+    def reading(self) -> LogReading:
+        """Its session's log, read once with its progress, so its stage and its progress read the same lines."""
+        if self._reading is None:
+            self._reading = self._ticket.session.log.reading
+        return self._reading
 
     @property
     def entries(self) -> list[LogLine]:
-        """Its session's log entries, read once with its progress, so its stage and its progress read the same lines."""
+        """Its session's log entries, as ``reading`` found them."""
         if self._entries is None:
-            self._entries = self._ticket.session.log.entries
+            self._entries = self.reading.lines
         return self._entries
 
     def naming(self, fidelity: FidelityGuidance) -> list[tuple[int, LogLine]]:
-        """Each entry naming fidelity and its practice, with its place among the entries, in log order: the entries are
-        sorted by the fidelity names they hold in one pass over the log, so each fidelity's progress reads only its own
-        lines, never the whole log (#159)."""
+        """Each entry naming fidelity and its practice, with its place among the entries, in log order: the log keeps
+        where each fidelity's name stands among its lines, so each fidelity's progress reads only its own lines, never
+        the whole log (#159, #208)."""
         entries = self.entries
-        if self._by_fidelity_name is None or self._by_fidelity_name[0] is not entries:
-            self._by_fidelity_name = (entries, self._sorted_by_fidelity_name(entries))
-        return [(index, entry) for index, entry in self._by_fidelity_name[1].get(fidelity.name, []) if entry.names(fidelity)]
-
-    def _sorted_by_fidelity_name(self, entries: list[LogLine]) -> dict[str, list[tuple[int, LogLine]]]:
-        names = {required.fidelity.name for required in self._required}
-        by_name: dict[str, list[tuple[int, LogLine]]] = {}
-        for index, entry in enumerate(entries):
-            for name in entry.word_set & names:
-                by_name.setdefault(name, []).append((index, entry))
-        return by_name
+        named = ((place, entries[place]) for place in self.reading.places_holding(fidelity.name))
+        return [(place, entry) for place, entry in named if entry.names(fidelity)]
 
     @cached_property
     def _required(self) -> list[RequiredFidelity]:
@@ -1103,13 +1102,13 @@ class TicketWork:
         """The stage of the fidelity the latest generate or validate line names, when that line came after the ticket's
         latest move; none when no such work followed it. Read from the log and the fidelities the session works on
         alone, never their progress, so placing a card in its column reads no validation report."""
-        entries = self.entries
-        moves = [index for index, entry in enumerate(entries) if entry.verb == MOVED_INTO]
-        since = entries[moves[-1] + 1:] if moves else entries
+        reading, entries = self.reading, self.entries
+        moves = reading.places_of_verb(MOVED_INTO)
+        since = moves[-1] + 1 if moves else 0
+        work = sorted(place for verb in (_generate(), _validate()) for place in reading.places_of_verb(verb) if place >= since)
         worked = [required for required in self._required if required.is_enabled]
-        for entry in reversed(since):
-            if entry.verb not in (_generate(), _validate()):
-                continue
+        for place in reversed(work):
+            entry = entries[place]
             stage = next((required.stage for required in worked if entry.names(required.fidelity)), None)
             if stage is not None:
                 return stage
@@ -1155,6 +1154,7 @@ class TicketWork:
         """Write line to the ticket's session log; its progress is read from the log again next time it is asked for."""
         self._ticket.session.log.record(line)
         self._read = None
+        self._reading = None
         self._entries = None
         self._ticket.forget_reads()
 

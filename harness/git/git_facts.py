@@ -5,6 +5,8 @@ interface, so a caller never chooses between them at the place it asks."""
 from __future__ import annotations
 
 import re
+import stat
+import threading
 from abc import ABC, abstractmethod
 from pathlib import Path
 
@@ -72,6 +74,9 @@ class GitFolder(GitFacts):
 
     def __init__(self, checkout: Path) -> None:
         self._checkout = checkout
+        # The checkout's own git folder and the common one, with the status of its ``.git`` they were found from: a board
+        # read asks for them for every ref it looks up, and finding them reads ``.git`` and ``commondir`` each time.
+        self._found: tuple[tuple[bool, int, int], Path | None, Path] | None = None
 
     @property
     def checkout(self) -> Path:
@@ -168,7 +173,26 @@ class GitFolder(GitFacts):
 
     def own_folder(self) -> Path | None:
         """The checkout's own git folder: its .git folder, or the folder a linked worktree's .git file names."""
+        return self._folders()[0]
+
+    def common_folder(self) -> Path:
+        return self._folders()[1]
+
+    def _folders(self) -> tuple[Path | None, Path]:
+        """The checkout's own git folder and the common one, found again once its ``.git`` changes."""
         marker = self._checkout / ".git"
+        try:
+            status = marker.stat()
+            stamp = (stat.S_ISDIR(status.st_mode), status.st_mtime_ns, status.st_size)
+        except FileNotFoundError:
+            stamp = (False, 0, -1)
+        found = self._found
+        if found is None or found[0] != stamp:
+            own = self._own_folder_found(marker)
+            found = self._found = (stamp, own, self._common_folder_found(own))
+        return found[1], found[2]
+
+    def _own_folder_found(self, marker: Path) -> Path | None:
         if marker.is_dir():
             return marker
         if marker.is_file():
@@ -176,17 +200,41 @@ class GitFolder(GitFacts):
             return (self._checkout / named).resolve()
         return None
 
-    def common_folder(self) -> Path:
-        own = self.own_folder()
+    def _common_folder_found(self, own: Path | None) -> Path:
         if own is None:
             return self._checkout / ".git"
         common = own / "commondir"
         return (own / common.read_text(encoding="utf-8").strip()).resolve() if common.is_file() else own
 
     def _packed(self) -> dict[str, str]:
-        packed = self.common_folder() / "packed-refs"
-        if not packed.is_file():
+        return PACKED_REFS.of(self.common_folder() / "packed-refs")
+
+
+class PackedRefs:
+    """The refs of each ``packed-refs`` file this process has read, by full ref, kept until the file's modification time
+    or size changes: a board read asks whether each session's branch is there, and reading the file again for each
+    ask held the board's overview for a third of its time (#208). One for the process (``PACKED_REFS``)."""
+
+    def __init__(self) -> None:
+        self._held: dict[Path, tuple[tuple[int, int], dict[str, str]]] = {}
+        self._lock = threading.Lock()
+
+    def of(self, packed: Path) -> dict[str, str]:
+        """The commit each ref packed at packed names; none when there is no such file."""
+        try:
+            status = packed.stat()
+        except FileNotFoundError:
             return {}
+        stamp = (status.st_mtime_ns, status.st_size)
+        held = self._held.get(packed)
+        if held is not None and held[0] == stamp:
+            return held[1]
+        found = self._read(packed)
+        with self._lock:
+            self._held[packed] = (stamp, found)
+        return found
+
+    def _read(self, packed: Path) -> dict[str, str]:
         found: dict[str, str] = {}
         for line in packed.read_text(encoding="utf-8").splitlines():
             if not line or line.startswith(("#", "^")):
@@ -194,6 +242,9 @@ class GitFolder(GitFacts):
             commit, _, ref = line.partition(" ")
             found[ref.strip()] = commit
         return found
+
+
+PACKED_REFS = PackedRefs()
 
 
 class AskedOfGit(GitFacts):

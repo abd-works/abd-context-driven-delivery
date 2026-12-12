@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import bisect
 import re
+import threading
 import traceback
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING, Callable, Iterable
 
 from harness.agent_tools.chat_pointer import NO_CHAT, ChatPointer
 from harness.process.capped_log_file import CappedLogFile
@@ -78,16 +80,12 @@ class LogLine:
     def __init__(self, verb: str, *, subject: str = "", paths: Iterable[str | Path] = (), practices: Iterable[str] = (),
                  fidelities: Iterable[str] = (), formats: Iterable[str] = (), detail: str = "", rules: str = "",
                  chat: ChatPointer | None = None, time: str = "") -> None:
-        self.verb = verb
-        self.subject = (subject or "").strip()
-        self.detail = (detail or "").strip()
-        self.paths = [str(path) for path in paths]
-        self.practices = list(practices)
-        self.fidelities = list(fidelities)
-        self.formats = list(formats)
-        self.rules = rules
-        self.chat = chat
-        self.time = time
+        # Set in one step: no words are kept yet for ``__setattr__`` to forget, and a log of tens of thousands of lines
+        # spent most of its parse forgetting them.
+        self.__dict__.update(
+            verb=verb, subject=(subject or "").strip(), detail=(detail or "").strip(), paths=[str(path) for path in paths],
+            practices=list(practices), fidelities=list(fidelities), formats=list(formats), rules=rules, chat=chat, time=time,
+        )
 
     def __setattr__(self, name: str, value: object) -> None:
         # A part set again changes the line's words, so the words kept for ``names`` are worked out again.
@@ -214,31 +212,156 @@ class InjectedRules:
             self._path.unlink(missing_ok=True)
 
 
-class ParsedLogs:
-    """The lines of each session log this process has read, parsed, kept until the file's time or size changes: a board
-    reads every ticket's log on each poll, and parsing them all again took most of a second (``_PARSED_LOGS``)."""
+class KeptLines:
+    """The lines of one session log parsed so far, oldest first, which only grow, and where each verb and each word
+    stands among them, worked out for a verb or a word the first time it is asked about and kept up with each line
+    appended after: a board asks every ticket's log for its moves and for the lines naming each fidelity on each read,
+    and main's log holds tens of thousands of lines."""
 
     def __init__(self) -> None:
-        self._held: dict[Path, tuple[int, int, list[LogLine]]] = {}
+        self._lines: list[LogLine] = []
+        # For each verb and each word asked about: how many lines were looked through, and the places of those holding it.
+        self._places: dict[tuple[str, str], tuple[int, list[int]]] = {}
+        self._lock = threading.Lock()
 
-    def lines_of(self, log: Path | None) -> list[LogLine]:
-        """The lines of log, oldest first; none when there is no log."""
-        if log is None:
-            return []
+    def __len__(self) -> int:
+        return len(self._lines)
+
+    def append(self, lines: list[LogLine]) -> None:
+        """Add lines after those kept."""
+        with self._lock:
+            self._lines.extend(lines)
+
+    def first(self, count: int) -> list[LogLine]:
+        """The first count lines."""
+        return self._lines[:count]
+
+    def places_of_verb(self, verb: str, count: int) -> list[int]:
+        """The places, among the first count lines, of each line whose verb is verb, in log order."""
+        return self._places_of(("verb", verb), lambda line: line.verb == verb, count)
+
+    def places_holding(self, word: str, count: int) -> list[int]:
+        """The places, among the first count lines, of each line holding word after its verb, in log order."""
+        return self._places_of(("word", word), lambda line: word in line.word_set, count)
+
+    def _places_of(self, asked: tuple[str, str], holds: Callable[[LogLine], bool], count: int) -> list[int]:
+        with self._lock:
+            looked, places = self._places.get(asked, (0, []))
+            lines = self._lines
+            places = places + [place for place in range(looked, len(lines)) if holds(lines[place])] if looked < len(lines) else places
+            self._places[asked] = (len(lines), places)
+        return places[:bisect.bisect_left(places, count)]
+
+
+class LogReading:
+    """One session log as one read found it: its lines, and where a verb or a word stands among them. Lines appended
+    to the log after the read are not in it, so what an answer reads from it agrees with itself."""
+
+    def __init__(self, kept: KeptLines, count: int) -> None:
+        self._kept = kept
+        self._count = count
+
+    @property
+    def lines(self) -> list[LogLine]:
+        """Every line the read found, oldest first."""
+        return self._kept.first(self._count)
+
+    def places_of_verb(self, verb: str) -> list[int]:
+        """Where, among ``lines``, each line recording verb is, such as each move of a ticket, in log order."""
+        return self._kept.places_of_verb(verb, self._count)
+
+    def places_holding(self, word: str) -> list[int]:
+        """Where, among ``lines``, each line holding word after its verb is, such as each naming a fidelity, in log order."""
+        return self._kept.places_holding(word, self._count)
+
+
+# A reading of a log not there yet, which holds no line.
+NO_LOG_READ = LogReading(KeptLines(), 0)
+
+
+class ParsedLog:
+    """One session log's lines, parsed once and kept: read again after lines were appended to it, as every tool call
+    appends one, it parses only those lines. A log written anew, such as one started again once full, or one shorter
+    than what was read, is read whole again. Parsing main's whole log of four megabytes again after each line held the
+    board's read for a quarter of a second, and its overview, called after every call, for longer (#208)."""
+
+    # The bytes kept from the start of the log, which tell a log appended to from one written anew whose size has
+    # passed what was read.
+    _START_BYTES = 256
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._kept = KeptLines()
+        # The log's modification time and size when it was last read.
+        self._status: tuple[int, int] | None = None
+        # How far the log was read, in bytes: the end of its last whole line.
+        self._read_to = 0
+        # Whether the last line kept had no line end yet when it was read, so the next read reads it again.
+        self._ends_in_part = False
+        self._start = b""
+        self._lock = threading.Lock()
+
+    def read(self) -> LogReading:
+        """The log as it is now, oldest line first; no line when it is not there."""
         try:
-            status = log.stat()
+            status = self._path.stat()
         except FileNotFoundError:
-            self._held.pop(log, None)
-            return []
-        held = self._held.get(log)
-        if held is not None and held[0] == status.st_mtime_ns and held[1] == status.st_size:
-            return held[2]
-        read = [LogLine.read(line) for line in log.read_text(encoding="utf-8").splitlines() if line.strip()]
-        self._held[log] = (status.st_mtime_ns, status.st_size, read)
-        return read
+            return NO_LOG_READ
+        with self._lock:
+            stamp = (status.st_mtime_ns, status.st_size)
+            if stamp != self._status:
+                self._read_since(status.st_size)
+                self._status = stamp
+            return LogReading(self._kept, len(self._kept))
+
+    def _read_since(self, size: int) -> None:
+        with self._path.open("rb") as log:
+            start = log.read(self._START_BYTES)
+            if size < self._read_to or not start.startswith(self._start) or self._ends_in_part:
+                self._begin_again()
+            log.seek(self._read_to)
+            appended = log.read()
+        self._start = start
+        whole, _, part = appended.rpartition(b"\n")
+        whole = whole + b"\n" if appended.count(b"\n") else b""
+        self._read_to += len(whole)
+        self._ends_in_part = bool(part.strip())
+        # The part after the last line end may stop inside a character; it is read again whole once its line ends.
+        text = whole.decode("utf-8") + part.decode("utf-8", errors="replace")
+        self._kept.append([LogLine.read(line) for line in text.splitlines() if line.strip()])
+
+    def _begin_again(self) -> None:
+        """Read the log from its first line again: it was written anew, or its last line was read before its end was."""
+        self._kept = KeptLines()
+        self._read_to = 0
+        self._ends_in_part = False
 
 
-_PARSED_LOGS = ParsedLogs()
+class ParsedLogs:
+    """Each session log this process has read, parsed and kept (*ParsedLog*): a board reads every ticket's log on each
+    read, and parsing them all again took most of a second (``PARSED_LOGS``)."""
+
+    def __init__(self) -> None:
+        self._held: dict[Path, ParsedLog] = {}
+        self._lock = threading.Lock()
+
+    def read(self, log: Path | None) -> LogReading:
+        """The log at log as it is now; no line when there is no log."""
+        if log is None:
+            return NO_LOG_READ
+        with self._lock:
+            parsed = self._held.get(log)
+            if parsed is None:
+                parsed = self._held[log] = ParsedLog(log)
+        return parsed.read()
+
+    def forget(self) -> None:
+        """Let go of every log read, so the next read of each parses it whole, as a process just started does."""
+        with self._lock:
+            self._held = {}
+
+
+PARSED_LOGS = ParsedLogs()
 
 
 class SessionLog:
@@ -252,9 +375,9 @@ class SessionLog:
         # The rules a hook gave the agent since the last line, which the next line names. The file it keeps them in is
         # shared with the hook server, so it is read on each ask.
         self.injected_rules = InjectedRules(self)
-        # The answer the session was giving when session.log was last read, the file read, and its lines: one board
+        # The answer the session was giving when session.log was last read, the file read, and that read: one board
         # answer asks a ticket's log for its progress, its moves, its marks, and its last activity.
-        self._held_entries: tuple[int, Path | None, list[LogLine]] | None = None
+        self._held_reading: tuple[int, Path | None, LogReading] | None = None
 
     @property
     def session(self) -> Session:
@@ -274,17 +397,23 @@ class SessionLog:
 
     @property
     def entries(self) -> list[LogLine]:
-        """Every line of session.log, oldest first; none before anything is logged. Read once for each answer the
-        session gives and again after this process writes a line; a session that gives no answer reads it every time."""
+        """Every line of session.log, oldest first; none before anything is logged."""
+        return self.reading.lines
+
+    @property
+    def reading(self) -> LogReading:
+        """session.log as read for the answer the session is giving, its lines and where each verb and word stands among
+        them: read once for each answer and again after this process writes a line, parsing only the lines appended
+        since the log was last read; a session that gives no answer reads it every time."""
         answer = self._session.answer
         path = self.path
-        held = self._held_entries
+        held = self._held_reading
         if answer is not None and held is not None and held[0] == answer and held[1] == path:
-            return list(held[2])
-        read = _PARSED_LOGS.lines_of(path)
+            return held[2]
+        read = PARSED_LOGS.read(path)
         if answer is not None:
-            self._held_entries = (answer, path, read)
-        return list(read)
+            self._held_reading = (answer, path, read)
+        return read
 
     def latest(self, *verbs: str, stage: str = "") -> LogLine | None:
         """The latest line recording one of verbs, such as a ticket's latest move; with stage, the latest of them that
@@ -313,7 +442,7 @@ class SessionLog:
         self._append(line.written)
 
     def _append(self, line: str) -> None:
-        self._held_entries = None
+        self._held_reading = None
         with self.path.open("a", encoding="utf-8") as handle:
             handle.write(f"{LogTimestamp.now()} {line}\n")
 
