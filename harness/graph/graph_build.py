@@ -79,6 +79,9 @@ NODES_WORTH_SETTLING = 5000
 # settled whole again: until then only what each build made is settled (``SettledHeap.settle_new``), and the replaced
 # nodes, frozen with the graph, wait to be freed.
 NODES_REPLACED_WORTH_SETTLING = 20_000
+# The fewest nodes a refresh in this process reads again for the heap to be settled after it: fewer leave so little
+# outside the frozen graph that a collection walks it in milliseconds.
+NODES_READ_AGAIN_WORTH_SETTLING = 1_000
 
 
 class BuildStep(str, Enum):
@@ -749,8 +752,10 @@ class GraphBuild:
         # Whether a worker is building for this graph now, while the call that asked for it waits: the graph does not
         # change until the worker answers, so an edit may change it in place meanwhile (``GraphReads.changed_in_place``).
         self.running_apart = False
-        # How many nodes the answers of builds carried out apart replaced since the heap was last settled whole.
+        # How many nodes builds replaced since the heap was last settled whole.
         self._replaced_since_settle = 0
+        # How many nodes the last refresh carried out in this process dropped, to read them again.
+        self._dropped = 0
         # What the last refresh carried out in this process changed (*RuleReach*); none after any other build.
         self._reach: RuleReach | None = None
         # Whether the build under way warms the caches a later check reads with (``BuildTask.warms``).
@@ -876,7 +881,8 @@ class GraphBuild:
         milliseconds, even when it asked to run apart: a view checking the few files of the nodes it shows, after an
         edit wrote them, would otherwise wait seconds for a worker to start and hand the whole graph back. A worker's
         build, whose answer the graph's nodes are made again from, and a read of the whole working copy settle the heap
-        after it (*SettledHeap*), so the edits after it are never held by a collection walking the graph."""
+        after it (*SettledHeap*), and so does a refresh in this process that read a good part of the graph again, so the
+        edits after it are never held by a collection walking the graph."""
         named = self.graph.scope.named
         self._noted_meanwhile(None if named is None else list(named))
         if (task.apart or answers_a_chat()) and (task.stays_apart or not self._reads_a_few_files(task, state)):
@@ -885,6 +891,8 @@ class GraphBuild:
         self._run_in_process(task, state)
         if task.step is BuildStep.READ:
             self.heap_settled()
+        elif task.step is BuildStep.REFRESH and self._dropped >= NODES_READ_AGAIN_WORTH_SETTLING:
+            self.heap_settled_unwalked(self._dropped)
 
     def heap_settled(self, replaced: int | None = None) -> None:
         """Settle the heap when the graph holds enough nodes that a collection walking them would hold an edit, as after
@@ -903,11 +911,17 @@ class GraphBuild:
         self._replaced_since_settle = 0
         SETTLED_HEAP.settle()
 
-    def heap_settled_after_restore(self, replaced: int) -> None:
-        """Settle the heap after the graph's nodes were restored from a saved graph with the collector paused, without
-        walking it (``SettledHeap.settle_held``): a whole settle there held the cdd server's interpreter for over a second
-        after a warm read restored a graph of 214 MB (#210). replaced, the nodes the graph held before, count towards
-        the next whole settle, which frees them; a smaller graph is not settled, as ``heap_settled`` leaves it."""
+    def heap_settled_unwalked(self, replaced: int) -> None:
+        """Settle the heap without walking it (``SettledHeap.settle_held``) once the graph holds many new nodes: after
+        they were restored from a saved graph with the collector paused, where a whole settle held the cdd server's
+        interpreter for over a second (#210), or after a refresh in this process read them again, which otherwise left
+        them to every full collection after it, over a million objects once the map's drawings changed on disk (card
+        1fe90e0e984f). replaced, the nodes the graph held in their place, count towards the next whole settle, which
+        frees them; once more were replaced than are worth keeping, the heap is settled whole here. A smaller graph is
+        not settled, as ``heap_settled`` leaves it."""
+        if self._replaced_since_settle >= NODES_REPLACED_WORTH_SETTLING:
+            self.heap_settled()
+            return
         held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
         if held < NODES_WORTH_SETTLING:
             return
@@ -1105,6 +1119,7 @@ class GraphBuild:
             if forgotten:
                 changed.add(practice)
             dropped |= forgotten
+        self._dropped = len(dropped)
         lost: list[Node] = []
         for practice in opened:
             # An edge from a node the refresh keeps into a node of a practice that carries edges stays, to be led to the

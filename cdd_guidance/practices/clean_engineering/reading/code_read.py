@@ -85,7 +85,8 @@ class CodeRead:
         self._root = Path(reading.in_graph.source_root)
         report_progress("clean_engineering · folders")
         self._folders = CodeFolders(reading)
-        self._files = reading.scope.source_files(self._root, reading.practice.formats.suffixes)
+        # A file a call names in a folder no scan enters, such as a whiteboard in a `.context`, is no code a whole read reads.
+        self._files = [file for file in reading.scope.source_files(self._root, reading.practice.formats.suffixes) if _is_scanned(file.parent, self._root)]
         # The module of each file this read tried, by its resolved path; none for a file that does not parse.
         self._tried: dict[Path, Module | None] = {}
         self._modules: dict[Path, Module] = {}
@@ -684,6 +685,12 @@ class ClassJoins:
         self._in_graph.edge_index.drop_touching(dropped)
 
 
+def _is_scanned(folder: Path, root: Path) -> bool:
+    """Whether a read of the whole working copy under root enters folder: a read of named files takes its code from no
+    other folder, so it holds the folders and files a whole read holds."""
+    return not any(skips_folder(name) for name in folder.relative_to(root).parts)
+
+
 class CodeFolders:
     """The folders one read of the code takes, by each one's path from the source root: the folder's Module, the node it
     is added as, and what its production files import. A module owns a module card (``.context/module-context.md``);
@@ -833,7 +840,8 @@ class CodeFolders:
         """Each folder read, by its path from the root: the folders of the scope, or every folder under the folders the
         practice takes files from, or under the root."""
         if scope is not None:
-            found = {folder.relative_to(self._root).as_posix(): self._folder_module(folder, os.listdir(folder)) for folder in scope}
+            scanned = [folder for folder in scope if _is_scanned(folder, self._root)]
+            found = {folder.relative_to(self._root).as_posix(): self._folder_module(folder, os.listdir(folder)) for folder in scanned}
             return {relative: module for relative, module in found.items() if module is not None}
         folders: dict[str, Module] = {}
         for top in self._scope.roots(self._root):

@@ -994,7 +994,8 @@ with describe("a refresh in this process, on a graph whose explorer trees are st
 
 
 class _Settles:
-    """Each settle of the heap made while it is open: whole, or of only what was made since the last."""
+    """Each settle of the heap made while it is open: whole, of only what was made since the last, or of what is held
+    without walking it."""
 
     def __init__(self) -> None:
         self.made: list[str] = []
@@ -1003,6 +1004,7 @@ class _Settles:
         self._patches = [
             patch.object(SETTLED_HEAP, "settle", lambda: self.made.append("whole")),
             patch.object(SETTLED_HEAP, "settle_new", lambda: self.made.append("new")),
+            patch.object(SETTLED_HEAP, "settle_held", lambda: self.made.append("held")),
             patch("harness.graph.graph_build.NODES_WORTH_SETTLING", 0),
         ]
         for each in self._patches:
@@ -1057,6 +1059,39 @@ with describe("the heap after a build carried out apart"):
             with _Settles() as made:
                 _built_apart(self.graph, lambda build: build._graph.practices.hold(SavedGraph.from_graph(self.graph)))
             expect(made).to(equal(["whole"]))
+
+
+# Card 1fe90e0e984f: a refresh in the server's own process, as a view's read of drawings changed by hand, read most of the
+# map again and left every object it made outside the frozen graph, for each full collection after it to walk.
+with describe("the heap after a refresh in this process"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "src").mkdir()
+        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
+        self.graph = _loaded(self.root)
+        self.graph.scope = LoadScope.of_paths(self.root, ["src/cart.ts"])
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("that read a good part of the graph again"):
+        with it("should settle what it holds without walking it"):
+            with _Settles() as made, patch("harness.graph.graph_build.NODES_READ_AGAIN_WORTH_SETTLING", 1):
+                self.graph.build.run(BuildTask(BuildStep.REFRESH))
+            expect(made).to(equal(["held"]))
+
+        with context("after refreshes that replaced more nodes than are worth keeping"):
+            with it("should settle the whole heap, so the nodes they replaced are freed"):
+                with _Settles() as made, patch("harness.graph.graph_build.NODES_READ_AGAIN_WORTH_SETTLING", 1), patch("harness.graph.graph_build.NODES_REPLACED_WORTH_SETTLING", 1):
+                    self.graph.build.run(BuildTask(BuildStep.REFRESH))
+                    self.graph.build.run(BuildTask(BuildStep.REFRESH))
+                expect(made).to(equal(["held", "whole"]))
+
+    with context("that read a few nodes again"):
+        with it("should settle nothing"):
+            with _Settles() as made:
+                self.graph.build.run(BuildTask(BuildStep.REFRESH))
+            expect(made).to(equal([]))
 
 
 # Card 6f44516a7acf: a kept worker wrote every practice of the graph it built out again, then compared each with the

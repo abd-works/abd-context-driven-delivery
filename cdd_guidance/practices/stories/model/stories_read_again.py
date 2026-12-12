@@ -104,10 +104,10 @@ class StoriesReadAgain:
         their stories, and every file a part of a story whose heading the maps changed was read from, as the graph holds
         them: a story renamed, moved under another epic or taken off a map, and a story added whose name a story only a
         story file holds has. Every other story keeps the parts the graph holds, which the map's stories take again. None
-        when a map is gone or written in a format no Stories format reads, the graph holds no story or epic read from
-        any of them, or a story file read with them gives an epic or story of its own. A map's drawing, which an edit
-        draws again beside the markdown it was drawn from, holds no node of its own and is read with that markdown, even
-        when the drawing alone changed."""
+        when a map is gone or written in a format no Stories format reads, or the graph holds no story or epic read from
+        any of them. A story only one of those files holds is read again with it. A map's drawing, which an edit draws
+        again beside the markdown it was drawn from, holds no node of its own and is read with that markdown, even when
+        the drawing alone changed."""
         maps = sorted({*maps, *(self._markdown_beside_drawio(path) for path in maps)} - {None})
         if any(not long_path(path).is_file() or self._reading.practice.formats.reading(path) is None for path in maps):
             return None
@@ -121,10 +121,21 @@ class StoriesReadAgain:
         unplaced = [story for story in self._in_graph.nodes("Story") if story.name in added and not is_story_map_file(story.source.file or "")]
         parts = self._parts_by_story()
         read = self._closed_over({id(story): story for story in [*moved, *unplaced]}, parts)
-        if any(node.type in _MAP_TYPES for node in self._in_graph.nodes() if node.source.file in read):
-            return None
         slices = {path.parent / name for path in maps for name in THIN_SLICING_FILES if (path.parent / name).is_file()}
         return sorted({*(Path(path).resolve() for path in maps), *slices, *(self._root / file for file in read)})
+
+    def drop_epics_left_empty(self) -> None:
+        """Drop each epic and sub-epic the graph read from a folder of story tests, where no map names one, once it holds
+        nothing more: the map took its stories. Such an epic is read from its folder, so a refresh of the files in the
+        folder drops no node of it, and the epic stayed beside the map's own."""
+        while empty := [node for kind in ("Epic", "SubEpic") for node in self._in_graph.nodes(kind) if self._is_folder_left_empty(node)]:
+            for practice in self._in_graph.graph.practices.opened.values():
+                practice.reading.in_graph.edge_index.drop_touching(empty)
+            self._in_graph.drop(empty)
+
+    def _is_folder_left_empty(self, epic: "Node") -> bool:
+        file = epic.source.file if epic.source is not None else ""
+        return bool(file) and not Path(file).suffix and not self._in_graph.graph.edges.direct_children(epic)
 
     def _markdown_beside_drawio(self, path: Path) -> Path | None:
         """The story map in markdown beside the draw.io file at path, under the same name; none for a file

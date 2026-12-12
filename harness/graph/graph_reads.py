@@ -173,7 +173,7 @@ class GraphReads:
         shows what was loaded in it before. Its rules run again on the next load or refresh, which a call makes and
         which builds where that call says; opening a session runs no build. A folder with nothing saved opens holding
         no node until a load reads it. The saved graph held, the heap is settled without walking it
-        (``GraphBuild.heap_settled_after_restore``), so an edit after a restart is never held by a collection walking
+        (``GraphBuild.heap_settled_unwalked``), so an edit after a restart is never held by a collection walking
         it; the collector waits until then (``SETTLED_HEAP.paused``), since the objects read set off thousands of
         collections."""
         graph = self._graph
@@ -186,7 +186,7 @@ class GraphReads:
                 return
             graph.overlays = list(saved.overlays)
             graph.practices.reopen(saved)
-            graph.build.heap_settled_after_restore(held_before)
+            graph.build.heap_settled_unwalked(held_before)
             if saved.holds(graph.practices.roots_by_key, graph.overlays):
                 graph.scope = LoadScope(folder)
                 graph.manifest = saved.manifest

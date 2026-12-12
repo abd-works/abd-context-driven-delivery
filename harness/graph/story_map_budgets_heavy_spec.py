@@ -22,7 +22,7 @@ import shutil
 import time
 from pathlib import Path
 
-from expects import be_below, contain, expect
+from expects import be_below, contain, equal, expect
 from mamba import before, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -59,6 +59,9 @@ _STORY_RENAME_BUDGET_SECONDS = 0.45
 # A step renamed, or added, in its scenarios file: the plan's budget, which each holds.
 _STEP_RENAME_BUDGET_SECONDS = 0.1
 _STEP_ADDED_BUDGET_SECONDS = 0.1
+# A refresh after the four drawings beside the maps changed on disk, which reads no story file: 0.66 to 0.77 s on a copy
+# of the whole repository, where it took 68 to 98 s before card 1fe90e0e984f, and less here.
+_DRAWINGS_REFRESH_BUDGET_SECONDS = 1.0
 
 
 class _StoryMapProject:
@@ -91,6 +94,17 @@ class _StoryMapProject:
         answered = self._server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True)))
         WRITES_AFTER_ANSWER.of(log).write_waiting()
         return time.perf_counter() - started, str(answered)
+
+    def refreshed_after_drawings_change(self, old: str, new: str) -> tuple[float, int]:
+        """The seconds a refresh took in this process after new was written in place of old in each drawing beside the
+        maps, as a hand edit leaves them, and how many files it read."""
+        drawings = [path for path in _MAPS if not path.endswith(".md")]
+        for path in drawings:
+            (self.root / path).write_text(self.text_of(path).replace(old, new), encoding="utf-8")
+        graph = ToolCall({}, self.root).session.graph
+        started = time.perf_counter()
+        graph.reads.refresh([str(self.root / path) for path in drawings], apart=False)
+        return time.perf_counter() - started, len(graph.scope.named)
 
     def first(self, kind: str, file: str) -> dict:
         """The first node of kind the Story editor shows of file."""
@@ -138,9 +152,16 @@ with description("this repository's story map, with every format of it chosen") 
         self.added_took, _ = self.project.timed("scenario.new_step", **scenario, step_type="then", text="the second step added is shown")
         self.scenarios = self.project.text_of(step["file"])
         self.validate_took, self.report = self.project.timed("validate.validate", guidance=["stories-story-map"], graph=True)
+        self.drawings_took, self.files_read = self.project.refreshed_after_drawings_change(self.story_name, f"{self.story_name} Drawn")
 
     with it("should write the story's name back in the story map's drawing"):
         expect(self.project.text_of(".context/story-map.drawio")).to(contain(self.story_name))
+
+    with it("should read no story file again once the drawings beside its maps change on disk"):
+        expect(self.files_read).to(equal(4))
+
+    with it("should refresh after the drawings beside its maps change on disk, within its budget"):
+        expect(self.drawings_took).to(be_below(_DRAWINGS_REFRESH_BUDGET_SECONDS))
 
     with it("should rename a story, every format written, within its budget"):
         expect(self.story_took).to(be_below(_STORY_RENAME_BUDGET_SECONDS))

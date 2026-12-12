@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools.progress import report_progress
+from harness.graph.file_lines import long_path
 from harness.graph.skipped_folders import scanned_files
 from harness.graph.location import Location
 from harness.graph.practice_reading import PracticeReading, files_read_under
@@ -185,7 +186,7 @@ class StoriesReading(PracticeReading):
         the edited files, every story file goes with them (``_with_the_maps_story_files``)."""
         edited = self.scope.edited_files
         if edited is not None:
-            return self._with_the_maps_story_files(edited)
+            return self._with_the_maps_story_files([path for path in edited if not self._draws_the_map_held(path)])
         return self.files_read(self.root) if self.folders_taken_from else None
 
     def _with_the_maps_story_files(self, edited: list[Path]) -> list[Path]:
@@ -234,20 +235,45 @@ class StoriesReading(PracticeReading):
         that map already: thin slices alone then read only their increments (``_increments_alone``), so a Story UI edit
         that moves a story between increments reads no story test again. A refresh of story tests and scenarios files
         alone, or of story maps alone, that the graph holds reads only the files of the stories it changes
-        (*StoriesReadAgain*). A refresh of any other file reads none."""
+        (*StoriesReadAgain*). A refresh of any other file reads none, and one named beside a story file, such as code, a
+        domain model or the drawing of a map the graph holds, reads no more with it (``_taken_from``)."""
         held = self._files_held()
-        if not any(path in held or self._is_story_file(path) for path in files) or self._increments_alone(files, held):
+        taken = self._taken_from(files, held)
+        if not any(path in held or self._is_story_file(path) for path in taken) or self._increments_alone(taken, held):
             return []
-        alone = StoriesReadAgain(self).files_with(files)
+        alone = StoriesReadAgain(self).files_with(taken)
         if alone is not None:
             return alone
-        maps = {path for path in files if is_story_map_file(path)} | {found for found in map(self._map_beside, files) if found is not None}
+        maps = {path for path in taken if is_story_map_file(path)} | {found for found in map(self._map_beside, taken) if found is not None}
         return sorted(held.union(maps, *(self._story_files_of(path) for path in maps)))
 
+    def _taken_from(self, files: list[Path], held: set[Path]) -> list[Path]:
+        """Those of files a read takes something from: each folder, there or gone, each file one of Stories' nodes was read from
+        (held), and each file Stories reads, but a drawing of a story map the graph holds (``_draws_the_map_held``).
+        Four drawings changed on disk, only one of them a story map's by its name,
+        read every story file of this repository again, over a minute in the cdd server (card 1fe90e0e984f)."""
+        return [path for path in files if path in held or not path.suffix or long_path(path).is_dir() or (self._may_read_file(path) and not self._draws_the_map_held(path))]
+
+    def _draws_the_map_held(self, path: Path) -> bool:
+        """Whether path is the drawing of a story map the graph read from the markdown beside it, its epics held as
+        drawn there too: the markdown is the one of the two a read takes the map from (``preferred_maps``), so a change
+        to the drawing changes nothing the graph holds. A drawing added since is read with its map, whose nodes then
+        name it."""
+        markdown = path.with_suffix(".md")
+        if path == markdown or not is_story_map_file(path) or not long_path(path).is_file():
+            return False
+        root = self.root.resolve()
+        if root not in path.resolve().parents:
+            return False
+        drawing, read_from = (file.resolve().relative_to(root).as_posix() for file in (path, markdown))
+        epics = (epic for epic in self.in_graph.nodes("Epic") if epic.source is not None and epic.source.file == read_from)
+        return any(place.file == drawing for epic in epics for place in epic.other_places)
+
     def _increments_alone(self, files: list[Path], held: set[Path]) -> bool:
-        """Whether files are thin slices only, each beside a story map the graph holds: what they change is the
-        increments, which a read of them writes onto the story nodes the graph holds (``_read_increments``)."""
-        maps = [self._map_beside(Path(path)) for path in files]
+        """Whether the files among files Stories takes something from are thin slices only, each beside a story map the
+        graph holds: what they change is the increments, which a read of them writes onto the story nodes the graph
+        holds (``_read_increments``)."""
+        maps = [self._map_beside(Path(path)) for path in self._taken_from(files, held)]
         return bool(maps) and all(found is not None and found.resolve() in held for found in maps)
 
     def _read_increments(self, thin_slices: list[Path]) -> None:
@@ -289,10 +315,12 @@ class StoriesReading(PracticeReading):
         """Whether a read of files may change what the practice holds, told by each file's name and place without
         listing its candidate files: a folder; or, under the folders it reads, a story map, a thin slice, a file
         scenarios are written in, a story test in a code format it reads, or a story map saved as JSON. Any other file,
-        such as a session's grill-answers.md in a ``.context``, it reads none of (#140)."""
-        return any(Path(file).is_dir() or (self.reads(file) and self._may_read_file(Path(file))) for file in files)
+        such as a session's grill-answers.md in a ``.context`` (#140) or the drawing of a story map it holds, it reads none
+        of."""
+        return any(Path(file).is_dir() or (self.reads(file) and self._may_read_file(Path(file)) and not self._draws_the_map_held(Path(file))) for file in files)
 
     def _may_read_file(self, file: Path) -> bool:
+        """Whether Stories reads the file at file, told by its name and place."""
         return self._is_story_file(file) or may_hold_scenarios(file) or file.name == STORY_GRAPH_FILE
 
     def _story_files(self, on_file=None):
@@ -320,17 +348,19 @@ class StoriesReading(PracticeReading):
         slices alone, beside a story map the graph holds, reads only their increments (``_increments_alone``)."""
         edited = self.scope.edited_files
         if edited and self._increments_alone(edited, self._files_held()):
-            self._read_increments(edited)
+            self._read_increments([path for path in edited if path.name in THIN_SLICING_FILES])
             return
         self._realizations = None
         self._realization_headings = None
         self._headed = None
         story_map = self._story_map()
         report_progress("stories · record")
-        if StoriesReadAgain(self).reads_stories_alone(self.scope.named or []):
+        if StoriesReadAgain(self).reads_stories_alone([path for path in self.scope.named or [] if not self._draws_the_map_held(path)]):
             story_map.record_stories_read_again(self.practice)
         else:
             story_map.record(self.practice, on_node=lambda detail: report_progress(f"stories · record · {detail}"))
+        if edited:
+            StoriesReadAgain(self).drop_epics_left_empty()
         self._link_background_givens()
         ExampleObservations(self.story_tree).link()
         ExampleReferences(self.story_tree).link()

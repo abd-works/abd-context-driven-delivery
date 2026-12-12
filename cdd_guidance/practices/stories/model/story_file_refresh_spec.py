@@ -8,6 +8,9 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices a graph ho
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
+from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
+from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
+from cdd_guidance.practices.stories.model.whiteboard.nodes import WhiteboardStoryMap
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import PRACTICES, BookshopWorkingCopy
 from harness.graph.graph import Graph
 from harness.graph.spec_support import graph_state, state_differences
@@ -29,6 +32,8 @@ _UNMAPPED = "story_tests/fill-cart/add-books/wrap_gift_story.test.md"
 _UNMAPPED_TEXT = "## Story: Wrap Gift\n\n**Story type:** website\n\n### Scenario: Customer wraps a Book\n\n*When* the Customer wraps the Book\n"
 # A folder no file sits in, for an edit whose refresh reads no story file but the map again.
 _NO_FOLDER = "no-such-folder/"
+# The drawings a Story UI edit writes beside the story map and its thin slice, which the markdown beside them holds.
+_DRAWINGS = (".context/story-map.drawio", ".context/story-map.whiteboard", ".context/thin-slice.drawio", ".context/thin-slice.whiteboard")
 # Every story test in code, which Clean Engineering reads as code too.
 _CODE_SUFFIXES = (".py", ".ts")
 
@@ -62,6 +67,15 @@ def _story_tests_read_again(before: dict, after: dict) -> list[str]:
         for key, node in before.items()
         if (node.source.file or "").startswith("story_tests/") and (node.source.file or "").endswith(_CODE_SUFFIXES) and key in after and after[key] is not node
     )
+
+
+def _draw(project: BookshopWorkingCopy, old: str = "", new: str = "") -> None:
+    """Write each drawing of project's story map again beside it, as a Story UI edit does, with new in place of old when
+    a person changed the drawing by hand."""
+    story_map = MarkdownStoryMap().parse((project.root / _STORY_MAP).read_text(encoding="utf-8"))
+    for name in _DRAWINGS:
+        drawn = DrawIOStoryMap() if name.endswith(".drawio") else WhiteboardStoryMap()
+        (project.root / name).write_text(drawn.render(story_map).replace(old, new) if old else drawn.render(story_map), encoding="utf-8")
 
 
 class _RefreshedAfter:
@@ -128,6 +142,9 @@ with description("a Bookshop working copy whose story files are refreshed after 
     with context("that changes a story test refreshed with the domain model, whose terms its steps link to"):
         with before.all:
             self.refreshed = _Refreshed(self.project, _PACK_ORDER, "the Shop Clerk packs up the Order", "the Shop Clerk packs the Order", also=(_DOMAIN_MODEL,))
+
+        with it("should keep the nodes of every other story as they were"):
+            expect(_kept_apart_from(self.refreshed.stories_before, self.refreshed.stories_after, _FULFIL_ORDER)).to(equal([]))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.refreshed.differences).to(equal({}))
@@ -204,6 +221,70 @@ with description("a Bookshop working copy whose story files are refreshed after 
         with it("should read no other story test as code again"):
             others = {key: node for key, node in self.refreshed.clean_before.items() if not (node.source.file or "").startswith(_FULFIL_ORDER)}
             expect(_story_tests_read_again(others, self.refreshed.clean_after)).to(equal([]))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.refreshed.differences).to(equal({}))
+
+    # Card 1fe90e0e984f: four drawings changed on disk read every story file of this repository again, over a minute in
+    # the cdd server, though the markdown beside them holds all the graph reads of them.
+    with context("that changes the drawings beside the story map and its thin slice alone"):
+        with before.all:
+            # The map read once with its drawings beside it, as the graph of a project that draws them holds it.
+            _draw(self.project)
+            self.project.graph.refresh([_STORY_MAP, *_DRAWINGS])
+            self.refreshed = _RefreshedAfter(self.project, lambda: _draw(self.project, "Pack Parcel", "Pack Box"), list(_DRAWINGS))
+
+        with it("should keep every story node as it was"):
+            before, after = self.refreshed.stories_before, self.refreshed.stories_after
+            expect(sorted(key for key, node in before.items() if after.get(key) is not node)).to(equal([]))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.refreshed.differences).to(equal({}))
+
+    with context("that renames a story in the story map and in the drawings beside it"):
+        with before.all:
+            path = self.project.root / _STORY_MAP
+
+            def renamed() -> None:
+                path.write_text(path.read_text(encoding="utf-8").replace("Pack Parcel\n", "Pack Crate\n"), encoding="utf-8")
+                _draw(self.project)
+
+            self.refreshed = _RefreshedAfter(self.project, renamed, [_STORY_MAP, *_DRAWINGS])
+
+        with it("should keep the nodes of every other story as they were"):
+            expect(_kept_apart_from(self.refreshed.stories_before, self.refreshed.stories_after, _FULFIL_ORDER)).to(equal([]))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.refreshed.differences).to(equal({}))
+
+    # Card 1fe90e0e984f: a story test that holds a story the map does not made a rename on the map of the story beside it
+    # read every story file of this repository again, 75 to 90 seconds, so a person's edit of the map by hand did too.
+    with context("that renames a story whose scenarios file also holds a story the story map does not hold"):
+        with before.all:
+            path = self.project.root / _CHANGE_QUANTITY
+            path.write_text(path.read_text(encoding="utf-8") + "\n" + _UNMAPPED_TEXT, encoding="utf-8")
+            self.project.graph.refresh([_CHANGE_QUANTITY])
+            self.refreshed = _Refreshed(self.project, _STORY_MAP, "Change Cart Line Quantity", "Change How Many Books")
+
+        with after.all:
+            path = self.project.root / _CHANGE_QUANTITY
+            path.write_text(path.read_text(encoding="utf-8").replace("\n" + _UNMAPPED_TEXT, ""), encoding="utf-8")
+            map_file = self.project.root / _STORY_MAP
+            map_file.write_text(map_file.read_text(encoding="utf-8").replace("Change How Many Books", "Change Cart Line Quantity"), encoding="utf-8")
+            self.project.graph.refresh([_STORY_MAP, _CHANGE_QUANTITY])
+
+        with it("should keep the nodes of every other story as they were"):
+            expect(_kept_apart_from(self.refreshed.stories_before, self.refreshed.stories_after, _FILL_CART)).to(equal([]))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.refreshed.differences).to(equal({}))
+
+    # Card 1fe90e0e984f: the sub-epic a story test in code gives where no map names its epic is read from its folder, and
+    # stayed beside the map's own once the map named it.
+    with context("that takes a story with a story test in code off the story map, then puts it back"):
+        with before.all:
+            _Refreshed(self.project, _STORY_MAP, "View Order Confirmation", "View The Confirmation")
+            self.refreshed = _Refreshed(self.project, _STORY_MAP, "View The Confirmation", "View Order Confirmation")
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.refreshed.differences).to(equal({}))
