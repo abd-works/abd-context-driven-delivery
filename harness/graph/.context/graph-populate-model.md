@@ -447,6 +447,11 @@ What one practice gives the graph is its reading part, a *PracticeReading* (`har
 	// the practice's Python package, from PracticeCatalogue
 + reads_after: tuple[type[PracticeGuidance], ...]
 	// the practices read first, by their classes; the build finds each open one with graph.practices.loaded(kind)
++ reads_of_earlier: dict[type[PracticeGuidance], EarlierReads]
+	// what it reads of each of reads_after when a refresh reads it again only because that one was: the facts, the
+	// edge kinds whose ends and whose facts, the file suffixes whose lines; none declared = EarlierReads.every().
+	// PracticesReadAgain leaves it as it is when the change so far there (ChangeSoFar) reaches none of it;
+	// earlier_reads_heavy_spec records each read (EarlierReadsRecorder) and fails on anything it leaves out
 + node_types: tuple[str, ...]
 	// offered by the explorer before any node of them is read
 + read(): None

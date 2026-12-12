@@ -6,6 +6,7 @@ import importlib
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.load_scope import LoadScope, lies_under
 from harness.graph.practice_files import PracticeFiles
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
@@ -37,6 +38,11 @@ class PracticeReading:
     reads_after: tuple[type[PracticeGuidance], ...] = ()
     """The practices whose nodes this one reads while it reads its own, by their classes; the graph reads them first, so
     this one links its nodes to theirs once its own are read."""
+
+    reads_of_earlier: dict[type[PracticeGuidance], EarlierReads] = {}
+    """What the practice reads of each practice of ``reads_after`` when a refresh reads it again only because that one
+    was read again (*EarlierReads*); a refresh that changed none of it there leaves the practice as it is. A practice
+    of reads_after it declares nothing for is taken as read whole (``EarlierReads.every``)."""
 
     linked_from_parent_kinds: frozenset[str] = frozenset()
     """The kinds of edge between two of the practice's nodes that it links from the file of the edge's parent alone, as

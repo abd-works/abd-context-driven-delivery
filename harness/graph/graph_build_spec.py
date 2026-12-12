@@ -13,9 +13,8 @@ from mamba import after, before, context, describe, it
 from expects import be_false, be_true, contain, equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
-from harness.graph.graph import Graph, NodeTree, Source
-from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, PracticesReadAgain, WorkerBuild
-from harness.graph.rule_reach import ChangeSoFar
+from harness.graph.graph import Graph, NodeTree
+from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
 from harness.graph.saved_graph import GraphChanges, SavedGraph
 from harness.graph.graph_reads import GraphReads
 from harness.graph.load_scope import LoadScope
@@ -438,9 +437,9 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
     # when that one holds what it held, as after a comment added to a code file, the read would give it again.
     with context("that names a code file"):
         with context("whose read leaves Clean Engineering holding what it held"):
-            with it("reads again Clean Engineering and each practice that may read the file, not those that only read after it"):
+            with it("reads again Clean Engineering alone: no other practice may read production code, and those that read after it read nothing it changed"):
                 self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
-                expect(sorted(self.read)).to(equal(["bdd", "clean_engineering"]))
+                expect(sorted(self.read)).to(equal(["clean_engineering"]))
 
         with context("whose read changes what Clean Engineering holds"):
             with it("reads again Clean Engineering and every practice that reads after it"):
@@ -459,47 +458,6 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
         with it("reads no practice again"):
             self.graph.reads.refresh([str(self.folder / "notes.txt")], apart=False)
             expect(self.read).to(equal([]))
-
-
-class _Read:
-    """A node of a practice as a refresh holds it, at its lines of its file."""
-
-    def __init__(self, start_line: int) -> None:
-        self.source = Source("src/cart.py", start_line, start_line + 1)
-
-
-def _held_as_before(facts: set[str] = frozenset(), moved: bool = False, joined: set[str] | None = frozenset()) -> bool:
-    """Whether a practice read again only because it reads after one whose change so far is as given holds what it
-    held, with the facts the overlays write once every practice has read (``reached_by_a_test``) not counted."""
-    pair = (_Read(3), _Read(4 if moved else 3))
-    change = ChangeSoFar([pair], set(), set(facts), set(), None if joined is None else set(joined), set())
-    return PracticesReadAgain([], set())._held_as_before(change, frozenset({"reached_by_a_test"}))
-
-
-with describe("a practice read again only because it reads after one a refresh read again"):
-    with context("when that one holds each node it held, at the same lines, with the same facts and edges"):
-        with it("is left as it was"):
-            expect(_held_as_before()).to(be_true)
-
-    with context("when only a fact an overlay writes once every practice has read is missing from it"):
-        with it("is left as it was, since the overlay writes that fact again"):
-            expect(_held_as_before({"reached_by_a_test"})).to(be_true)
-
-    with context("when a fact a reading writes changed on one of its nodes"):
-        with it("is read again"):
-            expect(_held_as_before({"body_text"})).to(be_false)
-
-    with context("when one of its nodes moved to other lines"):
-        with it("is read again, since a practice that reads after it may keep a node's lines"):
-            expect(_held_as_before(moved=True)).to(be_false)
-
-    with context("when an edge joined other nodes"):
-        with it("is read again"):
-            expect(_held_as_before(joined={"invokes"})).to(be_false)
-
-    with context("when its edges' log could not keep what changed"):
-        with it("is read again"):
-            expect(_held_as_before(joined=None)).to(be_false)
 
 
 class _HeldWorker:

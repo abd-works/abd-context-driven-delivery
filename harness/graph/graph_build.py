@@ -32,6 +32,7 @@ from harness.graph.graph_manifest import GraphManifest
 from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
 from harness.graph.json_parts import JsonParts
 from harness.graph.load_scope import LoadScope
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.rule_reach import ChangeSoFar, RuleReach
 from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
@@ -1162,13 +1163,12 @@ class PracticesReadAgain:
                 read.append(practice)
 
     def _left_as_it_was(self, practice: PracticeGuidance, reach: RuleReach, read: list[PracticeGuidance], overlay_facts: frozenset[str]) -> bool:
-        """Whether each practice practice reads after that was read again holds what it held, nodes read again under the
-        same identities at the same lines with the same facts, no node coming or going, and no edge joining other nodes:
-        what practice links to it is then what it linked, so its read would give it again."""
-        earlier = [found for kind in practice.reading.reads_after if (found := practice.reading.graph.practices.loaded(kind)) in read]
-        return all(self._held_as_before(reach.so_far(found), overlay_facts) for found in earlier)
-
-    def _held_as_before(self, change: ChangeSoFar, overlay_facts: frozenset[str]) -> bool:
-        if change.types or change.facts - overlay_facts or change.joined_kinds is None or change.joined_kinds:
-            return False
-        return all(before.source.file == now.source.file and before.source.start_line == now.source.start_line and before.source.end_line == now.source.end_line for before, now in change.pairs)
+        """Whether the refresh changed nothing practice reads of each practice it reads after that was read again, as
+        practice declares what it reads there (``PracticeReading.reads_of_earlier``, *EarlierReads*): what practice links
+        to it is then what it linked, so its read would give it again."""
+        declared = practice.reading.reads_of_earlier
+        for kind in practice.reading.reads_after:
+            found = practice.reading.graph.practices.loaded(kind)
+            if found in read and (declared.get(kind) or EarlierReads.every()).changed_by(reach.so_far(found), overlay_facts):
+                return False
+        return True

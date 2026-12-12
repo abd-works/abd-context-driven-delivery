@@ -14,6 +14,7 @@ from harness.agent_tools.progress import report_progress
 from harness.graph.skipped_folders import scanned_files
 from harness.graph.location import Location
 from harness.graph.practice_reading import PracticeReading, files_read_under
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.realization_documents import RealizationDocuments, is_realization_document
 from harness.markdown.format import Format
 from cdd_guidance.practices.ddd.ddd import Ddd
@@ -88,6 +89,9 @@ class StoriesReading(PracticeReading):
     Example."""
 
     reads_after = (CleanEngineering, Ddd)
+    # Read again only because Clean Engineering or DDD was, it links again only the steps and examples that reached a
+    # node that came or went (*RelinkedSteps*), and reads of the rest only which nodes they hold.
+    reads_of_earlier = {CleanEngineering: EarlierReads(), Ddd: EarlierReads()}
     source_ordered_types = frozenset({"Background", "Scenario", "Step", "Story"})
     on_demand_types = TEST_RUN_TYPES
     types = StoryNodeTypes()

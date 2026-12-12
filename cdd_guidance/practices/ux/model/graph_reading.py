@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Callable, Iterator
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.documents_read import DocumentsRead
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.edge import NAMED_ON_FACT, EdgeFacts, EdgeType
 from harness.graph.graph import Node
 from harness.graph.location import Location
@@ -86,6 +87,8 @@ class UxReading(PracticeReading):
     serves and each screen to the domain classes its domain terms name. It checks its screen rules on those nodes."""
 
     reads_after = (Stories, CleanEngineering, Ddd)
+    # Read again only because one of those was, it reads of them only which nodes they hold.
+    reads_of_earlier = {Stories: EarlierReads(), CleanEngineering: EarlierReads(), Ddd: EarlierReads()}
     types = UxNodeTypes()
     places_files_by_content = True
     node_types = (

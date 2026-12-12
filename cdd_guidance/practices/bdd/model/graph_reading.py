@@ -16,6 +16,7 @@ from harness.graph.graph import Node
 from harness.graph.location import Location
 from harness.graph.practice_node_types import PracticeNodeTypes
 from harness.graph.practice_reading import PracticeReading, files_read_under
+from harness.graph.earlier_reads import EarlierReads
 from harness.graph.realization_documents import RealizationDocuments, is_realization_document
 from harness.installation.context_config import CONFIG_NAME, ContextConfig
 from harness.graph.model_node import schema_sync_paused
@@ -25,6 +26,7 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile,
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.source_code import ClassReference, ScriptImports
+from cdd_guidance.practices.source_code.test_files import TestFileName
 from cdd_guidance.practices.bdd.model.realization import RealizationSpec, is_bdd_realization
 from cdd_guidance.practices.bdd.model.relinked_specs import RelinkedSpecs
 
@@ -68,6 +70,9 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
     links each observation to the code it drives."""
 
     reads_after = (CleanEngineering,)
+    # Read again only because Clean Engineering was, it follows the calls between its nodes from what each observation
+    # reaches, and reads of the rest only which nodes it holds.
+    reads_of_earlier = {CleanEngineering: EarlierReads(edge_kinds=frozenset({"invokes", "invokedBy"}))}
     node_types = ("Spec", "Description", "Context", "Observation")
     types = BddNodeTypes()
     # A describe's states and observations are listed as its spec writes them, in turn, not kind by kind.
@@ -90,10 +95,16 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         return file.suffix in self.practice.formats.suffixes and self.test_code.is_spec(file)
 
     def may_read(self, files: list[Path]) -> bool:
-        """Whether a read of files may change what the practice holds: a folder, a file in a language it reads specs
-        in, a spec or not, since an edit can make a file one, or the project's config, which names its test code. Any
-        other file, such as a story map, it reads none of."""
-        return any(Path(file).is_dir() or Path(file).suffix in self.practice.formats.suffixes or Path(file).name == CONFIG_NAME or is_bdd_realization(Path(file)) for file in files)
+        """Whether a read of files may change what the practice holds: a folder, a file in a language it reads specs in
+        whose name makes it a spec or may (a ``test_*.py`` is one when it declares a test), or the project's config,
+        which names its test code. A file it read a spec from before reaches it anyway, since the refresh drops what it
+        read there. Any other file, such as production code, it reads none of: a statement added to a production
+        module read every spec of this repository again, about a quarter of a second (card 2f5349326f11)."""
+        return any(Path(file).is_dir() or self._may_be_a_spec(Path(file)) or Path(file).name == CONFIG_NAME or is_bdd_realization(Path(file)) for file in files)
+
+    def _may_be_a_spec(self, file: Path) -> bool:
+        named = TestFileName(file.as_posix())
+        return file.suffix in self.practice.formats.suffixes and (named.is_spec or named.may_be_a_test_by_content)
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root in a language the practice reads specs in, a spec or not, since a file is told for a
