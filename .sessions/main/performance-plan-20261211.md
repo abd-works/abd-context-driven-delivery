@@ -173,3 +173,39 @@ increase-reuse-per-story 0.06 s, conforms-to-schema 0.04 s in each of five pract
 each declaring what it reads as the code-use rules do; the rule reach's records (0.40 s); DDD's declaration; then
 JsonParts.methods_set_off (4 after a refresh, 5 after a whole read), Clean Engineering's compared facts, call links and
 code read, and SettledHeap.settle.
+
+## Done: every whole-practice check declares what it reads; the reach records only nodes whose facts are set (3aa5256bc, 1ef8c49dc, 40ab60594)
+
+Clone, server code imported from the main checkout, the DDD reading module edited, no profiler, one run each (timings
+vary with machine load by about 10 %). Colours: <span style="color:green">green is better</span>,
+<span style="color:goldenrod">amber about the same</span>, <span style="color:red">red worse</span>.
+
+| What was timed | Before (640ba3984) | After (40ab60594) | Change |
+|---|---|---|---|
+| A statement added to a body, whole refresh | 6.88 s | 5.83 s | <span style="color:green">better</span> |
+| — the rules (`_check`) | 0.98 s | 0.45 s | <span style="color:green">better (more than half)</span> |
+| — checks over a whole practice run again | 13 (eliminate-duplication 0.10 s, increase-reuse-per-story 0.06 s, conforms-to-schema in five practices, six more) | 1 (increase-reuse-per-story, its counted lines changed: 0.016 s) | <span style="color:green">better</span> |
+| — the reach's record of every node, before and after | about 0.6 s (100,622 nodes JSON-encoded twice) | places only; records of the nodes whose facts are set | <span style="color:green">better</span> |
+| A comment added mid-file, whole refresh | 4.60 s (this pass's first run) | 3.84 s | <span style="color:green">better</span> |
+| — checks over a whole practice run again | 13 | none | <span style="color:green">better</span> |
+| Differences from a whole read after nine edits and put-backs | 1,245 | 1,245 | <span style="color:goldenrod">about the same</span> |
+
+- One declaration for every check over a whole practice: `reads_facts` is gone, each of its eleven checks declares
+  its facts as an *EarlierReads* (`PracticeGraphRule.reads`), and a refresh keeps what a check that does not run
+  found, at the lines its nodes moved to. conforms-to-schema declares the phase and exempt relationships and the ends
+  of every edge its nodes keep, and runs again when its fidelity's stage, the whole working copy or the practices held
+  changed; increase-reuse-per-story declares `line_count` and runs again when the stories counted change.
+  `whole_check_reads_heavy_spec` records what each reads and fails on anything left out.
+- *RuleReach* keeps every node's place and takes a node's record only when a reading first sets one of its facts
+  (every fact write goes through `Node.set_fact`, `keep_fact` or `forget_fact`). `rule_reach_heavy_spec` records every
+  node as before through four edits and fails on a kept node whose facts changed without a note.
+- #214 (card 89da382189d7, fa8e9f2c0), between: a session's graph is made under a turn of its own, not the session's
+  practices' lock, so board.overview no longer waits out a saved graph's restore (3.09 s to under 0.1 s beside a
+  66 MB restore).
+
+Still over budget (300 ms for one file), a body statement at 5.8 s: Clean Engineering's read (compared facts, call
+links, code read, code measures), DDD read again (its declaration), the TDD overlay, writing the checked graph and the
+saved graph, Clean Engineering's node pass (0.09 s) and the code-use checks' `reaches_as_before` (about 0.15 s). Next in
+order: DDD's declaration; JsonParts.methods_set_off (4 after a refresh, 5 after a whole read); the 1,245
+conforms-to-schema differences; Clean Engineering's compared facts, call links and code read; SettledHeap.settle; the
+heavy specs holding each budget.
