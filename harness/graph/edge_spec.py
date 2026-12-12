@@ -120,6 +120,21 @@ with description("an edge led to the node read again under its child's identity"
             expect([(edge.child, edge.facts) for edge in self.index.of("calls")]).to(equal([(self.again, {"named_on": [2, 1]})]))
 
 
+# Card 2f5349326f11: the mark a read left on an edge was taken off in place, and nothing that keeps what edges say saw it.
+with description("an edge some of whose facts are taken off"):
+    with before.each:
+        self.index, self.caller = _index_of_calls(_Node("first"), _Node("last"))
+        self.index.parents_touched.take("a reader")
+        self.edge = self.index.of("calls")[0]
+        self.index.take_facts_off(self.edge, ["named_on"])
+
+    with it("should keep its place, without them"):
+        expect([(edge.child.node_id, edge.facts) for edge in self.index.of("calls")]).to(equal([("first", {}), ("last", {"named_on": [2]})]))
+
+    with it("should count its parent among the nodes touched since a reader asked"):
+        expect(list(self.index.parents_touched.take("a reader").values())).to(equal([self.caller]))
+
+
 _OWNS = EdgeType("owns", 1, "direct")
 
 

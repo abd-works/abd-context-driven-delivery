@@ -230,6 +230,11 @@ class EdgeIndex:
             return list(self._edges.get(kind, []))
         return [edge for group in self._edges.values() for edge in group]
 
+    @property
+    def kinds(self) -> list[str]:
+        """Each kind of edge held, in the order their first edges were recorded."""
+        return list(self._edges)
+
     def holds_edge(self, edge: Edge) -> bool:
         """Whether edge itself, not another between the same nodes, is held: one dropped since a caller kept it is not."""
         return any(held is edge for held in self._from_parent.get(edge.kind, {}).get(id(edge.parent), []))
@@ -283,6 +288,7 @@ class EdgeIndex:
             self._logged(WENT, held)
             held.keep_facts(facts)
             self._logged(CAME, held)
+            self._touch(held)
             return False
         if kind not in self.types:
             self.types[kind] = edge_type
@@ -441,6 +447,16 @@ class EdgeIndex:
             return
         first = reaching[0] if len(reaching) == 1 else min(reaching, key=lambda edge: (kinds.index(edge.kind), self._edges[edge.kind].index(edge)))
         self._direct_edges[id(child)] = first
+
+    def take_facts_off(self, edge: Edge, names: Iterable[str]) -> None:
+        """Take the facts of names off edge, which keeps its place and its other facts, noted as any change of an edge is:
+        a reader that keeps what edges say (``parents_touched``), and a refresh's log, see it."""
+        self._logged(WENT, edge)
+        for name in names:
+            edge.facts.pop(name, None)
+        self._logged(CAME, edge)
+        self._touch(edge)
+        self._changed()
 
     def lead_all(self, leads: list[tuple[Edge, Node]]) -> list[Edge]:
         """Lead each edge of leads, which this index holds, to its child instead, in its place among its kind's edges and

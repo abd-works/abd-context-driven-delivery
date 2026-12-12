@@ -137,19 +137,6 @@ class RuleReach:
         refresh began (``facts_set_in``)."""
         return frozenset(self._facts_set.get(practice, ()))
 
-    def left(self, node: Node) -> bool:
-        """Whether the change left node as it was: held before, in the same place, with the same facts."""
-        return id(node) in self._places_before and id(node) not in self._moved
-
-    def left_edge(self, edge: Edge) -> bool:
-        """Whether the change left edge as it was: held before, between the same nodes, with the same facts. An edge
-        its practice's log never names was there before and is there still."""
-        key = edge.compared_as()
-        if key in self._changed_keys:
-            return False
-        first = self._first_change.get(key)
-        return first is None or first == WENT
-
     def reaches(self, check: PracticeGraphRule, practice: PracticeGuidance) -> bool:
         """Whether the change reaches what check reads over the whole of practice: always for a check that declares
         nothing it reads (``PracticeGraphRule.reads``); else when what the refresh changed there reaches its declaration."""

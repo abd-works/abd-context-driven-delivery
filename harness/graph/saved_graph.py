@@ -27,7 +27,6 @@ from harness.installation.json_file import JsonFile, JsonFileBusy
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
-    from harness.graph.rule_reach import RuleReach
     from harness.guidance.declared_outputs import RenderPlacement
     from harness.guidance.guidance import PracticeGuidance
 
@@ -251,17 +250,17 @@ class SavedPractice:
         return practice
 
     @classmethod
-    def from_practice(cls, practice: PracticeGuidance, files: SavedFiles, kept: KeptSaved | None = None) -> SavedPractice:
+    def from_practice(cls, practice: PracticeGuidance, files: SavedFiles) -> SavedPractice:
         """The practice as the graph that holds it has it now, only its nodes read from files and the edges files
-        keeps; each node and edge kept says the build left as it was is the one kept saved before."""
+        keeps."""
         nodes = files.kept_nodes(practice.reading.in_graph)
         edges = files.kept_edges(practice.reading.in_graph.edge_index, nodes)
         return cls.from_fields(
             practice.key,
             practice.reading.in_graph.source_root,
             practice.reading.in_graph.root.facts,
-            [SavedNode.from_node(node) for node in nodes] if kept is None else [kept.node(node) for node in nodes],
-            [edge.saved for edge in edges] if kept is None else [kept.edge(edge) for edge in edges],
+            [SavedNode.from_node(node) for node in nodes],
+            [edge.saved for edge in edges],
             [violation for node in nodes for violation in node.violations],
         )
 
@@ -271,15 +270,6 @@ class SavedPractice:
         for records in (self.nodes, self.edges, self.violations):
             for _ in BACKGROUND_RUNS.through(range(len(records))):
                 records.pop()
-
-    def holds_as_it_is(self, practice: PracticeGuidance) -> bool:
-        """Whether this saved practice holds practice's root, the facts about it as a whole and the violations of its
-        nodes as the graph holds them now; its nodes and edges the caller compares."""
-        in_graph = practice.reading.in_graph
-        if self.source_root != in_graph.source_root or self.root_facts != in_graph.root.facts:
-            return False
-        now = [violation for node in in_graph.nodes() for violation in node.violations]
-        return len(now) == len(self.violations) and [data_of(violation) for violation in now] == [data_of(violation) for violation in self.violations]
 
     @classmethod
     def from_record(cls, name: str, record: PracticeRecord) -> SavedPractice:
@@ -426,23 +416,6 @@ class SavedGraph:
         saved_files.survey([practice.reading.in_graph for practice in opened.values()])
         beside = [] if files is None else saved_files.folders_beside(graph)
         return cls(graph.overlays, {name: SavedPractice.from_practice(practice, saved_files) for name, practice in opened.items()}, beside)
-
-    @classmethod
-    def after_refresh(cls, graph: Graph, kept: SavedGraph, reach: RuleReach) -> SavedGraph:
-        """The whole graph as it is now, after a refresh whose change reach worked out, from kept, the graph as saved
-        before it: each practice the refresh left as it was is kept's, and in every other practice each node and edge
-        it left as it was is kept's too, so only what the refresh changed is written again, and the changes between
-        kept and this graph are worked out from those alone (*RecordChanges*). Writing out every practice of this
-        repository's graph again, and comparing each node and edge, took 3 s of a one-file check (card 6f44516a7acf)."""
-        saved_files = SavedFiles(None)
-        practices: dict[str, SavedPractice] = {}
-        for name, practice in graph.practices.opened.items():
-            before = kept.practices.get(name)
-            if before is not None and not reach.changes(practice) and before.holds_as_it_is(practice):
-                practices[name] = before
-            else:
-                practices[name] = SavedPractice.from_practice(practice, saved_files, None if before is None else KeptSaved(before, reach))
-        return cls(graph.overlays, practices)
 
     @classmethod
     def from_document(cls, document: GraphDocument, source: str = "") -> SavedGraph:
@@ -921,10 +894,6 @@ class PracticeChanges:
         stories, and a graph taking the changes adds each new edge after the edges it kept; so when the edges leaving a
         node changed, the changes drop every edge it kept and hold all of them again in the order after holds them, and
         a story renamed between two others stays between them."""
-        if before is after:
-            # A practice the build left as it was is answered as the graph saved it before (*SavedGraph*
-            # ``after_refresh``), so nothing of it changed.
-            return cls()
         nodes = RecordChanges({node.node_id: node for node in before.nodes}, {node.node_id: node for node in after.nodes})
         # Each edge's key worked out once: a large graph holds hundreds of thousands of edges, and making each key again
         # at every step took seconds of a one-file check (card 60058fc5eccd).
@@ -969,30 +938,6 @@ class PracticeChanges:
         return not (self.dropped_nodes or self.nodes or self.dropped_edges or self.edges or self.violations_by_node or self.root_facts is not None)
 
 
-class KeptSaved:
-    """The nodes and edges of one practice as saved before a refresh, handed out again for each node and edge the
-    refresh left as it was (*RuleReach* ``left``, ``left_edge``), and made again for every other."""
-
-    def __init__(self, before: SavedPractice, reach: RuleReach) -> None:
-        self._nodes = {node.node_id: node for node in before.nodes}
-        self._edges = {edge.key: edge for edge in before.edges}
-        self._reach = reach
-
-    def node(self, node: Node) -> SavedNode:
-        """node as saved before, when the refresh left its place and facts as they were and it was saved under the same
-        id, name, type and stage; else as now."""
-        saved = self._nodes.get(node.node_id) if self._reach.left(node) else None
-        if saved is not None and (saved.name, saved.type, saved.stage) == (node.name, node.type, node.stage):
-            return saved
-        return SavedNode.from_node(node)
-
-    def edge(self, edge: Edge) -> Edge[str]:
-        """edge as saved before, when the refresh left it as it was and it was saved between the same ids; else as now."""
-        now = edge.saved
-        saved = self._edges.get(now.key) if self._reach.left_edge(edge) else None
-        return saved if saved is not None else now
-
-
 class RecordChanges:
     """How saved records, each by the key that tells it apart, changed between two builds: the keys gone, the records new
     or different, and the keys of those different."""
@@ -1000,8 +945,7 @@ class RecordChanges:
     def __init__(self, before: dict[Any, Any], after: dict[Any, Any]) -> None:
         self._before = before
         self.after = after
-        # The keys of the records new or different, each record written once: an item the later build kept as the
-        # earlier saved it is the same item, and is not written at all (*SavedGraph* ``after_refresh``).
+        # The keys of the records new or different, each record written once.
         self._differ = {key for key, item in after.items() if self._differs(before.get(key), item)}
 
     def _differs(self, earlier: Any, later: Any) -> bool:

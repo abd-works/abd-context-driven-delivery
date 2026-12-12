@@ -1094,43 +1094,6 @@ with describe("the heap after a refresh in this process"):
             expect(made).to(equal([]))
 
 
-# Card 6f44516a7acf: a kept worker wrote every practice of the graph it built out again, then compared each with the
-# graph it answered last to find what a refresh of one file changed: 3 s of a one-file check on this repository, most of
-# it for practices the file never reached.
-with describe("a kept worker's refresh of one file, from the graph it answered last"):
-    with before.all:
-        self.root = Path(tempfile.mkdtemp())
-        (self.root / "src").mkdir()
-        (self.root / "src" / "cart.ts").write_text(_CART, encoding="utf-8")
-        (self.root / "src" / "shelf.ts").write_text("export class Shelf {\n  stock() { return 3; }\n}\n", encoding="utf-8")
-        self.graph = _loaded(self.root)
-        self.kept = SavedGraph.from_graph(self.graph)
-        (self.root / "src" / "cart.ts").write_text(_CART_GROWN, encoding="utf-8")
-        self.graph.scope = LoadScope.of_paths(self.root, ["src/cart.ts"])
-        order = BuildOrder.from_graph(self.graph, BuildTask(BuildStep.REFRESH), self.kept)
-        self.built = self.graph.build.carry_out(order, from_held=True, kept=self.kept)
-        self.changes = GraphChanges.between(self.kept, self.built)
-
-    with after.all:
-        shutil.rmtree(self.root, ignore_errors=True)
-
-    with it("should keep, as it answered it last, each practice the refresh left as it was"):
-        expect(self.built.practices["ddd"]).to(equal(self.kept.practices["ddd"]))
-
-    with it("should answer no change for it"):
-        expect(self.changes.practices["ddd"].is_empty).to(equal(True))
-
-    with it("should keep, as it answered it last, each node of the practice the file changed that the refresh left as it was"):
-        kept = next(node for node in self.kept.practices["clean_engineering"].nodes if node.name == "stock")
-        expect(next(node for node in self.built.practices["clean_engineering"].nodes if node.name == "stock")).to(equal(kept))
-
-    with it("should answer as changed only the nodes of the file it read again"):
-        expect(sorted(node.name for node in self.changes.practices["clean_engineering"].nodes)).not_to(contain("stock"))
-
-    with it("should write again the practice the file changed"):
-        expect(sorted(node.name for node in self.built.practices["clean_engineering"].nodes if node.type == "Operation")).to(contain("count"))
-
-
 class _CountedSaves:
     """SavedGraph.from_graph counted while the block runs, each call let through."""
 

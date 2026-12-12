@@ -108,16 +108,20 @@ class GraphRule:
         violation = NodeViolation.at_node(self, finding)
         if violation.message and all(kept.message != violation.message for kept in self._violations):
             self._violations.append(violation)
+            self.node.violations_changed()
 
     def forget_found(self) -> None:
         """Forget every violation this rule found here, so its check finds each again."""
-        self._violations = []
+        if self._violations:
+            self._violations = []
+            self.node.violations_changed()
 
     def restore(self, violation: Violation) -> None:
         """Keep a violation a saved graph recorded, at the place it was saved with, as this rule's own."""
         restored = NodeViolation(self, violation.message, Location(violation.location, violation.line, violation.end_line), violation.is_candidate)
         if restored not in self._violations:
             self._violations.append(restored)
+            self.node.violations_changed()
 
     @property
     def correction(self) -> ViolationCorrection:

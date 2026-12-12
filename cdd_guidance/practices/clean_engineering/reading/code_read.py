@@ -487,10 +487,7 @@ class ClassNodes:
         read = [edge for cls, related in pairs.values() for edge in self._read_between(cls, related)]
         unmarked = [edge for edge in read if (id(edge.parent), edge.kind, id(edge.child)) in kinds]
         for edge in unmarked:
-            for name in _READ_FACTS:
-                edge.facts.pop(name, None)
-        if unmarked:
-            self._graph.build.changed()
+            self._in_graph.edge_index.take_facts_off(edge, _READ_FACTS)
         kept = {id(edge) for edge in unmarked}
         dropped = {id(edge) for edge in read if id(edge) not in kept}
         if dropped:

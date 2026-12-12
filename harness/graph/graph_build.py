@@ -994,13 +994,29 @@ class GraphBuild:
         with BuildReads():
             self._build(task, state)
 
-    def carry_out(self, order: BuildOrder, from_held: bool = False, kept: SavedGraph | None = None) -> SavedGraph:
-        """Carry order out on the graph, as a worker process does for a graph the cdd server holds, save it and write
-        the checked files' nodes when the order says, and answer the graph as it is then. The worker writes both, so
-        the server never serialises the graph it built a second time. It places no explorer tree: the graph that holds
-        its answer places each tree again from it, so a tree placed here would be work no one reads. kept is the graph
-        as last answered, when the build starts from it: what a refresh left as it was is answered as kept holds it, not
-        written again (*SavedGraph* ``after_refresh``)."""
+    def carry_out(self, order: BuildOrder) -> SavedGraph:
+        """Carry order out on the graph, from the graph the order sent, as a worker process does for a graph the cdd
+        server holds, and answer the graph as it is then."""
+        self.hold_sent(order)
+        self.carry_out_held(order)
+        return SavedGraph.from_graph(self.graph)
+
+    def hold_sent(self, order: BuildOrder) -> None:
+        """Hold the graph order sent, before carrying the order out on it."""
+        self._take_up(order)
+        self._hold(order.state)
+
+    def carry_out_held(self, order: BuildOrder) -> None:
+        """Carry order out on what the graph holds, save it and write the checked files' nodes when the order says. The
+        worker writes both, so the server never serialises the graph it built a second time."""
+        self._take_up(order)
+        with BuildReads():
+            self._build(order.task, None)
+
+    def _take_up(self, order: BuildOrder) -> None:
+        """Have the graph build what order names: its scope, practices, patterns and manifest. It places no explorer
+        tree: the graph that holds a worker's answer places each tree again from it, so a tree placed here would be work
+        no one reads."""
         graph = self.graph
         graph.practices.places_trees = False
         graph.scope = order.scope
@@ -1014,11 +1030,6 @@ class GraphBuild:
         graph.overlays = order.overlays
         graph.manifest = order.manifest
         graph.schema_edges.syncs = False
-        with BuildReads():
-            self._build(order.task, None if from_held else order.state)
-            if kept is not None and self._reach is not None:
-                return SavedGraph.after_refresh(graph, kept, self._reach)
-            return SavedGraph.from_graph(graph)
 
     def _build(self, task: BuildTask, state: SavedGraph | None) -> None:
         """Carry task out in this process, from state when one is given, else from what the graph holds now."""

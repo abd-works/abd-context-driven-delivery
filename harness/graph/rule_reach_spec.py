@@ -168,10 +168,6 @@ with description("the reach of a refresh, which compares edges by the log each p
             edge = _edge_to(self.held, "total")
             index.drop_edges([edge])
             index.record(edge.type, edge.parent, edge.child, edge.facts)
-            self.again = next(held for held in index.from_parent(edge.kind, edge.parent) if held.child is edge.child)
-
-        with it("should leave the edge as it was"):
-            expect(self.reach.left_edge(self.again)).to(equal(True))
 
         with it("should not change the practice"):
             expect(self.reach.changes(self.held.practice)).to(equal(False))

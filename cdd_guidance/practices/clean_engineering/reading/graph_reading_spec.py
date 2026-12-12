@@ -19,7 +19,7 @@ from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel, Module, UnreadableSource
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from harness.graph.graph import Graph
-from harness.graph.rule_reach import RuleReach
+from harness.graph.answered_graph import AnsweredGraph
 from harness.graph.saved_graph import SavedGraph
 
 _CART = (
@@ -111,14 +111,14 @@ class _WrittenAfterTheRead:
         """Write the till's model with members, such as ``<< composition >> line: Line``, and refresh it, and answer the till's
         relationships with Line as the graph saved after that refresh holds them once read back."""
         graph = self.fixture.practice.reading.graph
-        reach = RuleReach(graph)
-        kept = SavedGraph.from_graph(graph)
+        answered = AnsweredGraph(graph, SavedGraph.from_graph(graph))
         model = self.fixture.root / "pos/.context/pos-model.md"
         lines = "".join(f"+ {member}\n" for member in members)
         model.write_text(f"# pos\n\n## Till <<Entity>>\n\n------\n{lines}----\n", encoding="utf-8")
         graph.refresh([str(model)])
         restored = Graph()
-        restored.practices.restore(SavedGraph.from_text(SavedGraph.after_refresh(graph, kept, reach).text))
+        answered.changes()
+        restored.practices.restore(SavedGraph.from_text(answered.saved.text))
         return _relationship_marks_of_till(restored.practices.named(self.fixture.practice.key).reading, "Line")
 
 

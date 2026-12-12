@@ -705,8 +705,15 @@ class Node:
         check finds again."""
         kept = [violation for violation in self._rules.violations if violation.rule in keeping] if self._rules is not None else []
         self._rules = None
+        self.violations_changed()
         for violation in kept:
             self.rules.restore(violation)
+
+    def violations_changed(self) -> None:
+        """Note that the violations on this node came or went, for a reader that keeps them from one refresh to the next
+        (``PracticeNodes.judged``)."""
+        if self.practice is not None and self.practice.reading.in_graph is not None:
+            self.practice.reading.in_graph.judged.note(self)
 
     @property
     def source_file(self) -> str:
@@ -1320,6 +1327,8 @@ class PracticeNodes:
         # whether it came or went; none while no log is kept, or once the log could no longer say, as when every node is
         # forgotten.
         self._node_log: list[tuple[str, Node]] | None = None
+        # The nodes whose violations came or went (``Node.violations_changed``), for each reader that follows them.
+        self.judged = NodesTouched()
         self._by_path = NodesByPath(self)
         self._by_file = NodesByFile(self)
         # Each node whose rules were made, by its id: the only ones a violation can be on (``ruled_nodes``).
@@ -1640,6 +1649,7 @@ class PracticeNodes:
         self._by_file.forget()
         self._ruled.clear()
         self.touched.forget()
+        self.judged.forget()
         self._groups.clear()
         self._node_log = None
 
