@@ -1,4 +1,10 @@
+import { execFileSync } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { expect, test, type Page } from '@playwright/test'
+
+import { fixtureRoot, resetSessions } from '../test-utils/fixture-repo'
 
 import { ACCENT, card, openBoard, openCard, openCardOf, openTileBarOf } from './support'
 
@@ -185,5 +191,28 @@ test.describe('the session board on the page', () => {
       expect(dialog!.x).toBeGreaterThanOrEqual(0)
       expect(dialog!.x + dialog!.width).toBeLessThanOrEqual(375)
     })
+  })
+})
+
+// A ticket whose branch is another ticket's, by that ticket's record, says why on its card, since opening and closing it
+// are refused (space/session's BranchOwners): here billing-report's record names the branch named as move-me.
+test.describe("a ticket whose branch another ticket's record names", () => {
+  test.beforeEach(async ({ page }) => {
+    resetSessions(fixtureRoot)
+    execFileSync('git', ['branch', 'move-me'], { cwd: fixtureRoot, stdio: 'ignore' })
+    const record = join(fixtureRoot, '.sessions', 'billing-report', 'session.json')
+    writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, 'utf-8')), branch: 'move-me' }), 'utf-8')
+    await openBoard(page)
+  })
+
+  test.afterEach(() => resetSessions(fixtureRoot))
+
+  test('should say on its card why it has no branch of its own, naming the record to set right', async ({ page }) => {
+    await expect(card(page, 'move-me').locator('.card-branch-refused')).toContainText("move-me has no branch of its own: move-me is billing-report's", { timeout: 8_000 })
+  })
+
+  test('should say nothing of its branch on the card of the ticket whose record names it', async ({ page }) => {
+    await expect(card(page, 'move-me').locator('.card-branch-refused')).toBeVisible({ timeout: 8_000 })
+    await expect(card(page, 'billing-report').locator('.card-branch-refused')).toHaveCount(0)
   })
 })

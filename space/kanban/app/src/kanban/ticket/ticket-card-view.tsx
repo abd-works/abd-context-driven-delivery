@@ -107,6 +107,7 @@ function CardFaceView({ ticket, stage, isOpen = false }: { ticket: TicketClient;
       <CardMarkView ticket={ticket} />
       <CardTitleLineView ticket={ticket} />
       <div className="ticket-meta">{ageOf(state.now, ticket.lastActivity)}</div>
+      {ticket.branchRefused ? <div className="card-branch-refused" role="note">{ticket.branchRefused}</div> : null}
       <CardNotesView ticket={ticket} showsText={isOpen} />
       <CardWorkView ticket={ticket} stage={stage} />
       <ChildRowsView ticket={ticket} />
