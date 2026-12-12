@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from harness.drawio import DrawioFile
@@ -96,10 +97,23 @@ class DrawnModel:
 
 
 class GraphOfModel:
-    """A graph that holds one model of a drawing's file, none when it holds none."""
+    """A graph that holds one model of a drawing's file, none when it holds none, counting each model it is given as a
+    change (``build.revision``), as a graph counts each change to what it holds; it keeps no Change Log
+    (``changes.last_position``)."""
 
     def __init__(self, model: DrawnModel | None) -> None:
+        self.build = SimpleNamespace(revision=0)
+        self.changes = SimpleNamespace(last_position=0)
         self.model = model
+
+    @property
+    def model(self) -> DrawnModel | None:
+        return self._model
+
+    @model.setter
+    def model(self, model: DrawnModel | None) -> None:
+        self._model = model
+        self.build.revision += 1
 
 
 class DrawingFormats:

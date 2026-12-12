@@ -64,6 +64,32 @@ with description("a drawing drawn again from the model the graph holds") as self
         with it("should keep the person's note"):
             expect(self.text).to(contain('id="note"'))
 
+    with context("that renames the node at m/order to m/purchase, then is edited again with the graph changed in nothing since"):
+        with before.each:
+            kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
+            self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/line", "Line"))
+            self.again.renamed(self.formats, self.graph, [self.file], kept, "m/purchase")
+            renders = self.formats.renders
+            self.next_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/purchase")
+            self.renders_before = self.formats.renders - renders
+
+        with it("should keep the cells the rename's render drew, keyed by their paths now"):
+            expect(self.next_edit.drawn.keys).to(equal({"n--purchase": ("m/purchase", ""), "n--line": ("m/line", "")}))
+
+        with it("should render nothing again for them"):
+            expect(self.renders_before).to(equal(0))
+
+    with context("that renames the node at m/order to m/purchase, then is edited again once the graph changed"):
+        with before.each:
+            kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order")
+            self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/line", "Line"))
+            self.again.renamed(self.formats, self.graph, [self.file], kept, "m/purchase")
+            self.graph.model = DrawnModel(("m/purchase", "Purchase"), ("m/total", "Total"))
+            self.next_edit = self.again.before(self.formats, self.graph, self.file, self.root, "m/purchase")
+
+        with it("should keep the cells the graph draws now"):
+            expect(self.next_edit.drawn.keys).to(equal({"n--purchase": ("m/purchase", ""), "n--total": ("m/total", "")}))
+
     with context("that removes the node at m/order"):
         with before.each:
             self.kept = self.again.before(self.formats, self.graph, self.file, self.root, "m/order").of_its_node()

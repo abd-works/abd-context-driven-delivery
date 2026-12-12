@@ -18,6 +18,8 @@ those off the drawing, every other line as it was, with no render after it (``ta
 
 from __future__ import annotations
 
+import threading
+import weakref
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -80,6 +82,53 @@ class DrawnBefore:
         return root / self.file
 
 
+class RendersKept:
+    """The cell ids of the last render of each drawing made onto no drawing (*DrawnKeys*), with how many changes the
+    graph had counted and which change of its Change Log it held then. The render before an edit, made only for its
+    ids, is the render after the edit before it while the graph has changed in nothing since, so it is taken from here:
+    a rename of a story on this repository's story map rendered each of its four drawings twice, before the edit and
+    after it, and the renders before it took about a third of the rename (card 2f5349326f11)."""
+
+    def __init__(self) -> None:
+        self._kept: dict[tuple[str, str, tuple[str, ...]], tuple[tuple[int, int], DrawnKeys]] = {}
+        self._guard = threading.Lock()
+
+    def keys_of(self, drawing: Path, format: Format, files: list[Path], graph: Any) -> DrawnKeys | None:
+        """The ids the last render of drawing in format from files gave, when graph has changed in nothing since it."""
+        with self._guard:
+            kept = self._kept.get(_render_key(drawing, format, files))
+        return kept[1] if kept is not None and kept[0] == _changes_of(graph) else None
+
+    def keep(self, drawing: Path, format: Format, files: list[Path], graph: Any, keys: DrawnKeys) -> None:
+        """Keep keys as the ids a render of drawing in format from files gave on graph as it is now."""
+        with self._guard:
+            self._kept[_render_key(drawing, format, files)] = (_changes_of(graph), keys)
+
+
+# The renders kept for each graph, as long as the graph is held.
+_RENDERS_KEPT: weakref.WeakKeyDictionary[Any, RendersKept] = weakref.WeakKeyDictionary()
+_RENDERS_KEPT_GUARD = threading.Lock()
+
+
+def renders_kept(graph: Any) -> RendersKept:
+    """The renders kept for graph."""
+    with _RENDERS_KEPT_GUARD:
+        kept = _RENDERS_KEPT.get(graph)
+        if kept is None:
+            kept = _RENDERS_KEPT[graph] = RendersKept()
+        return kept
+
+
+def _render_key(drawing: Path, format: Format, files: list[Path]) -> tuple[str, str, tuple[str, ...]]:
+    return str(drawing), format.name, tuple(str(file) for file in files)
+
+
+def _changes_of(graph: Any) -> tuple[int, int]:
+    """How many changes graph counted, and the last change of its Change Log: the same pair later says it holds what it
+    held, a node edit counting in both."""
+    return graph.build.revision, graph.changes.last_position
+
+
 class DrawnAgain:
     """*DrawnAgain* draws one drawing again, in its format, over the text the graph keeps of it."""
 
@@ -119,9 +168,13 @@ class DrawnAgain:
     def ids(self, formats: Any, graph: Any, files: list[Path]) -> DrawnKeys:
         """The ids the practice's adapter gives the cells of the model graph holds of files, the file the drawing is
         beside, rendered alone onto no drawing, in the order it writes them, each keyed by the paths of the nodes it
-        draws; none when graph holds no model of them."""
+        draws; none when graph holds no model of them. The last render's, when graph has changed in nothing since
+        (*RendersKept*)."""
+        kept = renders_kept(graph).keys_of(self._drawing, self._format, files, graph)
+        if kept is not None:
+            return kept
         drawn = formats.drawn_for(self._format, graph, files)
-        return self._drawn_keys(formats, drawn)[0] if drawn is not None else DrawnKeys()
+        return self._drawn_keys(formats, drawn, graph, files)[0] if drawn is not None else DrawnKeys()
 
     def renamed(self, formats: Any, graph: Any, files: list[Path], before: DrawnBefore, now: str) -> bool:
         """Draw a rename of the node at the path it had before (before), at now since, over the drawing from the model graph now holds of
@@ -135,7 +188,7 @@ class DrawnAgain:
         drawn = formats.drawn_for(self._format, graph, files)
         if drawn is None:
             return False
-        after, rendered = self._drawn_keys(formats, drawn)
+        after, rendered = self._drawn_keys(formats, drawn, graph, files)
         ids, drawn_before = DrawnIds(self._format), before.drawn.renamed(before.path, now)
         held = ids.taken_out(self._held, ids.unpaired(drawn_before, after))
         self._kept_onto(ids.rekeyed(held, ids.paired(drawn_before, after)), rendered)
@@ -155,12 +208,15 @@ class DrawnAgain:
         line as it was. Nothing is rendered after the removal, since the cells it takes off are known by their paths."""
         self._written(DrawnIds(self._format).taken_out(self._held, removed.of_its_node().ids))
 
-    def _drawn_keys(self, formats: Any, drawn: object) -> tuple[DrawnKeys, Any]:
-        """drawn rendered alone onto no drawing, and the ids it gives its cells, each keyed by the paths of the nodes
-        the adapter says it draws (*DrawnPaths*)."""
+    def _drawn_keys(self, formats: Any, drawn: object, graph: Any, files: list[Path]) -> tuple[DrawnKeys, Any]:
+        """drawn, the model graph holds of files, rendered alone onto no drawing, and the ids it gives its cells, each
+        keyed by the paths of the nodes the adapter says it draws (*DrawnPaths*), kept for the next edit's render
+        before it (*RendersKept*)."""
         with DrawnPaths.gathering() as keys:
             rendered = formats.render(RenderRequest(self._format, previous="", drawn=drawn))
-        return DrawnIds(self._format).keyed(str(rendered.content), keys), rendered
+        drawn_keys = DrawnIds(self._format).keyed(str(rendered.content), keys)
+        renders_kept(graph).keep(self._drawing, self._format, files, graph, drawn_keys)
+        return drawn_keys, rendered
 
     @property
     def _held(self) -> str:
