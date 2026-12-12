@@ -602,8 +602,32 @@ class StoryLinks:
             self._link_example(example)
 
     def _links_step(self, step: "Node") -> bool:
-        """Whether this read links step: by the code its link reads, its body and the code that runs before it."""
-        return self.relinked.links_code_of(step, lambda: f"{step.get_fact('body_text') or ''}\n{self._code_before(step)}")
+        """Whether this read links step: by the code its link reads, its body and the code that runs before it, put
+        together only when its body or the texts of its scenario hold a name the read changed (``_scenario_names``)."""
+        body = step.get_fact("body_text") or ""
+        return self.relinked.links_code_of(
+            step,
+            lambda: f"{body}\n{self._code_before(step)}",
+            lambda: self.relinked.holds_a_name([body]) or self._scenario_names(self.tree.scenario_of(step)),
+        )
+
+    def _scenario_names(self, scenario: "Node | None") -> bool:
+        """Whether any text the code before a step of scenario is taken from holds a name the read changed: each step of
+        its story's Background and of the scenario, its story test's text and its own; asked once for each scenario."""
+        if scenario is None:
+            return False
+        key = id(scenario)
+        if key not in self._named_in_scenario:
+            story = self.tree.story_of(scenario)
+            steps = [*self.tree.background_steps(story), *self.tree.written_steps(scenario)]
+            texts = [*(line.get_fact("body_text") or "" for line in steps), self._story_text(scenario), _code_text(scenario)]
+            self._named_in_scenario[key] = self.relinked.holds_a_name(texts)
+        return self._named_in_scenario[key]
+
+    @cached_property
+    def _named_in_scenario(self) -> dict[int, bool]:
+        """Whether each scenario's texts hold a name the read changed, by the scenario's id, kept for this read."""
+        return {}
 
     @cached_property
     def story_files(self) -> set[str]:
@@ -671,11 +695,17 @@ class StoryLinks:
         """The code of scenario's story test above the scenario, the story's own lines among them, which make the
         locals every scenario of the story shares; none when scenario was read from markdown."""
         source = scenario.source
-        if source is None or not source.file or is_markdown(source.file) or not source.start_line:
+        if source is None or not source.start_line:
             return ""
-        file = self._code_file(source.file)
-        text = self.clean.code_index.answers.text_of(file.relative) or ""
-        return "\n".join(text.splitlines()[: source.start_line - 1])
+        return "\n".join(self._story_text(scenario).splitlines()[: source.start_line - 1])
+
+    def _story_text(self, scenario: "Node") -> str:
+        """The whole text of scenario's story test in code, as Clean Engineering's code index reads it; none when
+        scenario was read from markdown."""
+        source = scenario.source
+        if source is None or not source.file or is_markdown(source.file):
+            return ""
+        return self.clean.code_index.answers.text_of(self._code_file(source.file).relative) or ""
 
     def _code_file(self, file: str) -> "CodeFile":
         """The file Stories read at file, named from its root, as Clean Engineering's code index reads it: the classes

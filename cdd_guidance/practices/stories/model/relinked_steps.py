@@ -45,10 +45,22 @@ class RelinkedSteps:
         in_graph = clean.in_graph
         return names_declared_differently(in_graph.nodes_read_now(), in_graph.loading.forgotten_names)
 
-    def links_code_of(self, node: "Node", code: Callable[[], str]) -> bool:
+    def links_code_of(self, node: "Node", code: Callable[[], str], may_name: Callable[[], bool] | None = None) -> bool:
         """Whether the read links node, a step or an example, to the code it reaches; code answers the code its link
-        reads, which is put together only when Clean Engineering read again or dropped a name it could use."""
-        return self._kept_apart(node) or (bool(self._names) and names_any(code(), self._names))
+        reads, which is put together only when Clean Engineering read again or dropped a name it could use, and, when
+        may_name answers whether the texts that code is taken from hold such a name at all (``holds_a_name``), only when
+        they do: the code of a text holds no word its text does not, so a node none of whose texts holds one cannot name
+        it. Putting together the code before each of this repository's 10 900 steps took 2.5 s of a refresh that added
+        one method (card 2f5349326f11)."""
+        if self._kept_apart(node):
+            return True
+        if not self._names or (may_name is not None and not may_name()):
+            return False
+        return names_any(code(), self._names)
+
+    def holds_a_name(self, texts: Iterable[str]) -> bool:
+        """Whether one of texts holds, anywhere, a name Clean Engineering now declares a different number of times."""
+        return any(name in text for text in texts for name in self._names)
 
     def links_terms_of(self, node: "Node", links: Iterable["TermLink"]) -> bool:
         """Whether the read links node, a step or an example writing links, to the model nodes the links lead to."""

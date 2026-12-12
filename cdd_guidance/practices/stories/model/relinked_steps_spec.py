@@ -62,6 +62,27 @@ def _edited(project: BookshopWorkingCopy, file: str, old: str, new: str) -> _Cou
     return counted
 
 
+class _CodeBefore:
+    """Each step whose code before it the links from Stories to the code put together, while it is counted."""
+
+    def __init__(self) -> None:
+        self.steps: list[str] = []
+        self._kept = StoryLinks._code_before
+
+    def __enter__(self) -> list[str]:
+        steps, kept = self.steps, self._kept
+
+        def counting(links, step):
+            steps.append(step.node_id)
+            return kept(links, step)
+
+        StoryLinks._code_before = counting
+        return steps
+
+    def __exit__(self, *_exc) -> None:
+        StoryLinks._code_before = self._kept
+
+
 def _whole_read(project: BookshopWorkingCopy) -> dict:
     """The state a whole read of project's files as they are now leaves, from nothing."""
     graph = Graph()
@@ -142,6 +163,21 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
         with it("should link again only the steps of story tests whose steps reached the file's code"):
             expect(set(self.counted.code) - self.reaching).to(equal(set()))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    # Card 2f5349326f11: a refresh that added a method linked again only the steps naming it, but to find them put
+    # together, for every one of 10 900 steps of this repository, the code of the steps before it and of its story test
+    # above it, 2.5 s of a 12 s refresh. A step none of whose texts holds the name at all cannot name it in its code.
+    with context("that adds an operation under a name no story test or step writes"):
+        with before.all:
+            with _CodeBefore() as self.code_before:
+                self.counted = _edited(self.project, _ORDER, "    def pack_up(self) -> None:", "    def weigh_parcel(self) -> int:\n        return 1\n\n    def pack_up(self) -> None:")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should put together the code before only the steps it links again"):
+            expect(set(self.code_before) - set(self.counted.code)).to(equal(set()))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))
