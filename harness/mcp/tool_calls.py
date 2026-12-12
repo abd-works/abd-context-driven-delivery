@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 import anyio
 
-from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import SentValue
 
@@ -38,8 +38,9 @@ SLOW_CALL_SECONDS = 10.0
 
 @dataclass(frozen=True)
 class HeldCall:
-    """Another call running on the server when one is reported slow, and the seconds it has held its thread running
-    Python: the one that held the interpreter may be this one, and the call reported only slowed by it (#136)."""
+    """Another call running on the server when one is reported slow, or a run in the background, such as the server's
+    warm-up, named by what it does, and the seconds it has held its thread running Python: the one that held the
+    interpreter may be this one, and the call reported only slowed by it (#136, #207)."""
 
     tool: str
     seconds: float
@@ -285,14 +286,16 @@ class _ToolCalls:
             run.cut_off()
 
     def _held_too_long(self, running: _RunningCall, budget: float) -> None:
-        """Tell the chat that asked that its call has held its thread running Python past budget, once for each tool; a
-        call made in process answers no chat, so there is no one to tell."""
+        """Tell the chat that asked that its call has held its thread running Python past budget, once for each tool,
+        naming the other calls and the runs in the background going on then; a call made in process answers no chat, so
+        there is no one to tell."""
         call = running.call
         if not call.request.answers_a_chat or call.request.tool in self._told:
             return
         self._told.add(call.request.tool)
         others = [HeldCall(other.call.request.tool, other.seconds_held) for other in list(self._running) if other is not running and not other.has_ended]
-        SLOW_CALLS.tell(call, budget, others)
+        background = [HeldCall(run.name, run.seconds_held) for run in BACKGROUND_RUNS.now]
+        SLOW_CALLS.tell(call, budget, others + background)
 
     def _end(self, running: _RunningCall) -> None:
         self._running.discard(running)

@@ -17,7 +17,7 @@ import anyio._backends._asyncio  # noqa: F401 - the backend anyio.run loads, loa
 from expects import be_a, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp import tool_calls
 from harness.mcp.tool_calls import SLOW_CALL_SECONDS, ThrottledReporter, _StillRunning, _ToolCalls
@@ -481,6 +481,28 @@ with description("a call that holds its server thread past the budget"):
             with Told() as told:
                 anyio.run(both)
             expect(told.running_beside).to(equal([["board.show"]]))
+
+    # #207: chat.check_in and board.overview were reported holding the interpreter while the server's warm-up restored
+    # a saved graph of 396 000 edges on a thread of its own; the report named only the calls, never the warm-up.
+    with context("that runs while a run in the background, such as the server's warm-up, runs Python"):
+        with it("should name that run to the chat it tells, since it may be what held the interpreter"):
+            running, done = threading.Event(), threading.Event()
+
+            def warm_up():
+                with BACKGROUND_RUNS.running("warm-open-sessions"):
+                    running.set()
+                    done.wait(LONG_SECONDS)
+
+            warming = threading.Thread(target=warm_up, name="warm-open-sessions")
+            warming.start()
+            running.wait(LONG_SECONDS)
+            try:
+                with Told() as told:
+                    _held_past_budget(self.calls, self.work, _chat_call())
+            finally:
+                done.set()
+                warming.join(LONG_SECONDS)
+            expect(told.running_beside).to(equal([["warm-open-sessions"]]))
 
     with context("that waits, then runs Python past the budget"):
         with it("should tell that chat, counting only the time it ran Python"):
