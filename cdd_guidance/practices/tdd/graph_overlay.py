@@ -401,9 +401,8 @@ class TestFileCalls:
     def called(self, clean_reading, texts: dict[str, str]) -> list[Node]:
         """The members the code of each test file in texts calls, by its path, walked again only when it may call others
         now."""
-        self._forget_on_whole_read(clean_reading)
-        relinked = clean_reading.relinked_files if self._relinked is not clean_reading.relinked_files else None
-        self._relinked = clean_reading.relinked_files
+        relinked = self._reads_since(clean_reading)
+        self._seen(clean_reading)
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
         walked: dict[str, WalkedTestFile] = {}
@@ -425,11 +424,10 @@ class TestFileCalls:
         of pairs again in place of the node of the same identity it replaces: each member a file called moves to the node
         read again in its place, and no file need be walked again (``_may_call_others``). A file not walked before, or
         one that may call others now, answers no; ``called`` walks it."""
-        self._forget_on_whole_read(clean_reading)
+        relinked = self._reads_since(clean_reading)
         moved = {id(before): now for before, now in pairs}
         if moved:
             self._calls = {file: walk.moved(moved) for file, walk in self._calls.items()}
-        relinked = clean_reading.relinked_files if self._relinked is not clean_reading.relinked_files else None
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
         for file, text in texts.items():
@@ -438,19 +436,28 @@ class TestFileCalls:
             kept = self._calls.get(file)
             if kept is None or self._may_call_others(file, text, kept, relinked, held):
                 return False
-        self._relinked = clean_reading.relinked_files
+        self._seen(clean_reading)
         return True
 
-    def _forget_on_whole_read(self, clean_reading) -> None:
-        """Forget every file walked when Clean Engineering read the whole graph again since; on a graph not seen before,
-        take back the walks its saved file kept, unless it was read whole since it was opened."""
+    def _reads_since(self, clean_reading) -> list:
+        """Each read of Clean Engineering since the files were last walked (*RelinkedFiles* ``since``), the oldest first:
+        a refresh that ran no rules, as a restart or a view makes, read beside no walk, and the refresh with the rules
+        after it may read the same file as it was. Forget every file walked when one of them read the whole graph, or
+        too many were made to keep; on a graph not seen before, take back the walks its saved file kept, unless it was
+        read whole since it was opened."""
         relinked = clean_reading.relinked_files
-        whole_read_since = relinked is not None and relinked is not self._relinked and not relinked.is_partial
-        if clean_reading.in_graph is not self._in_graph:
+        fresh = clean_reading.in_graph is not self._in_graph
+        reads = [] if relinked is None else relinked.since(None if fresh else self._relinked)
+        if fresh:
             self._in_graph = clean_reading.in_graph
-            self._calls = {} if whole_read_since else self._taken_back(clean_reading.in_graph)
-        elif whole_read_since:
+            self._calls = {} if reads is None else self._taken_back(clean_reading.in_graph)
+        elif reads is None:
             self._calls = {}
+        return reads or []
+
+    def _seen(self, clean_reading) -> None:
+        """Note Clean Engineering's last read as weighed."""
+        self._relinked = clean_reading.relinked_files
 
     def _taken_back(self, in_graph) -> dict[str, WalkedTestFile]:
         """The walks the graph's saved file kept on Clean Engineering's root, each whose members it still holds."""
@@ -465,13 +472,17 @@ class TestFileCalls:
         if records != in_graph.root.facts.get(_TEST_FILE_CALLS):
             in_graph.root.set_fact(_TEST_FILE_CALLS, records)
 
-    def _may_call_others(self, file: str, text: str, kept: WalkedTestFile, relinked, held: set[int]) -> bool:
+    def _may_call_others(self, file: str, text: str, kept: WalkedTestFile, reads: list, held: set[int]) -> bool:
         """Whether the test file at file may call other members than it did when it was walked: its text changed, a
-        member it called is gone, or Clean Engineering's read since links it again or changed what its code reaches by.
-        relinked is none when Clean Engineering read nothing since the last walk."""
+        member it called is gone, or one of Clean Engineering's reads since (reads, none when it read nothing since the
+        last walk) links it again or changed what its code reaches by."""
         if not kept.is_of(text) or any(id(member) not in held for member in kept.members):
             return True
-        declared = relinked.declarations if relinked is not None else None
+        return any(self._read_reaches(read, file, text, kept) for read in reads)
+
+    def _read_reaches(self, read, file: str, text: str, kept: WalkedTestFile) -> bool:
+        """Whether one read of Clean Engineering links the test file at file again or changed what its code reaches by."""
+        declared = read.declarations
         if declared is None:
             return False
-        return relinked.links(file) or names_any(text, declared.names_found_by_word) or declared.changes_reach(kept.unreached, kept.members)
+        return read.links(file) or names_any(text, declared.names_found_by_word) or declared.changes_reach(kept.unreached, kept.members)

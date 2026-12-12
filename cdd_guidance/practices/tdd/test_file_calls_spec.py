@@ -73,3 +73,26 @@ with description("the calls of test files kept with the saved graph, taken back 
 
     with it("should find what the test file it walked again calls now"):
         expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "count")))
+
+
+# Card 2f5349326f11: the TDD overlay walks test files only on a read that runs the rules, so a refresh that runs none, as a
+# restart or a view makes, changed what Clean Engineering declares without the calls of the test files being walked; the
+# refresh with the rules after it read the same file as it was, and compared only what that refresh changed.
+with description("the calls of test files kept across a refresh with no rules in which a class comes to declare a member, then one with the rules") as self:
+    with before.all:
+        self.fixture = practice_from_files({"shop/cart.py": _CART, "shop/shelf.py": _SHELF, **_TESTS})
+        reading = self.fixture.practice.reading
+        self.calls = TestFileCalls()
+        self.calls.called(reading, _TESTS)
+        self.walked = dict(self.calls._calls)
+        shelf = self.fixture.root / "shop/shelf.py"
+        shelf.write_text(_SHELF_TOTALLED, encoding="utf-8")
+        reading.graph.reads.refresh([str(shelf)], apart=False, checks=False)
+        reading.graph.refresh([str(shelf)])
+        self.called = self.calls.called(reading, _TESTS)
+
+    with it("should walk again the test file that looked the member up on the class and missed"):
+        expect(self.calls._calls["tests/shelf_spec.py"]).not_to(be(self.walked["tests/shelf_spec.py"]))
+
+    with it("should find the member the test file calls now"):
+        expect([(member.get_fact("owner"), member.name) for member in self.called]).to(contain(("Shelf", "total")))

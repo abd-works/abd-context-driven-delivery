@@ -114,7 +114,7 @@ class CodeRead:
         # read under their identities again, so only the files whose node lost one link again.
         self._reading.in_graph.loading.carry_edges()
         # The files it links again are known (*RelinkedFiles*).
-        self._reading.relinked_files = RelinkedFiles(self._reading)
+        self._reading.relinked_files = RelinkedFiles(self._reading, self._reading.relinked_files)
         classes.link_types(self._reading.relinked_files)
         self._folders.forget_unreadable({file.relative_to(self._root).as_posix() for file in self._decided})
         for file, reason in self._unreadable.items():

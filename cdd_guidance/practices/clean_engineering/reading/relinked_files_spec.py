@@ -57,3 +57,45 @@ with description("code text asked whether it uses a name a refresh changed"):
 
         with it("should read its words to tell"):
             expect(self.read).to(equal(["subtotal = cart.subtotals()\n"]))
+
+
+def _refreshed(times: int):
+    """The files read whole, then the cart refreshed times times with a line added each time: the reads, the first
+    first."""
+    from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
+
+    fixture = practice_from_files({"shop/cart.py": "class Cart:\n    def total(self) -> int:\n        return 1\n"})
+    reading = fixture.practice.reading
+    reads = [reading.relinked_files]
+    cart = fixture.root / "shop/cart.py"
+    for time in range(times):
+        cart.write_text(cart.read_text(encoding="utf-8") + f"\n# refreshed {time}\n", encoding="utf-8")
+        reading.graph.reads.refresh([str(cart)], apart=False, checks=False)
+        reads.append(reading.relinked_files)
+    return reads
+
+
+# Card 2f5349326f11: the TDD overlay walks test files beside the rules only, so it weighs every read of Clean Engineering
+# since it last walked, not only the last, which a refresh with no rules before it would hide.
+with description("the reads of a graph's code since a reader last weighed one (RelinkedFiles.since)"):
+    with before.all:
+        self.reads = _refreshed(3)
+
+    with it("should answer every refresh after the read weighed, the first first"):
+        expect(self.reads[-1].since(self.reads[1])).to(equal(self.reads[2:]))
+
+    with it("should answer none after the read weighed when it is the last"):
+        expect(self.reads[-1].since(self.reads[-1])).to(equal([]))
+
+    with it("should answer that every file is weighed again since a whole read"):
+        expect(self.reads[-1].since(None)).to(equal(None))
+
+    with context("past the reads a read keeps"):
+        with before.all:
+            self.reads = _refreshed(relinked_files.READS_KEPT + 1)
+
+        with it("should answer that every file is weighed again since a read it let go of"):
+            expect(self.reads[-1].since(self.reads[1])).to(equal(None))
+
+        with it("should still answer the refreshes since a read it keeps"):
+            expect(self.reads[-1].since(self.reads[-3])).to(equal(self.reads[-2:]))

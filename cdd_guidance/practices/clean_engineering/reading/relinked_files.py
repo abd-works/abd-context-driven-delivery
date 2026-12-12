@@ -42,14 +42,21 @@ _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 LOOKED_UP_UNREACHED_FACT = "looked_up_unreached"
 # The same for each file's module statements, by the file, kept on the folder that makes them.
 MODULE_LOOKED_UP_UNREACHED_FACT = "module_looked_up_unreached"
+# How many reads of a graph a read keeps, itself among them, for a reader that did not read beside each (``since``):
+# each keeps the nodes it read again and those they replaced, a few files' worth; past them a reader weighs every
+# file again.
+READS_KEPT = 32
 # The edges by which one class extends or satisfies another.
 _LINEAGE_EDGES = ("baseClass", "realizes")
 
 
 class RelinkedFiles:
-    """The files a read links, worked out once for the read."""
+    """The files a read links, worked out once for the read, and the reads of the same graph before it back to the
+    last whole read (``since``), so a reader that did not read beside each refresh, as the TDD overlay reads only beside
+    the rules, weighs every refresh since it last read rather than only the last: a refresh with no rules changed what
+    a class declares, and the refresh with the rules after it read the same file as it was (card 2f5349326f11)."""
 
-    def __init__(self, reading: "GraphReading") -> None:
+    def __init__(self, reading: "GraphReading", earlier: "RelinkedFiles | None" = None) -> None:
         in_graph = reading.in_graph
         read_now = in_graph.nodes_read_now()
         self._files: set[str] | None = None
@@ -57,8 +64,13 @@ class RelinkedFiles:
         self.changed_names: set[str] = set()
         # What the refresh changed that code can reach by; none on a whole read.
         self.declarations: ChangedDeclarations | None = None
+        # The read before this one, kept back to the last whole read and to at most READS_KEPT reads, each of which keeps
+        # what it changed of nodes the graph no longer holds; whether reads before those were let go of.
+        self.earlier: RelinkedFiles | None = None
+        self._earlier_let_go = False
         if len(read_now) == len(in_graph.nodes()):
             return
+        self._keep_earlier(earlier)
         files = {node.source.file for node in read_now if node.source.file}
         loading = in_graph.loading
         declared = self.declarations = ChangedDeclarations(reading, read_now)
@@ -83,6 +95,30 @@ class RelinkedFiles:
         """Whether the read links only some files, as a refresh does, so the nodes it links again keep the edges they
         had until it drops them."""
         return self._files is not None
+
+    def since(self, seen: "RelinkedFiles | None") -> "list[RelinkedFiles] | None":
+        """The reads after seen up to this one, the oldest first, or every read kept since the graph was opened when seen
+        is none; none when one of them read the whole graph, or seen is not among the reads kept, so a reader weighs
+        every file again."""
+        reads: list[RelinkedFiles] = []
+        current: RelinkedFiles | None = self
+        while current is not seen:
+            if current is None or not current.is_partial or current._earlier_let_go:
+                return None if current is not None or seen is not None else reads[::-1]
+            reads.append(current)
+            current = current.earlier
+        return reads[::-1]
+
+    def _keep_earlier(self, earlier: "RelinkedFiles | None") -> None:
+        """Keep earlier as the read before this one, letting go of the reads past READS_KEPT."""
+        self.earlier = earlier
+        current, kept = self, 1
+        while current.earlier is not None:
+            if kept == READS_KEPT:
+                current.earlier = None
+                current._earlier_let_go = True
+                return
+            current, kept = current.earlier, kept + 1
 
 
 class ChangedDeclarations:
