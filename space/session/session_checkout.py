@@ -78,10 +78,13 @@ class SessionCheckout:
     @property
     def own_worktree(self) -> Repo | None:
         """The linked worktree of the session's own: the one recorded while git lists it among this repository's
-        worktrees, else the one its branch is checked out in; none for main, or a session with no worktree of its own.
-        A recorded folder git does not list is another repository's checkout, such as the one a clone's committed
-        session.json names, so the session never reads or writes its work there."""
-        if not self._has_own_branch:
+        worktrees, else the one its branch is checked out in; none for main, a closed session, whose close removed its
+        worktree before its record moved to the closed sessions' folder, or a session with no worktree of its own. A
+        recorded folder git does not list is another repository's checkout, such as the one a clone's committed
+        session.json names, so the session never reads or writes its work there. A board read places every session,
+        most of them closed, and looking for a closed one's branch, long removed, held its overview for a third of its
+        time (#208)."""
+        if not self._has_own_branch or self._session.is_closed:
             return None
         recorded = str(self._session.record.fields.worktree or "").strip()
         sessions = self._session.sessions

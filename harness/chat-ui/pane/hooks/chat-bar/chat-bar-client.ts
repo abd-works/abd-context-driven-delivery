@@ -252,10 +252,40 @@ export async function currentChatBar($: EngineInterface): Promise<ChatBarClient>
   return new ChatBarClient(await read($, chatBar), await currentGuidance($))
 }
 
+// The board read this chat bar has under way, and the one asked for while it ran, which starts once it ends and answers
+// every ask made in the meantime. The agent's cdd tool calls, its robots' and its turns each ask for a read, and every
+// read waits its turn on the cdd server's one interpreter, so a burst of calls asked for a read each and held the server
+// for seconds (issue 208); folded, a burst costs the read under way and one more. A promise is no state a drawing reads,
+// so it is kept here rather than in an atom.
+let readUnderWay: Promise<void> | null = null
+let readFollowing: Promise<void> | null = null
+
+// Reads the board for the bar: at once when no read is under way, else once the read under way ends, folded with every
+// other ask made meanwhile, so the read answering an ask always starts after it.
+export function refreshChatBar($: EngineInterface): Promise<void> {
+  if (readFollowing) return readFollowing
+  if (!readUnderWay) return startedRead($)
+  readFollowing = readUnderWay.then(() => readAfterTheOneUnderWay($))
+  return readFollowing
+}
+
+function readAfterTheOneUnderWay($: EngineInterface): Promise<void> {
+  readFollowing = null
+  return startedRead($)
+}
+
+function startedRead($: EngineInterface): Promise<void> {
+  const read = readChatBar($).finally(() => {
+    if (readUnderWay === read) readUnderWay = null
+  })
+  readUnderWay = read
+  return read
+}
+
 // A failed read keeps the last board and says why, so the bar never draws old state as if it were current. A server that
 // refuses the read because it waits to restart, for a repin or an install, is not a failed board: the bar says cdd is
 // restarting and reads again shortly, with no red line and no reconnect prompt, since the server answers once it is back.
-export async function refreshChatBar($: EngineInterface): Promise<void> {
+async function readChatBar($: EngineInterface): Promise<void> {
   try {
     const board = await readBoard($)
     await update($, chatBar, json => ({ ...json, board, problem: null, isRestarting: false }))

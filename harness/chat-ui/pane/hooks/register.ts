@@ -88,6 +88,11 @@ async function readBoardAfterTurn($: EngineInterface, isMainChat: boolean): Prom
   await readVersionAfterTurn($).catch(shownAsFailure($, 'The CDD version was not read', 'Finishing a turn, calling cdd-version.read'))
 }
 
+async function readBoardAfterCddCall($: EngineInterface): Promise<void> {
+  await refreshChatBar($).catch(shownAsFailure($, 'The board did not load', 'Finishing a cdd tool call, calling board.overview'))
+  await showStatus($).catch(shownAsFailure($, 'The status line was not shown', 'Finishing a cdd tool call, showing the session folder'))
+}
+
 async function readBoardAfterSubmit($: EngineInterface): Promise<void> {
   await Promise.all([refreshHealth($), refreshChatBar($)]).catch(shownAsFailure($, 'The board did not load', 'Sending a prompt, calling board.show and reading the server health'))
   await showStatus($).catch(shownAsFailure($, 'The status line was not shown', 'Sending a prompt, showing the session folder'))
@@ -127,7 +132,8 @@ export const register: Register = on => {
   })
 
   // A cdd tool call names this chat for session.log. The agent changes the board through cdd's tools without telling
-  // the mod, so a cdd tool call that finishes reads it again.
+  // the mod, so a cdd tool call that finishes reads it again, without holding the call's answer back: reads asked for
+  // while one is under way fold into one more (refreshChatBar), so a burst of calls costs two reads, not one each.
   // An edit the agent made is checked against the graph rules without holding the agent up; the bar reads the board again
   // once the check is done.
   // A hand edit of a practice's model file, such as the story map, is denied before it runs, with the session's reason
@@ -136,10 +142,7 @@ export const register: Register = on => {
     const refusal = await handEditRefusal($, await currentChatBar($), e)
     if (refusal) return { deny: refusal }
     const ran = await next(await withChatNamed($, e))
-    if (CDD_TOOL.test(e.tool)) {
-      await refreshChatBar($)
-      await showStatus($)
-    }
+    if (CDD_TOOL.test(e.tool)) void readBoardAfterCddCall($)
     const changed = changedArtifactOf(e, ran)
     if (changed) void checkChangedArtifact($, await currentChatBar($), changed)
     return ran
@@ -162,8 +165,9 @@ export const register: Register = on => {
   // The prompt goes to the agent first and the bar is read again after it, so a prompt never waits on the cdd server.
   on('prompt.submit', async ($, e, next) => {
     await closeOptionListsOutside($)
-    // A chat waiting in a desktop spare folder opens in its project as the person sends its first prompt.
-    await forgetProjectRefusal($)
+    // A chat waiting in a desktop spare folder opens in its project as the person sends its first prompt; the refusal is
+    // kept for the spare folder alone, so the bar reads the board again once the chat's folder is its project's, and a
+    // chat still waiting costs the server no refused read on each prompt.
     const submitted = await next(e)
     void readBoardAfterSubmit($)
     return submitted

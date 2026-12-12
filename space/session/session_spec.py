@@ -529,6 +529,12 @@ with description("a session"):
                 with it("should leave its work in its worktree"):
                     expect(self.session.work_folder).to(equal(self.worktree / ".sessions" / "alpha"))
 
+                # A board read places every session, most of them closed, and looking for each closed one's branch, long
+                # removed, held board.overview for a third of its time (#208): a close removes the worktree before the
+                # record moves, so a closed session has none of its own.
+                with it("should have no worktree of its own once the board reads it among the closed sessions"):
+                    expect(self.session.checkout.own_worktree).to(equal(None))
+
             # Closing a ticket merges its branch first, which brings its work folder beside its record, then deletes the
             # worktree; the record's move then takes that work along.
             with context("that closes once its worktree is gone"):
