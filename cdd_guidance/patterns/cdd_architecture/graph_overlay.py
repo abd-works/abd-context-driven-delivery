@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 
 from harness.graph.edge import EdgeType
 from harness.graph.graph import Graph, PracticeNodes
+from harness.graph.kept_scans import KeptScans
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.skipped_folders import scanned_files
 
@@ -32,17 +33,24 @@ class CddArchitectureOverlay(GraphOverlay):
         return scanned_files(Path(root).resolve())
 
     def read(self, graph: Graph) -> None:
+        """Read each text file of the working copy, as the scan of it kept from the last read lists them (*KeptScans*):
+        on a refresh of named files, each file it does not name as it was last parsed, unasked whether it changed, as no
+        practice reads it again either; scanning the working copy and asking each of its 2,185 code files whether it
+        changed was the whole of a refresh's read here, about a tenth of a second (card 2f5349326f11)."""
         practice = graph.practices.loaded(CleanEngineering)
         if not graph.folder or practice is None:
             return
         root = Path(graph.folder)
         nodes = graph.practices.part_of(practice)
-        for file in scanned_files(root):
+        named = _named_files(graph, root)
+        start = len(str(root))
+        for file in KeptScans.of(graph).files(graph.scope, root):
             if file.suffix in _TEXT_SUFFIXES:
-                self._read_file(graph, nodes, root, file)
+                relative = str(file)[start:].lstrip("\\/").replace("\\", "/")
+                self._read_file(graph, nodes, root, file, relative, named)
 
-    def _read_file(self, graph: Graph, nodes: PracticeNodes, root: Path, file: Path) -> None:
-        parsed = PARSED_FILES.of(file, file.relative_to(root).as_posix())
+    def _read_file(self, graph: Graph, nodes: PracticeNodes, root: Path, file: Path, relative: str, named: set[str] | None) -> None:
+        parsed = PARSED_FILES.of(file, relative, asked=named is None or os.path.normcase(relative) in named)
         for node_type, facts in parsed.facts:
             nodes.add_file(node_type, parsed.relative, file.name).set_facts(copy.deepcopy(facts))
         if parsed.practice_text is not None:
@@ -79,12 +87,14 @@ class ParsedFiles:
     def __init__(self) -> None:
         self._kept: dict[Path, tuple[tuple[int, int], ParsedFile]] = {}
 
-    def of(self, file: Path, relative: str) -> ParsedFile:
+    def of(self, file: Path, relative: str, asked: bool = True) -> ParsedFile:
         """What file, at relative from the working copy's root, says now: kept while its time and size are those it
-        was parsed at."""
+        was parsed at; kept unasked, when not asked, once it was parsed at relative."""
+        kept = self._kept.get(file)
+        if not asked and kept is not None and kept[1].relative == relative:
+            return kept[1]
         status = os.stat(file)
         stamp = (status.st_mtime_ns, status.st_size)
-        kept = self._kept.get(file)
         if kept is not None and kept[0] == stamp and kept[1].relative == relative:
             return kept[1]
         parsed = ParsedFile(relative, file.read_text(encoding="utf-8", errors="replace"))
@@ -97,3 +107,19 @@ class ParsedFiles:
 
 
 PARSED_FILES = ParsedFiles()
+
+
+def _named_files(graph: Graph, root: Path) -> set[str] | None:
+    """The files the read under way names, each by its path from root in the case the system compares paths by; none on
+    a whole read, or when it names a folder, whose files are then each asked whether they changed."""
+    named = graph.scope.named
+    if named is None:
+        return None
+    top = root.resolve()
+    found: set[str] = set()
+    for path in named:
+        if path.is_dir():
+            return None
+        if path == top or top in path.parents:
+            found.add(os.path.normcase(str(path.relative_to(top))))
+    return found
