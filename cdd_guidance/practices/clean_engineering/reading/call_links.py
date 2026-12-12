@@ -55,6 +55,7 @@ class ClassLinks:
     node, so no edge joins a format to another."""
 
     def __init__(self, reading: "GraphReading") -> None:
+        self._reading = reading
         self._graph = reading.graph
         self._in_graph = reading.in_graph
         self._index = reading.code_index
@@ -75,8 +76,10 @@ class ClassLinks:
         protocols = [node for node in coded if self._index.is_protocol(node)]
         if not protocols:
             return
+        protocol_ids = {id(protocol) for protocol in protocols}
         # Each class's members and fields, its class attributes among them, by the class.
-        declared: dict[int, set[str]] = {id(node): {*(node.get_fact("held_fields") or {}), *_class_attributes(node)} for node in coded}
+        attributes = self._attributes_of(coded)
+        declared: dict[int, set[str]] = {id(node): {*(node.get_fact("held_fields") or {}), *attributes[id(node)][2]} for node in coded}
         for member in [*self._in_graph.nodes("Operation"), *self._in_graph.nodes("Property")]:
             owner = self._index.class_declaring(member)
             if owner is not None and not member.name.startswith("__"):
@@ -86,8 +89,23 @@ class ClassLinks:
             if len(wanted) < 2:
                 continue
             for node in coded:
-                if node is not protocol and not self._index.is_protocol(node) and wanted <= declared.get(id(node), set()):
+                if id(node) not in protocol_ids and wanted <= declared.get(id(node), set()):
                     self._graph.edges.relate("realizes", node, protocol)
+
+    def _attributes_of(self, coded: "list[Node]") -> "dict[int, tuple[Node, str, set[str]]]":
+        """The attributes each of coded assigns in its own body (``_class_attributes``), with the class and the text they
+        were read from, kept with the reading for the next refresh: a class the refresh did not read again, and no edit
+        wrote, is the same node with the same text, so only the others are worked out (card 2f5349326f11); a class no
+        longer held is let go of."""
+        kept = self._reading.class_attributes
+        attributes: dict[int, tuple[Node, str, set[str]]] = {}
+        for node in coded:
+            held = kept.get(id(node))
+            text = node.source.text or ""
+            fresh = held is not None and held[0] is node and (held[1] is text or held[1] == text)
+            attributes[id(node)] = held if fresh else (node, text, _class_attributes(node))
+        self._reading.class_attributes = attributes
+        return attributes
 
 
 def _class_attributes(node: "Node") -> set[str]:

@@ -98,6 +98,9 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.calls_changed: list[Node] | None = None
         # The files the last read links, worked out once for its linking passes.
         self.relinked_files: RelinkedFiles | None = None
+        # The attributes each class's own body assigns, by the class's id with the class and the text they were read
+        # from, from the last read: a refresh works out only the classes read again or written since (``ClassLinks``).
+        self.class_attributes: dict[int, tuple[Node, str, set[str]]] = {}
         # The documentation of each public source file a read parsed, kept for the refreshes after it.
         self.kept_documentation = KeptDocumentation()
         # The drawings rendered beside what the last read read, looked for as its files are placed.
