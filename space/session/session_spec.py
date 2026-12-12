@@ -2186,6 +2186,23 @@ with description("a session switched to without a name"):
 
 
 
+def linked(link: Path, folder: Path) -> None:
+    """A link at link to folder: a junction on Windows, which needs no right to make, else a symbolic link."""
+    if sys.platform == "win32":
+        import _winapi
+        _winapi.CreateJunction(str(folder.resolve()), str(link))
+    else:
+        link.symlink_to(folder.resolve(), target_is_directory=True)
+
+
+def unlinked(link: Path) -> None:
+    """The link at link taken away, leaving the folder it led to."""
+    if sys.platform == "win32":
+        os.rmdir(link)
+    else:
+        link.unlink()
+
+
 with description("a session read for a board") as self:
     with after.each:
         self.home.close()
@@ -2221,6 +2238,35 @@ with description("a session read for a board") as self:
 
         with it("should leave the current session as it was"):
             expect(Sessions(self.repo).current().name).to(equal("alpha"))
+
+    # A record folder can be named through a link, such as a junction to another checkout's .sessions: the session held
+    # for it is the one of the folder the link leads to now, so a link made or turned since it was first asked for
+    # never keeps the session of the folder it led to then.
+    with context("that is asked for through a link to its record folder"):
+        with before.each:
+            self.held = Sessions(self.repo).held
+            self.link = Path(tempfile.mkdtemp(prefix="session-link-")) / "linked"
+
+        with after.each:
+            shutil.rmtree(self.link.parent, ignore_errors=True)
+
+        with context("that was asked for before the link was made"):
+            with before.each:
+                self.held.at(self.link)
+                linked(self.link, self.repo / ".sessions" / "beta")
+
+            with it("should be the session of the folder it leads to"):
+                expect(self.held.at(self.link)).to(be(self.held.at(self.repo / ".sessions" / "beta")))
+
+        with context("that was turned to another session's folder"):
+            with before.each:
+                linked(self.link, self.repo / ".sessions" / "alpha")
+                self.held.at(self.link)
+                unlinked(self.link)
+                linked(self.link, self.repo / ".sessions" / "beta")
+
+            with it("should be the session of the folder it leads to now"):
+                expect(self.held.at(self.link)).to(be(self.held.at(self.repo / ".sessions" / "beta")))
 
     with context("that has moved to the closed sessions"):
         with before.each:

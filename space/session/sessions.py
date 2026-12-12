@@ -271,6 +271,39 @@ class SessionListing:
         return [folder for folder in sorted(self._sessions.folder.iterdir()) if self.is_open(folder)]
 
 
+class ResolvedFolders:
+    """Each folder as it was named, resolved, as the sessions are held: a board read asks for every session's record
+    folder, and resolving a path asks the disk for each of its parts, where telling whether the folder named is still
+    the one resolved asks it once. A folder not there yet, removed, or reached through a link turned elsewhere since is
+    resolved again, so a name never keeps the folder it led to before."""
+
+    # How many names are kept before all are let go of: a server asked for folders by many names keeps no more.
+    _KEPT_NAMES = 4096
+
+    def __init__(self) -> None:
+        # Each folder as named: which folder on disk it led to (its device and file number), and that folder resolved.
+        self._resolved: dict[Path, tuple[tuple[int, int], Path]] = {}
+        self._lock = threading.Lock()
+
+    def of(self, folder: Path) -> Path:
+        """folder resolved, the folder it leads to now."""
+        try:
+            status = folder.stat()
+        except OSError:  # not there yet, or gone: resolved as it is named now, and kept for no later ask
+            return folder.resolve()
+        reached = (status.st_dev, status.st_ino)
+        with self._lock:
+            kept = self._resolved.get(folder)
+        if kept is not None and kept[0] == reached:
+            return kept[1]
+        resolved = folder.resolve()
+        with self._lock:
+            if len(self._resolved) >= self._KEPT_NAMES:
+                self._resolved = {}
+            self._resolved[folder] = (reached, resolved)
+        return resolved
+
+
 class HeldSessions:
     """The one *Session* a checkout's sessions hold for each record folder, made the first time it is read, so every
     call in a session, from any chat, works on the same object, and held under the record folder it moves to."""
@@ -280,7 +313,7 @@ class HeldSessions:
         self._held: dict[Path, Session] = {}
         self._held_lock = threading.Lock()
         # Each record folder as asked for, resolved.
-        self._resolved_folders: dict[Path, Path] = {}
+        self._resolved_folders = ResolvedFolders()
         # When the held sessions' idle graphs were last let go of.
         self._swept_at = time.monotonic()
 
@@ -292,21 +325,13 @@ class HeldSessions:
     def at(self, folder: Path) -> Session:
         """The one Session held for the record folder folder, made the first time it is asked for, its work kept beside
         its record until it is placed."""
-        key = self._resolved(folder)
+        key = self._resolved_folders.of(folder)
         with self._held_lock:
             held = self._held.get(key)
             if held is None:
                 held = self._held[key] = Session(self._sessions, folder)
         self._let_go_of_idle_graphs(key)
         return held
-
-    def _resolved(self, folder: Path) -> Path:
-        """folder resolved, as the sessions are held: resolved once for each way a folder is named, since a board read
-        asks for every session's folder and resolving a path asks the disk for each of its parts."""
-        resolved = self._resolved_folders.get(folder)
-        if resolved is None:
-            resolved = self._resolved_folders[folder] = folder.resolve()
-        return resolved
 
     def _let_go_of_idle_graphs(self, asked: Path) -> None:
         """Let go of the graph of each session held but the one asked for at asked that nobody has asked for in a while,
