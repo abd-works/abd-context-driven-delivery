@@ -64,6 +64,10 @@ class RuleReach:
         self._taken_logs: dict[PracticeGuidance, list | None] = {}
         # What the refresh changed in each practice, as its checks over the whole practice weigh it (``checked_change``).
         self._checked: dict[PracticeGuidance, ChangeSoFar] = {}
+        # How many facts a reading was about to set on any node so far (``setting_fact``), which with the graph's count
+        # of changes tells whether a practice's change so far is still the one worked out last (``so_far``).
+        self._facts_noted = 0
+        self._so_far: dict[PracticeGuidance, tuple[tuple[int, int], ChangeSoFar]] = {}
 
     @cached_property
     def reached(self) -> set[int]:
@@ -133,6 +137,7 @@ class RuleReach:
     def setting_fact(self, node: Node, key: str, held: object, fact: object) -> None:
         """Note that node is about to hold fact under key in place of held: a fact set to another value on a node the
         graph held before the refresh, as a folder's imports are set again when one of its files is read again."""
+        self._facts_noted += 1
         if id(node) not in self._places_before:
             return
         changes = held != fact and self._means_another(held, fact)
@@ -166,7 +171,20 @@ class RuleReach:
         the identity of one it dropped, paired with that one; the types of the nodes that came or went with no such
         pair; the names of the facts that differ between the two of a pair, or were set to another value on a node
         kept; and the kinds of its edges that came, went or changed their facts, none when its log could not keep them.
-        Worked out again each time it is asked, since the readings change the practice as they go."""
+        The readings change the practice as they go, so it is worked out again when it is asked after the graph counted a
+        change (``GraphBuild.revision``: a node held or let go of, an edge recorded or dropped, a fact set) or a fact was
+        about to be set on a parsed object's field, which counts none: asked two dozen times in a refresh of one file,
+        over every node of the practice each time, it took a tenth of that refresh on this repository (card
+        2f5349326f11)."""
+        stamp = (self._graph.build.revision, self._facts_noted)
+        held = self._so_far.get(practice)
+        if held is not None and held[0] == stamp:
+            return held[1]
+        change = self._so_far_now(practice)
+        self._so_far[practice] = (stamp, change)
+        return change
+
+    def _so_far_now(self, practice: PracticeGuidance) -> ChangeSoFar:
         now = practice.reading.in_graph.nodes()
         held_now = {id(node) for node in now}
         places = self._places_before
