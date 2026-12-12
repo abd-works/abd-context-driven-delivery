@@ -10,6 +10,7 @@ from harness.graph.practice_rule import SCOPE_ALL, PracticeGraphRule
 from harness.graph.violation import Finding
 
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import own_fact
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 from cdd_guidance.practices.clean_engineering.reading.operation_facts import file_qualified_name
 from cdd_guidance.practices.clean_engineering.reading.operation_verbs import VERBS_FOR_ONE_TARGET
 from cdd_guidance.practices.clean_engineering.reading.same_bodies import SAME_BODY_ELSEWHERE
@@ -35,6 +36,10 @@ VAGUE_NAMES = {
     "obj",
     "payload",
 }
+
+# How many statements each body holds, kept by its text: every check counts again each operation its change reaches,
+# parsing each body, a tenth of a one-file check's rules on this repository (card 2f5349326f11).
+_KEPT_STATEMENT_COUNTS: KeptReads[int | None] = KeptReads(lambda body, python: StatementCount(body, python).count())
 
 # snake_case requires at least one underscore between words; plain `register` is not snake_case.
 _SNAKE_CASE = re.compile(r"^_*[a-z][a-z0-9]*(_[a-z0-9]+)+_*$")
@@ -143,7 +148,7 @@ class KeepOperationsSmall(OperationMeasureRule):
 
     def measure(self, operation: "Node") -> list[str]:
         python = str(operation.source.file or "").endswith(".py")
-        statements = StatementCount(operation.get_fact("body_text") or "", python).count()
+        statements = _KEPT_STATEMENT_COUNTS(str(operation.get_fact("body_text") or ""), python)
         if statements is None:
             return self._measure_lines(operation)
         if statements <= self.limit:
