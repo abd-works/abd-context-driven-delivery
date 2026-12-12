@@ -89,8 +89,7 @@ class Edge(Generic[End]):
         self.parent = parent
         self.child = child
         self.facts: EdgeFacts = {}
-        if facts:
-            self.keep_facts(facts)
+        self.keep_facts(facts or {})
 
     @classmethod
     def from_record(cls, record: EdgeRecord) -> Edge[str]:
@@ -110,10 +109,7 @@ class Edge(Generic[End]):
         in two ways keeps both. A value is looked for among those kept by a set, not along the list, since a fact can
         hold thousands of values, such as every line one class names another on (card 60058fc5eccd)."""
         for name, values in facts.items():
-            kept = self.facts.get(name)
-            if kept is None:
-                self.facts[name] = list(dict.fromkeys(values))
-                continue
+            kept = self.facts.setdefault(name, [])
             held = set(kept)
             for value in dict.fromkeys(values):
                 if value not in held:
