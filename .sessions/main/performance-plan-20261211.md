@@ -623,3 +623,67 @@ warm, in process), after 71b22d767 and 84dc696c7:
 - No overlay budget heavy spec yet: a refresh of a file whose text has not changed reads no overlay, so the spec needs
   a file it may change, and this repository's checkout is shared. A scratch worktree holding a whole graph is the
   honest place for it, at the cost of a whole read (minutes) on each run; the lead decides.
+
+## Robot 12: validate's answer, an overlay budget spec, a story's and a step's rename (2026-12-12, card 2f5349326f11)
+
+Measured as robot 11 measured: the copy of this repository (C:/g2f5), session `perf`, each run its own CDD home; every
+edit's story map, thin slice and four drawings, and for step renames each scenarios file and story test, compared file
+by file with a run before the change, the same each time. The machine was loaded all afternoon, so each range is the
+edits after the first of one run. The plan's budgets are in brackets. Colours: <span style="color:green">green is
+better</span>, <span style="color:goldenrod">amber about the same</span>, <span style="color:red">red worse</span>.
+
+| What was timed | Before (31b44217b) | After (06520539e) | Change |
+|---|---|---|---|
+| A story's rename on the story map, every format written, after the first (100 ms) | 1.23-1.4 s | 0.83-0.99 s | <span style="color:green">better</span> |
+| The same on the budget spec's throwaway project | 0.82-0.86 s | 0.66-0.68 s | <span style="color:green">better</span> |
+| A step's rename in a scenarios file, every format written, after the first (100 ms) | 181-206 ms | 119-210 ms, most 120-160 ms | <span style="color:green">better</span> |
+| The same on the budget spec's throwaway project | 0.11-0.14 s | 0.083-0.097 s | <span style="color:green">better, under the budget</span> |
+| The story map made from the graph in a story's rename | 2 times, 100-220 ms each | once, 86-146 ms | <span style="color:green">better</span> |
+| The links of a story map (`GraphStoryLinks`), each map | 84 ms | 11-13 ms | <span style="color:green">better</span> |
+| Moving the lines of the nodes a rename's file holds (`NodeLines._moved`), each | 40-50 ms | 1-2 ms | <span style="color:green">better</span> |
+| The whiteboard thin slice drawn after a story's rename | 134 ms | 75-106 ms | <span style="color:green">better</span> |
+| Validate's answer to the chat for the Clean Engineering code (6,657 hits) | 2.43 million characters | 105 thousand characters | <span style="color:green">better</span> |
+| Validate of the story map, the scenarios, the Clean Engineering code (2 s) | 0.53, 0.47, 2.02 s | 0.48-0.64, 0.44, 1.23-1.25 s | <span style="color:goldenrod">about the same</span> |
+| An overlay's read after one code file changes, on the overlay spec's project (100 ms) | no spec | 1 ms and 5 ms, budget 50 ms | <span style="color:green">held by a spec</span> |
+| Budget spec: story rename, step rename | 1.3 s, 0.25 s | 1.0 s, 0.2 s | <span style="color:green">tighter</span> |
+
+- 197be55f3: validate answers the judge how many hits each rule and each file holds (the fifty files with most), and
+  the first fifty hits in full under their rules, violations first, each rule counting the rest; the saved report keeps
+  every hit and the answer names it at its end (`ReportText.for_judge`). The validate and satisfy guidance say where the
+  rest are; their installed copies change at the next install.
+- cb7ab2db4: `harness/graph/overlay_refresh_budgets_heavy_spec.py` builds a throwaway project of a few code files with
+  their specs, module cards and config, reads it with the CDD architecture and TDD overlays, changes one code file and
+  refreshes it alone, and holds each overlay's read to 50 ms. It runs in about a second.
+- 53b7dfc57: a story map an edit saved is kept for the next call that opens its file while the graph changes in nothing
+  (`MapsKeptAfterEdits`, taken out by that call and kept again only by a save), and a map's links look up each screen's
+  prototype once. Also fixed: story files moved in the graph dropped their nodes by id (`AttributeError: 'int' object has
+  no attribute 'node_id'`, since c5ba287b4).
+- f298717fa: lines written over by as many lines, as a rename writes a heading or a step, move no node, so
+  `NodeLines._moved` reads again only each practice's node of the file instead of walking every node of every practice.
+- 998a7e776: the keys a render gathers keep every key given so far in a set, so `DrawnPaths.drawn` no longer makes a set
+  of every key for each of the thin slice's 2,100 lane cards.
+- 06520539e: the budget heavy spec tightened to the new times with a margin.
+
+The garbage collector, measured and left as it is: with the graph frozen after its load, two or three full collections
+still run in each story rename, 130-225 ms, walking the 100,000-130,000 objects made since the load. Settling the
+young objects after each edit (a collection, then `gc.freeze`) brings the answer 100-200 ms sooner, but the settle takes
+85-130 ms itself, so every format is written in the same time, and each settle freezes another 44,000-60,000 objects
+that stay held until the next whole settle. Raising the collector's first threshold to 10,000 stops the full collections
+inside an edit and gave 630-750 ms, but it applies to the whole server, so it waits for a decision. Without either, the
+objects held stay at 100,000-130,000 across edits, so nothing leaks. The cost is the objects an edit makes; making fewer
+of them is the fix.
+
+Where a story's rename goes now (0.83-0.99 s on the loaded machine): saving the rename on the story map and the thin
+slice in markdown (`LinksFollowed.saved_with`) 240-310 ms, of which the thin slice's drawings 190-290 ms; the story map
+made from the graph once, 86-146 ms; the four drawings rendered whole after the edit and written onto the drawings,
+330-380 ms, each render copying the whole map (`StoryMap.copy_of`, about 20 ms each) and gathering every cell's key;
+writing the lines on the markdown 90-110 ms. Next, by gain:
+
+1. Draw only the edited nodes' cells in each drawing rather than rendering it whole (330-380 ms), and render the thin
+   slice's drawings once per edit rather than in the save and again after it.
+2. An index of each file's nodes kept as nodes are held, let go of and placed, so an edit that adds or takes out lines,
+   such as a new step, walks only that file's nodes (40-50 ms twice an edit now; a rename no longer walks any). It covers
+   the nodes read from the file, the nodes whose places name it, and the headings a story keeps in it.
+3. Fewer objects made per edit (the copy of the map for each render, the keys gathered for each cell), which also cuts
+   the full collections above.
+4. Then warm one-file refresh by gain, as the plan lists it.
