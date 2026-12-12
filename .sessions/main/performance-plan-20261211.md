@@ -603,4 +603,23 @@ by each edit rather than made again, a drawing's cells of the edited nodes writt
 whole, and an index of each file's nodes kept as nodes are held, let go of and placed, so a line move and a map of one
 file walk only that file's nodes. The TDD overlay's read on the whole graph, warm, is 250-263 ms (its scan of the working
 copy 92 ms of it, profiled); the CDD architecture overlay's read is a scan of the working copy and a stat of each of its
-2,185 code files, 100-160 ms; no overlay budget spec is written yet.
+2,185 code files, 100-160 ms.
+
+Overlays after one file changes (a comment added to a code file and taken out again, on the copy of this repository,
+warm, in process), after 71b22d767 and 84dc696c7:
+
+| What was timed (plan: 100 ms) | Before | After | Change |
+|---|---|---|---|
+| CDD architecture overlay's read | 97-115 ms | 9-13 ms | <span style="color:green">better, under the budget</span> |
+| TDD overlay's read | 127-179 ms | 95-105 ms | <span style="color:green">better, at the budget</span> |
+
+- 71b22d767: the CDD architecture overlay lists the working copy from the scan kept from the last read (*KeptScans*)
+  and asks only the files a refresh names whether they changed (`ParsedFiles.of`, `asked`).
+- 84dc696c7: the TDD overlay keeps each code file's registry names and reads again only the files a refresh names
+  (`_RegisteredNames`), walks each describe once for the subjects of its observations, and keeps each file's tier.
+- What is left of the TDD overlay's read: which spec examples a heavy spec also runs, over every observation (about a
+  quarter), whether the answers about what code the ways reach move to the nodes read again (about a fifth), and the
+  tier and stand-ins of each story and spec (about a fifth).
+- No overlay budget heavy spec yet: a refresh of a file whose text has not changed reads no overlay, so the spec needs
+  a file it may change, and this repository's checkout is shared. A scratch worktree holding a whole graph is the
+  honest place for it, at the cost of a whole read (minutes) on each run; the lead decides.
