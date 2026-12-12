@@ -918,7 +918,8 @@ def _loaded(root: Path) -> Graph:
 
 # Card 6f44516a7acf: a one-file check placed every practice's explorer tree still to place before its worker ran, then
 # rebuilt the tree of the practice the answer changed again as it took the answer: about 4 s of placing Stories, BDD and
-# Clean Engineering, then 2.6 s of Clean Engineering again, on this repository.
+# Clean Engineering, then 2.6 s of Clean Engineering again, on this repository. Card 2f5349326f11: placing the changed
+# practice's tree as the answer was taken still held the server's turn 1.7 s after a start, for a tree no one had read.
 with describe("a build carried out apart, on a graph whose explorer trees are still to place"):
     with before.all:
         self.root = Path(tempfile.mkdtemp())
@@ -948,10 +949,10 @@ with describe("a build carried out apart, on a graph whose explorer trees are st
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
 
-    with it("should place only the tree of the practice the worker's answer changed, once"):
-        expect(self.placed).to(equal(["clean_engineering"]))
+    with it("should place no tree as it takes the worker's answer"):
+        expect(self.placed).to(equal([]))
 
-    with it("should hold the change in that tree"):
+    with it("should hold the change in the changed practice's tree once a node's place in it is read"):
         cart = next(node for node in self.graph.practices.named("clean_engineering").reading.in_graph.nodes() if node.name == "Cart")
         expect(sorted(child.name for child in cart.children)).to(equal(["count", "total"]))
 

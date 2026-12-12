@@ -177,9 +177,12 @@ class GraphPractices:
 
     def take(self, changes: GraphChanges) -> int:
         """Change what the open practices hold as changes say: every practice's nodes first, then the edges, which may
-        cross practices, and the violations; then each changed practice's tree. The graph then holds what the build the
-        changes were worked out from holds, without reading it whole: the server so takes a worker's answer to a
-        refresh, and a kept worker the graph a server sent it whole (#197). How many nodes the changes replaced."""
+        cross practices, and the violations; then each changed practice's tree is rebuilt, placed when a node's place
+        in it is first read (``place_trees``), as after a build: placing it here held the server's turn 1.7 s as it
+        took the first answer after a start, for a tree no one had read (card 2f5349326f11). The graph then holds what
+        the build the changes were worked out from holds, without reading it whole: the server so takes a worker's
+        answer to a refresh, and a kept worker the graph a server sent it whole (#197). How many nodes the changes
+        replaced."""
         changed = {self.held[key]: record for key, record in changes.practices.items() if key in self.held and not record.is_empty}
         for practice, record in changed.items():
             practice.reading.in_graph.restore.changes(record)
@@ -188,7 +191,6 @@ class GraphPractices:
         for practice in changed:
             practice.reading.in_graph.put_in_source_order()
         self.rebuild_trees(changed)
-        self.place_trees(changed)
         return sum(len(record.dropped_nodes) + len(record.nodes) for record in changed.values())
 
     def rebuild_trees(self, changed: Iterable[PracticeGuidance] | None = None) -> None:
