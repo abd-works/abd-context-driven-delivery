@@ -418,11 +418,11 @@ class SavedGraph:
         return SavedGraph(self.overlays, practices, self.held_beside, self.manifest, judgment, self.log_position)
 
     @classmethod
-    def from_graph(cls, graph: Graph, files: list[str] | None = None) -> SavedGraph:
+    def from_graph(cls, graph: Graph, files: list[str] | None = None, practices: list[str] | None = None) -> SavedGraph:
         """The graph as it is now; with files, only the nodes read from them, and the folders, two levels deep, of every
-        other file the graph held a node of."""
+        other file the graph held a node of; with practices, only the practices of those keys."""
         saved_files = SavedFiles(files)
-        opened = graph.practices.opened
+        opened = {name: practice for name, practice in graph.practices.opened.items() if not practices or name in practices}
         saved_files.survey([practice.reading.in_graph for practice in opened.values()])
         beside = [] if files is None else saved_files.folders_beside(graph)
         return cls(graph.overlays, {name: SavedPractice.from_practice(practice, saved_files) for name, practice in opened.items()}, beside)

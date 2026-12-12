@@ -250,9 +250,17 @@ class CheckedGraph:
         return [self._built_at(self._reports.graph_file())]
 
     def _session_saved(self) -> list[Path]:
-        """The session's saved graph, read from the file its graph saves in; none when nothing that can be used is saved
-        there, so the graph is built from what the fidelities wrote instead."""
-        saved_file = self._session.graph.saved_file
+        """The session's saved graph: the checked practices of the graph this process holds, when it holds the whole
+        working copy as a current read left it, since the file holds the same once a read writes the changes the graph
+        keeps unsaved (*GraphReads* ``read_held``); else read from the file its graph saves in; none when nothing that
+        can be used is saved there, so the graph is built from what the fidelities wrote instead."""
+        graph = self._session.graph
+        saved_file = graph.saved_file
+        keys = [checked.fidelity.practice_guidance.key for checked in self._checked_fidelities]
+        held = graph.reads.read_held(lambda whole: SavedGraph.from_graph(whole, practices=keys))
+        if held is not None:
+            self._checked = held
+            return [saved_file.path]
         try:
             self._checked = saved_file.read()
         except SavedGraphUnusable:

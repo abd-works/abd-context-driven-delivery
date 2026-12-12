@@ -679,6 +679,18 @@ class GraphReads:
         with SERVER_TURN:
             return read(graph)
 
+    def read_held(self, read: Callable[[Graph], Read]) -> Read | None:
+        """What read answers from the graph as this process holds it, between a build's changes, when it holds the whole
+        working copy as a current read left it (``holds_whole_read``); none when it does not, so the caller reads the
+        graph's saved file instead, without this call reading anything. The saved file holds what this graph holds,
+        since a read of it first writes the changes the graph keeps unsaved (*UnsavedGraphs*), so a validate of the
+        session's graph reads it here: writing and parsing a saved graph of two hundred megabytes took about three
+        seconds of a five-second validate on this repository (card 2f5349326f11)."""
+        if not self.holds_whole_read:
+            return None
+        with SERVER_TURN:
+            return read(self._graph) if self.holds_whole_read else None
+
     def refreshed(self, paths: list[str], checked: Path, apart: bool = False, joins: bool = False) -> None:
         """Refresh the graph with exactly the files at paths and write the nodes read from them, as they save, at
         checked, as one change: no other call's load or refresh comes between the two, so a call that checks the files

@@ -3,6 +3,7 @@ names, each read through the one reader of graph files, SavedGraph.from_file."""
 
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
@@ -119,6 +120,30 @@ with description("a validate call's checked graph"):
             expect(self.files).to(equal([self.saved]))
 
         with it("should report the violations that file holds"):
+            expect([violation.rule for violation in self.graph.violations()]).to(
+                equal(["limit-operation-parameters", "load-with-identity-in-hand"])
+            )
+
+    # Card 2f5349326f11: parsing the saved file back took about three seconds of a five-second validate on this
+    # repository, while the session's graph in this process held the same.
+    with context("that checks the session's graph, which this process holds whole"):
+        with before.each:
+            self.throwaway = ThrowawayProject()
+            session = ToolCall(project=self.throwaway.root).session
+            self.saved = session.graph.saved_file.path
+            self.saved.parent.mkdir(parents=True, exist_ok=True)
+            self.saved.write_text("not a saved graph", encoding="utf-8")
+            held = SavedGraph.from_file(_SAVED_GRAPH)
+            with patch.object(type(session.graph.reads), "read_held", lambda reads, read: held):
+                self.graph = CheckedGraph(session, [], NamedToCheck(graph=True))
+
+        with after.each:
+            self.throwaway.close()
+
+        with it("should name the file the session's graph saves in"):
+            expect(self.graph.files).to(equal([self.saved]))
+
+        with it("should report the violations of the graph this process holds, without reading that file"):
             expect([violation.rule for violation in self.graph.violations()]).to(
                 equal(["limit-operation-parameters", "load-with-identity-in-hand"])
             )

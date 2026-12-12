@@ -54,6 +54,10 @@ class ReportText:
         self._only = only
         self._root = self._session.work_root.resolve()
         self._places = RulePlaces(guidance)
+        # Each file a hit names, linked as the report names it, by the location the hit gives: a file is resolved on disk
+        # once for every hit in it, not once for each, since a report on this repository lists ten thousand hits in about
+        # a thousand files, and resolving each took a second of the validate (card 2f5349326f11).
+        self._linked: dict[str, tuple[str, str] | None] = {}
 
     def for_judge(self) -> str:
         """Graph hits and AI judgment prompts in one section per rule (its text under each heading). A graph that held
@@ -195,13 +199,23 @@ class ReportText:
         location = str(violation.location)
         if not location or location == "unknown":
             return f"`{location}`"
+        if location not in self._linked:
+            self._linked[location] = self._linked_file(location)
+        linked = self._linked[location]
+        if linked is None:
+            return f"`{Path(location.replace(_BACKSLASH, '/')).name}`"
+        shown, resolved = linked
+        line = f"#L{violation.line}" if violation.line is not None else ""
+        return f"[{shown}]({resolved}{line})"
+
+    def _linked_file(self, location: str) -> tuple[str, str] | None:
+        """The file at location as the report shows it and as its link names it; none when it cannot be resolved."""
         try:
             path = Path(location)
             resolved = (path if path.is_absolute() else self._root / path).resolve()
-            line = f"#L{violation.line}" if violation.line is not None else ""
-            return f"[{self._shown(resolved)}]({resolved}{line})"
         except (OSError, ValueError):
-            return f"`{Path(location.replace(_BACKSLASH, '/')).name}`"
+            return None
+        return self._shown(resolved), str(resolved)
 
     def _shown(self, path: Path) -> str:
         try:

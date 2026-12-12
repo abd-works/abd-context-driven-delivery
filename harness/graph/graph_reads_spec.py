@@ -803,6 +803,28 @@ with description("a graph opened from the graph saved for its folder, as a start
                 shutil.rmtree(empty, ignore_errors=True)
 
 
+# Card 2f5349326f11: a validate of the session's graph wrote the graph this process held to its saved file and parsed
+# the file back, about three seconds of a five-second validate on this repository.
+with description("a graph read as this process holds it") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-read-held-"))
+        saved_shop(self.folder / "shop")
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("that holds the whole working copy as the read it was saved from left it"):
+        with it("should answer what the read finds in the graph it holds"):
+            graph = opened_again(self.folder / "shop")
+            expect(graph.reads.read_held(classes_held)).to(equal({Path(path).stem.capitalize() for path in [FIRST, *WAITING]}))
+
+    with context("that holds nothing, as one opened on a folder no graph was saved for"):
+        with it("should answer nothing, so the caller reads the saved file"):
+            empty = self.folder / "empty"
+            empty.mkdir()
+            expect(opened_again(empty).reads.read_held(classes_held)).to(equal(None))
+
+
 def overlays_kept(folder: Path) -> tuple[list[str], list[str]]:
     """The names of the overlays the graph saved for folder applied, and of those its manifest says it was read with."""
     saved = SavedGraph.from_file(folder / ".context" / "graph.json")
