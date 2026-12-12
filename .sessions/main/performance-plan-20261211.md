@@ -730,3 +730,55 @@ Next, by gain:
    59-61 ms) could ask *NodesByFile* instead, about 0.1 s together. The rest is the call links, the compared facts, the
    code read, the rules and the measures, so 300 ms needs each of those kept between refreshes.
 4. Graph load: decoding the saved file, and the edges made twice.
+
+## Robot 14: a warm refresh and a check work out only what the change touched, a story's edits (2026-12-12, card 2f5349326f11)
+
+Measured on a new copy of this repository: the copy at C:/g2f5 the robots before used was deleted in a disk clean-up, and
+this one was made at d266b85be, with a fresh "before" timing at 7dce28cc7, the commit this robot started from. The edits
+of a story were timed before at 2fd3993fe. The plan's budget is in brackets.
+
+| What was timed | Before | After | Change |
+|---|---|---|---|
+| A warm refresh of a small file, in process (300 ms) | 1.70-1.85 s | 0.40-0.54 s | <span style="color:green">better</span>, over the budget |
+| A check of one file through the graph's worker (300 ms) | 2.0-2.9 s | 0.58-0.66 s | <span style="color:green">better</span>, over the budget |
+| The first check after a start | 6.7 s | 3.8-4.2 s | <span style="color:green">better</span> |
+| A check of two files again | 4.0 s at worst | 0.98-1.3 s | <span style="color:green">better</span> |
+| A refresh after the four map drawings changed | 68-98 s | 0.66-0.77 s | <span style="color:green">better</span> |
+| The story map edited by hand, then read | 75-91 s | 20-23 s | <span style="color:green">better</span>, still long |
+| A story taken off the map (100 ms) | 0.77-0.83 s | 0.12-0.18 s | <span style="color:green">better</span>, over the budget |
+| A story added (100 ms) | 0.76-0.86 s | 0.39-0.58 s | <span style="color:green">better</span>, over the budget |
+| A story given another actor or kind (100 ms) | 23-25 s | 0.35-0.57 s | <span style="color:green">better</span>, over the budget |
+| A story renamed (100 ms) | 139-232 ms | 135-198 ms, one of 417 ms | <span style="color:goldenrod">about the same</span>, over the budget |
+| A step renamed, added or removed (100 ms) | 51-61 ms | 47-62 ms | <span style="color:goldenrod">about the same</span>, within the budget |
+| Graph load from its saved file (3 s) | 2.45-2.66 s | 2.45-2.66 s | <span style="color:goldenrod">the same</span>, within the budget |
+
+The first edit of each kind after a load took 1.1 to 1.5 s, within its budget of 2 s.
+
+The graph load did not slow down. The 3.8 to 4.0 s listed under Robot 13 is the whole first call of a session, which also
+lists and checks about 3,245 files; the load of the saved file inside it takes 2.45 to 2.66 s, at 87d9421fd and at
+7dce28cc7.
+
+- 10448fabe, d266b85be, 6d34825d9, 92c1eab8e: compared bodies, names and members kept by node (*NodesTouched*,
+  *KeptOperations*, *NamedNodes*, *MemberNames*). *KeptByNode*, described under an earlier robot above, is gone.
+- d7a843240: a folder's other files are read for their documentation alone on its first check; a start warms Clean
+  Engineering's caches with production code only.
+- 422761397: the worker answers from what the refresh touched (*AnsweredGraph*), not by comparing two whole graphs.
+- a1f60d517: edges by kind, places, checked texts, model documents and violations kept between refreshes.
+- 2fd3993fe: a refresh that adds a comment runs no comparison of the code; a body changed in one class records the
+  dependencies of that class alone.
+- 140ae4006: a drawing that stands as its last render wrote it is not drawn again; the cells of a node to be removed are
+  found from the part of the map that holds it; the map edited is the one answered after an addition or a removal; a
+  story's actor or kind is given to its node.
+- 6f9de07c3: a drawing read back in 24-28 ms, from 36-48 ms.
+- Budget specs: a timed check 3.5 to 1.2 s, the first check 5.5 to 5.0 s; new, a story added or given another actor 0.8 s
+  and a story taken off 0.35 s.
+
+Next, by gain:
+
+1. The story map edited by hand, 20 to 23 s: every story and scenario of it is read again.
+2. A story added, moved or given another actor draws both drawings of the story map whole: about 300 ms. What is needed is
+   a render that writes only the top epic the edit is in, at the places the whole map gives it, and reads back that epic
+   alone. A story or an epic moved takes about 1 s and also makes the map from the graph again.
+3. The check of one file: the practices' reads are about 400 ms of it. The largest parts left are the compared facts, the
+   code measures (a look on disk at 909 files for copied blocks), and the TDD overlay (a look on disk at 1,279 test
+   files); each could take the names of the files a refresh read in place of looking at every file.
