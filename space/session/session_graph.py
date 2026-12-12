@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools.progress import report_progress
-from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WAIT_REPORT_SECONDS
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WAIT_REPORT_SECONDS, WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.chat.chat import Chat, ChatNotConnectedError
 from harness.graph.graph import Graph
@@ -117,12 +117,19 @@ class SessionGraph(WriteFailuresTold):
     show only the practices switched on too: the session's practices switch them on (``graph.practices.switched_on_by``).
     It holds the *DocumentGraph* a viewer reads one file into on its own. Calls from several chats reach the one session
     at once; it is made under the reentrant lock its *SessionPractices* make the practices under, so a session never
-    holds two."""
+    holds two. The graph is made, a saved graph restored into it, under a turn of its own (``_making``), not under that
+    lock, so a call asking only for the session's practices never waits out a restore."""
 
     def __init__(self, session: Session, practices: SessionPractices) -> None:
         self._session = session
         self._practices = practices
         self._graph: Graph | None = None
+        # The turn the graph is made under, one call at a time, whose wait counts as waiting: a restore of a saved graph
+        # takes seconds, and made under the practices' lock it held every call asking for the session's practices, as
+        # board.overview does for each ticket's column, for the whole restore, read as running Python (#214).
+        self._making = WaitedTurn()
+        # How many times the graph was forgotten (``forget``), so a graph made on the old root while it was is not kept.
+        self._forgotten = 0
         # When the graph was last asked for, so one nobody asks for is let go (``let_go_when_idle``).
         self._asked_at = time.monotonic()
         # The graph a viewer reads one file into on its own, and the practices it was made with.
@@ -137,11 +144,22 @@ class SessionGraph(WriteFailuresTold):
     def graph(self) -> Graph:
         """The graph of every practice the session has (``SessionPractices.every``), opened on its root: made once, so
         switching a practice on or off never makes it again."""
-        with self._practices.lock:
-            self._asked_at = time.monotonic()
-            if self._graph is None:
-                self._graph = self._graph_made()
-            return self._graph
+        self._asked_at = time.monotonic()
+        graph = self._graph
+        if graph is not None:
+            return graph
+        with self._making:
+            while True:
+                with self._practices.lock:
+                    if self._graph is not None:
+                        return self._graph
+                    forgotten = self._forgotten
+                made = self._graph_made()
+                with self._practices.lock:
+                    if forgotten == self._forgotten:
+                        self._graph = made
+                        return made
+                made.build.stop_worker()
 
     def let_go_when_idle(self, now: float) -> None:
         """Let go of the graph when nothing has asked for it in ``IDLE_GRAPH_SECONDS`` by now, a ``time.monotonic``
@@ -334,6 +352,7 @@ class SessionGraph(WriteFailuresTold):
         for."""
         with self._practices.lock:
             graph, self._graph = self._graph, None
+            self._forgotten += 1
         if graph is not None:
             graph.build.stop_worker()
 
