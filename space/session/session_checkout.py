@@ -84,8 +84,8 @@ class SessionCheckout:
         session.json names, so the session never reads or writes its work there.
 
         A closed session keeps the worktree its close left, since deleting it is a step the person may leave unticked,
-        and its log and handoffs are there; it finds that worktree from git's listing alone, by its record or by the
-        branch it names, and never asks git for its branch: a board read places every session, most of them closed, and
+        and its log and handoffs are there; it finds that worktree from git's listing of worktrees alone, by the folder or
+        the branch its record names, and never asks git for its branch: a board read places every session, most of them closed, and
         looking for each closed one's branch, long removed, held its overview for a third of its time (#208)."""
         if not self._has_own_branch:
             return None
@@ -101,12 +101,15 @@ class SessionCheckout:
 
     def _kept_worktree(self, recorded: str) -> Path | None:
         """The worktree a closed session's close left on disk: the recorded one while git lists it, else the one its
-        recorded branch, or a branch named as the session, is open in; none once its folder is gone."""
+        recorded branch, by that exact name, is open in; none once its folder is gone. A branch that only holds the
+        session's name, such as alpha-2 or claude/alpha-cef4bc beside a closed alpha, is another ticket's, open on its
+        own worktree, so the closed session never takes it for its own."""
         worktrees = self._session.sessions.worktrees
+        branch = str(self._session.record.fields.branch or "")
         if recorded and worktrees.has(Path(recorded)):
             folder = Path(recorded).resolve()
         else:
-            folder = worktrees.of_branch(str(self._session.record.fields.branch or "") or self._session.name)
+            folder = worktrees.of_branch_named(branch) if branch else None
         return folder if folder is not None and folder.is_dir() else None
 
     @property

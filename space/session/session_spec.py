@@ -29,7 +29,7 @@ from harness.hooks.hook_server import HookPayload
 from harness.agent_tools.tool_call import SESSION_OPENING, ToolCall, ToolRequest
 from harness.mcp.mcp_server import ProjectToolsets
 from harness.whiteboard import Whiteboard
-from space.repo.mock_repo import MockGit
+from space.repo.mock_repo import MockGit, MockGitFacts
 from tools.prompt_queue.prompt_queue import ARCHIVE_FOLDER, WHOLE_FILE_COPY, Queue
 from space.repo.repo import Repo
 from space.session import Session, Sessions
@@ -75,6 +75,15 @@ def _chat_arguments(chat_id: str, transcript: Path) -> dict[str, str]:
 
 # (E) Open Work Session
 # (E) Hold Process Session
+def read_beside_branch(spec, branch: str):
+    """The closed session alpha read again, as a board reads it, once another ticket works on branch in a worktree of
+    its own, kept in ``spec.others``."""
+    spec.others = Path(tempfile.mkdtemp()).resolve()
+    spec.held.add_worktree(branch, spec.others / branch.replace("/", "-"))
+    Sessions(spec.repo).worktrees.forget()
+    return Sessions(spec.repo).named("alpha")
+
+
 with description("a session"):
     with before.each:
         self.home = ExampleHome()
@@ -473,7 +482,7 @@ with description("a session"):
         with context("from the linked worktree of a ticket"):
             with before.each:
                 # The repository and its worktree held in memory: what is checked out where is all these examples ask git.
-                held = MockGit(self.repo.resolve())
+                self.held = held = MockGit(self.repo.resolve())
                 held.make_clone()
                 Sessions(self.repo).create("alpha")
                 self.worktree = Path(tempfile.mkdtemp()).resolve() / "alpha"
@@ -517,9 +526,11 @@ with description("a session"):
                 with it("should write no session.json into its work folder"):
                     expect((self.worktree / ".sessions" / "alpha" / "session.json").exists()).to(equal(False))
 
+            # Opening a ticket records the branch and worktree it works in, as the board's open does.
             with context("that closes with its work in its worktree"):
                 with before.each:
                     self.session = Sessions(self.called).current()
+                    self.session.checkout.record_opened()
                     self.session.mark_loop(ToolCall())
                     self.session.folder.move_to_closed()
 
@@ -544,13 +555,24 @@ with description("a session"):
                     with it("should read the log its work wrote there"):
                         expect(any("--- 1" in entry.text for entry in self.read_again.log.entries)).to(equal(True))
 
+                # A record from before the worktree was recorded names only the branch: the worktree that exact branch
+                # is open in is still the closed session's own.
+                with context("whose record names only its branch"):
+                    with before.each:
+                        self.session.record.update(lambda fields: setattr(fields, "worktree", ""), "worktree forgotten")
+                        self.read_again = Sessions(self.repo).named("alpha")
+
+                    with it("should keep the worktree its branch is open in as its own"):
+                        expect(self.read_again.checkout.own_worktree.root.resolve()).to(equal(self.worktree))
+
             # Closing a ticket merges its branch first, which brings its work folder beside its record, then deletes the
             # worktree; the record's move then takes that work along.
             with context("that closes once its worktree is gone"):
                 with before.each:
                     self.session = Sessions(self.called).current()
+                    self.session.checkout.record_opened()
                     self.session.mark_loop(ToolCall())
-                    shutil.rmtree(self.worktree)
+                    self.held.remove_worktree(self.worktree)
                     self.session.folder.move_to_closed()
 
                 with it("should keep its work beside its record among the closed sessions"):
@@ -561,20 +583,53 @@ with description("a session"):
                 with context("that the board reads again"):
                     with before.each:
                         self.branches_asked = []
-                        asked = Repo.branch_named
-                        self.patched = patch.object(Repo, "branch_named", lambda repo, name: self.branches_asked.append(name) or asked(repo, name))
-                        self.patched.start()
-                        self.read_again = Sessions(self.repo).named("alpha")
+                        asked = {"has_ref": MockGitFacts.has_ref, "branch_names": MockGitFacts.branch_names}
+                        self.patched = [
+                            patch.object(MockGitFacts, name, lambda facts, *named, name=name: self.branches_asked.append((name, *named)) or asked[name](facts, *named))
+                            for name in asked
+                        ]
+                        for patched in self.patched:
+                            patched.start()
+                        sessions = Sessions(self.repo)
+                        sessions.worktrees.forget()
+                        self.read_again = sessions.named("alpha")
                         self.worktree_found = self.read_again.checkout.own_worktree
 
                     with after.each:
-                        self.patched.stop()
+                        for patched in self.patched:
+                            patched.stop()
 
                     with it("should have no worktree of its own"):
                         expect(self.worktree_found).to(equal(None))
 
-                    with it("should ask git for no branch"):
+                    with it("should ask git about no branch, the worktrees' listing's questions among them"):
                         expect(self.branches_asked).to(equal([]))
+
+                # Another ticket whose branch holds the closed one's name as a word, such as alpha-2 or one the desktop
+                # app named claude/alpha-cef4bc, works in its own worktree: the closed ticket never takes it for its own,
+                # or the board would show it with the other ticket's progress and write its work there.
+                with context("beside another ticket whose branch holds its name after it"):
+                    with before.each:
+                        self.read_again = read_beside_branch(self, "alpha-2")
+
+                    with after.each:
+                        shutil.rmtree(self.others, ignore_errors=True)
+
+                    with it("should have no worktree of its own"):
+                        expect(self.read_again.checkout.own_worktree).to(equal(None))
+
+                    with it("should keep its work beside its record"):
+                        expect(self.read_again.work_folder).to(equal(self.repo.resolve() / ".sessions" / "_complete" / "alpha"))
+
+                with context("beside another ticket whose branch the desktop app named around its name"):
+                    with before.each:
+                        self.read_again = read_beside_branch(self, "claude/alpha-cef4bc")
+
+                    with after.each:
+                        shutil.rmtree(self.others, ignore_errors=True)
+
+                    with it("should have no worktree of its own"):
+                        expect(self.read_again.checkout.own_worktree).to(equal(None))
 
             # The board and the chat bar name the active ticket by the open session's name, so it follows the worktree
             # as current does: the ticket's own chat shows the ticket, not main.
