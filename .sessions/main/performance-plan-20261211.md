@@ -328,3 +328,34 @@ file rather than the whole graph written again; the cold Clean Engineering read.
 for unchanged bodies needs a design first: what a body reaches depends on what the changed bodies of its file assign
 to fields and return (`MemberAnswers`, whose answers hold nodes, forgotten each refresh), so a carried reach is right only
 when those answers are found the same, which nothing records today.
+
+## Done: searches of every file cut from the first refresh after a start (bc0838cd0, b70b3b44d, 6551ea570, b0284fc47, 143a2f5cc)
+
+Clone, server code imported from the main checkout, the DDD reading module edited, no profiler (timings vary with
+machine load by about 10 %). Each change searches or parses only the files or bodies that can answer, or keeps an
+answer by its text; each was compared with the old answer over the repository's own files before it was kept. Colours:
+<span style="color:green">green is better</span>, <span style="color:goldenrod">amber about the same</span>,
+<span style="color:red">red worse</span>.
+
+| What was timed | Before (d4eaf3d01) | After (143a2f5cc) | Change |
+|---|---|---|---|
+| The first refresh after opening the saved graph, in this process | 8.4 s | 6.5 s | <span style="color:green">better (a quarter less)</span> |
+| — the registries' calls searched for in every code file (`CodeReach.operations`), under the profiler | 1.0 s | only files that write a registry's name | <span style="color:green">better</span> |
+| — whether each body only configures its class (`BodyCopies`), 12,182 parses | 0.5 s | only bodies whose fingerprint another shares | <span style="color:green">better</span> |
+| — each test file's stand-ins (`stubs_in`) | 0.24 s | only files that write a stand-in's word | <span style="color:green">better</span> |
+| — each file's `local.Class` references (`QualifiedNames.references`) | 0.40 s | only locals the text writes before a dot | <span style="color:green">better</span> |
+| — each line's tokens for copied blocks (`KeptLines.of`) | 0.30 s | only lines of a repeated run | <span style="color:green">better</span> |
+| — capitalised words of each test file (`CodeUnderTest._names_in_tests`) | 0.16 s | kept by each file's text | <span style="color:green">better</span> |
+| — the collections each file assigns (`BracketStructure.closing_bracket`) | 0.21 s | 0.16 s | <span style="color:green">better</span> |
+| A statement added to a body, whole refresh, warm | about 2.65 s | 2.6 s | <span style="color:goldenrod">about the same</span> |
+| Graph load at start (`open_saved`) | 3.5–4.0 s | 3.5–4.0 s | <span style="color:goldenrod">about the same</span> |
+| Differences from a whole read after nine edits and put-backs (`roundtrip3`, all facts and violations) | 0 | 0 | <span style="color:goldenrod">the same</span> |
+
+Where a warm one-file refresh goes now (2.6 s against 300 ms; under the profiler, which triples it): Clean
+Engineering's read 5.0 s profiled, of which ComparedFacts 1.5 s, CallLinks.link 1.3 s (`CodeFile.reach_of` for the 167
+members of the relinked files 1.0 s), CodeRead 1.2 s (parsing the changed file 0.47 s), measures 0.56 s; the rules
+0.98 s; writing the changes 0.59 s; the TDD overlay 0.53 s; `SavedGraph.from_graph` 0.45 s; `_forget` 0.39 s. The
+biggest share left is the call links of every member of the relinked files, which is the work the lead put last:
+carrying them over for unchanged bodies, done only after the code index keeps its inferred answers (`MemberAnswers`) by
+node id and compares them. Next by gain on the first edit after a start: send a worker the graph's file rather than the
+whole graph written again (the worker's first check 18.9 s), then the cold Clean Engineering read.
