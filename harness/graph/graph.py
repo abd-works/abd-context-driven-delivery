@@ -369,7 +369,9 @@ class Node:
         # The path worked out last, with the count of times every path was forgotten and the schema it was worked out
         # under (``path``); none once a change to the node or a node above it forgot it (``forget_paths``).
         self._kept_path: tuple[int, PracticeSchema, str] | None = None
-        self.name = identity["name"]
+        # Held as is: a node just made has no path kept and nothing under it whose path to forget, and a restore makes a
+        # hundred thousand (card 2f5349326f11).
+        self._name = identity["name"]
         # Where it was read from; none for a node read from no source, such as a thin slice's increment.
         self.source: Source | None = source
         self.stage = ""
@@ -1439,10 +1441,12 @@ class PracticeNodes:
         between, as while a read records one part."""
         return [node for kind, group in self._by_type.items() for node in group[mark.get(kind, 0):]]
 
-    def hold(self, node: Node) -> None:
-        """Keep node, one of this practice's, by its type and its id."""
-        self.graph.build.changed()
-        self.graph.paths.held()
+    def hold(self, node: Node, counted: bool = True) -> None:
+        """Keep node, one of this practice's, by its type and its id; counted as a change to the graph unless the caller
+        counts the many it holds as one (``PracticeRestore.nodes``)."""
+        if counted:
+            self.graph.build.changed()
+            self.graph.paths.held()
         self._by_type.setdefault(node.type, []).append(node)
         self._by_id[node.node_id] = node
         self._logged_node(CAME, node)
@@ -1948,9 +1952,15 @@ class PracticeRestore:
         if saved.source_root:
             part.source_root_path = Path(saved.source_root)
         part.root.data.update(saved.root_facts)
+        # Counted as one change to the graph, not two for each node: a restore holds a hundred thousand (card
+        # 2f5349326f11). Counted after the last too, since a call the restore gives way to may read what it held so far.
+        part.graph.build.changed()
+        part.graph.paths.held()
         for kept in BACKGROUND_RUNS.through(saved.nodes):
             if not part.holds(kept.node_id):
-                self._take(kept)
+                self._take(kept, counted=False)
+        part.graph.build.changed()
+        part.graph.paths.held()
 
     def changes(self, changes: PracticeChanges) -> None:
         """Drop the edges and nodes changes says the practice no longer holds, and hold each node it names new or
@@ -1966,7 +1976,7 @@ class PracticeRestore:
         if changes.root_facts is not None:
             part.root.data = dict(changes.root_facts)
 
-    def _take(self, kept: SavedNode) -> None:
+    def _take(self, kept: SavedNode, counted: bool = True) -> None:
         """Hold the node kept describes, as a saved graph or a worker's changes keep it: a plain node holding its saved
         facts at the lines it was saved at, or, when the practice holds a node of that id, that node made what kept says
         in place, so the edges that join it stay."""
@@ -1974,7 +1984,7 @@ class PracticeRestore:
         node = part.node(kept.node_id)
         if node is None:
             node = Node(part.practice, kept.record, Source.from_root(part.source_root, kept.location))
-            part.hold(node)
+            part.hold(node, counted)
         elif node.type != kept.type:
             part.release(node)
             node.type = kept.type
@@ -1984,7 +1994,8 @@ class PracticeRestore:
         node.source = Source.from_root(part.source_root, kept.location)
         node.stage = kept.stage
         node.data = dict(kept.facts)
-        part.graph.build.changed()
+        if counted:
+            part.graph.build.changed()
 
     def links(self, saved: SavedPractice | PracticeChanges) -> None:
         """Record each edge saved keeps between nodes the graph holds, as it was saved and no other way: a practice that
