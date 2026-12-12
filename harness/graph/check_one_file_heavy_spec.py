@@ -6,8 +6,8 @@ A check refreshes the edited file's nodes and runs the rules the change reaches.
 Python file took about 75 s in the worker: the TDD overlay walked every test file's calls (about 22 s), Stories linked
 every step again (12 s), Clean Engineering read its folder and compared every file again (12 s), and the rules over the
 whole practice ran again (9 s), so validate waited minutes behind a burst of edits. On 2026-12-12 the timed check took
-2.9 s (card 2f5349326f11), so the budget below is that with a margin for a loaded machine: a change that makes the check
-slower again fails here, and says how long the check took. The plan's budget for one file is 300 ms, and the budget here
+2.9 s, then 2.0 to 2.4 s (card 2f5349326f11), so the budget below is that with a margin for a loaded machine: a change
+that makes the check slower again fails here, and says how long the check took. The plan's budget for one file is 300 ms, and the budget here
 comes down as each pass reads less."""
 
 import os
@@ -41,14 +41,15 @@ _CHECKED = "harness/graph/json_parts.py"
 # where two files held as saved took 3.8 s (card 2f5349326f11).
 _FIRST_CHECKED_FIRST = ["harness/graph/saved_graph.py", _CHECKED]
 _GRAPH_CODE = "harness/graph"
-_CHECK_BUDGET_SECONDS = 4.5
+_CHECK_BUDGET_SECONDS = 3.5
 # The first check after a start, once the start has warmed the graph's worker (``GraphReads.warm_worker``): the worker
 # was sent the graph's saved file and read again the file each practice read that was written last, so the check reads
 # with its caches warm. Cold, it took 42 s on 2026-12-12, 19.4 s once the saved graph kept what every test file's code
 # calls (card 62a0e1cfa506), and 12.85 s once the worker was sent the saved file (card 2f5349326f11); warmed, it took
 # 3.8 s on a copy of this repository against 2.7 s for the check after it, so this budget is a warm check's with a
-# margin for a loaded machine: a first check that reads cold again fails here.
-_FIRST_CHECK_BUDGET_SECONDS = 6.0
+# margin for a loaded machine: a first check that reads cold again fails here. It took 6.2 to 6.8 s on two files whose
+# folder's other files it parsed whole for their documentation, and 4.2 s once it read that alone.
+_FIRST_CHECK_BUDGET_SECONDS = 5.5
 # The warm itself runs in the background as a start restores the session's graph; on a copy of this repository it took
 # 24 s in the worker. A warm that reads far more than one file for each practice fails here.
 _WARM_BUDGET_SECONDS = 60.0
@@ -121,6 +122,9 @@ class _CheckOfOneFile:
         self.first_seconds = time.monotonic() - started
         # The timed check reads the checked file as the graph then holds it, so a change since the save is caught up first.
         self._checked([_CHECKED], "caught-up.json")
+        # Then other files are checked, since a check of the files the last one read, as they were, reads nothing again
+        # (*RefreshedFiles*): timed straight after the catch-up, the check took 0.3 s and timed nothing.
+        self._checked(self.first_checked, "between.json")
         started = time.monotonic()
         self.checked_file = self._checked([_CHECKED], "checked.json")
         self.seconds = time.monotonic() - started
@@ -186,8 +190,8 @@ with description("the check after an edit of one file, on this repository's grap
     with it("should warm the graph's worker after a start under its budget, 60 seconds"):
         expect(self.run.warm_seconds).to(be_below(_WARM_BUDGET_SECONDS))
 
-    with it("should take about a warm check's time over the first check after a start, under 6 seconds"):
+    with it("should take about a warm check's time over the first check after a start, under 5.5 seconds"):
         expect(self.run.first_seconds).to(be_below(_FIRST_CHECK_BUDGET_SECONDS))
 
-    with it("should take under the budget a check of one file has, 4.5 seconds"):
+    with it("should take under the budget a check of one file has, 3.5 seconds"):
         expect(self.run.seconds).to(be_below(_CHECK_BUDGET_SECONDS))

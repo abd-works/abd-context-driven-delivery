@@ -1175,6 +1175,23 @@ def _invoked_by(fixture, operation: str) -> list[str]:
     return [f"{edge.child.source.file}:{edge.child.get_fact('owner')}.{edge.child.name}" for edge in graph.edges.from_parent("invokes", caller)]
 
 
+# Card 2f5349326f11: a start warmed the graph's worker on the code file written last even when it was a test, which no
+# production code rule, measure or copied-block comparison reads, so the first check of production code ran them cold.
+with description("the file Clean Engineering warms a start's caches with"):
+    with before.all:
+        fixture = practice_from_files({"shop/cart.py": _CART, "shop/cart_spec.py": _TILL, "shop/.context/module-context.md": "# Shop\n"})
+        self.warms = lambda file: fixture.practice.reading.warms_caches_with(fixture.root / file)
+
+    with it("should be production code"):
+        expect(self.warms("shop/cart.py")).to(equal(True))
+
+    with it("should be no test, which the production code's rules and measures leave out"):
+        expect(self.warms("shop/cart_spec.py")).to(equal(False))
+
+    with it("should be no module card"):
+        expect(self.warms("shop/.context/module-context.md")).to(equal(False))
+
+
 with description("Clean Engineering linking a call on a receiver whose class its file does not import"):
     with before.all:
         self.fixture = practice_from_files(_KANBAN)

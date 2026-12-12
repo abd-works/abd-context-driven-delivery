@@ -1151,6 +1151,12 @@ class CleanEngineeringModel(OoadNode, FormatAdapter):
     def parse(self, text: str, file: str = "") -> "CleanEngineeringModel":
         raise NotImplementedError(f"{type(self).__name__} must implement parse")
 
+    def documentation_in(self, text: str) -> str:
+        """What the source file holding text documents: its doc strings and comments, which only Python's are read. Text
+        that does not parse raises ``UnreadableSource``, as its parse does."""
+        self.parse(text)
+        return ""
+
     def load_module(self, source: Module) -> Module:
         """A module of the kind this model holds (``module_type``) for source, named and placed as it is; translating
         it fills the rest."""

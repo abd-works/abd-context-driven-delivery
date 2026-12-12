@@ -213,6 +213,28 @@ class PythonClass(CodeClass):
         return [f"    def __init__({receiver}) -> None:"] + (body or ["        pass"])
 
 
+def _documentation_of(tree: ast.Module, text: str) -> str:
+    """The doc strings of the file tree was parsed from, of its classes and of its functions, then the comments of its
+    text."""
+    documented = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+    docstrings = [ast.get_docstring(node, clean=False) or "" for node in ast.walk(tree) if isinstance(node, documented)]
+    if "#" not in text:
+        return "\n".join(docstrings)
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    except (tokenize.TokenError, SyntaxError):
+        tokens = []
+    return "\n".join(docstrings + [token.string for token in tokens if token.type == tokenize.COMMENT])
+
+
+def _tree_of(text: str) -> ast.Module:
+    """The syntax tree of text; text that is not valid Python raises UnreadableSource."""
+    try:
+        return ast.parse(text)
+    except SyntaxError as error:
+        raise UnreadableSource(f"Python does not parse at line {error.lineno}: {error.msg}") from error
+
+
 class PythonModule(CodeModule):
     """A Python file's module. It keeps the syntax tree its file was read into, so its imports are read from that tree."""
 
@@ -235,15 +257,7 @@ class PythonModule(CodeModule):
     def documentation(self) -> str:
         """The doc strings of the file, its classes, and its functions, read from the syntax tree it keeps, then its
         comments."""
-        if self.tree is None:
-            return ""
-        documented = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-        docstrings = [ast.get_docstring(node, clean=False) or "" for node in ast.walk(self.tree) if isinstance(node, documented)]
-        try:
-            tokens = list(tokenize.generate_tokens(io.StringIO(self.source_text).readline))
-        except (tokenize.TokenError, SyntaxError):
-            tokens = []
-        return "\n".join(docstrings + [token.string for token in tokens if token.type == tokenize.COMMENT])
+        return "" if self.tree is None else _documentation_of(self.tree, self.source_text)
 
     def import_targets(self, file: Path, root: Path) -> list[str]:
         """Root-relative paths each `import` / `from … import` names, absolute or relative, wherever it sits in the
@@ -366,10 +380,7 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
         """The model the Python text declares. Text that is not valid Python raises UnreadableSource."""
         # The file's lines, split once: each class and function of a big file reads its own lines from them.
         self._lines = text.split("\n")
-        try:
-            tree = ast.parse(text)
-        except SyntaxError as error:
-            raise UnreadableSource(f"Python does not parse at line {error.lineno}: {error.msg}") from error
+        tree = _tree_of(text)
         self.modules = []
         module = PythonModule(name="", sequential_order=1)
         for order, node in enumerate((item for item in tree.body if isinstance(item, ast.ClassDef)), start=1):
@@ -382,6 +393,12 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
         if module.classes:
             self.modules.append(module)
         return self
+
+    def documentation_in(self, text: str) -> str:
+        """The doc strings and comments of the file holding text, without reading its classes: a refresh after a start
+        asks every public file of the folder it reads, and measuring each of their classes took over a second of the
+        first check (card 2f5349326f11)."""
+        return _documentation_of(_tree_of(text), text)
 
     def _class_from_ast(self, node: ast.ClassDef, class_order: int) -> PythonClass:
         documented = DocComment(ast.get_docstring(node) or "")

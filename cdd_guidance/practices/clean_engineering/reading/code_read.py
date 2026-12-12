@@ -182,19 +182,36 @@ class CodeRead:
 
     def _documentation_of(self, path: Path, kept: "KeptDocumentation") -> str:
         """The documentation the public source file at path writes: from this read's parse when it parsed the file, else
-        as kept while the file holds the text it was parsed from, else from a parse now; kept for the next read either
-        way, under the digest of the text the parse read. A file that does not parse is kept on its folder with the
-        reason either way."""
+        as kept while the file holds the text it was parsed from, else read now, without the file's classes; kept for
+        the next read either way, under the digest of the text read. A file that does not parse is kept on its folder
+        with the reason either way."""
         resolved = path.resolve()
         self._decided.add(path)
         found = kept.of(resolved) if resolved not in self._tried else None
         if found is None:
-            module = self._module_of(path)
-            found = (module.documentation if module is not None else "", self._unreadable.get(path))
+            if resolved in self._tried:
+                module = self._tried[resolved]
+                documented = module.documentation if module is not None else ""
+            else:
+                documented = self._documentation_read(path)
+            found = (documented, self._unreadable.get(path))
             kept.keep(resolved, self._parsed_texts.get(resolved), *found)
         elif found[1] is not None:
             self._unreadable[path] = found[1]
         return found[0]
+
+    def _documentation_read(self, path: Path) -> str:
+        """What the file at path documents, read by its language's class model; nothing for one that does not parse,
+        which is kept with the reason."""
+        text = self._text_of(path)
+        if text is None:
+            return ""
+        self._parsed_texts[path.resolve()] = text_digest(text)
+        try:
+            return self._reading.practice.formats.for_file(path).documentation_in(text)
+        except UnreadableSource as unreadable:
+            self._unreadable[path] = str(unreadable)
+            return ""
 
 
 class KeptDocumentation:
