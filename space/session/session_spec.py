@@ -2241,6 +2241,14 @@ with description("a session switched to without a name"):
 
 
 
+def open_beside(spec, ticket: str, branch: str) -> None:
+    """Another open ticket, ticket, working on branch in a worktree of its own kept in ``spec.others``, its branch
+    recorded as the board's open records it."""
+    Sessions(spec.repo).create(ticket)
+    spec.held.add_worktree(branch, spec.others / branch.replace("/", "-"))
+    Sessions(spec.repo).named(ticket).record.update(lambda fields: setattr(fields, "branch", branch), f"branch {branch}")
+
+
 def linked(link: Path, folder: Path) -> None:
     """A link at link to folder: a junction on Windows, which needs no right to make, else a symbolic link."""
     if sys.platform == "win32":
@@ -2256,6 +2264,57 @@ def unlinked(link: Path) -> None:
         os.rmdir(link)
     else:
         link.unlink()
+
+
+# A ticket whose own branch is checked out in no worktree works in the repository's own folder: the worktree of another
+# open ticket, whose branch only holds its name as a word, is that ticket's, and a session that took it would read and
+# write that ticket's log and handoffs. The desktop app's branch made for the ticket, claude/<name>-<suffix>, is the
+# ticket's own while no other open ticket owns it.
+with description("a ticket's session whose own branch is checked out in no worktree") as self:
+    with before.each:
+        self.home = ExampleHome()
+        self.repo = Path(tempfile.mkdtemp()).resolve()
+        self.held = MockGit(self.repo)
+        self.held.make_clone()
+        self.others = Path(tempfile.mkdtemp()).resolve()
+        Sessions(self.repo).create("alpha")
+
+    with after.each:
+        self.home.close()
+        shutil.rmtree(self.others, ignore_errors=True)
+        shutil.rmtree(self.repo, ignore_errors=True)
+
+    with context("beside another open ticket whose name holds its own"):
+        with before.each:
+            open_beside(self, "alpha-2", "alpha-2")
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
+        with it("should keep its work beside its record"):
+            expect(Sessions(self.repo).named("alpha").work_folder).to(equal(self.repo / ".sessions" / "alpha"))
+
+    with context("beside the desktop app's branch of another open ticket whose name holds its own"):
+        with before.each:
+            open_beside(self, "alpha-2", "claude/alpha-2-cef4bc")
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
+    with context("beside another open ticket that recorded a branch holding its name"):
+        with before.each:
+            open_beside(self, "gamma", "claude/alpha-cef4bc")
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
+    with context("beside the desktop app's branch made for it, which no other open ticket owns"):
+        with before.each:
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+
+        with it("should take that branch's worktree as its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
 
 with description("a session read for a board") as self:

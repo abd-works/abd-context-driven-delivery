@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from space.repo.repo import Branch, Repo
+from space.session.session_record import SESSION_FILE, SessionFields
+from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.process.answer_reads import HeldForAnswer
 
 if TYPE_CHECKING:
@@ -66,14 +68,42 @@ class SessionCheckout:
 
     @property
     def candidate_branches(self) -> list[Branch]:
-        """The branches whose name holds the session's name as a whole word, such as claude/chat-ui-defects-cef4bc. A
-        branch named as another session is that session's own, so performance never claims repo-performance."""
+        """The branches whose name holds the session's name as a whole word, such as claude/chat-ui-defects-cef4bc, and
+        that no other open session owns. Another open session owns a branch its record names, and a branch whose name
+        holds that session's name more fully than this one's: alpha-2 and claude/alpha-2-cef4bc are alpha-2's, never
+        alpha's, and performance never claims repo-performance."""
         if not self._has_own_branch:
             return []
         sessions = self._session.sessions
-        others = set(sessions.listing.open_names())
+        name = self._session.name
+        others = [other for other in sessions.listing.open_names() if other != name]
+        holding = [branch for branch in sessions.worktrees.branch_names() if names_ticket(branch, name) and self._names_most_fully(branch, others)]
+        # Read the other sessions' records only for a branch that could be this one's: most sessions have none.
+        recorded = self._branches_recorded_by(others) if holding else set()
         repo = self._main_clone
-        return [repo.branch_named(name) for name in sessions.worktrees.branch_names() if name not in others and names_ticket(name, self._session.name)]
+        return [repo.branch_named(branch) for branch in holding if branch not in recorded]
+
+    def _branches_recorded_by(self, others: list[str]) -> set[str]:
+        """The branches the records of the sessions called others name as theirs, read from their session.json files
+        alone: making those sessions would find their branches, and with them this one's again. A record nobody can
+        read names no branch here; the board reports it by name where it lists that session."""
+        sessions = self._session.sessions
+        recorded: set[str] = set()
+        for folder in (sessions.folder_named(other) for other in others):
+            if folder is None:
+                continue
+            try:
+                recorded.add(str(SessionFields(JsonFile(folder / SESSION_FILE).read()).branch or ""))
+            except JsonFileUnreadable:
+                continue
+        return recorded - {""}
+
+    def _names_most_fully(self, branch: str, others: list[str]) -> bool:
+        """Whether branch holds this session's name more fully than any other of others it holds: the longest name it
+        holds is this one, and no other of the same length."""
+        name = self._session.name
+        held = [other for other in others if names_ticket(branch, other)]
+        return all(len(other) < len(name) for other in held)
 
     @property
     def own_worktree(self) -> Repo | None:
@@ -96,7 +126,7 @@ class SessionCheckout:
         elif recorded and sessions.worktrees.has(Path(recorded)):
             folder = Path(recorded).resolve()
         else:
-            folder = sessions.worktrees.of_branch(self.branch.name)
+            folder = sessions.worktrees.of_branch_named(self.branch.name)
         return sessions.repo.worktrees.repository_at(folder) if folder is not None else None
 
     def _kept_worktree(self, recorded: str) -> Path | None:
