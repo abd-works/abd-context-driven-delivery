@@ -31,6 +31,15 @@ _REAL_TIERS = ("heavy", "e2e")
 # the graph holds, and a file that holds many stories, or did not change, is searched once.
 _KEPT_REAL_RESOURCES = KeptReads(real_resources_in)
 _KEPT_STUBS = KeptReads(stubs_in)
+
+
+def _capitalised_words(text: str) -> frozenset[str]:
+    return frozenset(_CAPITALISED_WORD.findall(text))
+
+
+# The capitalised words each test file's text writes, kept by the text: the code under test is worked out again after a
+# refresh that changed it, and searched every test file again each time (card 2f5349326f11).
+_KEPT_CAPITALISED_WORDS = KeptReads(_capitalised_words)
 # A body that does nothing: only a pass, an ellipsis, or a raise of NotImplementedError. An operation with such a body,
 # or with none, as in a model document, is not written yet, so no test is asked of it.
 _EMPTY_BODY = re.compile(r"^(?:pass|\.\.\.|raise NotImplementedError(?:\(.*\))?)?$", re.DOTALL)
@@ -324,10 +333,12 @@ class CodeUnderTest:
 
     def _names_in_tests(self, operations: list[Node]) -> set[str]:
         """Each capitalised word a test file or an operation of test code writes: the class names tests can name."""
-        words = {word for text in self._texts.values() for word in _CAPITALISED_WORD.findall(text)}
+        words: set[str] = set()
+        for text in self._texts.values():
+            words.update(_KEPT_CAPITALISED_WORDS(text))
         for operation in operations:
             if self._test_code.is_example_code(operation.source.file):
-                words.update(_CAPITALISED_WORD.findall(str(operation.get_fact("body_text") or "")))
+                words.update(_KEPT_CAPITALISED_WORDS(str(operation.get_fact("body_text") or "")))
         return words
 
     def _is_exception(self, declared: Node, seen: set[int]) -> bool:

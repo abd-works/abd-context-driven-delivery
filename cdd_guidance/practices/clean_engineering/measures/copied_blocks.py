@@ -25,7 +25,12 @@ class CodeLine:
 
     number: int
     text: str
-    tokens: int
+
+    @property
+    def tokens(self) -> int:
+        """How many tokens the line holds, counted only for a line of a run another file repeats: counting every line
+        of every file took 0.3 s of the first refresh after a start (card 2f5349326f11)."""
+        return len(_TOKEN.findall(self.text))
 
 
 @dataclass(frozen=True)
@@ -153,7 +158,7 @@ class KeptLines:
         text = path.read_text(encoding="utf-8", errors="replace")
         openers = _COMMENT_OPENERS.get(path.suffix, _BRACE_COMMENT_OPENERS)
         stripped = ((number, line.strip()) for number, line in enumerate(text.splitlines(), start=1))
-        lines = [CodeLine(number, line, len(_TOKEN.findall(line))) for number, line in stripped if line and not line.startswith(openers)]
+        lines = [CodeLine(number, line) for number, line in stripped if line and not line.startswith(openers)]
         self._kept[path] = (stamp, lines)
         return lines
 
