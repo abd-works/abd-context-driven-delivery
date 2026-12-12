@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from harness.graph.practice_rule import SCOPE_PATHS, PracticeGraphRule
+from harness.graph.practice_rule import SCOPE_ALL, SCOPE_PATHS, PracticeGraphRule
 from harness.graph.location import Location
 from harness.graph.violation import Finding, NodeViolation, Violation
 from harness.graph.violation_correction import CorrectedPlace, ViolationCorrection
@@ -170,6 +170,12 @@ class GraphRulesCollection:
     def violations(self) -> list[Violation]:
         """Every violation on this node, rule by rule."""
         return [violation for rule in self.graph_rules for violation in rule.violations]
+
+    @property
+    def holds_violation_over_all(self) -> bool:
+        """Whether a rule that runs over the whole working copy found a violation here: each violation a rule holds runs
+        where its rule runs (``NodeViolation.scope``), so no violation is copied to ask it."""
+        return any(rule.is_failing and rule.scope == SCOPE_ALL for rule in self.entries.values())
 
     @property
     def failed_slugs(self) -> list[str]:

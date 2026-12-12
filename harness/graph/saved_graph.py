@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, Any, Callable, Iterable, NotRequired, TypeAlias, TypedDict
+from typing import TYPE_CHECKING, Any, Callable, NotRequired, TypeAlias, TypedDict
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.annotations.name import Name
@@ -423,7 +423,7 @@ class SavedGraph:
         other file the graph held a node of."""
         saved_files = SavedFiles(files)
         opened = graph.practices.opened
-        saved_files.find_written_in(node for practice in opened.values() for node in practice.reading.in_graph.nodes())
+        saved_files.survey([practice.reading.in_graph for practice in opened.values()])
         beside = [] if files is None else saved_files.folders_beside(graph)
         return cls(graph.overlays, {name: SavedPractice.from_practice(practice, saved_files) for name, practice in opened.items()}, beside)
 
@@ -607,34 +607,44 @@ class SavedFiles:
         # Whether a node, or a node above it, is written in one of the files besides its own, by the node's id: one save
         # asks it of every node, edge and folder, and each node below asks it again of every node above.
         self._written_in_named: dict[int, bool] = {}
-        # Whether each node is read from or written in one of the files, by the node's id, and whether each file is one
-        # of them, by its name: a save asks both of every end of every edge, hundreds of thousands on a large graph
-        # (card 60058fc5eccd).
-        self._read_named: dict[int, bool] = {}
+        # Whether each file is one of them, by its name, as a node names it: a save asks it of every end of every edge
+        # it keeps and of every file a node is read from (card 60058fc5eccd).
         self._file_named: dict[str, bool] = {}
-        # Whether some node of the graph saved is written in one of the files besides its own; unknown until
-        # ``find_written_in`` looks, and then, when none is, no node's ancestors are walked, which places its
-        # practice's explorer tree first.
+        # Whether some node of the graph saved is written in one of the files besides its own; unknown until ``survey``
+        # looks, and then, when none is, no node's ancestors are walked, which places its practice's explorer tree first.
         self._some_written_in: bool | None = None
+        # Each practice's nodes by the file each is read from, and those holding a violation of a rule that runs over the
+        # whole working copy, by the practice's part of the graph (``survey``).
+        self._surveyed: dict[int, tuple[dict[str, list[Node]], list[Node]]] = {}
 
-    def find_written_in(self, nodes: Iterable[Node]) -> None:
-        """Look over nodes, every node of the graph saved, for one written in one of the files besides its own file,
-        as a scenario is written again in a story test, so a save that finds none asks no node's ancestors: placing
-        the explorer trees to walk them took seconds of a one-file check that saves one code file's nodes (card
-        2f5349326f11)."""
+    def survey(self, practices: list[PracticeNodes]) -> None:
+        """Look once over every node of practices, the graph saved, indexing each practice's nodes by the file each is
+        read from, with those holding a violation of a rule that runs over the whole working copy, and looking for one
+        written in one of the files besides its own file, as a scenario is written again in a story test. A save then
+        takes the nodes of the files from the index rather than asking every node whether it keeps it, which took a
+        tenth of a one-file check on this repository, and a save that finds no node written in the files besides its own
+        asks no node's ancestors: placing the explorer trees to walk them took seconds (card 2f5349326f11)."""
         if self._named is None:
             return
-        self._some_written_in = any(self._written_besides_in_named(node) for node in nodes)
+        written: list[Node] = []
+        for in_graph in practices:
+            by_file: dict[str, list[Node]] = {}
+            judged: list[Node] = []
+            for node in in_graph.nodes():
+                by_file.setdefault(node.source.file or "", []).append(node)
+                if node.data.get(WRITTEN_IN_FACT):
+                    written.append(node)
+                if node.holds_violation_over_all:
+                    judged.append(node)
+            self._surveyed[id(in_graph)] = (by_file, judged)
+        self._some_written_in = any(self._written_besides_in_named(node) for node in written)
 
     def reads(self, node: Node) -> bool:
         """Whether node was read from one of the files, or it or a node above it is written in one of them besides its
         own file (``Node.places``), as a scenario its markdown writes, with its steps, is written again in a story test."""
         if self._named is None:
             return True
-        known = self._read_named.get(id(node))
-        if known is None:
-            known = self._read_named[id(node)] = self._names_file(node.source.file or "") or self._written_in_files(node)
-        return known
+        return self._names_file(node.source.file or "") or self._written_in_files(node)
 
     def _names_file(self, file: str) -> bool:
         """Whether file, as a node names it, is one of the files or under one of the folders, worked out once a file."""
@@ -675,12 +685,14 @@ class SavedFiles:
         Whether a type is loaded only when asked for is asked once for each type, not of each node: a save asked it of
         each of a hundred thousand nodes (card 2f5349326f11)."""
         reading = in_graph.practice.reading
-        kept: list[Node] = []
-        for kind in in_graph.node_types:
-            if reading.is_on_demand(kind):
-                continue
-            kept.extend(node for node in in_graph.nodes(kind) if self.reads(node) or any(violation.runs_over_all for violation in node.violations))
-        return kept
+        kinds = [kind for kind in in_graph.node_types if not reading.is_on_demand(kind)]
+        surveyed = self._surveyed.get(id(in_graph))
+        if surveyed is None or self._some_written_in is not False:
+            return [node for kind in kinds for node in in_graph.nodes(kind) if self.reads(node) or node.holds_violation_over_all]
+        by_file, judged = surveyed
+        chosen = {id(node) for file, nodes in by_file.items() if self._names_file(file) for node in nodes}
+        chosen.update(id(node) for node in judged)
+        return [node for kind in kinds for node in in_graph.nodes(kind) if id(node) in chosen]
 
     def keeps(self, edge: Edge[Node]) -> bool:
         """Whether edge joins two nodes read from the files, or one of them to its practice's root, and neither is loaded
@@ -703,13 +715,21 @@ class SavedFiles:
         return [edge for edge in index.of() if id(edge) in near and self.keeps(edge)]
 
     def folders_beside(self, graph: Graph) -> list[str]:
-        """The folders, two levels deep, of the files graph holds a node of besides these files."""
+        """The folders, two levels deep, of the files graph holds a node of besides these files: read off each
+        practice's index (``survey``) when no node is written in these files besides its own, so every node of the graph
+        is not asked again."""
         files: set[str] = set()
         for practice in graph.practices.opened.values():
-            for node in practice.reading.in_graph.nodes():
+            in_graph = practice.reading.in_graph
+            surveyed = self._surveyed.get(id(in_graph))
+            if surveyed is not None and self._some_written_in is False:
+                files.update(file for file in surveyed[0] if not self._names_file(file))
+                continue
+            for node in in_graph.nodes():
                 file = node.source.file
-                if file not in files and file not in ("", ".") and not self.reads(node):
+                if file not in files and not self.reads(node):
                     files.add(file)
+        files -= {"", "."}
         beside = {PurePosixPath(file.replace("\\", "/")).parent for file in files}
         return sorted({"/".join(folder.parts[:2]) or "." for folder in beside})
 

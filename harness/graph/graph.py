@@ -647,6 +647,12 @@ class Node:
         anything on it then, so a save of a large graph makes no rules only to find them empty (card 60058fc5eccd)."""
         return self._rules.violations if self._rules is not None else []
 
+    @property
+    def holds_violation_over_all(self) -> bool:
+        """Whether a rule that runs over the whole working copy found a violation on this node, which a save of some
+        files keeps wherever the node is; asked of every node of a graph saved, so it copies no rule's violations."""
+        return self._rules is not None and self._rules.holds_violation_over_all
+
     def forget_found(self, slugs: set[str]) -> None:
         """Forget every violation the rules of slugs found on this node, so their checks find each again. A node whose
         rules were never made holds no violation, so none are made for it: a refresh of one file reached a few nodes,
