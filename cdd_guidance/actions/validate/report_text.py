@@ -32,6 +32,12 @@ _RULES_SAVED = [
 ]
 # What a hit of a rule that runs over the whole working copy says when it is outside the paths a validate was given.
 _OUTSIDE_PATHS = " *(outside the paths this validate was given)*"
+# How many graph hits the judge is answered in full, violations before candidates; the saved report lists every one. An
+# answer naming every hit of this repository's code ran to 2.4 million characters, more than a chat holds (card
+# 2f5349326f11).
+_ANSWERED_HITS = 50
+# How many files the judge is answered the hit counts of, the files with most hits first.
+_COUNTED_FILES = 50
 # A rule as a practice document lists it: a bullet opening with its slug, in backticks or bold.
 _RULE_BULLET = re.compile(r"^\s*[-*]\s+(?:\*\*`?|`)(?P<slug>[^`*]+)`?(?:\*\*)?\s*[—:-]")
 
@@ -60,13 +66,17 @@ class ReportText:
         self._linked: dict[str, tuple[str, str] | None] = {}
 
     def for_judge(self) -> str:
-        """Graph hits and AI judgment prompts in one section per rule (its text under each heading). A graph that held
-        other files beside the checked ones names their folders: a rule over a whole practice compared the checked files
-        with them, so another validate of the same files can find other hits when the session's graph holds others."""
-        lines = [*self._header_lines(), *self._summary_lines(), *_RULES_FOR_JUDGE]
-        for slug, rule, hits in self._sections():
+        """Graph hit counts, then the AI judgment prompts in one section per rule (its text under each heading), with the
+        first fifty hits in full under their rules and the rest counted, since the saved report lists every one. A graph
+        that held other files beside the checked ones names their folders: a rule over a whole practice compared the
+        checked files with them, so another validate of the same files can find other hits when the session's graph
+        holds others."""
+        sections = self._sections()
+        answered = self._answered(sections)
+        lines = [*self._header_lines(), *self._summary_lines(), *self._counted_lines(sections, answered), *_RULES_FOR_JUDGE]
+        for slug, rule, hits in sections:
             body = (rule.body or "").strip() if rule is not None else ""
-            lines.extend([f"### `{slug}`", "", *([body, ""] if body else []), *self._hit_lines(hits)])
+            lines.extend([f"### `{slug}`", "", *([body, ""] if body else []), *self._hit_lines(hits, answered)])
             lines.extend([f"Evaluate the current context against this rule ({slug}):", ""])
         return "\n".join(lines)
 
@@ -158,18 +168,63 @@ class ReportText:
             return [self._only]
         return [rule for item in self._guidance for rule in item.checked_rules()]
 
-    def _hit_lines(self, hits: list[Violation]) -> list[str]:
-        """A rule's hits: its violations under their count, then its candidates under theirs."""
+    def _answered(self, sections: list[tuple[str, Rule | None, list[Violation]]]) -> set[int]:
+        """The hits the judge is answered in full, by identity: the first fifty in the order the rules are shown, each
+        rule's by file and line, every violation before any candidate, since a violation is what an agent fixes first."""
+        ordered = [hit for _, _, hits in sections for hit in _by_place(hits)]
+        ordered.sort(key=lambda hit: hit.is_candidate)
+        return {id(hit) for hit in ordered[:_ANSWERED_HITS]}
+
+    def _counted_lines(self, sections: list[tuple[str, Rule | None, list[Violation]]], answered: set[int]) -> list[str]:
+        """How many violations and candidates each rule and each file holds, and, when there are more hits than the
+        judge is answered in full, that the saved report lists the rest; nothing when the graph found no hit."""
+        hits = [hit for _, _, rule_hits in sections for hit in rule_hits]
+        if not hits:
+            return []
+        total = len(hits)
+        lines = ["## Where the hits are", ""]
+        if total > len(answered):
+            lines.extend([f"**Hits given in full below:** {len(answered)} of {total}, violations first. The saved validation report named at the end of this answer lists every one under its rule.", ""])
+        lines.extend(["| Rule | Violations | Candidates |", "|---|---|---|"])
+        lines.extend(f"| `{slug}` | {_violations(rule_hits)} | {len(rule_hits) - _violations(rule_hits)} |" for slug, _, rule_hits in sections if rule_hits)
+        return [*lines, "", *self._file_count_lines(hits)]
+
+    def _file_count_lines(self, hits: list[Violation]) -> list[str]:
+        """How many violations and candidates each file holds, the files with most hits first, up to fifty files."""
+        by_file: dict[str, list[Violation]] = {}
+        for hit in hits:
+            by_file.setdefault(self._file_shown(hit), []).append(hit)
+        files = sorted(by_file.items(), key=lambda item: (-len(item[1]), item[0]))
+        lines = ["| File | Violations | Candidates |", "|---|---|---|"]
+        lines.extend(f"| {shown}{self._outside_mark(file_hits)} | {_violations(file_hits)} | {len(file_hits) - _violations(file_hits)} |" for shown, file_hits in files[:_COUNTED_FILES])
+        if len(files) > _COUNTED_FILES:
+            left = sum(len(file_hits) for _, file_hits in files[_COUNTED_FILES:])
+            lines.append(f"| … {len(files) - _COUNTED_FILES} more files, in the saved report | {left} hits | |")
+        return [*lines, ""]
+
+    def _outside_mark(self, hits: list[Violation]) -> str:
+        """The mark of a file whose every hit is of a rule over the whole working copy, outside the paths given."""
+        return _OUTSIDE_PATHS if all(self._is_outside_given_paths(hit) for hit in hits) else ""
+
+    def _hit_lines(self, hits: list[Violation], answered: set[int] | None = None) -> list[str]:
+        """A rule's hits: its violations under their count, then its candidates under theirs; given answered, only the
+        hits it holds in full and how many more the saved report lists."""
         violations = [hit for hit in hits if not hit.is_candidate]
         candidates = [hit for hit in hits if hit.is_candidate]
-        return [*self._listed("Graph violations", violations), *self._listed("Candidates for the judge to read", candidates)]
+        return [
+            *self._listed("Graph violations", violations, answered),
+            *self._listed("Candidates for the judge to read", candidates, answered),
+        ]
 
-    def _listed(self, heading: str, hits: list[Violation]) -> list[str]:
+    def _listed(self, heading: str, hits: list[Violation], answered: set[int] | None) -> list[str]:
         if not hits:
             return []
         lines = [f"**{heading}:** {len(hits)}", ""]
-        for violation in sorted(hits, key=lambda violation: (violation.location, violation.line or 0)):
+        given = [hit for hit in _by_place(hits) if answered is None or id(hit) in answered]
+        for violation in given:
             lines.extend(self._violation_lines(violation))
+        if len(given) < len(hits):
+            lines.append(f"- … and {len(hits) - len(given)} more, listed in the saved report")
         return [*lines, ""]
 
     def _violation_lines(self, violation: Violation) -> list[str]:
@@ -193,15 +248,26 @@ class ReportText:
         given = self._checked.files_built_from
         return bool(given) and violation.runs_over_all and not violation.is_under(given)
 
+    def _file_shown(self, violation: Violation) -> str:
+        """The violation's file as the report names it, from the session's root."""
+        location = str(violation.location)
+        if not location or location == "unknown":
+            return location
+        linked = self._linked_of(location)
+        return linked[0] if linked is not None else Path(location.replace(_BACKSLASH, "/")).name
+
+    def _linked_of(self, location: str) -> tuple[str, str] | None:
+        if location not in self._linked:
+            self._linked[location] = self._linked_file(location)
+        return self._linked[location]
+
     def _file_link(self, violation: Violation) -> str:
         """The violation's file, named from the session's root and linked by absolute path with its line, which a
         markdown preview opens."""
         location = str(violation.location)
         if not location or location == "unknown":
             return f"`{location}`"
-        if location not in self._linked:
-            self._linked[location] = self._linked_file(location)
-        linked = self._linked[location]
+        linked = self._linked_of(location)
         if linked is None:
             return f"`{Path(location.replace(_BACKSLASH, '/')).name}`"
         shown, resolved = linked
@@ -222,6 +288,16 @@ class ReportText:
             return path.relative_to(self._root).as_posix()
         except ValueError:
             return path.name
+
+
+def _by_place(hits: list[Violation]) -> list[Violation]:
+    """Hits in the order a report lists them: by file, then line."""
+    return sorted(hits, key=lambda violation: (violation.location, violation.line or 0))
+
+
+def _violations(hits: list[Violation]) -> int:
+    """How many of hits are violations, not candidates."""
+    return sum(1 for hit in hits if not hit.is_candidate)
 
 
 class RulePlaces:

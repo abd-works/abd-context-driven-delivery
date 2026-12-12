@@ -12,7 +12,7 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from expects import contain, expect
+from expects import contain, equal, expect
 from mamba import before, context, description, it
 
 from harness.graph.location import Location
@@ -126,3 +126,41 @@ with description("a validation report"):
 
             with it("should not mark a violation inside the paths given"):
                 expect(self.report).to(contain("takes 4 parameters.\n"))
+
+        # The answer to a validate of a whole repository's code named 7,300 hits in 2.4 million characters, more than a
+        # chat holds: the judge is answered the counts and the first hits in full, and the saved report keeps every one.
+        with context("with more hits than the judge is answered in full"):
+            with before.each:
+                session = Sessions(self.root).named("main")
+                session.workpath = self.root
+                session.work_folder = self.session_dir
+                many = [
+                    Violation(
+                        FoundBy(rule, found_on=FoundOn(subject=f"Operation `step{number}`")),
+                        f"hit number {number}.",
+                        Location(path, number + 1),
+                    )
+                    for number, (rule, path) in enumerate(
+                        [("limit-operation-parameters", "src/customer/account/account.ts")] * 40
+                        + [("limit-function-lines", "src/billing/invoice.ts")] * 20
+                    )
+                ]
+                checked = _CheckedGraph(session, many)
+                self.answer = ReportText([], checked).for_judge()
+                self.saved = ReportText([], checked).for_saving()
+
+            with it("should count the hits of each rule"):
+                expect(self.answer).to(contain("| `limit-operation-parameters` | 40 | 0 |"))
+                expect(self.answer).to(contain("| `limit-function-lines` | 20 | 0 |"))
+
+            with it("should count the hits in each file, the file with most first"):
+                expect(self.answer).to(contain("| src/customer/account/account.ts | 40 | 0 |\n| src/billing/invoice.ts | 20 | 0 |"))
+
+            with it("should give the first fifty hits in full"):
+                expect(self.answer.count("**[graph rule]** - [")).to(equal(50))
+
+            with it("should leave the hits after the first fifty to the saved report"):
+                expect(self.answer).to(contain("- … and 10 more, listed in the saved report"))
+
+            with it("should keep every hit in the saved report"):
+                expect(self.saved).to(contain("hit number 59."))
