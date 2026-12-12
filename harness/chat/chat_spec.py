@@ -20,7 +20,7 @@ from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.mcp.tool_calls import HeldCall
 from harness.installation.json_file import JsonFile
-from harness.chat.chat import STATE_FILE, SlowCallRequest, CHAT_GONE_SECONDS, IDLE_CHECK_IN_SECONDS, KEPT_MESSAGES, MOST_REFUSALS, REDELIVER_SECONDS, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, Chats, RecordedChatOpener
+from harness.chat.chat import CHECKED_IN_FOLDER, FORGOTTEN_SECONDS, STATE_FILE, SlowCallRequest, CHAT_GONE_SECONDS, IDLE_CHECK_IN_SECONDS, KEPT_MESSAGES, MOST_REFUSALS, REDELIVER_SECONDS, SHOWING_SECONDS, Chat, ChatMessageMayBeShowing, ChatNotConnectedError, Chats, RecordedChatOpener
 from harness.installation.data_class import data_of
 
 CHAT = "ad6c04ab-chat"
@@ -29,6 +29,9 @@ NEW_CHAT_PROMPT = 'Title this session "checkout-flow". You are the chat of the s
 CLOCK = [1000.0]
 # Enough chats gone long ago that reading each one's state would show.
 GONE_CHATS = 5
+# How many chat folders long gone the busy disk holds, and how long each look at a file on it waits.
+BUSY_DISK_GONE_CHATS = 40
+BUSY_DISK_SECONDS = 0.005
 
 
 def _noting_reads(read: list, real):
@@ -37,6 +40,17 @@ def _noting_reads(read: list, real):
         read.append(json_file.path.parent.name)
         return real(json_file, *args, **kwargs)
     return reading
+
+
+def _waiting_on_a_busy_disk(looked: list, chats: Path, real):
+    """Path.stat on a disk so busy each look at a file under chats waits BUSY_DISK_SECONDS, noting the chat folder of
+    each path looked at."""
+    def stat(path, *args, **kwargs):
+        if path.is_relative_to(chats) and path != chats:
+            looked.append(path.relative_to(chats).parts[0])
+            time.sleep(BUSY_DISK_SECONDS)
+        return real(path, *args, **kwargs)
+    return stat
 
 
 def _said(commands: list) -> list[tuple[str, str]]:
@@ -111,6 +125,42 @@ with description("a chat") as self:
         with it("should name the other calls running then, with how long each held its thread"):
             expect(self.sent.text).to(contain("board.show (52 s)"))
 
+    # #212: board.overview waited over 10 s on a busy disk while the live chats were found by checking the state file in
+    # each of 226 chat folders, one at a time: the read must not grow with the chats ever made.
+    with context("with many chat folders long gone beside one live, on a disk so busy each look at a file waits"):
+        with before.each:
+            Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
+            for number in range(BUSY_DISK_GONE_CHATS):
+                gone = self.chats / f"gone-{number}"
+                gone.mkdir()
+                (gone / STATE_FILE).write_text('{"name": "old words", "seen": 1.0}', encoding="utf-8")
+            self.looked = []
+            self.busy = patch.object(Path, "stat", _waiting_on_a_busy_disk(self.looked, self.chats, Path.stat))
+            self.busy.start()
+            self.listed = [chat.id for chat in Chats.load().list()]
+
+        with after.each:
+            self.busy.stop()
+
+        with it("should list the live one, looking at no file of a chat long gone"):
+            expect((self.listed, [folder for folder in self.looked if folder.startswith("gone-")])).to(equal(([CHAT], [])))
+
+    with context("with a chat silent for over a day"):
+        with before.each:
+            Chat.load("silent").check_in(is_busy=False, name="old words")
+            CLOCK[0] += FORGOTTEN_SECONDS + 1
+            self.listed = Chats.load().list()
+
+        with it("should no longer mark it as checked in"):
+            expect((self.chats / CHECKED_IN_FOLDER / "silent").exists()).to(equal(False))
+
+        with context("that checks in again"):
+            with before.each:
+                Chat.load("silent").check_in(is_busy=False, name="new words")
+
+            with it("should list it again"):
+                expect([chat.id for chat in Chats.load().list()]).to(equal(["silent"]))
+
     with context("with no chat checked in"):
         with it("should list no chats"):
             expect(Chats.load().list()).to(be_empty)
@@ -176,14 +226,13 @@ with description("a chat") as self:
 
     # #137: ~/.claude/cdd-chats keeps a folder for every chat that ever checked in, and every board reading parsed each
     # one's state to find the few open. A chat the person archived or closed has no Claude Code process any more.
-    # A chat closed long ago keeps its folder; its state file, written at its last check-in, is old.
+    # A chat closed long ago keeps its folder; it last checked in an hour ago.
     with context("with many chats gone long ago, beside one live"):
         with before.each:
-            Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
-            long_ago = time.time() - 3600
             for number in range(GONE_CHATS):
                 Chat.load(f"gone-{number}").check_in(is_busy=False, name="old words")
-                os.utime(self.chats / f"gone-{number}" / STATE_FILE, (long_ago, long_ago))
+            CLOCK[0] += 3600
+            Chat.load(CHAT).check_in(is_busy=False, name="repo · first words")
             self.read = []
             self.reading = patch.object(JsonFile, "read", _noting_reads(self.read, JsonFile.read))
             self.reading.start()

@@ -30,6 +30,7 @@ from space.kanban.backlog_item import BacklogItem  # noqa: E402
 from space.kanban.board import Stage  # noqa: E402
 from space.kanban.card_name import NAME_LENGTH_LIMIT, BacklogItemTakenError, TicketNameTakenError, TitleNamesNothingError, TitleTooLongError  # noqa: E402
 from harness.graph.violation import Violation  # noqa: E402
+from harness.chat.chat import Chats  # noqa: E402
 from space.kanban.report import ReportRule, ViolationNotInReportError  # noqa: E402
 from space.kanban.session_board_examples import saved_graph, saved_practice  # noqa: E402
 from harness.graph.edge import Edge  # noqa: E402
@@ -1596,6 +1597,22 @@ with description("the board tools") as self:
 
             with it("should stay as small as a ticket with no children"):
                 expect(len(json.dumps(self.overview)) < 40_000).to(be_true)
+
+        # #212: every ticket asks which chat works on it, and the live chats come from the disk, which a busy disk makes
+        # slow: the overview reads them once, however many tickets ask.
+        with context("on a board of several tickets"):
+            with before.all:
+                def lists_of_chats(project: ProjectTools) -> int:
+                    for number in range(5):
+                        project.ticket(f"ticket-{number}", *DISCOVERY_DONE, title=f"Ticket {number}")
+                    with patch.object(Chats, "list", autospec=True, side_effect=lambda chats: []) as listed:
+                        project.call("board.overview")
+                        return listed.call_count
+
+                self.lists = ProjectTools.answer_of(lists_of_chats)
+
+            with it("should read the live chats once"):
+                expect(self.lists).to(equal(1))
 
         # The chat bar reads the overview every turn, so the active ticket in it must not grow with the board: its
         # parent_choices named every ticket, and its stage work, which the chat bar never reads, came too.

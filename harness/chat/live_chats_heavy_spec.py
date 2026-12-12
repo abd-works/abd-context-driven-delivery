@@ -11,13 +11,18 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import be_empty, contain, equal, expect, raise_error
+from expects import be_below, be_empty, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.chat.chat import CHAT_GONE_SECONDS, REDELIVER_SECONDS, Chat, ChatNotConnectedError, Chats
+from harness.chat.chat import CHAT_GONE_SECONDS, FORGOTTEN_SECONDS, REDELIVER_SECONDS, STATE_FILE, Chat, ChatNotConnectedError, Chats
 
 NO_COMPOSER = "the prompt box did not take it (no_composer)"
 REAL_CLOCK = time.time
+# A machine used for months holds this many chat folders, a few of them live.
+MANY_CHATS = 2000
+LIVE_CHATS = 3
+# How long board.overview may spend finding the live chats.
+LIVE_CHATS_READ_SECONDS = 0.1
 
 
 def _clock_moved(seconds: float) -> None:
@@ -112,3 +117,25 @@ with description("live chats") as self:
             message = self.chat.mailbox.message(self.receipt.message)
             expect(f"{message.state}: {message.reason}").to(contain("failed: the mailbox could not read"))
 
+
+    # #212: board.overview waited over 10 s on a busy disk while it looked at the state of every chat folder ever made,
+    # 226 then; a machine used for months holds thousands.
+    with context("with a folder of 2000 chats ever made, a few of them live"):
+        with before.each:
+            long_ago = REAL_CLOCK() - FORGOTTEN_SECONDS * 2
+            for number in range(MANY_CHATS):
+                gone = self.chats / f"gone-{number}"
+                gone.mkdir()
+                (gone / STATE_FILE).write_text(json.dumps({"name": "old words", "seen": long_ago}), encoding="utf-8")
+            for number in range(LIVE_CHATS):
+                Chat.load(f"live-{number}").check_in(name=f"live chat {number}")
+            Chats.load().list()
+            started = time.monotonic()
+            self.listed = [chat.id for chat in Chats.load().list()]
+            self.seconds = time.monotonic() - started
+
+        with it("should list the live chats"):
+            expect(self.listed).to(equal([f"live-{number}" for number in range(LIVE_CHATS)]))
+
+        with it("should read them within the board's budget"):
+            expect(self.seconds).to(be_below(LIVE_CHATS_READ_SECONDS))

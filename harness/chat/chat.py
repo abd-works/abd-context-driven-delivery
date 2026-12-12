@@ -33,6 +33,11 @@ TITLE_READ_SECONDS = 30
 NANOSECONDS_PER_SECOND = 1_000_000_000
 TITLE_MARK = "custom-title"
 STATE_FILE = "chat.json"
+# The folder, beside the chats' own, that holds one empty file for each chat that checked in lately, its modified time
+# the chat's last check-in, so the live chats are found without looking into every chat folder ever made (#212).
+CHECKED_IN_FOLDER = ".checked-in"
+# A chat silent this long is no longer marked as checked in; its next check-in marks it again.
+FORGOTTEN_SECONDS = 24 * 60 * 60
 # Windows refuses to open or rename over a file another process is renaming, for a moment.
 HELD_FILE_ATTEMPTS = 20
 HELD_FILE_PAUSE_SECONDS = 0.01
@@ -311,27 +316,46 @@ class Chats:
         return [chat for chat in (Chat(folder) for folder in self._checked_in_lately()) if chat.is_connected]
 
     def _checked_in_lately(self) -> list[Path]:
-        """The folders of the chats whose state file was written within the time a chat may go without checking in.
-        The folder keeps one for every chat that ever checked in, thousands on a machine used for weeks, and a chat
-        checks in by writing its state, so the file's modified time rules out one long gone without reading it (#137)."""
-        if not self._folder.is_dir():
-            return []
-        since = time.time() - CHAT_GONE_SECONDS
-        with os.scandir(self._folder) as entries:
-            folders = sorted(Path(entry.path) for entry in entries if entry.is_dir())
-        return [folder for folder in folders if self._written_since(folder / STATE_FILE, since)]
-
-    def _written_since(self, state: Path, since: float) -> bool:
-        try:
-            return state.stat().st_mtime >= since
-        except FileNotFoundError:
-            return False
+        """The folders of the chats that checked in within the time a chat may go without checking in. The folder keeps
+        one for every chat that ever checked in, thousands on a machine used for weeks, so each check-in marks its chat
+        in the folder of recent check-ins instead (*CheckIns*), which holds only the chats seen within a day: a busy
+        disk makes each look at a file slow, and one look per chat ever made held the board for seconds (#137, #212)."""
+        return [self._folder / chat for chat in CheckIns(self._folder).since(Chat.clock() - CHAT_GONE_SECONDS)]
 
     @mcp
     @agent_tool
     def open(self, folder: str, prompt: str) -> str:
         """Open a new chat in the Claude app on folder, with prompt filled in; the app asks the person to confirm the folder and send. Answers the link it opened."""
         return self.new_chat(folder, prompt).open()
+
+
+class CheckIns:
+    """The chats that checked in lately, one empty file each in the chats folder's ``CHECKED_IN_FOLDER``, named by the
+    chat and modified at its last check-in, on the chats' clock. Listing them reads one folder that holds only the
+    chats seen within FORGOTTEN_SECONDS, whatever the number of chats ever made; a mark older than that is removed as it
+    is read, and the chat's next check-in marks it again."""
+
+    def __init__(self, chats: Path) -> None:
+        self._folder = chats / CHECKED_IN_FOLDER
+
+    def mark(self, chat: str, at: float) -> None:
+        """Mark chat as checked in at the time at."""
+        self._folder.mkdir(parents=True, exist_ok=True)
+        marked = self._folder / chat
+        marked.touch()
+        os.utime(marked, (at, at))
+
+    def since(self, since: float) -> list[str]:
+        """The chats that checked in at since or later, by name, in order."""
+        if not self._folder.is_dir():
+            return []
+        forgotten = Chat.clock() - FORGOTTEN_SECONDS
+        with os.scandir(self._folder) as entries:
+            # A directory entry carries its modified time on Windows, so no look at each file is made there.
+            marks = {entry.name: entry.stat().st_mtime for entry in entries if entry.is_file()}
+        for chat in [chat for chat, at in marks.items() if at < forgotten]:
+            (self._folder / chat).unlink(missing_ok=True)
+        return sorted(chat for chat, at in marks.items() if at >= since)
 
 
 @identity("id")
@@ -389,6 +413,7 @@ class Chat:
         self._folder.mkdir(parents=True, exist_ok=True)
         state: ChatCheckIn = {"name": name, "is_busy": is_busy, "seen": self.clock(), "folder": folder}
         self._state_file.write({**state, **self._state_file.title_state()})
+        CheckIns(self._folder.parent).mark(self._folder.name, state["seen"])
         self.mailbox.finish_worked_on(is_busy)
         return self.mailbox.take_ready(is_busy)
 
