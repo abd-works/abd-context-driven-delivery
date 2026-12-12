@@ -520,3 +520,40 @@ times), the rules 0.22-0.25 s (`RuleReach._moved` still walks every node), writi
 on the file itself), the TDD overlay 0.13-0.17 s (`CodeReach.carries`, `HeavyExamples` over every observation),
 dropping the file's nodes 0.08 s. Graph load: decoding the saved file and making the saved graph about 1.3 s, the
 edges about 0.6 s (400,000 made twice, once as the saved record and once on the graph), the nodes 0.35 s.
+
+## Robot 10: validate, a node edit's drawings, budget specs (2026-12-12, card 2f5349326f11)
+
+Measured on a copy of this repository (C:/g2f5, the code imported from the main checkout), the server's graph opened
+from its saved file, each run its own CDD home. The plan's budgets are in brackets.
+
+| What was timed | Before | After | Change |
+|---|---|---|---|
+| Validate of the story map fidelity, graph true (2 s) | 4.95 s | 0.66 s | <span style="color:green">better</span> |
+| Validate of the scenarios fidelity, graph true (2 s) | 5.54 s | 0.52 s | <span style="color:green">better</span> |
+| Validate of the Clean Engineering code fidelity, graph true (2 s) | 6.59 s | 1.29 s | <span style="color:green">better</span> |
+| Each validate report's length | 2.4-3.5 million characters | the same, character for character | <span style="color:goldenrod">the same</span> |
+| A story's rename on the story map, every format written, after the first (100 ms) | 2.55-3.6 s | 1.47-1.7 s | <span style="color:green">better</span> |
+| A step's rename in a scenarios file, every format written (100 ms) | 270-650 ms | 257-343 ms | <span style="color:goldenrod">about the same</span> |
+| The story map, thin slice and their four drawings after four renames | | the same as before the change, file by file | <span style="color:goldenrod">the same</span> |
+| The CDD architecture overlay's read, in a one-file refresh (100 ms) | 0.12-0.13 s | not changed | <span style="color:goldenrod">the same</span> |
+| The TDD overlay's read, in a one-file refresh (100 ms) | 0.17-0.19 s | not changed | <span style="color:goldenrod">the same</span> |
+
+- 91bc7666f: a validate of the session's graph reads the checked practices of the graph the server holds
+  (`GraphReads.read_held`, `SavedGraph.from_graph(practices=...)`) instead of writing the saved file and parsing its
+  222 MB back; a report resolves each file its hits name once, not once for each hit (`ReportText._linked`).
+- 55a1a8305: a drawing's render before a node edit, made only for its cell ids, takes the ids of the last render of that
+  drawing while the graph has counted no change since (`RendersKept`, keyed by `build.revision` and the Change Log's
+  `last_position`). A story's rename rendered each of its four drawings twice, before and after.
+- 8f278d8a8: an edit's writes in its other formats hold the graph still, counting its changes
+  (`HeldStill.held(changes)`), so the four drawings are drawn from one story map made from the graph, not one each.
+- c034b8d79: `harness/graph/story_map_budgets_heavy_spec.py` holds validate of one fidelity to the plan's 2 s, and a
+  story's and a step's rename to their measured times with a margin (2.8 s, 0.3 s), on a throwaway project holding
+  this repository's story map, thin slice and scenarios files. The plan's 100 ms is not held yet, so those two budgets
+  say where the edit stands, and should come down as the edit does. No overlay-refresh budget spec is written yet.
+
+Where a story's rename goes now (1.5 s, profiled): the four renders after the edit 0.4 s each in the Stories practice's
+own code (`diagram_story_map`, the drawio and whiteboard `nodes.render`/`save_thin_slice`: the Reading and Board
+robots' code); `OpenedStoryMap._shown_as_held` makes the story map from the graph again twice an edit (0.45 s each,
+from `OpenedModel._save_on_own_lines`); `LinksFollowed.saved_with` 0.3 s. A step's rename: `NodeLines._moved` walks
+every node of every practice on the file's root to move their lines (0.15 s), `LinksFollowed._nodes_linking` 0.3 s,
+`Graph._by_path` gathered again after each edit.
