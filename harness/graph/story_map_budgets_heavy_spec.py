@@ -9,7 +9,9 @@ repository, once it read the graph the server holds rather than its saved file. 
 rename took 1.86 s with every format written on the morning of 2026-12-12 and 0.82 to 0.86 s that afternoon, and 1.07
 to 1.2 s on a copy of the whole repository, most of it making the story map from the graph before the edit and after
 it, and drawing the story map and the thin slice again after it; a step's rename in a scenarios file took 0.11 to
-0.14 s here and 181 to 206 ms on the whole repository. Each edit's budget below is therefore its time here with a
+0.14 s here and 181 to 206 ms on the whole repository. That evening, with the map an edit saved kept for the next call
+and the lines a rename writes over moving no node, a story's rename took 0.66 to 0.68 s here and 0.84 to 0.99 s on the
+whole repository, and a step's 0.083 to 0.097 s here and 119 to 210 ms on the whole repository. Each edit's budget below is therefore its time here with a
 margin for a loaded machine, so an edit that grows slower fails here and says how long it took, and it comes down to
 the plan's as the story map is made and drawn from less."""
 
@@ -48,11 +50,12 @@ _TOOLSETS = (
 )
 # The plan's budget for validate of one fidelity, which it holds.
 _VALIDATE_BUDGET_SECONDS = 2.0
-# A story's rename with every format written: 0.82 to 0.86 s here on 2026-12-12 (card 2f5349326f11, 67b1f8006 and
-# f3a9216f7), so 1.3 s; the plan's budget is 100 ms.
-_STORY_RENAME_BUDGET_SECONDS = 1.3
-# A step's rename in its scenarios file: 0.11 to 0.14 s here on 2026-12-12, so 0.25 s; the plan's budget is 100 ms.
-_STEP_RENAME_BUDGET_SECONDS = 0.25
+# A story's rename with every format written: 0.66 to 0.68 s here on the evening of 2026-12-12 (card 2f5349326f11,
+# 53b7dfc57 and f298717fa), so 1.0 s; the plan's budget is 100 ms.
+_STORY_RENAME_BUDGET_SECONDS = 1.0
+# A step's rename in its scenarios file: 0.083 to 0.097 s here on the evening of 2026-12-12, so 0.2 s; the plan's
+# budget is 100 ms.
+_STEP_RENAME_BUDGET_SECONDS = 0.2
 
 
 class _StoryMapProject:
