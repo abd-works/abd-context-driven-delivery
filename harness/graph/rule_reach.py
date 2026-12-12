@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import PracticeGuidance
 
 # An edge as the reach compares it: the ids of its two nodes, its kind, and its facts as text.
-EdgeKey = tuple[int, str, int, tuple]
+EdgeKey = tuple[str, str, str, tuple]
 # What writes a node's record as text: made once, and without the check for a value holding itself, which facts read
 # from files never do, since every node of the graph is written twice a refresh (card 6f44516a7acf).
 _RECORD_TEXT = json.JSONEncoder(sort_keys=True, default=str, check_circular=False)
@@ -46,11 +46,13 @@ class RuleReach:
             practice.reading.in_graph.edge_index.keep_log()
         # What changed in each practice a check over the whole of it asked about.
         self._changed_in: dict[PracticeGuidance, _PracticeReach] = {}
+        # Each practice's nodes read again the same as the nodes they replace (``same_again``).
+        self._same_again: dict[PracticeGuidance, list[tuple[Node, Node]]] = {}
 
     @cached_property
     def reached(self) -> set[int]:
         """The ids of the nodes the graph holds now that the change reaches."""
-        reached = {end for parent, _kind, child, _facts in self._changed_keys for end in (parent, child)}
+        reached = {id(end) for edge in self._changed_edges for end in (edge.parent, edge.child)}
         moved = self._moved
         reached |= moved.keys()
         for node in moved.values():
@@ -90,20 +92,43 @@ class RuleReach:
         moved."""
         if check.reads_facts is None:
             return True
+        return self._change_in(practice).reaches(check)
+
+    def same_again(self, practice: PracticeGuidance) -> list[tuple[Node, Node]]:
+        """Each node of practice the refresh dropped, with the node it read again under the same identity, in the same
+        place and with the same facts: what a check over the whole practice that does not run again found on the one
+        it found on the other."""
+        self._change_in(practice)
+        return self._same_again[practice]
+
+    def _change_in(self, practice: PracticeGuidance) -> _PracticeReach:
         changed = self._changed_in.get(practice)
         if changed is None:
             changed = self._changed_in[practice] = self._change_of(practice)
-        return changed.reaches(check)
+        return changed
 
     def _change_of(self, practice: PracticeGuidance) -> _PracticeReach:
         """What changed in practice: the types of its nodes that came, went or moved, or now hang below another node, and
         the names of the facts that changed on its nodes, with every fact a node that came or went holds."""
         now = practice.reading.in_graph.nodes()
         held_now = {id(node) for node in now}
-        came_or_went = [node for node in self._held_before.get(practice, []) if id(node) not in held_now]
-        came_or_went += [node for node in now if id(node) not in self._records_before]
-        hung_again = {edge.child.type for edge in self._changed_edges if edge.display == "direct"}
-        changed = _PracticeReach({node.type for node in came_or_went} | hung_again, {fact for node in came_or_went for fact in node.facts})
+        went = {(node.type, node.node_id): node for node in self._held_before.get(practice, []) if id(node) not in held_now}
+        came = [node for node in now if id(node) not in self._records_before]
+        # A node read again under the identity of one the refresh dropped, in the same place with the same facts, did not
+        # change: a refresh of one file reads each of its nodes again, and counting each as come and gone ran every
+        # check over the whole practice that reads its types (card 2f5349326f11). One whose place or facts differ came
+        # and went, as before.
+        again = [(went.pop((node.type, node.node_id)), node) for node in came if (node.type, node.node_id) in went]
+        same = [(before, node) for before, node in again if self._records_before[id(before)] == self._record(node)]
+        self._same_again[practice] = same
+        paired = {id(node) for _before, node in same}
+        came_or_went = [*went.values(), *(before for before, node in again if id(node) not in paired), *(node for node in came if id(node) not in paired)]
+        # The types at either end of an edge of the practice that came, went or changed its facts: a check over the whole
+        # practice reads its edges as well as its nodes.
+        changed_edges = self._changed_edges
+        own = self._changed_of.get(practice, set())
+        linked_again = {end.type for edge in changed_edges if edge.compared_as() in own for end in (edge.parent, edge.child)}
+        changed = _PracticeReach({node.type for node in came_or_went} | linked_again, {fact for node in came_or_went for fact in node.facts})
         for node in now:
             if id(node) in self._moved and id(node) in self._records_before:
                 changed.take(node, self._changed_facts(node))
@@ -188,8 +213,12 @@ class RuleReach:
         before = self._records_before.get(id(node))
         if before is None:
             return set()
-        held, now = json.loads(before)[3], json.loads(self._record(node))[3]
-        return {fact for fact in held.keys() | now.keys() if held.get(fact) != now.get(fact)}
+        return self._facts_between(before, self._record(node))
+
+    def _facts_between(self, before: str, now: str) -> set[str]:
+        """The names of the facts that differ between two records of a node (``_record``)."""
+        held, now_held = json.loads(before)[3], json.loads(now)[3]
+        return {fact for fact in held.keys() | now_held.keys() if held.get(fact) != now_held.get(fact)}
 
     def _record(self, node: Node) -> str:
         """What a rule reads of the node itself: its place and its facts, as text."""

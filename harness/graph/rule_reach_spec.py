@@ -206,3 +206,30 @@ with description("the reach of a refresh, which compares edges by the log each p
 
         with it("should key no edge to compare it"):
             expect(self.keyed).to(be_empty)
+
+
+# Card 2f5349326f11: a price list whose two operations share one body, a finding of a check over the whole practice on
+# a node of the file refreshed; the refresh reads that node again the same as it was.
+_BODY = "        total = 0\n        for line in lines:\n            total += line.price * line.quantity - line.discount\n        return total + self.tax(total)\n"
+_DUPLICATED_PRICE_LIST = (
+    "class PriceList:\n"
+    f"    def total(self, lines: list) -> int:\n{_BODY}\n"
+    f"    def sum_of(self, lines: list) -> int:\n{_BODY}\n"
+    "    def tax(self, total: int) -> int:\n        return total // 10\n"
+)
+_DUPLICATED_SHOP = {**_SHOP, "shop/price_list.py": _DUPLICATED_PRICE_LIST}
+_DUPLICATION_CHECK = "eliminate-duplication"
+
+with description("a graph refreshed with one file whose nodes are read again as they were"):
+    with before.all:
+        self.held, self.progress = _refreshed(_DUPLICATED_SHOP, _DUPLICATED_PRICE_LIST + "\n# priced in cents\n")
+        self.fresh = practice_from_files({**_DUPLICATED_SHOP, "shop/price_list.py": _DUPLICATED_PRICE_LIST + "\n# priced in cents\n"})
+
+    with it("should not run again a check over the whole practice that reads none of what changed"):
+        expect(_checks_run(self.progress)).not_to(contain(_DUPLICATION_CHECK))
+
+    with it("should keep on the node read again what that check found on the node it replaces"):
+        expect([rule for node_id, rule, message in _violations(self.held) if node_id.endswith(":PriceList") or ":PriceList." in node_id or node_id.endswith("PriceList")]).to(contain(_DUPLICATION_CHECK))
+
+    with it("should hold the violations a fresh build of the changed files finds"):
+        expect(_violations(self.held)).to(equal(_violations(self.fresh)))

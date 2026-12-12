@@ -89,7 +89,8 @@ class Edge(Generic[End]):
         self.parent = parent
         self.child = child
         self.facts: EdgeFacts = {}
-        self.keep_facts(facts or {})
+        if facts:
+            self.keep_facts(facts)
 
     @classmethod
     def from_record(cls, record: EdgeRecord) -> Edge[str]:
@@ -97,17 +98,22 @@ class Edge(Generic[End]):
         return Edge(edge_type, str(record["parent"]), str(record["child"]), record.get("facts"))
 
     def compared_as(self) -> tuple:
-        """What tells the edge apart when a refresh compares edges: its ends, its kind and its facts. The facts are a
-        tuple of each name with its values, since nearly every edge holds none and writing each edge's facts as text took
-        seconds on a large graph (card 60058fc5eccd); a fact holding a value no tuple can hold is compared as its text."""
-        return (id(self.parent), self.type.kind, id(self.child), _facts_key(self.facts) if self.facts else ())
+        """What tells the edge apart when a refresh compares edges: its ends by their identities, its kind and its facts.
+        An edge between nodes a refresh read again under the same identities, with the same facts, is the edge it was
+        (card 2f5349326f11). The facts are a tuple of each name with its values, since nearly every edge holds none and
+        writing each edge's facts as text took seconds on a large graph (card 60058fc5eccd); a fact holding a value no
+        tuple can hold is compared as its text."""
+        return (self.parent.node_id, self.type.kind, self.child.node_id, _facts_key(self.facts) if self.facts else ())
 
     def keep_facts(self, facts: EdgeFacts) -> None:
         """Add each value of facts to the fact of its name, once and in the order they come: one class reaching another
         in two ways keeps both. A value is looked for among those kept by a set, not along the list, since a fact can
         hold thousands of values, such as every line one class names another on (card 60058fc5eccd)."""
         for name, values in facts.items():
-            kept = self.facts.setdefault(name, [])
+            kept = self.facts.get(name)
+            if kept is None:
+                self.facts[name] = list(dict.fromkeys(values))
+                continue
             held = set(kept)
             for value in dict.fromkeys(values):
                 if value not in held:
