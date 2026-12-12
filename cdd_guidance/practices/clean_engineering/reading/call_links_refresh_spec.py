@@ -1,6 +1,8 @@
 """The calls a refresh links: only the members of the classes it read again, and of the classes whose files name
-something those classes declare, so a refresh of one file in a graph of many classes works out the reach of a handful
-of members, not of every member the graph holds (#124), and leaves the same calls a whole read leaves."""
+something those classes now declare a different number of times, so a refresh of one file in a graph of many classes
+works out the reach of a handful of members, not of every member the graph holds (#124), and leaves the same calls a
+whole read leaves. A file that calls or names a class read again under the same identity keeps its edges to it
+(card 2f5349326f11), so it is not linked again for that."""
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
@@ -41,8 +43,8 @@ with description("the calls a refresh of one file links"):
         CodeFile.reach_of = self.original
 
     with context("in a graph of many classes"):
-        with it("should work out the reach of the members of the file read again and of the files that name its class"):
-            expect(sorted(set(self.reached))).to(equal(["shop/cart.py", "shop/till.py"]))
+        with it("should work out the reach of the members of the file read again alone, the files that name its class keeping their edges to it"):
+            expect(sorted(set(self.reached))).to(equal(["shop/cart.py"]))
 
         with it("should leave the calls a whole read links"):
             expect(_invokes(self.fixture.practice)).to(equal(self.whole))
@@ -91,8 +93,8 @@ with description("the calls a refresh of one file links, when other files use it
         CodeFile.reach_of = self.original
 
     with context("whose member names stay the same"):
-        with it("should work out the reach of only the file read again and the files that called into it"):
-            expect(sorted(set(self.reached))).to(equal(["shop/cart.py", "shop/till.py"]))
+        with it("should work out the reach of only the file read again, the files that called into it keeping their edges to it"):
+            expect(sorted(set(self.reached))).to(equal(["shop/cart.py"]))
 
         with it("should leave the calls a whole read links"):
             expect(_invokes(self.fixture.practice)).to(equal(self.whole))
@@ -149,8 +151,44 @@ with description("the fields a refresh of one file links"):
         call_links.FieldLinks._link_field = self.original
 
     with context("in a graph of many classes holding others"):
-        with it("should link the fields of the classes of the file read again and of the files that name its class"):
-            expect(sorted(set(self.holders))).to(equal(["shop/till.py"]))
+        with it("should link no field of a file that names its class, which keeps its edges to the class read again"):
+            expect(sorted(set(self.holders))).to(equal([]))
 
         with it("should leave the relationships a whole read relates"):
             expect(_held(self.fixture.practice)).to(equal(self.whole))
+
+
+# Card 2f5349326f11: a refresh keeps the edges into a member read again under the same identity, and a member whose
+# identity is gone takes its callers' files with it, to be linked again.
+_TOTAL_RENAMED = "class Cart:\n    def sum(self) -> int:\n        return 1\n"
+
+with description("the calls a refresh links after a member another file calls is renamed"):
+    with before.all:
+        self.fixture = practice_from_files({"shop/cart.py": _CART, "shop/till.py": _TILL})
+        (self.fixture.root / "shop/cart.py").write_text(_TOTAL_RENAMED, encoding="utf-8")
+        self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+        self.fresh = practice_from_files({"shop/cart.py": _TOTAL_RENAMED, "shop/till.py": _TILL})
+
+    with it("should link the caller's file again"):
+        expect(self.fixture.practice.reading.relinked_files.files).to(equal({"shop/cart.py", "shop/till.py"}))
+
+    with it("should leave the calls a fresh build of the files leaves"):
+        expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
+
+
+with description("the edges into a class a refresh reads again under the same identity"):
+    with before.all:
+        self.fixture = practice_from_files({"shop/cart.py": _CART, "shop/till.py": _TILL})
+        in_graph = self.fixture.practice.reading.in_graph
+        self.before = sorted((edge.kind, edge.parent.node_id, edge.child.node_id) for edge in in_graph.edge_index.of() if edge.parent.source.file == "shop/till.py" and edge.child.source.file == "shop/cart.py")
+        (self.fixture.root / "shop/cart.py").write_text(_CART + "\n# priced in cents\n", encoding="utf-8")
+        self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/cart.py")])
+        self.after = sorted((edge.kind, edge.parent.node_id, edge.child.node_id) for edge in in_graph.edge_index.of() if edge.parent.source.file == "shop/till.py" and edge.child.source.file == "shop/cart.py")
+        self.cart_nodes = {id(node) for node in in_graph.nodes() if node.source.file == "shop/cart.py"}
+        self.ends = [id(edge.child) for edge in in_graph.edge_index.of() if edge.parent.source.file == "shop/till.py" and edge.child.source.file == "shop/cart.py"]
+
+    with it("should keep each edge from the other file to it"):
+        expect(self.after).to(equal(self.before))
+
+    with it("should lead each kept edge to the node read again"):
+        expect([end for end in self.ends if end not in self.cart_nodes]).to(equal([]))

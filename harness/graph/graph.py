@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import copy
 import re
 import threading
 from collections import Counter
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Annotated, Any, Callable, Iterable, Iterator, Optional
 
@@ -1526,6 +1527,19 @@ class PracticeNodes:
         return found
 
 
+@dataclass(frozen=True)
+class CarriedEdge:
+    """An edge a refresh dropped from a node it kept (parent) to a node it dropped, held by holder's edges, made again
+    to the node read again under the child's identity."""
+
+    holder: PracticeGuidance
+    type: EdgeType
+    parent: Node
+    child_type: str
+    child_id: str
+    facts: dict
+
+
 class PracticeLoading:
     """What a load, a refresh, or a restore does to the nodes one practice holds, which its part of the graph makes
     once and keeps (``practice.reading.in_graph.loading``): open the practice on a root with its root node alone, close
@@ -1539,6 +1553,9 @@ class PracticeLoading:
         # The file of each node the last refresh kept that lost an edge to a node it dropped (``lost_edge``): what it
         # reached there is worked out again.
         self.unlinked_files: set[str] = set()
+        # The edges the last refresh dropped from a node it kept to a node of this practice it dropped, each to be made
+        # again to the node read again under the same identity (``carry_edges``).
+        self._carried: list[CarriedEdge] = []
 
     def open(self, root: Path | None) -> None:
         """Read the practice from root, starting from its root node alone."""
@@ -1582,6 +1599,33 @@ class PracticeLoading:
         """Keep that node, kept by the refresh, lost an edge to a node the refresh dropped."""
         if node.source.file:
             self.unlinked_files.add(node.source.file)
+
+    def carry(self, holder: PracticeGuidance, edge: Edge) -> None:
+        """Keep edge, one of holder's, which the refresh dropped from a node it kept to a node of this practice it
+        dropped, to be made again once the practice has read its files again (``carry_edges``)."""
+        child = edge.child
+        self._carried.append(CarriedEdge(holder, edge.type, edge.parent, child.type, child.node_id, dict(edge.facts)))
+
+    def carry_edges(self) -> None:
+        """Make each edge the refresh dropped from a node it kept to a node of this practice again, to the node read
+        again under the same identity, with its facts; the node it came from loses the edge when no node holds that
+        identity now, so what it reaches is worked out again. A practice calls it once it has read its files and before
+        it links them: a refresh of a much-used file dropped every edge into it, and linking again every file that
+        imports it took most of six seconds on this repository (card 2f5349326f11)."""
+        carried, self._carried = self._carried, []
+        for edge in carried:
+            now = self._part.node(edge.child_id)
+            if now is not None and now.type == edge.child_type and now.practice is not None:
+                edge.holder.reading.in_graph.edge_index.record(edge.type, edge.parent, now, copy.deepcopy(edge.facts) or None)
+            else:
+                holder = edge.parent.practice
+                if holder is not None:
+                    holder.reading.in_graph.loading.lost_edge(edge.parent)
+
+    @property
+    def carries(self) -> bool:
+        """Whether a refresh left edges for this practice to make again."""
+        return bool(self._carried)
 
     def _under_any(self, file: str, folders: set[str]) -> bool:
         """Whether file, a path from the practice's source root, lies under one of folders, given from the same root."""

@@ -60,11 +60,11 @@ class RelinkedFiles:
 
 
 def changed_names(read_now: list, forgotten: Counter) -> set[str]:
-    """The names a refresh changed what a file's code can reach by: every class name read now or dropped, since a file
-    naming one may import or annotate the class's new node, and each name declared a different number of times now
-    (``names_declared_differently``)."""
-    classes = {node.name for node in read_now if node.type == _CLASS_TYPE} | {name for kind, name in forgotten if kind == _CLASS_TYPE}
-    return classes | names_declared_differently(read_now, forgotten)
+    """The names a refresh changed what a file's code can reach by: each class or member name declared a different
+    number of times now (``names_declared_differently``). A class read again under its identity keeps every edge into
+    it (``PracticeLoading.carry_edges``), so a file that imports or annotates it reaches it still; one whose identity is
+    gone loses those edges, and its file links again for that."""
+    return names_declared_differently(read_now, forgotten)
 
 
 def names_declared_differently(read_now: list, forgotten: Counter) -> set[str]:

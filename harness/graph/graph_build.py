@@ -941,14 +941,28 @@ class GraphBuild:
         lost: list[Node] = []
         for practice in opened:
             edges = practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
-            if any(edge.kind != LINKS and not self._made_by_a_later_reader(practice, edge, dropped) for edge in edges):
+            carried = [edge for edge in edges if self._carried(practice, edge, dropped)]
+            kept = [edge for edge in edges if not any(edge is held for held in carried)] if carried else edges
+            if any(edge.kind != LINKS and not self._made_by_a_later_reader(practice, edge, dropped) for edge in kept):
                 changed.add(practice)
-            lost.extend(end for edge in edges for end in (edge.parent, edge.child) if id(end) not in dropped and end.practice is not None)
+            lost.extend(end for edge in kept for end in (edge.parent, edge.child) if id(end) not in dropped and end.practice is not None)
         for end in lost:
             holder = self.graph.practices.opened.get(end.practice.key)
             if holder is not None:
                 holder.reading.in_graph.loading.lost_edge(end)
         return changed
+
+    def _carried(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
+        """Whether edge, one of practice's that the refresh dropped, leads from a node it kept to a node it dropped of a
+        practice that makes such edges again to the node read again under the same identity (``carries_edges``); if so,
+        that practice keeps it to make again, and the kept node loses it only when no node holds that identity then."""
+        child = edge.child
+        if id(edge.parent) in dropped or id(child) not in dropped or child.practice is None or edge.parent.practice is None:
+            return False
+        if not child.practice.reading.carries_edges:
+            return False
+        child.practice.reading.in_graph.loading.carry(practice, edge)
+        return True
 
     def _made_by_a_later_reader(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
         """Whether edge, one of practice's that a refresh dropped, was made by the practice of its dropped end, which

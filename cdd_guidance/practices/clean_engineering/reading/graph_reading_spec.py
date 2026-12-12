@@ -621,7 +621,8 @@ with description("Clean Engineering reading code into its graph"):
                 "shop/cart.py": "class Line:\n    pass\n", "shop/basket.py": "class Basket:\n    pass\n", "pos/till.py": till,
                 "shop/.context/module-context.md": "# Shop\n", "pos/.context/module-context.md": "# Pos\n", "pos/.context/pos-model.md": model,
             })
-            (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    pass  # read again\n", encoding="utf-8")
+            # The basket now declares a member named line, a word the till's code holds, so the till's file links again.
+            (self.fixture.root / "shop/basket.py").write_text("class Basket:\n    def line(self) -> int:\n        return 0\n", encoding="utf-8")
             self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/basket.py")])
 
         with it("should link the till's file again"):

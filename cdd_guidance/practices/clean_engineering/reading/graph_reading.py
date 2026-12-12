@@ -62,6 +62,9 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
 
     class_types = ("OoadClass",)
     member_types = ("Operation", "Property")
+    # A refresh makes each edge into a class or member it read again to the node read under the same identity, so the
+    # files that call or name it keep their links (``PracticeLoading.carry_edges``).
+    carries_edges = True
     class_node_type = "OoadClass"
     folder_types = frozenset(FOLDER_TYPES)
     types = CodeNodeTypes()

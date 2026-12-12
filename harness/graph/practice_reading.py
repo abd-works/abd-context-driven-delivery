@@ -38,6 +38,11 @@ class PracticeReading:
     """The practices whose nodes this one reads while it reads its own, by their classes; the graph reads them first, so
     this one links its nodes to theirs once its own are read."""
 
+    carries_edges: bool = False
+    """Whether the practice makes again, once it has read its files on a refresh and before it links them, each edge the
+    refresh dropped from a node it kept to one of its nodes read again (``PracticeLoading.carry_edges``): such a node
+    then keeps what reaches it. A practice that does not loses those edges, and the files that held them link again."""
+
     node_types: tuple[str, ...] = ()
     """Node types the graph explorer offers for this practice even before any node of them is read."""
 
