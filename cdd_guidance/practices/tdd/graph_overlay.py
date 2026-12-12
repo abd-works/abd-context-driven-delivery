@@ -272,33 +272,37 @@ class TestFileCalls:
     """The members each test file's code calls, kept from one read of a graph to the refreshes after it: walking the code
     of every test file again on each refresh took most of a minute on a large repository, whatever file changed. A
     refresh walks a test file again only when what it calls may have changed: its text changed, Clean Engineering's
-    read links the file again or the file names a class or member the read changed (*RelinkedFiles*), or a member it
-    called is gone from the graph, as one a refresh read again is. A whole read of the code walks every file again."""
+    read links the file again, the file names a class or a module function the read changed, or it called, or looked up
+    and missed, a member of a changed name on a class related to one declaring it (*ChangedDeclarations*), or a member
+    it called is gone from the graph, as one a refresh read again is. A whole read of the code walks every file again."""
 
     def __init__(self) -> None:
         self._in_graph: object | None = None
         self._relinked: object | None = None
-        # Each test file's text as last walked, with the members it called then, by the file's path.
-        self._calls: dict[str, tuple[str, list[Node]]] = {}
+        # Each test file's text as last walked, with the members it called then and those it looked up on a class and
+        # reached none by (``looked_up_unreached``), by the file's path.
+        self._calls: dict[str, tuple[str, list[Node], list[str]]] = {}
 
     def called(self, clean_reading, texts: dict[str, str]) -> list[Node]:
         """The members the code of each test file in texts calls, by its path, walked again only when it may call others
         now."""
         self._forget_on_whole_read(clean_reading)
-        relinked = clean_reading.relinked_files if self._relinked is clean_reading.relinked_files else None
+        relinked = clean_reading.relinked_files if self._relinked is not clean_reading.relinked_files else None
         self._relinked = clean_reading.relinked_files
         in_graph = clean_reading.in_graph
         held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
-        walked: dict[str, tuple[str, list[Node]]] = {}
+        walked: dict[str, tuple[str, list[Node], list[str]]] = {}
         for file, text in texts.items():
             if not is_code_file(file):
                 continue
             kept = self._calls.get(file)
             if kept is None or self._may_call_others(file, text, kept, relinked, held):
-                kept = (text, clean_reading.code_index.file(file).members_called_in(CodeSpan(CodeSpan.code_of(text))))
+                reach = clean_reading.code_index.file(file).reach_of(CodeSpan(CodeSpan.code_of(text)))
+                members = list(dict.fromkeys(reach.members))
+                kept = (text, members, reach.looked_up_unreached(members))
             walked[file] = kept
         self._calls = walked
-        return [member for _text, members in walked.values() for member in members]
+        return [member for _text, members, _unreached in walked.values() for member in members]
 
     def _forget_on_whole_read(self, clean_reading) -> None:
         """Forget every file walked when the graph is another, or Clean Engineering read the whole of it again since."""
@@ -308,11 +312,14 @@ class TestFileCalls:
             self._in_graph = clean_reading.in_graph
             self._calls = {}
 
-    def _may_call_others(self, file: str, text: str, kept: tuple[str, list[Node]], relinked, held: set[int]) -> bool:
+    def _may_call_others(self, file: str, text: str, kept: tuple[str, list[Node], list[str]], relinked, held: set[int]) -> bool:
         """Whether the test file at file may call other members than it did when it was walked: its text changed, a
-        member it called is gone, or Clean Engineering's read since links it again or changed a name it writes. relinked
-        is none when Clean Engineering read nothing since the last walk."""
-        was, members = kept
+        member it called is gone, or Clean Engineering's read since links it again or changed what its code reaches by.
+        relinked is none when Clean Engineering read nothing since the last walk."""
+        was, members, unreached = kept
         if was != text or any(id(member) not in held for member in members):
             return True
-        return relinked is not None and (file in relinked.files or names_any(text, relinked.changed_names))
+        declared = relinked.declarations if relinked is not None else None
+        if declared is None:
+            return False
+        return relinked.links(file) or names_any(text, declared.names_found_by_word) or declared.changes_reach(unreached, members)

@@ -41,9 +41,11 @@ WRITTEN_IN_FACT = "written_in"
 # what the graph was made from (``GraphManifest``) beside its practices; shape 9 keeps each source a practice could not
 # read (``unreadable_sources``) as a file and a reason, where shape 8 kept a "path: reason" string; shape 10 marks each
 # relationship Clean Engineering reads from a class's field as read (``reached``), so a refresh makes it again, where
-# shape 9 kept it unmarked, like one a person wrote. A node is named by its path, so an ``identity`` key an older
+# shape 9 kept it unmarked, like one a person wrote; shape 11 keeps each lookup Clean Engineering's code made of a member
+# on a class that reached no member (``looked_up_unreached``), which a refresh follows to the files a new member changes,
+# and which a graph of shape 10 lacks for every member. A node is named by its path, so an ``identity`` key an older
 # graph.json still writes on a node is not read.
-SAVED_SHAPE_VERSION = 10
+SAVED_SHAPE_VERSION = 11
 
 # What a node knows about itself beyond its place, by name, as a graph's parser read it and ``graph.json`` keeps it.
 # One fact a node records: plain JSON data, as a parser read it.

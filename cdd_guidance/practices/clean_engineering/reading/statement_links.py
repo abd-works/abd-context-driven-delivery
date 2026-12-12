@@ -20,6 +20,7 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
 )
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached, keep_module_looked_up_unreached
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -78,7 +79,9 @@ class StatementLinks:
         code_file = self._index.file(file)
         lines = self._index.answers.text_of(file).split("\n")
         statements = _outside(lines, spans, _SCRIPT_IMPORT if code_file.is_script else _PYTHON_IMPORT)
-        self._relate(folder, code_file.reach_of(CodeSpan(CodeSpan.code_of(statements))), MODULE_STATEMENTS)
+        reach = code_file.reach_of(CodeSpan(CodeSpan.code_of(statements)))
+        self._relate(folder, reach, MODULE_STATEMENTS)
+        keep_module_looked_up_unreached(folder, file, reach.looked_up_unreached(reach.members))
 
     def _link_class(self, declared: "Node", members: "list[Node]") -> None:
         """Join what the class's own statements reach, its attributes' initializers built with the class, and its
@@ -97,7 +100,9 @@ class StatementLinks:
         spans = [(member.source.start_line - first + 1, member.source.end_line - first + 1) for member in members]
         statements = _outside(unheaded.split("\n"), spans, None)
         span = CodeSpan(CodeSpan.code_of(statements), declared, creates=CREATED_WITH_THE_CLASS)
-        self._relate(declared, code_file.reach_of(span), CLASS_STATEMENTS)
+        reach = code_file.reach_of(span)
+        self._relate(declared, reach, CLASS_STATEMENTS)
+        keep_looked_up_unreached(declared, reach.looked_up_unreached(reach.members))
 
     def _relate(self, user: "Node", reach: SpanReach, through: str) -> None:
         """Record that user invokes each member reach found, and depends on each other class it reaches."""

@@ -24,6 +24,7 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
     THROUGH_FACT,
 )
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import UNRESOLVED_CALLS_FACTS
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 
 if TYPE_CHECKING:
@@ -204,6 +205,7 @@ class CallLinks:
             called = [member for member in dict.fromkeys(reach.members) if member is not caller]
             for member in called:
                 self._graph.edges.relate("invokes", caller, member, reach.named_on(member, caller.source.start_line))
+            keep_looked_up_unreached(caller, reach.looked_up_unreached(called))
             if not called and self._calls_nothing_by_design(caller):
                 caller.set_fact(EXEMPT_FACT, ["invokes"])
             owner = self._index.class_declaring(caller)

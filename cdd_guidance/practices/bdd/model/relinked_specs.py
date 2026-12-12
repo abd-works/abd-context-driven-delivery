@@ -1,6 +1,8 @@
 """RelinkedSpecs. The spec files whose observations a refresh links again: each spec it read again; each spec holding a
-block that lost an edge to a node the refresh dropped, since what it drove there is a new node now; each spec naming
-what Clean Engineering's refresh changed (``RelinkedFiles.changed_names``); and each spec holding, or naming, test
+block that lost an edge to a node the refresh dropped, since what it drove there is a new node now; each spec whose
+observations may reach other code now: one naming a class or a module function Clean Engineering's refresh declared a
+different number of times, or one whose observation drove, or looked up and missed, a member of a changed name on a
+class related to one declaring it (``ChangedDeclarations``); and each spec holding, or naming, test
 support whose calls the refresh may have changed: a member of test code read again, or one Clean Engineering linked
 again that now calls other members than it did, or one that calls such a member, however many helpers away, since an observation drives the code through what its helpers
 call. A helper written in a spec is that spec's own, so the spec holding it is linked again, never every spec that
@@ -11,7 +13,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles, names_any
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import LOOKED_UP_UNREACHED_FACT, RelinkedFiles, names_any
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -34,10 +36,24 @@ class RelinkedSpecs:
         specs = {node.source.file for node in in_graph.nodes("Spec") if node.source.file}
         read = {node.source.file for node in read_now if node.source.file}
         support = self._support_reached(bdd, clean)
-        names = relinked.changed_names | {node.name for node in support if node.source.file not in specs}
+        declared = relinked.declarations
+        names = (declared.names_found_by_word if declared is not None else set()) | {node.name for node in support if node.source.file not in specs}
         text_of = clean.code_index.answers.text_of
         named = {file for file in specs - read if names_any(text_of(file), names)}
-        self._files = read | (in_graph.loading.unlinked_files & specs) | ({node.source.file for node in support} & specs) | named
+        self._files = read | (in_graph.loading.unlinked_files & specs) | ({node.source.file for node in support} & specs) | named | self._reaching_other_code(bdd, relinked)
+
+    def _reaching_other_code(self, bdd: "PracticeReading", relinked: RelinkedFiles) -> set[str]:
+        """The specs one of whose observations drove, or looked up and missed, a member of a name Clean Engineering's
+        refresh declared on a class related to one declaring it before or now, so it may drive other code now."""
+        declared = relinked.declarations
+        if declared is None:
+            return set()
+        return {
+            node.source.file
+            for node in bdd.in_graph.nodes("Observation")
+            if node.source.file
+            and declared.changes_reach(node.data.get(LOOKED_UP_UNREACHED_FACT), [edge.child for edge in node.graph.edges.from_parent("invokes", node)])
+        }
 
     def _support_reached(self, bdd: "PracticeReading", clean: "PracticeReading") -> list[Node]:
         """The members of test code whose calls the refresh may have changed: each read again, and each Clean

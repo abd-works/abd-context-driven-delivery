@@ -206,3 +206,118 @@ with description("the files a refresh of a file that calls into another links"):
 
     with it("should leave the calls a whole read links"):
         expect(_invokes(self.fixture.practice)).to(equal(self.whole))
+
+
+# Card 2f5349326f11: a class added that declares a member name many other classes declare, as `__init__` or `label`, is
+# reached only by code that looks that member up on it or on a class related to it; every other file that writes the
+# name, for a member of its own or a call on an unrelated class, keeps its edges.
+_TAGGED = {
+    "shop/tag.py": "class Tag:\n    def __init__(self) -> None:\n        self.text = 'tag'\n\n    def label(self) -> str:\n        return self.text\n",
+    **{
+        f"shop/rack_{number}.py": (
+            f"from shop.tag import Tag\n\n\nclass Rack{number}:\n    def __init__(self) -> None:\n        self.tag = Tag()\n\n"
+            f"    def show(self, tag: Tag) -> str:\n        return tag.label()\n"
+        )
+        for number in range(4)
+    },
+    "shop/box.py": "class Box:\n    def size(self) -> int:\n        return 1\n",
+    "shop/shelf.py": "from shop.box import Box\n\n\nclass Shelf:\n    def show(self, box: Box) -> str:\n        return box.label()\n",
+}
+_BADGE = "class Badge:\n    def __init__(self) -> None:\n        self.text = 'badge'\n\n    def label(self) -> str:\n        return self.text\n"
+_BOX_LABELLED = "class Box:\n    def size(self) -> int:\n        return 1\n\n    def label(self) -> str:\n        return 'box'\n"
+
+
+def _refreshed(files: dict, changed: str, text: str):
+    """A practice read from files, then refreshed after changed is written with text; with a practice read anew."""
+    fixture = practice_from_files(files)
+    (fixture.root / changed).write_text(text, encoding="utf-8")
+    fixture.practice.reading.graph.refresh([str(fixture.root / changed)])
+    return fixture, practice_from_files({**files, changed: text})
+
+
+with description("the files a refresh links after a class is added that declares member names other classes declare"):
+    with before.all:
+        self.fixture, self.fresh = _refreshed(_TAGGED, "shop/badge.py", _BADGE)
+
+    with it("should link the new class's file alone, the files that write those names for other classes keeping their edges"):
+        expect(self.fixture.practice.reading.relinked_files.files).to(equal({"shop/badge.py"}))
+
+    with it("should leave the calls a fresh build of the files leaves"):
+        expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
+
+
+with description("the files a refresh links after a class gains a member a call on it looked up and found nowhere"):
+    with before.all:
+        self.fixture, self.fresh = _refreshed(_TAGGED, "shop/box.py", _BOX_LABELLED)
+
+    with it("should link the file whose call looked it up on that class, not the files that call it on another class"):
+        expect(self.fixture.practice.reading.relinked_files.files).to(equal({"shop/box.py", "shop/shelf.py"}))
+
+    with it("should leave the calls a fresh build of the files leaves"):
+        expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
+
+
+# Seed: a base class weighing itself, a kit extending it with nothing of its own, a call weighing a kit, which reaches
+# the base's operation, and a call sizing a kit, which reaches nothing.
+_KITS = {
+    "shop/base.py": "class Base:\n    def weight(self) -> int:\n        return 1\n",
+    "shop/kit.py": "from shop.base import Base\n\n\nclass Kit(Base):\n    def name(self) -> str:\n        return 'kit'\n",
+    "shop/scale.py": "from shop.kit import Kit\n\n\nclass Scale:\n    def weigh(self, kit: Kit) -> int:\n        return kit.weight()\n",
+    "shop/ruler.py": "from shop.kit import Kit\n\n\nclass Ruler:\n    def measure(self, kit: Kit) -> int:\n        return kit.size()\n",
+    "shop/other.py": "class Other:\n    def weight(self) -> int:\n        return 2\n\n    def size(self) -> int:\n        return 2\n",
+}
+_BASE_SIZED = "class Base:\n    def weight(self) -> int:\n        return 1\n\n    def size(self) -> int:\n        return 1\n"
+_KIT_WEIGHED = "from shop.base import Base\n\n\nclass Kit(Base):\n    def name(self) -> str:\n        return 'kit'\n\n    def weight(self) -> int:\n        return 3\n"
+
+with description("the files a refresh links after a class gains a member that a class extending it inherits"):
+    with before.all:
+        self.fixture, self.fresh = _refreshed(_KITS, "shop/base.py", _BASE_SIZED)
+
+    with it("should link the file that looked it up on the extending class"):
+        expect(self.fixture.practice.reading.relinked_files.files).to(equal({"shop/base.py", "shop/ruler.py"}))
+
+    with it("should leave the calls a fresh build of the files leaves"):
+        expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
+
+
+with description("the files a refresh links after a class overrides a member it inherited"):
+    with before.all:
+        self.fixture, self.fresh = _refreshed(_KITS, "shop/kit.py", _KIT_WEIGHED)
+
+    with it("should link the file whose call reached the member it overrides"):
+        expect("shop/scale.py" in self.fixture.practice.reading.relinked_files.files).to(equal(True))
+
+    with it("should not link the file declaring a member of that name on an unrelated class"):
+        expect("shop/other.py" in self.fixture.practice.reading.relinked_files.files).to(equal(False))
+
+    with it("should leave the calls a fresh build of the files leaves"):
+        expect(_invokes(self.fixture.practice)).to(equal(_invokes(self.fresh.practice)))
+
+
+# Card 2f5349326f11: a class's dependencies are dropped by the file of the class a refresh links again, so it makes again
+# the one a property its model document describes gives it, though the document was not read again: here the ledger is
+# linked again for its call of a size the book comes to declare.
+_LEDGER_DOCUMENTED = {
+    "shop/.context/shop-model.md": "# shop\n\n## Ledger <<Entity>>\n\n------\n+ journal: Journal\n----\n",
+    "shop/ledger.py": "from shop.book import Book\n\n\nclass Ledger:\n    def total(self, book: Book) -> int:\n        return book.size()\n",
+    "shop/journal.py": "class Journal:\n    def lines(self) -> int:\n        return 1\n",
+    "shop/book.py": "class Book:\n    def pages(self) -> int:\n        return 1\n",
+}
+_BOOK_SIZED = "class Book:\n    def pages(self) -> int:\n        return 1\n\n    def size(self) -> int:\n        return 2\n"
+
+
+def _depends(practice) -> list:
+    """Each dependency between classes the practice holds, by the two classes' names."""
+    in_graph = practice.reading.in_graph
+    return sorted((edge.parent.name, edge.child.name) for edge in in_graph.edge_index.of("dependsOn") if edge.parent.type == "OoadClass")
+
+
+with description("the dependencies a refresh makes for a class it links again, whose model document describes a property"):
+    with before.all:
+        self.fixture, self.fresh = _refreshed(_LEDGER_DOCUMENTED, "shop/book.py", _BOOK_SIZED)
+
+    with it("should link the class's file again, not read its model document"):
+        expect(self.fixture.practice.reading.relinked_files.files).to(equal({"shop/book.py", "shop/ledger.py"}))
+
+    with it("should keep the dependency the documented property gives the class, as a fresh build of the files does"):
+        expect(_depends(self.fixture.practice)).to(equal(_depends(self.fresh.practice)))

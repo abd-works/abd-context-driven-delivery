@@ -113,3 +113,60 @@ with description("the specs a refresh of test support links"):
     with context("that now calls another member of the code"):
         with it("should link the spec that calls it as a fresh build links it"):
             expect(_observation_links(self.graph)).to(equal(_observation_links(self.fresh)))
+
+
+# Card 2f5349326f11: a class that comes to declare a member name another class declares, a total the shelf comes to
+# keep beside the cart's, changes nothing a spec calling the cart's total drives, so the spec is not linked again for
+# the word; a refresh linked again every spec writing it, most of ten seconds of a refresh of this repository.
+_SHELF_TOTALLED = "class Shelf:\n    def count(self) -> int:\n        total = 2\n        return total\n\n    def total(self) -> int:\n        return 3\n"
+
+
+with description("the specs a refresh links when a class comes to declare a member another class declares"):
+    with before.all:
+        self.fixture = RuleFixture(Bdd, _FILES, beside=(CleanEngineering,))
+        self.graph = self.fixture.practice.reading.graph
+        (self.fixture.root / "src/shop/shelf.py").write_text(_SHELF_TOTALLED, encoding="utf-8")
+        self.counted = _CountedLinks()
+        self.counted.start()
+        self.graph.refresh([str(self.fixture.root / "src/shop/shelf.py")])
+        self.counted.stop()
+        self.fresh = _whole({**_FILES, "src/shop/shelf.py": _SHELF_TOTALLED})
+
+    with after.all:
+        self.counted.stop()
+
+    with it("should link only the specs whose observations reached the shelf"):
+        expect(sorted(set(self.counted.files))).to(equal(["src/shop/shelf_spec.py", "src/shop/shelved_spec.py"]))
+
+    with it("should leave the links a fresh build of the files links"):
+        expect(_observation_links(self.graph)).to(equal(_observation_links(self.fresh)))
+
+
+# A spec calling a member on a class that declares none of that name, a shelf asked for a total before it keeps one,
+# reaches the shelf's new total once it declares one, so the spec is linked again then.
+_SHELF_TOTAL_SPEC = (
+    "from mamba import description, it\n\nfrom src.shop.shelf import Shelf\n\n"
+    "with description('a shelf'):\n    with it('should total its books'):\n        Shelf().total()\n"
+)
+
+
+with description("the specs a refresh links when a class comes to declare a member a spec looked up on it and missed"):
+    with before.all:
+        files = {**_FILES, "src/shop/shelf_total_spec.py": _SHELF_TOTAL_SPEC}
+        self.fixture = RuleFixture(Bdd, files, beside=(CleanEngineering,))
+        self.graph = self.fixture.practice.reading.graph
+        (self.fixture.root / "src/shop/shelf.py").write_text(_SHELF_TOTALLED, encoding="utf-8")
+        self.counted = _CountedLinks()
+        self.counted.start()
+        self.graph.refresh([str(self.fixture.root / "src/shop/shelf.py")])
+        self.counted.stop()
+        self.fresh = _whole({**files, "src/shop/shelf.py": _SHELF_TOTALLED})
+
+    with after.all:
+        self.counted.stop()
+
+    with it("should link the spec that looked the member up"):
+        expect("src/shop/shelf_total_spec.py" in self.counted.files).to(equal(True))
+
+    with it("should leave the links a fresh build of the files links"):
+        expect(_observation_links(self.graph)).to(equal(_observation_links(self.fresh)))

@@ -22,6 +22,7 @@ from harness.graph.model_node import schema_sync_paused
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile, CodeSpan
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.source_code import ClassReference, ScriptImports
 from cdd_guidance.practices.bdd.model.realization import RealizationSpec, is_bdd_realization
@@ -384,26 +385,34 @@ class _SpecLinks:
             enclosing = self._enclosing(index)
             setups = [self._setup_code(block) for block in enclosing]
             own = _SpecCode(node.source.text)
+            # Each member the observation's code and its setups looked up on a class and reached no code under test by.
+            unreached: list[str] = []
             # The setups run before the observation, outermost first, so each makes the locals the observation uses.
             before = "\n".join(code.code for code in reversed(setups))
-            invoked = self._tool_operations(own) + self._called_in(own, before)
+            invoked = self._tool_operations(own) + self._called_in(own, before, unreached)
             # The nearest block that has a setup gives the event; a block with none passes to the one around it.
             at = next((index for index, code in enumerate(setups) if code.code.strip()), None)
             if at is not None:
                 setup = setups[at]
-                found = self._tool_operations(setup) + self._called_in(setup, "\n".join(code.code for code in reversed(setups[at + 1:])))
+                found = self._tool_operations(setup) + self._called_in(setup, "\n".join(code.code for code in reversed(setups[at + 1:])), unreached)
                 invoked = found + [member for member in invoked if member not in found]
             for member in dict.fromkeys(invoked):
                 self._graph.edges.relate("invokes", node, member)
                 self._graph.edges.relate("invokedBy", member, node)
+            keep_looked_up_unreached(node, sorted(set(unreached)))
 
-    def _called_in(self, code: "_SpecCode", before: str) -> list[Node]:
+    def _called_in(self, code: "_SpecCode", before: str, unreached: list[str]) -> list[Node]:
         """The members of the code under test the code calls and reads, after the code before it, directly or through
         the test support and the spec's own helpers it calls; a call that carries a tool by its name is transport, not
-        the act, so it is none of them."""
+        the act, so it is none of them. Each member the code looked up on a class and reached no code under test by,
+        test support's included, is added to unreached, so a refresh that declares such a member on a related class
+        links the spec again (``RelinkedSpecs``)."""
+        reach = self._file.reach_of(CodeSpan(code.code, None, {}, before))
+        members = list(dict.fromkeys(reach.members))
+        unreached.extend(reach.looked_up_unreached([member for member in members if member.source.file and not self._test_code.is_test_code(member.source.file)]))
         return [
             driven
-            for member in self._file.members_called_in(CodeSpan(code.code, None, {}, before))
+            for member in members
             if member.source.file and member.name not in code.transports
             for driven in self._driven_by(member)
         ]

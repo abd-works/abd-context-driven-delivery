@@ -1554,6 +1554,9 @@ class PracticeLoading:
         # The type and name of each node the last refresh dropped (``forget_files``), counted, since one of two nodes of
         # a name going changes what a call of that name reaches.
         self.forgotten_names: Counter[tuple[str, str]] = Counter()
+        # The type, name and owner fact of each node the last refresh dropped, as the reading that held it names its
+        # owner: a member's class, so a reading can tell whose member went, not only that one of that name did.
+        self.forgotten_owners: list[tuple[str, str, object]] = []
         # The file of each node the last refresh kept that lost an edge to a node it dropped (``lost_edge``): what it
         # reached there is worked out again.
         self.unlinked_files: set[str] = set()
@@ -1591,6 +1594,7 @@ class PracticeLoading:
         # What the refresh dropped, by type and name: a call elsewhere that named one of them may join another node now,
         # as one of two members of a name joins the other once its file is deleted.
         self.forgotten_names = Counter((node.type, node.name) for node in forgotten)
+        self.forgotten_owners = [(node.type, node.name, node.get_fact("owner")) for node in forgotten]
         self.unlinked_files = set()
         return self._part.drop(forgotten)
 

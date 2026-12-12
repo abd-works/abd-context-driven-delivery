@@ -181,3 +181,19 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))
+
+    # Card 2f5349326f11: a class that comes to declare a member name another class declares, which steps call on that
+    # other class, as the event of an order paid loading itself beside the repository that loads orders, changes nothing
+    # those steps reach; linking again every step that writes the word took most of ten seconds of a refresh of this
+    # repository.
+    with context("that adds an operation under a name steps call on another class"):
+        with before.all:
+            self.loading = [node.node_id for kind in ("Given", "When", "Then") for node in self.project.stories.nodes(kind) if ".load(" in str(node.get_fact("body_text") or "")]
+            self.counted = _edited(self.project, _ORDER_PAID, "        self.deliveryAddress = deliveryAddress\n", "        self.deliveryAddress = deliveryAddress\n\n    def load(self) -> None:\n        return None\n")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should link again none of the steps that load an order from the repository"):
+            expect(bool(self.loading) and set(self.loading) & set(self.counted.code)).to(equal(set()))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))

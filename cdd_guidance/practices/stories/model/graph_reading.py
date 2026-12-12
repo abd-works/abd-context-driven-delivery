@@ -22,6 +22,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, SpanReach
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryPartsAsRead
 from cdd_guidance.practices.stories.model.markdown.thin_slice import ThinSlice
@@ -660,6 +661,7 @@ class StoryLinks:
         code = CodeSpan.code_of(step.get_fact("body_text") or "")
         step.set_fact("calls_reach", self._calls_reach(step, set(_MEMBER_CALL.findall(code)) | set(_FUNCTION_CALL.findall(code)), called))
         matched = [member for member in called if self._is_tested_code(member)]
+        keep_looked_up_unreached(step, reach.looked_up_unreached(matched))
         epic = self.tree.epic_of(step) if matched else None
         for operation in matched:
             self.graph.edges.relate("invokes", step, operation, self.lines.named_on(step, operation))
@@ -735,6 +737,7 @@ class StoryLinks:
         for prop in dict.fromkeys(read):
             self.graph.edges.relate("retrievedUsing", example, prop)
             self.graph.edges.relate("retrievedUsing", prop, example)
+        keep_looked_up_unreached(example, reach.looked_up_unreached(read))
 
     def _module_of(self, operation: "Node") -> "Node | None":
         """The Clean Engineering module that holds the operation: the nearest module above it in the graph."""

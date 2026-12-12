@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable
 
-from cdd_guidance.practices.clean_engineering.reading.relinked_files import names_any, names_declared_differently
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import LOOKED_UP_UNREACHED_FACT, ChangedDeclarations, names_any
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -31,19 +31,23 @@ class RelinkedSteps:
         self.is_whole = len(read_now) == len(in_graph.nodes())
         self._read_now = {id(node) for node in read_now}
         self._unlinked = set(in_graph.loading.unlinked_files)
-        self._names = self._code_names(clean)
+        self._declared = self._declarations(clean)
+        # The names a step's code must write to be linked again for them: a class's, a module function's, or an
+        # operation's no class declared before or declares now; every other member name changed is followed through
+        # what the step looked up (``ChangedDeclarations.changes_reach``).
+        self._names = self._declared.names_found_by_word if self._declared is not None else set()
         self._documents = set(stories.graph.scope.named or [])
 
-    def _code_names(self, clean: "PracticeReading | None") -> set[str]:
-        """The class and member names Clean Engineering's read declares a different number of times now
-        (``names_declared_differently``). A step's or example's code naming none of them reaches the nodes it reached
-        before, or lost an edge to one the refresh dropped and is linked for that. A name read as often as before, such
-        as a total the file declares again or the class a story test imports at its top, would otherwise link again
-        every step that reads any total of any class, or every step of each story test importing the class (#187)."""
+    def _declarations(self, clean: "PracticeReading | None") -> "ChangedDeclarations | None":
+        """What Clean Engineering's read changed that a step's code can reach by: each class and member name it now
+        declares a different number of times, and the classes declaring each. A step or example looking up none of them
+        reaches the nodes it reached before, or lost an edge to one the refresh dropped and is linked for that. A name
+        read as often as before, such as a total the file declares again or the class a story test imports at its top,
+        would otherwise link again every step that reads any total of any class, or every step of each story test
+        importing the class (#187)."""
         if clean is None:
-            return set()
-        in_graph = clean.in_graph
-        return names_declared_differently(in_graph.nodes_read_now(), in_graph.loading.forgotten_names)
+            return None
+        return ChangedDeclarations(clean, clean.in_graph.nodes_read_now())
 
     def links_code_of(self, node: "Node", code: Callable[[], str], may_name: Callable[[], bool] | None = None) -> bool:
         """Whether the read links node, a step or an example, to the code it reaches; code answers the code its link
@@ -54,9 +58,16 @@ class RelinkedSteps:
         one method (card 2f5349326f11)."""
         if self._kept_apart(node):
             return True
+        if self._declared is not None and self._declared.changes_reach(node.data.get(LOOKED_UP_UNREACHED_FACT), self._reached_by(node)):
+            return True
         if not self._names or (may_name is not None and not may_name()):
             return False
         return names_any(code(), self._names)
+
+    def _reached_by(self, node: "Node") -> "list[Node]":
+        """The members of the code node's links reach: the operations a step invokes, the properties an example reads."""
+        edges = node.graph.edges
+        return [edge.child for kind in ("invokes", "retrievedUsing") for edge in edges.from_parent(kind, node)]
 
     def holds_a_name(self, texts: Iterable[str]) -> bool:
         """Whether one of texts holds, anywhere, a name Clean Engineering now declares a different number of times."""

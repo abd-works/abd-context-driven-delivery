@@ -1,12 +1,20 @@
 """RelinkedFiles. The code files whose links a refresh works out again: each file it read again; each file holding a
-node the refresh kept that lost an edge to a node it dropped, since what it reached there is a new node now; and each
-code file whose text names what the refresh changed: a class the files read again declare or declared before, or a
-member name those files declare a different number of times than before, since a call there may reach a node of that
-name now, or another one now that one is gone. A member name the files declare as often as before reaches the same
-nodes it did, so a file that only uses the same word for a thing of its own, as a local named ``total`` beside a
-``Cart.total``, is not linked again. A whole read links every file. Every other file's edges stay as the graph holds
-them, so a refresh of a few files in a graph of the whole repository links a handful of files, not every member the
-graph holds (#124)."""
+node the refresh kept that lost an edge to a node it dropped, since what it reached there is a new node now; each code
+file whose text names a class the files read again declare or declared before, or a module function they declare a
+different number of times; and each file whose code looks a member up on a class related to one that now declares a
+member name a different number of times than before, related as the class itself, a class it extends or satisfies at
+any depth, or a class extending or satisfying one of those, since a lookup there may find that member now, or another
+one now that one is gone.
+
+A file's code joins a member it looks up and reaches by an edge (``invokes``), and keeps each lookup that reached no
+member, as the class and the name it asked (``looked_up_unreached``), so the files a new member of a class can change
+are those with an edge to a member of its name on a related class, or a lookup of its name on one that reached nothing.
+A file that only writes the same word for a thing of its own, or calls a member of that name on an unrelated class, as
+`document` on a class that has always declared it beside a new class declaring its own, is not linked again: a refresh
+that added a class declaring `__init__` linked every file of this repository writing `__init__`, 905 files and 51,000
+members, in about a minute (card 2f5349326f11). A whole read links every file. Every other file's edges stay as the
+graph holds them, so a refresh of a few files in a graph of the whole repository links a handful of files, not every
+member the graph holds (#124)."""
 
 from __future__ import annotations
 
@@ -14,15 +22,28 @@ import re
 from collections import Counter
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
+from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
+
 if TYPE_CHECKING:
+    from harness.graph.graph import Node
+
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
 
 # The node types whose names a call or a statement can reach a node of: a class named outright, or a member called or
 # read.
 _LINKED_TYPES = ("OoadClass", "Operation", "Property")
 _CLASS_TYPE = "OoadClass"
+_MEMBER_TYPES = ("Operation", "Property")
 # A name as code writes one.
 _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+# Each member a member's or a class's own code looked up on a class and reached no member by, as `Class.name`
+# (``SpanReach.looked_up_unreached``), kept on the member or the class.
+LOOKED_UP_UNREACHED_FACT = "looked_up_unreached"
+# The same for each file's module statements, by the file, kept on the folder that makes them.
+MODULE_LOOKED_UP_UNREACHED_FACT = "module_looked_up_unreached"
+# The edges by which one class extends or satisfies another.
+_LINEAGE_EDGES = ("baseClass", "realizes")
 
 
 class RelinkedFiles:
@@ -34,14 +55,19 @@ class RelinkedFiles:
         self._files: set[str] | None = None
         # The names a file must use to be linked again for what it names, on a refresh.
         self.changed_names: set[str] = set()
+        # What the refresh changed that code can reach by; none on a whole read.
+        self.declarations: ChangedDeclarations | None = None
         if len(read_now) == len(in_graph.nodes()):
             return
         files = {node.source.file for node in read_now if node.source.file}
-        changed = self.changed_names = changed_names(read_now, in_graph.loading.forgotten_names)
+        loading = in_graph.loading
+        declared = self.declarations = ChangedDeclarations(reading, read_now)
+        self.changed_names = declared.changed_names
         held = {node.source.file for node in in_graph.nodes() if node.type in _LINKED_TYPES and node.source.file}
         text_of = reading.code_index.answers.text_of
-        naming = {file for file in held - files if names_any(text_of(file), changed)}
-        self._files = files | (in_graph.loading.unlinked_files & held) | naming
+        worded = declared.names_found_by_word
+        naming = {file for file in held - files if names_any(text_of(file), worded)} if worded else set()
+        self._files = files | ((loading.unlinked_files | declared.files_looking_up()) & held) | naming
 
     def links(self, file: str | None) -> bool:
         """Whether the read links what the code of file reaches: every file on a whole read."""
@@ -57,6 +83,167 @@ class RelinkedFiles:
         """Whether the read links only some files, as a refresh does, so the nodes it links again keep the edges they
         had until it drops them."""
         return self._files is not None
+
+
+class ChangedDeclarations:
+    """What a refresh changed that a file's code can reach by: the class and member names declared a different number
+    of times, and, for each member name only classes declare, the classes declaring it now or before. A class name, a
+    module function's name, and a name of an operation no class declared before or declares now, which changes how a
+    call of it on a receiver of no known class is counted (``UnjoinedCalls.count``), are found in a file's words; every
+    other member name is followed through the classes related to those declaring it (``files_looking_up``)."""
+
+    def __init__(self, reading: "GraphReading", read_now: "list[Node]") -> None:
+        loading = reading.in_graph.loading
+        forgotten = loading.forgotten_owners
+        # Each class or member name declared a different number of times now (``names_declared_differently``).
+        changed = self.changed_names = changed_names(read_now, loading.forgotten_names)
+        self._reading = reading
+        self._index = reading.code_index
+        # The owners declaring each changed member name, now and before, by the name.
+        self._owners: dict[str, set[str]] = {}
+        self._related: "tuple[set[str], dict[int, Node]] | None" = None
+        self.names_found_by_word: set[str] = set()
+        now = [(node.type, node.name, node.get_fact("owner")) for node in read_now if node.type in _LINKED_TYPES and node.name in changed]
+        before = [held for held in forgotten if held[0] in _LINKED_TYPES and held[1] in changed]
+        for kind, name, owner in [*now, *before]:
+            if kind == _CLASS_TYPE or not owner or owner == MODULE_FUNCTION_HOLDER:
+                self.names_found_by_word.add(name)
+            else:
+                self._owners.setdefault(name, set()).add(str(owner))
+        self.names_found_by_word |= self._counted_differently(now, before)
+        for name in self.names_found_by_word:
+            self._owners.pop(name, None)
+
+    def _counted_differently(self, now: list, before: list) -> set[str]:
+        """Each member name some class declared an operation of before and none does now, or the other way round: a call
+        of it on a receiver of no known class is counted only while one does."""
+        added = Counter(name for kind, name, owner in now if kind == "Operation" and owner and owner != MODULE_FUNCTION_HOLDER)
+        gone = Counter(name for kind, name, owner in before if kind == "Operation" and owner and owner != MODULE_FUNCTION_HOLDER)
+        flipped: set[str] = set()
+        for name in added.keys() | gone.keys():
+            held = sum(1 for member in self._index.members_named(name) if member.type == "Operation" and member.get_fact("owner") not in (None, "", MODULE_FUNCTION_HOLDER))
+            if (held > 0) != (held - added[name] + gone[name] > 0):
+                flipped.add(name)
+        return flipped
+
+    def files_looking_up(self) -> set[str]:
+        """The files whose code looks up a changed member name on a class related to one declaring it now or before:
+        by an edge to a member of that name on such a class, or by a lookup of it there that reached nothing."""
+        if not self._owners:
+            return set()
+        wanted, related = self._followed()
+        found: set[str] = set()
+        edges = self._reading.in_graph.edge_index
+        for member in related.values():
+            found.update(edge.parent.source.file for edge in edges.reaching(member) if edge.kind == "invokes" and edge.parent.source.file)
+        in_graph = self._reading.in_graph
+        for node in [*in_graph.nodes("Operation"), *in_graph.nodes("Property"), *in_graph.nodes(_CLASS_TYPE)]:
+            unreached = node.data.get(LOOKED_UP_UNREACHED_FACT)
+            if unreached and not wanted.isdisjoint(unreached):
+                found.add(node.source.file)
+        for folder in folders_of(in_graph):
+            for file, unreached in (folder.data.get(MODULE_LOOKED_UP_UNREACHED_FACT) or {}).items():
+                if not wanted.isdisjoint(unreached):
+                    found.add(file)
+        return found
+
+    def changes_reach(self, unreached: "list[str] | None", reached: "list[Node]") -> bool:
+        """Whether code that looked up each of unreached and reached none by it, and reached each of reached, may reach
+        other members now: one of reached is a member of a changed name on a class related to one declaring it, or one
+        of unreached was looked up on such a class. Code of a story or a spec keeps both as Clean Engineering's code
+        does (``looked_up_unreached``), so it is linked again for what it looks up, not for every word it writes."""
+        if not self._owners:
+            return False
+        wanted, related = self._followed()
+        return any(id(member) in related for member in reached) or (bool(unreached) and not wanted.isdisjoint(unreached))
+
+    def _followed(self) -> "tuple[set[str], dict[int, Node]]":
+        """Each changed member name looked up on a class related to one declaring it, as `Class.name`, and each member of
+        a changed name such a class declares, by its id; worked out once."""
+        if self._related is None:
+            lineage = _ClassLineage(self._reading)
+            wanted: set[str] = set()
+            related_members: dict[int, Node] = {}
+            for name, owners in self._owners.items():
+                related = lineage.related_to(owners | self._protocols_declaring(name))
+                wanted.update(f"{holder}.{name}" for holder in related)
+                related_members.update((id(member), member) for member in self._index.members_named(name) if member.get_fact("owner") in related)
+            self._related = (wanted, related_members)
+        return self._related
+
+    def _protocols_declaring(self, name: str) -> set[str]:
+        """The protocols that declare a member called name: a class satisfies one by declaring its members, which the
+        read links after it works out the files it links (``ClassLinks``), so a class read now that satisfies one is
+        related to it by the name alone."""
+        found: set[str] = set()
+        for member in self._index.members_named(name):
+            holder = self._index.class_declaring(member)
+            if holder is not None and self._index.is_protocol(holder):
+                found.add(holder.name)
+        return found
+
+
+class _ClassLineage:
+    """The classes of the graph by name, each with the classes it extends or satisfies, as the edges the graph holds and
+    the bases each class written names say, and the classes extending or satisfying it."""
+
+    def __init__(self, reading: "GraphReading") -> None:
+        self._up: dict[str, set[str]] = {}
+        self._down: dict[str, set[str]] = {}
+        in_graph = reading.in_graph
+        for kind in _LINEAGE_EDGES:
+            for edge in in_graph.edge_index.of(kind):
+                self._relate(edge.parent.name, edge.child.name)
+        classes = in_graph.nodes(_CLASS_TYPE)
+        held = {node.name for node in classes}
+        for node in classes:
+            for base in node.get_fact("bases") or []:
+                written = str(base).split("[")[0].split("<")[0].strip().rsplit(".", 1)[-1]
+                if written in held:
+                    self._relate(node.name, written)
+
+    def _relate(self, extending: str, extended: str) -> None:
+        self._up.setdefault(extending, set()).add(extended)
+        self._down.setdefault(extended, set()).add(extending)
+
+    def related_to(self, names: set[str]) -> set[str]:
+        """names, each class they extend or satisfy at any depth, and each class extending or satisfying any of those."""
+        above = self._closed(names, self._up)
+        return self._closed(above, self._down)
+
+    def _closed(self, names: set[str], step: dict[str, set[str]]) -> set[str]:
+        found = set(names)
+        waiting = list(names)
+        while waiting:
+            for name in step.get(waiting.pop(), ()):
+                if name not in found:
+                    found.add(name)
+                    waiting.append(name)
+        return found
+
+
+def keep_looked_up_unreached(node: "Node", unreached: list[str]) -> None:
+    """Keep on node, a member or a class, each member its own code looked up on a class and reached none by, sorted;
+    none kept when every lookup reached a member."""
+    if unreached:
+        if node.data.get(LOOKED_UP_UNREACHED_FACT) != unreached:
+            node.set_fact(LOOKED_UP_UNREACHED_FACT, unreached)
+    elif LOOKED_UP_UNREACHED_FACT in node.data:
+        node.forget_fact(LOOKED_UP_UNREACHED_FACT)
+
+
+def keep_module_looked_up_unreached(folder: "Node", file: str, unreached: list[str]) -> None:
+    """Keep on folder, under file, each member file's module statements looked up on a class and reached none by."""
+    kept = folder.data.get(MODULE_LOOKED_UP_UNREACHED_FACT) or {}
+    if kept.get(file, []) == unreached:
+        return
+    now = {held: names for held, names in kept.items() if held != file}
+    if unreached:
+        now[file] = unreached
+    if now:
+        folder.set_fact(MODULE_LOOKED_UP_UNREACHED_FACT, dict(sorted(now.items())))
+    else:
+        folder.forget_fact(MODULE_LOOKED_UP_UNREACHED_FACT)
 
 
 def changed_names(read_now: list, forgotten: Counter) -> set[str]:

@@ -430,7 +430,9 @@ class ClassNodes:
         if relinked.is_partial:
             self._forget_links_of(relinked)
         for edge in self._in_graph.edge_index.of("properties"):
-            if relinked.links(edge.child.source.file):
+            # A class's dependencies are dropped by the class's file, and a property a model document describes beside
+            # the code's is linked with them, so the dependency it gives its class is made again.
+            if relinked.links(edge.child.source.file) or relinked.links(edge.parent.source.file):
                 self._link_property(edge.parent, edge.child)
         for operation in self._in_graph.nodes("Operation"):
             if relinked.links(operation.source.file):

@@ -266,6 +266,8 @@ class SpanReach:
         self.members: list["Node"] = []
         self.classes: list[tuple["Node", str]] = []
         self.unresolved_calls: dict[str, int] = {cause: 0 for cause in UNRESOLVED_CALLS_FACTS}
+        # Each member the span's code looked up on a class, as the class, the name, and the member found, if any.
+        self.looked_up: list[tuple["Node", str, "Node | None"]] = []
         self._code = code
         # Where the code names each of members, by its place there; a member not yet placed has none.
         self._named_at: list[int] = []
@@ -281,6 +283,15 @@ class SpanReach:
         """The fact of the lines the code names member on, numbered from first_line, the line the code starts on."""
         placed = (at for found, at in zip(self.members, self._named_at) if found is member)
         return _lines_fact(self._code, placed, first_line)
+
+    def looked_up_unreached(self, reached: "list[Node]") -> list[str]:
+        """Each member the span's code looked up on a class and reached none of reached by, as `Class.name`: one no
+        class declares, or one it found but does not call or read, as an operation handed on uncalled or a class's own
+        `__iter__` a loop runs. A member the span reaches is joined by an edge, which tells a refresh the span reaches
+        it; a lookup that reached none of reached is kept so, since a class declaring that member later changes what
+        the span reaches with no edge to say so (``RelinkedFiles``)."""
+        joined = {id(member) for member in reached}
+        return sorted({f"{holder.name}.{name}" for holder, name, member in self.looked_up if member is None or id(member) not in joined})
 
     def class_named_on(self, reached: "Node", first_line: int) -> EdgeFacts:
         """The fact of the lines the code names the class reached on, numbered from first_line; none when its name is
@@ -864,22 +875,27 @@ class _ClassMembers:
         self._answers = index.answers
         # What the type parameters of a generic base stand for in the class that specialises it.
         self._arguments = _TypeArguments(self, index)
+        # Each member asked of a class, with the class, the name, and the member found, in the order asked.
+        self.looked_up: list[tuple["Node", str, "Node | None"]] = []
 
     def member_of(self, holder: "Node", name: str, seen: frozenset = frozenset()) -> "Node | None":
         """The member called name that holder declares, an operation before a property, else the one a class it
         extends declares; asked from no class below, worked out once for the file (``CodeFile.members_meant``)."""
         if seen:
-            return self._member_of(holder, name, seen)
-        kept = self._file.members_meant.get((id(holder), name))
-        if kept is None or kept[0] is not holder:
-            kept = self._file.members_meant[(id(holder), name)] = (holder, self._member_of(holder, name, seen))
-        return kept[1]
+            found = self._member_of(holder, name, seen)
+        else:
+            kept = self._file.members_meant.get((id(holder), name))
+            if kept is None or kept[0] is not holder:
+                kept = self._file.members_meant[(id(holder), name)] = (holder, self._member_of(holder, name, seen))
+            found = kept[1]
+        self.looked_up.append((holder, name, found))
+        return found
 
     def _member_of(self, holder: "Node", name: str, seen: frozenset) -> "Node | None":
         declared = self._index.member_declared(holder, name)
         if declared is not None or holder.node_id in seen:
             return declared
-        inherited = (self.member_of(base, name, seen | {holder.node_id}) for base in self.bases_of(holder))
+        inherited = (self._member_of(base, name, seen | {holder.node_id}) for base in self.bases_of(holder))
         return next((member for member in inherited if member is not None), None)
 
     def bases_of(self, holder: "Node") -> "list[Node]":
@@ -1569,6 +1585,7 @@ class _SpanCalls:
         found = SpanReach(self.code)
         self._reach_through_receivers(found)
         self._reach_called_by_name(found)
+        found.looked_up = self.members.looked_up
         return found
 
     def walk(self, chain: _Chain, found: SpanReach | None) -> _Read:
