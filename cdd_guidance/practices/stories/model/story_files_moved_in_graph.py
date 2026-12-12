@@ -130,11 +130,10 @@ class StoryFilesMovedInGraph:
         node.forget_paths()
 
     def _dropped(self, nodes: PracticeNodes, dropped: list[Node]) -> None:
-        """Drop dropped, with every edge of every practice joining one of them."""
-        ids = {id(node) for node in dropped}
+        """Drop dropped, with every edge of every practice joining one of them, each found by node (#203)."""
         for practice in self._graph.practices.opened.values():
-            practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in ids or id(edge.child) in ids)
-        nodes.drop(ids)
+            practice.reading.in_graph.edge_index.drop_touching(dropped)
+        nodes.drop(dropped)
 
 
 class StoryLinksMovedInGraph:

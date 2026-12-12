@@ -271,6 +271,35 @@ _CHAT = "c0ffee00-1111-2222-3333-444455556666"
 
 # Bolt's finding: OpenedStoryMap.shown made the graph current without the tool's call, so a story map's first load after
 # a restart read the whole graph in the server's own process, never a worker, and its log line named no chat.
+# A story's rename made the story map from the graph on its load and again after its save, and the next rename's load
+# made again the map the save before had just made (card 2f5349326f11).
+with description("a story map an edit saved, opened by the next call"):
+    with context("while the graph has changed in nothing since"):
+        with before.all:
+            self.project = _Project()
+            self.saved = self.project.story(_MAP_FILE, "Gift Order").rename("Wrap Order")
+            self.opened = StoryMap.load(_MAP_FILE, call=self.project.call)
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be answered the map the edit saved"):
+            expect(self.opened is self.saved).to(equal(True))
+
+    with context("then changed by that call without being saved, as an edit refused part way"):
+        with before.all:
+            self.project = _Project()
+            self.project.story(_MAP_FILE, "Gift Order").rename("Wrap Order")
+            self.project.story(_MAP_FILE, "Wrap Order").name = "Never Saved"
+            self.names = [story.name for epic in StoryMap.load(_MAP_FILE, call=self.project.call).epics for sub_epic in epic.epics for story in sub_epic.stories]
+
+        with after.all:
+            self.project.removed()
+
+        with it("should be answered the map the graph holds to the call after it"):
+            expect(self.names).to(equal(["Wrap Order", "Pay Order"]))
+
+
 with description("a story map loaded first by a chat's call, no graph saved yet"):
     with before.all:
         self.project = _Project()

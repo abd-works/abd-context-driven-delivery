@@ -37,6 +37,9 @@ class GraphStoryLinks:
         self._anchors: Dict[str, Dict[int, str]] = {}
         # How many stories have a heading in each markdown scenarios file, counted once from every story's headings.
         self._stories_headed: Optional[Dict[str, int]] = None
+        # The file each screen's prototype is kept in, by the screen's node id, found once for every story it shows: a
+        # map of this repository asked 208 times for a few dozen screens, each a look on disk (card 2f5349326f11).
+        self._prototypes: Dict[str, Optional[Path]] = {}
 
     def of(self, node: Node, tests: Sequence[str] = ()) -> NodeLinks:
         """node's links: its entry in the story map it was read from, and for a story its own file and its screens;
@@ -94,8 +97,13 @@ class GraphStoryLinks:
             screen = edges.nearest_of_type(edge.child, _SCREEN)
             if screen is not None and screen not in screens:
                 screens.append(screen)
-        found = ((screen.name, self._prototype_file(screen)) for screen in screens)
+        found = ((screen.name, self._prototype_of(screen)) for screen in screens)
         return tuple((name, path) for name, path in found if path is not None)
+
+    def _prototype_of(self, screen: Node) -> Optional[Path]:
+        if screen.node_id not in self._prototypes:
+            self._prototypes[screen.node_id] = self._prototype_file(screen)
+        return self._prototypes[screen.node_id]
 
     def _prototype_file(self, screen: Node) -> Optional[Path]:
         """The file screen's prototype is kept in, in the project of the design canvas its UX map is ported to; none

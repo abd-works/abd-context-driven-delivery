@@ -38,6 +38,7 @@ from .name_facts import NameFacts
 from .node_links import NodeLinks
 from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStoryMap
 from .shown_maps import SHOWN_MAPS
+from .maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from .story_copies import StoryCopies
 from .story_map_files import source_at
 from .story_recording import StoryRecording, StorySources, file_of
@@ -2436,7 +2437,8 @@ class StoryMap(StoryNode, FormatAdapter):
         path = session.paths.path_named(file)
         files = session.session_files.file_manager
         files.read(os.path.relpath(path, files.workpath))
-        return OpenedStoryMap(path, session).shown(call)
+        opened = MAPS_KEPT_AFTER_EDITS.taken(path, session) or OpenedStoryMap(path, session)
+        return opened.shown(call)
 
     @classmethod
     @mcp

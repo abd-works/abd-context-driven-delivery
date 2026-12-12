@@ -21,6 +21,7 @@ from harness.markdown.format import Format
 
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
+from cdd_guidance.practices.stories.model.maps_kept_after_edits import MAPS_KEPT_AFTER_EDITS
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryMovedInGraph
 from cdd_guidance.practices.stories.model.old_path_folders import OldPathFolders, story_tests_beside
@@ -103,6 +104,8 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # Each epic and story of the map last shown, as its kind and name, in map order: a drawing beside the file that
         # names one otherwise at its place was edited in the drawing alone.
         self._names_shown: list[tuple[str, str]] = []
+        # Whether the map was last shown once an edit saved it, and kept for the next call (*MapsKeptAfterEdits*).
+        self._kept_after_save = False
 
     @property
     def keeps_increments(self) -> bool:
@@ -1173,14 +1176,16 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         graph reads no file for it: an edit changes the graph as it writes its lines, and a hand edit is told to the
         chat when an edit meets it, never read over in silence."""
         self._session.session_graph.current_of(self._practice.key, [self._path, *map_files_beside(self._path)], call)
-        return self._shown_as_held()
+        if self._still_as_saved:
+            return self._shown
+        return self._made_from_graph()
 
     def shown_with_hand_edits(self) -> StoryMap:
         """The map as shown, its file and the drawings and thin slice beside it first read again when a hand changed them
         since the graph read them (``GraphReads.read_changed_by_hand``), so a person who edits the map by hand sees the
         edit the next time it is shown. An edit's own load reads no file this way: it takes the hand edit as it writes."""
         if self.graph.reads.read_changed_by_hand([self._path, *map_files_beside(self._path)]):
-            return self._shown_as_held()
+            return self._made_from_graph()
         return self._model
 
     def keep_held_still(self) -> None:
@@ -1199,9 +1204,24 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         last change and it counted no change."""
         return self.shown_at == self.graph.changes.last_position and self._shown_revision == self.graph.build.revision
 
+    @property
+    def _still_as_saved(self) -> bool:
+        """Whether the map an edit last saved here is still the graph's: this opened map was kept after that save
+        (*MapsKeptAfterEdits*), the map is the one shown then, and the graph has changed in nothing since."""
+        return self._kept_after_save and self._shown is not None and self._model is self._shown and self._held_as_shown
+
     def _shown_as_held(self) -> StoryMap:
-        """The map as the session's knowledge graph holds its file now, without making the graph current first: what an
-        edit just made on the graph reads back as, since the graph took the edit in place."""
+        """The map as the session's knowledge graph holds its file now, once an edit saved it, without making the graph
+        current first: what an edit just made on the graph reads back as, since the graph took the edit in place. It is
+        kept for the next call that opens the file (*MapsKeptAfterEdits*)."""
+        shown = self._made_from_graph()
+        self._kept_after_save = True
+        MAPS_KEPT_AFTER_EDITS.keep(self, self._session)
+        return shown
+
+    def _made_from_graph(self) -> StoryMap:
+        """The map as the session's knowledge graph holds its file now, made from its nodes, without making the graph
+        current first."""
         # The story map's module imports this one, so the map made from the graph is imported when it is shown.
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
@@ -1252,7 +1272,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         """Refuse the edit when the session's knowledge graph does not read the file, once written, as holding the
         nodes of the map edited for it."""
         edited = self._model
-        read, kept = self._nodes_held(self._shown_as_held()), self._nodes_held(edited)
+        read, kept = self._nodes_held(self._made_from_graph()), self._nodes_held(edited)
         if read != kept:
             raise StoryMapEditRefused(edited, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back: {_first_difference(read, kept)}")
 
