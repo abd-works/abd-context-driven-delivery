@@ -8,6 +8,7 @@ import hashlib
 import re
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 from cdd_guidance.practices.clean_engineering.reading.operation_facts import code_operations, file_qualified_name
@@ -38,6 +39,9 @@ class SameBodies:
     operation of a group whose operations sit in more than one file keeps the group (``same_body_elsewhere``). A group
     one of whose operations is already kept as a copy (``duplicate_of``, ``near_copy_of``) is left out, as that copy is
     reported already."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads((SAME_BODY_ELSEWHERE,), types=frozenset({"Operation"}), facts=frozenset({"body_text", "owner", "duplicate_of", "near_copy_of"}), edges=frozenset({"hasParameter"}))
 
     def __init__(self, in_graph: "PracticeNodes") -> None:
         self._operations = code_operations(in_graph)

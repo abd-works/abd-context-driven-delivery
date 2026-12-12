@@ -541,8 +541,11 @@ class Node:
 
     def set_fact(self, key: str, fact: FactValue) -> None:
         """Record one fact on this node for rules to read; facts save with the graph."""
+        held = self.practice is not None and self.practice.reading.in_graph is not None
+        if held:
+            self.graph.build.setting_fact(self, key, self.data.get(key, _NOT_HELD), fact)
         self.data[key] = fact
-        if self.practice is not None and self.practice.reading.in_graph is not None:
+        if held:
             self.graph.build.facts_changed()
 
     def set_facts(self, facts: NodeFacts) -> None:
@@ -573,6 +576,8 @@ class Node:
         saves that fact (``graph_facts``), else among the facts the node keeps itself, so ``get_fact`` answers it
         either way."""
         if key in self.graph_facts:
+            if self.practice is not None and self.practice.reading.in_graph is not None:
+                self.graph.build.setting_fact(self, key, getattr(self, key, _NOT_HELD), fact)
             setattr(self, key, fact)
         else:
             self.set_fact(key, fact)
@@ -581,8 +586,11 @@ class Node:
         """No longer record the fact key among the facts the node keeps itself, so it holds the facts a node read anew
         holds."""
         if key in self.data:
+            held = self.practice is not None and self.practice.reading.in_graph is not None
+            if held:
+                self.graph.build.setting_fact(self, key, self.data[key], _NOT_HELD)
             del self.data[key]
-            if self.practice is not None and self.practice.reading.in_graph is not None:
+            if held:
                 self.graph.build.facts_changed()
 
     def merge_fact(self, key: str, values: list) -> None:

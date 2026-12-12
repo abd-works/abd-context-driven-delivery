@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of, record_fact
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 from cdd_guidance.practices.source_code import BracketStructure
@@ -44,6 +45,9 @@ _FEWEST_CLASSES_COMPARED = 2
 class SecondRegistries:
     """Each production file's collections that name classes of the graph, compared across files; the folder of each
     file keeps the pairs its files take part in, with the classes they share (``second_registries``)."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads((SECOND_REGISTRIES,), types=frozenset({"Module", "Package"}), facts=frozenset({"imported_classes_by_file"}), texts=True, with_classes=True)
 
     def __init__(self, in_graph: "PracticeNodes", classes: "ProductionClasses") -> None:
         self._test_code = in_graph.practice.reading.test_code

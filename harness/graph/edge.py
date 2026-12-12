@@ -294,6 +294,11 @@ class EdgeIndex:
         self._logging = False
         return log
 
+    def logged_so_far(self) -> list[tuple[str, tuple, Edge]] | None:
+        """The log kept since ``keep_log``, as ``take_log`` answers it, still kept: a reading asks what its refresh
+        changed so far before the refresh is checked."""
+        return self._log if self._logging else None
+
     def _logged(self, change: str, edge: Edge) -> None:
         log = self._log
         if log is None:

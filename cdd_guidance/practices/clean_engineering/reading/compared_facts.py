@@ -2,15 +2,18 @@
 
 A rule reads a node's facts and compares them with its limit; it never works out across nodes what the graph already
 holds. Each read records these facts after it has linked every class it holds, those read now and those a refresh kept,
-from their saved facts and the graph's edges: a refresh records them again over the whole practice, so a fact that
-depends on another file's imports stays right, and a graph read back from its saved file holds them as saved."""
+from their saved facts and the graph's edges: a refresh records again over the whole practice each fact whose part
+reads something the refresh changed, so a fact that depends on another file's imports stays right, and a graph read
+back from its saved file holds them as saved."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools.progress import report_progress
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.class_facts import (
     BuiltCollaborators,
     DomainExtensions,
@@ -29,40 +32,79 @@ from cdd_guidance.practices.clean_engineering.reading.owned_dependencies import 
 from cdd_guidance.practices.clean_engineering.reading.passed_state import HandedDownParameters, ParameterEveryOperationTakes
 from cdd_guidance.practices.clean_engineering.reading.same_bodies import SameBodies
 from cdd_guidance.practices.clean_engineering.reading.second_registries import SecondRegistries
+from cdd_guidance.practices.source_code import CODE_LANGUAGES
 
 if TYPE_CHECKING:
+    from harness.graph.rule_reach import ChangeSoFar
+
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
 
 
 class ComparedFacts:
     """One recording of the compared facts over the practice the reading holds: its folders', its classes', and its
-    operations'."""
+    operations'. After a refresh that read code files again, each part runs again only when what it reads changed
+    (its *FactReads*), or a part run before it wrote a fact it reads; every other part gives the nodes read again the
+    facts it wrote on the nodes of the same identities they replace, since it would find them again. A whole read, or
+    a refresh of anything but code files the graph held, runs every part."""
 
     def __init__(self, reading: "GraphReading") -> None:
         self._reading = reading
+        self._classes: ProductionClasses | None = None
 
     def record(self) -> None:
         report_progress("clean_engineering · compared facts")
         in_graph = self._reading.in_graph
-        classes = ProductionClasses(self._reading)
-        for part in (
-            FolderImportCycles(in_graph),
-            ModuleImports(in_graph),
-            SiblingFanOut(in_graph),
-            ModuleExposure(in_graph, classes, PublicRoutes(registered_in_this_process())),
-            ServicesTakingDataBags(classes),
-            CopiedModels(classes),
-            PassThroughClasses(classes),
-            DomainExtensions(classes),
-            BuiltCollaborators(classes),
-            BodyCopies(in_graph),
-            FailureMessages(in_graph, classes),
-            DependenciesToOwn(classes),
-            SameBodies(in_graph),
-            HandedDownParameters(in_graph),
-            ParameterEveryOperationTakes(classes),
-            SecondRegistries(in_graph, classes),
-            VerbsForOneTarget(in_graph),
-            CardDrift(in_graph),
-        ):
-            part.record()
+        parts: list[tuple[FactReads, Callable[[], object]]] = [
+            (FolderImportCycles.reads, lambda: FolderImportCycles(in_graph)),
+            (ModuleImports.reads, lambda: ModuleImports(in_graph)),
+            (SiblingFanOut.reads, lambda: SiblingFanOut(in_graph)),
+            (ModuleExposure.reads, lambda: ModuleExposure(in_graph, self.classes, PublicRoutes(registered_in_this_process()))),
+            (ServicesTakingDataBags.reads, lambda: ServicesTakingDataBags(self.classes)),
+            (CopiedModels.reads, lambda: CopiedModels(self.classes)),
+            (PassThroughClasses.reads, lambda: PassThroughClasses(self.classes)),
+            (DomainExtensions.reads, lambda: DomainExtensions(self.classes)),
+            (BuiltCollaborators.reads, lambda: BuiltCollaborators(self.classes)),
+            (BodyCopies.reads, lambda: BodyCopies(in_graph)),
+            (FailureMessages.reads, lambda: FailureMessages(in_graph, self.classes)),
+            (DependenciesToOwn.reads, lambda: DependenciesToOwn(self.classes)),
+            (SameBodies.reads, lambda: SameBodies(in_graph)),
+            (HandedDownParameters.reads, lambda: HandedDownParameters(in_graph)),
+            (ParameterEveryOperationTakes.reads, lambda: ParameterEveryOperationTakes(self.classes)),
+            (SecondRegistries.reads, lambda: SecondRegistries(in_graph, self.classes)),
+            (VerbsForOneTarget.reads, lambda: VerbsForOneTarget(in_graph)),
+            (CardDrift.reads, lambda: CardDrift(in_graph)),
+        ]
+        change = self._change({fact for reads, _made in parts for fact in reads.writes})
+        written: set[str] = set()
+        for reads, made in parts:
+            if change is None or reads.reached_by(change, written):
+                made().record()
+                written |= reads.writes
+            else:
+                reads.carry(change.pairs)
+
+    @property
+    def classes(self) -> ProductionClasses:
+        """The production classes, read once for the parts that run."""
+        if self._classes is None:
+            self._classes = ProductionClasses(self._reading)
+        return self._classes
+
+    def _change(self, written: set[str]) -> "ChangeSoFar | None":
+        """What the refresh under way changed in the practice, the facts the parts write left out, since each part's own
+        facts on a node read again are found again or carried; none when every part runs: on a whole read, or a
+        refresh that names a file that is not a code file the graph held nodes of and is still there, such as a model
+        document, a module card or the project's config, whose change a part may read past what its nodes hold."""
+        reading = self._reading
+        change = reading.graph.build.change_so_far(reading.practice)
+        if change is None:
+            return None
+        named = reading.scope.named or []
+        held = reading.in_graph.loading.from_root(named)
+        suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
+        if not named or len(held) != len(named) or not all(Path(path).is_file() for path in named):
+            return None
+        if any(file not in change.dropped_files or PurePosixPath(file).suffix not in suffixes for file in held):
+            return None
+        change.facts -= written
+        return change

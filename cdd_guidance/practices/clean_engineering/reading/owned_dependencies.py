@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.call_arguments import CallArguments
 from cdd_guidance.practices.clean_engineering.reading.class_facts import ComparedFact
 from cdd_guidance.practices.clean_engineering.reading.code_file import (
@@ -37,6 +38,9 @@ class DependenciesToOwn(ComparedFact):
     dicts, or looks up by name (``dependencies_to_own``: the class, ``built on each call`` or ``looked up by name``, and
     the operations that do it). A value, a failure, or a record with no behaviour the class makes is no dependency to
     own; neither is a class it is handed, holds, or builds once in its constructor."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads((DEPENDENCIES_TO_OWN,), facts=frozenset({"body_text"}), edges=frozenset({"dependsOn"}), with_classes=True)
 
     def record(self) -> None:
         found: dict[str, list[list]] = {}

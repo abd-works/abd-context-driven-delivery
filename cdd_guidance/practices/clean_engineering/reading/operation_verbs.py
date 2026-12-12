@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
 from cdd_guidance.practices.clean_engineering.reading.operation_facts import code_operations, file_qualified_name
@@ -28,6 +29,9 @@ class VerbsForOneTarget:
     """The public production operations whose names are an answering verb and a target, grouped by target; each
     operation of a group that uses more than one verb, across more than one class, keeps the group
     (``verbs_for_one_target``)."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads((VERBS_FOR_ONE_TARGET,), types=frozenset({"Operation"}), facts=frozenset({"owner"}))
 
     def __init__(self, in_graph: "PracticeNodes") -> None:
         self._operations = [

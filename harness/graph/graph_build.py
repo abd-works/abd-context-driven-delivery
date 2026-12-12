@@ -32,7 +32,7 @@ from harness.graph.graph_manifest import GraphManifest
 from harness.graph.graph_temp_folders import ANSWERS_PREFIX, GRAPH_TEMP_FOLDERS
 from harness.graph.json_parts import JsonParts
 from harness.graph.load_scope import LoadScope
-from harness.graph.rule_reach import RuleReach
+from harness.graph.rule_reach import ChangeSoFar, RuleReach
 from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.process.file_swap import FileSwap
@@ -707,6 +707,19 @@ class GraphBuild:
         holds as they were (``shape``)."""
         self._answer.changed()
         self.graph.documents.forget()
+
+    def setting_fact(self, node: Node, key: str, held: object, fact: object) -> None:
+        """Note, while a refresh's change is kept (*RuleReach*), that node is about to hold fact under key in place of
+        held, so a reading that asks what the refresh changed so far (``change_so_far``) sees a fact changed on a node it
+        kept."""
+        reach = self._reach
+        if reach is not None:
+            reach.setting_fact(node, key, held, fact)
+
+    def change_so_far(self, practice: PracticeGuidance) -> ChangeSoFar | None:
+        """What the refresh under way changed in practice so far (*ChangeSoFar*); none for a whole read, which changes
+        everything."""
+        return self._reach.so_far(practice) if self._reach is not None else None
 
     def changed_by(self, files: list[Path], since: int) -> None:
         """Note that the changes counted after since came from an edit that wrote files (``HeldAnswer.changed_by``)."""

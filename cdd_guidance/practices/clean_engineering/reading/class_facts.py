@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.model.base_class_model import is_interface_name
 from cdd_guidance.practices.clean_engineering.measures.read_facts import is_under, parameters_of
 from cdd_guidance.practices.clean_engineering.reading.production_classes import names_in
@@ -49,6 +50,9 @@ class ServicesTakingDataBags(ComparedFact):
     """The data bags each service takes (``data_bags_taken``): a service is a class with behavior and no state, and a data
     bag a class that holds state and does nothing; the bags are those its operations take as parameters."""
 
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads(("data_bags_taken",), facts=frozenset({"type_hint"}), edges=frozenset({"hasParameter"}), with_classes=True)
+
     def record(self) -> None:
         bags = {each.name for each in self._classes if each.fields and not each.has_behavior}
         for service in self._classes:
@@ -76,6 +80,9 @@ class CopiedModels(ComparedFact):
     """Copies of another class's data each class holds: the fields it copies from another class (``copied_fields``: the
     other class's name and the fields), and its name copies of a reference and dicts that hold one value per member,
     keyed by the member's name (``copied_references``: the field, ``name`` or ``member``, and the class it copies)."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads(("copied_fields", "copied_references"), with_classes=True)
 
     def __init__(self, classes: "ProductionClasses") -> None:
         super().__init__(classes)
@@ -202,6 +209,15 @@ class PassThroughClasses(ComparedFact):
     folder whose classes all forward, and all to the classes of one other folder, that folder (``forwards_to_module``,
     empty on every other folder)."""
 
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads(
+        ("forwards_to", "forwards_to_module"),
+        types=frozenset({"Module", "Package"}),
+        facts=frozenset({"body_text", "callees"}),
+        edges=frozenset({"belongsTo", "hasParameter"}),
+        with_classes=True,
+    )
+
     def record(self) -> None:
         targets = {each.node_id: self._forwarding_target(each) for each in self._classes}
         names = {node.node_id: node.name for node in self._classes.in_graph.nodes("OoadClass")}
@@ -270,6 +286,9 @@ class DomainExtensions(ComparedFact):
     the class of another package it is named after extends that other package's domain, so it belongs beside the class
     it extends; in the package that declares that class, or one nested under it, it is where it belongs."""
 
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads(("extends_domain",), with_classes=True)
+
     def record(self) -> None:
         for each in self._classes:
             record_fact(each.node, "extends_domain", self._extension(each))
@@ -312,6 +331,9 @@ class BuiltCollaborators(ComparedFact):
     owner builds once and keeps: a class of the program's own that is no outside collaborator. An outside collaborator
     is a class the program does not declare, such as a library's client, or one whose name says it reaches outside the
     object (a repository, service, client, gateway, file, connection, or other process)."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads(("constructs_collaborator",), facts=frozenset({"body_text", "composes_peers", "constructs", "peer_names"}), with_classes=True)
 
     def record(self) -> None:
         for each in self._classes:

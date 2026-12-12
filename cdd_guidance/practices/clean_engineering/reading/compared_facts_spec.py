@@ -1,5 +1,6 @@
 """The facts that compare a node with the rest of the graph are recorded when the graph is built, saved with it, and
-recorded again over the whole practice when a refresh reads only some files."""
+recorded again over the whole practice when a refresh reads only some files, each by the part that works it out only when
+the refresh changed what that part reads."""
 
 from pathlib import Path
 import sys
@@ -8,7 +9,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import be_false, be_true, equal, expect, have_len
+from expects import be_false, be_true, contain, equal, expect, have_len
 from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
@@ -17,7 +18,7 @@ from harness.graph.rule_fixture import SchemaRuleRun
 from harness.graph.saved_graph import SavedGraph
 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
-from cdd_guidance.practices.clean_engineering.reading import call_arguments, near_copies, operation_facts, same_bodies, second_registries
+from cdd_guidance.practices.clean_engineering.reading import call_arguments, compared_facts, near_copies, operation_facts, same_bodies, second_registries
 from cdd_guidance.practices.clean_engineering.rules import BY_SLUG
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import practice_from_files
 
@@ -180,6 +181,75 @@ with description("compared facts"):
 
         with it("should read only the body that changed for the calls it makes"):
             expect(_unchanged(self.read["calls"])).to(equal([]))
+
+
+def _parts_run_by_refresh(fixture, file: str) -> list[str]:
+    """The names of the parts of the compared facts a refresh of file ran, in the order it ran them."""
+    run: list[str] = []
+    parts = [getattr(compared_facts, name) for name in dir(compared_facts) if isinstance(getattr(compared_facts, name), type)]
+    recorders = {part: part.record for part in parts if hasattr(part, "reads")}
+    for part, record in recorders.items():
+        part.record = lambda self, _record=record: (run.append(type(self).__name__), _record(self))[1]
+    try:
+        fixture.practice.reading.graph.refresh([str(fixture.root / file)])
+    finally:
+        for part, record in recorders.items():
+            part.record = record
+    return run
+
+
+def _compared(fixture) -> dict[str, dict]:
+    """The facts every part of the compared facts wrote on each node of the fixture's practice, by the node's id."""
+    parts = [getattr(compared_facts, name) for name in dir(compared_facts)]
+    written = {fact for part in parts if isinstance(part, type) and hasattr(part, "reads") for fact in part.reads.writes}
+    return {node.node_id: {fact: node.data[fact] for fact in written if fact in node.data} for node in fixture.practice.reading.in_graph.nodes()}
+
+
+# A refresh of a code file runs again only the parts of the compared facts that read something it changed; every other
+# part gives the nodes read again what it wrote on the nodes they replace (card 2f5349326f11).
+_RUN = "    def run(self, rate: int) -> int:\n        total = 0\n" + "".join(f"        total = total + {step} * rate\n" for step in range(6)) + "        return total\n"
+_COPIED = {"shop/cart.py": f"class Cart:\n{_RUN}", "shop/till.py": f"class Till:\n{_RUN}\n    def pay(self, cart) -> int:\n        return cart.run(1)\n"}
+
+with description("a refresh of one code file"):
+    with context("that changes nothing any compared fact reads, such as a comment"):
+        with before.all:
+            self.fixture = practice_from_files(_COPIED)
+            (self.fixture.root / "shop/till.py").write_text(_COPIED["shop/till.py"] + "\n# paid in cents\n", encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/till.py")
+            self.fresh = practice_from_files({**_COPIED, "shop/till.py": _COPIED["shop/till.py"] + "\n# paid in cents\n"})
+
+        with it("should run only the part that reads the files' text"):
+            expect(self.run).to(equal(["SecondRegistries"]))
+
+        with it("should leave every compared fact as a fresh read finds it"):
+            expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
+    with context("that copies a body into the file"):
+        with before.all:
+            self.fixture = practice_from_files({**_COPIED, "shop/till.py": "class Till:\n    def pay(self, cart) -> int:\n        return cart.run(1)\n"})
+            (self.fixture.root / "shop/till.py").write_text(_COPIED["shop/till.py"], encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/till.py")
+            self.fresh = practice_from_files(_COPIED)
+
+        with it("should run again the part that finds copied bodies"):
+            expect(self.run).to(contain("BodyCopies"))
+
+        with it("should leave every compared fact as a fresh read finds it"):
+            expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
+    with context("that changes a body"):
+        with before.all:
+            changed = _COPIED["shop/till.py"].replace("total = 0", "total = 1", 1)
+            self.fixture = practice_from_files(_COPIED)
+            (self.fixture.root / "shop/till.py").write_text(changed, encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/till.py")
+            self.fresh = practice_from_files({**_COPIED, "shop/till.py": changed})
+
+        with it("should not run again a part that reads no body, such as the one comparing modules' imports"):
+            expect(self.run).not_to(contain("ModuleImports"))
+
+        with it("should leave every compared fact as a fresh read finds it"):
+            expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
 
 
 with description("a graph read back from its saved file"):

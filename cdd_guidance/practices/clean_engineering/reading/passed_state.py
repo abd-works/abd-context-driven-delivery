@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.call_arguments import CallArguments
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
@@ -36,6 +37,9 @@ class HandedDownParameters:
     (``hands_down``: the parameter, how many times the value passes to another class, and the operations,
     `Class.operation`, in the order the value passes them). A value handed between one class's own operations stays
     with the object that holds it, so only a pass to another class counts."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads((HANDS_DOWN,), types=frozenset({"Operation"}), facts=frozenset({"body_text", "owner"}), edges=frozenset({"hasParameter", "invokes"}))
 
     def __init__(self, in_graph: "PracticeNodes") -> None:
         self._operations = {node.node_id: node for node in code_operations(in_graph)}
@@ -106,6 +110,9 @@ class HandedDownParameters:
 class ParameterEveryOperationTakes:
     """Each production class every public operation of which, constructors and properties aside, takes a parameter of
     the same name (``taken_by_every_operation``: the parameter and how many operations take it)."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads((TAKEN_BY_EVERY_OPERATION,), facts=frozenset({"is_property"}), edges=frozenset({"hasParameter"}), with_classes=True)
 
     def __init__(self, classes: "ProductionClasses") -> None:
         self._classes = classes

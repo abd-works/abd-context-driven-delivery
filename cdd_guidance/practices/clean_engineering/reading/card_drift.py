@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT, IMPORTED_MODULES_FACT, is_under
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of, record_fact
@@ -33,6 +34,13 @@ class CardDrift:
     """Each module's card compared with the module's code (``card_drift``): its seam terms with the classes and
     functions the module's folder and the folders inside it declare, and the dependencies it names with the modules the
     module imports (``imported_modules``)."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads(
+        (CARD_DRIFT,),
+        types=frozenset({"Module", "Package", "OoadClass", "Operation"}),
+        facts=frozenset({"card_dependencies", "card_seam_terms", "described_by_model_document", "has_module_context", "imported_modules", "owner"}),
+    )
 
     def __init__(self, in_graph: "PracticeNodes") -> None:
         self._root = Path(in_graph.source_root) if in_graph.source_root else None

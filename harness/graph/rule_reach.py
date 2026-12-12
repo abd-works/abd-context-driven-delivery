@@ -48,6 +48,9 @@ class RuleReach:
         self._changed_in: dict[PracticeGuidance, _PracticeReach] = {}
         # Each practice's nodes read again the same as the nodes they replace (``same_again``).
         self._same_again: dict[PracticeGuidance, list[tuple[Node, Node]]] = {}
+        # The names of the facts set to another value on a node each practice held before, while the refresh reads
+        # (``setting_fact``).
+        self._facts_set: dict[PracticeGuidance, set[str]] = {}
 
     @cached_property
     def reached(self) -> set[int]:
@@ -93,6 +96,51 @@ class RuleReach:
         if check.reads_facts is None:
             return True
         return self._change_in(practice).reaches(check)
+
+    def setting_fact(self, node: Node, key: str, held: object, fact: object) -> None:
+        """Note that node is about to hold fact under key in place of held: a fact set to another value on a node the
+        graph held before the refresh, as a folder's imports are set again when one of its files is read again."""
+        if id(node) in self._records_before and held != fact and node.practice is not None:
+            self._facts_set.setdefault(node.practice, set()).add(key)
+
+    def so_far(self, practice: PracticeGuidance) -> ChangeSoFar:
+        """What the refresh changed in practice by now, while its readings still read: each node it read again under
+        the identity of one it dropped, paired with that one; the types of the nodes that came or went with no such
+        pair; the names of the facts that differ between the two of a pair, or were set to another value on a node
+        kept; and the kinds of its edges that came, went or changed their facts, none when its log could not keep them.
+        Worked out again each time it is asked, since the readings change the practice as they go."""
+        now = practice.reading.in_graph.nodes()
+        held_now = {id(node) for node in now}
+        records = self._records_before
+        went = {(node.type, node.node_id): node for node in self._held_before.get(practice, []) if id(node) not in held_now}
+        dropped_files = {node.source.file for node in went.values() if node.source.file}
+        pairs: list[tuple[Node, Node]] = []
+        types: set[str] = set()
+        facts = set(self._facts_set.get(practice, ()))
+        for node in now:
+            if id(node) in records:
+                continue
+            before = went.pop((node.type, node.node_id), None)
+            if before is None:
+                types.add(node.type)
+                continue
+            pairs.append((before, node))
+            facts |= self._facts_between(records[id(before)], self._record(node))
+        types |= {node.type for node in went.values()}
+        return ChangeSoFar(pairs, types, facts, self._edge_kinds_so_far(practice), dropped_files)
+
+    def _edge_kinds_so_far(self, practice: PracticeGuidance) -> set[str] | None:
+        """The kinds of practice's edges that came, went or changed their facts so far, from its log as ``_changed_keys``
+        reads it; none when no log holds them."""
+        log = practice.reading.in_graph.edge_index.logged_so_far()
+        if log is None:
+            return None
+        first: dict[EdgeKey, str] = {}
+        last: dict[EdgeKey, str] = {}
+        for change, key, _edge in log:
+            first.setdefault(key, change)
+            last[key] = change
+        return {key[1] for key, change in last.items() if first[key] == change}
 
     def same_again(self, practice: PracticeGuidance) -> list[tuple[Node, Node]]:
         """Each node of practice the refresh dropped, with the node it read again under the same identity, in the same
@@ -243,3 +291,26 @@ class _PracticeReach:
     def reaches(self, check: PracticeGraphRule) -> bool:
         """Whether a fact check reads changed, or a node of its types came, went or moved."""
         return bool(self.types.intersection(check.node_types) or self.facts & (check.reads_facts or frozenset()))
+
+
+class ChangeSoFar:
+    """What a refresh changed in one practice while its readings still read (``RuleReach.so_far``), for a reading that
+    works a fact out over the whole practice to tell whether what it reads changed: each node read again with the node
+    of the same identity it replaces, the types of the nodes that came or went with no such pair, the names of the facts
+    that changed, the kinds of the edges that changed, none for every kind, and the files the nodes it dropped were
+    read from."""
+
+    def __init__(
+        self, pairs: list[tuple[Node, Node]], types: set[str], facts: set[str], edge_kinds: set[str] | None, dropped_files: set[str]
+    ) -> None:
+        self.pairs = pairs
+        self.types = types
+        self.facts = facts
+        self.edge_kinds = edge_kinds
+        self.dropped_files = dropped_files
+
+    def reaches(self, types: frozenset[str], facts: frozenset[str], edge_kinds: frozenset[str]) -> bool:
+        """Whether a node of one of types came or went, one of facts changed, or an edge of one of edge_kinds did."""
+        if self.edge_kinds is None or self.edge_kinds & edge_kinds:
+            return True
+        return bool(self.types & types or self.facts & facts)

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import folders_of
 from cdd_guidance.practices.clean_engineering.measures.read_facts import is_under
@@ -39,6 +40,23 @@ class ModuleExposure:
     (``operations_public``, ``operations_private``), and the public ones on its public classes, which is what the module
     exposes to other modules (``seam_operations``). A constructor counts in the total and the private, never in the
     seam."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads(
+        (
+            "subtree_class_count",
+            "public_classes",
+            "public_class_count",
+            "private_class_count",
+            "operations_total",
+            "operations_public",
+            "operations_private",
+            "seam_operations",
+        ),
+        types=frozenset({"Module", "Package"}),
+        facts=frozenset({"imported_classes_by_file", "imported_classes_outside", "operation_shapes", "published_as_tool", "stereotypes"}),
+        with_classes=True,
+    )
 
     def __init__(self, in_graph: "PracticeNodes", classes: "ProductionClasses", routes: PublicRoutes) -> None:
         self._in_graph = in_graph

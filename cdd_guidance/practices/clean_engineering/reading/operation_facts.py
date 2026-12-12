@@ -8,6 +8,7 @@ import textwrap
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
@@ -52,6 +53,9 @@ class BodyCopies:
     name), or nearly the same (``near_copy_of``: its name, its file, and the percentage of their code they share). A copy
     with a renamed variable or one changed line is still a second place the same fix has to go. Each body is reported
     once: a near copy is looked for only among the operations no exact copy names."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads(("duplicate_of", "near_copy_of"), types=frozenset({"Operation"}), facts=frozenset({"body_fingerprint", "body_text", "line_count"}))
 
     def __init__(self, in_graph: "PracticeNodes") -> None:
         self._operations = code_operations(in_graph)
@@ -115,6 +119,9 @@ class FailureMessages:
     """Whether the failure each operation raises without a message writes its own (``exception_gives_own_message``): a
     failure the program declares whose constructor hands its base the message carries that context however it is
     raised."""
+
+    # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
+    reads = FactReads(("exception_gives_own_message",), types=frozenset({"Operation"}), facts=frozenset({"body_text", "exception_without_message"}), with_classes=True)
 
     def __init__(self, in_graph: "PracticeNodes", classes: "ProductionClasses") -> None:
         self._in_graph = in_graph
