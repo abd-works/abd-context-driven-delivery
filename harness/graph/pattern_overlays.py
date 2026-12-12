@@ -37,6 +37,11 @@ class GraphOverlay:
     """Relationship kinds of the pattern's schema that place a node as a child in the explorer tree; every other kind is
     listed under its kind's name."""
 
+    writes_facts: frozenset[str] = frozenset()
+    """The facts the overlay writes on the practices' nodes, once every practice has read: a node a refresh read again
+    holds none of them until the overlay reads, so a refresh that compares a node read again with the node it replaces,
+    to tell whether a practice reading after it would link anything else (*PracticesReadAgain*), leaves them out."""
+
     def __init__(self, pattern: PracticeGuidance) -> None:
         self.pattern = pattern
         """The pattern's guidance, which owns this overlay; its rules give each of the overlay's graph rules its prose."""

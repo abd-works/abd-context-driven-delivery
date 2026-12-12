@@ -6,14 +6,16 @@ from pathlib import Path
 import shutil
 import tempfile
 import threading
+from contextlib import contextmanager
 from unittest.mock import PropertyMock, patch
 
 from mamba import after, before, context, describe, it
-from expects import contain, equal, expect
+from expects import be_false, be_true, contain, equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
-from harness.graph.graph import Graph, NodeTree
-from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, WorkerBuild
+from harness.graph.graph import Graph, NodeTree, Source
+from harness.graph.graph_build import ANSWER_GONE_EXIT, FILES_REFRESHED_IN_PROCESS, BuildOrder, BuildStep, BuildTask, ChangedMeanwhile, GraphBuildFailed, HeldAnswer, PracticesReadAgain, WorkerBuild
+from harness.graph.rule_reach import ChangeSoFar
 from harness.graph.saved_graph import GraphChanges, SavedGraph
 from harness.graph.graph_reads import GraphReads
 from harness.graph.load_scope import LoadScope
@@ -107,7 +109,9 @@ with describe("a graph build that does not ask for a worker process"):
 
 
 class _RecordingOverlay:
-    """A supplement's overlay that notes each graph it reads."""
+    """A supplement's overlay that notes each graph it reads, and writes no fact on the practices' nodes."""
+
+    writes_facts: frozenset[str] = frozenset()
 
     def __init__(self) -> None:
         self.reads = 0
@@ -349,6 +353,26 @@ def _practices_read(graph: Graph) -> list[str]:
     return read
 
 
+@contextmanager
+def _reading_adds_a_node(graph: Graph, key: str, read: list[str], node_type: str = "Module"):
+    """While the block runs, the read of the practice called key, stood in for as ``_practices_read`` stands it in,
+    holds a node it did not hold, as a read that changed what the practice holds does; the node goes once it ends."""
+    practice = graph.practices.held[key]
+    stood_in = practice.reading.read
+    added = []
+
+    def adding() -> None:
+        stood_in()
+        added.append(practice.reading.in_graph.add_file(node_type, f"src/added-{len(read)}", "added"))
+
+    practice.reading.read = adding
+    try:
+        yield
+    finally:
+        practice.reading.read = stood_in
+        practice.reading.in_graph.drop(added)
+
+
 # Defect #127: in pml-web, a render that wrote one drawio file refreshed the session's graph, and the refresh ran every
 # practice's read again. Clean Engineering reads nothing from a drawio, yet its read linked every call and statement of
 # the whole working copy's code again, for over three minutes in a worker while validate calls waited on the graph.
@@ -387,13 +411,15 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
 
     with context("that names a story map drawn as a drawio diagram, as a render writes one"):
         with it("reads again Stories, which reads it, and those that read after it, never Clean Engineering's code"):
-            self.graph.reads.refresh([str(self.folder / ".context" / "story-map.drawio")], apart=False)
+            with _reading_adds_a_node(self.graph, "stories", self.read, "Epic"):
+                self.graph.reads.refresh([str(self.folder / ".context" / "story-map.drawio")], apart=False)
             expect(self.read).to(equal(["stories", "ux"]))
 
     with context("that names a story map in a .context, as a render of the map reads it first"):
         # Issue #140: DDD reads no story map, so a refresh of one no longer reads DDD's documents again.
         with it("reads again the practices that read the map and those that read after them, never Clean Engineering's code or DDD's documents"):
-            self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
+            with _reading_adds_a_node(self.graph, "stories", self.read, "Epic"):
+                self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
             expect(self.read).to(equal(["stories", "ux"]))
 
     # Issue #165: Stories links each epic to the modules its steps reach, an edge Clean Engineering's module holds, so a
@@ -408,20 +434,72 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
             self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
             expect(self.read).to(equal(["stories", "ux"]))
 
+    # Card 2f5349326f11: a practice read again only because it reads after one that was is read to link to it again, so
+    # when that one holds what it held, as after a comment added to a code file, the read would give it again.
     with context("that names a code file"):
-        with it("reads again Clean Engineering and every practice that reads after it"):
-            self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
-            expect(sorted(self.read)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
+        with context("whose read leaves Clean Engineering holding what it held"):
+            with it("reads again Clean Engineering and each practice that may read the file, not those that only read after it"):
+                self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
+                expect(sorted(self.read)).to(equal(["bdd", "clean_engineering"]))
+
+        with context("whose read changes what Clean Engineering holds"):
+            with it("reads again Clean Engineering and every practice that reads after it"):
+                (self.folder / "src" / "till.py").write_text("class Till:\n    pass\n", encoding="utf-8")
+                with _reading_adds_a_node(self.graph, "clean_engineering", self.read):
+                    self.graph.reads.refresh([str(self.folder / "src" / "till.py")], apart=False)
+                expect(sorted(self.read)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
 
     with context("that names a file that is gone"):
-        with it("reads every practice again, since any of them may have read it, as a module's facts name its files"):
-            self.graph.reads.refresh([str(self.folder / "src" / "basket.py")], apart=False)
+        with it("reads every practice that may have read it again, and every practice after one whose read changed, as a module's facts name its files"):
+            with _reading_adds_a_node(self.graph, "clean_engineering", self.read):
+                self.graph.reads.refresh([str(self.folder / "src" / "basket.py")], apart=False)
             expect(sorted(self.read)).to(equal(["bdd", "clean_engineering", "ddd", "stories", "ux"]))
 
     with context("that names a file no practice reads"):
         with it("reads no practice again"):
             self.graph.reads.refresh([str(self.folder / "notes.txt")], apart=False)
             expect(self.read).to(equal([]))
+
+
+class _Read:
+    """A node of a practice as a refresh holds it, at its lines of its file."""
+
+    def __init__(self, start_line: int) -> None:
+        self.source = Source("src/cart.py", start_line, start_line + 1)
+
+
+def _held_as_before(facts: set[str] = frozenset(), moved: bool = False, joined: set[str] | None = frozenset()) -> bool:
+    """Whether a practice read again only because it reads after one whose change so far is as given holds what it
+    held, with the facts the overlays write once every practice has read (``reached_by_a_test``) not counted."""
+    pair = (_Read(3), _Read(4 if moved else 3))
+    change = ChangeSoFar([pair], set(), set(facts), set(), None if joined is None else set(joined), set())
+    return PracticesReadAgain([], set())._held_as_before(change, frozenset({"reached_by_a_test"}))
+
+
+with describe("a practice read again only because it reads after one a refresh read again"):
+    with context("when that one holds each node it held, at the same lines, with the same facts and edges"):
+        with it("is left as it was"):
+            expect(_held_as_before()).to(be_true)
+
+    with context("when only a fact an overlay writes once every practice has read is missing from it"):
+        with it("is left as it was, since the overlay writes that fact again"):
+            expect(_held_as_before({"reached_by_a_test"})).to(be_true)
+
+    with context("when a fact a reading writes changed on one of its nodes"):
+        with it("is read again"):
+            expect(_held_as_before({"body_text"})).to(be_false)
+
+    with context("when one of its nodes moved to other lines"):
+        with it("is read again, since a practice that reads after it may keep a node's lines"):
+            expect(_held_as_before(moved=True)).to(be_false)
+
+    with context("when an edge joined other nodes"):
+        with it("is read again"):
+            expect(_held_as_before(joined={"invokes"})).to(be_false)
+
+    with context("when its edges' log could not keep what changed"):
+        with it("is read again"):
+            expect(_held_as_before(joined=None)).to(be_false)
 
 
 class _HeldWorker:

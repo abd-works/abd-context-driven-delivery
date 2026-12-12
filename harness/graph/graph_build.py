@@ -1037,7 +1037,7 @@ class GraphBuild:
         ends = [end for end in (edge.parent, edge.child) if id(end) in dropped and end.practice is not None and end.practice is not practice]
         return bool(ends) and all(type(practice) in end.practice.reading.reads_after for end in ends)
 
-    def _read_again(self, files: list[Path], changed: set[PracticeGuidance]) -> list[PracticeGuidance]:
+    def _read_again(self, files: list[Path], changed: set[PracticeGuidance]) -> PracticesReadAgain:
         """The open practices a refresh of files reads again, in reading order: each whose reading made what the refresh
         dropped (changed), each that may read one of files (``PracticeReading.may_read``), and each that reads after one
         of those, whose links to it are worked out again. Every other practice keeps what it holds, since its read would
@@ -1050,13 +1050,17 @@ class GraphBuild:
         what was under it is no longer there to name."""
         ordered = self._in_reading_order()
         if any(not Path(path).exists() and not Path(path).suffix for path in files):
-            return ordered
+            return PracticesReadAgain(ordered, set(ordered))
         read: list[PracticeGuidance] = []
+        named: set[PracticeGuidance] = set()
         for practice in ordered:
             earlier = (self.graph.practices.loaded(kind) for kind in practice.reading.reads_after)
-            if practice in changed or practice.reading.may_read(files) or any(found in read for found in earlier if found is not None):
+            if practice in changed or practice.reading.may_read(files):
+                named.add(practice)
                 read.append(practice)
-        return read
+            elif any(found in read for found in earlier if found is not None):
+                read.append(practice)
+        return PracticesReadAgain(read, named)
 
     def _in_reading_order(self) -> list[PracticeGuidance]:
         """The open practices, each after the practices it reads while it reads its own."""
@@ -1087,7 +1091,7 @@ class GraphBuild:
         for practice in opened:
             practice.reading.in_graph.rule_run.check(reach)
 
-    def _read_working_copy(self, reach: RuleReach | None = None, read: list[PracticeGuidance] | None = None, checks: bool = True) -> None:
+    def _read_working_copy(self, reach: RuleReach | None = None, read: PracticesReadAgain | None = None, checks: bool = True) -> None:
         """Read every open practice from the loaded folder, each after the practices it reads while it reads its own,
         or only those of read, as a refresh names them; link them once all are read, and the markdown files they read
         to the files those link to (*DocumentLinks*); put every practice's nodes in source order, so an overlay that
@@ -1098,8 +1102,15 @@ class GraphBuild:
         if graph.scope.folder is None:
             return
         practices = self._in_reading_order()
-        for practice in practices if read is None else read:
-            practice.reading.read()
+        # A supplement's overlay records only what its rules read, worked out over the whole graph, so a read that runs no
+        # rule, as an edit's read of its own file, leaves it for the next read that does.
+        supplements = graph.applied_patterns.supplement_overlays_of(practices) if checks else []
+        overlays = [*graph.applied_patterns.graph_overlays, *supplements]
+        if read is None:
+            for practice in practices:
+                practice.reading.read()
+        else:
+            read.read(reach, frozenset(fact for overlay in overlays for fact in overlay.writes_facts))
         # A practice that left edges to lead on, as one whose read does not lead them itself, leads them now, so no edge
         # keeps leading to a node the refresh dropped.
         for practice in practices:
@@ -1108,10 +1119,7 @@ class GraphBuild:
         DocumentLinks(graph, practices).link()
         for practice in practices:
             practice.reading.in_graph.put_in_source_order()
-        # A supplement's overlay records only what its rules read, worked out over the whole graph, so a read that runs no
-        # rule, as an edit's read of its own file, leaves it for the next read that does.
-        supplements = graph.applied_patterns.supplement_overlays_of(practices) if checks else []
-        for overlay in [*graph.applied_patterns.graph_overlays, *supplements]:
+        for overlay in overlays:
             overlay.read(graph)
         self._offer_overlay_types()
         if checks:
@@ -1130,3 +1138,37 @@ def answers_a_chat() -> bool:
     asked for then runs in a worker process, so the server keeps answering every other chat."""
     call = CALLS_BEING_ANSWERED.current
     return call is not None and call.request.answers_a_chat
+
+
+class PracticesReadAgain:
+    """The open practices a refresh reads again, in reading order (``GraphBuild._read_again``), and those among them its
+    files name: each whose reading made what the refresh dropped, or that may read one of its files. The others are
+    read again only because they read after one of those, to work their links to it out again; such a practice keeps
+    what it holds when each practice it reads after that was read again changed nothing it reads (``_left_as_it_was``):
+    a comment added to a code file read Stories, DDD and BDD again over every story, term and spec, most of a second,
+    to link each again as it was (card 2f5349326f11)."""
+
+    def __init__(self, practices: list[PracticeGuidance], named: set[PracticeGuidance]) -> None:
+        self.practices = practices
+        self.named = named
+
+    def read(self, reach: RuleReach | None, overlay_facts: frozenset[str]) -> None:
+        """Read each practice again, but one read only for those it reads after, when none of them changed; the facts
+        the graph's overlays write once every practice has read (overlay_facts) are not counted as changed."""
+        read: list[PracticeGuidance] = []
+        for practice in self.practices:
+            if practice in self.named or reach is None or not self._left_as_it_was(practice, reach, read, overlay_facts):
+                practice.reading.read()
+                read.append(practice)
+
+    def _left_as_it_was(self, practice: PracticeGuidance, reach: RuleReach, read: list[PracticeGuidance], overlay_facts: frozenset[str]) -> bool:
+        """Whether each practice practice reads after that was read again holds what it held, nodes read again under the
+        same identities at the same lines with the same facts, no node coming or going, and no edge joining other nodes:
+        what practice links to it is then what it linked, so its read would give it again."""
+        earlier = [found for kind in practice.reading.reads_after if (found := practice.reading.graph.practices.loaded(kind)) in read]
+        return all(self._held_as_before(reach.so_far(found), overlay_facts) for found in earlier)
+
+    def _held_as_before(self, change: ChangeSoFar, overlay_facts: frozenset[str]) -> bool:
+        if change.types or change.facts - overlay_facts or change.joined_kinds is None or change.joined_kinds:
+            return False
+        return all(before.source.file == now.source.file and before.source.start_line == now.source.start_line and before.source.end_line == now.source.end_line for before, now in change.pairs)

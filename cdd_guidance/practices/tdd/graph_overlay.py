@@ -53,6 +53,9 @@ class TddOverlay(GraphOverlay):
 
     # The practice and node type each test file is read into.
     TEST_FILE_NODES = ((Bdd, "Spec"), (Stories, "Story"))
+    writes_facts = frozenset(
+        {"tier", "real_resources", "stubbed_boundaries", "subject", "heavy_examples", *_CODE_UNDER_TEST_READS.writes}
+    )
 
     def __init__(self, pattern) -> None:
         super().__init__(pattern)
