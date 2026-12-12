@@ -170,6 +170,21 @@ with description("a saved graph"):
         with it("should keep the folders of the files it leaves out"):
             expect(self.saved.held_beside).to(equal([".", "src"]))
 
+    with context("read back, when a class is written in a document besides its own file, and the document's nodes are saved"):
+        with before.all:
+            from harness.graph.location import Location
+            self.held = Graph()
+            self.held.practices.restore(SavedGraph.from_text(self.text))
+            nodes = self.held.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass")
+            next(node for node in nodes if node.name == "Till").written_at(Location("docs/till.md", 1, 4))
+            self.saved = {node.name for practice in SavedGraph.from_graph(self.held, ["docs/till.md"]).practices.values() for node in practice.nodes}
+
+        with it("should keep the class written there"):
+            expect(self.saved).to(contain("Till"))
+
+        with it("should leave out a class written in no file saved"):
+            expect(self.saved).not_to(contain("Cart"))
+
     # Card 2f5349326f11: a one-file check saves the nodes of that file, and asking every edge of the graph whether the
     # save keeps it took half a second on this repository.
     with context("read back, when the nodes read from one of its files are saved, its edges asked about"):

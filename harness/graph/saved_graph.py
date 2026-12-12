@@ -624,9 +624,7 @@ class SavedFiles:
         2f5349326f11)."""
         if self._named is None:
             return
-        self._some_written_in = any(
-            self._names(place.file.replace("\\", "/")) for node in nodes if node.data.get(WRITTEN_IN_FACT) for place in node.other_places if place.file
-        )
+        self._some_written_in = any(self._written_besides_in_named(node) for node in nodes)
 
     def reads(self, node: Node) -> bool:
         """Whether node was read from one of the files, or it or a node above it is written in one of them besides its
@@ -652,10 +650,19 @@ class SavedFiles:
             return False
         known = self._written_in_named.get(id(node))
         if known is None:
-            here = any(self._names(place.file.replace("\\", "/")) for place in node.other_places if place.file)
-            known = here or (node.parent is not None and self._written_in_files(node.parent))
+            known = self._written_besides_in_named(node) or (node.parent is not None and self._written_in_files(node.parent))
             self._written_in_named[id(node)] = known
         return known
+
+    def _written_besides_in_named(self, node: Node) -> bool:
+        """Whether node is written in one of the files besides its own (``Node.other_places``). The files its places
+        name are looked at first, and only a node one of them names works out which of its places are besides its own,
+        which asks each node's format: asking it of the seven thousand nodes written in two files took a fifth of a
+        one-file check's save of its checked files (card 2f5349326f11)."""
+        written = node.data.get(WRITTEN_IN_FACT)
+        if not written or not any(place[0] and self._names(str(place[0]).replace("\\", "/")) for place in written.values()):
+            return False
+        return any(self._names(place.file.replace("\\", "/")) for place in node.other_places if place.file)
 
     def _names(self, file: str) -> bool:
         """Whether file is one of the named files or sits under a named folder."""
