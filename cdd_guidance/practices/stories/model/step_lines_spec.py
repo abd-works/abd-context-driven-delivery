@@ -87,3 +87,31 @@ with description("the code words of a step's body, read again at each refresh of
 
     with it("should blank the comments and strings of the same body once"):
         expect(self.step_lines.blanked.cache_info().misses).to(equal(1))
+
+
+# Card 2f5349326f11: every refresh links each step of the Stories graph again, and finding where each step ends looked
+# through every step of its file, so a file of many steps took time that grew with the square of its steps.
+with description("the lines of a story test of many steps"):
+    with before.all:
+        import gc
+        import time
+
+        def took(count: int) -> float:
+            text = "\n".join(f"@s.when('step {each}')\ndef _(world):\n    world.cart.add({each})\n" for each in range(count))
+            starts = [1 + 4 * each for each in range(count)]
+            file = StepFile(text, ".py", starts)
+            gc.disable()
+            try:
+                start = time.perf_counter()
+                for line in starts:
+                    file.line_naming(line, "add")
+                return time.perf_counter() - start
+            finally:
+                gc.enable()
+
+        self.ratio = min(took(4_000) for _ in range(3)) / min(took(1_000) for _ in range(3))
+
+    with it("should find each step's line in about four times the time for four times the steps"):
+        from expects import be_below
+
+        expect(self.ratio).to(be_below(8))

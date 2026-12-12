@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable
@@ -57,6 +58,8 @@ class StepLines:
         self._tree = tree
         self._root = Path(tree.stories.in_graph.source_root)
         self._files: dict[str, StepFile] = {}
+        # The lines each file's steps start on, by the file, gathered from every step once.
+        self._starts: dict[str, list[int]] | None = None
 
     def named_on(self, step: "Node", reached: "Node") -> EdgeFacts:
         """The fact of the line of step's code that first names reached, what the step invokes or observes; for an
@@ -74,9 +77,18 @@ class StepLines:
         if relative not in self._files:
             path = Path(step.source.root or self._root, relative)
             text = long_path(path).read_text(encoding="utf-8") if long_path(path).is_file() else ""
-            starts = [each.source.start_line for each in self._tree.every_step() if each.source is not None and each.source.file == relative]
-            self._files[relative] = StepFile(text, PurePosixPath(relative).suffix.lower(), starts)
+            self._files[relative] = StepFile(text, PurePosixPath(relative).suffix.lower(), self._starts_in(relative))
         return self._files[relative]
+
+    def _starts_in(self, relative: str) -> list[int]:
+        """The lines the steps written in the file start on, the steps of every file gathered once rather than for each
+        file read (card 2f5349326f11)."""
+        if self._starts is None:
+            self._starts = {}
+            for each in self._tree.every_step():
+                if each.source is not None:
+                    self._starts.setdefault(each.source.file, []).append(each.source.start_line)
+        return self._starts.get(relative, [])
 
 
 class StepFile:
@@ -106,7 +118,10 @@ class StepFile:
         return next((line for line in range(step_line, last + 1) if holds(self._lines[line - 1])), step_line)
 
     def _next_step_after(self, step_line: int) -> int:
-        return next((line for line in self._step_lines if line > step_line), len(self._lines) + 1)
+        """The line the next step of the file starts on, found by halving the sorted lines: every refresh asks it of each
+        step, and looking through every step of the file for each grew with the square of its steps (card 2f5349326f11)."""
+        after = bisect_right(self._step_lines, step_line)
+        return self._step_lines[after] if after < len(self._step_lines) else len(self._lines) + 1
 
 
 class _Blanked:
