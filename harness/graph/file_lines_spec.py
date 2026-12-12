@@ -1,8 +1,9 @@
+import os
 import tempfile
 from pathlib import Path
 
 from expects import be_above_or_equal, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.file_lines import WINDOWS_PATH_LIMIT, BuildReads, FileLines, extended_length_form, plain_form
 from harness.graph.graph import Source
@@ -100,3 +101,79 @@ with description("a path short enough for Windows to open plainly") as self:
 
     with it("should be named as it is"):
         expect(plain_form("C:\\work\\story_test.md")).to(equal("C:\\work\\story_test.md"))
+
+
+# Card 2f5349326f11: a refresh of one file walks the working copy several times, once for each practice and overlay that
+# lists its files, and listing every folder of this repository again took a few tenths of a second each time.
+with description("a folder the working copy's walk lists") as self:
+    with before.each:
+        import time
+
+        from harness.graph import file_lines
+
+        self.file_lines = file_lines
+        self.top = Path(tempfile.mkdtemp(prefix="walked-"))
+        (self.top / "shop").mkdir()
+        (self.top / "shop" / "cart.py").write_text("class Cart: ...\n", encoding="utf-8")
+        (self.top / "build").mkdir()
+        (self.top / "build" / "cart.js").write_text("", encoding="utf-8")
+        # Each folder was last changed a minute ago, so its listing is kept; one changed in the last moments is listed
+        # again until its time settles.
+        settled = time.time() - 60
+        for folder in (self.top, self.top / "shop", self.top / "build"):
+            os.utime(folder, (settled, settled))
+        self.listed: list[str] = []
+        scandir = os.scandir
+        self.scandir = scandir
+        file_lines.os.scandir = lambda path: (self.listed.append(os.path.basename(path)), scandir(path))[1]
+
+        def walked() -> list[tuple[str, list[str]]]:
+            found = []
+            for folder, folders, names in file_lines.walk(self.top):
+                folders[:] = [name for name in folders if name != "build"]
+                found.append((os.path.relpath(folder, self.top), sorted(names)))
+            return sorted(found)
+
+        self.walked = walked
+        self.first = walked()
+
+    with after.each:
+        import shutil
+
+        self.file_lines.os.scandir = self.scandir
+        shutil.rmtree(self.top, ignore_errors=True)
+
+    with context("with nothing changed since it was listed"):
+        with it("should give each folder's files again without listing any folder again"):
+            self.listed.clear()
+            expect((self.walked(), self.listed)).to(equal((self.first, [])))
+
+    with context("with a file added to a folder since"):
+        with it("should give the file added"):
+            (self.top / "shop" / "till.py").write_text("class Till: ...\n", encoding="utf-8")
+            expect(self.walked()).to(equal([(".", []), ("shop", ["cart.py", "till.py"])]))
+
+    with context("with a folder added since"):
+        with it("should enter the folder added"):
+            (self.top / "shop" / "orders").mkdir()
+            (self.top / "shop" / "orders" / "order.py").write_text("", encoding="utf-8")
+            expect(self.walked()).to(equal([(".", []), ("shop", ["cart.py"]), (os.path.join("shop", "orders"), ["order.py"])]))
+
+    with context("with a folder removed since"):
+        with it("should no longer give it"):
+            import shutil
+
+            shutil.rmtree(self.top / "shop")
+            expect(self.walked()).to(equal([(".", [])]))
+
+    with context("with a folder changed in the last moments"):
+        with it("should list it again, since a change in the same tick of the clock leaves its time as it was"):
+            (self.top / "shop" / "till.py").write_text("", encoding="utf-8")
+            self.walked()
+            self.listed.clear()
+            self.walked()
+            expect(self.listed).to(equal(["shop"]))
+
+    with context("with a folder the walker leaves out"):
+        with it("should not enter it"):
+            expect(self.first).to(equal([(".", []), ("shop", ["cart.py"])]))

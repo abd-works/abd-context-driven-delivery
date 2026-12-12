@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import ntpath
 import os
+import time
+from collections import OrderedDict
 from contextvars import ContextVar, Token
 from enum import Enum
 from pathlib import Path
@@ -60,12 +62,83 @@ def walk(top: Path | str) -> Iterator[tuple[str, list[str], list[str]]]:
     """``os.walk`` under top, the working copy's file walk, reaching every folder below it however long its path, each
     folder given as its absolute path in its plain form; a walker narrows the folders it enters by changing the list of
     folders it is given, as with ``os.walk``. On Windows the walk goes through top's extended-length form, since a plain
-    walk passes over, without a word, every folder whose path is too long to open."""
-    if os.name != "nt":
-        yield from os.walk(top)
-        return
-    for folder, folders, names in os.walk(extended_length_form(os.path.abspath(top), limit=0)):
-        yield plain_form(folder), folders, names
+    walk passes over, without a word, every folder whose path is too long to open. Each folder is listed again only when
+    its modification time changed since it was last listed (*KeptListings*), which a file or folder added, removed or
+    renamed in it changes."""
+    plain = os.name != "nt"
+    waiting = [str(top) if plain else extended_length_form(os.path.abspath(top), limit=0)]
+    while waiting:
+        folder = waiting.pop()
+        listed = _LISTINGS.listing(folder)
+        if listed is None:
+            continue
+        folders, names, linked = listed
+        entered = list(folders)
+        yield (folder if plain else plain_form(folder)), entered, list(names)
+        waiting.extend(os.path.join(folder, name) for name in reversed(entered) if name not in linked)
+
+
+# How old a folder's modification time is before its listing is kept: past the coarsest clock a file system keeps a
+# folder's time by (two seconds on FAT), so a change made in the same tick as the listing cannot hide behind it.
+_SETTLED_NS = 2_000_000_000
+
+
+class KeptListings:
+    """Each folder's sub-folders and files as the walk last listed them, with the folder's modification time then, kept
+    in the process (``_LISTINGS``): a refresh of one file walks the working copy once for each practice and overlay that
+    lists its files, and listing each of this repository's folders again took a few tenths of a second each time (card
+    2f5349326f11). A folder is listed again once its modification time changed, as adding, removing or renaming a file
+    or folder in it changes it, and while that time is under two seconds old; past its size the folder listed longest
+    ago goes."""
+
+    def __init__(self, size: int = 1 << 16) -> None:
+        self._size = size
+        # Each folder's time, its sub-folders, its files and the sub-folders that are links, by its path.
+        self._kept: OrderedDict[str, tuple[int, tuple[str, ...], tuple[str, ...], frozenset[str]]] = OrderedDict()
+
+    def listing(self, folder: str) -> tuple[tuple[str, ...], tuple[str, ...], frozenset[str]] | None:
+        """The sub-folders, the files and the sub-folders that are links of folder, as ``os.walk`` lists them; none for a
+        folder that is gone or cannot be opened, which ``os.walk`` passes over too."""
+        try:
+            stamp = os.stat(folder).st_mtime_ns
+        except OSError:
+            self._kept.pop(folder, None)
+            return None
+        kept = self._kept.get(folder)
+        if kept is not None and kept[0] == stamp:
+            return kept[1:]
+        listed = self._listed(folder)
+        if listed is None or time.time_ns() - stamp < _SETTLED_NS:
+            # A folder changed in the last moments may change again within the same tick of the clock its time is kept
+            # by, leaving the time as it was, so it is listed again until its time has settled.
+            self._kept.pop(folder, None)
+            return listed
+        self._kept[folder] = (stamp, *listed)
+        self._kept.move_to_end(folder)
+        if len(self._kept) > self._size:
+            self._kept.popitem(last=False)
+        return listed
+
+    def _listed(self, folder: str) -> tuple[tuple[str, ...], tuple[str, ...], frozenset[str]] | None:
+        folders: list[str] = []
+        names: list[str] = []
+        linked: set[str] = set()
+        try:
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    try:
+                        is_folder = entry.is_dir()
+                    except OSError:
+                        is_folder = False
+                    (folders if is_folder else names).append(entry.name)
+                    if is_folder and entry.is_symlink():
+                        linked.add(entry.name)
+        except OSError:
+            return None
+        return tuple(folders), tuple(names), frozenset(linked)
+
+
+_LISTINGS = KeptListings()
 
 
 class PathKind(Enum):
