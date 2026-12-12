@@ -421,6 +421,13 @@ class CodeFile:
         self._followed: "list[tuple[frozenset[str], frozenset[str]]] | None" = None
         # What the type hints this file writes say a value is.
         self.hints = _HintTypes(self, index)
+        # The class and the module function this file means by each name, and the member each class it reaches declares
+        # or inherits under each name with the classes it extends, each worked out once for the read: linking a refresh
+        # that relinked 905 files asked for them millions of times (card 2f5349326f11).
+        self._classes_meant: dict[str, "Node | None"] = {}
+        self._functions_meant: dict[str, "Node | None"] = {}
+        self.members_meant: dict[tuple[int, str], tuple["Node", "Node | None"]] = {}
+        self.bases_meant: dict[int, tuple["Node", "list[Node]"]] = {}
 
     @property
     def receiver_causes(self) -> ReceiverCauses:
@@ -432,12 +439,15 @@ class CodeFile:
     def class_named(self, name: str) -> "Node | None":
         """The class this file means by name: the one it declares, else the one it imports; none when it names
         neither."""
-        return self._in_reach(self._index.classes_named(name), name)
+        if name not in self._classes_meant:
+            self._classes_meant[name] = self._in_reach(self._index.classes_named(name), name)
+        return self._classes_meant[name]
 
     def function_named(self, name: str) -> "Node | None":
         """The module function this file means by name: its own, else the one it imports."""
-        functions = [member for member in self._index.members_named(name) if member.get_fact("owner") == MODULE_FUNCTION_HOLDER]
-        return self._in_reach(functions, name)
+        if name not in self._functions_meant:
+            self._functions_meant[name] = self._in_reach(self._index.functions_named(name), name)
+        return self._functions_meant[name]
 
     def constructors_of(self, class_name: str) -> "list[Node]":
         """The constructor the class this file names class_name writes; none when the class writes none."""
@@ -857,7 +867,15 @@ class _ClassMembers:
 
     def member_of(self, holder: "Node", name: str, seen: frozenset = frozenset()) -> "Node | None":
         """The member called name that holder declares, an operation before a property, else the one a class it
-        extends declares."""
+        extends declares; asked from no class below, worked out once for the file (``CodeFile.members_meant``)."""
+        if seen:
+            return self._member_of(holder, name, seen)
+        kept = self._file.members_meant.get((id(holder), name))
+        if kept is None or kept[0] is not holder:
+            kept = self._file.members_meant[(id(holder), name)] = (holder, self._member_of(holder, name, seen))
+        return kept[1]
+
+    def _member_of(self, holder: "Node", name: str, seen: frozenset) -> "Node | None":
         declared = self._index.member_declared(holder, name)
         if declared is not None or holder.node_id in seen:
             return declared
@@ -866,8 +884,12 @@ class _ClassMembers:
 
     def bases_of(self, holder: "Node") -> "list[Node]":
         """The classes holder extends that the code reads, as the file holder is written in names them: this span's
-        file as it reads it, whose imports may be its text's own, for a class written in it."""
-        return self._index.bases_of(holder, self._file if holder.source.file == self._file.relative else None)
+        file as it reads it, whose imports may be its text's own, for a class written in it; worked out once for the
+        file (``CodeFile.bases_meant``)."""
+        kept = self._file.bases_meant.get(id(holder))
+        if kept is None or kept[0] is not holder:
+            kept = self._file.bases_meant[id(holder)] = (holder, self._index.bases_of(holder, self._file if holder.source.file == self._file.relative else None))
+        return kept[1]
 
     def lineage_of(self, holder: "Node") -> "list[Node]":
         """holder, then each class it extends, nearest first, at any depth."""

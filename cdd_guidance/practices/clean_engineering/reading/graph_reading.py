@@ -275,6 +275,8 @@ class CodeIndex:
         self._reading = reading
         self._classes: dict[str, list[Node]] | None = None
         self._members: dict[str, list[Node]] | None = None
+        # The module functions by name, made from the members.
+        self._functions: dict[str, list[Node]] | None = None
         # The member each class declares under each name, by its name, file and class, made from the members.
         self._declared: dict[tuple[str, str, str], Node] | None = None
         # The classes each production file imports, by its path, as its folder kept them.
@@ -303,6 +305,7 @@ class CodeIndex:
         """Drop the index, so the next question after a read indexes what the read added."""
         self._classes = None
         self._members = None
+        self._functions = None
         self._declared = None
         self._imports = None
         self._files = {}
@@ -444,6 +447,17 @@ class CodeIndex:
             members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
             self._members = self._indexed(sorted(members, key=lambda node: not self._is_code(node)))
         return self._members.get(name, [])
+
+    def functions_named(self, name: str) -> list[Node]:
+        """The module functions called name, in the order ``members_named`` answers them, indexed once a read."""
+        if self._functions is None:
+            self.members_named("")
+            self._functions = {}
+            for called, members in (self._members or {}).items():
+                found = [member for member in members if member.get_fact("owner") == MODULE_FUNCTION_HOLDER]
+                if found:
+                    self._functions[called] = found
+        return self._functions.get(name, [])
 
     def member_declared(self, holder: Node, name: str) -> Node | None:
         """The member called name that holder itself declares, an operation before a property; never a setter. Found by
