@@ -23,7 +23,7 @@ from harness.process.answer_reads import HeldForAnswer, ServedAnswers
 from space.session.open_sessions import OpenSessions
 from space.session.session import MAIN_SESSION_NAME, Session, SessionNotFoundError
 from space.session.session_record import SESSION_FILE, SessionFields
-from space.session.branch_owners import BranchOwners, SessionClaims
+from space.session.branch_owners import BranchOwners, SessionClaims, WithheldBranches
 from space.session.checkout_worktrees import CheckoutWorktrees
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER, WorkState
 
@@ -236,6 +236,10 @@ class SessionListing:
         self._branch_owners = HeldForAnswer[BranchOwners]()
         # Each work session's session.json, read again only once it changes, by the session's folder.
         self._records: dict[Path, HeldJsonFile] = {}
+        # The board's threads read the records at once, so the held records are let go and added to under one lock.
+        self._records_lock = threading.Lock()
+        # The branches given to no session, each logged once while its cause stands.
+        self._withheld = WithheldBranches()
 
     def work_folders(self) -> list[Path]:
         return self._open() + self._closed()
@@ -275,9 +279,10 @@ class SessionListing:
         closed_folders = self._closed()
         # Records of folders no longer listed, such as one moved by a close, are let go.
         listed = set(open_folders) | set(closed_folders)
-        self._records = {folder: record for folder, record in self._records.items() if folder in listed}
+        with self._records_lock:
+            self._records = {folder: record for folder, record in self._records.items() if folder in listed}
         unreadable: dict[str, str] = {}
-        return BranchOwners(self._claims_of(open_folders, unreadable), self._claims_of(closed_folders, unreadable), unreadable)
+        return BranchOwners(self._claims_of(open_folders, unreadable), self._claims_of(closed_folders, unreadable), unreadable, self._withheld)
 
     def _claims_of(self, folders: list[Path], unreadable: dict[str, str]) -> SessionClaims:
         """The names of the sessions in folders and the branch each one's record names; a record nobody can read is
@@ -287,17 +292,18 @@ class SessionListing:
             try:
                 branch = SessionFields(self._record_of(folder).read()).branch
             except JsonFileUnreadable as failure:
-                unreadable[folder.name] = f"{folder / SESSION_FILE}: {failure}"
+                unreadable[folder.name] = str(failure)
                 continue
             if branch:
                 claims.setdefault(branch, []).append(folder.name)
         return SessionClaims((folder.name for folder in folders), claims)
 
     def _record_of(self, folder: Path) -> HeldJsonFile:
-        record = self._records.get(folder)
-        if record is None:
-            record = self._records[folder] = HeldJsonFile(JsonFile(folder / SESSION_FILE))
-        return record
+        with self._records_lock:
+            record = self._records.get(folder)
+            if record is None:
+                record = self._records[folder] = HeldJsonFile(JsonFile(folder / SESSION_FILE))
+            return record
 
     def _open(self) -> list[Path]:
         """The open sessions' folders, in name order, listed once for the answer being given."""

@@ -2466,13 +2466,21 @@ with description("a ticket's session whose own branch is checked out in no workt
         with it("should still count no branch as its own"):
             expect(Sessions(self.repo).named("alpha").checkout.candidate_branches).to(equal([]))
 
-        with it("should log the branch both records name once for each answer"):
+        with it("should log the branch both records name once while they both name it"):
             sessions = Sessions(self.repo)
             with LoggedWarnings("space.session.branch_owners") as logged:
                 sessions.answers.begin()
                 sessions.named("alpha").checkout.own_worktree
                 sessions.named("gamma").checkout.own_worktree
+                sessions.answers.begin()
+                sessions.named("alpha").checkout.own_worktree
             expect([line for line in logged.text.splitlines() if "claude/alpha-cef4bc" in line]).to(have_len(1))
+
+        with it("should log the branch both records name as soon as the records are read"):
+            sessions = Sessions(self.repo)
+            with LoggedWarnings("space.session.branch_owners") as logged:
+                sessions.listing.branch_owners()
+            expect(logged.text).to(contain("claude/alpha-cef4bc"))
 
     # A ticket opened again keeps its closed namesake's record beside it: the open one's record is the one that counts.
     with context("opened again on its branch, beside its closed namesake whose record names the same branch"):
@@ -2616,14 +2624,45 @@ with description("a chat in a worktree the desktop app made") as self:
             with before.each:
                 self.sessions = Sessions(self.worktree)
 
-            with it("should log it once for each answer it changes"):
+            with it("should log it once while the record cannot be read"):
                 with LoggedWarnings("space.session.branch_owners") as logged:
                     self.sessions.answers.begin()
                     self.sessions.current()
+                    self.sessions.answers.begin()
                     self.sessions.current()
+                expect([line for line in logged.text.splitlines() if "alpha-2" in line]).to(have_len(1))
+
+            with it("should log it again once the record is read and then cannot be read again"):
+                with LoggedWarnings("space.session.branch_owners") as logged:
+                    self.sessions.answers.begin()
+                    self.sessions.current()
+                    (self.repo / ".sessions" / "alpha-2" / "session.json").write_text(json.dumps({"name": "alpha-2"}), encoding="utf-8")
+                    self.sessions.answers.begin()
+                    self.sessions.current()
+                    unreadable(self, ".sessions/alpha-2")
                     self.sessions.answers.begin()
                     self.sessions.current()
                 expect([line for line in logged.text.splitlines() if "alpha-2" in line]).to(have_len(2))
+
+    # A record nobody can read withholds only a branch its ticket's name could be the fullest name of.
+    with context("on a branch holding a longer open ticket's name than one whose record nobody can read"):
+        with before.each:
+            unreadable(self, ".sessions/alpha")
+            self.worktree = self.others / "claude-alpha-2-cef4bc"
+            self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+
+        with it("should work on the ticket whose name it holds most fully"):
+            expect(Sessions(self.worktree).current().name).to(equal("alpha-2"))
+
+    # An open ticket comes before a closed one at every step, its name held in the branch too.
+    with context("on a branch holding an open ticket's name and a longer closed ticket's name, that no record names"):
+        with before.each:
+            Sessions(self.repo).named("alpha-2").folder.move_to_closed()
+            self.worktree = self.others / "claude-alpha-2-cef4bc"
+            self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+
+        with it("should work on the open ticket"):
+            expect(Sessions(self.worktree).current().name).to(equal("alpha"))
 
     with context("on a branch an open and a closed ticket's records name"):
         with before.each:

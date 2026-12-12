@@ -3,11 +3,11 @@
 from expects import be_none, equal, expect
 from mamba import before, context, description, it
 
-from space.session.branch_owners import BranchOwners, SessionClaims
+from space.session.branch_owners import BranchOwners, SessionClaims, WithheldBranches
 
 
 def owners(open_names, open_claims=None, closed_names=(), closed_claims=None, unreadable=None) -> BranchOwners:
-    return BranchOwners(SessionClaims(open_names, open_claims or {}), SessionClaims(closed_names, closed_claims or {}), unreadable or {})
+    return BranchOwners(SessionClaims(open_names, open_claims or {}), SessionClaims(closed_names, closed_claims or {}), unreadable or {}, WithheldBranches())
 
 
 with description("the owners of a repository's branches") as self:
@@ -48,6 +48,9 @@ with description("the owners of a repository's branches") as self:
         with it("should give the desktop app's branch of a closed session to it"):
             expect(self.owners.owner_of("claude/gamma-cef4bc")).to(equal("gamma"))
 
+        with it("should give a branch holding an open name and a longer closed name to the open session"):
+            expect(owners(["checkout"], closed_names=["checkout-flow"]).owner_of("claude/checkout-flow-cef4bc")).to(equal("checkout"))
+
     with context("while one session's record cannot be read"):
         with before.each:
             self.owners = owners(["alpha", "alpha-2", "gamma"], unreadable={"alpha-2": "alpha-2/session.json: half written"})
@@ -60,3 +63,7 @@ with description("the owners of a repository's branches") as self:
 
         with it("should still give a branch that holds another name to that session"):
             expect(self.owners.owner_of("claude/alpha-cef4bc")).to(equal("alpha"))
+
+        with it("should give a branch holding a longer readable name than the unreadable one to that session"):
+            broken = owners(["ui", "ui-board"], unreadable={"ui": "ui/session.json: half written"})
+            expect(broken.owner_of("claude/ui-board-cef4bc")).to(equal("ui-board"))
