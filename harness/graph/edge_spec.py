@@ -78,7 +78,7 @@ with description("an edge led to the node read again under its child's identity"
             self.first, self.middle, self.last, self.again = _Node("first"), _Node("middle"), _Node("last"), _Node("middle")
             self.index, self.caller = _index_of_calls(self.first, self.middle, self.last)
             held = next(edge for edge in self.index.of("calls") if edge.child is self.middle)
-            self.led = self.index.lead_to(held, self.again)
+            self.led = self.index.lead_all([(held, self.again)])[0]
 
         with it("should keep the caller's calls in their order, the middle one leading to the member read again"):
             expect([edge.child for edge in self.index.from_parent("calls", self.caller)]).to(equal([self.first, self.again, self.last]))
@@ -92,12 +92,29 @@ with description("an edge led to the node read again under its child's identity"
         with it("should find the call among those reaching the member read again"):
             expect(self.index.reaching(self.again)).to(equal([self.led]))
 
+    with context("given a caller's calls to three members, the first and the last read again and led together"):
+        with before.each:
+            self.first, self.middle, self.last = _Node("first"), _Node("middle"), _Node("last")
+            self.first_again, self.last_again = _Node("first"), _Node("last")
+            self.index, self.caller = _index_of_calls(self.first, self.middle, self.last)
+            held = {edge.child.node_id: edge for edge in self.index.of("calls")}
+            self.led = self.index.lead_all([(held["first"], self.first_again), (held["last"], self.last_again)])
+
+        with it("should keep the caller's calls in their order, the first and the last leading to the members read again"):
+            expect([edge.child for edge in self.index.from_parent("calls", self.caller)]).to(equal([self.first_again, self.middle, self.last_again]))
+
+        with it("should keep the calls in their order among their kind's edges"):
+            expect([edge.child for edge in self.index.of("calls")]).to(equal([self.first_again, self.middle, self.last_again]))
+
+        with it("should answer the edges led, in the order they were asked"):
+            expect([edge.child for edge in self.led]).to(equal([self.first_again, self.last_again]))
+
     with context("given a caller that already calls the member read again"):
         with before.each:
             self.middle, self.again = _Node("middle"), _Node("middle")
             self.index, self.caller = _index_of_calls(self.middle, self.again)
             held = next(edge for edge in self.index.of("calls") if edge.child is self.middle)
-            self.led = self.index.lead_to(held, self.again)
+            self.led = self.index.lead_all([(held, self.again)])[0]
 
         with it("should hold one call to it, with the facts of both"):
             expect([(edge.child, edge.facts) for edge in self.index.of("calls")]).to(equal([(self.again, {"named_on": [2, 1]})]))

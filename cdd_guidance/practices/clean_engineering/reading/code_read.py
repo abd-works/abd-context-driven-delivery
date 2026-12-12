@@ -481,9 +481,15 @@ class ClassNodes:
         Linking only adds edges, so a member whose type names another class now, or none, as when a class is renamed to
         a name another file declares too, kept the old one, which a fresh read does not make. A relationship with the
         class a field holds is dropped only when the read found it from the field (``REACHED_FACT``): one a person
-        wrote stays as they wrote it."""
-        self._in_graph.edge_index.drop(
-            lambda edge: self._is_relinked_edge(edge) and edge.parent.source is not None and relinked.links(edge.parent.source.file))
+        wrote stays as they wrote it. A refresh finds the edges from the nodes of the files it links again, not by reading
+        every edge of the practice, which took a sixth of a second of a refresh of one file (card 2f5349326f11)."""
+        index = self._in_graph.edge_index
+        if not relinked.is_partial:
+            index.drop(lambda edge: self._is_relinked_edge(edge) and edge.parent.source is not None)
+            return
+        files = relinked.files
+        parents = [node for node in self._in_graph.nodes() if node.source is not None and node.source.file in files]
+        index.drop_edges([edge for parent in parents for edge in index.leaving(parent) if self._is_relinked_edge(edge)])
 
     def _is_relinked_edge(self, edge) -> bool:
         if edge.kind in _TYPE_EDGES:

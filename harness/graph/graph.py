@@ -1636,13 +1636,14 @@ class PracticeLoading:
         carried, self._carried = self._carried, []
         # The edges each index drops, in one pass of it, and the edges each makes again from a node read again.
         dropping: dict[int, tuple[EdgeIndex, list[Edge]]] = {}
+        leading: dict[int, tuple[EdgeIndex, list[tuple[Edge, Node]]]] = {}
         led_from: list[tuple[EdgeIndex, Edge, Node]] = []
         for held in carried:
             edge, index, dropped = held.edge, held.holder.reading.in_graph.edge_index, held.dropped
             now = self._part.node(dropped.node_id)
             found = now is not None and now is not dropped and now.type == dropped.type
             if found and not held.from_parent:
-                index.lead_to(edge, now)
+                leading.setdefault(id(index), (index, []))[1].append((edge, now))
                 continue
             dropping.setdefault(id(index), (index, []))[1].append(edge)
             if found:
@@ -1651,6 +1652,8 @@ class PracticeLoading:
             holder = held.kept.practice
             if holder is not None:
                 holder.reading.in_graph.loading.lost_edge(held.kept)
+        for index, leads in leading.values():
+            index.lead_all(leads)
         for index, edges in dropping.values():
             index.drop_edges(edges)
         for index, edge, now in led_from:

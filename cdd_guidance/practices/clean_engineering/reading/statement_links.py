@@ -51,9 +51,15 @@ class StatementLinks:
         self._test_code = reading.test_code
 
     def link(self) -> None:
+        # Only the classes and members of the files the read links are linked, so only theirs are gathered: gathering
+        # every member's class took a tenth of a second of a refresh of one file (card 2f5349326f11).
         relinked = self._reading.relinked_files
-        members = [*self._in_graph.nodes("Operation"), *self._in_graph.nodes("Property")]
-        classes = [node for node in self._in_graph.nodes("OoadClass") if node.name != MODULE_FUNCTION_HOLDER and not node.has_fact(DESCRIBED_FACT)]
+        linked = relinked.links
+        members = [member for member in (*self._in_graph.nodes("Operation"), *self._in_graph.nodes("Property")) if linked(member.source.file)]
+        classes = [
+            node for node in self._in_graph.nodes("OoadClass")
+            if linked(node.source.file) and node.name != MODULE_FUNCTION_HOLDER and not node.has_fact(DESCRIBED_FACT)
+        ]
         held: dict[str, list[tuple[int, int]]] = {}
         for node in [*classes, *(member for member in members if member.get_fact("owner") == MODULE_FUNCTION_HOLDER)]:
             held.setdefault(node.source.file, []).append((node.source.start_line, node.source.end_line))

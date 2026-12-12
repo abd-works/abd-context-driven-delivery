@@ -223,8 +223,11 @@ class CallLinks:
         """Drop the ``invokes`` edges each of callers recorded, which only this linking records from a member, so a
         member a refresh links again calls only what it reaches now. Answer the node ids of what each called, by the
         caller's id."""
-        ids = {id(caller) for caller in callers}
-        dropped = self._reading.in_graph.edge_index.drop(lambda edge: edge.kind == "invokes" and id(edge.parent) in ids)
+        index = self._reading.in_graph.edge_index
+        # Found from each caller, not by reading every edge of the practice, which took a tenth of a second of a refresh
+        # of one file (card 2f5349326f11).
+        unique = {id(caller): caller for caller in callers}.values()
+        dropped = index.drop_edges([edge for caller in unique for edge in index.from_parent("invokes", caller)])
         called: dict[int, set[str]] = {}
         for edge in dropped:
             called.setdefault(id(edge.parent), set()).add(edge.child.node_id)
