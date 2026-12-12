@@ -10,12 +10,16 @@ from __future__ import annotations
 import re
 import zlib
 from array import array
-from typing import TYPE_CHECKING, Iterator
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
+from cdd_guidance.practices.clean_engineering.reading.kept_bodies import source_order
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads, pair_key, text_key
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
+
+    from cdd_guidance.practices.clean_engineering.reading.kept_bodies import KeptOperations
 
 # A body of fewer tokens is a guard or a delegation; two such bodies look alike without being a copy worth a function.
 # Tokens, not lines, measure it, because an operation's lines count its docstring.
@@ -33,65 +37,119 @@ _RUN = 3
 _SKETCH = 8
 # A bucket every body falls into is boilerplate; comparing all of it would be the quadratic scan this avoids.
 _MAX_BUCKET = 40
+# How many pairs are kept for each body compared: a body is in a dozen pairs on average.
+_PAIRS_KEPT_EACH = 16
 _TOKEN = re.compile(r"[A-Za-z_]\w*|\d+|\S")
 _COMMENT_LINE = re.compile(r"^\s*(#|//).*$", re.M)
 _DOCSTRING = re.compile(r'"""[\s\S]*?"""|' + r"'''[\s\S]*?'''")
 
 
 class NearCopies:
-    """The operations of one check, each read once into its runs, and the near-copy pairs among them."""
+    """The near copies among a practice's operations, kept from one record to the next (*KeptOperations*): each body's
+    runs, the buckets it is in, and the operation each near copy copies. Each copy is reported once, with the first
+    operation before it in source order whose code it mostly shares. An operation read again is compared with those that
+    share a bucket with it, and only a copy whose operation went, or one a new operation before it mostly matches, is
+    looked up again."""
 
-    def __init__(self, operations: list["Node"]) -> None:
-        self._runs: list[tuple["Node", int, array]] = []
-        _KEPT_RUNS.keep_at_least(2 * len(operations))
-        for operation in operations:
-            body = str(operation.get_fact("body_text") or "")
-            key = text_key(body)
-            runs = _KEPT_RUNS.keyed(key, body)
-            if runs:
-                self._runs.append((operation, key, runs))
+    def __init__(self, kept: "KeptOperations") -> None:
+        self._runs = kept.of_each
+        self._buckets = kept.groups("buckets")
+        self._copies = kept.groups("near copies")
+        # Where each operation sits, and its runs as a set, worked out once for this record.
+        self._places: dict[int, tuple] = {}
+        self._as_sets: dict[int, frozenset[int]] = {}
+        # How many operations each bucket this record changes held before it.
+        self._sizes: dict[int, int] = {}
 
-    def pairs(self) -> Iterator[tuple["Node", "Node", float]]:
-        """Each near copy with the operation it copies (the one read first) and the share of their code they have in
-        common; each operation is reported once."""
-        reported: set[int] = set()
-        candidates = self._candidates()
-        _KEPT_SHARES.keep_at_least(2 * len(candidates))
-        # Each body's runs as a set, made once for this check rather than once for each pair it is in, and only for a
-        # pair whose share no check before kept: a body is in a dozen pairs on average, the first check after a start
-        # compares every pair, and a refresh after it compares again only the pairs of a body that changed (card
-        # 2f5349326f11).
-        as_sets: dict[int, frozenset[int]] = {}
-        for later, earlier in candidates:
-            if later in reported:
-                continue
-            copy, copy_key, _copy_runs = self._runs[later]
-            original, original_key, _original_runs = self._runs[earlier]
-            key = pair_key(copy_key, original_key)
-            shared = _KEPT_SHARES.kept(key)
-            if shared is None:
-                shared = _KEPT_SHARES.keyed(key, self._set_of(as_sets, later), self._set_of(as_sets, earlier))
+    def changed(self, gone: list["Node"], now: list["Node"], is_whole: bool) -> list["Node"]:
+        """Let go of gone and compare now with the others; answer each operation whose near copy is to be looked up
+        (``original_of``): now, and each other one whose answer they may change."""
+        reached: dict[int, "Node"] = {}
+        for node in gone:
+            reached.update(self._copies.under(id(node)))
+            self._let_go(node)
+        _KEPT_RUNS.keep_at_least(2 * len(now))
+        for node in now:
+            self._take(node)
+        if is_whole:
+            _KEPT_SHARES.keep_at_least(_PAIRS_KEPT_EACH * len(now))
+            return now
+        for run, before in self._sizes.items():
+            members = self._buckets.under(run)
+            if (before > _MAX_BUCKET) != (len(members) > _MAX_BUCKET):
+                reached.update(members)
+        for node in now:
+            reached.update((id(other), other) for other in self._after_sharing_code_of(node))
+        read = {id(node) for node in now}
+        return [*now, *(node for key, node in reached.items() if key in self._runs and key not in read)]
+
+    def original_of(self, node: "Node") -> tuple["Node", float] | None:
+        """The operation node nearly copies, the first before it in source order that shares most of its code, with the
+        share they have in common; none for an operation that copies none, or whose body is too short to compare."""
+        self._copies.take_out(node)
+        place = self._place(node)
+        for other in sorted((other for other in self._sharing_a_bucket(node) if self._place(other) < place), key=self._place):
+            shared = self._share(node, other)
             if shared >= MIN_SHARED:
-                reported.add(later)
-                yield copy, original, shared
+                self._copies.put(node, [id(other)])
+                return other, shared
+        return None
 
-    def _set_of(self, as_sets: dict[int, frozenset[int]], index: int) -> frozenset[int]:
-        found = as_sets.get(index)
+    def _let_go(self, node: "Node") -> None:
+        self._copies.take_out(node)
+        self._count(self._buckets.keys_of(node))
+        self._buckets.take_out(node)
+        self._runs.pop(id(node), None)
+
+    def _take(self, node: "Node") -> None:
+        """Read the runs of node's body and put it in its buckets; a body too short to compare is in none."""
+        body = str(node.get_fact("body_text") or "")
+        key = text_key(body)
+        runs = _KEPT_RUNS.keyed(key, body)
+        if runs:
+            self._runs[id(node)] = (key, runs)
+            self._count(runs[:_SKETCH])
+            self._buckets.put(node, runs[:_SKETCH])
+
+    def _count(self, runs: Sequence[int]) -> None:
+        for run in runs:
+            if run not in self._sizes:
+                self._sizes[run] = len(self._buckets.under(run))
+
+    def _after_sharing_code_of(self, node: "Node") -> list["Node"]:
+        """Each operation after node in source order that shares most of its code."""
+        place = self._place(node)
+        return [other for other in self._sharing_a_bucket(node) if self._place(other) > place and self._share(other, node) >= MIN_SHARED]
+
+    def _sharing_a_bucket(self, node: "Node") -> list["Node"]:
+        """The other operations that share a bucket with node, but for a bucket too many bodies fall into."""
+        found: dict[int, "Node"] = {}
+        for run in self._buckets.keys_of(node):
+            members = self._buckets.under(run)
+            if len(members) <= _MAX_BUCKET:
+                found.update(members)
+        found.pop(id(node), None)
+        return list(found.values())
+
+    def _place(self, node: "Node") -> tuple:
+        found = self._places.get(id(node))
         if found is None:
-            found = as_sets[index] = frozenset(self._runs[index][2])
+            found = self._places[id(node)] = source_order(node)
         return found
 
-    def _candidates(self) -> list[tuple[int, int]]:
-        buckets: dict[int, list[int]] = {}
-        for index, (_operation, _key, runs) in enumerate(self._runs):
-            for run in runs[:_SKETCH]:
-                buckets.setdefault(run, []).append(index)
-        pairs: set[tuple[int, int]] = set()
-        for members in buckets.values():
-            if len(members) > _MAX_BUCKET:
-                continue
-            pairs.update((later, earlier) for position, later in enumerate(members) for earlier in members[:position])
-        return sorted(pairs)
+    def _share(self, copy: "Node", original: "Node") -> float:
+        """The share of their code the two have in common, kept by their texts. Each body's runs are made a set once
+        for this record, and only for a pair whose share no record before kept: a body is in a dozen pairs on average, and
+        the first check after a start compares every pair (card 2f5349326f11)."""
+        key = pair_key(self._runs[id(copy)][0], self._runs[id(original)][0])
+        shared = _KEPT_SHARES.kept(key)
+        return shared if shared is not None else _KEPT_SHARES.keyed(key, self._set_of(copy), self._set_of(original))
+
+    def _set_of(self, node: "Node") -> frozenset[int]:
+        found = self._as_sets.get(id(node))
+        if found is None:
+            found = self._as_sets[id(node)] = frozenset(self._runs[id(node)][1])
+        return found
 
 
 def _shared(copy_runs: frozenset[int], original_runs: frozenset[int]) -> float:
@@ -120,7 +178,6 @@ def runs_of(body: str) -> frozenset[int]:
 
 
 # The runs of each body, kept by the key of its text, and the share two bodies have in common, by the keys of both:
-# a refresh compares every body, and every pair that shares a bucket, again (#187). Each keeps twice what this check
-# asks for, so the next check finds every result it can use.
+# a record that reads every operation again reads only the bodies that changed, and compares only their pairs (#187).
 _KEPT_RUNS: KeptReads[array] = KeptReads(_sorted_runs)
 _KEPT_SHARES: KeptReads[float] = KeptReads(_shared)

@@ -52,6 +52,7 @@ from harness.graph.document_files import DocumentFiles
 from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
 from harness.graph.nodes_by_file import NodesByFile
 from harness.graph.nodes_by_path import NodesByPath
+from harness.graph.nodes_touched import NodesTouched
 from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -82,6 +83,9 @@ MOVES = frozenset({"move_under", "move_before"})
 # The most nodes a practice's log of nodes held and let go of keeps (``PracticeNodes.keep_node_log``): a whole read holds
 # every node again, which a reach compares by walking every node instead.
 _NODES_LOGGED_AT_MOST = 200_000
+# The readers of the nodes touched here (*NodesTouched*): the explorer tree, and the nodes' source order.
+_EXPLORER_TREE = "explorer tree"
+_SOURCE_ORDER = "source order"
 
 
 class _BracketDepth:
@@ -570,6 +574,7 @@ class Node:
         self.data[key] = fact
         if held:
             self.graph.build.facts_changed()
+            self.practice.reading.in_graph.touched.note(self)
             if key in self.practice.reading.facts_naming_lines:
                 self.files_changed()
 
@@ -603,6 +608,7 @@ class Node:
         if key in self.graph_facts:
             if self.practice is not None and self.practice.reading.in_graph is not None:
                 self.graph.build.setting_fact(self, key, getattr(self, key, _NOT_HELD), fact)
+                self.practice.reading.in_graph.touched.note(self)
             setattr(self, key, fact)
         else:
             self.set_fact(key, fact)
@@ -617,6 +623,7 @@ class Node:
             del self.data[key]
             if held:
                 self.graph.build.facts_changed()
+                self.practice.reading.in_graph.touched.note(self)
 
     def merge_fact(self, key: str, values: list) -> None:
         """Add values to a list fact this node keeps, each once, sorted: on its parsed object's own field when the
@@ -901,7 +908,7 @@ class NodeTree:
         Clean Engineering tree again took 2 s of every one-file refresh (card 2f5349326f11). Else, or when too many
         changed, every node of the practice leaves the tree, then the node places them again."""
         in_graph = self._node.practice.reading.in_graph
-        touched = in_graph.edge_index.take_touched()
+        touched = in_graph.edge_index.parents_touched.take(_EXPLORER_TREE)
         if self._placed_whole and touched is not None:
             self._place_again(touched)
             return
@@ -1317,9 +1324,9 @@ class PracticeNodes:
         self._by_file = NodesByFile(self)
         # Each node whose rules were made, by its id: the only ones a violation can be on (``ruled_nodes``).
         self._ruled: dict[int, Node] = {}
-        # Each node held, or given another place, since the nodes were last put in source order: every other node keeps
-        # its place among them (``put_in_source_order``). None until they are first put in order.
-        self._placed_since: dict[int, Node] | None = None
+        # Each node held, let go of, placed, renamed, or whose own fact changed, for each reader that keeps what it
+        # worked out of the nodes: putting them in source order, and the parts that compare every operation.
+        self.touched = NodesTouched()
         self.rule_run = PracticeRuleRun(self)
         self.loading = PracticeLoading(self)
         self.restore = PracticeRestore(self)
@@ -1535,15 +1542,14 @@ class PracticeNodes:
         file under a folder."""
         return self._by_file.naming_where(wanted)
 
-    def files_read(self) -> set[str]:
-        """Each file a node of the practice is read from, as its nodes name it."""
-        return self._by_file.read_from()
+    def files_read(self, *types: str) -> set[str]:
+        """Each file a node of the practice, or one of types when some are named, is read from, as its nodes name it."""
+        return self._by_file.read_from(frozenset(types) or None)
 
     def files_changed(self, node: Node) -> None:
         """Note that the files node names lines of may have changed (``Node.files_changed``)."""
         self._by_file.changed(node)
-        if self._placed_since is not None:
-            self._placed_since[id(node)] = node
+        self.touched.note(node)
 
     def rules_made(self, node: Node) -> None:
         """Keep that node's rules were made (``Node.rules``)."""
@@ -1559,6 +1565,7 @@ class PracticeNodes:
         """Note that node was held, let go of, renamed or moved, and was at path until then, so the nodes by path look at
         it again (*NodesByPath* ``changed``)."""
         self._by_path.changed(node, path)
+        self.touched.note(node)
 
     def holds_this(self, node: Node) -> bool:
         """Whether node itself, not another of its id, is among the practice's nodes; its id is asked first, since
@@ -1632,7 +1639,7 @@ class PracticeNodes:
         self._by_path.forget()
         self._by_file.forget()
         self._ruled.clear()
-        self._placed_since = None
+        self.touched.forget()
         self._groups.clear()
         self._node_log = None
 
@@ -1640,10 +1647,10 @@ class PracticeNodes:
         """Hold the nodes of each type in the order their files and lines give them. A refresh holds the nodes it read
         again after those it kept, so without this a rule that reports the first of two nodes, such as the original of
         two duplicate bodies, would report another node after a refresh than after a fresh build. Once they were put in
-        order, only the nodes held or placed since are: each takes its place among the others, which keep theirs, since
+        order, only the nodes touched since are: each takes its place among the others, which keep theirs, since
         an edit that moves a file's lines moves them alike. Sorting the hundred thousand nodes of this repository's graph
         again after each refresh took longer than reading the file refreshed (card 2f5349326f11)."""
-        placed, self._placed_since = self._placed_since, {}
+        placed = self.touched.take(_SOURCE_ORDER)
         if placed is None:
             for kind, group in self._by_type.items():
                 self._by_type[kind] = sorted(group, key=self._where_it_sits)

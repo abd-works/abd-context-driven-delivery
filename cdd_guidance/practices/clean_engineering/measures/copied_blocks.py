@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
+from stat import S_ISREG
 
 # The fewest lines of code and tokens a repeated run must hold to be a copied block, as the gate ran jscpd.
 FEWEST_LINES = 5
@@ -108,7 +109,7 @@ class WrittenWindows:
 
     def over(self, files: dict[str, Path]) -> WrittenWindows:
         """This index, holding the runs of files and no others: a file gone or changed since the last measure has its
-        runs taken out, and a file new or changed has its runs indexed."""
+        runs taken out, and a file new or changed has its runs indexed. One of files the disk no longer holds has none."""
         for name in [name for name in self.lines if name not in files]:
             self._take_out(name)
         for name, path in files.items():
@@ -116,6 +117,8 @@ class WrittenWindows:
             if self.lines.get(name) is lines:
                 continue
             self._take_out(name)
+            if lines is None:
+                continue
             self.lines[name] = lines
             for start in range(len(lines) - FEWEST_LINES + 1):
                 self.written.setdefault(window(lines, start), []).append((name, start))
@@ -147,10 +150,15 @@ class KeptLines:
     def __init__(self) -> None:
         self._kept: dict[Path, tuple[tuple[int, int], list[CodeLine]]] = {}
 
-    def of(self, path: Path) -> list[CodeLine]:
-        """The file's lines of code: not blank, and not only a comment. A character that is not UTF-8 is read as a
+    def of(self, path: Path) -> list[CodeLine] | None:
+        """The file's lines of code: not blank, and not only a comment; none for a path no file is at. A character that is not UTF-8 is read as a
         replacement, since a block is compared as text and the file's own reader reports a file it cannot read."""
-        status = path.stat()
+        try:
+            status = path.stat()
+        except OSError:
+            return None
+        if not S_ISREG(status.st_mode):
+            return None
         stamp = (status.st_mtime_ns, status.st_size)
         kept = self._kept.get(path)
         if kept is not None and kept[0] == stamp:

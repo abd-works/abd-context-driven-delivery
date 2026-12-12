@@ -10,12 +10,15 @@ from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
+from cdd_guidance.practices.clean_engineering.reading.kept_bodies import source_order
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 from cdd_guidance.practices.clean_engineering.reading.operation_facts import file_qualified_name
 from cdd_guidance.practices.clean_engineering.measures.read_facts import parameters_of
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Node
+    from harness.graph.graph import Node, PracticeNodes
+
+    from cdd_guidance.practices.clean_engineering.reading.kept_bodies import KeptOperations
 
 # The fact each operation of a group keeps: its statements, and every operation of the group, `file: Class.operation`.
 SAME_BODY_ELSEWHERE = "same_body_elsewhere"
@@ -38,32 +41,45 @@ class SameBodies:
     """The production operations of the graph, grouped by their bodies with each body's own names set aside; each
     operation of a group whose operations sit in more than one file keeps the group (``same_body_elsewhere``). A group
     one of whose operations is already kept as a copy (``duplicate_of``, ``near_copy_of``) is left out, as that copy is
-    reported already."""
+    reported already. The groups are kept from one record to the next (*KeptOperations*), so a refresh reads again only
+    the operations it changed and the groups they were and are in."""
 
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
     reads = FactReads((SAME_BODY_ELSEWHERE,), types=frozenset({"Operation"}), facts=frozenset({"body_text", "owner", "duplicate_of", "near_copy_of"}), edges=frozenset({"hasParameter"}))
 
-    def __init__(self, operations: list["Node"]) -> None:
-        self._operations = operations
+    def __init__(self, in_graph: "PracticeNodes", kept: "KeptOperations", whole: bool) -> None:
+        self._in_graph = in_graph
+        self._kept = kept
+        self._whole = whole
 
     def record(self) -> None:
-        kept: dict[str, list] = {}
-        for statements, members in self._groups().values():
-            if len({member.source.file for member in members}) > 1 and not any(self._reported_copy(member) for member in members):
-                labels = sorted(file_qualified_name(member) for member in members)
-                kept.update({member.node_id: [statements, labels] for member in members})
-        for operation in self._operations:
-            record_fact(operation, SAME_BODY_ELSEWHERE, kept.get(operation.node_id, []))
-
-    def _groups(self) -> dict[str, tuple[int, list["Node"]]]:
-        """The operations of two or more statements by the shape of their bodies, each shape with its statements."""
-        groups: dict[str, tuple[int, list["Node"]]] = {}
-        for operation in self._operations:
-            parameters = tuple(parameter.name for parameter in parameters_of(operation))
-            statements, shape = _KEPT_SHAPES(str(operation.get_fact("body_text") or ""), parameters)
+        taken = self._kept.taken(self._in_graph, self._whole)
+        by_shape, statements_of = self._kept.groups("shapes"), self._kept.of_each
+        reached = {shape: None for node in taken.gone for shape in by_shape.take_out(node)}
+        found: dict[int, tuple["Node", list]] = {id(node): (node, []) for node in taken.now}
+        for node in taken.now:
+            statements, shape = self._shape_of(node)
+            statements_of[id(node)] = statements
             if statements >= _FEWEST_STATEMENTS_COMPARED:
-                groups.setdefault(shape, (statements, []))[1].append(operation)
-        return groups
+                reached.update(dict.fromkeys(by_shape.put(node, [shape])))
+        for shape in reached:
+            members = sorted(by_shape.under(shape).values(), key=source_order)
+            group = self._group(members, statements_of)
+            found.update((id(node), (node, group)) for node in members)
+        for node, group in found.values():
+            record_fact(node, SAME_BODY_ELSEWHERE, group)
+        self._kept.settled()
+
+    def _shape_of(self, operation: "Node") -> tuple[int, str]:
+        parameters = tuple(parameter.name for parameter in parameters_of(operation))
+        return _KEPT_SHAPES(str(operation.get_fact("body_text") or ""), parameters)
+
+    def _group(self, members: list["Node"], statements_of: dict[int, object]) -> list:
+        """What each of members, the operations of one shape in source order, keeps: the statements of the first and the
+        name of each; nothing when they are in one file, or one is a copy reported already."""
+        if len({member.source.file for member in members}) < 2 or any(self._reported_copy(member) for member in members):
+            return []
+        return [statements_of[id(members[0])], sorted(file_qualified_name(member) for member in members)]
 
     def _reported_copy(self, operation: "Node") -> bool:
         """True for an operation already kept as a copy of another, exactly or nearly (``BodyCopies``), which the

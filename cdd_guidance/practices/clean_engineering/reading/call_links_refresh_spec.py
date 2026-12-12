@@ -4,7 +4,7 @@ works out the reach of a handful of members, not of every member the graph holds
 whole read leaves. A file that calls or names a class read again under the same identity keeps its edges to it
 (card 2f5349326f11), so it is not linked again for that."""
 
-from expects import equal, expect
+from expects import be_true, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.clean_engineering.reading import call_links
@@ -352,3 +352,35 @@ with description("the dependencies a refresh makes for a class it links again, w
 
     with it("should keep the dependency the documented property gives the class, as a fresh build of the files does"):
         expect(_depends(self.fixture.practice)).to(equal(_depends(self.fresh.practice)))
+
+
+# A protocol, a class that satisfies it and one that lacks a member of it, and a class extending one of another file.
+_WASHERS = {
+    "shop/washer.py": "from typing import Protocol\n\n\nclass Washer(Protocol):\n    def soak(self) -> int: ...\n\n    def rinse(self) -> int: ...\n",
+    "shop/hose.py": "class Hose:\n    def soak(self) -> int:\n        return 1\n\n    def rinse(self) -> int:\n        return 2\n",
+    "shop/mop.py": "class Mop:\n    def soak(self) -> int:\n        return 1\n",
+    "shop/reel.py": "from shop.hose import Hose\n\n\nclass Reel(Hose):\n    def wind(self) -> int:\n        return 3\n",
+}
+_MOP_RINSING = _WASHERS["shop/mop.py"] + "\n    def rinse(self) -> int:\n        return 2\n"
+
+
+def _class_links(fixture) -> list[tuple[str, str, str]]:
+    """Each class the practice joins to one it extends or a protocol it satisfies."""
+    edges = fixture.practice.reading.in_graph.edge_index
+    return sorted((edge.kind, edge.parent.name, edge.child.name) for kind in ("baseClass", "realizes") for edge in edges.of(kind))
+
+
+with description("the classes a class extends and the protocols it satisfies, after a refresh of one file"):
+    with it("should join a class that now declares every member of a protocol to it, as a fresh read does"):
+        fixture, fresh = _refreshed(_WASHERS, "shop/mop.py", _MOP_RINSING)
+        expect(_class_links(fixture)).to(equal(_class_links(fresh)))
+        expect(("realizes", "Mop", "Washer") in _class_links(fixture)).to(be_true)
+
+    with it("should join the classes of the files it did not read to the class it read again, as a fresh read does"):
+        fixture, fresh = _refreshed(_WASHERS, "shop/hose.py", _WASHERS["shop/hose.py"].replace("return 1", "return 4"))
+        expect(_class_links(fixture)).to(equal(_class_links(fresh)))
+        expect(("baseClass", "Reel", "Hose") in _class_links(fixture)).to(be_true)
+
+    with it("should join no class to a protocol whose member it lost, as a fresh read does"):
+        fixture, fresh = _refreshed(_WASHERS, "shop/hose.py", _WASHERS["shop/mop.py"].replace("Mop", "Hose"))
+        expect(_class_links(fixture)).to(equal(_class_links(fresh)))

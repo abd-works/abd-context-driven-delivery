@@ -60,29 +60,28 @@ class CheckedCodeMeasures:
     def take(self) -> None:
         """Keep each measure of each function, class and module read from the checked files on its node."""
         in_graph = self._reading.in_graph
-        functions = [node for kind in ("Operation", "Property") for node in in_graph.nodes(kind) if self._is_function(node)]
-        classes = [node for node in in_graph.nodes("OoadClass") if not node.get_fact(DESCRIBED_FACT) and node.name != MODULE_FUNCTION_HOLDER]
-        for of, nodes in ((FUNCTION, functions), (CLASS, classes)):
+        # The nodes of the checked files are found by file, not among every function and class of the graph.
+        checked = [node for node in in_graph.naming_lines_where(self._files.__contains__) if node.source.file in self._files]
+        functions = [node for node in checked if node.type in ("Operation", "Property") and self._is_function(node)]
+        for of, nodes in ((FUNCTION, functions), (CLASS, [node for node in checked if self._is_measured_class(node)])):
             for node in nodes:
-                file = self._files.get(node.source.file or "")
-                if file is not None:
-                    self._measure(node, of, {_LANGUAGE_OF[file.suffix]: (file,)})
-        self._measure_linked_again(classes)
+                file = self._files[node.source.file]
+                self._measure(node, of, {_LANGUAGE_OF[file.suffix]: (file,)})
+        self._measure_linked_again()
         modules = in_graph.nodes("Module")
         for module in modules:
-            others = [other.source.file for other in modules if other is not module]
-            if any(self._holds(module, relative, others) for relative in self._files):
-                self._measure_module(module, others)
+            nested = self._nested_in(module, modules)
+            if any(self._holds(module, relative, nested) for relative in self._files):
+                self._measure_module(module, nested)
 
-    def _measure_linked_again(self, classes: list["Node"]) -> None:
+    def _measure_linked_again(self) -> None:
         """Take again the measures read from edges (``_READ_FROM_EDGES``) of each class linked again that the files read
         do not hold and that is measured at all, production code in a language with a tool: what it depends on and the
         methods it can set off changed with its edges, though its own text did not."""
-        measured = {id(node) for node in classes}
         for node in self._linked_again:
             relative = node.source.file or ""
             file = self._root / relative
-            if id(node) not in measured or relative in self._files or not self._is_production_code(relative, file):
+            if relative in self._files or not self._is_measured_class(node) or not self._reading.in_graph.holds_this(node) or not self._is_production_code(relative, file):
                 continue
             for measure in (measure for measure in _READ_FROM_EDGES if self._chosen.supplied_by_a_tool(measure)):
                 self._measure_as_one(node, measure, {_LANGUAGE_OF[file.suffix]: (file,)})
@@ -93,29 +92,38 @@ class CheckedCodeMeasures:
     def _held_files(self) -> dict[str, Path]:
         """Each production code file the graph read a class or a member from, and that is still on disk."""
         if self._held is None:
-            named = {node.source.file for kind in ("OoadClass", "Operation", "Property") for node in self._reading.in_graph.nodes(kind) if node.source.file}
-            self._held = {relative: self._root / relative for relative in sorted(named) if self._is_production_code(relative, Path(relative))}
+            named = self._reading.in_graph.files_read("OoadClass", "Operation", "Property")
+            self._held = {relative: self._root / relative for relative in sorted(filter(None, named)) if self._is_production_code(relative, Path(relative))}
         return self._held
+
+    def _is_measured_class(self, node: "Node") -> bool:
+        """A class read from code: neither one only a model document describes, nor the holder of a file's functions."""
+        return node.type == "OoadClass" and not node.get_fact(DESCRIBED_FACT) and node.name != MODULE_FUNCTION_HOLDER
+
+    def _nested_in(self, module: "Node", modules: list["Node"]) -> list[str]:
+        """The folders of the modules inside module's own, each measured on its own."""
+        held = module.source.file or ""
+        others = (other.source.file for other in modules if other is not module)
+        return [other for other in others if other and other != held and is_under(other, held)]
 
     def _is_function(self, node: "Node") -> bool:
         """An operation, or a property a getter backs, whose node holds the getter's code."""
         return node.type == "Operation" or bool(node.get_fact("is_property"))
 
-    def _holds(self, module: "Node", relative: str, others: list[str]) -> bool:
+    def _holds(self, module: "Node", relative: str, nested: list[str]) -> bool:
         """Whether the file is the module's: in its folder or in a package inside it, whose folder owns no module card,
-        and not in a module nested in it, which is measured on its own."""
-        held = module.source.file or ""
-        return is_under(relative, held) and not any(other and other != held and is_under(other, held) and is_under(relative, other) for other in others)
+        and not in one of nested, the folders of the modules inside it."""
+        return is_under(relative, module.source.file or "") and not any(is_under(relative, inner) for inner in nested)
 
-    def _measure_module(self, module: "Node", others: list[str]) -> None:
+    def _measure_module(self, module: "Node", nested: list[str]) -> None:
         """Keep the module's measures, each taken over all its production code files: those the read names, those an
         earlier read measured, and those the graph read a class or a member from, each still on disk. A measure of one
         file is asked of a file the read names, or one with no answer to it kept (``FILES_MEASURED_FACT``); every other
         measure is asked of all the module's files."""
         kept = dict(module.get_fact(FILES_MEASURED_FACT) or {}) if module.has_fact(FILES_MEASURED_FACT) else {}
-        named = {relative: file for relative, file in self._files.items() if self._holds(module, relative, others)}
+        named = {relative: file for relative, file in self._files.items() if self._holds(module, relative, nested)}
         earlier = {**{relative: self._root / relative for relative in kept}, **self._held_files()}
-        earlier = {relative: file for relative, file in earlier.items() if relative not in named and self._holds(module, relative, others) and file.is_file()}
+        earlier = {relative: file for relative, file in earlier.items() if relative not in named and self._holds(module, relative, nested) and file.is_file()}
         files = dict(sorted({**named, **earlier}.items()))
         answered = {relative: {} if relative in named else dict(kept.get(relative) or {}) for relative in files}
         for measure in (measure for measure in MEASURES if measure.of == MODULE and self._chosen.supplied_by_a_tool(measure)):

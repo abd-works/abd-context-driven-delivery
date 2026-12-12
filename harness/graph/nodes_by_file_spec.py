@@ -57,6 +57,10 @@ with description("the nodes of a practice by the files they name lines of"):
     with it("should answer the files its nodes are read from"):
         expect(self.practice.by_file.read_from()).to(equal({_MAP, _SCENARIOS}))
 
+    with it("should answer the files its nodes of one type are read from"):
+        self.practice.story.type, self.practice.scenario.type = "Story", "Scenario"
+        expect(self.practice.by_file.read_from(frozenset({"Scenario"}))).to(equal({_SCENARIOS}))
+
     with it("should find none for a file no node names"):
         expect(self.practice.by_file.naming("thin-slice.md")).to(be_empty)
 

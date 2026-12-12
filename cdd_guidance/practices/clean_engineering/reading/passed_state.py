@@ -4,7 +4,8 @@ operations read it there instead of being handed it again on every call."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Iterable
+from typing import TYPE_CHECKING, NamedTuple
 
 from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
@@ -14,10 +15,9 @@ from cdd_guidance.practices.clean_engineering.reading.operation_facts import qua
 from cdd_guidance.practices.clean_engineering.measures.read_facts import parameters_of
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Node
+    from harness.graph.graph import Node, PracticeNodes
 
-    from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByNode
-
+    from cdd_guidance.practices.clean_engineering.reading.kept_bodies import KeptOperations
     from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
 
 # The fact the operation that starts handing a value down keeps: the parameter, and each operation it passes through.
@@ -33,58 +33,68 @@ _FEWEST_OPERATIONS_COMPARED = 2
 _Step = tuple[str, str]
 
 
+class HandsOn(NamedTuple):
+    """<<Value Object>> What one operation hands on: its node id, its name as a fact names it, the class it belongs to,
+    else its file, and each step it hands a value from, with the step of the operation it calls that receives it."""
+
+    node_id: str
+    name: str
+    owner: str
+    steps: tuple[tuple[_Step, _Step], ...]
+
+
 class HandedDownParameters:
     """Each production operation that takes a parameter and hands it, unchanged, as an argument to an operation it
     calls, which hands it on again; the operation that starts the chain that reaches the most other classes keeps it
     (``hands_down``: the parameter, how many times the value passes to another class, and the operations,
     `Class.operation`, in the order the value passes them). A value handed between one class's own operations stays
-    with the object that holds it, so only a pass to another class counts."""
+    with the object that holds it, so only a pass to another class counts. What each operation hands on is kept from one
+    record to the next (*KeptOperations*): a refresh reads again only the operations it changed and those whose calls it
+    did, and follows the chains again only when one of them hands on another value (card 2f5349326f11)."""
 
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
     reads = FactReads((HANDS_DOWN,), types=frozenset({"Operation"}), facts=frozenset({"body_text", "owner"}), edges=frozenset({"hasParameter", "invokes"}))
 
-    def __init__(self, operations: list["Node"], kept: "KeptByNode[list[tuple[_Step, _Step]]]", kept_names: "KeptByNode[list[str]]") -> None:
-        self._operations = {node.node_id: node for node in operations}
-        # Each operation's hand-ons and parameters, kept by the operation from the record before: a refresh works out
-        # again only the operations it read again and those whose calls lead to one of them (card 2f5349326f11).
+    def __init__(self, in_graph: "PracticeNodes", kept: "KeptOperations", whole: bool) -> None:
+        self._in_graph = in_graph
         self._kept = kept
-        self._kept_names = kept_names
-        # The longest chain of hand-ons from each step, once it is worked out.
-        self._chains: dict[_Step, list[_Step]] = {}
+        self._whole = whole
 
     def record(self) -> None:
-        hands = self._hands()
-        received = {onward for onwards in hands.values() for onward in onwards}
-        chains: dict[str, list] = {}
-        for step in sorted(set(hands) - received):
-            chain = self._longest(step, hands, frozenset())
-            kept = chains.get(step[0], [None, 0, []])
-            if (self._crossings(chain), len(chain)) > (kept[1], len(kept[2])):
-                chains[step[0]] = [step[1], self._crossings(chain), [qualified_name(self._operations[node_id]) for node_id, _name in chain]]
-        for node_id, operation in self._operations.items():
-            record_fact(operation, HANDS_DOWN, chains.get(node_id, []))
-        self._kept.keep_asked()
-        self._kept_names.keep_asked()
+        calling = self._in_graph.edge_index.parents_touched.take(HANDS_DOWN)
+        taken = self._kept.taken(self._in_graph, self._whole or calling is None, calling)
+        hands_on = self._kept.of_each
+        before = sorted(hands_on.pop(id(node)) for node in taken.gone)
+        reader = HandOnReader(self._kept.held)
+        read = {id(node): reader.read(node) for node in taken.now}
+        hands_on.update(read)
+        chains, held = self._kept.found, taken.now
+        if taken.is_whole or before != sorted(read.values()):
+            found = HandOnChains(hands_on.values()).longest()
+            changed = {node_id for node_id in chains.keys() | found.keys() if chains.get(node_id) != found.get(node_id)}
+            chains = self._kept.found = found
+            held = [*held, *(node for node in self._kept.held.values() if node.node_id in changed)]
+        for node in held:
+            record_fact(node, HANDS_DOWN, chains.get(node.node_id, []))
+        self._kept.settled()
 
-    def _hands(self) -> dict[_Step, list[_Step]]:
-        """Each step a value is handed from, with each step it is handed to."""
-        hands: dict[_Step, list[_Step]] = {}
-        for node_id, operation in self._operations.items():
-            for step, onward in self._hand_ons(node_id, operation):
-                hands.setdefault(step, []).append(onward)
-        return hands
 
-    def _hand_ons(self, node_id: str, operation: "Node") -> list[tuple[_Step, _Step]]:
+class HandOnReader:
+    """Reads what each operation hands on, among production, the production operations by their ``id``. The names of the
+    parameters an operation takes are read once for one record."""
+
+    def __init__(self, production: dict[int, "Node"]) -> None:
+        self._production = production
+        self._names: dict[int, list[str]] = {}
+
+    def read(self, operation: "Node") -> HandsOn:
         """Each of the operation's parameters it hands, as written, to an operation of the code it calls. A value handed to a
         constructor is how the object built comes to hold it, which is what the rule asks for, so it ends the chain."""
-        body = operation.get_fact("body_text")
-        callees = tuple(edge.child for edge in operation.graph.edges.from_parent("invokes", operation))
-        return self._kept.answer(operation, (body, *callees), lambda: self._read_hand_ons(node_id, operation, str(body or ""), callees))
-
-    def _read_hand_ons(self, node_id: str, operation: "Node", body: str, callees: tuple["Node", ...]) -> list[tuple[_Step, _Step]]:
-        calls = CallArguments(body)
-        handed = [callee for callee in callees if callee.node_id in self._operations and callee is not operation and callee.name not in CONSTRUCTOR_NAMES]
-        return [((node_id, value), onward) for callee in handed for value, onward in self._handed_to(callee, calls, self._parameters(operation))]
+        calls = CallArguments(str(operation.get_fact("body_text") or ""))
+        called = [edge.child for edge in operation.graph.edges.from_parent("invokes", operation)]
+        handed = [callee for callee in called if id(callee) in self._production and callee is not operation and callee.name not in CONSTRUCTOR_NAMES]
+        steps = tuple(((operation.node_id, value), onward) for callee in handed for value, onward in self._handed_to(callee, calls, self._parameters(operation)))
+        return HandsOn(operation.node_id, qualified_name(operation), str(operation.get_fact("owner") or operation.source.file), steps)
 
     def _handed_to(self, callee: "Node", calls: CallArguments, taken: list[str]) -> list[tuple[str, _Step]]:
         """Each parameter of taken the body hands to callee, with the step of callee that receives it."""
@@ -93,9 +103,11 @@ class HandedDownParameters:
         return [(value, (callee.node_id, receiver)) for value, receiver in received if value in taken and receiver]
 
     def _parameters(self, operation: "Node") -> list[str]:
-        """The names of the parameters operation takes, its own object's aside, kept by the operation: its parameters are
-        read with it, so an operation read again is a new node."""
-        return self._kept_names.answer(operation, (), lambda: [parameter.name for parameter in parameters_of(operation) if parameter.name not in _OWN_OBJECT])
+        """The names of the parameters operation takes, its own object's aside."""
+        names = self._names.get(id(operation))
+        if names is None:
+            names = self._names[id(operation)] = [parameter.name for parameter in parameters_of(operation) if parameter.name not in _OWN_OBJECT]
+        return names
 
     def _received(self, argument: str, place: int, receiving: list[str]) -> tuple[str, str]:
         """The value an argument hands, and the callee's parameter that takes it: by keyword, the parameter of that
@@ -105,6 +117,33 @@ class HandedDownParameters:
             return value.strip(), keyword.strip()
         positional = argument.strip() if not equals else ""
         return positional, receiving[place] if positional and place < len(receiving) else ""
+
+
+class HandOnChains:
+    """The chains the values handed on make, across what every operation hands on."""
+
+    def __init__(self, hands_on: Iterable[HandsOn]) -> None:
+        # Sorted, so the chains do not hang on the order the operations were read in, which a refresh changes.
+        self._operations: dict[str, HandsOn] = {}
+        self._hands: dict[_Step, list[_Step]] = {}
+        for each in sorted(hands_on):
+            self._operations[each.node_id] = each
+            for step, onward in each.steps:
+                self._hands.setdefault(step, []).append(onward)
+        # The longest chain of hand-ons from each step, once it is worked out.
+        self._chains: dict[_Step, list[_Step]] = {}
+
+    def longest(self) -> dict[str, list]:
+        """For each operation that starts a chain, by its node id, the one that passes to the most other classes, the
+        longest of those: its parameter, how many times it passes to another class, and its operations' names."""
+        received = {onward for onwards in self._hands.values() for onward in onwards}
+        found: dict[str, list] = {}
+        for step in sorted(set(self._hands) - received):
+            chain = self._longest(step, self._hands, frozenset())
+            kept = found.get(step[0], [None, 0, []])
+            if (self._crossings(chain), len(chain)) > (kept[1], len(kept[2])):
+                found[step[0]] = [step[1], self._crossings(chain), [self._operations[node_id].name for node_id, _name in chain]]
+        return found
 
     def _longest(self, step: _Step, hands: dict[_Step, list[_Step]], seen: frozenset[_Step]) -> list[_Step]:
         """The longest chain of hand-ons from step, never passing one operation's parameter twice. Each step's chain is
@@ -116,7 +155,7 @@ class HandedDownParameters:
 
     def _crossings(self, chain: list[_Step]) -> int:
         """How many times the value passes from one class's operation to another class's."""
-        owners = [str(self._operations[node_id].get_fact("owner") or self._operations[node_id].source.file) for node_id, _name in chain]
+        owners = [self._operations[node_id].owner for node_id, _name in chain]
         return sum(1 for before, after in zip(owners, owners[1:]) if before != after)
 
 

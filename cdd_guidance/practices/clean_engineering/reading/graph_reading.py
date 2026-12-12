@@ -30,7 +30,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import MODE
 from cdd_guidance.practices.clean_engineering.measures.checked_measures import CheckedCodeMeasures
 from cdd_guidance.practices.clean_engineering.measures.code_measures import MEASURES, NODE_TYPES, SHOWN_WITHOUT_LIMIT, ChosenTools
 from cdd_guidance.practices.clean_engineering.measures.measuring_tools import TOOLS, MeasuringTool
-from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks
+from cdd_guidance.practices.clean_engineering.reading.call_links import FIELD_RELATIONSHIPS, CallLinks, ClassLinks, FieldLinks, MemberNames
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawingsRead, DrawnDocuments, is_drawing
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import RelinkedFiles
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
@@ -40,7 +40,9 @@ from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
-from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptByNode, KeptReads
+from cdd_guidance.practices.clean_engineering.reading.kept_bodies import KeptOperations, source_order
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
+from cdd_guidance.practices.clean_engineering.reading.named_nodes import NamedNodes
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
@@ -107,9 +109,10 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         # The attributes each class's own body assigns, by the class's id with the class and the text they were read
         # from, from the last read: a refresh works out only the classes read again or written since (``ClassLinks``).
         self.class_attributes: dict[int, tuple[Node, str, set[str]]] = {}
-        # What the parts of the compared facts read of each operation, by the part's name, kept by the operation from one
-        # record to the next (*KeptByNode*): a refresh works out again only the operations it read again or reached.
-        self.kept_by_node: dict[str, KeptByNode] = {}
+        # The names of the members each class declares, kept from one read to the next.
+        self.member_names = MemberNames()
+        # What the parts that compare the operations with each other keep of them, by the part (*KeptOperations*).
+        self.kept_operations: dict[type, KeptOperations] = {}
         # The documentation of each public source file a read parsed, kept for the refreshes after it.
         self.kept_documentation = KeptDocumentation()
         # The drawings rendered beside what the last read read, looked for as its files are placed.
@@ -315,18 +318,14 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
 
 class CodeIndex:
     """The code read into the practice's graph, by name: its classes, and its operations and properties, and each file as
-    its code names things (*CodeFile*). Made once after each read, the first time a reader asks, so the type linking,
+    its code names things (*CodeFile*). Brought up to date once after each read, the first time a reader asks, so the type linking,
     every rule, and every practice that links to the code ask one index, and a graph read back from its saved file
     answers from the nodes it restored."""
 
     def __init__(self, reading: GraphReading) -> None:
         self._reading = reading
-        self._classes: dict[str, list[Node]] | None = None
-        self._members: dict[str, list[Node]] | None = None
-        # The module functions by name, made from the members.
-        self._functions: dict[str, list[Node]] | None = None
-        # The member each class declares under each name, by its name, file and class, made from the members.
-        self._declared: dict[tuple[str, str, str], Node] | None = None
+        self._classes = NamedNodes("classes by name", ("OoadClass",), _class_order)
+        self._members = NamedNodes("members by name", ("Operation", "Property"), _member_order)
         # The classes each production file imports, by its path, as its folder kept them.
         self._imports: dict[str, list[ClassReference]] | None = None
         self._files: dict[str, CodeFile] = {}
@@ -351,10 +350,8 @@ class CodeIndex:
 
     def forget(self) -> None:
         """Drop the index, so the next question after a read indexes what the read added."""
-        self._classes = None
-        self._members = None
-        self._functions = None
-        self._declared = None
+        self._classes.renew()
+        self._members.renew()
         self._imports = None
         self._files = {}
         self._extended_by = None
@@ -484,64 +481,44 @@ class CodeIndex:
         return [base for base in named if base is not None and base is not holder]
 
     def classes_named(self, name: str) -> list[Node]:
-        """The classes the graph holds called name, in the order of their node ids."""
-        return self._class_index().get(name, [])
+        """The classes the graph holds called name, the code's before those a model document describes, then in the order
+        of their node ids."""
+        return self._classes.named(self._reading.in_graph, name)
 
     def members_named(self, name: str) -> list[Node]:
-        """The operations and properties called name, each class's operation before its property, the code's before
-        those a model document describes."""
-        if self._members is None:
-            in_graph = self._reading.in_graph
-            members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
-            self._members = self._indexed(sorted(members, key=lambda node: not self._is_code(node)))
-        return self._members.get(name, [])
+        """The operations and properties called name, the code's before those a model document describes, each class's
+        operation before its property."""
+        return self._members.named(self._reading.in_graph, name)
 
     def functions_named(self, name: str) -> list[Node]:
-        """The module functions called name, in the order ``members_named`` answers them, indexed once a read."""
-        if self._functions is None:
-            self.members_named("")
-            self._functions = {}
-            for called, members in (self._members or {}).items():
-                found = [member for member in members if member.get_fact("owner") == MODULE_FUNCTION_HOLDER]
-                if found:
-                    self._functions[called] = found
-        return self._functions.get(name, [])
+        """The module functions called name, in the order ``members_named`` answers them."""
+        return self._members.made_of(self._reading.in_graph, name, "functions", lambda members: [member for member in members if member.get_fact("owner") == MODULE_FUNCTION_HOLDER])
 
     def member_declared(self, holder: Node, name: str) -> Node | None:
         """The member called name that holder itself declares, an operation before a property; never a setter. Found by
         its name, its file and its class in one lookup: a refresh links every call the code makes, and looking among
         every member of a common name, such as every `__init__`, for each call took minutes (#157)."""
-        if self._declared is None:
-            self._declared = self._declared_members()
-        return self._declared.get((name, holder.source.file, holder.name))
+        return self._members.made_of(self._reading.in_graph, name, "declared", _by_file_and_owner).get((holder.source.file, holder.name))
 
-    def _declared_members(self) -> dict[tuple[str, str, str], Node]:
-        """The first member that is no setter under each name, file and owning class, in the order members_named
-        answers them."""
-        self.members_named("")
-        declared: dict[tuple[str, str, str], Node] = {}
-        for name, members in (self._members or {}).items():
-            for member in members:
-                if not member.get_fact("is_setter"):
-                    declared.setdefault((name, member.source.file, member.get_fact("owner")), member)
-        return declared
 
-    def _class_index(self) -> dict[str, list[Node]]:
-        """The classes by name, the code's before those a model document describes, then in the order of their ids."""
-        if self._classes is None:
-            classes = sorted(self._reading.in_graph.nodes("OoadClass"), key=lambda node: (node.has_fact(DESCRIBED_FACT), node.node_id))
-            self._classes = self._indexed(classes)
-        return self._classes
+def _class_order(declared: Node) -> tuple:
+    """Where a class comes among those of its name: the code's before those a model document describes, then by id."""
+    return declared.has_fact(DESCRIBED_FACT), declared.node_id
 
-    def _is_code(self, member: Node) -> bool:
-        """Whether a member is read from code, not from a model document, whose files are markdown."""
-        return not member.source.file.endswith(".md")
 
-    def _indexed(self, nodes: list[Node]) -> dict[str, list[Node]]:
-        found: dict[str, list[Node]] = {}
-        for node in nodes:
-            found.setdefault(node.name, []).append(node)
-        return found
+def _member_order(member: Node) -> tuple:
+    """Where a member comes among those of its name: the code's before those of a model document, whose files are
+    markdown, then the operations before the properties, then in source order."""
+    return member.source.file.endswith(".md"), member.type, source_order(member)
+
+
+def _by_file_and_owner(members: list[Node]) -> dict[tuple[str, str], Node]:
+    """The first of members that is no setter in each file and owning class."""
+    declared: dict[tuple[str, str], Node] = {}
+    for member in members:
+        if not member.get_fact("is_setter"):
+            declared.setdefault((member.source.file, member.get_fact("owner")), member)
+    return declared
 
 
 class CodeFileAsRead:

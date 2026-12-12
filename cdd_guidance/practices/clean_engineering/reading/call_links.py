@@ -15,6 +15,7 @@ from harness.graph.edge import NAMED_ON_FACT
 from harness.graph.schema_conformance import EXEMPT_FACT
 from harness.markdown.markdown import MarkdownText
 
+from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.code_file import (
     CREATED_IN_THE_CONSTRUCTOR,
     CREATED_ON_EACH_CALL,
@@ -23,15 +24,16 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
     REACHED_FACT,
     THROUGH_FACT,
 )
+from cdd_guidance.practices.clean_engineering.reading.kept_bodies import Groups
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import UNRESOLVED_CALLS_FACTS
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Node
+    from harness.graph.graph import Node, PracticeNodes
 
     from cdd_guidance.practices.clean_engineering.reading.code_file import SpanReach
-    from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
+    from cdd_guidance.practices.clean_engineering.reading.graph_reading import CodeIndex, GraphReading
 
 _ABSTRACT_MARK = re.compile(r"@abstractmethod|^\s*(?:public\s+|protected\s+)?abstract\s", re.MULTILINE)
 _DOCSTRING = re.compile(r'(?s)\A\s*(?:"""|\'\'\').*?(?:"""|\'\'\')')
@@ -62,8 +64,13 @@ class ClassLinks:
         self._index = reading.code_index
 
     def link(self) -> None:
+        """Join each class to the class it extends, then to each protocol it satisfies. A refresh joins to the class it
+        extends only each class of the files it links (``RelinkedFiles``): a class of any other extends what it did, and
+        its edge leads to that class read again."""
         classes = list(self._in_graph.nodes("OoadClass"))
         for node in classes:
+            if not self._reading.relinked_files.links(node.source.file):
+                continue
             for base in node.get_fact("bases") or []:
                 extended = self._index.file(node.source.file).class_named(str(base).split("[")[0].split("<")[0].strip())
                 if extended is not None and extended is not node:
@@ -81,10 +88,8 @@ class ClassLinks:
         # Each class's members and fields, its class attributes among them, by the class.
         attributes = self._attributes_of(coded)
         declared: dict[int, set[str]] = {id(node): {*(node.get_fact("held_fields") or {}), *attributes[id(node)][2]} for node in coded}
-        for member in [*self._in_graph.nodes("Operation"), *self._in_graph.nodes("Property")]:
-            owner = self._index.class_declaring(member)
-            if owner is not None and not member.name.startswith("__"):
-                declared.setdefault(id(owner), set()).add(member.name)
+        self._reading.member_names.take_in(self._in_graph)
+        self._reading.member_names.add_to(declared, coded, self._index)
         for protocol in protocols:
             wanted = declared.get(id(protocol), set())
             if len(wanted) < 2:
@@ -119,6 +124,39 @@ def _class_attributes(node: "Node") -> set[str]:
     top = min(indents)
     found = (_CLASS_ATTRIBUTE.match(line) for line in lines if len(line) - len(line.lstrip()) == top)
     return {match.group(1) for match in found if match is not None and not keyword.iskeyword(match.group(1))}
+
+
+class MemberNames:
+    """*MemberNames* are the names of the operations and properties each class declares, its file's functions and the
+    dunder members left out, by the file and the class's name. They are kept from one read to the next, and a refresh
+    names again only the members touched since (``PracticeNodes.touched``): finding the class of each of this
+    repository's 41,000 members took a twentieth of a second of a one-file refresh (card 2f5349326f11)."""
+
+    def __init__(self) -> None:
+        self._under = Groups()
+
+    def add_to(self, declared: dict[int, set[str]], classes: "list[Node]", index: "CodeIndex") -> None:
+        """Add to the names declared keeps of each of classes, by its ``id``, those of the members it declares."""
+        for node in classes:
+            members = self._under.under((node.source.file, node.name))
+            if members and index.class_declaring(next(iter(members.values()))) is node:
+                declared[id(node)].update(member.name for member in members.values())
+
+    def take_in(self, in_graph: "PracticeNodes") -> None:
+        """Name again the members in_graph touched since this was last asked, or every one when nothing tells which."""
+        members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
+        touched = in_graph.touched.take(type(self).__name__)
+        if touched is None:
+            self._under = Groups()
+        else:
+            held = set(map(id, members))
+            for node in touched.values():
+                self._under.take_out(node)
+            members = [node for node in touched.values() if id(node) in held]
+        for member in members:
+            owner = member.get_fact("owner")
+            if owner and owner != MODULE_FUNCTION_HOLDER and not member.name.startswith("__"):
+                self._under.put(member, [(member.source.file, owner)])
 
 
 class FieldLinks:

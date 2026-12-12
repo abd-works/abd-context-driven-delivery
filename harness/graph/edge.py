@@ -10,6 +10,7 @@ import json
 from typing import TYPE_CHECKING, Callable, Generic, Iterable, NotRequired, TypedDict, TypeVar
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
+from harness.graph.nodes_touched import NodesTouched
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.installation.data_class import attribute_data, data_field
 
@@ -179,9 +180,6 @@ class Edge(Generic[End]):
         return written
 
 
-# The most nodes whose leaving edges changed that the explorer tree places again one by one; past it the whole tree is
-# placed again, which takes about as long.
-_TOUCHED_AT_MOST = 30_000
 # The most edge changes a refresh's log holds; past it every edge is compared, as a whole read changes them all.
 _LOGGED_AT_MOST = 1_000_000
 # The changes a log of edges holds: an edge that came, as recorded or with new facts, and one that went.
@@ -218,10 +216,9 @@ class EdgeIndex:
         # The edges of every kind reaching each child, so an edit finds a node's edges without reading every edge.
         self._to_child: dict[int, list[Edge]] = {}
         self._direct_edges: dict[int, Edge[Node]] | None = None
-        # Each node whose leaving edges came, went or moved since the explorer tree last took them (``take_touched``),
-        # by its id, so the tree places again only those nodes; none once so many were touched that placing the whole
-        # tree again is as quick, as after a whole read, and so a graph that places no tree holds no dropped node.
-        self._touched: dict[int, Node] | None = {}
+        # Each node whose leaving edges came, went or moved, for each reader that keeps what it read of them: the
+        # explorer tree places again only those nodes, and a part of the compared facts reads only their calls again.
+        self.parents_touched = NodesTouched()
         # Each edge that came or went, or whose facts changed, while a refresh is checked (``keep_log``), as the change,
         # the edge's key and the edge, in the order they came; none when no log is kept or it ran past its cap.
         self._log: list[tuple[str, tuple, Edge]] | None = None
@@ -305,7 +302,7 @@ class EdgeIndex:
             self._to_child[child_id] = [edge]
         else:
             to_child.append(edge)
-        if self._touched is not None:
+        if self.parents_touched.is_followed:
             self._touch(edge)
         if self._log is not None:
             self._logged(CAME, edge)
@@ -341,26 +338,16 @@ class EdgeIndex:
         if len(log) > _LOGGED_AT_MOST:
             self._log = None
 
-    def take_touched(self) -> dict[int, Node] | None:
-        """Each node whose leaving edges came, went or moved since this was last asked, by its id; none when so many did
-        that the whole tree is placed again. What it answers is forgotten here."""
-        touched, self._touched = self._touched, {}
-        return touched
-
     def _touch(self, edge: Edge) -> None:
         """Note that edge's parent changed its leaving edges, and for a gathered edge the node above it too, whose part's
         gathered members the tree places under that part rather than under itself."""
-        touched = self._touched
-        if touched is None:
+        if not self.parents_touched.is_followed:
             return
-        parent = edge.parent
-        touched[id(parent)] = parent
+        self.parents_touched.note(edge.parent)
         if edge.display == GATHERED:
-            above = self.direct_parent(parent)
+            above = self.direct_parent(edge.parent)
             if above is not None:
-                touched[id(above)] = above
-        if len(touched) > _TOUCHED_AT_MOST:
-            self._touched = None
+                self.parents_touched.note(above)
 
     def drop(self, dropped: Callable[[Edge], bool]) -> list[Edge]:
         """Drop each edge that dropped says to, reading every edge to ask it; answer the edges dropped. An edit that
@@ -607,6 +594,6 @@ class EdgeIndex:
         self._to_child = {}
         self._direct_edges = None
         # Every node's edges went, so the explorer tree is placed whole again, and a refresh compares every edge.
-        self._touched = None
+        self.parents_touched.forget()
         self._log = None
         self._placed(None)

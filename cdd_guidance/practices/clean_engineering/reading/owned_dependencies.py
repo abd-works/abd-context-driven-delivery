@@ -26,6 +26,8 @@ if TYPE_CHECKING:
 # The fact each class keeps: the class it reaches, how, and the operations that reach it that way.
 DEPENDENCIES_TO_OWN = "dependencies_to_own"
 BUILT_ON_EACH_CALL = "built on each call"
+# The ways of reaching another class that make it a dependency to own.
+_WAYS_TO_OWN = frozenset({CREATED_ON_EACH_CALL, LOOKED_UP_BY_NAME})
 # An argument that names or records something: a string literal, a dict written out, or keyword values unpacked. A
 # formatted string (an f-string, a script's template) is a message or a label made for the call, not a reference.
 _TEXT_OR_RECORD = re.compile(r"""^(?:\w+\s*=\s*)?(?:[rbuRBU]{0,2}["']|\{|\*\*|dict\()""")
@@ -45,7 +47,10 @@ class DependenciesToOwn(ComparedFact):
     def record(self) -> None:
         found: dict[str, list[list]] = {}
         production = {each.node_id: each for each in self._classes}
+        # Only a dependency reached in one of these ways is one to own, so no other edge's classes are looked up.
         for edge in self._classes.in_graph.edge_index.of("dependsOn"):
+            if _WAYS_TO_OWN.isdisjoint(edge.facts.get(REACHED_FACT) or ()):
+                continue
             owner = production.get(edge.parent.node_id)
             if owner is None or edge.child.node_id not in production or edge.child is edge.parent:
                 continue

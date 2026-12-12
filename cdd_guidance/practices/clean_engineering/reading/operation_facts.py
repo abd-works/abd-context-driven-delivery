@@ -5,20 +5,19 @@ from __future__ import annotations
 
 import ast
 import textwrap
-from collections import Counter
-from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
+from cdd_guidance.practices.clean_engineering.reading.kept_bodies import source_order
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 from cdd_guidance.practices.clean_engineering.reading.near_copies import MIN_LINES, NearCopies
-from cdd_guidance.practices.source_code import CODE_LANGUAGES
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
 
+    from cdd_guidance.practices.clean_engineering.reading.kept_bodies import Groups, KeptOperations, TakenOperations
     from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
 
 # A share is kept as a whole percentage.
@@ -32,25 +31,6 @@ def qualified_name(operation: "Node") -> str:
     return operation.name if not owner or owner == MODULE_FUNCTION_HOLDER else f"{owner}.{operation.name}"
 
 
-def code_operations(in_graph: "PracticeNodes") -> list["Node"]:
-    """The operations of the production code the graph read: neither a spec's or test support's, nor example code's,
-    a test double's or a prototype's, whose copy of production code is kept to show or try it and is no second place
-    a production fix goes, nor one a model document describes, which has no body to compare."""
-    suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
-    test_code = in_graph.practice.reading.test_code
-    # Whether each file holds production code, asked once for each file rather than for each of its operations.
-    production: dict[str, bool] = {}
-    found: list["Node"] = []
-    for node in in_graph.nodes("Operation"):
-        file = node.source.file or ""
-        held = production.get(file)
-        if held is None:
-            held = production[file] = PurePosixPath(file).suffix in suffixes and not test_code.is_example_code(file)
-        if held:
-            found.append(node)
-    return found
-
-
 def file_qualified_name(operation: "Node") -> str:
     """How a fact across files names an operation with its file, `shop/cart.py: Cart.total`, so two classes of one name
     in different files stay apart."""
@@ -61,39 +41,48 @@ class BodyCopies:
     """Production operations whose bodies are the same as one read before them (``duplicate_of``: that operation's
     name), or nearly the same (``near_copy_of``: its name, its file, and the percentage of their code they share). A copy
     with a renamed variable or one changed line is still a second place the same fix has to go. Each body is reported
-    once: a near copy is looked for only among the operations no exact copy names."""
+    once: a near copy is looked for only among the operations no exact copy names. What it read is kept from one record to
+    the next (*KeptOperations*), so a refresh compares again only the bodies it changed with the others."""
 
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
     reads = FactReads(("duplicate_of", "near_copy_of"), types=frozenset({"Operation"}), facts=frozenset({"body_fingerprint", "body_text", "line_count"}))
 
-    def __init__(self, operations: list["Node"]) -> None:
-        self._operations = operations
+    def __init__(self, in_graph: "PracticeNodes", kept: "KeptOperations", whole: bool) -> None:
+        self._in_graph = in_graph
+        self._kept = kept
+        self._whole = whole
 
     def record(self) -> None:
-        exact = self._exact_copies()
-        near: dict[str, list] = {}
-        for copy, original, shared in NearCopies([node for node in self._operations if node.node_id not in exact]).pairs():
-            near[copy.node_id] = [original.name, original.source.file, round(_PERCENT * shared)]
-        for operation in self._operations:
-            record_fact(operation, "duplicate_of", exact.get(operation.node_id, ""))
-            record_fact(operation, "near_copy_of", near.get(operation.node_id, []))
+        taken = self._kept.taken(self._in_graph, self._whole)
+        exact = self._exact_copies(taken)
+        for node, original in exact.copied:
+            record_fact(node, "duplicate_of", original)
+            record_fact(node, "near_copy_of", [])
+        for node in [*taken.now, *exact.entering]:
+            if not exact.holds(node):
+                record_fact(node, "duplicate_of", "")
+        near = NearCopies(self._kept)
+        for node in near.changed(exact.leaving, exact.entering, taken.is_whole):
+            found = near.original_of(node)
+            record_fact(node, "near_copy_of", [found[0].name, found[0].source.file, round(_PERCENT * found[1])] if found else [])
+        self._kept.settled()
 
-    def _exact_copies(self) -> dict[str, str]:
-        """Each operation whose body has the same fingerprint as one before it, with the name of that one. Whether a body
-        only configures its class is asked only of a body whose fingerprint another long enough body shares: a body
-        no other shares is no copy and is copied by none, and parsing every body to ask it took half a second of the first
-        refresh after a start (card 2f5349326f11)."""
-        counted = [node for node in self._operations if self._long_enough(node)]
-        shared = Counter(str(node.get_fact("body_fingerprint", "")) for node in counted)
-        seen: dict[str, str] = {}
-        copies: dict[str, str] = {}
-        for operation in [node for node in counted if shared[str(node.get_fact("body_fingerprint", ""))] > 1 and not self._configures_only(node)]:
-            fingerprint = operation.get_fact("body_fingerprint", "")
-            if fingerprint in seen:
-                copies[operation.node_id] = seen[fingerprint]
-            else:
-                seen[fingerprint] = operation.name
-        return copies
+    def _exact_copies(self, taken: "TakenOperations") -> "ExactCopies":
+        """The exact copies among the operations that share a fingerprint with one taken. Whether a body only configures
+        its class is asked only of a body whose fingerprint another long enough body shares: a body no other shares is no
+        copy and is copied by none, and parsing every body to ask it took half a second of the first refresh after a
+        start (card 2f5349326f11)."""
+        by_fingerprint = self._kept.groups("fingerprints")
+        exact = ExactCopies(self._kept.groups("exact copies"), taken)
+        reached = {fingerprint: None for node in taken.gone for fingerprint in by_fingerprint.take_out(node)}
+        for node in taken.now:
+            if self._long_enough(node):
+                reached.update(dict.fromkeys(by_fingerprint.put(node, [str(node.get_fact("body_fingerprint"))])))
+        for fingerprint in reached:
+            members = list(by_fingerprint.under(fingerprint).values())
+            compared = sorted((node for node in members if not self._configures_only(node)), key=source_order) if len(members) > 1 else members
+            exact.found(fingerprint, members, compared)
+        return exact
 
     def _long_enough(self, operation: "Node") -> bool:
         """An operation whose body is long enough to copy."""
@@ -104,6 +93,39 @@ class BodyCopies:
         `super().__init__(format="typescript", default_workspace_folder="harness")`: each class's own configuration,
         not logic one function could hold."""
         return _KEPT_CONFIGURATIONS(str(operation.get_fact("body_text") or ""))
+
+
+class ExactCopies:
+    """The operations whose bodies are the same as one before them, as a record of *BodyCopies* finds them: each copy of
+    a fingerprint it looked at again with the name of the operation it copies (``copied``), and the operations that leave
+    and enter the comparison of near copies, which takes none an exact copy names."""
+
+    def __init__(self, copies: "Groups", taken: "TakenOperations") -> None:
+        self._copies = copies
+        self._entering = {id(node): node for node in taken.now}
+        self.copied: list[tuple["Node", str]] = []
+        self.leaving = [node for node in taken.gone if not copies.take_out(node)]
+
+    @property
+    def entering(self) -> list["Node"]:
+        return list(self._entering.values())
+
+    def holds(self, node: "Node") -> bool:
+        return bool(self._copies.keys_of(node))
+
+    def found(self, fingerprint: str, members: list["Node"], compared: list["Node"]) -> None:
+        """Keep that of members, the operations of one fingerprint, those compared, in source order, copy the first."""
+        copying = {id(node) for node in compared[1:]}
+        for node in members:
+            was_copy = bool(self._copies.take_out(node))
+            if id(node) not in copying:
+                if was_copy:
+                    self._entering[id(node)] = node
+                continue
+            self._copies.put(node, [fingerprint])
+            self.copied.append((node, compared[0].name))
+            if self._entering.pop(id(node), None) is None and not was_copy:
+                self.leaving.append(node)
 
 
 def _configures_only(body: str) -> bool:
