@@ -543,7 +543,13 @@ class Node:
         return not asked and self.graph.edges.direct_edge(self) is None and self.type not in self.schema.types
 
     def set_fact(self, key: str, fact: FactValue) -> None:
-        """Record one fact on this node for rules to read; facts save with the graph."""
+        """Record one fact on this node for rules to read; facts save with the graph. A node that holds an equal fact
+        already, as another object, is left as it is: a refresh sets most facts of the nodes it reads again or walks to
+        the values they held, and noting each as a change took a tenth of a one-file check (card 2f5349326f11). The same
+        object set again is noted, since its holder may have changed it in place."""
+        before = self.data.get(key, _NOT_HELD)
+        if before is not fact and before is not _NOT_HELD and type(before) is type(fact) and before == fact:
+            return
         held = self.practice is not None and self.practice.reading.in_graph is not None
         if held:
             self.graph.build.setting_fact(self, key, self.data.get(key, _NOT_HELD), fact)

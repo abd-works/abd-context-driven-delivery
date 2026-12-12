@@ -21,12 +21,7 @@ FOLDER_TYPES = ("Module", "Package")
 def record_fact(node: "Node", key: str, fact: "FactValue") -> None:
     """Record fact on node when it says something, or when the node holds an older answer the fact replaces: a node a
     refresh kept holds the facts of the build before, and a node that never found anything keeps no empty fact, so the
-    saved graph stays small. A node that already holds the same answer is left as it is: a refresh records every
-    operation's facts again, most of them unchanged, and setting each again noted it as a change to weigh (card
-    2f5349326f11)."""
-    data = node.data
-    if key in data and data[key] == fact:
-        return
+    saved graph stays small."""
     if fact or node.has_fact(key):
         node.set_fact(key, fact)
 
