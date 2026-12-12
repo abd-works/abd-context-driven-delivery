@@ -57,15 +57,24 @@ class NearCopies:
         reported: set[int] = set()
         candidates = self._candidates()
         _KEPT_SHARES.keep_at_least(2 * len(candidates))
+        # Each body's runs as a set, made once for this check rather than once for each pair it is in: a body is in a
+        # dozen pairs on average, and the first check after a start compares every pair (card 2f5349326f11).
+        as_sets: dict[int, frozenset[int]] = {}
         for later, earlier in candidates:
             if later in reported:
                 continue
             copy, copy_key, copy_runs = self._runs[later]
             original, original_key, original_runs = self._runs[earlier]
-            shared = _KEPT_SHARES.keyed(pair_key(copy_key, original_key), copy_runs, original_runs)
+            shared = _KEPT_SHARES.keyed(pair_key(copy_key, original_key), self._set_of(as_sets, later), self._set_of(as_sets, earlier))
             if shared >= MIN_SHARED:
                 reported.add(later)
                 yield copy, original, shared
+
+    def _set_of(self, as_sets: dict[int, frozenset[int]], index: int) -> frozenset[int]:
+        found = as_sets.get(index)
+        if found is None:
+            found = as_sets[index] = frozenset(self._runs[index][2])
+        return found
 
     def _candidates(self) -> list[tuple[int, int]]:
         buckets: dict[int, list[int]] = {}
@@ -80,10 +89,10 @@ class NearCopies:
         return sorted(pairs)
 
 
-def _shared(copy: array, original: array) -> float:
+def _shared(copy_runs: frozenset[int], original_runs: frozenset[int]) -> float:
     """The share of the runs of two bodies they have in common (their Jaccard similarity)."""
-    copy_runs, original_runs = frozenset(copy), frozenset(original)
-    return len(copy_runs & original_runs) / len(copy_runs | original_runs)
+    common = len(copy_runs & original_runs)
+    return common / (len(copy_runs) + len(original_runs) - common)
 
 
 def _sorted_runs(body: str) -> array:
