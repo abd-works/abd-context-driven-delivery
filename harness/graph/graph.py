@@ -49,6 +49,7 @@ from harness.graph.schema_edges import SchemaEdges
 from harness.graph.schema_rules import PracticeSchema
 from harness.graph.document_files import DocumentFiles
 from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
+from harness.graph.nodes_by_path import NodesByPath
 from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -463,6 +464,13 @@ class Node:
         self._kept_path = (held_paths.generation, schema, path)
         return path
 
+    @property
+    def path_kept(self) -> str | None:
+        """The path last worked out for the node and not forgotten since, though the node may have moved; none when none
+        is kept."""
+        kept = self.__dict__.get("_kept_path")
+        return kept[2] if kept is not None else None
+
     def _kept_path_by(self, schema: PracticeSchema | None) -> str | None:
         """The path kept for the node by schema, while it still holds; none when none is kept."""
         kept = self._kept_path
@@ -480,8 +488,10 @@ class Node:
             if id(node) in seen:
                 continue
             seen.add(id(node))
-            node._kept_path = None
+            kept, node._kept_path = node._kept_path, None
             if node.__dict__.get("practice") is not None:
+                if kept is not None:
+                    node.practice.reading.in_graph.node_changed(node, kept[2])
                 waiting.extend(node.graph.edges.direct_children(node))
 
     def local_name_by(self, schema: PracticeSchema | None) -> str:
@@ -1284,8 +1294,7 @@ class PracticeNodes:
         # whether it came or went; none while no log is kept, or once the log could no longer say, as when every node is
         # forgotten.
         self._node_log: list[tuple[str, Node]] | None = None
-        # The practice's nodes by path, with the count of changes and the schema they were gathered under (``_by_path``).
-        self._paths: tuple[int, PracticeSchema, dict[str, list[Node]]] | None = None
+        self._by_path = NodesByPath(self)
         self.rule_run = PracticeRuleRun(self)
         self.loading = PracticeLoading(self)
         self.restore = PracticeRestore(self)
@@ -1449,6 +1458,7 @@ class PracticeNodes:
             self.graph.paths.held()
         self._by_type.setdefault(node.type, []).append(node)
         self._by_id[node.node_id] = node
+        self.node_changed(node, node.path_kept)
         self._logged_node(CAME, node)
 
     def keep_node_log(self) -> None:
@@ -1485,34 +1495,35 @@ class PracticeNodes:
     def nodes_at_path(self, path: str) -> list[Node]:
         """Every node of the practice at path, in the order they were held: one node as each file it is written in reads
         it, such as a story on the story map and in its scenarios file; none for a path no node is at."""
-        return list(self._by_path().get(path, []))
+        return self._by_path.at(path)
+
+    def node_changed(self, node: Node, path: str | None) -> None:
+        """Note that node was held, let go of, renamed or moved, and was at path until then, so the nodes by path look at
+        it again (*NodesByPath* ``changed``)."""
+        self._by_path.changed(node, path)
+
+    def holds_this(self, node: Node) -> bool:
+        """Whether node itself, not another of its id, is among the practice's nodes; its id is asked first, since
+        looking through every node of its type takes far longer."""
+        return self._by_id.get(node.node_id) is node or any(each is node for each in self._by_type.get(node.type, []))
+
+    def place_held_at(self, node: Node) -> tuple[int, int]:
+        """Where node, one the practice holds, comes among its nodes: its type's place, then its own among that type's."""
+        place = next(index for index, each in enumerate(self._by_type[node.type]) if each is node)
+        return list(self._by_type).index(node.type), place
 
     def duplicate_paths(self) -> dict[str, list[Node]]:
         """Each path two or more of the practice's nodes read from one file are at, with those nodes in the order they
         were held: siblings whose names have one kebab case, which nothing can tell apart by path. One node read from
         two files is one node written twice, not a duplicate."""
         found: dict[str, list[Node]] = {}
-        for path, held in self._by_path().items():
+        for path, held in self._by_path.all():
             by_file: dict[str, list[Node]] = {}
             for node in held:
                 by_file.setdefault(node.source_file, []).append(node)
             twins = [node for nodes in by_file.values() if len(nodes) > 1 for node in nodes]
             if twins:
                 found[path] = twins
-        return found
-
-    def _by_path(self) -> dict[str, list[Node]]:
-        """The practice's nodes by path, gathered once and kept until a node of the graph is held, let go of, renamed or
-        moved (``HeldPaths.revision``); a File node stands for a whole file, not a part of the model, so it has none."""
-        revision, schema = self.graph.paths.revision, self.rule_run.schema
-        kept = self._paths
-        if kept is not None and kept[0] == revision and kept[1] is schema:
-            return kept[2]
-        found: dict[str, list[Node]] = {}
-        for node in self.nodes():
-            if node.type != FILE_NODE_TYPE:
-                found.setdefault(node.path, []).append(node)
-        self._paths = (self.graph.paths.revision, schema, found)
         return found
 
     def release(self, node: Node) -> None:
@@ -1526,6 +1537,7 @@ class PracticeNodes:
         bucket = self._by_type.get(node.type, [])
         if node in bucket:
             bucket.remove(node)
+            self.node_changed(node, node.path_kept)
             self._logged_node(WENT, node)
 
     def drop(self, nodes: Iterable[Node]) -> set[int]:
@@ -1544,6 +1556,7 @@ class PracticeNodes:
             if kind in self._by_type:
                 self._by_type[kind] = [node for node in self._by_type[kind] if id(node) not in gone]
         for node in dropped.values():
+            self.node_changed(node, node.path_kept)
             self._logged_node(WENT, node)
         return set(dropped)
 
@@ -1554,6 +1567,7 @@ class PracticeNodes:
         self._root = None
         self._by_id.clear()
         self._by_type.clear()
+        self._by_path.forget()
         self._groups.clear()
         self._node_log = None
 
@@ -1563,6 +1577,7 @@ class PracticeNodes:
         two duplicate bodies, would report another node after a refresh than after a fresh build."""
         for kind, group in self._by_type.items():
             self._by_type[kind] = sorted(group, key=self._where_it_sits)
+        self._by_path.forget()
         self.graph.paths.held()
 
     def _where_it_sits(self, node: Node) -> tuple:
@@ -2034,8 +2049,8 @@ class HeldPaths:
     the nodes above it, so a node keeps its path once worked out (``Node.path``) until it or a node above it is renamed,
     let go of, or hung under a parent, which forgets the paths of that node and every node under it (``placed``). A
     change that can move any node, such as an edge dropped or moved, or the practice's root changed, forgets every
-    path at once by counting a new generation. Each practice's nodes by path (``nodes_at_path``) are gathered again
-    after any change to the nodes or their paths, which the revision counts."""
+    path at once by counting a new generation. Each practice's nodes by path (*NodesByPath*) look again at
+    the nodes whose paths were forgotten, and at every node after a new generation."""
 
     def __init__(self) -> None:
         self._revision = 0
@@ -2043,8 +2058,8 @@ class HeldPaths:
 
     @property
     def revision(self) -> int:
-        """How many changes to the nodes held or their paths were counted so far: the same count later says the nodes
-        by path still hold."""
+        """How many changes to the nodes held or their paths were counted so far: the same count later says every
+        node is still at the path it was at."""
         return self._revision
 
     @property

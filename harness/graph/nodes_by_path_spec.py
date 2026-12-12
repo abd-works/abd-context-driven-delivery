@@ -1,0 +1,118 @@
+"""The nodes of a practice by the path each is at: gathered from every node once, then only the nodes told changed are
+looked at again, the answer being what a gathering of every node would give."""
+
+from types import SimpleNamespace
+
+from expects import be_empty, equal, expect
+from mamba import before, context, description, it
+
+from harness.graph.file_node import FILE_NODE_TYPE
+from harness.graph.nodes_by_path import NodesByPath
+
+
+class _Practice:
+    """A practice holding a few nodes, which counts how many times every node of it is read."""
+
+    def __init__(self) -> None:
+        self.rule_run = SimpleNamespace(schema="schema")
+        self.graph = SimpleNamespace(paths=SimpleNamespace(generation=0))
+        self.on_map, self.in_scenarios = self._node("place-order"), self._node("place-order")
+        self.cancelled = self._node("cancel-order")
+        self.held = [self.on_map, self.in_scenarios, self.cancelled, self._node("story-map", FILE_NODE_TYPE)]
+        self.times_read = 0
+        self.by_path = NodesByPath(self)
+
+    def _node(self, path: str, type: str = "Story") -> SimpleNamespace:
+        return SimpleNamespace(type=type, path=path)
+
+    def nodes(self) -> list[SimpleNamespace]:
+        self.times_read += 1
+        return list(self.held)
+
+    def holds_this(self, node: SimpleNamespace) -> bool:
+        return any(each is node for each in self.held)
+
+    def place_held_at(self, node: SimpleNamespace) -> int:
+        return next(index for index, each in enumerate(self.held) if each is node)
+
+    def moved(self, node: SimpleNamespace, path: str) -> None:
+        was, node.path = node.path, path
+        self.by_path.changed(node, was)
+
+    def is_at(self, path: str, *nodes: SimpleNamespace) -> bool:
+        found = self.by_path.at(path)
+        return len(found) == len(nodes) and all(each is node for each, node in zip(found, nodes))
+
+
+with description("the nodes of a practice by path"):
+    with before.each:
+        self.practice = _Practice()
+        self.practice.by_path.at("place-order")
+
+    with it("should find every node at a path in the order the practice holds them"):
+        expect(self.practice.is_at("place-order", self.practice.on_map, self.practice.in_scenarios)).to(equal(True))
+
+    with it("should find no File node"):
+        expect(self.practice.by_path.at("story-map")).to(be_empty)
+
+    with context("once a node is renamed"):
+        with before.each:
+            self.practice.moved(self.practice.in_scenarios, "cancel-order")
+
+        with it("should find it at its new path, in the order the practice holds the nodes there"):
+            expect(self.practice.is_at("cancel-order", self.practice.in_scenarios, self.practice.cancelled)).to(equal(True))
+
+        with it("should find at its old path only the nodes still there"):
+            expect(self.practice.is_at("place-order", self.practice.on_map)).to(equal(True))
+
+        with it("should read no other node again"):
+            self.practice.by_path.at("cancel-order")
+            expect(self.practice.times_read).to(equal(1))
+
+        with it("should list every path in the order the practice holds its first node"):
+            expect([path for path, _ in self.practice.by_path.all()]).to(equal(["place-order", "cancel-order"]))
+
+    with context("once a node is renamed twice before a path is asked for"):
+        with before.each:
+            self.practice.moved(self.practice.cancelled, "refund-order")
+            self.practice.moved(self.practice.cancelled, "return-order")
+
+        with it("should find it at its last path alone"):
+            expect([self.practice.by_path.at(path) for path in ("cancel-order", "refund-order")]).to(equal([[], []]))
+            expect(self.practice.is_at("return-order", self.practice.cancelled)).to(equal(True))
+
+    with context("once a node is let go of"):
+        with before.each:
+            self.practice.held.remove(self.practice.cancelled)
+            self.practice.by_path.changed(self.practice.cancelled, "cancel-order")
+
+        with it("should find it at no path"):
+            expect(self.practice.by_path.at("cancel-order")).to(be_empty)
+
+    with context("once a node is held"):
+        with before.each:
+            self.shipped = SimpleNamespace(type="Story", path="ship-order")
+            self.practice.held.append(self.shipped)
+            self.practice.by_path.changed(self.shipped, None)
+
+        with it("should find it at its path"):
+            expect(self.practice.is_at("ship-order", self.shipped)).to(equal(True))
+
+    with context("once every path may have changed"):
+        with before.each:
+            self.practice.cancelled.path = "return-order"
+            self.practice.graph.paths.generation += 1
+
+        with it("should read every node again"):
+            expect(self.practice.is_at("return-order", self.practice.cancelled)).to(equal(True))
+            expect(self.practice.times_read).to(equal(2))
+
+    with context("once more nodes changed than are worth looking at one by one"):
+        with before.each:
+            for number in range(300):
+                self.practice.held.append(SimpleNamespace(type="Step", path=f"step-{number}"))
+                self.practice.by_path.changed(self.practice.held[-1], None)
+
+        with it("should read every node again, and find each"):
+            expect(len(self.practice.by_path.at("step-299"))).to(equal(1))
+            expect(self.practice.times_read).to(equal(2))
