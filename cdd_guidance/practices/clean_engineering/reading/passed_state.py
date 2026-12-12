@@ -10,11 +10,11 @@ from cdd_guidance.practices.clean_engineering.reading.compared_reads import Fact
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.call_arguments import CallArguments
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
-from cdd_guidance.practices.clean_engineering.reading.operation_facts import code_operations, qualified_name
+from cdd_guidance.practices.clean_engineering.reading.operation_facts import qualified_name
 from cdd_guidance.practices.clean_engineering.measures.read_facts import parameters_of
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Node, PracticeNodes
+    from harness.graph.graph import Node
 
     from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
 
@@ -41,8 +41,8 @@ class HandedDownParameters:
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
     reads = FactReads((HANDS_DOWN,), types=frozenset({"Operation"}), facts=frozenset({"body_text", "owner"}), edges=frozenset({"hasParameter", "invokes"}))
 
-    def __init__(self, in_graph: "PracticeNodes") -> None:
-        self._operations = {node.node_id: node for node in code_operations(in_graph)}
+    def __init__(self, operations: list["Node"]) -> None:
+        self._operations = {node.node_id: node for node in operations}
         self._parameters = {
             node_id: [parameter.name for parameter in parameters_of(node) if parameter.name not in _OWN_OBJECT]
             for node_id, node in self._operations.items()

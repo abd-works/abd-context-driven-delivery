@@ -156,6 +156,9 @@ class ProductionClasses:
         # A class mixed in comes before the base a class derives from: `class Model(Reading, BaseModel)`.
         self._mixins = {base for each in self for base in each.bases[:-1]}
         self._defining: dict[str, set[str]] = {}
+        # Whether each type name is a value, and a failure, once asked: the classes do not change while they are read.
+        self._values: dict[str, bool] = {}
+        self._failures: dict[str, bool] = {}
         for node in in_graph.nodes("OoadClass"):
             for operation in self.operations_of(node):
                 self._defining.setdefault(operation.name, set()).add(node.node_id)
@@ -188,12 +191,18 @@ class ProductionClasses:
         derived from one, such as ``ToolCallStopped(Exception)``; a collection, such as ``CallGraph(list)``; or a class
         of the graph its stereotype or base marks as a value object, directly or through the classes it derives from.
         A class makes values from what it holds; only a collaborator it builds is a dependency the caller cannot see."""
-        return self._derives(type_name, self._is_value_itself, frozenset())
+        held = self._values.get(type_name)
+        if held is None:
+            held = self._values[type_name] = self._derives(type_name, self._is_value_itself, frozenset())
+        return held
 
     def is_failure(self, type_name: str) -> bool:
         """True for a failure: a class named as one, such as ``AgentToolValidationError``, or derived from one. A
         failure keeps the name of what it failed on for its message, not as a copy of that object."""
-        return self._derives(type_name, self._named_failure, frozenset())
+        held = self._failures.get(type_name)
+        if held is None:
+            held = self._failures[type_name] = self._derives(type_name, self._named_failure, frozenset())
+        return held
 
     def gives_own_message(self, failure: str) -> bool:
         """True when a failure the graph declares writes its own message: its constructor hands its base one, such

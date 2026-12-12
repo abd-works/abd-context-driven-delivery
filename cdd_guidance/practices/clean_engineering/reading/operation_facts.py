@@ -36,10 +36,18 @@ def code_operations(in_graph: "PracticeNodes") -> list["Node"]:
     a test double's or a prototype's, whose copy of production code is kept to show or try it and is no second place
     a production fix goes, nor one a model document describes, which has no body to compare."""
     suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
-    return [
-        node for node in in_graph.nodes("Operation")
-        if not in_graph.practice.reading.test_code.is_example_code(node.source.file) and PurePosixPath(node.source.file or "").suffix in suffixes
-    ]
+    test_code = in_graph.practice.reading.test_code
+    # Whether each file holds production code, asked once for each file rather than for each of its operations.
+    production: dict[str, bool] = {}
+    found: list["Node"] = []
+    for node in in_graph.nodes("Operation"):
+        file = node.source.file or ""
+        held = production.get(file)
+        if held is None:
+            held = production[file] = PurePosixPath(file).suffix in suffixes and not test_code.is_example_code(file)
+        if held:
+            found.append(node)
+    return found
 
 
 def file_qualified_name(operation: "Node") -> str:
@@ -57,8 +65,8 @@ class BodyCopies:
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
     reads = FactReads(("duplicate_of", "near_copy_of"), types=frozenset({"Operation"}), facts=frozenset({"body_fingerprint", "body_text", "line_count"}))
 
-    def __init__(self, in_graph: "PracticeNodes") -> None:
-        self._operations = code_operations(in_graph)
+    def __init__(self, operations: list["Node"]) -> None:
+        self._operations = operations
 
     def record(self) -> None:
         exact = self._exact_copies()

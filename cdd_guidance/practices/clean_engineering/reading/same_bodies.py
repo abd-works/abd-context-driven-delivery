@@ -11,11 +11,11 @@ from typing import TYPE_CHECKING
 from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
-from cdd_guidance.practices.clean_engineering.reading.operation_facts import code_operations, file_qualified_name
+from cdd_guidance.practices.clean_engineering.reading.operation_facts import file_qualified_name
 from cdd_guidance.practices.clean_engineering.measures.read_facts import parameters_of
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Node, PracticeNodes
+    from harness.graph.graph import Node
 
 # The fact each operation of a group keeps: its statements, and every operation of the group, `file: Class.operation`.
 SAME_BODY_ELSEWHERE = "same_body_elsewhere"
@@ -43,8 +43,8 @@ class SameBodies:
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
     reads = FactReads((SAME_BODY_ELSEWHERE,), types=frozenset({"Operation"}), facts=frozenset({"body_text", "owner", "duplicate_of", "near_copy_of"}), edges=frozenset({"hasParameter"}))
 
-    def __init__(self, in_graph: "PracticeNodes") -> None:
-        self._operations = code_operations(in_graph)
+    def __init__(self, operations: list["Node"]) -> None:
+        self._operations = operations
 
     def record(self) -> None:
         kept: dict[str, list] = {}

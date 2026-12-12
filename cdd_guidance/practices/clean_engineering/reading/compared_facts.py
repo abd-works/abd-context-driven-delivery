@@ -25,7 +25,7 @@ from cdd_guidance.practices.clean_engineering.reading.production_classes import 
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FolderImportCycles, ModuleImports, SiblingFanOut
 from cdd_guidance.practices.clean_engineering.reading.module_exposure import ModuleExposure
 from cdd_guidance.practices.clean_engineering.reading.public_routes import PublicRoutes, registered_in_this_process
-from cdd_guidance.practices.clean_engineering.reading.operation_facts import BodyCopies, FailureMessages
+from cdd_guidance.practices.clean_engineering.reading.operation_facts import BodyCopies, FailureMessages, code_operations
 from cdd_guidance.practices.clean_engineering.reading.card_drift import CardDrift
 from cdd_guidance.practices.clean_engineering.reading.operation_verbs import VerbsForOneTarget
 from cdd_guidance.practices.clean_engineering.reading.owned_dependencies import DependenciesToOwn
@@ -35,6 +35,7 @@ from cdd_guidance.practices.clean_engineering.reading.second_registries import S
 from cdd_guidance.practices.source_code import CODE_LANGUAGES
 
 if TYPE_CHECKING:
+    from harness.graph.graph import Node
     from harness.graph.rule_reach import ChangeSoFar
 
     from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
@@ -50,6 +51,7 @@ class ComparedFacts:
     def __init__(self, reading: "GraphReading") -> None:
         self._reading = reading
         self._classes: ProductionClasses | None = None
+        self._operations: list[Node] | None = None
 
     def record(self) -> None:
         report_progress("clean_engineering · compared facts")
@@ -64,14 +66,14 @@ class ComparedFacts:
             (PassThroughClasses.reads, lambda: PassThroughClasses(self.classes)),
             (DomainExtensions.reads, lambda: DomainExtensions(self.classes)),
             (BuiltCollaborators.reads, lambda: BuiltCollaborators(self.classes)),
-            (BodyCopies.reads, lambda: BodyCopies(in_graph)),
+            (BodyCopies.reads, lambda: BodyCopies(self.operations)),
             (FailureMessages.reads, lambda: FailureMessages(in_graph, self.classes)),
             (DependenciesToOwn.reads, lambda: DependenciesToOwn(self.classes)),
-            (SameBodies.reads, lambda: SameBodies(in_graph)),
-            (HandedDownParameters.reads, lambda: HandedDownParameters(in_graph)),
+            (SameBodies.reads, lambda: SameBodies(self.operations)),
+            (HandedDownParameters.reads, lambda: HandedDownParameters(self.operations)),
             (ParameterEveryOperationTakes.reads, lambda: ParameterEveryOperationTakes(self.classes)),
             (SecondRegistries.reads, lambda: SecondRegistries(in_graph, self.classes)),
-            (VerbsForOneTarget.reads, lambda: VerbsForOneTarget(in_graph)),
+            (VerbsForOneTarget.reads, lambda: VerbsForOneTarget(self.operations)),
             (CardDrift.reads, lambda: CardDrift(in_graph)),
         ]
         change = self._change({fact for reads, _made in parts for fact in reads.writes})
@@ -89,6 +91,13 @@ class ComparedFacts:
         if self._classes is None:
             self._classes = ProductionClasses(self._reading)
         return self._classes
+
+    @property
+    def operations(self) -> list[Node]:
+        """The operations of the production code (``code_operations``), gathered once for the parts that run."""
+        if self._operations is None:
+            self._operations = code_operations(self._reading.in_graph)
+        return self._operations
 
     def _change(self, written: set[str]) -> "ChangeSoFar | None":
         """What the refresh under way changed in the practice, the facts the parts write left out, since each part's own

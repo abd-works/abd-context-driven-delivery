@@ -10,10 +10,10 @@ from typing import TYPE_CHECKING
 from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
-from cdd_guidance.practices.clean_engineering.reading.operation_facts import code_operations, file_qualified_name
+from cdd_guidance.practices.clean_engineering.reading.operation_facts import file_qualified_name
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Node, PracticeNodes
+    from harness.graph.graph import Node
 
 # The fact each operation of such a group keeps: the target named, the verbs used for it, and every operation of the
 # group, `file: Class.operation`.
@@ -33,10 +33,8 @@ class VerbsForOneTarget:
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
     reads = FactReads((VERBS_FOR_ONE_TARGET,), types=frozenset({"Operation"}), facts=frozenset({"owner"}))
 
-    def __init__(self, in_graph: "PracticeNodes") -> None:
-        self._operations = [
-            node for node in code_operations(in_graph) if not node.name.startswith("_") and node.name not in CONSTRUCTOR_NAMES
-        ]
+    def __init__(self, operations: list["Node"]) -> None:
+        self._operations = [node for node in operations if not node.name.startswith("_") and node.name not in CONSTRUCTOR_NAMES]
 
     def record(self) -> None:
         kept: dict[str, list] = {}
