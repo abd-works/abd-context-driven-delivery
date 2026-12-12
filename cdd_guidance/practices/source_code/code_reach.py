@@ -570,15 +570,16 @@ class KeptAnswers:
             if frozenset(decorators_of(now)) != entry[1]:
                 return None
             decorators[id(now)] = (now, entry[1])
-        answers: dict[int, ReachedMember] = {}
         # The classes around each class are one tuple for all its members, so each is moved once.
-        arounds: dict[int, tuple[Node, ...]] = {}
-        for answer in self.answers.values():
-            around = arounds.get(id(answer.around))
-            if around is None:
-                around = arounds[id(answer.around)] = _moved_nodes(answer.around, moved)
-            moved_answer = answer.moved(moved, around)
-            answers[id(moved_answer.member)] = moved_answer
+        arounds = {id(answer.around): answer.around for answer in self.answers.values()}
+        arounds = {key: now for key, around in arounds.items() if (now := _moved_nodes(around, moved)) is not around}
+        # Only the answers of a node read again, or of a class beside one, are made again, of some thirty thousand.
+        answers = dict(self.answers)
+        for key, answer in self.answers.items():
+            if key in moved or id(answer.owner) in moved or id(answer.around) in arounds:
+                del answers[key]
+                moved_answer = answer.moved(moved, arounds.get(id(answer.around), answer.around))
+                answers[id(moved_answer.member)] = moved_answer
         return KeptAnswers(self.under, answers, decorators, _AnsweredFor.moved(change))
 
     def answering(self, members: list[Node]) -> list[Node] | None:

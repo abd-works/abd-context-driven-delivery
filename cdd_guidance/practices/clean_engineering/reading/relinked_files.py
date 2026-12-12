@@ -75,7 +75,7 @@ class RelinkedFiles:
         loading = in_graph.loading
         declared = self.declarations = ChangedDeclarations(reading, read_now)
         self.changed_names = declared.changed_names
-        held = {node.source.file for node in in_graph.nodes() if node.type in _LINKED_TYPES and node.source.file}
+        held = in_graph.files_read(*_LINKED_TYPES) - {"", None}
         text_of = reading.code_index.answers.text_of
         worded = declared.names_found_by_word
         naming = {file for file in held - files if names_any(text_of(file), worded)} if worded else set()

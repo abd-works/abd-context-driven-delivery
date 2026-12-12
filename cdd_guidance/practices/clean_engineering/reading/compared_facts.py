@@ -8,6 +8,7 @@ back from its saved file holds them as saved."""
 
 from __future__ import annotations
 
+from functools import cached_property
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable
 
@@ -80,11 +81,25 @@ class ComparedFacts:
         change = self._change({fact for reads, _made in parts for fact in reads.writes})
         written: set[str] = set()
         for reads, made in parts:
-            if change is None or reads.reached_by(change, written):
+            if change is not None and reads.reached_by_own_alone(change, written, self._set_in_place):
+                reads.carry(change.pairs)
+                made().record_on([now for _before, now in change.pairs if now.type == "OoadClass"])
+                written |= self._changed(reads.writes, change)
+            elif change is None or reads.reached_by(change, written) or (reads.texts and not self._reads_text_as_before()):
                 made().record()
                 written |= reads.writes if change is None else self._changed(reads.writes, change)
             else:
                 reads.carry(change.pairs)
+
+    @cached_property
+    def _set_in_place(self) -> frozenset[str]:
+        """The facts the refresh set to another value on a node the graph held before it, before any part ran."""
+        return self._reading.graph.build.facts_set_so_far(self._reading.practice)
+
+    def _reads_text_as_before(self) -> bool:
+        """Whether the files this refresh read again assign the collections they did, the one thing a part reads of the
+        code files' text (*SecondRegistries*)."""
+        return SecondRegistries.reads_text_as_before(self._reading, self._reading.in_graph.loading.from_root(self._reading.scope.named or []))
 
     @property
     def classes(self) -> ProductionClasses:

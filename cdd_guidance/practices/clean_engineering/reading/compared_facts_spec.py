@@ -9,7 +9,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import be_false, be_true, contain, equal, expect, have_len
+from expects import be_empty, be_false, be_true, contain, equal, expect, have_len
 from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
@@ -224,8 +224,29 @@ with description("a refresh of one code file"):
             self.run = _parts_run_by_refresh(self.fixture, "shop/till.py")
             self.fresh = practice_from_files({**_COPIED, "shop/till.py": _COPIED["shop/till.py"] + "\n# paid in cents\n"})
 
-        with it("should run only the part that reads the files' text"):
-            expect(self.run).to(equal(["SecondRegistries"]))
+        with it("should run no part"):
+            expect(self.run).to(be_empty)
+
+        with it("should leave every compared fact as a fresh read finds it"):
+            expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
+    with context("that assigns a collection of values outside any class"):
+        with before.all:
+            self.fixture = practice_from_files(_COPIED)
+            (self.fixture.root / "shop/till.py").write_text(_COPIED["shop/till.py"] + "\nKINDS = [Cart, Till]\n", encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/till.py")
+
+        with it("should compare the collections of every file again"):
+            expect(self.run).to(contain("SecondRegistries"))
+
+    with context("that has one class build another from a string on each call"):
+        with before.all:
+            built = _COPIED["shop/till.py"].replace("return cart.run(1)", "return Cart('open').run(1)")
+            files = {**_COPIED, "shop/till.py": "from shop.cart import Cart\n\n\n" + _COPIED["shop/till.py"]}
+            self.fixture = practice_from_files(files)
+            (self.fixture.root / "shop/till.py").write_text("from shop.cart import Cart\n\n\n" + built, encoding="utf-8")
+            _parts_run_by_refresh(self.fixture, "shop/till.py")
+            self.fresh = practice_from_files({**files, "shop/till.py": "from shop.cart import Cart\n\n\n" + built})
 
         with it("should leave every compared fact as a fresh read finds it"):
             expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))

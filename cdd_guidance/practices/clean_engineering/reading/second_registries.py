@@ -16,6 +16,7 @@ from cdd_guidance.practices.source_code import BracketStructure
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
 
+    from cdd_guidance.practices.clean_engineering.reading.graph_reading import GraphReading
     from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClasses
 
 # The fact a folder keeps for each file of it whose collection names classes another file's collection names: the
@@ -56,8 +57,22 @@ class SecondRegistries:
         self._kept_files = in_graph.practice.reading.code_index.kept_files if self._root is not None else None
         self._folders = folders_of(in_graph)
         self._class_names = {each.name for each in classes}
+        # The collections each file assigns, as this run reads them, for the refreshes after it (``reads_text_as_before``).
+        self._read = in_graph.practice.reading.collections_read
+
+    @classmethod
+    def reads_text_as_before(cls, reading: "GraphReading", files: "set[str]") -> bool:
+        """Whether each of files, the code files a refresh read again, assigns the collections it assigned when these
+        were last compared, so comparing the collections of every file again would find what it found. Test code's are
+        never compared."""
+        if not reading.collections_read:
+            return False
+        kept, root = reading.code_index.kept_files, Path(reading.in_graph.source_root)
+        texts = {file: kept.file(root / file) for file in files if not reading.test_code.is_test_code(file)}
+        return all(file in reading.collections_read and text is not None and _KEPT_COLLECTIONS(text.text, file.endswith(".py")) == reading.collections_read[file] for file, text in texts.items())
 
     def record(self) -> None:
+        self._read.clear()
         pairs = self._pairs([registry for folder in self._folders for file in self._files_of(folder) for registry in self._registries_in(file)])
         for folder in self._folders:
             record_fact(folder, SECOND_REGISTRIES, [pair for file in self._files_of(folder) for pair in pairs.get(file, [])])
@@ -80,7 +95,8 @@ class SecondRegistries:
     def _registries_in(self, file: str) -> list[tuple[str, str, set[str]]]:
         """Each collection the file assigns to a name, with the classes of the graph it names."""
         found: list[tuple[str, str, set[str]]] = []
-        for name, values in _KEPT_COLLECTIONS(self._text_of(file), file.endswith(".py")):
+        assigned = self._read[file] = _KEPT_COLLECTIONS(self._text_of(file), file.endswith(".py"))
+        for name, values in assigned:
             named = set(values) & self._class_names
             if len(named) >= _FEWEST_CLASSES_COMPARED:
                 found.append((file, name, named))

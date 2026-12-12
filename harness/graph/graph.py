@@ -346,6 +346,8 @@ class Source:
 
 # What a node answers for a fact its parsed object does not keep, so the object's value is read only once.
 _NOT_HELD = object()
+# The most files a refresh reads whose nodes are found file by file; past it every node is asked for its file.
+_FILES_FOUND_BY_NAME_AT_MOST = 200
 # The types of a fact no holder can change in place.
 _NEVER_CHANGED_IN_PLACE = frozenset({str, int, float, bool, type(None)})
 
@@ -1407,12 +1409,17 @@ class PracticeNodes:
         never the objects the practice parsed. A practice that builds its own nodes from another practice's builds them
         from these, so it sees the same parsed objects whichever process built the graph, and keeps the nodes it built
         before from the others."""
-        found = self.nodes(type)
         edited = self.graph.scope.edited_files
         if edited is None:
-            return found
+            return self.nodes(type)
         files = self.loading.from_root(path.resolve() for path in edited)
-        return [node for node in found if node.source.file in files]
+        if len(files) > _FILES_FOUND_BY_NAME_AT_MOST:
+            return [node for node in self.nodes(type) if node.source.file in files]
+        # Found by file, reading none of the hundred thousand nodes beside them, which a refresh of one file read a dozen
+        # times over (card 2f5349326f11); by type, as the practice holds them.
+        types = {kind: place for place, kind in enumerate(self._by_type)}
+        found = [node for file in sorted(files) for node in self._by_file.naming(file) if node.source.file == file and node is not self._root and type in (None, node.type)]
+        return sorted(found, key=lambda node: types[node.type])
 
     def node(self, node_id: str) -> Node | None:
         """The practice's node called node_id, or the relationship group called node_id one of its nodes holds; none

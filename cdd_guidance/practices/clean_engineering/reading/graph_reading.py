@@ -114,6 +114,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.member_names = MemberNames()
         # What the parts that compare the operations with each other keep of them, by the part (*KeptOperations*).
         self.kept_operations: dict[type, KeptOperations] = {}
+        # The collections each code file assigned when *SecondRegistries* last compared them, by the file.
+        self.collections_read: dict[str, tuple[tuple[str, frozenset[str]], ...]] = {}
         # The documentation of each public source file a read parsed, kept for the refreshes after it.
         self.kept_documentation = KeptDocumentation()
         # The code files under the source root by their folder, kept while a scan lists the same ones.
@@ -313,12 +315,15 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         requirements = self.in_graph.rule_run.schema.requirements
         # The fields each node type is required to relate by, worked out once a type: a node of a type required to
         # relate by none is never exempted, so whether it is test code is never asked (card 2f5349326f11).
-        fields_of: dict[str, list[str]] = {}
-        for node in self.in_graph.nodes():
-            fields = fields_of.get(node.type)
-            if fields is None:
-                fields = fields_of[node.type] = list({requirement.field for requirement in requirements if node.type in requirement.owner.node_types})
-            if not fields or (not self.test_code.is_test_code(node.source.file) and node.get_fact(PRODUCTION_FACT, True)):
+        for kind in self.in_graph.node_types:
+            fields = list({requirement.field for requirement in requirements if kind in requirement.owner.node_types})
+            if fields:
+                self._exempt_test_code_of(kind, fields)
+
+    def _exempt_test_code_of(self, kind: str, fields: list[str]) -> None:
+        """Exempt each node of kind that is test code from fields, the relationships its type requires."""
+        for node in self.in_graph.nodes(kind):
+            if (not self.test_code.is_test_code(node.source.file) and node.get_fact(PRODUCTION_FACT, True)):
                 continue
             node.merge_fact(EXEMPT_FACT, list(fields))
 

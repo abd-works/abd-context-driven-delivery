@@ -20,6 +20,7 @@ from cdd_guidance.practices.clean_engineering.reading.folder_facts import record
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 
 if TYPE_CHECKING:
+    from harness.graph.edge import Edge
     from harness.graph.graph import Node
 
     from cdd_guidance.practices.clean_engineering.reading.production_classes import ProductionClass, ProductionClasses
@@ -52,13 +53,23 @@ class DependenciesToOwn(ComparedFact):
     own; neither is a class it is handed, holds, or builds once in its constructor."""
 
     # What it reads of the graph and writes there, so a refresh runs it again only when what it reads changed.
-    reads = FactReads((DEPENDENCIES_TO_OWN,), facts=frozenset({"body_text"}), edges=frozenset({"dependsOn"}), edge_facts=frozenset({"dependsOn"}), with_classes=True)
+    reads = FactReads((DEPENDENCIES_TO_OWN,), facts=frozenset({"body_text"}), edges=frozenset({"dependsOn"}), edge_facts=frozenset({"dependsOn"}), with_classes=True, own_facts=frozenset({"body_text"}))
 
     def record(self) -> None:
+        self._record(list(self._classes), self._classes.in_graph.edge_index.of("dependsOn"))
+
+    def record_on(self, nodes: list["Node"]) -> None:
+        """Record the fact on those of nodes that are production classes alone, whose own bodies alone changed."""
+        read = {id(node) for node in nodes}
+        index = self._classes.in_graph.edge_index
+        self._record([each for each in self._classes if id(each.node) in read], [edge for node in nodes for edge in index.from_parent("dependsOn", node)])
+
+    def _record(self, recorded: list["ProductionClass"], dependencies: "list[Edge]") -> None:
+        """Record the fact on each of recorded, dependencies being the classes they depend on."""
         found: dict[str, list[list]] = {}
         production = {each.node_id: each for each in self._classes}
         # Only a dependency reached in one of these ways is one to own, so no other edge's classes are looked up.
-        for edge in self._classes.in_graph.edge_index.of("dependsOn"):
+        for edge in dependencies:
             if _WAYS_TO_OWN.isdisjoint(edge.facts.get(REACHED_FACT) or ()):
                 continue
             owner = production.get(edge.parent.node_id)
@@ -68,7 +79,7 @@ class DependenciesToOwn(ComparedFact):
                 continue
             found.setdefault(owner.node_id, []).extend(self._to_own(owner, edge.child, dict(edge.facts)))
         # Sorted, so the fact does not hang on the order the edges were recorded in, which a refresh changes.
-        for each in self._classes:
+        for each in recorded:
             record_fact(each.node, DEPENDENCIES_TO_OWN, sorted(found.get(each.node_id, [])))
 
     def _to_own(self, owner: "ProductionClass", other: "Node", facts: dict) -> list[list]:
