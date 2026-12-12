@@ -45,3 +45,52 @@ graph.json and change log that way. Those files are repaired; see the audit.
 7. **Heavy specs** holding each budget. Then the table again, before and after, marked better or worse.
 
 Each fix is test-first, committed with `--only` and pushed on its own.
+
+## Done: a refresh links only what a changed declaration can reach (5bde807d9)
+
+Measured on the clone (`C:/g2f5`, own CDD_HOME, graph restored from graph.json, after one warm refresh).
+Improved by more than half: **much better**. Improved by less: **better**.
+
+| Refresh | Before | After | Change |
+|---|---|---|---|
+| A class added that declares `__init__` and other common names (json_parts.py) | 64.2 s, 904 files linked again | 14.5 s, 28 files | **much better** |
+| — Clean Engineering's call links in it | 24.8 s | 2.3 s | **much better** |
+| — Stories reading in it | 9.6 s | 0.9 s | **much better** |
+| — BDD reading in it | 11.6 s | 1.5 s | **much better** |
+| A comment added to the DDD reading module | 10.2 s (old rule) | 7.7 s | **better** |
+
+Still over budget (300 ms for one file): the rest of Clean Engineering's read (7.7 s of the new-class refresh, 3.7 s of the
+comment), the call links of the files read again (2.2 s), and the checks (1.3-1.7 s). Next: items 2-7 of the order.
+
+One difference from a whole read remains after a new class: `_DomainDocument.classes` (ddd/reading/graph_reading.py) is typed
+as a list of OoadClass by a whole read and as nothing by the refresh, so its aggregation and dependency on OoadClass are
+dropped. MemberAnswers keeps an answer worked out while one it needed was still being worked out (a recursion), so the
+answer depends on which member a read asks first. Not keeping such answers made the refresh recompute without end; the
+fix needs the recursion's members typed in an order of their own.
+
+## Done: refreshes that keep what a comment does not change (ba4f6e673, 1f16d6f27, fd14cf4bf, eaa31ac7a)
+
+Measured on the clone, best of three after a warm refresh, timings vary with machine load by about 10 %. Colours:
+<span style="color:green">green is better</span>, <span style="color:goldenrod">amber about the same</span>,
+<span style="color:red">red worse</span>.
+
+| What was timed | Before this pass | After | Change |
+|---|---|---|---|
+| A comment added to the DDD reading module, whole refresh | 5.1 s | 4.9 s | <span style="color:goldenrod">about the same</span> |
+| — Clean Engineering's read in it | 1.5–2.0 s | 1.33 s | <span style="color:green">better</span> |
+| — TDD overlay in it (what each test reaches no longer worked out again) | 0.59 s | 0.28 s | <span style="color:green">better</span> |
+| — the project's ways of reaching code (CodeReach.operations) | 0.21 s | 0.13 s | <span style="color:green">better</span> |
+| — Stories, DDD and UX read again after a comment at the end of a code file | about 0.7 s | 0 s, not read | <span style="color:green">better</span> |
+| check_one_file_heavy_spec, the timed check of one file in a worker (budget 10 s) | 11.5 s | 6.1 s | <span style="color:green">better</span> |
+| check_one_file_heavy_spec, the whole file | 205.8 s | 58 s | <span style="color:green">better</span> |
+
+Each change was held to a round trip on the clone: seven edits and put-backs leave every node's facts, every edge and
+every violation as the code before this card's work leaves them (the 1,247 violation differences between a whole read
+and a refresh were there before too).
+
+Still over the budgets (300 ms for one file): the rules a refresh runs (1.3–1.8 s), RuleReach.__init__ (0.36 s, a JSON
+record of every node, which cannot be narrowed while parsed attributes can be written directly), SavedGraph.from_graph
+(0.3 s), Clean Engineering's call links of the file read again (0.6 s) and code read (0.35 s). Stories, DDD and UX are
+left as they are only when no node of the practice they read after moved lines or changed a fact: DDD copies every fact
+of a class and keeps its lines, so a wider skip needs each practice to declare which of Clean Engineering's facts it
+reads. SettledHeap.settle is not touched yet.
