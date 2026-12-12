@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from harness.agent_tools.progress import report_progress
+from harness.graph.settled_heap import SETTLED_HEAP
 from harness.guidance.practice_catalogue import UnknownPractice
 
 if TYPE_CHECKING:
@@ -146,16 +147,17 @@ class GraphPractices:
     def hold(self, saved: SavedGraph) -> None:
         """Hold exactly the practices saved keeps, of those the graph holds, each on the source root it was saved with,
         under the folder of the graph's scope: their nodes, then the edges between them, which may cross practices, and
-        the violations on them, then each practice's tree."""
+        the violations on them, then each practice's tree. The collector waits until they are held (``SETTLED_HEAP.paused``)."""
         folder = self._graph.scope.folder
         self._close_all()
         kept = {self.held[key]: record for key, record in saved.practices.items() if key in self.held}
-        for practice, record in kept.items():
-            report_progress(f"Loading saved {practice.key} nodes")
-            self._open(practice, record.root_in(folder))
-            practice.reading.in_graph.restore.nodes(record)
-        for practice, record in kept.items():
-            practice.reading.in_graph.restore.links(record)
+        with SETTLED_HEAP.paused():
+            for practice, record in kept.items():
+                report_progress(f"Loading saved {practice.key} nodes")
+                self._open(practice, record.root_in(folder))
+                practice.reading.in_graph.restore.nodes(record)
+            for practice, record in kept.items():
+                practice.reading.in_graph.restore.links(record)
         self.rebuild_trees()
 
     def takes_in_place(self, changes: GraphChanges) -> bool:

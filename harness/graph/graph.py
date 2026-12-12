@@ -1856,7 +1856,8 @@ class PracticeRestore:
             part.release(node)
             node.type = kept.type
             part.hold(node)
-        node.name = kept.name
+        if node.name != kept.name:
+            node.name = kept.name
         node.source = Source.from_root(part.source_root, kept.location)
         node.stage = kept.stage
         node.data = dict(kept.facts)
@@ -1867,16 +1868,30 @@ class PracticeRestore:
         links its nodes to another's records the edge back itself when it wants one, so the graph holds exactly the edges
         the build that saved them held. Then give each node its saved violations in place of those it held."""
         graph = self._part.graph
-        for kept in saved.edges:
-            parent, child = graph.node(kept.parent), graph.node(kept.child)
-            if parent is not None and child is not None:
-                graph.edges.record(kept.type, parent, child, kept.facts)
+        held = self._finder()
+        ends = [(kept.type, parent, child, kept.facts) for kept in saved.edges if (parent := held(kept.parent)) is not None and (child := held(kept.child)) is not None]
+        graph.edges.record_all(ends)
         for node_id, hits in saved.violations_by_node.items():
-            node = graph.node(node_id)
+            node = held(node_id)
             if node is not None:
                 node.forget_rules()
                 for violation in hits:
                     node.rules.restore(violation)
+
+    def _finder(self) -> Callable[[str], Node | None]:
+        """What finds the node a saved id names, as ``Graph.node`` finds it: an id starts with the key of the practice
+        that holds it (``clean_engineering:OoadClass:...``), so that practice is asked first, and every practice in turn
+        only when it does not hold it. Asking every practice in turn for both ends of each of 396 000 edges took 4 s of
+        the cdd server's start on this repository (#207)."""
+        graph = self._part.graph
+        by_key = {key: practice.reading.in_graph.node for key, practice in graph.practices.held.items()}
+
+        def found(node_id: str) -> Node | None:
+            named = by_key.get(node_id.partition(":")[0])
+            node = named(node_id) if named is not None else None
+            return node if node is not None else graph.node(node_id)
+
+        return found
 
 
 class HeldPaths:
@@ -1948,6 +1963,18 @@ class GraphEdges:
     def record(self, edge_type: EdgeType, parent: Node, child: Node, facts: EdgeFacts | None = None) -> None:
         """Record an edge of edge_type from parent to child on the parent's practice, once, keeping facts on it."""
         self._graph.practices.part_of(parent.practice).edge_index.record(edge_type, parent, child, facts)
+
+    def record_all(self, edges: list[tuple[EdgeType, Node, Node, EdgeFacts | None]]) -> None:
+        """Record each of edges, its type, parent, child and facts, as ``record`` does, in the order given, on its
+        parent's practice: a restore records hundreds of thousands at once (``EdgeIndex.record_all``)."""
+        by_practice: dict[int, tuple[EdgeIndex, list]] = {}
+        for edge in edges:
+            practice = edge[1].practice
+            if id(practice) not in by_practice:
+                by_practice[id(practice)] = (self._graph.practices.part_of(practice).edge_index, [])
+            by_practice[id(practice)][1].append(edge)
+        for index, recorded in by_practice.values():
+            index.record_all(recorded)
 
     def from_parent(self, kind: str, parent: Node) -> list[Edge]:
         """Edges of one kind leaving parent, in recorded order; none for a node no practice of the graph holds, such as a

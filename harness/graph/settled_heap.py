@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import gc
+import threading
+from contextlib import contextmanager
+from typing import Iterator
 
 
 class SettledHeap:
@@ -13,6 +16,31 @@ class SettledHeap:
     soon as nothing holds it, but one in a cycle, such as a node and its parent, waits for the next settle, which first
     gives the frozen objects back to the collector and collects them (``settle``), so the nodes of a graph built again
     are freed then. The process keeps one (``SETTLED_HEAP``)."""
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        # How many blocks, on any thread, keep the collector paused now, and whether it ran before the first of them.
+        self._pauses = 0
+        self._was_on = False
+
+    @contextmanager
+    def paused(self) -> Iterator[None]:
+        """Keep the collector from running while the block makes the objects of a whole graph, which a settle walks once
+        after it: every few hundred objects made set off a collection walking every young object the process holds,
+        and restoring this repository's saved graph of 97 000 nodes set off 6 000 of them, 6.4 s of a 10.4 s restore
+        (#207). The collector, if it ran before, runs again once the last block that paused it ends, on any thread."""
+        with self._guard:
+            if self._pauses == 0:
+                self._was_on = gc.isenabled()
+                gc.disable()
+            self._pauses += 1
+        try:
+            yield
+        finally:
+            with self._guard:
+                self._pauses -= 1
+                if self._pauses == 0 and self._was_on:
+                    gc.enable()
 
     def settle(self) -> None:
         """Collect what is no longer held, frozen objects included, then freeze everything still held."""

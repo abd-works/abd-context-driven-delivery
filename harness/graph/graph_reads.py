@@ -22,6 +22,7 @@ from harness.graph.load_scope import LoadScope
 from harness.graph.put_off_reads import PutOffReads
 from harness.graph.put_off_save import PutOffSave
 from harness.graph.saved_graph import SavedGraphUnusable
+from harness.graph.settled_heap import SETTLED_HEAP
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -172,10 +173,11 @@ class GraphReads:
         shows what was loaded in it before. Its rules run again on the next load or refresh, which a call makes and
         which builds where that call says; opening a session runs no build. A folder with nothing saved opens holding
         no node until a load reads it. The saved graph held, the heap is settled (``GraphBuild.heap_settled``), as after
-        a build, so an edit after a restart is never held by a collection walking it."""
+        a build, so an edit after a restart is never held by a collection walking it; the collector waits until then
+        (``SETTLED_HEAP.paused``), since the objects read set off thousands of collections that settle walks once."""
         self.open(folder)
         graph = self._graph
-        with self.changing:
+        with self.changing, SETTLED_HEAP.paused():
             try:
                 saved = graph.saved_file.read()
             except SavedGraphUnusable:

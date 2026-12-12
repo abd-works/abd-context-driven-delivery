@@ -13,6 +13,7 @@ from harness.installation.data_class import data_field
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
+    from harness.graph.schema_rules import PracticeSchema
     from harness.graph.node_filter import Filter
     from harness.graph.rule_context import RuleCheckContext
 
@@ -22,16 +23,19 @@ class GraphRule:
     check runs here, and the violations it found there. The check is a part it holds; a rule an agent judges has none,
     and keeps only the prose its node's schema gives it."""
 
-    def __init__(self, node: Node, slug: str, check: PracticeGraphRule | None = None) -> None:
-        """The rule slug on node, with the prose node's schema gives it, run by check when one exists."""
+    def __init__(self, node: Node, slug: str, check: PracticeGraphRule | None = None, schema: PracticeSchema | None = None) -> None:
+        """The rule slug on node, with the prose node's schema gives it, run by check when one exists. schema is node's
+        schema when the caller holds it already, as the rules of one node are made together: working it out again for
+        each of 234 000 rules took a second of restoring this repository's saved graph (#207)."""
+        schema = schema if schema is not None else node.schema
         self._slug = slug
-        self._body = node.schema.rule_prose.get(slug, "")
+        self._body = schema.rule_prose.get(slug, "")
         self.node = node
         self._check = check
         self.executable = check is not None
         self._requires_judge = check is not None and check.requires_judge
         self._scope = check.scope if check is not None else SCOPE_PATHS
-        self.runs = check is not None and any(check.applies_to(type_name) for type_name in self._applying_types())
+        self.runs = check is not None and any(check.applies_to(type_name) for type_name in self._applying_types(schema))
         """Whether its check runs on this node: the check applies to the node's type, or to the type it is anchored to."""
         self._violations: list[Violation] = []
 
@@ -39,11 +43,11 @@ class GraphRule:
         """What its check finds on its node; nothing when no check runs it."""
         return self._check.check(self.node, context) if self._check is not None else []
 
-    def _applying_types(self) -> set[str]:
+    def _applying_types(self, schema: PracticeSchema) -> set[str]:
         """The node types whose checks apply to this rule's node: its own, and the type of the extended practice it is
-        anchored to, such as a Clean Engineering class for a DDD entity."""
+        anchored to, such as a Clean Engineering class for a DDD entity, as its node's schema says."""
         node = self.node
-        anchor = node.schema.anchor_type(node.type)
+        anchor = schema.anchor_type(node.type)
         return {node.type, anchor} if anchor else {node.type}
 
     @property
@@ -136,7 +140,8 @@ class GraphRulesCollection:
         the check that runs it when one exists, and whether that check applies to node: the checks of node's practice,
         of the practice it extends, and of each pattern overlay its graph applies."""
         checks = node.practice.reading.checks()
-        return cls(node, {slug: GraphRule(node, slug, checks.get(slug)) for slug in node.schema.for_node(node).slugs_for(node.type)})
+        schema = node.schema
+        return cls(node, {slug: GraphRule(node, slug, checks.get(slug), schema) for slug in schema.for_node(node).slugs_for(node.type)})
 
     @property
     def shown(self) -> list[GraphRule]:

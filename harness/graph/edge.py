@@ -89,7 +89,8 @@ class Edge(Generic[End]):
         self.parent = parent
         self.child = child
         self.facts: EdgeFacts = {}
-        self.keep_facts(facts or {})
+        if facts:
+            self.keep_facts(facts)
 
     @classmethod
     def from_record(cls, record: EdgeRecord) -> Edge[str]:
@@ -109,7 +110,10 @@ class Edge(Generic[End]):
         in two ways keeps both. A value is looked for among those kept by a set, not along the list, since a fact can
         hold thousands of values, such as every line one class names another on (card 60058fc5eccd)."""
         for name, values in facts.items():
-            kept = self.facts.setdefault(name, [])
+            kept = self.facts.get(name)
+            if kept is None:
+                self.facts[name] = list(dict.fromkeys(values))
+                continue
             held = set(kept)
             for value in dict.fromkeys(values):
                 if value not in held:
@@ -226,15 +230,42 @@ class EdgeIndex:
         """Record an edge of edge_type from parent to child, once, keeping facts on it; whether it was new. An edge
         recorded again keeps the facts given now beside those it kept. The first edge of a kind sets where its kind
         sits."""
+        added = self._added(edge_type, parent, child, facts)
+        if added is None:
+            return False
+        self._changed()
+        if added and edge_type.display == "direct":
+            self._placed(child)
+        return added
+
+    def record_all(self, edges: Iterable[tuple[EdgeType, Node, Node, EdgeFacts | None]]) -> None:
+        """Record each of edges, its type, parent, child and facts, as ``record`` does, counting one change for them all
+        and forgetting every node's path once, not once an edge: a restore of this repository's saved graph records
+        396 000 edges, and counting each, and forgetting the paths under each child it placed, took 2 s of the cdd
+        server's start (#207)."""
+        changed = placed = False
+        for edge_type, parent, child, facts in edges:
+            added = self._added(edge_type, parent, child, facts)
+            if added is not None:
+                changed = True
+                placed = placed or (added and edge_type.display == "direct")
+        if changed:
+            self._changed()
+        if placed:
+            self._placed(None)
+
+    def _added(self, edge_type: EdgeType, parent: Node, child: Node, facts: EdgeFacts | None) -> bool | None:
+        """Hold an edge of edge_type from parent to child in every index, or keep facts on the one held: true for a new
+        edge, false for facts kept on one held, none when nothing changed."""
         kind = edge_type.kind
         pairs = self._pairs.setdefault(kind, set())
         if (id(parent), id(child)) in pairs:
-            if facts:
-                held = next(edge for edge in self._from_parent[kind][id(parent)] if edge.child is child)
-                self._logged(WENT, held)
-                held.keep_facts(facts)
-                self._logged(CAME, held)
-                self._changed()
+            if not facts:
+                return None
+            held = next(edge for edge in self._from_parent[kind][id(parent)] if edge.child is child)
+            self._logged(WENT, held)
+            held.keep_facts(facts)
+            self._logged(CAME, held)
             return False
         self.types.setdefault(kind, edge_type)
         edge = Edge(edge_type, parent, child, facts)
@@ -244,11 +275,8 @@ class EdgeIndex:
         self._to_child.setdefault(id(child), []).append(edge)
         self._touch(edge)
         self._logged(CAME, edge)
-        if edge.display == "direct":
-            if self._direct_edges is not None:
-                self._direct_edges.setdefault(id(child), edge)
-            self._placed(child)
-        self._changed()
+        if edge_type.display == "direct" and self._direct_edges is not None:
+            self._direct_edges.setdefault(id(child), edge)
         return True
 
     def keep_log(self) -> None:
