@@ -211,6 +211,13 @@ test.describe("a ticket whose branch another ticket's record names", () => {
     await expect(card(page, 'move-me').locator('.card-branch-refused')).toContainText("move-me has no branch of its own: move-me is billing-report's", { timeout: 8_000 })
   })
 
+  // The reason names the record to set right and the value, which a person copies.
+  test('should let the reason be selected, so the record and value it names can be copied', async ({ page }) => {
+    const reason = card(page, 'move-me').locator('.card-branch-refused')
+    await reason.click({ clickCount: 3 })
+    expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toContain('move-me has no branch of its own')
+  })
+
   test('should say nothing of its branch on the card of the ticket whose record names it', async ({ page }) => {
     await expect(card(page, 'move-me').locator('.card-branch-refused')).toBeVisible({ timeout: 8_000 })
     await expect(card(page, 'billing-report').locator('.card-branch-refused')).toHaveCount(0)
