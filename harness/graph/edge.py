@@ -230,6 +230,10 @@ class EdgeIndex:
             return list(self._edges.get(kind, []))
         return [edge for group in self._edges.values() for edge in group]
 
+    def holds_edge(self, edge: Edge) -> bool:
+        """Whether edge itself, not another between the same nodes, is held: one dropped since a caller kept it is not."""
+        return any(held is edge for held in self._from_parent.get(edge.kind, {}).get(id(edge.parent), []))
+
     def offer(self, edge_type: EdgeType) -> None:
         """Offer a kind of edge in the explorer's filter, before any edge of it is recorded."""
         self.types[edge_type.kind] = edge_type

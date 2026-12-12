@@ -1784,7 +1784,8 @@ class PracticeLoading:
     def carry_edges(self) -> None:
         """Lead each edge the refresh kept from a node it kept into a node of this practice it dropped to the node read
         again under the same identity, in its place among its parent's edges, with its facts; drop it when no node holds
-        that identity now, and the node it came from loses it, so what it reaches is worked out again. An edge carried
+        that identity now, and the node it came from loses it, so what it reaches is worked out again. One whose other
+        end the practice let go of as it read went with that node, and is led nowhere. An edge carried
         from its parent's side is made again from the node read again under the parent's identity. A practice calls
         it once it has read its files and before it links them: a refresh of a much-used file dropped every edge into it,
         and linking again every file that imports it took most of six seconds on this repository (card 2f5349326f11)."""
@@ -1795,6 +1796,8 @@ class PracticeLoading:
         led_from: list[tuple[EdgeIndex, Edge, Node]] = []
         for held in carried:
             edge, index, dropped = held.edge, held.holder.reading.in_graph.edge_index, held.dropped
+            if not index.holds_edge(edge):
+                continue
             now = self._part.node(dropped.node_id)
             found = now is not None and now is not dropped and now.type == dropped.type
             if found and not held.from_parent:
