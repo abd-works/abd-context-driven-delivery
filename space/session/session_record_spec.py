@@ -96,6 +96,14 @@ with description("a session's record") as self:
         with it("should keep it in session.json as chat"):
             expect(json.loads(self.file.read_text(encoding="utf-8"))["chat"]).to(equal("picked"))
 
+    # git and the board list branches by their short name, so a branch recorded by its full ref names the same branch.
+    with context("whose checkout recorded its branch by its full ref"):
+        with before.each:
+            self.session.record.update(lambda fields: setattr(fields, "branch", "refs/heads/claude/refund-order-cef4bc"), "branch")
+
+        with it("should read the branch by its short name"):
+            expect(self.session.record.fields.branch).to(equal("claude/refund-order-cef4bc"))
+
     # Two chats changing one session's record at once each read it, changed it and wrote it with nothing held, so the
     # later write dropped the earlier change. The real processes are in session_record_processes_heavy_spec.py.
     with context("changed by two callers at the same moment, each through its own sessions"):

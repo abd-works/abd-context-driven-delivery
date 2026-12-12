@@ -8,10 +8,16 @@ from space.session.branch_owners import BranchOwners
 
 with description("the owners of a repository's branches") as self:
     with before.each:
-        self.owners = BranchOwners(["alpha", "alpha-2", "cef4bc", "gamma"], {"claude/gamma-work": "gamma"}, [])
+        self.owners = BranchOwners(["alpha", "alpha-2", "cef4bc", "gamma"], {"claude/gamma-work": ["gamma"], "claude/shared-work": ["alpha", "gamma"]}, [])
 
     with it("should give a branch to the session whose record names it"):
         expect(self.owners.owner_of("claude/gamma-work")).to(equal("gamma"))
+
+    with it("should give no session a branch two records name"):
+        expect(self.owners.owner_of("claude/shared-work")).to(be_none)
+
+    with it("should name the sessions whose records name one branch"):
+        expect(self.owners.clashes()).to(equal({"claude/shared-work": ["alpha", "gamma"]}))
 
     with it("should give a branch to the session named as it"):
         expect(self.owners.owner_of("alpha")).to(equal("alpha"))

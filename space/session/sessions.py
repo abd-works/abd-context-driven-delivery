@@ -239,8 +239,10 @@ class SessionListing:
         self._branch_owners = HeldForAnswer[BranchOwners]()
         # Each work session's session.json, read again only once it changes, by the session's folder.
         self._records: dict[Path, HeldJsonFile] = {}
-        # The records found unreadable, each logged once until it reads again.
-        self._logged_unreadable: set[Path] = set()
+        # The records found unreadable, by folder, and the branches two records claim, each logged once until it is
+        # set right.
+        self._unreadable_logged: set[Path] = set()
+        self._clashes_logged: set[str] = set()
 
     def work_folders(self) -> list[Path]:
         open_folders = self._open()
@@ -279,33 +281,38 @@ class SessionListing:
         self._branch_owners.drop()
 
     def _read_branch_owners(self) -> BranchOwners:
-        recorded: dict[str, str] = {}
+        claims: dict[str, list[str]] = {}
         unreadable: list[str] = []
         folders = self.work_folders()
         for folder in folders:
             try:
-                branch = str(SessionFields(self._record_of(folder).read()).branch or "")
+                branch = SessionFields(self._record_of(folder).read()).branch
             except JsonFileUnreadable as failure:
-                self._log_unreadable(folder, failure)
+                self._log_once(self._unreadable_logged, folder, "No branch that only holds a ticket's name is given to a session while %s cannot be read: %s", folder / SESSION_FILE, failure)
                 unreadable.append(folder.name)
                 continue
-            self._logged_unreadable.discard(folder)
+            self._unreadable_logged.discard(folder)
             if branch:
-                recorded[branch] = folder.name
-        return BranchOwners((folder.name for folder in folders), recorded, unreadable)
+                claims.setdefault(branch, []).append(folder.name)
+        owners = BranchOwners((folder.name for folder in folders), claims, unreadable)
+        clashes = owners.clashes()
+        self._clashes_logged &= set(clashes)
+        for branch, sessions in clashes.items():
+            self._log_once(self._clashes_logged, branch, "No session is given branch %s, which the records of %s each name as their own.", branch, ", ".join(sessions))
+        return owners
+
+    def _log_once(self, logged: set, about: object, message: str, *values: object) -> None:
+        """Warn of about, such as a record nobody can read, unless logged, the ones already warned of, holds it."""
+        if about in logged:
+            return
+        logged.add(about)
+        logger.warning(message, *values)
 
     def _record_of(self, folder: Path) -> HeldJsonFile:
         record = self._records.get(folder)
         if record is None:
             record = self._records[folder] = HeldJsonFile(JsonFile(folder / SESSION_FILE))
         return record
-
-    def _log_unreadable(self, folder: Path, failure: JsonFileUnreadable) -> None:
-        """Say once which record nobody can read, while no branch that only holds a ticket's name is given to any."""
-        if folder in self._logged_unreadable:
-            return
-        self._logged_unreadable.add(folder)
-        logger.warning("No branch that only holds a ticket's name is given to a session while %s cannot be read: %s", folder / SESSION_FILE, failure)
 
     def _open(self) -> list[Path]:
         """The open sessions' folders, in name order, listed once for the answer being given."""

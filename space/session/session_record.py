@@ -34,6 +34,9 @@ _LEFT_BESIDE = tuple(f"{SESSION_FILE}{pattern}" for pattern in LEFT_BESIDE)
 Value = TypeVar("Value")
 
 
+# Where git keeps a repository's own branches, the start of a branch's full ref.
+_LOCAL_BRANCHES = "refs/heads/"
+
 class _Field(Generic[Value]):
     """One top-level field of session.json, read with its default when the file does not hold it."""
 
@@ -49,6 +52,16 @@ class _Field(Generic[Value]):
 
     def __set__(self, fields: SessionFields, value: Value) -> None:
         fields.raw[self.key] = value
+
+
+class _BranchField(_Field[str]):
+    """The branch a checkout recorded, read by its short name, as git lists branches: a record holding the full ref,
+    such as refs/heads/claude/alpha-cef4bc, names the same branch as claude/alpha-cef4bc."""
+
+    def __get__(self, fields: SessionFields | None, owner: type) -> str:
+        if fields is None:
+            return self  # type: ignore[return-value]
+        return str(super().__get__(fields, owner) or "").strip().removeprefix(_LOCAL_BRANCHES)
 
 
 class FidelityFields:
@@ -162,7 +175,7 @@ class SessionFields:
     overlays = _Field[list]("overlays", [])
     parent = _Field("parent", "")
     pulled_out = _Field("pulled_out", False)
-    branch = _Field("branch", "")
+    branch = _BranchField("branch", "")
     worktree = _Field("worktree", "")
     chat = _Field("chat", "")
 

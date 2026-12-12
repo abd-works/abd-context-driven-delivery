@@ -2251,6 +2251,11 @@ def open_beside(spec, ticket: str, branch: str, recorded: bool = True) -> None:
         Sessions(spec.repo).named(ticket).record.update(lambda fields: setattr(fields, "branch", branch), f"branch {branch}")
 
 
+def record_branch(spec, ticket: str, branch: str) -> None:
+    """The open or closed ticket's record names branch as its own, as the board's open records it."""
+    Sessions(spec.repo).named(ticket).record.update(lambda fields: setattr(fields, "branch", branch), f"branch {branch}")
+
+
 class LoggedWarnings(logging.Handler):
     """The warnings one logger writes while the block runs, as text."""
 
@@ -2372,6 +2377,52 @@ with description("a ticket's session whose own branch is checked out in no workt
         with it("should have no worktree of its own"):
             expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
+    with context("whose own record names a branch that holds no ticket's name"):
+        with before.each:
+            self.held.add_worktree("claude/zeta-cef4bc", self.others / "claude-zeta-cef4bc")
+            record_branch(self, "alpha", "claude/zeta-cef4bc")
+
+        with it("should count that branch as its own"):
+            names = [branch.name for branch in Sessions(self.repo).named("alpha").checkout.candidate_branches]
+            expect(names).to(equal(["claude/zeta-cef4bc"]))
+
+    # Two records naming one branch cannot both be right, so neither takes it, and the clash is logged.
+    with context("whose own record names a branch another open ticket's record names too"):
+        with before.each:
+            open_beside(self, "gamma", "claude/alpha-cef4bc")
+            record_branch(self, "alpha", "claude/alpha-cef4bc")
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
+        with it("should count no branch as its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.candidate_branches).to(equal([]))
+
+        with it("should log the branch both records name"):
+            with LoggedWarnings("space.session.sessions") as logged:
+                Sessions(self.repo).named("alpha").checkout.own_worktree
+            expect(logged.text).to(contain("claude/alpha-cef4bc"))
+
+    # The record comes first, for the board as for a chat in the worktree: a branch another ticket recorded is that
+    # ticket's, even when it is named as this one.
+    with context("beside another open ticket that recorded the branch named as it"):
+        with before.each:
+            open_beside(self, "gamma", "alpha")
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
+        with it("should leave the worktree to the ticket that recorded it"):
+            expect(Sessions(self.repo).named("gamma").checkout.own_worktree.root).to(equal(self.others / "alpha"))
+
+    with context("beside another open ticket that recorded a branch holding its name by its full ref"):
+        with before.each:
+            open_beside(self, "gamma", "claude/alpha-cef4bc")
+            record_branch(self, "gamma", "refs/heads/claude/alpha-cef4bc")
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
     with context("beside the desktop app's branch made for it, which no other open ticket owns"):
         with before.each:
             self.worktree = self.others / "claude-alpha-cef4bc"
@@ -2453,6 +2504,38 @@ with description("a chat in a worktree the desktop app made") as self:
                     Sessions(self.worktree).current()
                 expect(logged.text).to(contain(str(Path(".sessions") / "gamma" / "session.json")))
 
+    with context("on a branch two open tickets' records name"):
+        with before.each:
+            Sessions(self.repo).create("gamma")
+            Sessions(self.repo).create("delta")
+            record_branch(self, "gamma", "claude/alpha-cef4bc")
+            record_branch(self, "delta", "claude/alpha-cef4bc")
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+
+        with it("should work on none of them"):
+            expect(Sessions(self.worktree).current().name).to(equal("main"))
+
+    with context("on the branch named as one open ticket, that another open ticket recorded"):
+        with before.each:
+            Sessions(self.repo).create("gamma")
+            record_branch(self, "gamma", "alpha")
+            self.worktree = self.others / "alpha"
+            self.held.add_worktree("alpha", self.worktree)
+
+        with it("should work on the ticket that recorded it"):
+            expect(Sessions(self.worktree).current().name).to(equal("gamma"))
+
+    with context("on a branch an open ticket recorded by its full ref"):
+        with before.each:
+            Sessions(self.repo).create("gamma")
+            record_branch(self, "gamma", "refs/heads/claude/alpha-cef4bc")
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+
+        with it("should work on the ticket that recorded it"):
+            expect(Sessions(self.worktree).current().name).to(equal("gamma"))
+
     with context("on a branch a closed ticket recorded, whose worktree its close kept"):
         with before.each:
             Sessions(self.repo).create("gamma")
@@ -2463,6 +2546,43 @@ with description("a chat in a worktree the desktop app made") as self:
 
         with it("should not work on the open ticket whose name the branch holds"):
             expect(Sessions(self.worktree).current().name).not_to(equal("alpha"))
+
+
+# One board answer asks whose each branch is many times, so it is worked out once for each answer: a record written
+# begins a new answer, and a session folder made or moved is seen once the listing is told to forget.
+with description("the owners of a checkout's branches, while answers are served") as self:
+    with before.each:
+        self.home = ExampleHome()
+        self.repo = Path(tempfile.mkdtemp()).resolve()
+        MockGit(self.repo).make_clone()
+        Sessions(self.repo).create("alpha")
+        self.sessions = Sessions(self.repo)
+        self.sessions.answers.begin()
+        self.sessions.listing.branch_owners()
+
+    with after.each:
+        self.home.close()
+        shutil.rmtree(self.repo, ignore_errors=True)
+
+    with context("that a session's record names a branch as its own since they were read"):
+        with before.each:
+            self.sessions.named("alpha").record.update(lambda fields: setattr(fields, "branch", "claude/zeta-cef4bc"), "branch")
+
+        with it("should give that branch to the session"):
+            expect(self.sessions.listing.branch_owners().owner_of("claude/zeta-cef4bc")).to(equal("alpha"))
+
+    with context("that a session was made by another process since they were read"):
+        with before.each:
+            folder = self.repo / ".sessions" / "gamma"
+            folder.mkdir(parents=True)
+            (folder / "session.json").write_text(json.dumps({"name": "gamma", "branch": "claude/zeta-cef4bc"}), encoding="utf-8")
+
+        with it("should give the branch it records to no one until the listing forgets"):
+            expect(self.sessions.listing.branch_owners().owner_of("claude/zeta-cef4bc")).to(equal(None))
+
+        with it("should give the branch it records to it once the listing forgets"):
+            self.sessions.listing.forget()
+            expect(self.sessions.listing.branch_owners().owner_of("claude/zeta-cef4bc")).to(equal("gamma"))
 
 
 with description("a session read for a board") as self:

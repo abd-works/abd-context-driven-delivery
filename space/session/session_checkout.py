@@ -41,8 +41,8 @@ class SessionCheckout:
     @property
     def branch(self) -> Branch:
         """The session's own branch, whether or not the repository has it yet: the recorded branch while the repository
-        has it, else the one named as the session, else the one branch whose name holds the session's name as a whole
-        word. With several such branches none is chosen, and the one named as the session comes back, not there yet. It
+        has it, else the one named as the session while no other session's record names it, else the one other branch
+        that belongs to it (*BranchOwners*). With several such branches none is chosen, and the one named as the session comes back, not there yet. It
         is found once for each answer that asks."""
         return self._branch.get(self._session.answer, self._found_branch)
 
@@ -52,7 +52,7 @@ class SessionCheckout:
         if recorded and repo.branch_named(recorded).exists:
             return repo.branch_named(recorded)
         named = repo.branch_named(self._session.name)
-        if named.exists or not self._has_own_branch:
+        if not self._has_own_branch or (named.exists and self._owns(named.name)):
             return named
         candidates = self.candidate_branches
         return candidates[0] if len(candidates) == 1 else named
@@ -64,15 +64,18 @@ class SessionCheckout:
         fully, as alpha-2 and claude/alpha-2-cef4bc are alpha-2's, never alpha's."""
         if not self._has_own_branch:
             return []
-        sessions = self._session.sessions
-        owners = sessions.listing.branch_owners()
-        owned = [branch for branch in sessions.worktrees.branch_names() if owners.owner_of(branch) == self._session.name]
+        owned = [branch for branch in self._session.sessions.worktrees.branch_names() if self._owns(branch)]
         return [self._main_clone.branch_named(branch) for branch in owned]
+
+    def _owns(self, branch: str) -> bool:
+        """Whether branch belongs to this session (*BranchOwners*), so the board and a chat in its worktree agree."""
+        return self._session.sessions.listing.branch_owners().owner_of(branch) == self._session.name
 
     @property
     def own_worktree(self) -> Repo | None:
         """The linked worktree of the session's own: the one recorded while git lists it among this repository's
-        worktrees, else the one its branch is checked out in; none for main, a closed session whose close removed its
+        worktrees, else the one its branch is checked out in while that branch belongs to it alone (*BranchOwners*), so
+        the board and a chat in the worktree agree whose it is; none for main, a closed session whose close removed its
         worktree, or a session with no worktree of its own. A
         recorded folder git does not list is another repository's checkout, such as the one a clone's committed
         session.json names, so the session never reads or writes its work there.
@@ -89,8 +92,10 @@ class SessionCheckout:
             folder = self._kept_worktree(recorded)
         elif recorded and sessions.worktrees.has(Path(recorded)):
             folder = Path(recorded).resolve()
-        else:
+        elif self._owns(self.branch.name):
             folder = sessions.worktrees.of_branch_named(self.branch.name)
+        else:
+            folder = None
         return sessions.repo.worktrees.repository_at(folder) if folder is not None else None
 
     def _kept_worktree(self, recorded: str) -> Path | None:
