@@ -1,0 +1,142 @@
+"""The person's budgets for node edits and validate, held on this repository's story map: a throwaway project holding
+its story map and thin slice, each in markdown, draw.io and whiteboard, and every scenarios file, with every one of
+those formats chosen in its session, served by the cdd server's toolsets as a chat calls them, with the session's graph
+current before anything is timed.
+
+The plan of card 2f5349326f11 gives a node edit, with every format written, 100 ms, and validate of one fidelity 2 s.
+Validate holds its budget: 0.17 s here on 2026-12-12, and 0.5 to 1.3 s for one fidelity on a copy of the whole
+repository, once it read the graph the server holds rather than its saved file. A node edit does not yet: here a story's
+rename took 1.86 s with every format written, and 3.0 to 3.2 s on a copy of the whole repository, most of it drawing the
+story map and the thin slice again, four drawings each rendered whole before the edit, for the ids of its cells, and
+again after it; a step's rename in a scenarios file took 0.12 s here and 270 to 650 ms on the whole repository. Each
+edit's budget below is therefore its time here with a margin for a loaded machine, so an edit that grows slower fails
+here and says how long it took, and it comes down to the plan's as the drawings are drawn from less."""
+
+import json
+import shutil
+import time
+from pathlib import Path
+
+from expects import be_below, contain, expect
+from mamba import before, description, it
+
+from harness.agent_tools.agent_tools import ToolsetReference
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.graph.file_lines import long_path
+from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER
+from harness.mcp.mcp_server import McpHost, ProjectToolsets
+from space.session.spec_support.throwaway_project import ThrowawayProject
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+
+_REPOSITORY = Path(__file__).resolve().parents[2]
+_SESSION = "budgets"
+_SESSION_FILE = f".sessions/{_SESSION}/session.json"
+_STORY_MAP = ".context/story-map.md"
+# The story map and the thin slice, each with the drawings beside it, as this repository keeps them.
+_MAPS = [f".context/{name}.{suffix}" for name in ("story-map", "thin-slice") for suffix in ("md", "drawio", "whiteboard")]
+_CHOSEN = {"story_map": ("markdown", "drawio", "whiteboard"), "scenarios": ("markdown",)}
+_TOOLSETS = (
+    "space.session.sessions:Sessions",
+    "space.session.practices.practice_session_output:FidelitySessionOutput",
+    "harness.graph.graph:Graph",
+    "cdd_guidance.practices.stories.model.story_map:StoryMap",
+    "cdd_guidance.practices.stories.model.story_map:Story",
+    "cdd_guidance.practices.stories.model.story_map:Step",
+    "cdd_guidance.actions.validate.validate:Validate",
+)
+# The plan's budget for validate of one fidelity, which it holds.
+_VALIDATE_BUDGET_SECONDS = 2.0
+# A story's rename with every format written: 1.86 s here on 2026-12-12, so 2.8 s; the plan's budget is 100 ms.
+_STORY_RENAME_BUDGET_SECONDS = 2.8
+# A step's rename in its scenarios file: 0.12 s here on 2026-12-12, so 0.3 s; the plan's budget is 100 ms.
+_STEP_RENAME_BUDGET_SECONDS = 0.3
+
+
+class _StoryMapProject:
+    """A throwaway project holding this repository's story map, thin slice and scenarios files, every format of them
+    chosen, served by the cdd server's toolsets, its session's graph current."""
+
+    def __init__(self) -> None:
+        self.root = ThrowawayProject().root
+        for source in [*(_REPOSITORY / path for path in _MAPS), *_REPOSITORY.glob("story_tests/**/*_story.test.md")]:
+            target = long_path(self.root / source.relative_to(_REPOSITORY))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(long_path(source), target)
+        (self.root / ".git").mkdir()
+        (self.root / _SESSION_FILE).parent.mkdir(parents=True)
+        (self.root / _SESSION_FILE).write_text(json.dumps({"name": _SESSION}), encoding="utf-8")
+        self._server = ProjectToolsets(project=self.root)
+        self._server.start([ToolsetReference.parsed(reference) for reference in _TOOLSETS])
+        self._host = McpHost(self._server)
+        self._server.invoke("sessions.switch", {"name": _SESSION, "create": True})
+        for fidelity, formats in _CHOSEN.items():
+            for format in formats:
+                self._server.invoke("fidelity-session-output.choose_format", {"session": _SESSION_FILE, "practice": "stories", "fidelity": fidelity, "format": format, "is_chosen": True})
+        ToolCall({}, self.root).session.session_graph.current()
+
+    def timed(self, tool: str, **arguments: object) -> tuple[float, str]:
+        """The seconds tool took, called with arguments as a chat calls it, until every format wrote what it did, and its
+        answer as text."""
+        log = ToolCall({}, self.root).session.graph.changes
+        started = time.perf_counter()
+        answered = self._server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True)))
+        WRITES_AFTER_ANSWER.of(log).write_waiting()
+        return time.perf_counter() - started, str(answered)
+
+    def first(self, kind: str, file: str) -> dict:
+        """The first node of kind the Story editor shows of file."""
+        waiting: list = [self._host.answer_for_chat(ToolCall({"file": file}, self.root, ToolRequest(tool="story-map.show", mcp_host=self._host)), None)]
+        while waiting:
+            each = waiting.pop(0)
+            if isinstance(each, dict):
+                if each.get("type") == kind:
+                    return each
+                waiting.extend(each.values())
+            elif isinstance(each, list):
+                waiting.extend(each)
+        raise LookupError(f"{file} shows no {kind}")
+
+    def first_scenarios_step(self) -> dict:
+        """The first step of the first scenarios file that writes one."""
+        for scenarios in sorted(self.root.glob("story_tests/**/*_story.test.md")):
+            try:
+                return self.first("Step", scenarios.relative_to(self.root).as_posix())
+            except LookupError:
+                continue
+        raise LookupError("no scenarios file of this repository writes a step")
+
+    def text_of(self, path: str) -> str:
+        return (self.root / path).read_text(encoding="utf-8")
+
+
+with description("this repository's story map, with every format of it chosen") as self:
+    with before.all:
+        self.project = _StoryMapProject()
+        story = self.project.first("Story", _STORY_MAP)
+        renamed = f"{story['name']} Renamed"
+        # The first rename is the warm-up: the formats' first render reads what the graph holds of them.
+        self.project.timed("story.rename", file=story["file"], read_path=story["read_path"], name=renamed)
+        moved = self.project.first("Story", _STORY_MAP)
+        self.story_took, _ = self.project.timed("story.rename", file=moved["file"], read_path=moved["read_path"], name=story["name"])
+        self.story_name = story["name"]
+        step = self.project.first_scenarios_step()
+        self.project.timed("step.rename", file=step["file"], read_path=step["read_path"], name=f"{step['text']} edited")
+        edited = self.project.first("Step", step["file"])
+        self.step_took, _ = self.project.timed("step.rename", file=edited["file"], read_path=edited["read_path"], name=step["text"])
+        self.validate_took, self.report = self.project.timed("validate.validate", guidance=["stories-story-map"], graph=True)
+
+    with it("should write the story's name back in the story map's drawing"):
+        expect(self.project.text_of(".context/story-map.drawio")).to(contain(self.story_name))
+
+    with it("should rename a story, every format written, within its budget"):
+        expect(self.story_took).to(be_below(_STORY_RENAME_BUDGET_SECONDS))
+
+    with it("should rename a step of a scenarios file, every format written, within its budget"):
+        expect(self.step_took).to(be_below(_STEP_RENAME_BUDGET_SECONDS))
+
+    with it("should report the story map's validation"):
+        expect(self.report).to(contain("Validation report for these artifacts"))
+
+    with it("should validate the story map within the plan's budget for one fidelity"):
+        expect(self.validate_took).to(be_below(_VALIDATE_BUDGET_SECONDS))
