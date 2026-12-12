@@ -5,6 +5,7 @@ for each edit, and each check is still answered with the nodes of its own files.
 import shutil
 import tempfile
 import threading
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -288,6 +289,63 @@ with description("a graph's after-edit refreshes") as self:
 
         with it("should find each waiting check's file written as its check answers"):
             expect(self.build.answered).to(equal({path: True for path in WAITING}))
+
+    # Card 58bd7c1e8cd8 (defect #135): a check holds the graph for the whole check, yet its joined refresh let the graph
+    # go while it waited for the worker, though no build had it, and a call waiting for the graph took it then, so the
+    # check waited out that call, as changed_artifact_spec's example of #135 did on a busy machine (3.3 s for 1 s).
+    with context("asked by a check that holds the graph, no build having the worker"):
+        with before.all:
+            self.happened = held_through_refresh(shop(self.folder / "held"), self.checked / "held.json")
+
+        with it("should let no other call take the graph until the check lets it go"):
+            expect(self.happened).to(equal(["the check refreshed and let the graph go", "another call took the graph"]))
+
+
+class SlowTurn:
+    """A graph's worker turn that takes a moment before each taking, as a busy machine does: a call that lets the graph
+    go while it takes the turn gives a call waiting for the graph that moment to take it."""
+
+    def __init__(self, turn) -> None:
+        self._turn = turn
+
+    def acquire(self, blocking: bool = True) -> bool:
+        time.sleep(0.2)
+        return self._turn.acquire(blocking)
+
+    def release(self) -> None:
+        self._turn.release()
+
+    def locked(self) -> bool:
+        return self._turn.locked()
+
+    def __enter__(self):
+        self.acquire()
+        return self
+
+    def __exit__(self, *_failure) -> None:
+        self.release()
+
+
+def held_through_refresh(graph: Graph, checked: Path) -> list[str]:
+    """Hold the graph's reads as an after-edit check does for the whole check, with another call waiting for them on a
+    thread of its own, and refresh FIRST as the check's joined refresh, no build having the worker; what happened, in
+    order: the other call taking the graph, and the check ending its refresh and letting the graph go."""
+    happened: list[str] = []
+    lock = graph.reads.changing = CountedLock(graph.reads.changing)
+    graph.build._worker_turn = SlowTurn(graph.build._worker_turn)
+
+    def other_call() -> None:
+        with lock:
+            happened.append("another call took the graph")
+
+    with lock:
+        other = threading.Thread(target=other_call)
+        other.start()
+        lock.asked(2)
+        graph.reads.refreshed([FIRST], checked, joins=True)
+        happened.append("the check refreshed and let the graph go")
+    other.join(30)
+    return happened
 
 
 def counted(graph: Graph) -> HeldBuild:

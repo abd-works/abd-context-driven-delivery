@@ -688,8 +688,14 @@ class GraphBuild:
     def wait_for_worker(self) -> None:
         """Wait, holding none of the graph's reads, until no build has the worker. A check's build lets the reads go
         while its worker runs, so a check that took the reads at once would queue a build of its own behind it; one
-        that waits here first joins the checks waiting with it, and they are carried out in one build (#196)."""
+        that waits here first joins the checks waiting with it, and they are carried out in one build (#196). When no
+        build has the worker there is nothing to wait for, and the reads stay held: a check holds the graph for its
+        whole check, and letting it go here let a call waiting for the graph take it, and the check wait that call out
+        (#135, card 58bd7c1e8cd8)."""
         reads, turn = self.graph.reads.changing, self._worker_turn
+        if turn.acquire(blocking=False):
+            turn.release()
+            return
         with reads.let_go(), turn:
             pass
 
