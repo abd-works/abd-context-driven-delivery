@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ast
 import textwrap
+from collections import Counter
 from pathlib import PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -78,10 +79,15 @@ class BodyCopies:
             record_fact(operation, "near_copy_of", near.get(operation.node_id, []))
 
     def _exact_copies(self) -> dict[str, str]:
-        """Each operation whose body has the same fingerprint as one before it, with the name of that one."""
+        """Each operation whose body has the same fingerprint as one before it, with the name of that one. Whether a body
+        only configures its class is asked only of a body whose fingerprint another long enough body shares: a body
+        no other shares is no copy and is copied by none, and parsing every body to ask it took half a second of the first
+        refresh after a start (card 2f5349326f11)."""
+        counted = [node for node in self._operations if self._long_enough(node)]
+        shared = Counter(str(node.get_fact("body_fingerprint", "")) for node in counted)
         seen: dict[str, str] = {}
         copies: dict[str, str] = {}
-        for operation in [node for node in self._operations if self._compared(node)]:
+        for operation in [node for node in counted if shared[str(node.get_fact("body_fingerprint", ""))] > 1 and not self._configures_only(node)]:
             fingerprint = operation.get_fact("body_fingerprint", "")
             if fingerprint in seen:
                 copies[operation.node_id] = seen[fingerprint]
@@ -89,10 +95,9 @@ class BodyCopies:
                 seen[fingerprint] = operation.name
         return copies
 
-    def _compared(self, operation: "Node") -> bool:
-        """An operation whose body is long enough to copy, and is more than its class's configuration."""
-        counted = bool(operation.get_fact("body_fingerprint", "")) and operation.get_fact("line_count", 0) >= MIN_LINES
-        return counted and not self._configures_only(operation)
+    def _long_enough(self, operation: "Node") -> bool:
+        """An operation whose body is long enough to copy."""
+        return bool(operation.get_fact("body_fingerprint", "")) and operation.get_fact("line_count", 0) >= MIN_LINES
 
     def _configures_only(self, operation: "Node") -> bool:
         """True for a body that is one call given only literal values, such as a pattern's
