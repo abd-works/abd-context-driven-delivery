@@ -10,7 +10,7 @@ from __future__ import annotations
 import threading
 import time
 from contextlib import contextmanager
-from typing import Callable, Iterator
+from typing import Callable, Iterable, Iterator, TypeVar
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
@@ -20,6 +20,15 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 WAIT_REPORT_SECONDS = 10.0
 # How often a call waiting for the lock unless something becomes true asks again whether it has (``taken_unless``).
 UNLESS_ASKED_SECONDS = 0.05
+# How many items a run in the background goes through between two pauses (``BackgroundRuns.through``), and how long it
+# pauses: a few milliseconds of Python, then a millisecond in which every thread waiting for the interpreter, such as a
+# call between two file reads, takes it. Without the pause each such thread waits out the switch interval, 5 ms, after
+# every system call it makes, and a call making 3 000 of them, as board.overview does, took 30 s beside the warm-up of
+# a large saved graph (#207).
+GIVE_WAY_EVERY = 1_000
+GIVE_WAY_SECONDS = 0.001
+
+Item = TypeVar("Item")
 
 
 class ThreadWaits:
@@ -61,6 +70,75 @@ class ThreadWaits:
 
 
 THREAD_WAITS = ThreadWaits()
+
+
+class BackgroundRun:
+    """One long run of Python on a thread that answers no call, such as the warm-up that restores the open sessions'
+    graphs as the server starts: what it is, its thread, and the seconds it has held that thread running Python, the
+    time since it began less the time the thread only waited."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.thread = threading.get_ident()
+        self._started = time.perf_counter()
+        self._waited_before = THREAD_WAITS.seconds_waited(self.thread)
+
+    @property
+    def seconds_held(self) -> float:
+        return time.perf_counter() - self._started - (THREAD_WAITS.seconds_waited(self.thread) - self._waited_before)
+
+
+class BackgroundRuns:
+    """The long runs of Python the process makes in the background, on threads that answer no call. Every thread shares
+    the one interpreter, so such a run slows every call beside it: it gives way to them between batches of what it
+    goes through (``through``), and the slow-call watch names it beside the calls running when it tells a chat its
+    call was slow, since the run, not the call, may be what held the interpreter (#207). A thread marks its run
+    (``running``); a run inside another is the outer one. The process keeps one (``BACKGROUND_RUNS``)."""
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        self._runs: dict[int, BackgroundRun] = {}
+        self._depth: dict[int, int] = {}
+
+    @contextmanager
+    def running(self, name: str) -> Iterator[None]:
+        """Count what this thread does inside as the background run called name."""
+        thread = threading.get_ident()
+        with self._guard:
+            if thread not in self._runs:
+                self._runs[thread] = BackgroundRun(name)
+            self._depth[thread] = self._depth.get(thread, 0) + 1
+        try:
+            yield
+        finally:
+            with self._guard:
+                self._depth[thread] -= 1
+                if not self._depth[thread]:
+                    del self._depth[thread], self._runs[thread]
+
+    def through(self, items: Iterable[Item]) -> Iterable[Item]:
+        """items, given way between on a thread running in the background: after every ``GIVE_WAY_EVERY`` of them the
+        thread sleeps ``GIVE_WAY_SECONDS``, so the calls waiting for the interpreter run meanwhile. On any other thread,
+        such as one answering a call or an edit, items as they are, never paused."""
+        if threading.get_ident() not in self._runs:
+            return items
+        return self._given_way(items)
+
+    def _given_way(self, items: Iterable[Item]) -> Iterator[Item]:
+        for index, item in enumerate(items, start=1):
+            yield item
+            if not index % GIVE_WAY_EVERY:
+                with THREAD_WAITS.waiting():
+                    time.sleep(GIVE_WAY_SECONDS)
+
+    @property
+    def now(self) -> list[BackgroundRun]:
+        """The runs going on now, in the order they began."""
+        with self._guard:
+            return list(self._runs.values())
+
+
+BACKGROUND_RUNS = BackgroundRuns()
 
 
 class WaitedTurn:

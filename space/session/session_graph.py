@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools.progress import report_progress
-from harness.agent_tools.thread_waits import THREAD_WAITS, WAIT_REPORT_SECONDS
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WAIT_REPORT_SECONDS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.chat.chat import Chat, ChatNotConnectedError
 from harness.graph.graph import Graph
@@ -231,7 +231,14 @@ class SessionGraph(WriteFailuresTold):
         """Make the graph current on the warm thread; a failure no call is waiting to hear is written to the session's
         error log, then raised. A chat's call is answered on this thread as a call of its own, which no one listens to
         any more, so the read builds in a worker and the changes it makes are written to the graph's file once they stop
-        (#157): a restart that comes later then loads them instead of reading the same files again."""
+        (#157): a restart that comes later then loads them instead of reading the same files again. It is a run in the
+        background (``BACKGROUND_RUNS``): a saved graph it restores gives way to the calls beside it, and the slow-call
+        watch names it (#207)."""
+        with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"):
+            self._warmed_here(call)
+
+    def _warmed_here(self, call: ToolCall | None) -> None:
+        """Make the graph current on this thread, unless the saved graph it opens on holds the whole read."""
         if self.graph.reads.holds_whole_read:
             # The saved graph is held: each view reads again only its own practice's changed files (``current_of``),
             # so the story map never waits for, or reads, code changed since the graph was saved.

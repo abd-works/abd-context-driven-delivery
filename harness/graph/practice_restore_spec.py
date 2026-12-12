@@ -5,10 +5,12 @@ in 18 s, 10 s of it in ``links``, each edge's ends found by asking every practic
 waited for the interpreter (#207)."""
 
 import time
+from unittest.mock import patch
 
-from expects import be_below, equal, expect
+from expects import be_above, be_below, equal, expect
 from mamba import before, context, description, it
 
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph, SavedNode, SavedPractice
@@ -57,6 +59,13 @@ def _practice() -> SavedPractice:
     return SavedPractice.from_fields("clean_engineering", "", {}, nodes, edges, violations)
 
 
+def _pauses_holding(saved: SavedPractice) -> int:
+    """How many times a graph holding saved gave way to other threads, counted in place of sleeping them."""
+    with patch("harness.agent_tools.thread_waits.time.sleep") as sleep:
+        Graph().practices.restore(SavedGraph([], {"clean_engineering": saved}))
+    return sleep.call_count
+
+
 def _held_edges(graph: Graph) -> dict[str, list[tuple]]:
     """Each kind's edges the practice holds, in the order they were recorded, as text, by the ids of their ends."""
     index = graph.practices.named("clean_engineering").reading.in_graph.edge_index
@@ -77,9 +86,11 @@ def _differing(held: dict[str, list[str]], saved: dict[str, list[str]]) -> list[
 
 
 with description("a saved practice's edges and violations held again"):
+    with before.all:
+        self.saved = _practice()
+
     with context("given tens of thousands of edges between nodes held, one of them to another practice's node"):
         with before.all:
-            self.saved = _practice()
             stories = SavedPractice.from_fields("stories", "", {}, [_node(_STORY, "Add book to cart", "Story", "stories")], [], [])
             self.graph = Graph()
             self.graph.practices.restore(SavedGraph([], {"stories": stories, "clean_engineering": SavedPractice.from_fields("clean_engineering", "", {}, self.saved.nodes, [], [])}))
@@ -100,3 +111,18 @@ with description("a saved practice's edges and violations held again"):
 
         with it("should hold them within a unit example's budget"):
             expect(self.seconds).to(be_below(_UNIT_BUDGET_SECONDS))
+
+    with context("held by a run in the background, such as the server's warm-up"):
+        with before.all:
+            with BACKGROUND_RUNS.running("warm-up"):
+                self.pauses = _pauses_holding(self.saved)
+
+        with it("should give way to the calls beside it between batches"):
+            expect(self.pauses).to(be_above(10))
+
+    with context("held on a thread that answers a call or makes an edit"):
+        with before.all:
+            self.pauses = _pauses_holding(self.saved)
+
+        with it("should never give way"):
+            expect(self.pauses).to(equal(0))

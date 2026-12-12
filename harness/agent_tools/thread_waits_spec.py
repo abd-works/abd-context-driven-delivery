@@ -3,11 +3,12 @@ call's build holds, so the slow-call watch tells a call that holds the interpret
 
 import threading
 import time
+from unittest.mock import patch
 
-from expects import be_above, be_below, contain, equal, expect
+from expects import be, be_above, be_below, contain, equal, expect
 from mamba import before, context, description, it
 
-from harness.agent_tools.thread_waits import THREAD_WAITS, WaitedLock, WaitedTurn
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, GIVE_WAY_EVERY, GIVE_WAY_SECONDS, THREAD_WAITS, WaitedLock, WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 
 # Long enough to measure; short enough to keep each example inside the unit tier's budget.
@@ -240,3 +241,88 @@ def _heard_while_waiting(lock: WaitedLock, holder: threading.Thread) -> list[str
 def _wait(seconds: float) -> None:
     with THREAD_WAITS.waiting():
         time.sleep(seconds)
+
+
+class Paused:
+    """The pauses a run in the background makes to give way, counted in place of sleeping them."""
+
+    def __enter__(self) -> "Paused":
+        self._patch = patch("harness.agent_tools.thread_waits.time.sleep")
+        self.sleep = self._patch.start()
+        return self
+
+    @property
+    def count(self) -> int:
+        return self.sleep.call_count
+
+    def __exit__(self, *_exc) -> None:
+        self._patch.stop()
+
+
+# #207: the cdd server's warm-up restored a saved graph of 396 000 edges in its own interpreter without a pause, and
+# every call reading files beside it waited 5 ms for the interpreter after each read: board.overview took 30 s.
+with description("a long run of Python in the background"):
+
+    with context("that this thread runs"):
+
+        with it("should go through every item in order"):
+            with BACKGROUND_RUNS.running("warm-up"), Paused():
+                expect(list(BACKGROUND_RUNS.through(range(GIVE_WAY_EVERY * 3)))).to(equal(list(range(GIVE_WAY_EVERY * 3))))
+
+        with it("should give way once after each batch of items"):
+            with BACKGROUND_RUNS.running("warm-up"), Paused() as paused:
+                list(BACKGROUND_RUNS.through(range(GIVE_WAY_EVERY * 3 + 1)))
+            expect(paused.count).to(equal(3))
+
+        with it("should be named among the runs going on"):
+            with BACKGROUND_RUNS.running("warm-up"):
+                expect([run.name for run in BACKGROUND_RUNS.now]).to(contain("warm-up"))
+
+        with it("should count the time it gives way as waiting, not as running Python"):
+            with BACKGROUND_RUNS.running("warm-up"):
+                expect(_waited_while(lambda: list(BACKGROUND_RUNS.through(range(GIVE_WAY_EVERY * 5))))).to(be_above(GIVE_WAY_SECONDS * 4))
+
+        with context("inside another run of this thread"):
+
+            with it("should be counted as the outer run"):
+                with BACKGROUND_RUNS.running("warm-up"), BACKGROUND_RUNS.running("restore"):
+                    expect([run.name for run in BACKGROUND_RUNS.now]).to(equal(["warm-up"]))
+
+        with context("that has ended"):
+
+            with it("should no longer be named among the runs going on"):
+                with BACKGROUND_RUNS.running("warm-up"):
+                    pass
+                expect(BACKGROUND_RUNS.now).to(equal([]))
+
+    with context("on a thread that answers a call or makes an edit"):
+
+        with it("should never give way"):
+            with Paused() as paused:
+                list(BACKGROUND_RUNS.through(range(GIVE_WAY_EVERY * 3)))
+            expect(paused.count).to(equal(0))
+
+        with it("should be gone through as the items themselves"):
+            items = [1, 2, 3]
+            expect(BACKGROUND_RUNS.through(items)).to(be(items))
+
+        with context("while another thread runs in the background"):
+
+            with it("should not give way"):
+                running, done = threading.Event(), threading.Event()
+
+                def warm_up():
+                    with BACKGROUND_RUNS.running("warm-up"):
+                        running.set()
+                        done.wait(1)
+
+                other = threading.Thread(target=warm_up)
+                other.start()
+                running.wait(1)
+                try:
+                    with Paused() as paused:
+                        list(BACKGROUND_RUNS.through(range(GIVE_WAY_EVERY * 3)))
+                finally:
+                    done.set()
+                    other.join(1)
+                expect(paused.count).to(equal(0))

@@ -16,6 +16,7 @@ from harness.annotations.name import Name
 from harness.drawio.drawio import UnreadableDrawio
 from harness.whiteboard.whiteboard import UnreadableBoard
 from harness.agent_tools.progress import report_progress
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import SourceFile, attribute_data, data_field, language_adapter
 from harness.installation.files import command, skill
@@ -1825,7 +1826,7 @@ class PracticeRestore:
         if saved.source_root:
             part.source_root_path = Path(saved.source_root)
         part.root.data.update(saved.root_facts)
-        for kept in saved.nodes:
+        for kept in BACKGROUND_RUNS.through(saved.nodes):
             if not part.holds(kept.node_id):
                 self._take(kept)
 
@@ -1866,12 +1867,13 @@ class PracticeRestore:
     def links(self, saved: SavedPractice | PracticeChanges) -> None:
         """Record each edge saved keeps between nodes the graph holds, as it was saved and no other way: a practice that
         links its nodes to another's records the edge back itself when it wants one, so the graph holds exactly the edges
-        the build that saved them held. Then give each node its saved violations in place of those it held."""
+        the build that saved them held. Then give each node its saved violations in place of those it held. A run in the
+        background, such as the server's warm-up, gives way to the calls beside it as it goes (``BACKGROUND_RUNS``)."""
         graph = self._part.graph
         held = self._finder()
-        ends = [(kept.type, parent, child, kept.facts) for kept in saved.edges if (parent := held(kept.parent)) is not None and (child := held(kept.child)) is not None]
+        ends = [(kept.type, parent, child, kept.facts) for kept in BACKGROUND_RUNS.through(saved.edges) if (parent := held(kept.parent)) is not None and (child := held(kept.child)) is not None]
         graph.edges.record_all(ends)
-        for node_id, hits in saved.violations_by_node.items():
+        for node_id, hits in BACKGROUND_RUNS.through(saved.violations_by_node.items()):
             node = held(node_id)
             if node is not None:
                 node.forget_rules()

@@ -12,6 +12,7 @@ import os
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Callable, Iterable, NotRequired, TypeAlias, TypedDict
 
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.annotations.name import Name
 from harness.graph.edge import Edge, EdgeIndex, EdgeRecord
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
@@ -274,8 +275,8 @@ class SavedPractice:
             name,
             str(record.get("source_root") or ""),
             dict(record.get("root_facts") or {}),
-            [SavedNode(item) for item in record.get("nodes") or []],
-            [Edge.from_record(item) for item in record.get("edges") or []],
+            [SavedNode(item) for item in BACKGROUND_RUNS.through(record.get("nodes") or [])],
+            [Edge.from_record(item) for item in BACKGROUND_RUNS.through(record.get("edges") or [])],
             [Violation.from_data(item) for item in record.get("violations") or []],
         )
 

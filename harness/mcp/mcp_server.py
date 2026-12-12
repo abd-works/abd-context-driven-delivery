@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 
 from harness.agent_tools.agent_tools import AgentTool, AgentToolSet, ToolsetReference, names_alike
 from harness.agent_tools.chat_pointer import CHAT_ID_ARGUMENTS, ChatPointer
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.process.claude_chat_process import ClaudeChatProcess, is_desktop_spare
 from harness.agent_tools.tool_call import CHAT_FOLDER_ARGUMENT, SESSION_OPENING, ToolCall, ToolRequest
 from harness.installation.destination import ChannelServer, RegisteredChannel, SkippedTool, SkippedTools, StandUp
@@ -831,8 +832,10 @@ class McpHost:
     def warm_open_sessions(self) -> None:
         """Start making the graph of every session open in the checkout this host serves current, in a worker process,
         as the server starts: after a restart the first view a chat opens there, and its first edit, find the whole
-        read under way, or done, instead of starting it."""
-        SESSION_OPENING.warm_open_in(ToolCall(project=self._checkout_toolsets.project, request=ToolRequest(mcp_host=self, answers_a_chat=True)))
+        read under way, or done, instead of starting it. It is a run in the background (``BACKGROUND_RUNS``): a saved
+        graph it restores gives way to the calls beside it, and the slow-call watch names it (#207)."""
+        with BACKGROUND_RUNS.running("warm-open-sessions, restoring the open sessions' saved graphs as the server starts"):
+            SESSION_OPENING.warm_open_in(ToolCall(project=self._checkout_toolsets.project, request=ToolRequest(mcp_host=self, answers_a_chat=True)))
 
     @property
     def projects(self) -> list[Path]:
