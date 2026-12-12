@@ -220,7 +220,8 @@ class CodeUnderTest:
         reached = {id(edge.parent): edge.parent for edge in edges.of("invokedBy")}
         reached.update((id(operation), operation) for operation in operations if self._test_code.is_example_code(operation.source.file))
         reached.update((id(member), member) for member in self._called_by_test_files())
-        reached.update((id(operation), operation) for operation in CodeReach.from_graph(self._graph).operations(operations))
+        ways_reach = CodeReach.of(self._graph).reached_in(self._clean)
+        reached.update((id(operation), operation) for operation in operations if id(operation) in ways_reach)
         waiting = list(reached.values())
         while waiting:
             for edge in edges.from_parent("invokes", waiting.pop()):

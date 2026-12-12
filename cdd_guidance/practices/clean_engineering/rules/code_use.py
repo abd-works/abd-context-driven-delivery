@@ -62,7 +62,7 @@ class CodeUse:
     def __init__(self, context: RuleCheckContext) -> None:
         self._context = context
         self._graph = context.graph
-        self._reach = CodeReach.from_graph(context.graph)
+        self._reach = CodeReach.of(context.graph)
         # The project's test code, as the reading of the practice checked tells it.
         self._test_code = context.practice.reading.test_code
         # Whether each operation is called, by the operation, worked out once: two rules ask it of every operation.
@@ -187,8 +187,8 @@ class CodeUse:
         return {id(node) for node in self._reach.classes(self.classes)}
 
     @cached_property
-    def _reached_operations(self) -> set[int]:
-        return {id(node) for node in self._reach.operations([*self._context.nodes("Operation"), *self._context.nodes("Property")])}
+    def _reached_operations(self) -> frozenset[int]:
+        return self._reach.reached_in(self._context.practice.reading.in_graph)
 
     @cached_property
     def _callers(self) -> dict[int, list[Node]]:

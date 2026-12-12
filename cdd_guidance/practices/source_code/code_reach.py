@@ -11,11 +11,14 @@ import weakref
 from collections import OrderedDict
 from fnmatch import fnmatch
 from pathlib import Path
-from typing import Any, Iterable
+from typing import TYPE_CHECKING, Any, Iterable
 
 from harness.graph.graph import Graph, Node
 from harness.graph.skipped_folders import scanned_files
 from harness.installation.context_config import ContextConfig
+
+if TYPE_CHECKING:
+    from harness.graph.graph import PracticeNodes
 
 # The section of ``.context/config.json`` that names the ways the project reaches code.
 CODE_REACH_SECTION = "code_reach"
@@ -99,6 +102,10 @@ class CodeReach:
     registry, an entry point or generated code calls without a call the graph can follow. It reads the source files the
     graph read for the decorators written on them and for the registry calls in them."""
 
+    # What the ways reach in each graph, with the count of the graph's nodes and edges and the config's ways it was
+    # worked out for, which goes when the graph does.
+    _KEPT: weakref.WeakKeyDictionary[Graph, tuple[int, Any, CodeReach]] = weakref.WeakKeyDictionary()
+
     def __init__(self, graph: Graph, ways: WaysCodeIsReached) -> None:
         self._graph = graph
         self._ways = ways
@@ -120,16 +127,36 @@ class CodeReach:
         self._decorator_called: dict[int, set[str]] = {}
         self._decorators: dict[int, set[str]] = {}
         self._receivers_of: dict[tuple[str, int], frozenset[str]] = {}
+        # The members each practice's graph holds that the ways reach, by their ids, by the practice's nodes.
+        self._reached_in: dict[int, frozenset[int]] = {}
 
     @classmethod
-    def from_graph(cls, graph: Graph) -> CodeReach:
+    def of(cls, graph: Graph) -> CodeReach:
         """The ways the project whose folder graph read names in its config, as they reach that graph; none for a graph
-        that read no folder, which belongs to no project, whatever folder the process runs in."""
-        return cls(graph, WaysCodeIsReached.from_project(graph.folder) if graph.folder else WaysCodeIsReached())
+        that read no folder, which belongs to no project, whatever folder the process runs in. What they reach is kept
+        while the graph holds the same nodes and edges (``GraphBuild.shape``) and the config names the same ways: the
+        TDD overlay and the code-use checks both ask it on every refresh, and each worked it out again over tens of
+        thousands of members, about half a second each on this repository (card 2f5349326f11)."""
+        section = ContextConfig(graph.folder).load().get(CODE_REACH_SECTION) if graph.folder else None
+        shape = graph.build.shape
+        kept = cls._KEPT.get(graph)
+        if kept is not None and kept[0] == shape and kept[1] == section:
+            return kept[2]
+        reach = cls(graph, WaysCodeIsReached(section))
+        cls._KEPT[graph] = (shape, section, reach)
+        return reach
 
     @property
     def ways(self) -> WaysCodeIsReached:
         return self._ways
+
+    def reached_in(self, nodes: PracticeNodes) -> frozenset[int]:
+        """The ids of the operations and properties of one practice's nodes that one of the project's ways reaches,
+        worked out once for each practice, which the TDD overlay and each check of code use ask in turn."""
+        reached = self._reached_in.get(id(nodes))
+        if reached is None:
+            reached = self._reached_in[id(nodes)] = frozenset(id(member) for member in self.operations([*nodes.nodes("Operation"), *nodes.nodes("Property")]))
+        return reached
 
     def operations(self, operations: list[Node]) -> list[Node]:
         """The operations and properties among operations that one of the project's ways reaches."""

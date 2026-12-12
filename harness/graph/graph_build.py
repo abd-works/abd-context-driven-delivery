@@ -680,6 +680,8 @@ class GraphBuild:
         self._replaced_since_settle = 0
         # What the last refresh carried out in this process changed (*RuleReach*); none after any other build.
         self._reach: RuleReach | None = None
+        # How many changes to which nodes and edges the graph holds were counted, facts set on a node left out (``shape``).
+        self._shape = 0
 
     def wait_for_worker(self) -> None:
         """Wait, holding none of the graph's reads, until no build has the worker. A check's build lets the reads go
@@ -697,6 +699,12 @@ class GraphBuild:
     def changed(self) -> None:
         """Count a change to what the graph holds, so the file of a worker's answer stops standing for it, and the File
         nodes of files no practice reads, whose links may reach what changed, are read again."""
+        self._shape += 1
+        self.facts_changed()
+
+    def facts_changed(self) -> None:
+        """Count a change to a node's facts alone, as ``changed`` counts any change, leaving the nodes and edges the graph
+        holds as they were (``shape``)."""
         self._answer.changed()
         self.graph.documents.forget()
 
@@ -722,6 +730,14 @@ class GraphBuild:
     def revision(self) -> int:
         """How many changes to what the graph holds were counted so far: the same count later says nothing changed."""
         return self._answer.revision
+
+    @property
+    def shape(self) -> int:
+        """How many changes to which nodes and edges the graph holds, and where, were counted so far, a fact set on a node
+        left out: the same count later says every node and edge is the one it was, so what was worked out from them by
+        each node's identity still holds, as what the project's ways reach (*CodeReach*) does while the TDD overlay
+        records on each operation whether a test reaches it."""
+        return self._shape
 
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         """Carry task out on the graph's scope, from state when one is given, else from what the graph holds now; a

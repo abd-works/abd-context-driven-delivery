@@ -62,6 +62,10 @@ class _RecordingBuild:
         """What the graph holds changed; a recording build keeps no answer that could stop standing for it."""
         self.revision += 1
 
+    def facts_changed(self) -> None:
+        """A node's facts changed, which a real build counts as a change too."""
+        self.revision += 1
+
     def changed_by(self, files: list[Path], since: int) -> None:
         """Nothing to note: this build keeps no worker's answer."""
 

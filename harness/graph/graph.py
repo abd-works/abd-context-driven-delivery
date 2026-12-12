@@ -543,7 +543,7 @@ class Node:
         """Record one fact on this node for rules to read; facts save with the graph."""
         self.data[key] = fact
         if self.practice is not None and self.practice.reading.in_graph is not None:
-            self.graph.build.changed()
+            self.graph.build.facts_changed()
 
     def set_facts(self, facts: NodeFacts) -> None:
         """Record each of facts on this node, as ``set_fact`` records one."""
@@ -583,7 +583,7 @@ class Node:
         if key in self.data:
             del self.data[key]
             if self.practice is not None and self.practice.reading.in_graph is not None:
-                self.graph.build.changed()
+                self.graph.build.facts_changed()
 
     def merge_fact(self, key: str, values: list) -> None:
         """Add values to a list fact this node keeps, each once, sorted: on its parsed object's own field when the

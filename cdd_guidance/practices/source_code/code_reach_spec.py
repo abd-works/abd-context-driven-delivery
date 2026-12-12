@@ -14,7 +14,7 @@ from mamba import after, before, context, description, it
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.source_code import code_reach
-from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFiles
+from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFiles, WaysCodeIsReached
 from harness.graph.graph import Graph
 from harness.graph.rule_fixture import RuleFixture
 
@@ -207,7 +207,7 @@ def _reached(files: dict[str, str]) -> tuple[list[str], list[str]]:
     """The names of the operations and the classes the project's ways reach, read from files."""
     fixture = RuleFixture(CleanEngineering, files)
     reading = fixture.practice.reading
-    reach = CodeReach.from_graph(reading.graph)
+    reach = CodeReach.of(reading.graph)
     operations = reach.operations([*reading.in_graph.nodes("Operation"), *reading.in_graph.nodes("Property")])
     classes = reach.classes(reading.in_graph.nodes("OoadClass"))
     return sorted(node.name for node in operations), sorted(node.name for node in classes)
@@ -230,7 +230,7 @@ with description("the ways a project reaches code") as self:
         with before.all:
             fixture = RuleFixture(CleanEngineering, {**_FILES, ".context/config.json": json.dumps({"code_reach": _WAYS})})
             reading = fixture.practice.reading
-            reach = CodeReach.from_graph(reading.graph)
+            reach = CodeReach.of(reading.graph)
             members = [*reading.in_graph.nodes("Operation"), *reading.in_graph.nodes("Property")]
             runs = []
             run = reach._decorator_run
@@ -270,7 +270,7 @@ with description("the ways a project reaches code") as self:
             self.tills = {count: properties_read(count) for count in (_GROWN, _QUARTER)}
 
         with it("should read four times the properties in about four times the time"):
-            took = lambda count: _fastest(lambda: CodeReach.from_graph(self.tills[count][0]).operations(self.tills[count][1]))
+            took = lambda count: _fastest(lambda: CodeReach(self.tills[count][0], WaysCodeIsReached.from_project(self.tills[count][0].folder)).operations(self.tills[count][1]))
             expect(took(_GROWN) / took(_QUARTER)).to(be_below(_ABOUT_FOUR_TIMES))
 
     # A refresh of one file asks the ways again over the whole graph (#187, card d66cdab2e077): reading every code file
@@ -282,12 +282,14 @@ with description("the ways a project reaches code") as self:
             reading = fixture.practice.reading
 
             def ask():
-                reach = CodeReach.from_graph(reading.graph)
+                reach = CodeReach.of(reading.graph)
                 reach.operations([*reading.in_graph.nodes("Operation"), *reading.in_graph.nodes("Property")])
                 return reach.classes(reading.in_graph.nodes("OoadClass"))
 
             ask()
             (fixture.root / "practices.py").write_text(_PRACTICES + "\n\nCATALOGUE.register(Leftover)\n", encoding="utf-8")
+            # The refresh of the changed file holds its nodes again, which counts a change of what the graph holds.
+            reading.graph.build.changed()
             read: list[str] = []
             kept = code_reach._text_still_there
             code_reach._text_still_there = lambda path: (read.append(Path(path).name), kept(path))[1]
@@ -304,10 +306,51 @@ with description("the ways a project reaches code") as self:
         with it("should reach the class the changed file registers now"):
             expect("Leftover" in self.classes).to(equal(True))
 
+    # Card 2f5349326f11: the TDD overlay and the code-use checks both ask what the ways reach on every refresh, and each
+    # worked it out again over tens of thousands of members, about half a second each on this repository.
+    with context("that its config names, asked again while the graph holds the same nodes and edges"):
+        with before.all:
+            self.fixture = RuleFixture(CleanEngineering, {**_FILES, ".context/config.json": json.dumps({"code_reach": _WAYS})})
+            self.reading = self.fixture.practice.reading
+            self.graph = self.reading.graph
+
+        with it("should answer what it worked out the first time"):
+            expect(CodeReach.of(self.graph) is CodeReach.of(self.graph)).to(equal(True))
+
+        with it("should answer the members it reached the first time, without working them out again"):
+            reach = CodeReach.of(self.graph)
+            first = reach.reached_in(self.reading.in_graph)
+            asked = []
+            operations = reach.operations
+            reach.operations = lambda members: asked.append(members) or operations(members)
+            try:
+                again = reach.reached_in(self.reading.in_graph)
+            finally:
+                del reach.operations
+            expect((again == first, asked)).to(equal((True, [])))
+
+        with it("should keep it while only a node's facts change, as the TDD overlay records whether a test reaches each operation"):
+            reach = CodeReach.of(self.graph)
+            self.reading.in_graph.nodes("Operation")[0].set_fact("reached_by_a_test", True)
+            expect(CodeReach.of(self.graph) is reach).to(equal(True))
+
+        with it("should work it out again once a node is held or dropped"):
+            reach = CodeReach.of(self.graph)
+            self.graph.build.changed()
+            expect(CodeReach.of(self.graph) is reach).to(equal(False))
+
+        with it("should work it out again once the config names other ways"):
+            reach = CodeReach.of(self.graph)
+            (self.fixture.root / ".context" / "config.json").write_text(json.dumps({"code_reach": {**_WAYS, "naming_conventions": ["^off_"]}}), encoding="utf-8")
+            try:
+                expect(CodeReach.of(self.graph) is reach).to(equal(False))
+            finally:
+                (self.fixture.root / ".context" / "config.json").write_text(json.dumps({"code_reach": _WAYS}), encoding="utf-8")
+
     # A graph that read no folder belongs to no project, so it reads no config, whatever folder the process runs in.
     with context("of a graph that read no folder"):
         with it("should name no way, so the graph's code is reached only by calls and imports"):
-            ways = CodeReach.from_graph(Graph()).ways
+            ways = CodeReach.of(Graph()).ways
             expect((ways.publishing_decorators, ways.registries, ways.scanned_bases)).to(equal((frozenset(), [], {})))
 
     with context("that its config does not name"):
