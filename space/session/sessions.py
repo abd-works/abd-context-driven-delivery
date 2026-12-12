@@ -299,7 +299,8 @@ class SessionListing:
                 claims.setdefault(fields.branch, []).append(folder.name)
             if str(fields.worktree or "").strip():
                 worktrees[folder.name] = str(fields.worktree).strip()
-        return SessionClaims((folder.name for folder in folders), claims, worktrees, unreadable)
+        records = {folder.name: folder / SESSION_FILE for folder in folders}
+        return SessionClaims((folder.name for folder in folders), claims, worktrees, unreadable, records)
 
     def _record_of(self, folder: Path) -> HeldJsonFile:
         with self._records_lock:

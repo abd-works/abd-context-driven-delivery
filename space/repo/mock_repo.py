@@ -453,6 +453,11 @@ class MockBranch(Branch):
             return committed
         return sorted({*committed, *self._repo.working_tree.uncommitted()})
 
+    def commits_not_on_default(self) -> list[str]:
+        logs = self._repo.held.branches.logs
+        on_default = set(logs.get(self._repo.held.default_branch, []))
+        return [subject for subject in reversed(logs.get(self.name, [])) if subject not in on_default]
+
     def check_out(self) -> Branch:
         self._repo.held.check_out(self._repo.root, self.name)
         return self

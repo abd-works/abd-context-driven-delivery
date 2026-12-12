@@ -141,6 +141,16 @@ class TicketCheckout:
         if refused:
             raise TicketBranchNotOwnedError(self._ticket.name, refused)
 
+    def refuse_worktree_astray(self) -> None:
+        """Refuse, before anything changes, to close the ticket while its own worktree is not on its own branch: on
+        another branch, whose work a close would leave beside a merge of nothing, or on no branch, as while a rebase runs,
+        when deleting its branch would take it from under the rebase."""
+        # What a worktree has out is read from git now, since a person may have switched it since the listing was read.
+        self._ticket.board.sessions.worktrees.forget()
+        astray = self._ticket.session.checkout.worktree_astray
+        if astray:
+            raise TicketWorktreeAstrayError(self._ticket.name, astray)
+
     @property
     def chat(self) -> Chat | None:
         """The connected chat the ticket works in, found by its id and the folder it works in, never by its title, which
@@ -182,6 +192,9 @@ class TicketCheckout:
         and pushed. Two branches that could each be the ticket's are named instead of either being guessed, and a
         folder in the way of its worktree raises ``TicketWorktreeBlockedError``."""
         board = self._ticket.board
+        # Which worktree has which branch out is read from git now: a person may have switched or detached one, or
+        # deleted its branch, since the listing was read, and the folder in the way is then named rather than reused.
+        board.sessions.worktrees.forget()
         self.refuse_unowned_branch()
         if not self.worktree:
             self._refuse_unclear_branch()
@@ -343,13 +356,25 @@ class EditsInTheWayOfMergeError(RuntimeError):
 
 class TicketBranchNotOwnedError(RuntimeError):
     """Raised when a ticket is opened or closed while the branch it would work on is not its own, such as one another
-    ticket's record names, or two records name. It names the ticket and why, and nothing of the ticket changes, so a
-    person sets the records right before closing or opening it again."""
+    ticket's record names, or two records name. It names the ticket, why, and the record file to set right with the
+    value to set there, and nothing of the ticket changes, so a person sets the record right before closing or opening
+    it again."""
 
     def __init__(self, ticket: str, refused: str) -> None:
-        super().__init__(f"{ticket} is neither opened nor closed: {refused}; set its session's recorded branch right, then try again")
+        super().__init__(f"{ticket} is neither opened nor closed: {refused}; then try again")
         self.ticket = ticket
         self.refused = refused
+
+
+class TicketWorktreeAstrayError(RuntimeError):
+    """Raised when a ticket is closed while its own worktree is not on its own branch: on another branch, such as one a
+    person started there, or on no branch, as while a rebase runs. Closing would commit, merge or delete beside that
+    work, or delete the branch under a rebase, so nothing of the ticket changes and the refusal says what is there."""
+
+    def __init__(self, ticket: str, astray: str) -> None:
+        super().__init__(f"{ticket} is not closed: {astray}")
+        self.ticket = ticket
+        self.astray = astray
 
 
 class TicketBranchUnclearError(LookupError):

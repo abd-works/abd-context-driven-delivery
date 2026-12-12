@@ -2440,9 +2440,8 @@ with description("a ticket's session whose own branch is checked out in no workt
             names = [branch.name for branch in Sessions(self.repo).named("alpha").checkout.candidate_branches]
             expect(names).to(equal(["claude/zeta-cef4bc"]))
 
-    # Two records naming one branch cannot both be right, so neither takes it, and the clash is logged.
-    # Two records naming one branch cannot both be right: neither ticket takes the branch or its worktree, as a chat
-    # there works on neither, and the clash is logged once for each answer. The records hold what an opening writes.
+    # Two records naming one branch leave it to the ticket it is named for, or whose name it holds most fully, so that
+    # ticket keeps it and its worktree, and opening the other records its own branch: neither is left stuck.
     with context("whose own record names a branch and worktree another open ticket's record names too"):
         with before.each:
             self.worktree = self.others / "claude-alpha-cef4bc"
@@ -2451,23 +2450,47 @@ with description("a ticket's session whose own branch is checked out in no workt
             record_opening(self, "gamma", "claude/alpha-cef4bc", self.worktree)
             record_opening(self, "alpha", "claude/alpha-cef4bc", self.worktree)
 
+        with it("should keep the worktree as its own, since the branch holds its name"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+
+        with it("should leave the other ticket no worktree"):
+            expect(Sessions(self.repo).named("gamma").checkout.own_worktree).to(equal(None))
+
+        with it("should answer that branch as its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.branch.name).to(equal("claude/alpha-cef4bc"))
+
+        with it("should not answer that branch as the other ticket's"):
+            expect(Sessions(self.repo).named("gamma").checkout.branch.name).to(equal("gamma"))
+
+        with it("should say nothing of its branch"):
+            expect(Sessions(self.repo).named("alpha").checkout.branch_refused).to(equal(""))
+
+        with it("should log no clash"):
+            with LoggedWarnings("space.session.branch_owners") as logged:
+                Sessions(self.repo).listing.branch_owners()
+            expect(logged.text).to(equal(""))
+
+    # Two records naming a branch named for neither, nor holding either's name, leave it nobody's: a chat there works
+    # on neither, and the clash is logged once while it stands.
+    with context("whose own record names a branch and worktree named for neither, that another open ticket's record names too"):
+        with before.each:
+            self.worktree = self.others / "claude-shared-cef4bc"
+            self.held.add_worktree("claude/shared-cef4bc", self.worktree)
+            Sessions(self.repo).create("gamma")
+            record_opening(self, "gamma", "claude/shared-cef4bc", self.worktree)
+            record_opening(self, "alpha", "claude/shared-cef4bc", self.worktree)
+
         with it("should have no worktree of its own"):
             expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
         with it("should leave the other ticket no worktree either"):
             expect(Sessions(self.repo).named("gamma").checkout.own_worktree).to(equal(None))
 
-        with it("should not answer that branch as its own"):
+        with it("should still answer the branch named as it"):
             expect(Sessions(self.repo).named("alpha").checkout.branch.name).to(equal("alpha"))
-
-        with it("should not answer that branch as the other ticket's"):
-            expect(Sessions(self.repo).named("gamma").checkout.branch.name).to(equal("gamma"))
 
         with it("should still count no branch as its own"):
             expect(Sessions(self.repo).named("alpha").checkout.candidate_branches).to(equal([]))
-
-        with it("should say it has no branch of its own, naming the records that name the branch"):
-            expect(Sessions(self.repo).named("alpha").checkout.branch_refused).to(contain("claude/alpha-cef4bc", "alpha, gamma"))
 
         with it("should log the branch both records name once while they both name it"):
             sessions = Sessions(self.repo)
@@ -2477,13 +2500,13 @@ with description("a ticket's session whose own branch is checked out in no workt
                 sessions.named("gamma").checkout.own_worktree
                 sessions.answers.begin()
                 sessions.named("alpha").checkout.own_worktree
-            expect([line for line in logged.text.splitlines() if "claude/alpha-cef4bc" in line]).to(have_len(1))
+            expect([line for line in logged.text.splitlines() if "claude/shared-cef4bc" in line]).to(have_len(1))
 
         with it("should log the branch both records name as soon as the records are read"):
             sessions = Sessions(self.repo)
             with LoggedWarnings("space.session.branch_owners") as logged:
                 sessions.listing.branch_owners()
-            expect(logged.text).to(contain("claude/alpha-cef4bc"))
+            expect(logged.text).to(contain("claude/shared-cef4bc"))
 
     # Closed records that clash over the branch named as an open ticket leave it that ticket's, so nothing is withheld.
     with context("beside two closed tickets whose records name the branch named as it"):
@@ -2539,12 +2562,13 @@ with description("a ticket's session whose own branch is checked out in no workt
         with it("should leave the ticket that recorded it nothing to say"):
             expect(Sessions(self.repo).named("gamma").checkout.branch_refused).to(equal(""))
 
+        # Both records name the branch now, and the ticket it is named for wins the clash.
         with context("after it was opened on that branch itself"):
             with before.each:
                 record_opening(self, "alpha", "alpha", self.others / "alpha")
 
-            with it("should have no worktree of its own"):
-                expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+            with it("should take the worktree as its own"):
+                expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.others / "alpha"))
 
             with it("should leave the ticket that recorded it no worktree either"):
                 expect(Sessions(self.repo).named("gamma").checkout.own_worktree).to(equal(None))
@@ -2591,6 +2615,18 @@ with description("a ticket's session whose own branch is checked out in no workt
 
         with it("should keep that worktree as its own"):
             expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+
+    # A rebase leaves the branch it runs on; a worktree on no branch whose branch is gone is a folder in the way.
+    with context("whose recorded worktree git lists on no branch once its branch is deleted"):
+        with before.each:
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+            record_opening(self, "alpha", "claude/alpha-cef4bc", self.worktree)
+            self.held.detach(self.worktree.resolve())
+            self.held.branches.delete("claude/alpha-cef4bc")
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
     with context("beside the desktop app's branch made for it, which no other open ticket owns"):
         with before.each:

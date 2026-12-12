@@ -70,24 +70,43 @@ class SessionCheckout:
 
     @property
     def branch_refused(self) -> str:
-        """Why the session may not act on the branch it would work on, such as a branch another session's record names,
-        or one two records name, so its close and its opening are refused rather than committing, pushing, merging or
-        deleting another session's work; empty while its branch is its own, or the repository does not have it."""
+        """Why the session may not act on the branch it would work on, such as the branch named as it that another
+        session's record names, so its close and its opening are refused rather than committing, pushing, merging or
+        deleting another session's work; empty while that branch is its own, or the repository does not have it. A
+        record naming another session's branch refuses nothing while the session has a branch of its own, since its
+        opening records that branch."""
         if not self._has_own_branch:
             return ""
-        owners = self._session.sessions.listing.branch_owners()
         name = self._session.name
         branch = self.branch
-        reason = owners.why_not(branch.name, name) if branch.exists else ""
-        recorded = self._session.record.fields.branch
-        if not reason and recorded and recorded != branch.name and self._main_clone.branch_named(recorded).exists:
-            reason = owners.why_not(recorded, name)
+        reason = self._session.sessions.listing.branch_owners().why_not(branch.name, name) if branch.exists else ""
         return f"{name} has no branch of its own: {reason}" if reason else ""
+
+    @property
+    def worktree_astray(self) -> str:
+        """What the session's own worktree has out while it is not the session's own branch: another branch, with its
+        commits not on the default branch, or none, as while a rebase runs; empty while it has its own branch out, or
+        the session has no worktree of its own. A close then would commit, merge or delete beside that work."""
+        own = self.own_worktree if self._has_own_branch else None
+        if own is None:
+            return ""
+        held = self._session.sessions.worktrees.branch_at(own.root)
+        if held is None or held == self.branch.name:
+            return ""
+        if not held:
+            return f"its worktree {own.root} is on no branch, as while a rebase runs; finish or abort it there, then try again"
+        commits = self._main_clone.branch_named(held).commits_not_on_default()
+        work = f", with commits not on {self._main_clone.default_branch.name}: {'; '.join(commits)}" if commits else ""
+        return f"its worktree {own.root} has {held} checked out, not its own branch {self.branch.name}{work}; check out {self.branch.name} there, then try again"
 
     def _keeps(self, branch: str) -> bool:
         """Whether the session keeps the worktree it recorded while that worktree has branch out: its own, one nobody
-        owns, such as one renamed, or none, as while a rebase runs."""
-        return not branch or self._owns(branch) or self._session.sessions.listing.branch_owners().is_unowned(branch)
+        owns, such as one renamed, or none while its own branch is still there, as a rebase leaves it; a worktree on no
+        branch whose branch is gone is only a folder in the way."""
+        if not branch:
+            recorded = self._session.record.fields.branch
+            return self._main_clone.branch_named(recorded).exists if recorded else self.branch.exists
+        return self._owns(branch) or self._session.sessions.listing.branch_owners().is_unowned(branch)
 
     def _owns(self, branch: str) -> bool:
         """Whether branch belongs to this session (*BranchOwners*), so the board and a chat in its worktree agree."""

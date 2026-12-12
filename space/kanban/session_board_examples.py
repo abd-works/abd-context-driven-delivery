@@ -449,6 +449,15 @@ class SessionsProject(ThrowawayProject):
         """A new branch checked out in its own worktree at folder, as the Claude desktop app makes one."""
         self.checkout.seed_worktree(branch, folder)
 
+    def seed_branch_in_worktree(self, folder: Path, branch: str, subject: str) -> None:
+        """A new branch checked out in the worktree at folder, with one commit of subject on it, as a person who starts
+        other work in a ticket's worktree leaves it."""
+        self.checkout.seed_branch_in_worktree(folder, branch, subject)
+
+    def seed_worktree_on_no_branch(self, folder: Path) -> None:
+        """The worktree at folder left on no branch, as git leaves one while a rebase runs."""
+        self.checkout.seed_worktree_on_no_branch(folder)
+
     def current_branch(self, folder: Path | None = None) -> str:
         """The branch the project, or the checkout at folder, has checked out."""
         return self.checkout.current_branch(folder or self.root)
@@ -497,6 +506,13 @@ class GitCheckout:
 
     def seed_worktree(self, branch: str, folder: Path) -> None:
         self._git("worktree", "add", "-q", "-b", branch, str(folder))
+
+    def seed_branch_in_worktree(self, folder: Path, branch: str, subject: str) -> None:
+        Git(folder).run("checkout", "-q", "-b", branch)
+        Git(folder).run("commit", "-q", "--allow-empty", "-m", subject)
+
+    def seed_worktree_on_no_branch(self, folder: Path) -> None:
+        Git(folder).run("checkout", "-q", "--detach")
 
     def current_branch(self, folder: Path) -> str:
         return Git(folder).run("rev-parse", "--abbrev-ref", "HEAD")
@@ -550,6 +566,13 @@ class MockCheckout:
 
     def seed_worktree(self, branch: str, folder: Path) -> None:
         self.held.add_worktree(branch, folder)
+
+    def seed_branch_in_worktree(self, folder: Path, branch: str, subject: str) -> None:
+        self.held.check_out(folder.resolve(), branch)
+        self.held.branches.record_commit(branch, {}, subject)
+
+    def seed_worktree_on_no_branch(self, folder: Path) -> None:
+        self.held.detach(folder.resolve())
 
     def current_branch(self, folder: Path) -> str:
         return self.held.branch_of(folder.resolve())

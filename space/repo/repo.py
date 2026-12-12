@@ -560,6 +560,13 @@ class Branch:
             return committed
         return [*committed, *checkout.working_tree.uncommitted()]
 
+    def commits_not_on_default(self) -> list[str]:
+        """The subjects of the commits this branch holds that the default branch does not, newest first; none for a
+        branch the repository does not have."""
+        if not self.exists:
+            return []
+        return self._repo.git.listed("log", "--format=%s", f"{self._repo.default_branch.name}..{self.name}")
+
     @property
     def checkout(self) -> Repo | None:
         """The checkout that has this branch checked out: this clone, or the linked worktree beside it, such as a
