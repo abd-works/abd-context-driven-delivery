@@ -7,7 +7,7 @@ import time
 from functools import cached_property
 from pathlib import Path
 
-from harness.installation.json_file import JsonFileUnreadable
+from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
 from harness.agent_tools.chat_pointer import ChatPointer
@@ -231,6 +231,8 @@ class SessionListing:
         self._sessions = sessions
         # The open sessions' folders, listed once for each answer that asks.
         self._open_folders = HeldForAnswer[list[Path]]()
+        # The branch each open session's record names, read once for each answer that asks.
+        self._open_branches = HeldForAnswer[dict[str, str]]()
 
     def work_folders(self) -> list[Path]:
         open_folders = self._open()
@@ -257,9 +259,27 @@ class SessionListing:
         """The names of the open work sessions in the repository's own .sessions."""
         return [folder.name for folder in self._open()]
 
+    def open_branches(self) -> dict[str, str]:
+        """The name of the open session whose record names each branch as its own, by that branch, read from their
+        session.json files alone: a session made to read its record would find its own branch, which asks this again. A
+        record nobody can read names no branch here; the board reports it by name where it lists that session."""
+        return dict(self._open_branches.get(self._sessions.answers.current, self._read_open_branches))
+
     def forget(self) -> None:
         """List the open sessions again at the next ask: a session's folder was just moved or removed."""
         self._open_folders.drop()
+        self._open_branches.drop()
+
+    def _read_open_branches(self) -> dict[str, str]:
+        recorded: dict[str, str] = {}
+        for folder in self._open():
+            try:
+                branch = str(SessionFields(JsonFile(folder / SESSION_FILE).read()).branch or "")
+            except JsonFileUnreadable:
+                continue
+            if branch:
+                recorded[branch] = folder.name
+        return recorded
 
     def _open(self) -> list[Path]:
         """The open sessions' folders, in name order, listed once for the answer being given."""

@@ -2316,6 +2316,51 @@ with description("a ticket's session whose own branch is checked out in no workt
             expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
 
+# The Claude desktop app names a chat's worktree branch around its ticket's name, claude/<name>-<suffix>: a chat there
+# works on the ticket whose recorded branch it is, else the one whose name the branch holds most fully, never on two
+# at once, which would leave it on none.
+with description("a chat in a worktree the desktop app made") as self:
+    with before.each:
+        self.home = ExampleHome()
+        self.repo = Path(tempfile.mkdtemp()).resolve()
+        self.held = MockGit(self.repo)
+        self.held.make_clone()
+        self.others = Path(tempfile.mkdtemp()).resolve()
+        Sessions(self.repo).create("alpha")
+        Sessions(self.repo).create("alpha-2")
+
+    with after.each:
+        self.home.close()
+        shutil.rmtree(self.others, ignore_errors=True)
+        shutil.rmtree(self.repo, ignore_errors=True)
+
+    with context("on a branch holding two open tickets' names"):
+        with before.each:
+            self.worktree = self.others / "claude-alpha-2-cef4bc"
+            self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+
+        with it("should work on the ticket whose name the branch holds most fully"):
+            expect(Sessions(self.worktree).current().name).to(equal("alpha-2"))
+
+    with context("on a branch an open ticket recorded as its own"):
+        with before.each:
+            Sessions(self.repo).create("gamma")
+            Sessions(self.repo).named("gamma").record.update(lambda fields: setattr(fields, "branch", "claude/alpha-cef4bc"), "branch")
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+
+        with it("should work on the ticket that recorded it"):
+            expect(Sessions(self.worktree).current().name).to(equal("gamma"))
+
+    with context("on a branch holding one open ticket's name"):
+        with before.each:
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+
+        with it("should work on that ticket"):
+            expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+
+
 with description("a session read for a board") as self:
     with after.each:
         self.home.close()

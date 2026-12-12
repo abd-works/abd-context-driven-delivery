@@ -5,11 +5,9 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterable
 
 from space.repo.repo import Branch, Repo
-from space.session.session_record import SESSION_FILE, SessionFields
-from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.process.answer_reads import HeldForAnswer
 
 if TYPE_CHECKING:
@@ -23,6 +21,14 @@ def names_ticket(branch: str, ticket: str) -> bool:
     """Whether the branch called branch holds ticket's name as a whole word, as the Claude desktop app names a branch
     around a ticket's name, such as claude/checkout-flow-cef4bc."""
     return re.search(rf"(^|[/_-]){re.escape(ticket)}($|[/_-])", branch) is not None
+
+
+def ticket_held_most_fully(branch: str, tickets: Iterable[str]) -> str | None:
+    """The one of tickets whose name the branch called branch holds most fully: the longest name it holds as a whole
+    word, such as alpha-2 for claude/alpha-2-cef4bc beside alpha; none when it holds none, or two of the same length."""
+    held = [ticket for ticket in tickets if names_ticket(branch, ticket)]
+    longest = [ticket for ticket in held if len(ticket) == max(len(other) for other in held)]
+    return longest[0] if len(longest) == 1 else None
 
 
 class SessionCheckout:
@@ -76,34 +82,12 @@ class SessionCheckout:
             return []
         sessions = self._session.sessions
         name = self._session.name
-        others = [other for other in sessions.listing.open_names() if other != name]
-        holding = [branch for branch in sessions.worktrees.branch_names() if names_ticket(branch, name) and self._names_most_fully(branch, others)]
-        # Read the other sessions' records only for a branch that could be this one's: most sessions have none.
-        recorded = self._branches_recorded_by(others) if holding else set()
+        tickets = {name, *sessions.listing.open_names()}
+        holding = [branch for branch in sessions.worktrees.branch_names() if ticket_held_most_fully(branch, tickets) == name]
+        # The records are read only for a branch that could be this session's: most sessions have none.
+        recorded = sessions.listing.open_branches() if holding else {}
         repo = self._main_clone
-        return [repo.branch_named(branch) for branch in holding if branch not in recorded]
-
-    def _branches_recorded_by(self, others: list[str]) -> set[str]:
-        """The branches the records of the sessions called others name as theirs, read from their session.json files
-        alone: making those sessions would find their branches, and with them this one's again. A record nobody can
-        read names no branch here; the board reports it by name where it lists that session."""
-        sessions = self._session.sessions
-        recorded: set[str] = set()
-        for folder in (sessions.folder_named(other) for other in others):
-            if folder is None:
-                continue
-            try:
-                recorded.add(str(SessionFields(JsonFile(folder / SESSION_FILE).read()).branch or ""))
-            except JsonFileUnreadable:
-                continue
-        return recorded - {""}
-
-    def _names_most_fully(self, branch: str, others: list[str]) -> bool:
-        """Whether branch holds this session's name more fully than any other of others it holds: the longest name it
-        holds is this one, and no other of the same length."""
-        name = self._session.name
-        held = [other for other in others if names_ticket(branch, other)]
-        return all(len(other) < len(name) for other in held)
+        return [repo.branch_named(branch) for branch in holding if recorded.get(branch, name) == name]
 
     @property
     def own_worktree(self) -> Repo | None:
