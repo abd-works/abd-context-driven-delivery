@@ -123,6 +123,10 @@ class FileKey:
         """Each file the key keeps, by its path from the project, sorted."""
         return sorted(self._states)
 
+    def written_last_first(self) -> list[Path]:
+        """Each file the key keeps, as an absolute path, the one written last first, by the time the key keeps for it."""
+        return [self._project / name for name in sorted(self._states, key=lambda name: self._states[name].mtime_ns, reverse=True)]
+
     def state_of(self, path: str) -> FileState | None:
         """What the key keeps of the file at path, from the project; none for a file it does not keep."""
         return self._states.get(path)

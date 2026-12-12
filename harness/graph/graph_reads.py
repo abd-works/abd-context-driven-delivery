@@ -705,6 +705,37 @@ class GraphReads:
             self._carry_out_joined(joined)
         joined.answer()
 
+    def warm_worker(self) -> None:
+        """Have the graph's kept worker hold the graph and read again, running the rules, the file each open practice may
+        read that the working copy wrote last, each in a refresh of its own, as the check after an edit reads its file:
+        only while the graph stands on its saved file, as a start opens it, and holds the whole working copy, so no
+        build has given the worker the graph yet. The first check after a start otherwise made the worker's graph from
+        the saved file and read with every cache cold, about 13 s on this repository against about 3 s for the check
+        after it (card 2f5349326f11). Each refresh lets the graph's reads go while the worker reads, as a check does, so
+        every call reads and changes the graph meanwhile, and a check that arrives between two of them is carried out
+        between them."""
+        with self.changing:
+            if not self.holds_whole_read or not self._graph.build.stands_on_saved_file:
+                return
+            files = self._written_last_by_practice()
+        for file in files:
+            with self.changing:
+                self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, lets_reads_go=True))
+
+    def _written_last_by_practice(self) -> list[Path]:
+        """The file each open practice may read that the graph's manifest says was written last, each once, the one
+        written last first: the file a person is working on is the one checked next."""
+        left = list(self._graph.practices.opened.values())
+        files: list[Path] = []
+        for file in self._graph.manifest.file_key.written_last_first():
+            reading = [practice for practice in left if practice.reading.may_read([file])]
+            if reading:
+                files.append(file)
+                left = [practice for practice in left if practice not in reading]
+            if not left:
+                break
+        return files
+
     def _join(self, checked: CheckedFiles, apart: bool) -> JoinedRefresh:
         """The joined refresh waiting for the graph, built where apart says, with checked added to it; a new one when
         none waits."""

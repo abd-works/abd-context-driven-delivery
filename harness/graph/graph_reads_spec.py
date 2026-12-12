@@ -2,6 +2,7 @@
 arrives while another refresh of the graph runs joins the next one, so a burst of edits costs one more build, not one
 for each edit, and each check is still answered with the nodes of its own files."""
 
+import os
 import shutil
 import tempfile
 import threading
@@ -551,13 +552,17 @@ with description("a graph's refresh made beside another call's worker build") as
             expect(self.beside.turn_held).to(equal([True]))
 
 
-def saved_shop(folder: Path) -> None:
+def saved_shop(folder: Path, written_last: str | None = None) -> None:
     """The shop of one class a file read whole by a graph made current on folder, which saves it with the manifest of
-    the files it read, as a cdd server saves a session's graph."""
+    the files it read, as a cdd server saves a session's graph; the file at written_last, when named, written a minute
+    after the others."""
     for path in [FIRST, *WAITING]:
         name = Path(path).stem.capitalize()
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
         (folder / path).write_text(f"class {name}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+    if written_last is not None:
+        later = time.time() + 60
+        os.utime(folder / written_last, (later, later))
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
     graph.reads.open(folder)
     graph.reads.current(False)
@@ -723,6 +728,52 @@ with description("a graph opened from the graph saved for its folder, whose next
             graph.build.changed()
             graph.save_json()
             expect(first_order_starts_from(graph)).to(equal(str(graph.saved_file.path)))
+
+
+def warm_refreshes(graph: Graph) -> list[tuple[BuildTask, list[Path]]]:
+    """Each build graph's worker is given as graph's reads warm it (``GraphReads.warm_worker``), with the files it names,
+    the builds themselves left out, as a spec of when and what the warm reads."""
+    runs: list[tuple[BuildTask, list[Path]]] = []
+    with patch.object(graph.build, "run", side_effect=lambda task, state=None: runs.append((task, list(graph.scope.named or [])))):
+        graph.reads.warm_worker()
+    return runs
+
+
+# Card 2f5349326f11: the first check after a start made the worker's graph from the saved file and read with every cache
+# cold, about 13 s on this repository against about 3 s for the check after it; a start now warms the worker first.
+with description("a graph opened from the graph saved for its folder, as a start opens it, warming its worker") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-opened-warms-"))
+        saved_shop(self.folder, written_last=WAITING[0])
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should refresh in a worker the file its practice read that was written last"):
+        runs = warm_refreshes(opened_again(self.folder))
+        expect([named for _, named in runs]).to(equal([[(self.folder / WAITING[0]).resolve()]]))
+
+    with it("should run the rules on it, as a check after an edit does"):
+        task, _ = warm_refreshes(opened_again(self.folder))[0]
+        expect((task.step, task.apart, task.checks)).to(equal((BuildStep.REFRESH, True, True)))
+
+    with it("should let the graph's reads go while the worker reads, as a check does"):
+        task, _ = warm_refreshes(opened_again(self.folder))[0]
+        expect(task.lets_reads_go).to(equal(True))
+
+    with context("that changed since it was opened, as a call's build does"):
+        with it("should warm nothing, since that build gave the worker the graph"):
+            graph = opened_again(self.folder)
+            graph.build.changed()
+            expect(warm_refreshes(graph)).to(equal([]))
+
+    with context("opened on a folder no graph was saved for"):
+        with it("should warm nothing, since a whole read gives the worker the graph"):
+            empty = Path(tempfile.mkdtemp(prefix="cdd-opened-warms-none-"))
+            try:
+                expect(warm_refreshes(opened_again(empty))).to(equal([]))
+            finally:
+                shutil.rmtree(empty, ignore_errors=True)
 
 
 def overlays_kept(folder: Path) -> tuple[list[str], list[str]]:

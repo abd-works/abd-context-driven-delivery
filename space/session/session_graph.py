@@ -252,9 +252,17 @@ class SessionGraph(WriteFailuresTold):
         (#157): a restart that comes later then loads them instead of reading the same files again. It is a run in the
         background (``BACKGROUND_RUNS``): a saved graph it restores gives way to the calls beside it, and the slow-call
         watch names it (#207). The open sessions' warm reads take turns (``BACKGROUND_RUNS.one_at_a_time``), so one
-        session's saved graph is restored at a time, never every one at once as the server starts (#211)."""
-        with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"), BACKGROUND_RUNS.one_at_a_time():
-            self._warmed_here(call)
+        session's saved graph is restored at a time, never every one at once as the server starts (#211). Once its turn
+        is let go, the graph's kept worker is warmed (``GraphReads.warm_worker``), in the worker process, so the first
+        check after a start costs what a later one does (card 2f5349326f11)."""
+        with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"):
+            with BACKGROUND_RUNS.one_at_a_time():
+                self._warmed_here(call)
+            try:
+                self.graph.reads.warm_worker()
+            except Exception as failure:
+                self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph worker warm")
+                raise
 
     def _warmed_here(self, call: ToolCall | None) -> None:
         """Make the graph current on this thread, unless the saved graph it opens on holds the whole read."""

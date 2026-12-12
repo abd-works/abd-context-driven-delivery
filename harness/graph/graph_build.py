@@ -541,6 +541,12 @@ class HeldAnswer:
         return self._saved_stamp if self._kept_file is not None else None
 
     @property
+    def stands_on_saved_file(self) -> bool:
+        """Whether the graph holds exactly what its own saved file holds, as a start opens it, with no worker's answer
+        taken since: its kept worker has been given no graph of it yet."""
+        return self.saved_stamp is not None and self.file is not None
+
+    @property
     def file(self) -> Path | None:
         """The answer the graph holds, when it has not changed since it took it."""
         return self._kept_file if self._taken_at == self._revision else None
@@ -809,6 +815,12 @@ class GraphBuild:
     def saved_as(self, file: Path, stamp: tuple[int, int] | None, revision: int) -> None:
         """Note that the graph's saved file, at stamp, holds what the graph held at revision (``HeldAnswer.saved_as``)."""
         self._answer.saved_as(file, stamp, revision)
+
+    @property
+    def stands_on_saved_file(self) -> bool:
+        """Whether the graph holds exactly what its saved file holds, with no worker's answer taken since
+        (``HeldAnswer.stands_on_saved_file``)."""
+        return self._answer.stands_on_saved_file
 
     def changed_by(self, files: list[Path], since: int) -> None:
         """Note that the changes counted after since came from an edit that wrote files (``HeldAnswer.changed_by``)."""

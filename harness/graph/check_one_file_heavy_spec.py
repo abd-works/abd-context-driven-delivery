@@ -36,12 +36,16 @@ _SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
 _CHECKED = "harness/graph/json_parts.py"
 _WARMED_WITH = ["harness/graph/saved_graph.py", _CHECKED]
 _CHECK_BUDGET_SECONDS = 4.5
-# The first check after a start: the worker is sent the graph's saved file, which the graph was opened from, reads
-# it, and runs its first refresh cold (it was sent the whole graph written into its order until card 2f5349326f11). On
-# 2026-12-12 it took 42 s, most of it working out again what every test file's code calls, which no saved graph kept;
-# kept with the saved graph since (card 62a0e1cfa506), it took 19.4 s, so this budget holds that with a margin for a
-# loaded machine, against the plan's 2 s for the first edit after a start.
-_FIRST_CHECK_BUDGET_SECONDS = 30.0
+# The first check after a start, once the start has warmed the graph's worker (``GraphReads.warm_worker``): the worker
+# was sent the graph's saved file and read again the file each practice read that was written last, so the check reads
+# with its caches warm. Cold, it took 42 s on 2026-12-12, 19.4 s once the saved graph kept what every test file's code
+# calls (card 62a0e1cfa506), and 12.85 s once the worker was sent the saved file (card 2f5349326f11); warmed, it took
+# 3.8 s on a copy of this repository against 2.7 s for the check after it, so this budget is a warm check's with a
+# margin for a loaded machine: a first check that reads cold again fails here.
+_FIRST_CHECK_BUDGET_SECONDS = 6.0
+# The warm itself runs in the background as a start restores the session's graph; on a copy of this repository it took
+# 24 s in the worker. A warm that reads far more than one file for each practice fails here.
+_WARM_BUDGET_SECONDS = 60.0
 # What Clean Engineering's root keeps of each test file's calls, in a graph saved by this code (*TestFileCalls*).
 _TEST_FILE_CALLS = "test_file_calls"
 # Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not read whole.
@@ -103,6 +107,9 @@ class _CheckOfOneFile:
             self._saved_with_test_file_calls()
         self.held = self.held_nodes
         started = time.monotonic()
+        self.graph.reads.warm_worker()
+        self.warm_seconds = time.monotonic() - started
+        started = time.monotonic()
         self._checked(_WARMED_WITH, "warm.json")
         self.first_seconds = time.monotonic() - started
         started = time.monotonic()
@@ -156,7 +163,10 @@ with description("the check after an edit of one file, on this repository's grap
     with it("should write the nodes read from the checked file"):
         expect(_CHECKED in self.run.checked_file.read_text(encoding="utf-8")).to(be_true)
 
-    with it("should take under the budget the first check after a start has, 30 seconds"):
+    with it("should warm the graph's worker after a start under its budget, 60 seconds"):
+        expect(self.run.warm_seconds).to(be_below(_WARM_BUDGET_SECONDS))
+
+    with it("should take about a warm check's time over the first check after a start, under 6 seconds"):
         expect(self.run.first_seconds).to(be_below(_FIRST_CHECK_BUDGET_SECONDS))
 
     with it("should take under the budget a check of one file has, 4.5 seconds"):
