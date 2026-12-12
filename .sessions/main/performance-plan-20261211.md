@@ -289,3 +289,42 @@ whose bodies did not change (about 0.5 s of a body edit), its compared facts for
 bodies, same bodies, handed-on parameters, about 0.5 s), the code read (about 0.4 s), the rules (about 0.3 s) and
 SettledHeap.settle. Still to hold with a heavy spec: node edit 100 ms (describe_edit_heavy_spec holds 1 s), validate of
 one fidelity 2 s, an overlay's refresh 100 ms; board.overview's 100 ms is held by board_overview_heavy_spec.
+
+## Done: each test file's calls kept with the saved graph, trees placed when read, near-copy sets only when needed (9f0b8f52f, 10211e3a7, b477c67c6, d4eaf3d01)
+
+Clone, server code imported from the main checkout, the DDD reading module edited, no profiler, one run each (timings
+vary with machine load by about 10 %). "First refresh after opening" is the first refresh of all after the saved graph
+is opened, a body statement added, as the first edit after a start makes it. Colours:
+<span style="color:green">green is better</span>, <span style="color:goldenrod">amber about the same</span>,
+<span style="color:red">red worse</span>.
+
+| What was timed | Before (7ec375832) | After (d4eaf3d01) | Change |
+|---|---|---|---|
+| The first refresh after opening the saved graph, in this process | 24.4 s | 8.4 s | <span style="color:green">better (a third)</span> |
+| — what each test file's code calls (`TestFileCalls.called`), worked out again | 12.8 s, 1,207 files walked | 0.03 s, none walked | <span style="color:green">better</span> |
+| — every practice's explorer tree placed before the refresh reads | 2.0 s, five trees | none placed | <span style="color:green">better</span> |
+| The first check after a start, in a worker (`check_one_file_heavy_spec`) | 42 s, budget 60 s | 18.9 s, budget 30 s | <span style="color:green">better (less than half)</span> |
+| A statement added to a body, whole refresh, warm | 2.78 s | about 2.65 s | <span style="color:goldenrod">about the same</span> |
+| — body copies of compared facts | 0.18 s | 0.12 s | <span style="color:green">better</span> |
+| A comment added mid-file, whole refresh, warm | 2.2 s | 2.15 to 2.25 s | <span style="color:goldenrod">about the same</span> |
+| Differences from a whole read after nine edits and put-backs (`roundtrip3`, all facts and violations) | 0 | 0, and the calls kept at the end equal those at open, and every node's place equals a fresh open's | <span style="color:goldenrod">the same</span> |
+
+- Clean Engineering's root keeps `test_file_calls`: for each test file its text's digest, the node ids of the members it
+  calls and the lookups that reached none (about 2 MB for 1,207 files). *TestFileCalls* takes them back on a graph it has
+  not seen unless Clean Engineering read it whole since, finds each member by its node id, and walks a file again only
+  when its text changed, a member is gone, or the refresh changed what it reaches by, as before. It sets the fact again
+  only when one file's walk changed, so a refresh that walked none changes no fact. The live server's saved graph keeps
+  them once the server runs 9f0b8f52f and saves; until then `check_one_file_heavy_spec` saves the main graph again with
+  them before it times.
+- `GraphBuild._carry_out` no longer places every tree still to place first; a reader that reads a node's place places
+  that practice's tree (`Node.parent`), as views already did.
+
+Where the first edit after a start goes now (8.4 s in this process against the plan's 2 s): Clean Engineering's read
+3.4 s (2 s warm), the TDD overlay 2.8 s, of which what the project's ways reach worked out cold
+(`CodeReach.reached_in`) 1.7 s and the test files' imports and stubs read cold 0.6 s, the rules 0.8 s. In a worker the
+first check is 18.9 s: the whole graph written for it, read by it, then that cold refresh. Next, in order of gain: keep
+what the project's ways reach with the saved graph as the test files' calls are kept (1.7 s); send a worker the graph's
+file rather than the whole graph written again; the cold Clean Engineering read. Clean Engineering's call links carried
+for unchanged bodies needs a design first: what a body reaches depends on what the changed bodies of its file assign
+to fields and return (`MemberAnswers`, whose answers hold nodes, forgotten each refresh), so a carried reach is right only
+when those answers are found the same, which nothing records today.
