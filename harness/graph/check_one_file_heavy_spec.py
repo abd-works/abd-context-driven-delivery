@@ -10,7 +10,10 @@ whole practice ran again (9 s), so validate waited minutes behind a burst of edi
 slower again fails here, and says how long the check took. The plan's budget for one file is 300 ms, and the budget here
 comes down as each pass reads less."""
 
+import os
+import re
 import shutil
+import stat
 import tempfile
 import time
 from pathlib import Path
@@ -19,6 +22,7 @@ from expects import be_above, be_below, be_true, expect
 from mamba import after, before, description, it
 
 from harness.graph.graph import Graph
+from harness.process.process import RunningProcess
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
@@ -36,15 +40,51 @@ _CHECK_BUDGET_SECONDS = 4.5
 _NODES_OF_THE_REPOSITORY = 50_000
 
 
+# Each run keeps a copy of the saved graph, about 200 MB, in a folder named by its process: a run that was stopped before
+# it removed its folder, by a timeout or a closed terminal, leaves it behind, and the next run removes it once that
+# process has ended, so the disk never fills with them (card ca56845f5b59).
+_PREFIX = "cdd-check-one-file-"
+_OF_A_RUN = re.compile(re.escape(_PREFIX) + r"(\d+)-")
+
+
+def _removed(folder: Path) -> None:
+    """Remove a run's folder whole: a file Windows marks read-only is made writable and removed again, since rmtree
+    alone leaves it, and with it the folder."""
+    def writable_then_removed(remove, path, _error) -> None:
+        os.chmod(path, stat.S_IWRITE)
+        remove(path)
+    shutil.rmtree(folder, onerror=writable_then_removed)
+
+
+def _folders_of_ended_runs() -> list[Path]:
+    """The folders earlier runs left behind whose process has ended; a run still going keeps its own."""
+    ended = []
+    for folder in Path(tempfile.gettempdir()).glob(_PREFIX + "*"):
+        run = _OF_A_RUN.match(folder.name)
+        if run and int(run.group(1)) != os.getpid() and not RunningProcess(int(run.group(1))).alive:
+            ended.append(folder)
+    return ended
+
+
 class _CheckOfOneFile:
     """The repository's graph held from a copy of its saved graph, with one file checked after the worker has the graph,
     and how long that check took."""
 
     def __init__(self) -> None:
-        self.kept = Path(tempfile.mkdtemp(prefix="cdd-check-one-file-"))
+        for folder in _folders_of_ended_runs():
+            _removed(folder)
+        self.kept = Path(tempfile.mkdtemp(prefix=f"{_PREFIX}{os.getpid()}-"))
+        self.graph = Graph()
+        try:
+            self._timed()
+        except BaseException:
+            # before.all failed, so after.all has no run to leave: leave it here, or its folder stays.
+            self.leave()
+            raise
+
+    def _timed(self) -> None:
         if _SAVED.is_file():
             shutil.copyfile(_SAVED, self.kept / "graph.json")
-        self.graph = Graph()
         self.graph.kept_in = self.kept
         self.graph.reads.open_saved(_REPOSITORY)
         if self.held_nodes < _NODES_OF_THE_REPOSITORY:
@@ -69,8 +109,10 @@ class _CheckOfOneFile:
         return checked
 
     def leave(self) -> None:
-        self.graph.build.stop_worker()
-        shutil.rmtree(self.kept, ignore_errors=True)
+        try:
+            self.graph.build.stop_worker()
+        finally:
+            _removed(self.kept)
 
 
 with description("the check after an edit of one file, on this repository's graph") as self:
