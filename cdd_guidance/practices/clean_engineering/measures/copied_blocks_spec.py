@@ -1,5 +1,6 @@
 """The blocks of code a file repeats from another file, measured again after a refresh: each file's lines of code are
-kept by its modification time and size, so a measure after one file changed reads that file alone (card 2f5349326f11)."""
+kept by its modification time and size, and its runs of lines indexed, so a measure after one file changed reads and
+indexes that file alone (card 2f5349326f11)."""
 
 import os
 import shutil
@@ -44,6 +45,7 @@ def _blocks(folder: Path) -> tuple[list, list[str]]:
 with description("the copied blocks of a set of code files"):
     with before.each:
         copied_blocks.KEPT_LINES.forget()
+        copied_blocks.WRITTEN_WINDOWS.forget()
         self.folder = Path(tempfile.mkdtemp())
         (self.folder / "cart.py").write_text(_BLOCK, encoding="utf-8")
         (self.folder / "till.py").write_text(_BLOCK, encoding="utf-8")
@@ -72,3 +74,19 @@ with description("the copied blocks of a set of code files"):
 
         with it("should find no block the file no longer repeats"):
             expect(self.blocks).to(equal([]))
+
+    # Seed: the block in a third file too, which comes first in the files' order, so it is the copy each block names.
+    with context("measured again after a file that holds the block came back, first in the files' order"):
+        with before.each:
+            (self.folder / "basket.py").write_text(_BLOCK, encoding="utf-8")
+            names = ("basket.py", "cart.py", "till.py")
+            CopiedBlocks({name: self.folder / name for name in names[1:]}).of("cart.py")
+            self.again = [block.said for block in CopiedBlocks({name: self.folder / name for name in names}).of("cart.py")]
+            copied_blocks.WRITTEN_WINDOWS.forget()
+            self.fresh = [block.said for block in CopiedBlocks({name: self.folder / name for name in names}).of("cart.py")]
+
+        with it("should name the copy a fresh index names"):
+            expect(self.again).to(equal(self.fresh))
+
+        with it("should name the copy in the first file"):
+            expect(self.again).to(equal(["cart.py lines 1-6, also in basket.py lines 1-6"]))

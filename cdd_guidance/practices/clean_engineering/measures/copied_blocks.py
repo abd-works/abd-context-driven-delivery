@@ -46,24 +46,23 @@ class CopiedBlock:
 
 
 class CopiedBlocks:
-    """The copied blocks of a set of code files, each named by its path from the source root. Every file is read once,
-    and every run of five lines indexed, so the blocks of any one file are found against all the others."""
+    """The copied blocks of a set of code files, each named by its path from the source root. Every run of five lines
+    is indexed (``WrittenWindows``), so the blocks of any one file are found against all the others."""
 
     def __init__(self, files: dict[str, Path]) -> None:
-        self._lines = {name: self._code_lines(path) for name, path in files.items()}
-        self._written: dict[tuple[str, ...], list[tuple[str, int]]] = {}
-        for name, lines in self._lines.items():
-            for start in range(len(lines) - FEWEST_LINES + 1):
-                self._written.setdefault(self._window(lines, start), []).append((name, start))
+        self._index = WRITTEN_WINDOWS.over(files)
+        self._lines = self._index.lines
+        self._order = {name: place for place, name in enumerate(files)}
 
     def of(self, name: str) -> list[CopiedBlock]:
-        """The blocks the file named repeats from another file, in the order they come in it."""
+        """The blocks the file named repeats from another file, in the order they come in it, each against the first
+        file that holds it in the files' order, at its first place there."""
         lines = self._lines.get(name, [])
         copied_at: dict[int, tuple[str, int]] = {}
         for start in range(len(lines) - FEWEST_LINES + 1):
-            elsewhere = [found for found in self._written[self._window(lines, start)] if found[0] != name]
+            elsewhere = [found for found in self._index.written[window(lines, start)] if found[0] != name]
             if elsewhere:
-                copied_at[start] = elsewhere[0]
+                copied_at[start] = min(elsewhere, key=lambda found: (self._order[found[0]], found[1]))
         return [block for run in self._runs(sorted(copied_at)) for block in self._block(name, lines, run, copied_at)]
 
     def _runs(self, starts: list[int]) -> list[list[int]]:
@@ -86,11 +85,53 @@ class CopiedBlocks:
         copy_last = min(copy_start + last - first, len(copy_lines) - 1)
         return [CopiedBlock(name, lines[first].number, lines[last].number, copy_file, copy_lines[copy_start].number, copy_lines[copy_last].number)]
 
-    def _window(self, lines: list[CodeLine], start: int) -> tuple[str, ...]:
-        return tuple(line.text for line in lines[start : start + FEWEST_LINES])
 
-    def _code_lines(self, path: Path) -> list[CodeLine]:
-        return KEPT_LINES.of(path)
+
+def window(lines: list[CodeLine], start: int) -> tuple[str, ...]:
+    """The text of the five lines of code from start, as a run of them is compared."""
+    return tuple(line.text for line in lines[start : start + FEWEST_LINES])
+
+
+class WrittenWindows:
+    """Every run of five lines of code the files measured last hold, by its text, with each file and place it is
+    written at; a measure after one file changed takes out that file's runs and indexes its new ones alone, where every
+    refresh indexed each production file of this repository again (card 2f5349326f11)."""
+
+    def __init__(self) -> None:
+        self.lines: dict[str, list[CodeLine]] = {}
+        self.written: dict[tuple[str, ...], list[tuple[str, int]]] = {}
+
+    def over(self, files: dict[str, Path]) -> WrittenWindows:
+        """This index, holding the runs of files and no others: a file gone or changed since the last measure has its
+        runs taken out, and a file new or changed has its runs indexed."""
+        for name in [name for name in self.lines if name not in files]:
+            self._take_out(name)
+        for name, path in files.items():
+            lines = KEPT_LINES.of(path)
+            if self.lines.get(name) is lines:
+                continue
+            self._take_out(name)
+            self.lines[name] = lines
+            for start in range(len(lines) - FEWEST_LINES + 1):
+                self.written.setdefault(window(lines, start), []).append((name, start))
+        return self
+
+    def _take_out(self, name: str) -> None:
+        lines = self.lines.pop(name, None)
+        if lines is None:
+            return
+        for start in range(len(lines) - FEWEST_LINES + 1):
+            key = window(lines, start)
+            places = [place for place in self.written.get(key, []) if place[0] != name]
+            if places:
+                self.written[key] = places
+            else:
+                self.written.pop(key, None)
+
+    def forget(self) -> None:
+        """Forget every file's runs, so each is indexed again when next measured."""
+        self.lines.clear()
+        self.written.clear()
 
 
 class KeptLines:
@@ -122,3 +163,4 @@ class KeptLines:
 
 
 KEPT_LINES = KeptLines()
+WRITTEN_WINDOWS = WrittenWindows()
