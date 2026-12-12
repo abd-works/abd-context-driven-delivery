@@ -1092,8 +1092,12 @@ class PersistentNode(ModelNode):
         (``_written_after_answer``): nothing for a kind that writes its other formats from the graph alone."""
 
     def _written_in_other_formats(self, change: NodeChange) -> None:
-        """Write change in each active format but the node's own, then finish it (``written_everywhere``)."""
-        with self.persisted_on.changes.making():
+        """Write change in each active format but the node's own, then finish it (``written_everywhere``). Each drawing
+        is drawn from the practice's model of the graph, made once for all of them while the graph counts no change
+        between them (*HeldStill*): a story's rename made the story map from the graph again for each of the four
+        drawings of the story map and the thin slice (card 2f5349326f11)."""
+        graph = self.persisted_on
+        with graph.changes.making(), HeldStill.held(lambda: (graph.build.revision, graph.changes.last_position)):
             for format in self.persisted_on.active_formats:
                 if format != self.lines_format:
                     self.write_in(format, change)

@@ -71,3 +71,27 @@ with description("a model made from the knowledge graph") as self:
                 HeldStill.made("map", self.maker.make)
             HeldStill.made("map", self.maker.make)
             expect(self.maker.made).to(equal(2))
+
+    # Card 2f5349326f11: the writes of a node edit in its other formats drew each drawing from a model made again, four
+    # times for a story's rename, while the graph changed in nothing between them.
+    with context("with the graph held still while it counts no change"):
+        with before.each:
+            self.changes = 0
+            self.first = None
+            with HeldStill.held(lambda: self.changes):
+                self.first = HeldStill.made("map", self.maker.make)
+                self.again = HeldStill.made("map", self.maker.make)
+
+        with it("should make the model once"):
+            expect(self.again).to(be(self.first))
+
+    with context("with the graph held still while it counts a change"):
+        with before.each:
+            self.changes = 0
+            with HeldStill.held(lambda: self.changes):
+                HeldStill.made("map", self.maker.make)
+                self.changes += 1
+                HeldStill.made("map", self.maker.make)
+
+        with it("should make the model again for the graph as it is after the change"):
+            expect(self.maker.made).to(equal(2))

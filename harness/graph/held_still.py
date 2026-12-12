@@ -6,7 +6,9 @@ model from the graph again, and on a large story map that is the larger part of 
 graph still (``held``), and a practice's formats make a model through ``made``, which keeps it, by a key the practice
 gives, until the work is done; with nothing held still, ``made`` makes the model each time, since the graph may have
 changed since the last one. Work that already holds a model made from the graph as it is held, such as the story map an
-edit loaded, keeps it (``keep``), so the renders make none."""
+edit loaded, keeps it (``keep``), so the renders make none. Work during which the graph may change, such as the writes of
+an edit in each of its other formats, holds it still with how many changes it has counted (``changes``): a model is then
+made again once that count moves, so each is made from the graph as it is then."""
 
 from __future__ import annotations
 
@@ -15,6 +17,8 @@ from contextvars import ContextVar
 from typing import Any, Callable, Hashable, Iterator
 
 _KEPT: ContextVar[dict[Hashable, Any] | None] = ContextVar("held_still", default=None)
+# How many changes the graph held still has counted, asked as each model is made; none when the work is sure it counts none.
+_CHANGES: ContextVar[Callable[[], Hashable] | None] = ContextVar("held_still_changes", default=None)
 
 
 class HeldStill:
@@ -22,16 +26,18 @@ class HeldStill:
 
     @staticmethod
     @contextmanager
-    def held() -> Iterator[None]:
+    def held(changes: Callable[[], Hashable] | None = None) -> Iterator[None]:
         """Hold the graph still while the block runs: each model made through ``made`` is made once, and forgotten when
-        the block ends. A block inside another keeps what the outer one made."""
+        the block ends; with changes, how many changes the graph has counted, once for each count. A block inside
+        another keeps what the outer one made."""
         if _KEPT.get() is not None:
             yield
             return
-        token = _KEPT.set({})
+        token, counted = _KEPT.set({}), _CHANGES.set(changes)
         try:
             yield
         finally:
+            _CHANGES.reset(counted)
             _KEPT.reset(token)
 
     @staticmethod
@@ -40,6 +46,7 @@ class HeldStill:
         kept = _KEPT.get()
         if kept is None:
             return make()
+        key = _counted(key)
         if key not in kept:
             kept[key] = make()
         return kept[key]
@@ -51,4 +58,10 @@ class HeldStill:
         or when a model is already kept for key."""
         kept = _KEPT.get()
         if kept is not None:
-            kept.setdefault(key, model)
+            kept.setdefault(_counted(key), model)
+
+
+def _counted(key: Hashable) -> Hashable:
+    """key, with how many changes the graph held still has counted now, when the hold counts them."""
+    changes = _CHANGES.get()
+    return key if changes is None else (key, changes())
