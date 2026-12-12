@@ -613,30 +613,26 @@ class SavedFiles:
         # Whether some node of the graph saved is written in one of the files besides its own; unknown until ``survey``
         # looks, and then, when none is, no node's ancestors are walked, which places its practice's explorer tree first.
         self._some_written_in: bool | None = None
-        # Each practice's nodes by the file each is read from, and those holding a violation of a rule that runs over the
-        # whole working copy, by the practice's part of the graph (``survey``).
-        self._surveyed: dict[int, tuple[dict[str, list[Node]], list[Node]]] = {}
+        # The nodes of each practice read from the files, and those holding a violation of a rule that runs over the whole
+        # working copy, by their id, by the practice's part of the graph (``survey``).
+        self._surveyed: dict[int, set[int]] = {}
 
     def survey(self, practices: list[PracticeNodes]) -> None:
-        """Look once over every node of practices, the graph saved, indexing each practice's nodes by the file each is
-        read from, with those holding a violation of a rule that runs over the whole working copy, and looking for one
-        written in one of the files besides its own file, as a scenario is written again in a story test. A save then
-        takes the nodes of the files from the index rather than asking every node whether it keeps it, which took a
-        tenth of a one-file check on this repository, and a save that finds no node written in the files besides its own
-        asks no node's ancestors: placing the explorer trees to walk them took seconds (card 2f5349326f11)."""
+        """Find the nodes of practices, the graph saved, that the files name (``PracticeNodes.naming_lines_where``), with
+        those holding a violation of a rule that runs over the whole working copy, among the nodes whose rules were
+        made, and look for one written in one of the files besides its own file, as a scenario is written again in a
+        story test. A save then asks no other node whether it keeps it, which took a tenth of a one-file check on this
+        repository, and a save that finds no node written in the files besides its own asks no node's ancestors:
+        placing the explorer trees to walk them took seconds (card 2f5349326f11)."""
         if self._named is None:
             return
         written: list[Node] = []
         for in_graph in practices:
-            by_file: dict[str, list[Node]] = {}
-            judged: list[Node] = []
-            for node in in_graph.nodes():
-                by_file.setdefault(node.source.file or "", []).append(node)
-                if node.data.get(WRITTEN_IN_FACT):
-                    written.append(node)
-                if node.holds_violation_over_all:
-                    judged.append(node)
-            self._surveyed[id(in_graph)] = (by_file, judged)
+            named = in_graph.naming_lines_where(lambda file: self._names_file(file or ""))
+            written.extend(node for node in named if node.data.get(WRITTEN_IN_FACT))
+            chosen = {id(node) for node in named if self._names_file(node.source.file or "")}
+            chosen.update(id(node) for node in in_graph.ruled_nodes() if node.holds_violation_over_all)
+            self._surveyed[id(in_graph)] = chosen
         self._some_written_in = any(self._written_besides_in_named(node) for node in written)
 
     def reads(self, node: Node) -> bool:
@@ -686,12 +682,9 @@ class SavedFiles:
         each of a hundred thousand nodes (card 2f5349326f11)."""
         reading = in_graph.practice.reading
         kinds = [kind for kind in in_graph.node_types if not reading.is_on_demand(kind)]
-        surveyed = self._surveyed.get(id(in_graph))
-        if surveyed is None or self._some_written_in is not False:
+        chosen = self._surveyed.get(id(in_graph))
+        if chosen is None or self._some_written_in is not False:
             return [node for kind in kinds for node in in_graph.nodes(kind) if self.reads(node) or node.holds_violation_over_all]
-        by_file, judged = surveyed
-        chosen = {id(node) for file, nodes in by_file.items() if self._names_file(file) for node in nodes}
-        chosen.update(id(node) for node in judged)
         return [node for kind in kinds for node in in_graph.nodes(kind) if id(node) in chosen]
 
     def keeps(self, edge: Edge[Node]) -> bool:
@@ -721,9 +714,8 @@ class SavedFiles:
         files: set[str] = set()
         for practice in graph.practices.opened.values():
             in_graph = practice.reading.in_graph
-            surveyed = self._surveyed.get(id(in_graph))
-            if surveyed is not None and self._some_written_in is False:
-                files.update(file for file in surveyed[0] if not self._names_file(file))
+            if id(in_graph) in self._surveyed and self._some_written_in is False:
+                files.update(file for file in in_graph.files_read() if file and not self._names_file(file))
                 continue
             for node in in_graph.nodes():
                 file = node.source.file

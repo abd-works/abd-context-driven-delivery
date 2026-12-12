@@ -41,6 +41,12 @@ class NodesByFile:
             files = [file for file in self._found if wanted(file)]
             return list({id(node): node for file in files for node in self._still_naming(file)}.values())
 
+    def read_from(self) -> set[str]:
+        """Each file a node is read from; a file nodes are only placed in is none of them."""
+        with self._taking_turns:
+            self._made_current()
+            return {file for file, nodes in self._found.items() if any(node.source is not None and node.source.file == file and self._in_graph.holds_this(node) for node in nodes)}
+
     def changed(self, node: Node) -> None:
         """Look at node again when a file is next asked for: it was held, let go of, or given another source or place."""
         if self._found is None:

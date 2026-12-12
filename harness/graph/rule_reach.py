@@ -47,7 +47,8 @@ class RuleReach:
         # whose facts a reading sets (``setting_fact``), just before it does, since every write of a fact goes through
         # the node (``Node.set_fact``, ``keep_fact``, ``forget_fact``); recording every node's facts before and after a
         # refresh took most of half a second on a graph of 100,000 nodes (card 2f5349326f11).
-        self._places_before = {id(node): self._place(node) for nodes in self._held_before.values() for node in nodes}
+        # Read here and in ``_moved_of`` without a call for each of the hundred thousand nodes of a large graph.
+        self._places_before = {id(node): (source.file, source.start_line, source.end_line) for nodes in self._held_before.values() for node in nodes for source in (node.source,)}
         # The record of each node held before whose facts a reading set, taken before the first of them.
         self._records_before: dict[int, str] = {}
         # Each open practice's edges are compared through the log its edge index keeps from now until the refresh is
@@ -326,15 +327,19 @@ class RuleReach:
     @cached_property
     def _moved_of(self) -> dict[PracticeGuidance, dict[int, Node]]:
         """The nodes of ``_moved``, by the practice that holds them."""
-        return {practice: {id(node): node for node in practice.reading.in_graph.nodes() if self._moved_since(node)} for practice in self._graph.practices.opened.values()}
+        return {practice: self._moved_among(practice.reading.in_graph.nodes()) for practice in self._graph.practices.opened.values()}
 
-    def _moved_since(self, node: Node) -> bool:
-        """Whether node holds another place, or other facts, than it held before: always for a node read now."""
-        place = self._places_before.get(id(node))
-        if place is None:
-            return True
-        record = self._records_before.get(id(node))
-        return record != self._record(node) if record is not None else place != self._place(node)
+    def _moved_among(self, nodes: list[Node]) -> dict[int, Node]:
+        """Those of nodes that hold another place, or other facts, than they held before, by their id: each node read
+        now among them."""
+        places, records = self._places_before, self._records_before
+        found: dict[int, Node] = {}
+        for node in nodes:
+            key, source = id(node), node.source
+            place = places.get(key)
+            if place is None or place != (source.file, source.start_line, source.end_line) or (key in records and records[key] != self._record(node)):
+                found[key] = node
+        return found
 
     def _edges_touching(self, node: Node) -> list[Edge]:
         """Every edge, in any open practice, leaving or reaching node."""
@@ -379,11 +384,6 @@ class RuleReach:
         """The names of the facts that differ between two records of a node (``_record``)."""
         held, now_held = json.loads(before)[3], json.loads(now)[3]
         return {fact for fact in held.keys() | now_held.keys() if held.get(fact) != now_held.get(fact)}
-
-    def _place(self, node: Node) -> tuple:
-        """Where node stands: its file and lines."""
-        source = node.source
-        return source.file, source.start_line, source.end_line
 
     def _record(self, node: Node) -> str:
         """What a rule reads of the node itself: its place and its facts, as text."""

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import threading
+from bisect import insort_right
 from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
@@ -664,7 +665,14 @@ class Node:
         each pattern overlay its graph applies; each holds the violations found here and whether its check runs here."""
         if self._rules is None:
             self._rules = GraphRulesCollection.from_node(self)
+            if self.practice is not None and self.practice.reading.in_graph is not None:
+                self.practice.reading.in_graph.rules_made(self)
         return self._rules
+
+    @property
+    def has_rules_made(self) -> bool:
+        """Whether this node's rules were made, without which no violation is on it."""
+        return self._rules is not None
 
     @property
     def violations(self) -> list[Violation]:
@@ -1307,6 +1315,11 @@ class PracticeNodes:
         self._node_log: list[tuple[str, Node]] | None = None
         self._by_path = NodesByPath(self)
         self._by_file = NodesByFile(self)
+        # Each node whose rules were made, by its id: the only ones a violation can be on (``ruled_nodes``).
+        self._ruled: dict[int, Node] = {}
+        # Each node held, or given another place, since the nodes were last put in source order: every other node keeps
+        # its place among them (``put_in_source_order``). None until they are first put in order.
+        self._placed_since: dict[int, Node] | None = None
         self.rule_run = PracticeRuleRun(self)
         self.loading = PracticeLoading(self)
         self.restore = PracticeRestore(self)
@@ -1470,6 +1483,8 @@ class PracticeNodes:
             self.graph.paths.held()
         self._by_type.setdefault(node.type, []).append(node)
         self._by_id[node.node_id] = node
+        if node.has_rules_made:
+            self._ruled[id(node)] = node
         self.node_changed(node, node.path_kept)
         self.files_changed(node)
         self._logged_node(CAME, node)
@@ -1520,9 +1535,25 @@ class PracticeNodes:
         file under a folder."""
         return self._by_file.naming_where(wanted)
 
+    def files_read(self) -> set[str]:
+        """Each file a node of the practice is read from, as its nodes name it."""
+        return self._by_file.read_from()
+
     def files_changed(self, node: Node) -> None:
         """Note that the files node names lines of may have changed (``Node.files_changed``)."""
         self._by_file.changed(node)
+        if self._placed_since is not None:
+            self._placed_since[id(node)] = node
+
+    def rules_made(self, node: Node) -> None:
+        """Keep that node's rules were made (``Node.rules``)."""
+        self._ruled[id(node)] = node
+
+    def ruled_nodes(self) -> list[Node]:
+        """Every node the practice holds whose rules were made: every node holding a violation is one of them, and a
+        refresh or a save that asked each of a hundred thousand nodes for its violations asks only these (card
+        2f5349326f11)."""
+        return [node for node in list(self._ruled.values()) if node is not self._root and self.holds_this(node)]
 
     def node_changed(self, node: Node, path: str | None) -> None:
         """Note that node was held, let go of, renamed or moved, and was at path until then, so the nodes by path look at
@@ -1564,6 +1595,7 @@ class PracticeNodes:
         bucket = self._by_type.get(node.type, [])
         if node in bucket:
             bucket.remove(node)
+            self._ruled.pop(id(node), None)
             self.node_changed(node, node.path_kept)
             self.files_changed(node)
             self._logged_node(WENT, node)
@@ -1584,6 +1616,7 @@ class PracticeNodes:
             if kind in self._by_type:
                 self._by_type[kind] = [node for node in self._by_type[kind] if id(node) not in gone]
         for node in dropped.values():
+            self._ruled.pop(id(node), None)
             self.node_changed(node, node.path_kept)
             self.files_changed(node)
             self._logged_node(WENT, node)
@@ -1598,17 +1631,36 @@ class PracticeNodes:
         self._by_type.clear()
         self._by_path.forget()
         self._by_file.forget()
+        self._ruled.clear()
+        self._placed_since = None
         self._groups.clear()
         self._node_log = None
 
     def put_in_source_order(self) -> None:
         """Hold the nodes of each type in the order their files and lines give them. A refresh holds the nodes it read
         again after those it kept, so without this a rule that reports the first of two nodes, such as the original of
-        two duplicate bodies, would report another node after a refresh than after a fresh build."""
-        for kind, group in self._by_type.items():
-            self._by_type[kind] = sorted(group, key=self._where_it_sits)
+        two duplicate bodies, would report another node after a refresh than after a fresh build. Once they were put in
+        order, only the nodes held or placed since are: each takes its place among the others, which keep theirs, since
+        an edit that moves a file's lines moves them alike. Sorting the hundred thousand nodes of this repository's graph
+        again after each refresh took longer than reading the file refreshed (card 2f5349326f11)."""
+        placed, self._placed_since = self._placed_since, {}
+        if placed is None:
+            for kind, group in self._by_type.items():
+                self._by_type[kind] = sorted(group, key=self._where_it_sits)
+        elif placed:
+            for kind in {node.type for node in placed.values()} & self._by_type.keys():
+                self._by_type[kind] = self._in_source_order(self._by_type[kind], placed)
+        else:
+            return
         self._by_path.forget()
         self.graph.paths.held()
+
+    def _in_source_order(self, group: list[Node], placed: dict[int, Node]) -> list[Node]:
+        """The nodes of group, in source order but for those of placed, each put in its place."""
+        ordered = [node for node in group if id(node) not in placed]
+        for node in sorted((node for node in group if id(node) in placed), key=self._where_it_sits):
+            insort_right(ordered, node, key=self._where_it_sits)
+        return ordered
 
     def _where_it_sits(self, node: Node) -> tuple:
         """Where node sits: its file, its lines, then its id, which tells apart two nodes on one line."""
@@ -1694,11 +1746,11 @@ class PracticeLoading:
         edges every practice then drops."""
         read_from = self.from_root(files)
         root = self._root
-        forgotten = [
-            node
-            for node in self._part.nodes()
-            if node.source.file in read_from or (root is not None and self._under_any(node.source.file or "", read_from) and not (root / node.source.file).is_file())
-        ]
+
+        def is_forgotten(file: str | None) -> bool:
+            return file in read_from or (root is not None and self._under_any(file or "", read_from) and not (root / (file or "")).is_file())
+
+        forgotten = [node for node in self._part.naming_lines_where(is_forgotten) if is_forgotten(node.source.file)]
         # What the refresh dropped, by type and name: a call elsewhere that named one of them may join another node now,
         # as one of two members of a name joins the other once its file is deleted.
         self.forgotten_names = Counter((node.type, node.name) for node in forgotten)
@@ -1896,7 +1948,7 @@ class PracticeRuleRun:
         practice that do not run again (kept), and on every other node those of the checks over the whole practice that
         run again (run), so each check finds them again."""
         self._part.root.forget_rules(kept)
-        for node in self._part.nodes():
+        for node in self._part.ruled_nodes():
             if id(node) in reached:
                 node.forget_rules(kept)
             elif run:

@@ -54,6 +54,9 @@ with description("the nodes of a practice by the files they name lines of"):
         expect([sum(each is node for each in found) for node in (self.practice.story, self.practice.scenario)]).to(equal([1, 1]))
         expect(len(found)).to(equal(2))
 
+    with it("should answer the files its nodes are read from"):
+        expect(self.practice.by_file.read_from()).to(equal({_MAP, _SCENARIOS}))
+
     with it("should find none for a file no node names"):
         expect(self.practice.by_file.naming("thin-slice.md")).to(be_empty)
 

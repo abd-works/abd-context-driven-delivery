@@ -145,6 +145,9 @@ class GraphRulesCollection:
         self.node = node
         # The rules a node filter kept under the node, when one did; otherwise the graph's own filter decides.
         self._kept = kept
+        # The rules that run over the whole working copy, once asked for: which they are never changes, and a save asks
+        # every node holding a violation (``holds_violation_over_all``).
+        self._over_all: list[GraphRule] | None = None
 
     @classmethod
     def from_node(cls, node: Node) -> GraphRulesCollection:
@@ -187,7 +190,9 @@ class GraphRulesCollection:
     def holds_violation_over_all(self) -> bool:
         """Whether a rule that runs over the whole working copy found a violation here: each violation a rule holds runs
         where its rule runs (``NodeViolation.scope``), so no violation is copied to ask it."""
-        return any(rule.is_failing and rule.scope == SCOPE_ALL for rule in self.entries.values())
+        if self._over_all is None:
+            self._over_all = [rule for rule in self.entries.values() if rule.scope == SCOPE_ALL]
+        return any(rule.is_failing for rule in self._over_all)
 
     @property
     def failed_slugs(self) -> list[str]:
