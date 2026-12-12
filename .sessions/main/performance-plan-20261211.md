@@ -687,3 +687,46 @@ writing the lines on the markdown 90-110 ms. Next, by gain:
 3. Fewer objects made per edit (the copy of the map for each render, the keys gathered for each cell), which also cuts
    the full collections above.
 4. Then warm one-file refresh by gain, as the plan lists it.
+
+## Robot 13: a node edit touches only what it changed (2026-12-12, card 2f5349326f11)
+
+Measured on a copy of this repository (C:/g2f5, the code imported from the main checkout), the server's graph opened
+from its saved file, the server's collection threshold of 10,000, every format written. The plan's budget is in brackets.
+
+| What was timed | Before | After | Change |
+|---|---|---|---|
+| A story renamed (100 ms) | 658-767 ms | 131-228 ms, most 170-190 ms | <span style="color:green">better</span>, over the budget |
+| A step renamed (100 ms) | 119-210 ms | 41-75 ms | <span style="color:green">better</span>, within the budget |
+| A step added or removed (100 ms) | 180-280 ms | 40-60 ms | <span style="color:green">better</span>, within the budget |
+| A story added or removed (100 ms) | 586-863 ms | 488-775 ms, one of 944 ms | <span style="color:green">slightly better</span>, over the budget |
+| An epic or sub-epic renamed (100 ms) | 807-1,066 ms | 327-521 ms | <span style="color:green">better</span>, over the budget |
+| The first edit after a load (2 s) | 1.0-1.2 s | 0.2-1.3 s | <span style="color:goldenrod">about the same</span>, within the budget |
+| A warm refresh of one file, in process (300 ms) | 2.3-2.5 s | 2.3-2.5 s | <span style="color:goldenrod">the same</span>, over the budget: not worked on |
+| Graph load from its saved file, in a script (3 s) | 3.8-4.2 s | 3.8-4.0 s | <span style="color:goldenrod">the same</span>, over the budget: not worked on |
+| Process memory over 24 edits | 869-880 MB | 871-900 MB | <span style="color:goldenrod">about the same</span> |
+
+One edit soon after a load can still take about 1.2 s: one full garbage collection falls in it, and what sets it off is
+not worked out. It fell in a story's and an epic's first rename, and once in the second step added.
+
+- e7cebec89: the server collects its young objects at 10,000, as decided.
+- f67cdcdb4: a rename draws only the part of each drawing that holds the renamed node.
+- b70cadf47: a rename answers the map it was made on, its paths and links taken from the graph.
+- 927f20b56: nodes by path (*NodesByPath*) look again only at the nodes an edit changed.
+- 3a81b0cc5: nodes by file (*NodesByFile*), so an edit that moves lines no longer walks all 98,000 nodes.
+- f82f6db92: a map made from the graph asks only the nodes that name its files; the schema answers a field's type once.
+- 031d97806: the budget heavy spec holds a story's rename to 0.45 s (was 1.0 s), a step's to 0.1 s (was 0.2 s), and a
+  step added to 0.1 s (new).
+
+Tried and left out: an encoder of our own for a whiteboard's indented JSON. It wrote the same text but is not needed:
+outside the profiler Python's own takes 3-5 ms a board, and ours took 9-15 ms.
+
+Next, by gain:
+
+1. A story added or removed: every drawing is still rendered whole, and the map is made from the graph again. In a
+   profile, which inflates the times, the renders are about 590 ms of it and the map about 255 ms.
+2. A story's and an epic's rename: what is left is drawing the thin slice and writing over the kept drawings.
+3. The warm refresh of one file, 2.3 s unprofiled. The timings listed under an earlier robot above still describe it.
+   Walking every node to forget the file's nodes (`forget_files`, 42-45 ms) and to survey the save (`SavedFiles.survey`,
+   59-61 ms) could ask *NodesByFile* instead, about 0.1 s together. The rest is the call links, the compared facts, the
+   code read, the rules and the measures, so 300 ms needs each of those kept between refreshes.
+4. Graph load: decoding the saved file, and the edges made twice.
