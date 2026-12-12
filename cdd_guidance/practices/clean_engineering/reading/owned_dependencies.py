@@ -17,6 +17,7 @@ from cdd_guidance.practices.clean_engineering.reading.code_file import (
     THROUGH_FACT,
 )
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import record_fact
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -33,6 +34,15 @@ _WAYS_TO_OWN = frozenset({CREATED_ON_EACH_CALL, LOOKED_UP_BY_NAME})
 _TEXT_OR_RECORD = re.compile(r"""^(?:\w+\s*=\s*)?(?:[rbuRBU]{0,2}["']|\{|\*\*|dict\()""")
 # An argument named for what identifies or records something: a name, slug, key, path, or a record of data handed on.
 _NAMED_TEXT = re.compile(r"(?:^|[._])(?:name|slug|key|path|record|data|row|config|payload)s?$", re.IGNORECASE)
+
+
+def _builds_from_text_in(body: str, built: str) -> bool:
+    """Whether body calls built with a string, a dict, or an argument named for one."""
+    return any(_TEXT_OR_RECORD.match(argument) or _NAMED_TEXT.search(argument.split("=")[-1].strip()) for call in CallArguments(body).of(built) for argument in call)
+
+
+# Kept by the body's text, since each refresh asks it again of every class that builds another.
+_KEPT_BUILDS_FROM_TEXT: KeptReads[bool] = KeptReads(_builds_from_text_in)
 
 
 class DependenciesToOwn(ComparedFact):
@@ -77,12 +87,7 @@ class DependenciesToOwn(ComparedFact):
         """True when the owner's operation of that name builds the class from a string or a dict: an argument written
         as one, or named for one."""
         bodies = [str(operation.get_fact("body_text") or "") for operation in self._operations_of(owner) if operation.name == operation_name]
-        return any(
-            _TEXT_OR_RECORD.match(argument) or _NAMED_TEXT.search(argument.split("=")[-1].strip())
-            for body in bodies
-            for call in CallArguments(body).of(built)
-            for argument in call
-        )
+        return any(_KEPT_BUILDS_FROM_TEXT(body, built) for body in bodies)
 
     def _operations_of(self, owner: "ProductionClass") -> list["Node"]:
         """Every operation the class owns, private ones among them."""

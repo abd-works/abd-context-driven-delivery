@@ -237,7 +237,7 @@ class HeavyExamples:
         self._bdd = bdd.reading.in_graph if bdd is not None else None
 
     def record(self) -> None:
-        if self._bdd is None:
+        if self._bdd is None or not self._is_touched():
             return
         examples = self._examples_by_file()
         tiers = {spec.source.file: spec.get_fact("tier") for spec in self._bdd.nodes("Spec")}
@@ -246,6 +246,15 @@ class HeavyExamples:
             own = examples.get(spec.source.file, {})
             spec.set_fact("subject", next(iter(own.values()), ""))
             spec.set_fact("heavy_examples", len(set(own) & real))
+        # What this wrote is no change for the next read to look at.
+        self._is_touched()
+
+    def _is_touched(self) -> bool:
+        """Whether a node BDD holds was touched since this was last asked (*NodesTouched*), as one that came, went or
+        moved under another is: with none touched, every spec keeps the subject and the examples it was given, so a
+        refresh of other code walks none of BDD's nodes (card 2f5349326f11)."""
+        touched = self._bdd.touched.take(type(self).__name__)
+        return touched is None or bool(touched)
 
     def _examples_by_file(self) -> dict[str, dict[tuple[str, str], str]]:
         """Each spec file's examples, as (subject, sentence) in lower case, each with its subject as written."""

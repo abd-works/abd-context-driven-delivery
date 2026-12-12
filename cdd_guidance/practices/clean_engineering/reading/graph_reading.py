@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 from harness.agent_tools.progress import report_progress
+from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.edge import CAME
 from harness.graph.graph import Node
@@ -36,7 +37,7 @@ from cdd_guidance.practices.clean_engineering.reading.relinked_files import Reli
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers
-from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, SOURCE_ENCODING, ClassNodes, CodeRead, DescribedClasses, KeptDocumentation
+from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, SOURCE_ENCODING, ClassNodes, CodeRead, DescribedClasses, FilesByFolder, KeptDocumentation
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
@@ -115,6 +116,8 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self.kept_operations: dict[type, KeptOperations] = {}
         # The documentation of each public source file a read parsed, kept for the refreshes after it.
         self.kept_documentation = KeptDocumentation()
+        # The code files under the source root by their folder, kept while a scan lists the same ones.
+        self.files_by_folder = FilesByFolder()
         # The drawings rendered beside what the last read read, looked for as its files are placed.
         self._drawn: DrawnDocuments | None = None
         # The class model each drawing beside a model document holds, made for the folder the graph reads from.
@@ -631,24 +634,34 @@ class ModelDocuments:
         self._models: dict[str, CleanEngineeringModel] = {}
         # When each document was last written, as it was when it was read: a document written since is read again.
         self._documents_read = DocumentsRead()
-        # The documents the last read read, by path from the source root: a refresh reads only some.
-        self._read_now: list[str] = []
+        # The documents of the folders the last read was in, by path from the source root, and those of them it kept as
+        # they were read before: a refresh reads only some.
+        self._in_scope: list[str] = []
+        self._kept: set[str] = set()
         # Whether the documents have been read for the graph the practice is in.
         self._read = False
 
     def read(self) -> None:
         """Read the documents of the folders in scope. A refresh reads only some documents, so the models the others
-        describe stay; a whole load reads them all again."""
-        if self._reading.scope.edited_files is None or not self._read:
+        describe stay; a whole load reads them all again. A refresh that names no model document keeps each one not
+        written since it was read, until the code read asks for one of the classes it describes (``described_now``):
+        parsing the three documents above a file and joining their eighty classes to their code again took a tenth of
+        each one-file refresh of this repository (card 2f5349326f11)."""
+        scope = self._reading.scope
+        if scope.edited_files is None or not self._read:
             self._models = {}
             self._documents_read.forget()
         self._read = True
-        self._read_now = []
+        self._in_scope, self._kept = [], set()
+        names_a_document = any(Path(path).name.endswith(MODEL_DOCUMENT_ENDING) for path in (*(scope.edited_files or []), *(scope.named or [])))
         for file in self._files():
             relative = file.relative_to(self._root).as_posix()
+            self._in_scope.append(relative)
+            if relative in self._models and not names_a_document and not self._documents_read.is_written_since(relative, file):
+                self._kept.add(relative)
+                continue
             report_progress(f"clean_engineering · model · {relative}")
             self._read_document(file, relative)
-            self._read_now.append(relative)
 
     def _read_document(self, file: Path, relative: str) -> None:
         """Read the model document at file, relative from the source root, each class at its card's lines."""
@@ -656,10 +669,16 @@ class ModelDocuments:
         text = self._text_of(file)
         self._models[relative] = self.model_described_by(text)
 
-    def described_now(self) -> list[tuple[str, OoadClass]]:
+    def described_now(self, changed: set[str]) -> list[tuple[str, OoadClass]]:
         """Each class the documents the last read read describe, with its document's path from the source root, in the
-        order the documents and their cards give them."""
-        return [(relative, oclass) for relative in self._read_now for oclass in self._classes_of(self._models[relative])]
+        order the documents and their cards give them. A document the read kept is read again when it describes a class
+        of one of changed, the names, in kebab case, of the classes the read found in code or dropped; any other kept
+        one describes what the graph holds already, each class joined to its code or standing for itself."""
+        for relative in sorted(self._kept):
+            if any(Name(oclass.name).kebab in changed for oclass in self._classes_of(self._models[relative])):
+                self._read_document(self._root / relative, relative)
+                self._kept.discard(relative)
+        return [(relative, oclass) for relative in self._in_scope if relative not in self._kept for oclass in self._classes_of(self._models[relative])]
 
     def _classes_of(self, model: CleanEngineeringModel) -> list[OoadClass]:
         return [oclass for module in model.modules for oclass in module.classes]

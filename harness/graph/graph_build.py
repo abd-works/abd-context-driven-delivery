@@ -26,6 +26,7 @@ from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.agent_tools.worker_process import KeptWorkerProcess
+from harness.graph.checked_texts import CHECKED_TEXTS
 from harness.graph.document_links import LINKS, DocumentLinks
 from harness.graph.file_lines import BuildReads
 from harness.graph.graph_manifest import GraphManifest
@@ -145,29 +146,6 @@ class CheckedFiles:
         refuses the write. The text is the one written last for these files while the graph is unchanged since
         (*CheckedTexts*)."""
         FileSwap(self.file).write_text(CHECKED_TEXTS.text_of(graph, self.paths))
-
-
-class CheckedTexts:
-    """The text of the checked files written last, for the graph, the files and the graph's count of changes then. An
-    after-edit check writes its checked files after its refresh, and each fidelity's validate then asks for the same
-    refresh, which the graph holds already, and writes the same files again: saving them took about a second each on
-    this repository's graph (card b9cd2b3b9702). Only the last is kept, since the checks of one edit ask one after
-    another."""
-
-    def __init__(self) -> None:
-        self._last: tuple[weakref.ref[Graph], int, frozenset[str], str] | None = None
-
-    def text_of(self, graph: Graph, paths: list[str]) -> str:
-        """The checked files' text for paths of graph as it is now."""
-        named, revision, last = frozenset(paths), graph.build.revision, self._last
-        if last is not None and last[0]() is graph and last[1] == revision and last[2] == named:
-            return last[3]
-        text = SavedGraph.from_graph(graph, paths).text
-        self._last = (weakref.ref(graph), revision, named, text)
-        return text
-
-
-CHECKED_TEXTS = CheckedTexts()
 
 
 class BuildTaskDocument(TypedDict):

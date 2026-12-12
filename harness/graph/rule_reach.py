@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import itertools
 import json
+from collections import ChainMap
 from functools import cached_property
 from typing import TYPE_CHECKING
 
@@ -47,10 +48,11 @@ class RuleReach:
         # whose facts a reading sets (``setting_fact``), just before it does, since every write of a fact goes through
         # the node (``Node.set_fact``, ``keep_fact``, ``forget_fact``); recording every node's facts before and after a
         # refresh took most of half a second on a graph of 100,000 nodes (card 2f5349326f11).
-        # Read here and in ``_moved_of`` without a call for each of the hundred thousand nodes of a large graph.
-        self._places_before = {id(node): (source.file, source.start_line, source.end_line) for nodes in self._held_before.values() for node in nodes for source in (node.source,)}
-        # The record of each node held before whose facts a reading set, taken before the first of them.
+        # Kept by each practice from one refresh to the next (*PlacesHeld*).
+        self._places_before = ChainMap(*(practice.reading.in_graph.places.before() for practice in opened))
+        # The record of each node held before whose facts a reading set, taken before the first of them, with the node.
         self._records_before: dict[int, str] = {}
+        self._recorded: dict[PracticeGuidance, list[Node]] = {}
         # Each open practice's edges are compared through the log its edge index keeps from now until the refresh is
         # checked, not by keying every edge before and after it (card 2f5349326f11).
         # So are the nodes that came and went, through the log each practice's nodes keep (``PracticeNodes.keep_node_log``).
@@ -160,6 +162,7 @@ class RuleReach:
         for setting in [node, *self._answering(node)]:
             if id(setting) not in self._records_before:
                 self._records_before[id(setting)] = self._record(setting)
+                self._recorded.setdefault(setting.practice, []).append(setting)
             if setting.practice is not None and changes:
                 self._facts_set.setdefault(setting.practice, set()).add(key)
 
@@ -314,7 +317,18 @@ class RuleReach:
     @cached_property
     def _moved_of(self) -> dict[PracticeGuidance, dict[int, Node]]:
         """The nodes of ``_moved``, by the practice that holds them."""
-        return {practice: self._moved_among(practice.reading.in_graph.nodes()) for practice in self._graph.practices.opened.values()}
+        return {practice: self._moved_among(self._perhaps_moved(practice)) for practice in self._graph.practices.opened.values()}
+
+    def _perhaps_moved(self, practice: PracticeGuidance) -> list[Node]:
+        """The nodes practice holds that the refresh may have moved or given other facts: each touched since it began
+        (``PlacesHeld.touched_since``), and each whose facts a reading set, on itself or on the node it answers; every
+        node it holds when the touched ones were too many to keep."""
+        in_graph = practice.reading.in_graph
+        touched = in_graph.places.touched_since()
+        if touched is None:
+            return in_graph.nodes()
+        recorded = [node for node in self._recorded.get(practice, []) if in_graph.holds_this(node)]
+        return list({id(node): node for node in (*touched, *recorded)}.values())
 
     def _moved_among(self, nodes: list[Node]) -> dict[int, Node]:
         """Those of nodes that hold another place, or other facts, than they held before, by their id: each node read

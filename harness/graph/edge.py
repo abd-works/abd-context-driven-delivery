@@ -10,6 +10,7 @@ import json
 from typing import TYPE_CHECKING, Callable, Generic, Iterable, NotRequired, TypedDict, TypeVar
 
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
+from harness.graph.edges_of_kind import EdgesOfKind
 from harness.graph.nodes_touched import NodesTouched
 from harness.graph.practice_node_types import NODE_TYPE_TABLES
 from harness.installation.data_class import attribute_data, data_field
@@ -89,6 +90,9 @@ class Edge(Generic[End]):
     joins, and the facts it keeps about the relationship, which a rule reads as it reads a node's. On a graph the ends
     are nodes; a saved graph keeps the same edge with the ids of its nodes (``saved``), which a restore turns back into
     nodes."""
+
+    # Its place among its kind's edges in the index that holds it (*EdgesOfKind*); no edge is held anywhere else.
+    place: int = 0
 
     def __init__(self, type: EdgeType, parent: End, child: End, facts: EdgeFacts | None = None) -> None:
         self.type = type
@@ -209,7 +213,7 @@ class EdgeIndex:
     def __init__(self, changed: Callable[[], None], placed: Callable[[Node | None], None]) -> None:
         self._changed = changed
         self._placed = placed
-        self._edges: dict[str, list[Edge[Node]]] = {}
+        self._edges: dict[str, EdgesOfKind] = {}
         self.types: dict[str, EdgeType] = {}
         self._pairs: dict[str, set[tuple[int, int]]] = {}
         self._from_parent: dict[str, dict[int, list[Edge]]] = {}
@@ -227,8 +231,8 @@ class EdgeIndex:
     def of(self, kind: str | None = None) -> list[Edge]:
         """Every edge held, or only those of kind, in the order they were recorded."""
         if kind is not None:
-            return list(self._edges.get(kind, []))
-        return [edge for group in self._edges.values() for edge in group]
+            return self._edges[kind].in_order() if kind in self._edges else []
+        return [edge for group in self._edges.values() for edge in group.in_order()]
 
     @property
     def kinds(self) -> list[str]:
@@ -296,7 +300,7 @@ class EdgeIndex:
         # Each index looked up once and set only when missing: a restore records 400,000 edges here (card 2f5349326f11).
         of_kind = self._edges.get(kind)
         if of_kind is None:
-            of_kind = self._edges[kind] = []
+            of_kind = self._edges[kind] = EdgesOfKind()
         of_kind.append(edge)
         pairs.add((parent_id, child_id))
         leaving = self._from_parent.get(kind)
@@ -363,36 +367,36 @@ class EdgeIndex:
         """Drop each edge that dropped says to, reading every edge to ask it; answer the edges dropped. An edit that
         drops the edges of nodes it holds drops them by node (``drop_touching``), reading no other edge."""
         self._changed()
-        removed = [edge for edges in self._edges.values() for edge in edges if dropped(edge)]
+        removed = [edge for edge in self.of() if dropped(edge)]
         self._taken_out(removed)
         return removed
 
     def drop_touching_where(self, ids: set[int], dropped: Callable[[Edge], bool]) -> list[Edge]:
         """Drop each edge leaving or reaching a node whose ``id`` is among ids that dropped says to, found by node,
-        reading no other edge of a kind none of them has; answer the edges dropped, asked and dropped in the order they
+        reading no other edge; answer the edges dropped, asked and dropped in the order they
         were recorded, as ``drop`` asks them. A refresh forgets the nodes of the files it reads again so: asking every
         edge of the graph whether it touches one took a tenth of a second of a one-file check on this repository (card
         2f5349326f11)."""
-        found = {id(edge) for key in ids for edge in self._to_child.get(key, [])}
-        for by_parent in self._from_parent.values():
-            for key in ids:
-                found.update(id(edge) for edge in by_parent.get(key, []))
-        if not found:
-            self._changed()
-            return []
-        kinds = {kind for kind, by_parent in self._from_parent.items() if any(key in by_parent for key in ids)}
-        kinds |= {edge.kind for key in ids for edge in self._to_child.get(key, [])}
-        return self.drop_edges([edge for kind, edges in self._edges.items() if kind in kinds for edge in edges if id(edge) in found and dropped(edge)])
+        return self.drop_edges([edge for edge in self._recorded_order(self._touching(ids)) if dropped(edge)])
 
     def drop_touching(self, nodes: Iterable[Node]) -> list[Edge]:
         """Drop every edge leaving or reaching one of nodes, found by node, reading no other edge (#203); answer the
         edges dropped, in the order they were recorded."""
-        ids = {id(node) for node in nodes}
+        return self.drop_edges(self._recorded_order(self._touching({id(node) for node in nodes})))
+
+    def _touching(self, ids: set[int]) -> list[Edge]:
+        """Each edge leaving or reaching a node whose ``id`` is among ids, once."""
         found = {id(edge): edge for key in ids for edge in self._to_child.get(key, [])}
         for by_parent in self._from_parent.values():
             for key in ids:
                 found.update((id(edge), edge) for edge in by_parent.get(key, []))
-        return self.drop_edges(list(found.values()))
+        return list(found.values())
+
+    def _recorded_order(self, edges: list[Edge]) -> list[Edge]:
+        """Edges, each one held here, in the order they were recorded: by its kind's place among the kinds, then by its
+        own among its kind's edges."""
+        kinds = {kind: place for place, kind in enumerate(self._edges)}
+        return sorted(edges, key=lambda edge: (kinds[edge.kind], edge.place))
 
     def drop_edges(self, edges: list[Edge]) -> list[Edge]:
         """Drop edges, each one this index holds, as a caller found them by their nodes (``from_parent``, ``leaving``),
@@ -405,13 +409,9 @@ class EdgeIndex:
         """Take removed out of every index, each child that lost its direct edge given its next one, and the places of
         the nodes it changed forgotten: each child of a direct edge, and its siblings of that kind after it, whose
         place among them it changed."""
-        gone_by_kind: dict[str, set[int]] = {}
-        for edge in removed:
-            gone_by_kind.setdefault(edge.kind, set()).add(id(edge))
-        for kind, gone in gone_by_kind.items():
-            self._edges[kind] = [edge for edge in self._edges[kind] if id(edge) not in gone]
         moved_places: list[Node] = []
         for edge in removed:
+            self._edges[edge.kind].take_out(edge)
             moved_places.extend(self._unindexed(edge))
         for child in {id(edge.child): edge.child for edge in removed if edge.display == "direct"}.values():
             self._direct_edge_found_again(child)
@@ -440,13 +440,11 @@ class EdgeIndex:
         the first by its kind's place among the kinds, then by its place among its kind's edges."""
         if self._direct_edges is None:
             return
-        kinds = list(self._edges)
         reaching = [edge for edge in self._to_child.get(id(child), []) if edge.display == "direct"]
         if not reaching:
             self._direct_edges.pop(id(child), None)
             return
-        first = reaching[0] if len(reaching) == 1 else min(reaching, key=lambda edge: (kinds.index(edge.kind), self._edges[edge.kind].index(edge)))
-        self._direct_edges[id(child)] = first
+        self._direct_edges[id(child)] = self._recorded_order(reaching)[0]
 
     def take_facts_off(self, edge: Edge, names: Iterable[str]) -> None:
         """Take the facts of names off edge, which keeps its place and its other facts, noted as any change of an edge is:
@@ -463,36 +461,27 @@ class EdgeIndex:
         its parent's, with its facts; answer the edges that lead there, in the order of leads. A refresh leads each edge
         into a node it read again to the node read under the same identity (``PracticeLoading.carry_edges``), so the
         edges a parent holds keep their order, which a rule that follows the first of them reads. When parent already
-        holds an edge of its kind to child, edge is dropped and its facts are kept beside that one's. Each kind's edges
-        are found by their place once for all the edges led, since looking each up along a kind of a hundred thousand
-        edges took a third of a second of a refresh that added a comment (card 2f5349326f11)."""
-        places: dict[str, dict[int, int]] = {}
+        holds an edge of its kind to child, edge is dropped and its facts are kept beside that one's."""
         led_all: list[Edge] = []
         for edge, child in leads:
             kind, parent = edge.kind, edge.parent
             if (id(parent), id(child)) in self._pairs.get(kind, set()):
                 self.drop_edges([edge])
                 self.record(edge.type, parent, child, edge.facts or None)
-                places.pop(kind, None)
                 led_all.append(next(held for held in self._from_parent[kind][id(parent)] if held.child is child))
                 continue
-            place = places.get(kind)
-            if place is None:
-                place = places[kind] = {id(held): index for index, held in enumerate(self._edges[kind])}
-            led_all.append(self._led(edge, child, place))
+            led_all.append(self._led(edge, child))
         if leads:
             self._changed()
         return led_all
 
-    def _led(self, edge: Edge, child: Node, place: dict[int, int]) -> Edge:
-        """Lead edge to child in its place, place giving each edge of its kind's place among them by its id."""
+    def _led(self, edge: Edge, child: Node) -> Edge:
+        """Lead edge to child in its place."""
         kind, parent = edge.kind, edge.parent
         led = Edge(edge.type, parent, child, edge.facts)
         self._touch(edge)
         self._logged(WENT, edge)
-        at = place.pop(id(edge))
-        self._edges[kind][at] = led
-        place[id(led)] = at
+        self._edges[kind].put_in_place_of(edge, led)
         siblings = self._from_parent[kind][id(parent)]
         siblings[next(index for index, held in enumerate(siblings) if held is edge)] = led
         pairs = self._pairs[kind]
@@ -519,7 +508,7 @@ class EdgeIndex:
         moved, before = self._first_of_kind_to(kind, child), self._first_of_kind_to(kind, other)
         if moved is None or before is None or moved is before:
             return False
-        self._moved(moved, before.parent, lambda edges: edges.index(before), lambda siblings: siblings.index(before))
+        self._moved(moved, before.parent, lambda edges, edge: edges.insert_before(edge, before), lambda siblings: siblings.index(before))
         return True
 
     def move_last_under(self, kind: str, child: Node, parent: Node) -> bool:
@@ -530,19 +519,18 @@ class EdgeIndex:
         if moved is None:
             return False
         last = next((edge for edge in reversed(self._from_parent[kind].get(id(parent), [])) if edge is not moved), None)
-        self._moved(moved, parent, lambda edges: len(edges) if last is None else edges.index(last) + 1, len)
+        self._moved(moved, parent, lambda edges, edge: edges.append(edge) if last is None else edges.insert_after(edge, last), len)
         return True
 
-    def _moved(self, moved: Edge, parent: Node, at_in_kind: Callable[[list[Edge]], int], at_under_parent: Callable[[list[Edge]], int]) -> None:
-        """Put a new edge from parent to moved's child, keeping moved's facts, in moved's place: at at_in_kind among the
-        edges of its kind and at at_under_parent among parent's, once moved is taken out of both; the places of the
+    def _moved(self, moved: Edge, parent: Node, put_in_kind: Callable[[EdgesOfKind, Edge], None], at_under_parent: Callable[[list[Edge]], int]) -> None:
+        """Put a new edge from parent to moved's child, keeping moved's facts, in moved's place: where put_in_kind puts it
+        among the edges of its kind and at at_under_parent among parent's, once moved is taken out of both; the places of the
         two parents' children forgotten."""
         kind, child = moved.kind, moved.child
         edge = Edge(moved.type, parent, child, moved.facts)
-        edges = self._edges[kind]
-        edges.remove(moved)
+        self._edges[kind].take_out(moved)
         changed = self._unindexed(moved)
-        edges.insert(at_in_kind(edges), edge)
+        put_in_kind(self._edges[kind], edge)
         siblings = self._from_parent[kind].setdefault(id(parent), [])
         siblings.insert(at_under_parent(siblings), edge)
         self._pairs[kind].add((id(parent), id(child)))
@@ -558,10 +546,7 @@ class EdgeIndex:
     def _first_of_kind_to(self, kind: str, child: Node) -> Edge | None:
         """The first edge of kind reaching child, by its place among its kind's edges."""
         reaching = [edge for edge in self._to_child.get(id(child), []) if edge.kind == kind]
-        if len(reaching) < 2:
-            return reaching[0] if reaching else None
-        edges = self._edges[kind]
-        return min(reaching, key=edges.index)
+        return min(reaching, key=lambda edge: edge.place, default=None)
 
     def reaching(self, child: Node) -> list[Edge]:
         """The edges of every kind reaching child, in the order they were recorded."""

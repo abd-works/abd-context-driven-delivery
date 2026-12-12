@@ -25,6 +25,8 @@ class NodesByFile:
         self._in_graph = in_graph
         self._found: dict[str, list[Node]] | None = None
         self._changed: dict[int, Node] = {}
+        # The files each node was last put under, by the node's id, so a change looks only at the files it changed.
+        self._under: dict[int, set[str] | str] = {}
         # A refresh may hold nodes on another thread while an edit asks for a file's.
         self._taking_turns = threading.RLock()
 
@@ -63,7 +65,7 @@ class NodesByFile:
         """Gather every node again when a file is next asked for."""
         with self._taking_turns:
             self._found = None
-            self._changed = {}
+            self._changed, self._under = {}, {}
 
     def _made_current(self) -> None:
         if self._found is None:
@@ -77,23 +79,35 @@ class NodesByFile:
         for node in nodes:
             if (source := node.source) is not None:
                 self._found.setdefault(source.file, []).append(node)
+                self._under[id(node)] = source.file
         for fact in self._in_graph.practice.reading.facts_naming_lines:
             for node in nodes:
                 if fact in node.data:
                     for file in _files_in(node.data[fact]):
                         self._found.setdefault(file, []).append(node)
+                    self._under[id(node)] = self._named_by(node)
 
     def _take_changed(self, found: dict[str, list[Node]]) -> None:
-        """Put each changed node under each file it names now, and take out of those files the nodes that no longer name
-        them, so no dropped node is kept there."""
+        """Put each changed node under each file it names now and was not under, and take it out of each it no longer
+        names, or of every one when it is no longer held, so no dropped node is kept there. A folder's node names each
+        of its files, and looking at every node of those files again took a thirtieth of a one-file refresh (card
+        2f5349326f11)."""
         changed, self._changed = list(self._changed.values()), {}
-        files: set[str] = set()
+        gone: dict[str, set[int]] = {}
         for node in changed:
-            for file in self._named_by(node):
+            before = self._under.pop(id(node), set())
+            before = {before} if isinstance(before, str) else before
+            now = self._named_by(node) if self._in_graph.holds_this(node) else set()
+            if now:
+                self._under[id(node)] = now
+            for file in now - before:
                 found.setdefault(file, []).append(node)
-                files.add(file)
-        for file in files:
-            self._still_naming(file)
+            for file in before - now:
+                gone.setdefault(file, set()).add(id(node))
+        for file, nodes in gone.items():
+            found[file] = [node for node in found.get(file, []) if id(node) not in nodes]
+            if not found[file]:
+                del found[file]
 
     def _still_naming(self, file: str) -> list[Node]:
         held = {id(node): node for node in self._found.get(file, []) if file in self._named_by(node) and self._in_graph.holds_this(node)}

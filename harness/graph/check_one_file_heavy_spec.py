@@ -6,7 +6,7 @@ A check refreshes the edited file's nodes and runs the rules the change reaches.
 Python file took about 75 s in the worker: the TDD overlay walked every test file's calls (about 22 s), Stories linked
 every step again (12 s), Clean Engineering read its folder and compared every file again (12 s), and the rules over the
 whole practice ran again (9 s), so validate waited minutes behind a burst of edits. On 2026-12-12 the timed check took
-2.9 s, then 2.0 to 2.4 s, then 1.1 s (card 2f5349326f11), so the budget below is that with a margin for a loaded machine: a change
+2.9 s, then 2.0 to 2.4 s, then 1.1 s, then 0.6 s (card 2f5349326f11), so the budget below is that with a margin for a loaded machine: a change
 that makes the check slower again fails here, and says how long the check took. The plan's budget for one file is 300 ms, and the budget here
 comes down as each pass reads less."""
 
@@ -41,7 +41,7 @@ _CHECKED = "harness/graph/json_parts.py"
 # where two files held as saved took 3.8 s (card 2f5349326f11).
 _FIRST_CHECKED_FIRST = ["harness/graph/saved_graph.py", _CHECKED]
 _GRAPH_CODE = "harness/graph"
-_CHECK_BUDGET_SECONDS = 2.0
+_CHECK_BUDGET_SECONDS = 1.2
 # The first check after a start, once the start has warmed the graph's worker (``GraphReads.warm_worker``): the worker
 # was sent the graph's saved file and read again the file each practice read that was written last, so the check reads
 # with its caches warm. Cold, it took 42 s on 2026-12-12, 19.4 s once the saved graph kept what every test file's code
@@ -194,5 +194,5 @@ with description("the check after an edit of one file, on this repository's grap
     with it("should take about a warm check's time over the first check after a start, under 5 seconds"):
         expect(self.run.first_seconds).to(be_below(_FIRST_CHECK_BUDGET_SECONDS))
 
-    with it("should take under the budget a check of one file has, 2 seconds"):
+    with it("should take under the budget a check of one file has, 1.2 seconds"):
         expect(self.run.seconds).to(be_below(_CHECK_BUDGET_SECONDS))

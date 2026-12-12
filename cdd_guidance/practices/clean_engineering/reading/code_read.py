@@ -7,12 +7,14 @@ from __future__ import annotations
 
 import os
 import re
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
 from harness.annotations.name import Name
-from harness.graph.skipped_folders import scanned_files, skips_folder
+from harness.graph.kept_scans import KeptScans
+from harness.graph.skipped_folders import skips_folder
 from harness.graph.edge import NAMED_ON_FACT
 from harness.graph.fidelities_disagree import FidelitiesDisagree
 from harness.graph.location import Location
@@ -177,15 +179,16 @@ class CodeRead:
         for a file no longer in its folder is dropped."""
         kept = self._reading.kept_documentation
         for folder, directory, paths in self._folders.public_files():
-            kept.forget_all_in_but(directory.resolve(), {path.resolve() for path in paths})
-            folder.source_facts.take_public_sources([self._documentation_of(path, kept) for path in paths])
+            # Each file by its whole path, the folder's worked out once for the files listed in it (card 2f5349326f11).
+            whole = directory.resolve()
+            kept.forget_all_in_but(whole, {whole / path.name for path in paths})
+            folder.source_facts.take_public_sources([self._documentation_of(path, whole / path.name, kept) for path in paths])
 
-    def _documentation_of(self, path: Path, kept: "KeptDocumentation") -> str:
-        """The documentation the public source file at path writes: from this read's parse when it parsed the file, else
+    def _documentation_of(self, path: Path, resolved: Path, kept: "KeptDocumentation") -> str:
+        """The documentation the public source file at path, resolved its whole path, writes: from this read's parse when it parsed the file, else
         as kept while the file holds the text it was parsed from, else read now, without the file's classes; kept for
         the next read either way, under the digest of the text read. A file that does not parse is kept on its folder
         with the reason either way."""
-        resolved = path.resolve()
         self._decided.add(path)
         found = kept.of(resolved) if resolved not in self._tried else None
         if found is None:
@@ -255,6 +258,29 @@ def _digest_of(file: Path) -> bytes | None:
         return None
 
 
+class FilesByFolder:
+    """*FilesByFolder* keeps the files each scan of the working copy listed (*KeptScans*) by their folder, named from the
+    source root, for as long as the scan lists the same files: a refresh asks which folders hold nothing read, and
+    grouping two thousand files again for each took a thirtieth of a one-file refresh (card 2f5349326f11)."""
+
+    def __init__(self) -> None:
+        self._kept: dict[Path, tuple[tuple[Path, ...], dict[str, list[Path]]]] = {}
+
+    def of(self, files: tuple[Path, ...], root: Path) -> dict[str, list[Path]]:
+        """Files, as one scan lists them, by their folder's path from root."""
+        if not files:
+            return {}
+        kept = self._kept.get(files[0])
+        if kept is not None and kept[0] is files:
+            return kept[1]
+        by_folder: dict[Path, list[Path]] = {}
+        for path in files:
+            by_folder.setdefault(path.parent, []).append(path)
+        named = {folder.relative_to(root).as_posix(): paths for folder, paths in by_folder.items()}
+        self._kept[files[0]] = (files, named)
+        return named
+
+
 class OutsideScope:
     """The source files an edited-file scope leaves out, in folders the practice holds nothing read from: the classes
     their production files import, each with the module it comes from.
@@ -265,6 +291,7 @@ class OutsideScope:
     """
 
     def __init__(self, reading: "GraphReading", parsed: list[Path]) -> None:
+        self._reading = reading
         self._scope = reading.scope
         self._in_graph = reading.in_graph
         self._test_code = reading.test_code
@@ -298,18 +325,11 @@ class OutsideScope:
         held = {node.source.file for node in folders_of(self._in_graph)}
         # Whether each folder is held, asked once for each folder rather than once for each of its files: a refresh scans
         # every code file of the scope, some two thousand on this repository (card 2f5349326f11).
-        folder_held: dict[Path, bool] = {}
+        scans = KeptScans.of(self._reading.graph)
         found = []
         for top in self._scope.roots(self._root):
-            for path in scanned_files(top, self._suffixes):
-                if path in self._parsed:
-                    continue
-                folder = path.parent
-                outside = folder_held.get(folder)
-                if outside is None:
-                    outside = folder_held[folder] = folder.relative_to(self._root).as_posix() not in held
-                if outside:
-                    found.append(path)
+            files = self._reading.files_by_folder.of(scans.files(self._scope, top, set(self._suffixes)), self._root)
+            found.extend(sorted(path for folder, paths in files.items() if folder not in held for path in paths if path not in self._parsed))
         return found
 
     def _module_folder_of(self, folder: Path) -> str:
@@ -343,12 +363,17 @@ class DescribedClasses:
         self._code_at: "dict[tuple[str, str], list[Node]] | None" = None
         # Whether each folder's .context holds a model document of the practice's own, by the folder from the root.
         self._describes: dict[str, bool] = {}
+        # The folder that names the classes of each file's code, by the file from the root (``_named_by``).
+        self._naming: dict[str, str] = {}
 
     def add(self) -> None:
         """Add or join each class the documents read now describe, the documents of the folders nearest the code first,
         so a class two documents describe keeps the place of the one nearest its code."""
-        folders = {node.source.file: node for node in folders_of(self._in_graph)}
-        described = sorted(self._documents.described_now(), key=lambda pair: -_depth(_described_folder(pair[0])))
+        in_graph = self._in_graph
+        found = {_kebab(node.name) for node in in_graph.nodes_read_now("OoadClass")}
+        found.update(_kebab(name) for kind, name in in_graph.loading.forgotten_names if kind == "OoadClass")
+        folders = {node.source.file: node for node in folders_of(in_graph)}
+        described = sorted(self._documents.described_now(found), key=lambda pair: -_depth(_described_folder(pair[0])))
         for relative, oclass in described:
             folder = _described_folder(relative)
             code = self._code_of(folder, oclass)
@@ -371,10 +396,16 @@ class DescribedClasses:
             self._code_at = {}
             for node in self._in_graph.nodes("OoadClass"):
                 if not node.has_fact(DESCRIBED_FACT):
-                    path = (self._named_by(PurePosixPath(node.source.file).parent.as_posix()), Name(node.name).kebab)
-                    self._code_at.setdefault(path, []).append(node)
+                    self._code_at.setdefault((self._naming_folder_of(node.source.file), _kebab(node.name)), []).append(node)
         found = self._code_at.get((folder, Name(card.name).kebab), [])
         return found[0] if len(found) == 1 else None
+
+    def _naming_folder_of(self, file: str) -> str:
+        """The folder that names the classes of the code in file (``_named_by``), worked out once for each file."""
+        naming = self._naming.get(file)
+        if naming is None:
+            naming = self._naming[file] = self._named_by(PurePosixPath(file).parent.as_posix())
+        return naming
 
     def _named_by(self, folder: str) -> str:
         """The nearest folder at or above folder, from the root, whose ``.context`` holds a model document: the folder
@@ -387,6 +418,12 @@ class DescribedClasses:
         if folder not in self._describes:
             self._describes[folder] = self._documents.describes(self._root / folder)
         return self._describes[folder]
+
+
+@lru_cache(maxsize=1 << 14)
+def _kebab(name: str) -> str:
+    """The kebab case of a class's name, kept for the next refresh, which asks it of every class again."""
+    return Name(name).kebab
 
 
 def _described_folder(document: str) -> str:

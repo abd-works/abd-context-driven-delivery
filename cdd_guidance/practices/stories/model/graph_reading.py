@@ -114,6 +114,8 @@ class StoriesReading(PracticeReading):
     _headed: dict[str, tuple[str, list[Node]]] | None = None
     # The files a read of a story map with the scope it read in takes its stories from (``_with_the_maps_story_files``).
     _map_read: tuple[LoadScope, list[Path]] | None = None
+    # The folder the nodes name their files from, and the files they were read from (``_files_held``).
+    _held: tuple[Path, frozenset[Path]] | None = None
     rule_types = {
         "SubEpic": ("Epic", "StoryNode"),
         "Epic": ("StoryNode",),
@@ -297,12 +299,20 @@ class StoriesReading(PracticeReading):
         scenarios = StoryMapFiles(story_map).scenario_files_below()
         return {path.resolve() for path in [*scenarios, *self._story_files().code_story_files_in(story_map.parent)]}
 
-    def _files_held(self) -> set[Path]:
-        """The files Stories' nodes in the graph were read from, a file that is gone since among them."""
+    def _files_held(self) -> frozenset[Path]:
+        """The files Stories' nodes in the graph were read from, a file that is gone since among them; as last worked
+        out while no node of Stories was touched since (*NodesTouched*), as in a refresh of code (card 2f5349326f11)."""
+        touched = self.in_graph.touched.take("files Stories holds")
+        if touched is None or touched or self._held is None or self._held[0] != self.root:
+            self._held = (self.root, self._files_of_nodes())
+        return self._held[1]
+
+    def _files_of_nodes(self) -> frozenset[Path]:
+        """The files Stories' nodes name, each read off them now."""
         root = self.root.resolve()
         named = {file for node in self.in_graph.nodes() for file in _files_of(node)}
         files = {(root / file).resolve() for file in named}
-        return {path for path in files if not path.is_dir()}
+        return frozenset(path for path in files if not path.is_dir())
 
     def _is_story_file(self, path: Path) -> bool:
         """Whether Stories reads the file at path: a story map, a story's scenarios in markdown, or a story test in a

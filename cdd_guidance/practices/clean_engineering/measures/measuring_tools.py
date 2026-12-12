@@ -293,7 +293,7 @@ class ReaderTool(MeasuringTool):
         root = Path(measured.reading.in_graph.source_root).resolve()
         if self._copied is None:
             self._copied = CopiedBlocks(self._production_files(measured.reading, root))
-        named = [file.resolve().relative_to(root).as_posix() for file in measured.files if root in file.resolve().parents]
+        named = [file.relative_to(root).as_posix() for file in (file.resolve() for file in measured.files) if root in file.parents]
         blocks = [block for name in named for block in self._copied.of(name)]
         if blocks:
             measured.node.set_fact(COPIED_CODE_BLOCKS.file_fact, blocks[0].said)

@@ -1094,29 +1094,17 @@ with describe("the heap after a refresh in this process"):
             expect(made).to(equal([]))
 
 
-class _CountedSaves:
-    """SavedGraph.from_graph counted while the block runs, each call let through."""
-
-    def __init__(self) -> None:
-        self.made = 0
-        self._made = SavedGraph.from_graph.__func__
-
-    def from_graph(self, cls, graph, files=None):
-        self.made += 1
-        return self._made(cls, graph, files)
-
-
 def _checked_twice(graph: Graph, folder: Path, between: Callable[[], None]) -> int:
     """How many times the graph was saved for two checks of one file, writing their checked files, with between made
     after the first."""
+    from harness.graph.checked_texts import NodeTexts
     from harness.graph.graph_build import CheckedFiles
 
-    counted = _CountedSaves()
-    with patch.object(SavedGraph, "from_graph", classmethod(counted.from_graph)):
+    with patch.object(NodeTexts, "text_for", autospec=True, side_effect=NodeTexts.text_for) as written:
         CheckedFiles(["a.py"], folder / "first.json").write(graph)
         between()
         CheckedFiles(["a.py"], folder / "second.json").write(graph)
-    return counted.made
+    return written.call_count
 
 
 # Card b9cd2b3b9702: an after-edit check wrote its checked graph after its refresh, then each fidelity's validate

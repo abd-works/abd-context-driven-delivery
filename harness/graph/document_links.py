@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import posixpath
 import re
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -64,26 +65,25 @@ class DocumentLinks:
     def link(self) -> None:
         """Keep the heading sections of each File node this read links, and draw the edges between the practices'
         nodes its links reach."""
-        held = self._held_by_path()
         changed = self._changed_names()
         for practice in self._practices:
             for node in self._linking(practice, changed):
                 self._graph.documents.keep_sections(node)
-                self._link_file(node, held, beyond=False)
+                self._link_file(node, beyond=False)
 
     def link_beyond(self, node: Node) -> None:
         """Draw the edges the build leaves to the graph's *DocumentFiles*: from node, a practice's File node, to each
         file no practice holds a File node for that its links reach; from node, a File node no practice holds, to
         everything its links reach, keeping on it the links whose target is not there."""
-        self._link_file(node, self._held_by_path(), beyond=True)
+        self._link_file(node, beyond=True)
 
-    def _link_file(self, node: Node, held: dict[Path, list[Node]], beyond: bool) -> None:
+    def _link_file(self, node: Node, beyond: bool) -> None:
         """Draw an edge from node to what each link of its file reaches, and keep on node the links whose target is
         not there, unless beyond is drawing the rest of a practice's File node, whose missing links the build kept."""
         markdown = Path(node.source.file).suffix.lower() in MARKDOWN_SUFFIXES
         missing = []
         for link in self._links_of(node, markdown):
-            reached = self._reached(node, link, held, beyond)
+            reached = self._reached(node, link, beyond)
             if isinstance(reached, str):
                 missing.append({"line": link.line, "words": link.words, "link": link.target, "missing": reached})
             elif reached is not None and reached is not node and not (beyond and node.practice is not None and reached.practice is not None):
@@ -113,7 +113,7 @@ class DocumentLinks:
         headers = [MarkdownLink(number, *written.groups(default="")) for number, line in lines for written in [_HEADER_LINK.match(line)] if written]
         return sorted([*links, *headers], key=lambda link: link.line)
 
-    def _reached(self, node: Node, link: MarkdownLink, held: dict[Path, list[Node]], beyond: bool) -> Node | str | None:
+    def _reached(self, node: Node, link: MarkdownLink, beyond: bool) -> Node | str | None:
         """The node link reaches from node's file: the node read from the heading it names, else the target's File
         node; what is missing when its file or heading is not there; none for a file outside the project. A file no
         practice reads is reached beyond the build, through the File node the graph's *DocumentFiles* holds for it."""
@@ -121,7 +121,7 @@ class DocumentLinks:
         if named.startswith(".."):
             return None
         path = Path(node.source.root, named).resolve()
-        holders = held.get(path, [])
+        holders = self._held_by_path.get(path, [])
         if holders:
             target = ([holder for holder in holders if holder.practice is node.practice] or holders)[0]
         elif not path.is_file():
@@ -147,8 +147,10 @@ class DocumentLinks:
             self._documents[id(file_node)] = MarkdownText(file_node.source.text)
         return self._documents[id(file_node)]
 
+    @cached_property
     def _held_by_path(self) -> dict[Path, list[Node]]:
-        """Each File node every practice holds, by the file's whole path, in the order the practices read."""
+        """Each File node every practice holds, by the file's whole path, in the order the practices read, worked out
+        once a link asks: a refresh of a file that writes no link asks for none (card 2f5349326f11)."""
         held: dict[Path, list[Node]] = {}
         for practice in self._practices:
             for node in practice.reading.in_graph.nodes(FILE_NODE_TYPE):

@@ -604,7 +604,7 @@ class SavedFiles:
             named = in_graph.naming_lines_where(lambda file: self._names_file(file or ""))
             written.extend(node for node in named if node.data.get(WRITTEN_IN_FACT))
             chosen = {id(node) for node in named if self._names_file(node.source.file or "")}
-            chosen.update(id(node) for node in in_graph.ruled_nodes() if node.holds_violation_over_all)
+            chosen.update(map(id, in_graph.violated_over_all.nodes()))
             self._surveyed[id(in_graph)] = chosen
         self._some_written_in = any(self._written_besides_in_named(node) for node in written)
 
@@ -671,14 +671,16 @@ class SavedFiles:
         return all(self.reads(end) or end.type == "Practice" for end in (parent, child)) and (self.reads(parent) or self.reads(child))
 
     def kept_edges(self, index: EdgeIndex, nodes: list[Node]) -> list[Edge[Node]]:
-        """The edges of index a save keeps (``keeps``), in their order. When files are named, each kept edge has an end
+        """The edges of index a save keeps (``keeps``), in their order; of a save of named files, by kind, each kind's in
+        the order of the nodes they leave or reach, since no reader of one asks for theirs. When files are named, each kept edge has an end
         read from them among nodes, the nodes the save keeps, so only the edges of those nodes are asked about: asking
         it of every edge of the graph took about half a second of a one-file check on this repository (card
         2f5349326f11)."""
         if self._named is None:
             return [edge for edge in index.of() if self.keeps(edge)]
-        near = {id(edge) for node in nodes if self.reads(node) for edge in (*index.leaving(node), *index.reaching(node))}
-        return [edge for edge in index.of() if id(edge) in near and self.keeps(edge)]
+        near = {id(edge): edge for node in nodes if self.reads(node) for edge in (*index.leaving(node), *index.reaching(node))}
+        kinds = {kind: place for place, kind in enumerate(index.kinds)}
+        return sorted((edge for edge in near.values() if self.keeps(edge)), key=lambda edge: kinds[edge.kind])
 
     def folders_beside(self, graph: Graph) -> list[str]:
         """The folders, two levels deep, of the files graph holds a node of besides these files: read off each
@@ -695,8 +697,9 @@ class SavedFiles:
                 if file not in files and not self.reads(node):
                     files.add(file)
         files -= {"", "."}
-        beside = {PurePosixPath(file.replace("\\", "/")).parent for file in files}
-        return sorted({"/".join(folder.parts[:2]) or "." for folder in beside})
+        # Read off each path's text: making a path of each of three thousand files took a fiftieth of a one-file check.
+        beside = {file.replace("\\", "/").rpartition("/")[0] for file in files}
+        return sorted({"/".join(folder.split("/")[:2]) or "." for folder in beside})
 
 
 def _let_go(document: GraphDocument) -> None:

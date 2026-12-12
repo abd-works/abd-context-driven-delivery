@@ -90,12 +90,20 @@ class ClassLinks:
         declared: dict[int, set[str]] = {id(node): {*(node.get_fact("held_fields") or {}), *attributes[id(node)][2]} for node in coded}
         self._reading.member_names.take_in(self._in_graph)
         self._reading.member_names.add_to(declared, coded, self._index)
+        # The classes declaring each member a protocol asks for, so each protocol is compared only with those declaring
+        # the one fewest declare, not with each of some four thousand classes (card 2f5349326f11).
+        declaring: dict[str, list[Node]] = {name: [] for protocol in protocols for name in declared[id(protocol)]}
+        asked = declaring.keys()
+        for node in coded:
+            if id(node) not in protocol_ids:
+                for name in declared[id(node)] & asked:
+                    declaring[name].append(node)
         for protocol in protocols:
-            wanted = declared.get(id(protocol), set())
+            wanted = declared[id(protocol)]
             if len(wanted) < 2:
                 continue
-            for node in coded:
-                if id(node) not in protocol_ids and wanted <= declared.get(id(node), set()):
+            for node in min((declaring[name] for name in wanted), key=len):
+                if wanted <= declared[id(node)]:
                     self._graph.edges.relate("realizes", node, protocol)
 
     def _attributes_of(self, coded: "list[Node]") -> "dict[int, tuple[Node, str, set[str]]]":

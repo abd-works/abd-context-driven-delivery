@@ -149,9 +149,12 @@ class ProductionClasses:
         # The index of the classes Clean Engineering read by name, which its type linking asks too.
         self._index = reading.code_index
         self._operations: dict[str, list["Node"]] = {}
-        for edge in in_graph.edge_index.of("owns"):
-            if edge.child.type == "Operation" and edge.parent.type == "OoadClass":
-                self._operations.setdefault(edge.parent.node_id, []).append(edge.child)
+        # Asked of each class rather than of every edge, most of which own something else (card 2f5349326f11).
+        index = in_graph.edge_index
+        for node in in_graph.nodes("OoadClass"):
+            operations = [edge.child for edge in index.from_parent("owns", node) if edge.child.type == "Operation"]
+            if operations:
+                self._operations.setdefault(node.node_id, []).extend(operations)
         self._classes = {node.node_id: ProductionClass(node, self) for node in in_graph.nodes("OoadClass") if _is_production(node, reading.test_code)}
         # A class mixed in comes before the base a class derives from: `class Model(Reading, BaseModel)`.
         self._mixins = {base for each in self for base in each.bases[:-1]}

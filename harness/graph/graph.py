@@ -51,8 +51,10 @@ from harness.graph.schema_rules import PracticeSchema
 from harness.graph.document_files import DocumentFiles
 from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
 from harness.graph.nodes_by_file import NodesByFile
+from harness.graph.places_held import PlacesHeld
 from harness.graph.nodes_by_path import NodesByPath
 from harness.graph.nodes_touched import NodesTouched
+from harness.graph.violated_over_all import ViolatedOverAll
 from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
@@ -344,6 +346,8 @@ class Source:
 
 # What a node answers for a fact its parsed object does not keep, so the object's value is read only once.
 _NOT_HELD = object()
+# The types of a fact no holder can change in place.
+_NEVER_CHANGED_IN_PLACE = frozenset({str, int, float, bool, type(None)})
 
 
 class Node:
@@ -564,9 +568,9 @@ class Node:
         """Record one fact on this node for rules to read; facts save with the graph. A node that holds an equal fact
         already, as another object, is left as it is: a refresh sets most facts of the nodes it reads again or walks to
         the values they held, and noting each as a change took a tenth of a one-file check (card 2f5349326f11). The same
-        object set again is noted, since its holder may have changed it in place."""
+        object set again is noted, since its holder may have changed it in place, unless it is plain text or a number."""
         before = self.data.get(key, _NOT_HELD)
-        if before is not fact and before is not _NOT_HELD and type(before) is type(fact) and before == fact:
+        if (before is not fact or type(fact) in _NEVER_CHANGED_IN_PLACE) and before is not _NOT_HELD and type(before) is type(fact) and before == fact:
             return
         held = self.practice is not None and self.practice.reading.in_graph is not None
         if held:
@@ -1329,6 +1333,8 @@ class PracticeNodes:
         self._node_log: list[tuple[str, Node]] | None = None
         # The nodes whose violations came or went (``Node.violations_changed``), for each reader that follows them.
         self.judged = NodesTouched()
+        # Those of its nodes a rule over the whole working copy found a violation on.
+        self.violated_over_all = ViolatedOverAll(self)
         self._by_path = NodesByPath(self)
         self._by_file = NodesByFile(self)
         # Each node whose rules were made, by its id: the only ones a violation can be on (``ruled_nodes``).
@@ -1336,6 +1342,8 @@ class PracticeNodes:
         # Each node held, let go of, placed, renamed, or whose own fact changed, for each reader that keeps what it
         # worked out of the nodes: putting them in source order, and the parts that compare every operation.
         self.touched = NodesTouched()
+        # The place of each node as it was when a refresh began, kept to the next one (*PlacesHeld*).
+        self.places = PlacesHeld(self)
         self.rule_run = PracticeRuleRun(self)
         self.loading = PracticeLoading(self)
         self.restore = PracticeRestore(self)
