@@ -35,9 +35,21 @@ class GraphRule:
         self.executable = check is not None
         self._requires_judge = check is not None and check.requires_judge
         self._scope = check.scope if check is not None else SCOPE_PATHS
-        self.runs = check is not None and any(check.applies_to(type_name) for type_name in self._applying_types(schema))
-        """Whether its check runs on this node: the check applies to the node's type, or to the type it is anchored to."""
+        self._schema = schema
+        # Whether its check runs on this node, once asked (``runs``).
+        self._runs: bool | None = None
         self._violations: list[Violation] = []
+
+    @property
+    def runs(self) -> bool:
+        """Whether its check runs on this node: the check applies to the node's type, or to the type it is anchored to.
+        Worked out the first time it is asked: a saved graph's restore makes every rule of each node holding a violation
+        to give it back, and asks none of them whether it runs, which took about a fifth of a second of a start on this
+        repository for 245 000 rules (card 2f5349326f11)."""
+        if self._runs is None:
+            check = self._check
+            self._runs = check is not None and any(check.applies_to(type_name) for type_name in self._applying_types(self._schema))
+        return self._runs
 
     def check(self, context: RuleCheckContext) -> list[Finding]:
         """What its check finds on its node; nothing when no check runs it."""
