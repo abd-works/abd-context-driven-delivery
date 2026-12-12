@@ -21,7 +21,7 @@ import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with 
 from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.python.python_class_model import PythonCleanEngineeringModel  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.typescript.typescript_class_model import TypeScriptCleanEngineeringModel  # noqa: E402
-from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan  # noqa: E402
+from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, MemberAnswers  # noqa: E402
 from cdd_guidance.practices.source_code import ClassReference  # noqa: E402
 
 _CART = """\
@@ -164,6 +164,37 @@ _CART_EXAMPLES = """from shop.cart import Cart
 
 def filled_cart():
     return Cart()
+"""
+
+# A constructor that assigns a field what a chain answers, then a second field each item the first one holds, and walks
+# the second: what the second field is needs the first, and the walk over it, read with the first, needs the second.
+_LIBRARY = """\
+class Book:
+    def open(self) -> None:
+        pass
+
+
+class Shelf:
+    @property
+    def books(self) -> list[Book]:
+        return []
+
+
+class Catalogue:
+    def read(self, text: str) -> "Catalogue":
+        return self
+
+    @property
+    def shelves(self) -> list[Shelf]:
+        return []
+
+
+class Library:
+    def __init__(self, text: str) -> None:
+        self.catalogue = Catalogue().read(text)
+        self.books = [book for shelf in self.catalogue.shelves for book in shelf.books]
+        for book in self.books:
+            book.open()
 """
 
 _FILES = {
@@ -496,3 +527,38 @@ with description("a file of the code read"):
             answered = lambda file, count: [self.index.answers.declared_function(file.relative, f"helper{each}") for each in range(count)]
             took = lambda count, files: _fastest(lambda: answered(next(files), count))
             expect(took(_GROWN, iter(self.helpers[_GROWN])) / took(_QUARTER, iter(self.helpers[_QUARTER]))).to(be_below(_ABOUT_FOUR_TIMES))
+
+    # Card 2f5349326f11: two fields whose answers each need the other's are a recursion. The answer worked out while
+    # the other was still being read was kept, so a refresh that asked the first field first typed the second as
+    # nothing, where a whole read, asking the second first, typed it: the refresh dropped the second's aggregation.
+    with context("whose constructor assigns two fields, each read with what the other is"):
+        with before.all:
+            folder = Path(tempfile.mkdtemp())
+            (folder / "library").mkdir()
+            (folder / "library" / "library.py").write_text(_LIBRARY, encoding="utf-8")
+            graph = Graph()
+            graph.load_files(str(folder), ["clean_engineering"], ["library"])
+            index = graph.practices.named("clean_engineering").reading.code_index
+            shutil.rmtree(folder, ignore_errors=True)
+            library = index.classes_named("Library")[0]
+
+            def named(typed):
+                if typed is None:
+                    return None
+                return typed.of.name if typed.of is not None else f"each {named(typed.each)}"
+
+            def asked(first: str, then: str) -> dict:
+                # Every answer the read asks goes through the index's own answers, so a new one is put there.
+                answers = index.answers = MemberAnswers(index)
+                found = {first: named(answers.field_of(library, first))}
+                found[then] = named(answers.field_of(library, then))
+                return found
+
+            self.catalogue_first = asked("catalogue", "books")
+            self.books_first = asked("books", "catalogue")
+
+        with it("should type each field the same, whichever is asked first"):
+            expect(self.catalogue_first).to(equal(self.books_first))
+
+        with it("should type the second field as the items of the first"):
+            expect(self.catalogue_first).to(equal({"catalogue": "Catalogue", "books": "each Book"}))

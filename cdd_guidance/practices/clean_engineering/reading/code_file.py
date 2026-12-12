@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Iterable, NamedTuple
 from harness.graph.edge import NAMED_ON_FACT, EdgeFacts
 
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES, MODULE_FUNCTION_HOLDER
+from cdd_guidance.practices.clean_engineering.reading.answer_groups import AnswerGroups
 from cdd_guidance.practices.clean_engineering.reading.function_text import closing_bracket, declared_functions, python_function, script_function
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import (
     ON_OUTSIDE_OBJECTS,
@@ -629,13 +630,12 @@ class ModuleDeclarations:
 class MemberAnswers:
     """What each member of the code read answers, and what each module variable is, where the code writes no type hint
     for it: an operation by what its `return` statements answer, a field by what its class's constructor assigns it,
-    and a module variable by what its module assigns it. Each is read once per index, and a member whose answer is being
-    read while it is asked again, as a recursion does, answers nothing."""
-
-    _READING = object()
+    and a module variable by what its module assigns it. Each is read once per index; members whose answers need each
+    other are read together until none changes (*AnswerGroups*), so each answer is the same whichever is asked first."""
 
     def __init__(self, index: "CodeIndex") -> None:
         self._index = index
+        self._groups = AnswerGroups(self._forget_causes)
         self._answers: dict[str, object] = {}
         self._fields: dict[tuple[str, str], object] = {}
         self._modules: dict[tuple[str, str], object] = {}
@@ -686,14 +686,14 @@ class MemberAnswers:
         return self._once(self._declared, (relative, name), lambda: self._declared_function(relative, name))
 
     def _once(self, kept: dict, key, read) -> "Typed | None":
-        found = kept.get(key)
-        if found is self._READING:
-            return None
-        if key in kept:
-            return found  # type: ignore[return-value]
-        kept[key] = self._READING
-        kept[key] = read()
-        return kept[key]  # type: ignore[return-value]
+        return self._groups.once(kept, key, read)  # type: ignore[return-value]
+
+    def _forget_causes(self, kept: dict, key) -> None:
+        """Drop why the field or module variable kept under key has no class, before it is read again."""
+        if kept is self._fields:
+            self._field_causes.pop(key, None)
+        elif kept is self._modules:
+            self._module_causes.pop(key, None)
 
     def _answer_of(self, operation: "Node") -> "Typed | None":
         owner = self._index.class_declaring(operation)
