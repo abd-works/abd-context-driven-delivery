@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
+from cdd_guidance.practices.ux.model.shown_steps import ShownSteps
 from cdd_guidance.practices.ux.model.slice_links import STEP_EDGES, LinkForm, SliceLinkRead, SliceLinks, StaleStepLink, step_address
 from cdd_guidance.practices.ux.model.story_link import PAIRED_ON, STEP_PAIR_BROKEN, THEN_STEPS, WHEN_STEP, NoStepPair, PairFit, StepPair, StoryLink, StoryLinkWithoutTarget
 from harness.graph.edge import Edge, EdgeType
@@ -452,6 +453,8 @@ class FollowedMap:
             served.show_story(edge.child)
         for edge in self.graph.edges.from_parent("showsScenarios", node):
             served.show_scenario(edge.child)
+        served.unwritten_links += [f"Left out the step {step} {node.name} shows: no interaction of it carries the step out, and a map "
+                                   "that is no slice of the knowledge graph holds a step only in an interaction's pair" for step in ShownSteps(node).unpaired]
         for kind, fact in (("Story", "story_keys"), ("Scenario", "scenario_keys")):
             for written in node.get_fact(fact) or []:
                 if _names_no_path(kind, written):

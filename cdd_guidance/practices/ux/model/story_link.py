@@ -133,6 +133,8 @@ class StoryLink:
 WHEN_STEP = "whenStep"
 THEN_STEPS = "thenSteps"
 PAIRED_ON = "pairedOn"
+# The edge a map kept as the knowledge graph's slice records from a screen or a control to each step it shows.
+SHOWS_STEPS = "showsSteps"
 
 
 class HalfStepPair(ValueError):

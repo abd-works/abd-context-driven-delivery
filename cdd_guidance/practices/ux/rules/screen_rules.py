@@ -11,7 +11,7 @@ from harness.graph.violation import Finding
 
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.slice_links import RELINK_TOOL, STEP_PATH_FACT, SliceLinkRead, SliceLinks
-from cdd_guidance.practices.ux.model.story_link import StoryLink, StoryLinkWithoutTarget
+from cdd_guidance.practices.ux.model.story_link import SHOWS_STEPS, StoryLink, StoryLinkWithoutTarget
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -64,8 +64,8 @@ class InteractionCarriesAWholePair(PracticeGraphRule):
 
 
 class StepLinksReachAStep(PracticeGraphRule):
-    """Each link of a UX map kept as the knowledge graph's slice to a step, an interaction's When or Then or an old
-    ``showsSteps`` of a screen, names a step the graph holds. A step's id names a checksum of its words, so a rewording
+    """Each link of a UX map kept as the knowledge graph's slice to a step, an interaction's When or Then or a step
+    a screen or a control shows itself (``showsSteps``), names a step the graph holds. A step's id names a checksum of its words, so a rewording
     leaves a link written before it on an old id; a read matches it again by the step's path the edge kept, and keeps
     the link stale, under its old id, when the edge kept none or no step is there now (*SliceLinks*). Each such link is
     reported on the node it is from, with why no step matched it, and the tool that points it at the step now at its
@@ -90,8 +90,9 @@ class StepLinksReachAStep(PracticeGraphRule):
         why = read.unmatched(edge["child"], kept)
         place = ("name the step's place in its scenario now, such as step-2" if kept else
                  "it keeps no place of its step, so name the step's place in that scenario, such as step-2")
+        out = f" ({'screen' if node.type == 'Screen' else 'control'}.remove_shown)" if edge["kind"] == SHOWS_STEPS else ""
         return (f"{node.type} {node.name!r} links {edge['child']} by its {edge['kind']} edge, which names no step the graph holds: "
-                f"{why}. Point it at the step now at its place ({RELINK_TOOL}, link {edge['child']}; {place}), or take it out.")
+                f"{why}. Point it at the step now at its place ({RELINK_TOOL}, link {edge['child']}; {place}), or take it out{out}.")
 
 
 class InteractionNamesAreUnique(PracticeGraphRule):

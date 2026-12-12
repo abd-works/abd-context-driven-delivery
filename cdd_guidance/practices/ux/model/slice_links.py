@@ -105,11 +105,15 @@ class SliceLinks:
         self.unpaired_edges = [edge for edge in self.unpaired_edges if edge["parent"] != parent]
         self.warnings = [warning for warning in self.warnings if f"from {parent} to " not in warning]
 
+    def taken_out(self, stale: dict) -> None:
+        """Forget stale, a stale link, with its warning, so the slice keeps it no more."""
+        self.stale_edges = [edge for edge in self.stale_edges if edge is not stale]
+        self.warnings = [warning for warning in self.warnings if f"from {stale['parent']} to {stale['child']} stale" not in warning]
+
     def relinked_to(self, stale: dict, step: "Node", by: str) -> dict:
         """stale, a stale link, re-linked to step, matched by by: out of the stale links, with its warning, and named among
         those re-linked; the edge, as the slice writes it now, to step at its place."""
-        self.stale_edges = [edge for edge in self.stale_edges if edge is not stale]
-        self.warnings = [warning for warning in self.warnings if f"from {stale['parent']} to {stale['child']} stale" not in warning]
+        self.taken_out(stale)
         self.relinked.append((stale["child"], step.node_id))
         self.warnings.append(f"Re-linked {stale['parent']} from {stale['child']}, which the graph no longer holds, to {step.node_id}, matched by {by}.")
         return {**stale, "child": step.node_id, "facts": {**(stale.get("facts") or {}), **step_address(step)}}

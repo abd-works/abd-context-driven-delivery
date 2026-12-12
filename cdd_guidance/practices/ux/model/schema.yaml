@@ -52,6 +52,7 @@ screen:
   chromeOf?: screen
   shows?: [story]
   showsScenarios?: [scenario]
+  showsSteps?: [when | then]
   domainTerms?: [class]
   regions?: [region]
   interactions?: [interaction]
@@ -64,6 +65,7 @@ screen:
     - shows are the user stories this screen shows; each one records shownOn this screen
     - showsScenarios are the scenarios this screen shows; each one records shownOn this screen
     - a scenario's steps reach the screen only through the When→Then pairs its interactions carry out, never one step alone
+    - showsSteps are the steps of those pairs the screen shows itself, kept only by a map that is the knowledge graph's slice; a step no interaction of it carries out is refused
     - interactions are the pairs carried out on the screen that no control sets off
     - domainTerms are the classes named on the screen
     - story_keys and scenario_keys are shows and showsScenarios as every format writes them, each a markdown link
@@ -119,12 +121,14 @@ control:
   scenario_keys?: [string]
   shows?: [story]
   showsScenarios?: [scenario]
+  showsSteps?: [when | then]
   interactions?: [interaction]
   where:
     - control_type is the widget kind on the screen
     - bound_field is the expose() path the Story Demo reads the value the control shows from; it links nothing
     - bound_property is a link to the heading of the class whose property the control shows, the link's term the property's name
     - shows and showsScenarios are the stories and scenarios this control serves; each one records shownOn this control
+    - showsSteps are the steps of its interactions' pairs it shows itself, kept only by a map that is the knowledge graph's slice
     - interactions are the When→Then pairs this control sets off
   rules:
     - controls-match-interaction-decisions

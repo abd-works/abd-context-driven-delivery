@@ -16,7 +16,7 @@ class ViewFormat(FormatAdapter):
     # named for the screen, so an interaction's When→Then pair, the stories and scenarios a screen shows and any field
     # of steps it still serves alone, which the information architecture and the mockup keep, change no line of it
     # (*PersistentNode* ``edit_left_out_by``).
-    facts_left_out = ("interactions", "shown", "steps_served_alone")
+    facts_left_out = ("interactions", "shown", "shown_steps", "steps_served_alone")
 
     def reshape(self, rendered: str, existing: str) -> Reshaped:
         """existing, the file's text now, in the shape rendered has, losing no line of it: a component both hold keeps

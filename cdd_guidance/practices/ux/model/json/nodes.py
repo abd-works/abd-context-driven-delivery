@@ -44,6 +44,7 @@ from cdd_guidance.practices.ux.model.nodes import (
 )
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 from cdd_guidance.practices.ux.model.served import Served
+from cdd_guidance.practices.ux.model.shown_steps import ShownSteps
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from harness.graph.graph import Node
 from harness.guidance.practice_formats import Written
@@ -144,6 +145,11 @@ class JsonRecordNode:
         text the graph keeps of it reads."""
         path = Path(self._graph_node.practice.reading.in_graph.source_root) / file
         return _is_slice_text("".join(self.persisted_on.file_texts.of(path)))
+
+    def _holds_shown_steps(self) -> bool:
+        """Whether its map is kept as the knowledge graph's slice, which alone holds the steps a screen or a control shows
+        on its own (*ShownSteps*)."""
+        return self._in_slice(self.change_file)
 
     def _parts_drawn_again(self, format: str, place: Location | None) -> bool:
         """Write over each part of the file format writes the map in, at place or where it is read from, that the map's
@@ -301,6 +307,8 @@ class JsonRecordNode:
                 node.set_fact("scenario_keys", list(arguments["scenario_keys"]))
             node.forget_rules()
             node.practice.reading.shown_relinked(node)
+            if "step_links" in arguments and self._in_slice(node.source.file):
+                ShownSteps(node).set_to(arguments["step_links"])
             return
         if operation == "take_interaction_out":
             interaction = self.interaction_named(arguments["interaction"])

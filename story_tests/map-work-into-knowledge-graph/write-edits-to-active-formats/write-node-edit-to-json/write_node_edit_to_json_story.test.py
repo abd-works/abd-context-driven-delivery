@@ -14,6 +14,8 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice  # noqa: E402
+from cdd_guidance.practices.ux.model.json.every_node_tool_fixture import MAP_FILE, SCENARIO, SHOWN, ShopProject  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
@@ -74,6 +76,28 @@ class JsonProject:
         return [(before, after) for before, after in zip(UX_MAP_TEXT.splitlines(), self.written.splitlines()) if before != after]
 
 
+class SlicedShop(ShopProject):
+    """The shop project whose UX map is kept as the knowledge graph's slice, as a render and each node tool write it: its
+    screen Book List holds the button Open, which carries out the pair of picking a book."""
+
+    SCREEN = {"file": MAP_FILE, "read_path": "shop/book-list"}
+
+    def __init__(self) -> None:
+        super().__init__(ux_map=UxGraphSlice(ShopProject(beside={}).graph).text_of(MAP_FILE), beside={})
+        # Written once by a node tool, so the file reads as each later write of the slice leaves it.
+        self.call_from_chat("screen.edit_field", {**self.SCREEN, "field": "layout", "text": "two columns"})
+        self.seeded = self.map_text
+
+    def steps_shown(self) -> list[list[str]]:
+        """The path each link from a screen to a step keeps, as the file holds it."""
+        return [edge["facts"]["step_path"] for edge in json.loads(self.map_text)["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps"]
+
+    def lines_kept(self) -> bool:
+        """Whether every line the file was seeded with is still there, in its order."""
+        written = iter(self.map_text.splitlines())
+        return all(line in written for line in self.seeded.splitlines())
+
+
 # Story: Write Node Edit To Json
 # Actor: Agent
 with story("Write Node Edit To Json"):
@@ -95,3 +119,19 @@ with story("Write Node Edit To Json"):
             expect((self.project.lines_changed()[1:], len(self.project.written.splitlines()))).to(equal((referring, len(UX_MAP_TEXT.splitlines()))))
         with and_("the json format has passed the rename in the Change Log"):
             expect(self.project.json_passed).to(equal(self.project.last_change))
+    with scenario("A step added to a screen of a map kept as the graph's slice is one link in its json file"):
+        with given("a screen of a UX map kept as the knowledge graph's slice in `ux/ux.json`, whose button carries out a When→Then pair of its story"):
+            self.shop = SlicedShop()
+        with when("the **Agent** adds the pair's Then, by its path, to what the screen shows"):
+            # Agent -> screen.add_shown -> ServesStories.shown_added -> ShownSteps.set_to(links) -> UxGraphSlice.written
+            self.refused = self.shop.call_from_chat("screen.add_shown", {**SlicedShop.SCREEN, "shown": [SHOWN]})
+            # Every When runs before the first Then is checked, so what this one left is kept.
+            self.shown, self.kept = self.shop.steps_shown(), self.shop.lines_kept()
+        with then("`ux/ux.json` holds one link from the screen to the Then, keeping the Then's path"):
+            expect((self.refused, self.shown)).to(equal(("", [[f"{SCENARIO}/step-5"]])))
+        with and_("every other line of `ux/ux.json` is as it was"):
+            expect(self.kept).to(equal(True))
+        with when("the **Agent** takes the Then out of what the screen shows"):
+            self.refused_out = self.shop.call_from_chat("screen.remove_shown", {**SlicedShop.SCREEN, "shown": [SHOWN]})
+        with then("`ux/ux.json` is as it was before the Then was added"):
+            expect((self.refused_out, self.shop.map_text)).to(equal(("", self.shop.seeded)))

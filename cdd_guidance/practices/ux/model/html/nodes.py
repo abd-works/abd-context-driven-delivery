@@ -185,6 +185,7 @@ class HtmlUxMap(JsonUxMap):
     written any other way is not a parse source. Its controls are HtmlControls, which write their own markup."""
 
     document_suffixes = (".html",)
+    facts_left_out = ("shown_steps",)
     not_a_map_failures = (*JsonUxMap.not_a_map_failures, UxMapNotEmbedded)
 
     def document_line(self, lines: list[str]) -> int:

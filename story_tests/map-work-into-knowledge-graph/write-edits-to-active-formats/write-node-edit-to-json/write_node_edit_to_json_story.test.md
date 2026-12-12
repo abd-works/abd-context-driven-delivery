@@ -53,3 +53,12 @@ node.persist(change)
 *When* the **Agent** renames one of its nodes  
 *Then* the chat is sent a ++[Failed Write](../../../../harness/graph/.context/change-log-persistence-model.md#failedwrite-value-object)++ naming the rename, the json format and the file  
   *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ keeps the rename until the json format passes it
+
+#### Scenario: A step added to a screen of a map kept as the graph's slice is one link in its json file
+
+*Given* a screen of a UX map kept as the knowledge graph's slice in `ux/ux.json`, whose button carries out a When→Then pair of its story
+*When* the **Agent** adds the pair's Then, by its path, to what the screen shows
+*Then* `ux/ux.json` holds one link from the screen to the Then, keeping the Then's path  
+  *And* every other line of `ux/ux.json` is as it was
+*When* the **Agent** takes the Then out of what the screen shows
+*Then* `ux/ux.json` is as it was before the Then was added
