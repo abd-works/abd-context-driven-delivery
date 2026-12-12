@@ -365,6 +365,43 @@ class EdgeIndex:
         first = reaching[0] if len(reaching) == 1 else min(reaching, key=lambda edge: (kinds.index(edge.kind), self._edges[edge.kind].index(edge)))
         self._direct_edges[id(child)] = first
 
+    def lead_to(self, edge: Edge, child: Node) -> Edge:
+        """Lead edge, which this index holds, to child instead, in its place among its kind's edges and its parent's,
+        with its facts; answer the edge that leads there. A refresh leads an edge into a node it read again to the node
+        read under the same identity (``PracticeLoading.carry_edges``), so the edges a parent holds keep their order,
+        which a rule that follows the first of them reads. When parent already holds an edge of its kind to child, edge
+        is dropped and its facts are kept beside that one's."""
+        kind, parent = edge.kind, edge.parent
+        if (id(parent), id(child)) in self._pairs.get(kind, set()):
+            self.drop_edges([edge])
+            self.record(edge.type, parent, child, edge.facts or None)
+            return next(held for held in self._from_parent[kind][id(parent)] if held.child is child)
+        led = Edge(edge.type, parent, child, edge.facts)
+        self._touch(edge)
+        self._logged(WENT, edge)
+        kinds = self._edges[kind]
+        kinds[next(index for index, held in enumerate(kinds) if held is edge)] = led
+        siblings = self._from_parent[kind][id(parent)]
+        siblings[next(index for index, held in enumerate(siblings) if held is edge)] = led
+        pairs = self._pairs[kind]
+        pairs.discard((id(parent), id(edge.child)))
+        pairs.add((id(parent), id(child)))
+        reaching = [held for held in self._to_child.get(id(edge.child), []) if held is not edge]
+        if reaching:
+            self._to_child[id(edge.child)] = reaching
+        else:
+            self._to_child.pop(id(edge.child), None)
+        self._to_child.setdefault(id(child), []).append(led)
+        self._touch(led)
+        self._logged(CAME, led)
+        if led.display == "direct":
+            self._direct_edge_found_again(edge.child)
+            if self._direct_edges is not None:
+                self._direct_edges.setdefault(id(child), led)
+            self._placed(child)
+        self._changed()
+        return led
+
     def move_before(self, kind: str, child: Node, other: Node) -> bool:
         """Move the edge of kind leading to child to just before the edge of kind leading to other, under other's
         parent, keeping its facts, as a node moved before another in its file is read; whether either edge was there."""

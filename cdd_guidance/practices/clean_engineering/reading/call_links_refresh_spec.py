@@ -192,3 +192,17 @@ with description("the edges into a class a refresh reads again under the same id
 
     with it("should lead each kept edge to the node read again"):
         expect([end for end in self.ends if end not in self.cart_nodes]).to(equal([]))
+
+
+with description("the files a refresh of a file that calls into another links"):
+    with before.all:
+        self.fixture = practice_from_files({"shop/cart.py": _CART, "shop/till.py": _TILL})
+        self.whole = _invokes(self.fixture.practice)
+        (self.fixture.root / "shop/till.py").write_text(_TILL + "\n# charged at the till\n", encoding="utf-8")
+        self.fixture.practice.reading.graph.refresh([str(self.fixture.root / "shop/till.py")])
+
+    with it("should link the caller's file alone, the file it calls into holding no edge to link again"):
+        expect(self.fixture.practice.reading.relinked_files.files).to(equal({"shop/till.py"}))
+
+    with it("should leave the calls a whole read links"):
+        expect(_invokes(self.fixture.practice)).to(equal(self.whole))

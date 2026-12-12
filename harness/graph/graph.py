@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import re
 import threading
 from collections import Counter
@@ -1529,15 +1528,11 @@ class PracticeNodes:
 
 @dataclass(frozen=True)
 class CarriedEdge:
-    """An edge a refresh dropped from a node it kept (parent) to a node it dropped, held by holder's edges, made again
-    to the node read again under the child's identity."""
+    """An edge of holder's that a refresh kept from a node it kept to a node it dropped, still leading to the dropped
+    node, until it is led to the node read again under that node's identity."""
 
     holder: PracticeGuidance
-    type: EdgeType
-    parent: Node
-    child_type: str
-    child_id: str
-    facts: dict
+    edge: Edge
 
 
 class PracticeLoading:
@@ -1601,26 +1596,27 @@ class PracticeLoading:
             self.unlinked_files.add(node.source.file)
 
     def carry(self, holder: PracticeGuidance, edge: Edge) -> None:
-        """Keep edge, one of holder's, which the refresh dropped from a node it kept to a node of this practice it
-        dropped, to be made again once the practice has read its files again (``carry_edges``)."""
-        child = edge.child
-        self._carried.append(CarriedEdge(holder, edge.type, edge.parent, child.type, child.node_id, dict(edge.facts)))
+        """Keep edge, one of holder's, which the refresh kept from a node it kept to a node of this practice it dropped,
+        to be led to the node read again under the same identity once the practice has read its files (``carry_edges``)."""
+        self._carried.append(CarriedEdge(holder, edge))
 
     def carry_edges(self) -> None:
-        """Make each edge the refresh dropped from a node it kept to a node of this practice again, to the node read
-        again under the same identity, with its facts; the node it came from loses the edge when no node holds that
-        identity now, so what it reaches is worked out again. A practice calls it once it has read its files and before
-        it links them: a refresh of a much-used file dropped every edge into it, and linking again every file that
-        imports it took most of six seconds on this repository (card 2f5349326f11)."""
+        """Lead each edge the refresh kept from a node it kept into a node of this practice it dropped to the node read
+        again under the same identity, in its place among its parent's edges, with its facts; drop it when no node holds
+        that identity now, and the node it came from loses it, so what it reaches is worked out again. A practice calls
+        it once it has read its files and before it links them: a refresh of a much-used file dropped every edge into it,
+        and linking again every file that imports it took most of six seconds on this repository (card 2f5349326f11)."""
         carried, self._carried = self._carried, []
-        for edge in carried:
-            now = self._part.node(edge.child_id)
-            if now is not None and now.type == edge.child_type and now.practice is not None:
-                edge.holder.reading.in_graph.edge_index.record(edge.type, edge.parent, now, copy.deepcopy(edge.facts) or None)
-            else:
-                holder = edge.parent.practice
-                if holder is not None:
-                    holder.reading.in_graph.loading.lost_edge(edge.parent)
+        for held in carried:
+            edge, index = held.edge, held.holder.reading.in_graph.edge_index
+            now = self._part.node(edge.child.node_id)
+            if now is not None and now is not edge.child and now.type == edge.child.type:
+                index.lead_to(edge, now)
+                continue
+            index.drop_edges([edge])
+            holder = edge.parent.practice
+            if holder is not None:
+                holder.reading.in_graph.loading.lost_edge(edge.parent)
 
     @property
     def carries(self) -> bool:

@@ -38,6 +38,11 @@ class PracticeReading:
     """The practices whose nodes this one reads while it reads its own, by their classes; the graph reads them first, so
     this one links its nodes to theirs once its own are read."""
 
+    linked_from_parent_kinds: frozenset[str] = frozenset()
+    """The kinds of edge between two of the practice's nodes that it links from the file of the edge's parent alone, as
+    a call is linked from the caller's file: a refresh that reads the parent's file again links such an edge again, so
+    the file of the node it led to has nothing to link again for it."""
+
     carries_edges: bool = False
     """Whether the practice makes again, once it has read its files on a refresh and before it links them, each edge the
     refresh dropped from a node it kept to one of its nodes read again (``PracticeLoading.carry_edges``): such a node

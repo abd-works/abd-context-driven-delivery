@@ -8,7 +8,7 @@ import time
 from expects import be_below, equal, expect
 from mamba import before, context, description, it
 
-from harness.graph.edge import Edge, EdgeType
+from harness.graph.edge import Edge, EdgeIndex, EdgeType
 
 _KIND = EdgeType("calls", 3, "related")
 # A unit example's budget, in seconds.
@@ -56,3 +56,48 @@ with description("an edge's facts"):
 
         with it("should leave the edge of the graph as it was"):
             expect(self.held.facts).to(equal({"named_on": [3, 1]}))
+
+
+# Card 2f5349326f11: a refresh leads an edge into a node it read again to the node read under the same identity, so the
+# edges a parent holds keep their order and their facts, and the file that holds the parent links nothing again.
+_CALLS = EdgeType("calls", 3, "related")
+
+
+def _index_of_calls(*children: _Node) -> tuple[EdgeIndex, _Node]:
+    """An index holding a call from one caller to each of children, in their order, each with its line as a fact."""
+    index = EdgeIndex(lambda: None, lambda node: None)
+    caller = _Node("caller")
+    for line, child in enumerate(children, start=1):
+        index.record(_CALLS, caller, child, {"named_on": [line]})
+    return index, caller
+
+
+with description("an edge led to the node read again under its child's identity"):
+    with context("given a caller's calls to three members, the middle one read again"):
+        with before.each:
+            self.first, self.middle, self.last, self.again = _Node("first"), _Node("middle"), _Node("last"), _Node("middle")
+            self.index, self.caller = _index_of_calls(self.first, self.middle, self.last)
+            held = next(edge for edge in self.index.of("calls") if edge.child is self.middle)
+            self.led = self.index.lead_to(held, self.again)
+
+        with it("should keep the caller's calls in their order, the middle one leading to the member read again"):
+            expect([edge.child for edge in self.index.from_parent("calls", self.caller)]).to(equal([self.first, self.again, self.last]))
+
+        with it("should keep the call's facts"):
+            expect(self.led.facts).to(equal({"named_on": [2]}))
+
+        with it("should leave no edge reaching the member dropped"):
+            expect(self.index.reaching(self.middle)).to(equal([]))
+
+        with it("should find the call among those reaching the member read again"):
+            expect(self.index.reaching(self.again)).to(equal([self.led]))
+
+    with context("given a caller that already calls the member read again"):
+        with before.each:
+            self.middle, self.again = _Node("middle"), _Node("middle")
+            self.index, self.caller = _index_of_calls(self.middle, self.again)
+            held = next(edge for edge in self.index.of("calls") if edge.child is self.middle)
+            self.led = self.index.lead_to(held, self.again)
+
+        with it("should hold one call to it, with the facts of both"):
+            expect([(edge.child, edge.facts) for edge in self.index.of("calls")]).to(equal([(self.again, {"named_on": [2, 1]})]))

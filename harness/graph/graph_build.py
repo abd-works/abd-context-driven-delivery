@@ -940,12 +940,12 @@ class GraphBuild:
             dropped |= forgotten
         lost: list[Node] = []
         for practice in opened:
-            edges = practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
-            carried = [edge for edge in edges if self._carried(practice, edge, dropped)]
-            kept = [edge for edge in edges if not any(edge is held for held in carried)] if carried else edges
+            # An edge from a node the refresh keeps into a node of a practice that carries edges stays, to be led to the
+            # node read again under its identity (``_carried``).
+            kept = practice.reading.in_graph.edge_index.drop(lambda edge: (id(edge.parent) in dropped or id(edge.child) in dropped) and not self._carried(practice, edge, dropped))
             if any(edge.kind != LINKS and not self._made_by_a_later_reader(practice, edge, dropped) for edge in kept):
                 changed.add(practice)
-            lost.extend(end for edge in kept for end in (edge.parent, edge.child) if id(end) not in dropped and end.practice is not None)
+            lost.extend(end for edge in kept for end in (edge.parent, edge.child) if id(end) not in dropped and end.practice is not None and not self._linked_from_its_parent(practice, edge, dropped))
         for end in lost:
             holder = self.graph.practices.opened.get(end.practice.key)
             if holder is not None:
@@ -953,9 +953,9 @@ class GraphBuild:
         return changed
 
     def _carried(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
-        """Whether edge, one of practice's that the refresh dropped, leads from a node it kept to a node it dropped of a
-        practice that makes such edges again to the node read again under the same identity (``carries_edges``); if so,
-        that practice keeps it to make again, and the kept node loses it only when no node holds that identity then."""
+        """Whether edge, one of practice's, leads from a node the refresh kept to a node it dropped of a practice that
+        leads such edges to the node read again under the same identity (``carries_edges``); if so, the edge stays where
+        it is, that practice keeps it to lead on, and the kept node loses it only when no node holds that identity then."""
         child = edge.child
         if id(edge.parent) in dropped or id(child) not in dropped or child.practice is None or edge.parent.practice is None:
             return False
@@ -963,6 +963,16 @@ class GraphBuild:
             return False
         child.practice.reading.in_graph.loading.carry(practice, edge)
         return True
+
+    def _linked_from_its_parent(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
+        """Whether edge, one of practice's that the refresh dropped, leads from a node it dropped of practice to a node it
+        kept of practice too, of a kind practice links from the file of the edge's parent (``linked_from_parent_kinds``),
+        which the refresh reads again, so the kept child's file has nothing to link again: a call into graph.py from a
+        refreshed file linked graph.py again, about a second for each much-used file it called."""
+        parent, child = edge.parent, edge.child
+        if edge.kind not in practice.reading.linked_from_parent_kinds:
+            return False
+        return id(parent) in dropped and id(child) not in dropped and parent.practice is practice and child.practice is practice
 
     def _made_by_a_later_reader(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
         """Whether edge, one of practice's that a refresh dropped, was made by the practice of its dropped end, which
@@ -1034,6 +1044,11 @@ class GraphBuild:
         practices = self._in_reading_order()
         for practice in practices if read is None else read:
             practice.reading.read()
+        # A practice that left edges to lead on, as one whose read does not lead them itself, leads them now, so no edge
+        # keeps leading to a node the refresh dropped.
+        for practice in practices:
+            if practice.reading.in_graph.loading.carries:
+                practice.reading.in_graph.loading.carry_edges()
         DocumentLinks(graph, practices).link()
         for practice in practices:
             practice.reading.in_graph.put_in_source_order()
