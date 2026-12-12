@@ -23,10 +23,12 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.chat.chat import Chat
 from harness.graph.explorer import ExplorerEntry
 from harness.graph.graph import Graph
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph_rebuilt import GraphRebuilt
+from harness.graph.graph_reads import GraphReads
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
 from space.session.session_graph import IDLE_GRAPH_SECONDS
@@ -113,6 +115,41 @@ def _folds_of_many_classes(trees_first: bool) -> tuple:
         return len(folds), time.perf_counter() - started
 
     return _read_once(read)
+
+
+def _workers_warmed(sessions: list, chats: dict) -> tuple[list[str], int]:
+    """Warm the graph of each of sessions as a start does (``SessionGraph.warm``), the kept worker's warm only counted,
+    with chats checked in now: each chat's id keyed to the folder it works in and the session it has open, None for
+    none. Answers the folder of each session whose graph's worker was warmed, and the most warmed at once."""
+    chats_folder = Path(tempfile.mkdtemp(prefix="cdd-chats-"))
+    by_reads = {id(session.session_graph.graph.reads): str(session.checkout.root) for session in sessions}
+    warmed: list[str] = []
+    at_once = [0, 0]
+    guard = threading.Lock()
+
+    def warm_worker(reads):
+        with guard:
+            at_once[0] += 1
+            at_once[1] = max(at_once)
+        time.sleep(0.02)
+        with guard:
+            at_once[0] -= 1
+            warmed.append(by_reads[id(reads)])
+
+    try:
+        with patch.dict(os.environ, {"CDD_CHATS_FOLDER": str(chats_folder)}):
+            for chat, (folder, opened) in chats.items():
+                Chat(chats_folder / chat).check_in(folder=str(folder))
+                if opened is not None:
+                    opened.sessions.opened.open(opened, chat)
+            with patch.object(Graph, "load_json", return_value=None), patch.object(GraphReads, "warm_worker", autospec=True, side_effect=warm_worker):
+                for session in sessions:
+                    session.session_graph.warm()
+                for session in sessions:
+                    session.session_graph._warming.join(5)
+    finally:
+        shutil.rmtree(chats_folder, ignore_errors=True)
+    return sorted(warmed), at_once[1]
 
 
 def _counting_builds(session) -> list:
@@ -330,6 +367,53 @@ with description("a session's graph"):
 
     # A view never builds the graph (CDR 0005 §1): once the whole graph is current, a practice switched on, another
     # file list, or a node filter only narrows it.
+    # Card 2f5349326f11: a start warmed a kept worker holding a whole graph for every open session, even those no chat
+    # was using, on a machine whose disk, and so its page file, was nearly full. Only a session a live chat working in
+    # its checkout has open warms its worker, one session's worker at a time.
+    with context("warmed as a start warms it"):
+        with before.all:
+            self.warm_home = ExampleHome()
+            self.alone = _session_with_code()
+            self.open_in_chat = _session_with_code()
+            self.beside = _session_with_code()
+            self.elsewhere = _session_with_code()
+            self.other_checkout = Path(tempfile.mkdtemp(prefix="cdd-other-checkout-"))
+            main_of_beside = self.beside.sessions.named("main")
+            self.warmed, _ = _workers_warmed([self.alone], {})
+            self.warmed_open, _ = _workers_warmed([self.open_in_chat], {"chat-open": (self.open_in_chat.checkout.root, self.open_in_chat)})
+            self.warmed_beside, _ = _workers_warmed([self.beside], {"chat-beside": (self.beside.checkout.root, main_of_beside)})
+            self.warmed_elsewhere, _ = _workers_warmed([self.elsewhere], {"chat-elsewhere": (self.other_checkout, self.elsewhere)})
+            first, second = _session_with_code(), _session_with_code()
+            self.warmed_both, self.most_at_once = _workers_warmed([first, second], {"chat-first": (first.checkout.root, first), "chat-second": (second.checkout.root, second)})
+            self.both = sorted([str(first.checkout.root), str(second.checkout.root)])
+
+        with after.all:
+            shutil.rmtree(self.other_checkout, ignore_errors=True)
+            self.warm_home.close()
+
+        with context("while no live chat has it open"):
+            with it("should not warm its graph's kept worker"):
+                expect(self.warmed).to(equal([]))
+
+        with context("while a live chat working in its checkout has it open"):
+            with it("should warm its graph's kept worker"):
+                expect(self.warmed_open).to(equal([str(self.open_in_chat.checkout.root)]))
+
+        with context("while a live chat working in its checkout has another session open"):
+            with it("should not warm its graph's kept worker"):
+                expect(self.warmed_beside).to(equal([]))
+
+        with context("while a live chat working in another checkout has it open"):
+            with it("should not warm its graph's kept worker"):
+                expect(self.warmed_elsewhere).to(equal([]))
+
+        with context("beside another session, each open in a live chat"):
+            with it("should warm both sessions' kept workers"):
+                expect(self.warmed_both).to(equal(self.both))
+
+            with it("should warm one session's worker at a time"):
+                expect(self.most_at_once).to(equal(1))
+
     with context("asked for the trees again once the graph is current"):
         with context("with another practice switched on"):
             with before.all:

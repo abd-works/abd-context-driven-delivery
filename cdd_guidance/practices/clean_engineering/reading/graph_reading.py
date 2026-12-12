@@ -209,6 +209,11 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         ``.context``, it reads none of (#127)."""
         return any(self._may_read_file(Path(file)) for file in files)
 
+    def warms_caches_with(self, file: Path) -> bool:
+        """Whether file is a code file in a language the practice reads: reading one again warms the parse, the compared
+        facts and the measures a check of code reads, which a module card or a model document reads none of."""
+        return file.suffix.lower() in self.practice.formats.suffixes and not is_drawing(file)
+
     def _may_read_file(self, file: Path) -> bool:
         if file.is_dir() or (file.suffix.lower() in self.practice.formats.suffixes and not is_drawing(file)) or self.keeps_drawing(file):
             return True

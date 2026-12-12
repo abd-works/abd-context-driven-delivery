@@ -305,6 +305,13 @@ class PracticeReading:
         named = {Path(file) for file in files}
         return any(path in named or not named.isdisjoint(path.parents) for path in (_absolute(candidate) for candidate in self.files_read(root)))
 
+    def warms_caches_with(self, file: Path) -> bool:
+        """Whether reading file again, as a start warms the graph's kept worker (``GraphReads.warm_worker``), warms what
+        a check after an edit of this practice reads: any file it may read, by default. A practice that reads several
+        kinds of file through different caches, as Clean Engineering reads code apart from its module cards and model
+        documents, answers only for the kind a person edits and a check reads most, so that check finds them warm."""
+        return self.may_read([file])
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file a full read of this practice from root reads, sorted: what a graph's manifest keys by its content
         hash, so a change to any of them, made inside CDD or not, is found. A practice names each document it keeps in a

@@ -34,7 +34,13 @@ _SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
 # ``__init__`` and a ``document`` as json_parts.py's JsonPartsRead has, relinks every file naming either, 905 files and
 # 80 s, which times how stale the saved graph is rather than a check of one file (card 0691998bc64e).
 _CHECKED = "harness/graph/json_parts.py"
-_WARMED_WITH = ["harness/graph/saved_graph.py", _CHECKED]
+# The first check after a start reads two of the graph's code files, these first: those the saved graph holds as they
+# are on disk (``_held_as_saved``), so it times a check with the worker's caches warm. A file changed since the main
+# session's graph was saved is caught up as it is checked, and the catch-up costs what the change reaches, not what a
+# warm check costs: on 2026-12-12, with saved_graph.py and json_parts.py both changed since, the first check took 12.4 s
+# where two files held as saved took 3.8 s (card 2f5349326f11).
+_FIRST_CHECKED_FIRST = ["harness/graph/saved_graph.py", _CHECKED]
+_GRAPH_CODE = "harness/graph"
 _CHECK_BUDGET_SECONDS = 4.5
 # The first check after a start, once the start has warmed the graph's worker (``GraphReads.warm_worker``): the worker
 # was sent the graph's saved file and read again the file each practice read that was written last, so the check reads
@@ -106,15 +112,26 @@ class _CheckOfOneFile:
         if not self._keeps_test_file_calls():
             self._saved_with_test_file_calls()
         self.held = self.held_nodes
+        self.first_checked = self._held_as_saved()
         started = time.monotonic()
         self.graph.reads.warm_worker()
         self.warm_seconds = time.monotonic() - started
         started = time.monotonic()
-        self._checked(_WARMED_WITH, "warm.json")
+        self._checked(self.first_checked, "warm.json")
         self.first_seconds = time.monotonic() - started
+        # The timed check reads the checked file as the graph then holds it, so a change since the save is caught up first.
+        self._checked([_CHECKED], "caught-up.json")
         started = time.monotonic()
         self.checked_file = self._checked([_CHECKED], "checked.json")
         self.seconds = time.monotonic() - started
+
+    def _held_as_saved(self) -> list[str]:
+        """Two of the graph's code files the saved graph holds as they are on disk, those of ``_FIRST_CHECKED_FIRST``
+        first, then the others by name: what the first check after a start reads."""
+        key = self.graph.manifest.file_key
+        others = sorted(path.relative_to(_REPOSITORY).as_posix() for path in (_REPOSITORY / _GRAPH_CODE).glob("*.py") if not path.name.endswith("_spec.py"))
+        named = [*_FIRST_CHECKED_FIRST, *(path for path in others if path not in _FIRST_CHECKED_FIRST)]
+        return [path for path in named if key.keeps_as_is(_REPOSITORY / path)][:2]
 
     def _keeps_test_file_calls(self) -> bool:
         """Whether the graph held keeps what each test file's code calls, as a graph this code saved keeps it."""
@@ -125,7 +142,7 @@ class _CheckOfOneFile:
         """Save the graph again once a refresh here has worked out what each test file calls, then open it as a start
         opens it: the main session's saved graph can be one a server saved before it kept them, and a first check
         timed on it would time the walk this code no longer makes after a start."""
-        self.graph.reads.refreshed([str(_REPOSITORY / path) for path in _WARMED_WITH], self.kept / "prepared.json", apart=False)
+        self.graph.reads.refreshed([str(_REPOSITORY / path) for path in _FIRST_CHECKED_FIRST], self.kept / "prepared.json", apart=False)
         self.graph.save_json()
         self.graph = Graph()
         self.graph.kept_in = self.kept
@@ -162,6 +179,9 @@ with description("the check after an edit of one file, on this repository's grap
 
     with it("should write the nodes read from the checked file"):
         expect(_CHECKED in self.run.checked_file.read_text(encoding="utf-8")).to(be_true)
+
+    with it("should find two code files the saved graph holds as they are, for the first check"):
+        expect(len(self.run.first_checked)).to(be_above(1))
 
     with it("should warm the graph's worker after a start under its budget, 60 seconds"):
         expect(self.run.warm_seconds).to(be_below(_WARM_BUDGET_SECONDS))

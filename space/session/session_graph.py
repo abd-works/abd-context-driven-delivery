@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Callable
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WAIT_REPORT_SECONDS, WaitedTurn
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
-from harness.chat.chat import Chat, ChatNotConnectedError
+from harness.chat.chat import Chat, ChatNotConnectedError, Chats
 from harness.graph.graph import Graph
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.lines_reached import LinesReached, ReachedOn
@@ -27,6 +27,9 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 # How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
 # runs, and each graph held keeps its nodes in the server and a copy in its worker process.
 IDLE_GRAPH_SECONDS = 30 * 60
+# The turn the sessions' graphs warm their kept workers in, one session at a time: each warmed worker holds a whole graph
+# in a process of its own, and several made at once as a server starts filled a nearly full disk's page file.
+_WORKER_WARMS = WaitedTurn()
 
 if TYPE_CHECKING:
     from harness.graph.graph_rebuilt import GraphRebuilt
@@ -254,15 +257,33 @@ class SessionGraph(WriteFailuresTold):
         watch names it (#207). The open sessions' warm reads take turns (``BACKGROUND_RUNS.one_at_a_time``), so one
         session's saved graph is restored at a time, never every one at once as the server starts (#211). Once its turn
         is let go, the graph's kept worker is warmed (``GraphReads.warm_worker``), in the worker process, so the first
-        check after a start costs what a later one does (card 2f5349326f11)."""
+        check after a start costs what a later one does (card 2f5349326f11): only while a live chat has the session
+        open (``_open_in_a_live_chat``), asked once its turn comes, and one session's worker at a time (``_WORKER_WARMS``),
+        since each holds a whole graph in a process of its own. A session no live chat has open warms its worker when a
+        chat opens it, which warms the graph again."""
         with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"):
             with BACKGROUND_RUNS.one_at_a_time():
                 self._warmed_here(call)
-            try:
-                self.graph.reads.warm_worker()
-            except Exception as failure:
-                self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph worker warm")
-                raise
+            with _WORKER_WARMS:
+                if not self._open_in_a_live_chat:
+                    return
+                try:
+                    self.graph.reads.warm_worker()
+                except Exception as failure:
+                    self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph worker warm")
+                    raise
+
+    @property
+    def _open_in_a_live_chat(self) -> bool:
+        """Whether a live chat (``Chats.list``, one that checked in lately) working in the session's checkout, or a
+        folder inside it, has the session open (``OpenSessions.name_for``)."""
+        sessions = self._session.sessions
+        root = Path(sessions.root).resolve()
+        for chat in Chats.load().list():
+            folder = Path(chat.folder).resolve() if chat.folder else None
+            if folder is not None and (folder == root or root in folder.parents) and sessions.opened.name_for(chat.id) == self._session.name:
+                return True
+        return False
 
     def _warmed_here(self, call: ToolCall | None) -> None:
         """Make the graph current on this thread, unless the saved graph it opens on holds the whole read."""

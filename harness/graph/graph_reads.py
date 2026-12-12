@@ -706,8 +706,9 @@ class GraphReads:
         joined.answer()
 
     def warm_worker(self) -> None:
-        """Have the graph's kept worker hold the graph and read again, running the rules, the file each open practice may
-        read that the working copy wrote last, each in a refresh of its own, as the check after an edit reads its file:
+        """Have the graph's kept worker hold the graph and read again, running the rules, the file each open practice
+        warms its caches with that the working copy wrote last (Clean Engineering's newest code file), each in a refresh
+        of its own, as the check after an edit reads its file:
         only while the graph stands on its saved file, as a start opens it, and holds the whole working copy, so no
         build has given the worker the graph yet. The first check after a start otherwise made the worker's graph from
         the saved file and read with every cache cold, about 13 s on this repository against about 3 s for the check
@@ -726,12 +727,13 @@ class GraphReads:
 
     @staticmethod
     def _written_last_by_practice(manifest: GraphManifest, opened: list[PracticeGuidance]) -> list[Path]:
-        """The file each practice of opened may read that manifest says was written last, each once, the one written
-        last first: the file a person is working on is the one checked next."""
+        """The file each practice of opened warms its caches with (``PracticeReading.warms_caches_with``) that manifest
+        says was written last, each once, the one written last first: the file a person is working on is the one checked
+        next."""
         left = list(opened)
         files: list[Path] = []
         for file in manifest.file_key.written_last_first():
-            reading = [practice for practice in left if practice.reading.may_read([file])]
+            reading = [practice for practice in left if practice.reading.warms_caches_with(file)]
             if reading:
                 files.append(file)
                 left = [practice for practice in left if practice not in reading]

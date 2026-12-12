@@ -26,6 +26,8 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 
 FIRST = "shop/cart.py"
 WAITING = ["shop/till.py", "shop/basket.py", "shop/receipt.py"]
+# The shop's module card, whose words are facts of its module in Clean Engineering.
+SHOP_CARD = "shop/.context/module-context.md"
 
 
 class HeldBuild:
@@ -552,10 +554,10 @@ with description("a graph's refresh made beside another call's worker build") as
             expect(self.beside.turn_held).to(equal([True]))
 
 
-def saved_shop(folder: Path, written_last: str | None = None) -> None:
+def saved_shop(folder: Path, written_last: str | None = None, card_written_after: bool = False) -> None:
     """The shop of one class a file read whole by a graph made current on folder, which saves it with the manifest of
     the files it read, as a cdd server saves a session's graph; the file at written_last, when named, written a minute
-    after the others."""
+    after the others, and the shop's module card two minutes after them when card_written_after."""
     for path in [FIRST, *WAITING]:
         name = Path(path).stem.capitalize()
         (folder / path).parent.mkdir(parents=True, exist_ok=True)
@@ -563,6 +565,12 @@ def saved_shop(folder: Path, written_last: str | None = None) -> None:
     if written_last is not None:
         later = time.time() + 60
         os.utime(folder / written_last, (later, later))
+    if card_written_after:
+        card = folder / SHOP_CARD
+        card.parent.mkdir(parents=True, exist_ok=True)
+        card.write_text("# Shop\n\nThe shop's till and basket.\n", encoding="utf-8")
+        latest = time.time() + 120
+        os.utime(card, (latest, latest))
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering"])
     graph.reads.open(folder)
     graph.reads.current(False)
@@ -760,6 +768,18 @@ with description("a graph opened from the graph saved for its folder, as a start
     with it("should let the graph's reads go while the worker reads, as a check does"):
         task, _ = warm_refreshes(opened_again(self.folder))[0]
         expect(task.lets_reads_go).to(equal(True))
+
+    # A start warmed Clean Engineering on the module card or model document written last, so the first check of a code
+    # file after it still parsed and compared code with every cache cold.
+    with context("whose module card was written after its code"):
+        with it("should refresh the code file written last, so the caches of the code's check warm"):
+            folder = Path(tempfile.mkdtemp(prefix="cdd-opened-warms-card-"))
+            try:
+                saved_shop(folder, written_last=WAITING[0], card_written_after=True)
+                runs = warm_refreshes(opened_again(folder))
+                expect([named for _, named in runs]).to(equal([[(folder / WAITING[0]).resolve()]]))
+            finally:
+                shutil.rmtree(folder, ignore_errors=True)
 
     with context("that changed since it was opened, as a call's build does"):
         with it("should warm nothing, since that build gave the worker the graph"):
