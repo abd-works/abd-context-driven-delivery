@@ -6,11 +6,12 @@ current before anything is timed.
 The plan of card 2f5349326f11 gives a node edit, with every format written, 100 ms, and validate of one fidelity 2 s.
 Validate holds its budget: 0.17 s here on 2026-12-12, and 0.5 to 1.3 s for one fidelity on a copy of the whole
 repository, once it read the graph the server holds rather than its saved file. A node edit does not yet: here a story's
-rename took 1.86 s with every format written, and 3.0 to 3.2 s on a copy of the whole repository, most of it drawing the
-story map and the thin slice again, four drawings each rendered whole before the edit, for the ids of its cells, and
-again after it; a step's rename in a scenarios file took 0.12 s here and 270 to 650 ms on the whole repository. Each
-edit's budget below is therefore its time here with a margin for a loaded machine, so an edit that grows slower fails
-here and says how long it took, and it comes down to the plan's as the drawings are drawn from less."""
+rename took 1.86 s with every format written on the morning of 2026-12-12 and 0.82 to 0.86 s that afternoon, and 1.07
+to 1.2 s on a copy of the whole repository, most of it making the story map from the graph before the edit and after
+it, and drawing the story map and the thin slice again after it; a step's rename in a scenarios file took 0.11 to
+0.14 s here and 181 to 206 ms on the whole repository. Each edit's budget below is therefore its time here with a
+margin for a loaded machine, so an edit that grows slower fails here and says how long it took, and it comes down to
+the plan's as the story map is made and drawn from less."""
 
 import json
 import shutil
@@ -47,10 +48,11 @@ _TOOLSETS = (
 )
 # The plan's budget for validate of one fidelity, which it holds.
 _VALIDATE_BUDGET_SECONDS = 2.0
-# A story's rename with every format written: 1.86 s here on 2026-12-12, so 2.8 s; the plan's budget is 100 ms.
-_STORY_RENAME_BUDGET_SECONDS = 2.8
-# A step's rename in its scenarios file: 0.12 s here on 2026-12-12, so 0.3 s; the plan's budget is 100 ms.
-_STEP_RENAME_BUDGET_SECONDS = 0.3
+# A story's rename with every format written: 0.82 to 0.86 s here on 2026-12-12 (card 2f5349326f11, 67b1f8006 and
+# f3a9216f7), so 1.3 s; the plan's budget is 100 ms.
+_STORY_RENAME_BUDGET_SECONDS = 1.3
+# A step's rename in its scenarios file: 0.11 to 0.14 s here on 2026-12-12, so 0.25 s; the plan's budget is 100 ms.
+_STEP_RENAME_BUDGET_SECONDS = 0.25
 
 
 class _StoryMapProject:
