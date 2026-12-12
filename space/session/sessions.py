@@ -281,25 +281,25 @@ class SessionListing:
         listed = set(open_folders) | set(closed_folders)
         with self._records_lock:
             self._records = {folder: record for folder, record in self._records.items() if folder in listed}
-        unreadable: dict[str, str] = {}
-        return BranchOwners(self._claims_of(open_folders, unreadable), self._claims_of(closed_folders, unreadable), unreadable, self._withheld)
+        return BranchOwners(self._claims_of(open_folders), self._claims_of(closed_folders), self._withheld)
 
-    def _claims_of(self, folders: list[Path], unreadable: dict[str, str]) -> SessionClaims:
-        """The names of the sessions in folders and the branch and worktree each one's record names; a record nobody can
-        read is added to unreadable, by its session's name, with what failed."""
+    def _claims_of(self, folders: list[Path]) -> SessionClaims:
+        """The names of the sessions in folders, the branch and worktree each one's record names, and each folder whose
+        record nobody can read, with what failed."""
         claims: dict[str, list[str]] = {}
         worktrees: dict[str, str] = {}
+        unreadable: dict[Path, str] = {}
         for folder in folders:
             try:
                 fields = SessionFields(self._record_of(folder).read())
             except JsonFileUnreadable as failure:
-                unreadable[folder.name] = str(failure)
+                unreadable[folder] = str(failure)
                 continue
             if fields.branch:
                 claims.setdefault(fields.branch, []).append(folder.name)
             if str(fields.worktree or "").strip():
                 worktrees[folder.name] = str(fields.worktree).strip()
-        return SessionClaims((folder.name for folder in folders), claims, worktrees)
+        return SessionClaims((folder.name for folder in folders), claims, worktrees, unreadable)
 
     def _record_of(self, folder: Path) -> HeldJsonFile:
         with self._records_lock:

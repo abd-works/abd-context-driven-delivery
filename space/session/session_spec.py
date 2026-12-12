@@ -2485,6 +2485,24 @@ with description("a ticket's session whose own branch is checked out in no workt
                 sessions.listing.branch_owners()
             expect(logged.text).to(contain("claude/alpha-cef4bc"))
 
+    # Closed records that clash over the branch named as an open ticket leave it that ticket's, so nothing is withheld.
+    with context("beside two closed tickets whose records name the branch named as it"):
+        with before.each:
+            self.worktree = self.others / "alpha"
+            self.held.add_worktree("alpha", self.worktree)
+            for closed in ("gamma", "delta"):
+                folder = self.repo / ".sessions" / "_complete" / closed
+                folder.mkdir(parents=True)
+                (folder / "session.json").write_text(json.dumps({"name": closed, "branch": "alpha"}), encoding="utf-8")
+
+        with it("should still take that branch's worktree as its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+
+        with it("should log no clash"):
+            with LoggedWarnings("space.session.branch_owners") as logged:
+                Sessions(self.repo).listing.branch_owners()
+            expect(logged.text).to(equal(""))
+
     # A ticket opened again keeps its closed namesake's record beside it: the open one's record is the one that counts.
     with context("opened again on its branch, beside its closed namesake whose record names the same branch"):
         with before.each:
@@ -2689,7 +2707,31 @@ with description("a chat in a worktree the desktop app made") as self:
                     unreadable(self, ".sessions/alpha-2")
                     self.sessions.answers.begin()
                     self.sessions.current()
+                    self.sessions.answers.begin()
+                    self.sessions.current()
                 expect([line for line in logged.text.splitlines() if "alpha-2" in line]).to(have_len(2))
+
+    # A record nobody can read takes nothing from a readable record of the same name, nor a closed one from an open one.
+    with context("on a branch holding an open ticket's name, beside its closed namesake whose record nobody can read"):
+        with before.each:
+            closed = self.repo / ".sessions" / "_complete" / "alpha-2"
+            closed.mkdir(parents=True)
+            (closed / "session.json").write_text("{ half written", encoding="utf-8")
+            self.worktree = self.others / "claude-alpha-2-cef4bc"
+            self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+
+        with it("should work on the open ticket"):
+            expect(Sessions(self.worktree).current().name).to(equal("alpha-2"))
+
+    with context("on a branch holding an open ticket's name and a longer closed ticket's name whose record nobody can read"):
+        with before.each:
+            Sessions(self.repo).named("alpha-2").folder.move_to_closed()
+            unreadable(self, ".sessions/_complete/alpha-2")
+            self.worktree = self.others / "claude-alpha-2-cef4bc"
+            self.held.add_worktree("claude/alpha-2-cef4bc", self.worktree)
+
+        with it("should work on the open ticket"):
+            expect(Sessions(self.worktree).current().name).to(equal("alpha"))
 
     # A record nobody can read withholds only a branch its ticket's name could be the fullest name of.
     with context("on a branch holding a longer open ticket's name than one whose record nobody can read"):
