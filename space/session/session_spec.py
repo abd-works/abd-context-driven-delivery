@@ -80,7 +80,6 @@ def read_beside_branch(spec, branch: str):
     its own, kept in ``spec.others``."""
     spec.others = Path(tempfile.mkdtemp()).resolve()
     spec.held.add_worktree(branch, spec.others / branch.replace("/", "-"))
-    Sessions(spec.repo).worktrees.forget()
     return Sessions(spec.repo).named("alpha")
 
 
@@ -556,7 +555,8 @@ with description("a session"):
                         expect(any("--- 1" in entry.text for entry in self.read_again.log.entries)).to(equal(True))
 
                 # A record from before the worktree was recorded names only the branch: the worktree that exact branch
-                # is open in is still the closed session's own.
+                # is open in is still the closed session's own. A regression guard: the closed session matches its
+                # recorded branch by exact name alone since 58e3812231d8, and this keeps that match from being lost.
                 with context("whose record names only its branch"):
                     with before.each:
                         self.session.record.update(lambda fields: setattr(fields, "worktree", ""), "worktree forgotten")
@@ -590,9 +590,8 @@ with description("a session"):
                         ]
                         for patched in self.patched:
                             patched.start()
-                        sessions = Sessions(self.repo)
-                        sessions.worktrees.forget()
-                        self.read_again = sessions.named("alpha")
+                        # Sessions made anew list the worktrees anew, so the listing's own questions are counted too.
+                        self.read_again = Sessions(self.repo).named("alpha")
                         self.worktree_found = self.read_again.checkout.own_worktree
 
                     with after.each:
