@@ -166,6 +166,8 @@ class MockGit:
             if not self.branches.has(branch):
                 self.branches.add(branch)
             folder.mkdir(parents=True, exist_ok=True)
+            # git keeps each linked worktree's own folder in the clone's .git/worktrees, which changes as one is added.
+            (self.root / ".git" / "worktrees" / folder.name).mkdir(parents=True, exist_ok=True)
             (folder / ".git").write_text(f"gitdir: {self.root / '.git' / 'worktrees' / folder.name}\n", encoding="utf-8")
             self.checked_out[folder.resolve()] = branch
         self.serve(folder.resolve())
@@ -203,6 +205,7 @@ class MockGit:
         with self.lock:
             self.checked_out.pop(folder, None)
             shutil.rmtree(folder, ignore_errors=True)
+            shutil.rmtree(self.root / ".git" / "worktrees" / Path(folder).name, ignore_errors=True)
             self.calls.append(("remove_worktree", str(folder)))
 
 
