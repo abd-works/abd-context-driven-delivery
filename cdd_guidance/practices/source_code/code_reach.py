@@ -170,7 +170,9 @@ class CodeReach:
         held the last time this was worked out, at the same line, whose class and every class an answer about it reads
         are the same nodes (``_classes_read_around``), under the same ways, registered names and instructed calls, keeps
         that answer: a refresh reads only some files again, and every node of the rest is the node it was, while working
-        each of tens of thousands of members out again took about half a second of each refresh (card 2f5349326f11)."""
+        each of tens of thousands of members out again took about half a second of each refresh (card 2f5349326f11).
+        When the refresh under way moved every answer to the nodes it read again and joined no nodes in another way, each
+        member keeps its answer without the classes around it being looked at again (*KeptAnswers*, ``answering``)."""
         guidance = operations[0].practice if operations else None
         practice = guidance.key if guidance is not None else ""
         answered = self._ANSWERS.setdefault(self._graph, {})
@@ -178,7 +180,14 @@ class CodeReach:
         held = answered.get(practice)
         kept_answers = held if held is not None and held.under == under else KeptAnswers(under)
         if guidance is not None:
-            kept_answers = kept_answers.carried(self._graph.build.change_so_far(guidance), self._decorators_of) or kept_answers
+            change = self._graph.build.change_so_far(guidance)
+            carried = kept_answers.carried(change, self._decorators_of)
+            if carried is not None:
+                kept_answers = carried
+                reached = carried.answering(operations) if change is not None and not change.types and change.joined_kinds == set() else None
+                if reached is not None:
+                    answered[practice] = carried
+                    return reached
         before = kept_answers.answers
         names_by_class: dict[int, set[str]] = {}
         published_by_class: dict[int, set[str]] = {}
@@ -453,6 +462,14 @@ class CodeReach:
         return self._texts[file]
 
 
+def _moved_nodes(nodes: tuple[Node, ...], moved: dict[int, Node]) -> tuple[Node, ...]:
+    """nodes, each a refresh read again in its place (moved, by the id of the node it replaces) taking it; nodes
+    itself when none was."""
+    if not any(id(node) in moved for node in nodes):
+        return nodes
+    return tuple(moved.get(id(node), node) for node in nodes)
+
+
 class KeptAnswers:
     """What ``CodeReach.operations`` answered about one practice's members the last time it was asked: the ways,
     registered names and instructed calls it was answered under, what it answered of each member by the member's id
@@ -489,10 +506,29 @@ class KeptAnswers:
                 return None
             decorators[id(now)] = (now, entry[1])
         answers: dict[int, ReachedMember] = {}
+        # The classes around each class are one tuple for all its members, so each is moved once.
+        arounds: dict[int, tuple[Node, ...]] = {}
         for answer in self.answers.values():
-            moved_answer = answer.moved(moved)
+            around = arounds.get(id(answer.around))
+            if around is None:
+                around = arounds[id(answer.around)] = _moved_nodes(answer.around, moved)
+            moved_answer = answer.moved(moved, around)
             answers[id(moved_answer.member)] = moved_answer
         return KeptAnswers(self.under, answers, decorators)
+
+    def answering(self, members: list[Node]) -> list[Node] | None:
+        """The members among members a way reached, when each of them is answered here and no node they read changed
+        since: a refresh that joined no nodes in another way and moved these answers to the nodes it read again leaves
+        every member's class and the classes around it as they were. None when one of members is not answered here."""
+        answers = self.answers
+        found: list[Node] = []
+        for member in members:
+            answer = answers.get(id(member))
+            if answer is None or answer.member is not member:
+                return None
+            if answer.reached:
+                found.append(member)
+        return found
 
 
 class ReachedMember:
@@ -508,13 +544,13 @@ class ReachedMember:
         self.around = around
         self.reached = reached
 
-    def moved(self, moved: dict[int, Node]) -> ReachedMember:
+    def moved(self, moved: dict[int, Node], around: tuple[Node, ...]) -> ReachedMember:
         """This answer of the nodes a refresh read again in place of those it answered of, by the id of the node each
-        replaces; itself when it answered of none of them. The member moved takes the line it starts at now."""
+        replaces, around being the classes around its class so moved; itself when it answered of none of them. The
+        member moved takes the line it starts at now."""
         member = moved.get(id(self.member), self.member)
         owner = moved.get(id(self.owner), self.owner) if self.owner is not None else None
-        around = tuple(moved.get(id(each), each) for each in self.around)
-        if member is self.member and owner is self.owner and all(now is then for now, then in zip(around, self.around)):
+        if member is self.member and owner is self.owner and around is self.around:
             return self
         line = member.source.start_line if member is not self.member else self.line
         return ReachedMember(member, line, self.published, owner, around, self.reached)

@@ -47,6 +47,13 @@ def _operation_in(file: str, check: PracticeGraphRule) -> Node:
     return operation
 
 
+def _kept(operation: Node) -> bool:
+    """Whether a save of the files a validate was given keeps operation, held by its practice."""
+    in_graph = operation.practice.reading.in_graph
+    in_graph.hold(operation)
+    return any(node is operation for node in SavedFiles(_GIVEN).kept_nodes(in_graph))
+
+
 def _found(file: str, check: PracticeGraphRule) -> Violation:
     return _operation_in(file, check).rules[_SLUG].violations[0]
 
@@ -63,7 +70,7 @@ with description("a graph rule's scope") as self:
             expect(_found("src/orders/order.py", _PathsRule()).is_reported_for(_GIVEN, judge_all=False)).to(be_true)
 
         with it("should not keep the node of a violation outside those paths in the graph a validate checks"):
-            expect(SavedFiles(_GIVEN).keeps_node(_operation_in(_ELSEWHERE, _PathsRule()))).to(be_false)
+            expect(_kept(_operation_in(_ELSEWHERE, _PathsRule()))).to(be_false)
 
     with context("declared all, the whole working copy"):
         with before.each:
@@ -80,7 +87,7 @@ with description("a graph rule's scope") as self:
             expect(self.found.is_reported_for(_GIVEN, judge_all=False)).to(be_true)
 
         with it("should keep the node of that violation in the graph a validate checks"):
-            expect(SavedFiles(_GIVEN).keeps_node(self.operation)).to(be_true)
+            expect(_kept(self.operation)).to(be_true)
 
     with context("declared all, of a rule that requires a judge"):
         with before.each:

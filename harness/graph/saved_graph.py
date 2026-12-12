@@ -26,7 +26,7 @@ from harness.installation.data_class import data_of
 from harness.installation.json_file import JsonFile, JsonFileBusy
 
 if TYPE_CHECKING:
-    from harness.graph.graph import Graph, Node
+    from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.graph.rule_reach import RuleReach
     from harness.guidance.declared_outputs import RenderPlacement
     from harness.guidance.guidance import PracticeGuidance
@@ -254,7 +254,7 @@ class SavedPractice:
     def from_practice(cls, practice: PracticeGuidance, files: SavedFiles, kept: KeptSaved | None = None) -> SavedPractice:
         """The practice as the graph that holds it has it now, only its nodes read from files and the edges files
         keeps; each node and edge kept says the build left as it was is the one kept saved before."""
-        nodes = [node for node in practice.reading.in_graph.nodes() if files.keeps_node(node)]
+        nodes = files.kept_nodes(practice.reading.in_graph)
         edges = files.kept_edges(practice.reading.in_graph.edge_index, nodes)
         return cls.from_fields(
             practice.key,
@@ -661,13 +661,19 @@ class SavedFiles:
         """Whether file is one of the named files or sits under a named folder."""
         return any(file == item or file.startswith(f"{item}/") for item in self._named or [])
 
-    def keeps_node(self, node: Node) -> bool:
-        """Whether a save keeps node: one read from the files, or one holding a violation of a rule that runs over the
-        whole working copy, which a validate reports wherever it is. A node of a type loaded only when asked for is never
-        kept, so a graph opened from the save holds none until asked again."""
-        if _on_demand(node):
-            return False
-        return self.reads(node) or any(violation.runs_over_all for violation in node.violations)
+    def kept_nodes(self, in_graph: PracticeNodes) -> list[Node]:
+        """The nodes of one practice a save keeps, in the order it holds them: each read from the files, or holding a
+        violation of a rule that runs over the whole working copy, which a validate reports wherever it is. A node of a
+        type loaded only when asked for is never kept, so a graph opened from the save holds none until asked again.
+        Whether a type is loaded only when asked for is asked once for each type, not of each node: a save asked it of
+        each of a hundred thousand nodes (card 2f5349326f11)."""
+        reading = in_graph.practice.reading
+        kept: list[Node] = []
+        for kind in in_graph.node_types:
+            if reading.is_on_demand(kind):
+                continue
+            kept.extend(node for node in in_graph.nodes(kind) if self.reads(node) or any(violation.runs_over_all for violation in node.violations))
+        return kept
 
     def keeps(self, edge: Edge[Node]) -> bool:
         """Whether edge joins two nodes read from the files, or one of them to its practice's root, and neither is loaded
