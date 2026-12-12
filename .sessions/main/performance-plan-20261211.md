@@ -209,3 +209,45 @@ saved graph, Clean Engineering's node pass (0.09 s) and the code-use checks' `re
 order: DDD's declaration; JsonParts.methods_set_off (4 after a refresh, 5 after a whole read); the 1,245
 conforms-to-schema differences; Clean Engineering's compared facts, call links and code read; SettledHeap.settle; the
 heavy specs holding each budget.
+
+## Done: DDD declares what it reads, measures of kept classes taken again, compared facts and checked files narrowed (54e552d3a, aa7cb0675, feaa97000, b19237223, f45f3ac57, b34e0db95)
+
+Clone, server code imported from the main checkout, the DDD reading module edited, no profiler, best of the warm runs
+(timings vary with machine load by about 10 %). Colours: <span style="color:green">green is better</span>,
+<span style="color:goldenrod">amber about the same</span>, <span style="color:red">red worse</span>.
+
+| What was timed | Before (d9d37db2e) | After (b34e0db95) | Change |
+|---|---|---|---|
+| A statement added to a body, whole refresh | 4.53 s | 3.04–3.2 s | <span style="color:green">better (a third less)</span> |
+| — DDD read again | 0.33 s | 0 s, not read | <span style="color:green">better</span> |
+| — Clean Engineering's compared facts | 0.85 s | 0.50 s | <span style="color:green">better</span> |
+| — the reach noting which nodes answer a class's facts | 0.24 s (after 54e552d3a, which added it) | almost nothing | <span style="color:green">better</span> |
+| — the part comparing each module's card with its code | 0.09 s, run on every body edit | not run unless a module's imports changed | <span style="color:green">better</span> |
+| — writing the checked files | 0.32 s | 0.25 s | <span style="color:green">better</span> |
+| A comment added mid-file, whole refresh | 3.84 s | 3.50 s | <span style="color:green">better</span> |
+| check_one_file_heavy_spec, the timed check of one file in a worker | 6.1 s (budget 10 s) | 2.9 s (budget now 4.5 s) | <span style="color:green">better (half)</span> |
+| Differences from a whole read after nine edits and put-backs | 1,251 | 0 | <span style="color:green">better</span> |
+
+- The 1,245 conforms-to-schema differences were a stale saved graph, not a wrong refresh: the clone's saved graph
+  held none of them, and a whole read of the clone with today's code finds the same 1,245 (Stories 1,033, BDD 206,
+  Clean Engineering 3, DDD 2, UX 1). The clone's saved graph was built again; a refresh now gives exactly what a whole
+  read gives.
+- A class's facts set while a refresh reads (graph_incremental_heavy_spec's TypeScript rename) reach the DDD building
+  block that is the class: each practice names the nodes that answer another practice's node's facts
+  (`PracticeReading.nodes_answering_facts_of`), and DDD renews only those blocks.
+- DDD declares what it reads of Clean Engineering (`stereotypes`, whether a model document describes a class, `owns`
+  and `returns` edges), and Stories and BDD declare `owner`, which `earlier_reads_heavy_spec` found they read.
+- A refresh takes again what a class of another file depends on and the methods one call into it can set off, when its
+  edges were linked again (JsonParts read 5 after a refresh, 4 after a whole read).
+- A compared-facts part runs again for an edge kind it follows only when such an edge came or went; a part that reads
+  an edge's facts says so (`edge_facts`), as the one finding dependencies to owned classes does. A part runs again for a
+  fact a part before it wrote only when the fact changed.
+
+Still over budget (300 ms for one file), a body statement at about 3.1 s: Clean Engineering's call links (0.53 s, every
+operation of the file linked again), compared facts (0.50 s: copied bodies, handed-down parameters and same bodies
+compare every operation of the repository), the rules (0.45 s), Clean Engineering's code read (about 0.3 s), the TDD
+overlay (0.27 s: it lists every test file from disk on each refresh, 0.09 s, and the project's ways of reaching code,
+0.08 s), writing the checked files (0.25 s: every node of the graph is asked whether the save keeps it), the measures
+(0.17 s) and SettledHeap.settle. Next in order: a per-file node index for the checked files' save; the test files the
+TDD overlay lists kept between refreshes that name only files the graph holds; copied bodies and same bodies worked out
+for the changed operations only; call links carried for the operations whose bodies did not change.

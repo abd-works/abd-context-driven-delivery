@@ -5,9 +5,10 @@ of the main session's saved graph (about 94,000 nodes over five practices) and r
 A check refreshes the edited file's nodes and runs the rules the change reaches. On 2026-12-11 one such check of a
 Python file took about 75 s in the worker: the TDD overlay walked every test file's calls (about 22 s), Stories linked
 every step again (12 s), Clean Engineering read its folder and compared every file again (12 s), and the rules over the
-whole practice ran again (9 s), so validate waited minutes behind a burst of edits. The budget below is what a check of
-one file must take for the chat bar to follow an edit; until each of those passes reads only what the edit changed, this
-spec fails and says how long the check took."""
+whole practice ran again (9 s), so validate waited minutes behind a burst of edits. On 2026-12-12 the timed check took
+2.9 s (card 2f5349326f11), so the budget below is that with a margin for a loaded machine: a change that makes the check
+slower again fails here, and says how long the check took. The plan's budget for one file is 300 ms, and the budget here
+comes down as each pass reads less."""
 
 import shutil
 import tempfile
@@ -30,7 +31,7 @@ _SAVED = _REPOSITORY / ".sessions" / "main" / "graph.json"
 # 80 s, which times how stale the saved graph is rather than a check of one file (card 0691998bc64e).
 _CHECKED = "harness/graph/json_parts.py"
 _WARMED_WITH = ["harness/graph/saved_graph.py", _CHECKED]
-_CHECK_BUDGET_SECONDS = 10.0
+_CHECK_BUDGET_SECONDS = 4.5
 # Fewer nodes than this repository's graph holds by far (about 94,000): a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000
 
@@ -88,5 +89,5 @@ with description("the check after an edit of one file, on this repository's grap
     with it("should write the nodes read from the checked file"):
         expect(_CHECKED in self.run.checked_file.read_text(encoding="utf-8")).to(be_true)
 
-    with it("should take under the budget a check of one file has, 10 seconds"):
+    with it("should take under the budget a check of one file has, 4.5 seconds"):
         expect(self.run.seconds).to(be_below(_CHECK_BUDGET_SECONDS))
