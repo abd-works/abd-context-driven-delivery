@@ -17,11 +17,12 @@ with description("the linked worktrees of a repository") as self:
     with before.each:
         self.home = ExampleHome()
         self.repo = Path(tempfile.mkdtemp()).resolve()
-        held = MockGit(self.repo)
-        held.make_clone()
+        self.held = MockGit(self.repo)
+        self.held.make_clone()
         self.worktree = Path(tempfile.mkdtemp()).resolve() / "alpha"
-        held.add_worktree("alpha", self.worktree)
-        self.worktrees = Sessions(self.repo).worktrees
+        self.held.add_worktree("alpha", self.worktree)
+        self.sessions = Sessions(self.repo)
+        self.worktrees = self.sessions.worktrees
 
     with after.each:
         self.home.close()
@@ -30,6 +31,18 @@ with description("the linked worktrees of a repository") as self:
 
     with it("should name a linked worktree as one of them"):
         expect(self.worktrees.has(self.worktree)).to(equal(True))
+
+    # A person makes a worktree beside the board, and the board's next answer, a moment later, shows it.
+    with context("made between two answers given within a moment"):
+        with before.each:
+            self.sessions.answers.begin()
+            self.worktrees.has(self.worktree)
+            self.second = self.worktree.parent / "gamma"
+            self.held.add_worktree("gamma", self.second)
+            self.sessions.answers.begin()
+
+        with it("should name the new worktree in the second answer"):
+            expect(self.worktrees.has(self.second)).to(equal(True))
 
     # A worktree made or removed on one thread forgets the listing while another thread is reading it: the reader
     # answers from the listing it read, never from the one emptied between its read and its answer.
