@@ -11,12 +11,23 @@ class BracketStructure:
         self._text = text
 
     def closing_bracket(self, open_at: int, opener: str = "{", closer: str = "}") -> int | None:
-        """The index of the bracket that closes the one at open_at; None when the text never closes it."""
+        """The index of the bracket that closes the one at open_at; None when the text never closes it. It goes from
+        one bracket of the pair to the next rather than through each character: the first refresh after a start reads
+        every collection a file assigns this way, and a step for each character took a fifth of a second (card
+        2f5349326f11)."""
+        text = self._text
         depth = 0
-        for index in range(open_at, len(self._text)):
-            depth += self._depth_change(index, opener, closer)
-            if depth == 0 and self._text[index] == closer:
-                return index
+        next_open = text.find(opener, open_at)
+        next_close = text.find(closer, open_at)
+        while next_close >= 0:
+            if 0 <= next_open < next_close:
+                depth += 1
+                next_open = text.find(opener, next_open + 1)
+                continue
+            depth -= 1
+            if depth == 0:
+                return next_close
+            next_close = text.find(closer, next_close + 1)
         return None
 
     def opening_bracket(self, close_at: int, opener: str = "(", closer: str = ")") -> int:
