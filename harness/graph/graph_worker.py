@@ -112,11 +112,16 @@ class KeptGraph:
         if order.state_file and not Path(order.state_file).is_file():
             raise AnswerGone(order.state_file)
         self._graph = Graph(order.held_practices())
-        built = self._graph.build.carry_out(order)
+        # A refresh is answered from the graph as the order sent it, so what it left as it was is that graph's and only
+        # what it changed is written again and compared (*SavedGraph* ``after_refresh``), as on a graph the worker held:
+        # writing out the whole graph and comparing every node and edge took about 2 s of the first check after a start.
+        kept = order.state if order.answers_changes else None
+        built = self._graph.build.carry_out(order, kept=kept)
         built.written_at(result)
-        changes = order.changes(built)
-        if changes is not None:
-            changes.written_at(changes_file)
+        if kept is not None:
+            changes = GraphChanges.between(kept, built)
+            if changes is not None:
+                changes.written_at(changes_file)
         return built
 
     def _holds(self, order: BuildOrder) -> bool:
