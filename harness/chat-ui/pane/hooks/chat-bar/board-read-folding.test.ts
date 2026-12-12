@@ -90,3 +90,18 @@ test('cdd tool calls made while the board is being read fold into one more read'
 
   expect(counted.reads).toBe(2)
 })
+
+test('a cdd tool call made during the read that folded the others starts one more read', async ($, on) => {
+  const { counted, answered, releaseAll } = chatWithASlowBoard(on)
+  await $.tool.call({ tool: 'mcp__plugin_cdd_cdd__queue_show', chat: 'chat-1' })
+  await untilAsked(answered)
+  await $.tool.call({ tool: 'mcp__plugin_cdd_cdd__queue_show', chat: 'chat-1' })
+  answered.splice(0).forEach(release => release())
+  await untilAsked(answered)
+
+  await $.tool.call({ tool: 'mcp__plugin_cdd_cdd__queue_show', chat: 'chat-1' })
+  await releaseAll()
+
+  expect(counted.reads).toBe(3)
+})
+
