@@ -10,14 +10,16 @@ from pathlib import Path
 from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
+from cdd_guidance.practices.clean_engineering.reading.compared_reads import FactReads
 from cdd_guidance.practices.clean_engineering.reading.kept_reads import KeptReads
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import names_any
 from cdd_guidance.practices.source_code.code_reach import CodeReach, KeptCodeFiles
 from cdd_guidance.practices.stories.model.story_map import HEADED_IN_FACT
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.tdd.tiers import TEST_CODE_SUFFIXES, is_code_file, real_resources_in, stubs_in, tier_of
-from harness.graph.graph import Graph, Node
+from harness.graph.graph import READ_AT_FIDELITY, Graph, Node
 from harness.graph.load_scope import LoadScope
+from harness.graph.rule_reach import ChangeSoFar
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.skipped_folders import scanned_files
 
@@ -37,6 +39,12 @@ _SCRIPT_CONSTRUCTOR = "constructor"
 _CAPITALISED_WORD = re.compile(r"\b[A-Z]\w+")
 # The node types a test file's code calls or reads.
 _CALLED_TYPES = ("Operation", "Property")
+# What the code under test writes on Clean Engineering's nodes, and the facts of them it reads, so a refresh that changed
+# none of those keeps what it wrote on each node read again (``TddOverlay._code_unchanged``).
+_CODE_UNDER_TEST_READS = FactReads(
+    ("reached_by_a_test", "named_by_a_test"), facts=frozenset({"body_text", "is_private", "is_property", "is_setter", "bases", READ_AT_FIDELITY})
+)
+_BODY_TEXT = "body_text"
 
 
 class TddOverlay(GraphOverlay):
@@ -75,8 +83,45 @@ class TddOverlay(GraphOverlay):
         if clean is None or clean.reading.in_graph is None:
             return
         self._read_test_code(graph, clean, texts)
-        if texts:
-            CodeUnderTest(graph, clean, texts.read, self._test_file_calls).record()
+        if not texts:
+            return
+        change = self._code_unchanged(graph, clean)
+        if change is not None and self._test_file_calls.kept_through(change.pairs, clean.reading, texts.read) and CodeReach.of(graph).carries(clean.reading.in_graph):
+            _CODE_UNDER_TEST_READS.carry(change.pairs)
+            return
+        CodeUnderTest(graph, clean, texts.read, self._test_file_calls).record()
+
+    def _code_unchanged(self, graph: Graph, clean: CleanEngineering) -> ChangeSoFar | None:
+        """What the refresh under way changed in Clean Engineering, when it changed nothing the code under test reads
+        but what each test file calls and what the project's ways reach, which the overlay asks of each after: the
+        refresh names only code files that are no test or example code, each still there with nodes the graph held,
+        whose nodes are each read again under the identity of one it replaces, no node coming or going, no edge
+        joining other nodes, and no fact the code under test reads changing, a body set to other text that is written
+        still or empty still left in. None otherwise, and on a whole read: a comment added to one file worked out what
+        every test reaches again, over every operation of the repository (card 2f5349326f11)."""
+        change = graph.build.change_so_far(clean)
+        if change is None or change.types or change.joined_kinds is None or change.joined_kinds:
+            return None
+        changed = change.facts & _CODE_UNDER_TEST_READS.facts
+        if changed - {_BODY_TEXT} or (changed and not self._bodies_written_alike(change.pairs)):
+            return None
+        reading = clean.reading
+        named = reading.scope.named or []
+        held = reading.in_graph.loading.from_root(named)
+        if not named or len(held) != len(named) or not all(Path(path).is_file() for path in named):
+            return None
+        test_code = reading.test_code
+        if any(file not in change.dropped_files or not is_code_file(file) or test_code.is_test_code(file) or test_code.is_example_code(file) for file in held):
+            return None
+        return change
+
+    def _bodies_written_alike(self, pairs: list[tuple[Node, Node]]) -> bool:
+        """Whether each node read again with another body is written still, or empty still, as its predecessor was: the
+        only thing the code under test reads of a body of production code."""
+        return all(self._body_empty(before) == self._body_empty(now) for before, now in pairs if before.get_fact(_BODY_TEXT) != now.get_fact(_BODY_TEXT))
+
+    def _body_empty(self, operation: Node) -> bool:
+        return bool(_EMPTY_BODY.match(str(operation.get_fact(_BODY_TEXT) or "").strip()))
 
     def _read_test_code(self, graph: Graph, clean: CleanEngineering, texts: TestFileTexts) -> None:
         """Add the text of each file of test code Clean Engineering's reading names under the graph's folder, which a
@@ -303,6 +348,27 @@ class TestFileCalls:
             walked[file] = kept
         self._calls = walked
         return [member for _text, members, _unreached in walked.values() for member in members]
+
+    def kept_through(self, pairs: list[tuple[Node, Node]], clean_reading, texts: dict[str, str]) -> bool:
+        """Whether every test file in texts calls what it called when last walked, through a refresh that read each node
+        of pairs again in place of the node of the same identity it replaces: each member a file called moves to the node
+        read again in its place, and no file need be walked again (``_may_call_others``). A file not walked before, or
+        one that may call others now, answers no; ``called`` walks it."""
+        self._forget_on_whole_read(clean_reading)
+        moved = {id(before): now for before, now in pairs}
+        if moved:
+            self._calls = {file: (text, [moved.get(id(member), member) for member in members], unreached) for file, (text, members, unreached) in self._calls.items()}
+        relinked = clean_reading.relinked_files if self._relinked is not clean_reading.relinked_files else None
+        in_graph = clean_reading.in_graph
+        held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
+        for file, text in texts.items():
+            if not is_code_file(file):
+                continue
+            kept = self._calls.get(file)
+            if kept is None or self._may_call_others(file, text, kept, relinked, held):
+                return False
+        self._relinked = clean_reading.relinked_files
+        return True
 
     def _forget_on_whole_read(self, clean_reading) -> None:
         """Forget every file walked when the graph is another, or Clean Engineering read the whole of it again since."""

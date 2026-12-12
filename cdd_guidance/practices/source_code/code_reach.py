@@ -107,10 +107,9 @@ class CodeReach:
     # What the ways reach in each graph, with the count of the graph's nodes and edges and the config's ways it was
     # worked out for, which goes when the graph does.
     _KEPT: weakref.WeakKeyDictionary[Graph, tuple[int, Any, CodeReach]] = weakref.WeakKeyDictionary()
-    # What the ways reached among each graph's members the last time it was worked out, by the member's id, with what
-    # that answer read (*ReachedMember*), and the ways, registered names and instructed calls it was worked out under.
-    # Kept for each practice whose members were asked about, by its key.
-    _ANSWERS: weakref.WeakKeyDictionary[Graph, dict[str, tuple[tuple, dict[int, ReachedMember]]]] = weakref.WeakKeyDictionary()
+    # What the ways reached among each graph's members the last time it was worked out (*KeptAnswers*). Kept for each
+    # practice whose members were asked about, by its key.
+    _ANSWERS: weakref.WeakKeyDictionary[Graph, dict[str, KeptAnswers]] = weakref.WeakKeyDictionary()
 
     def __init__(self, graph: Graph, ways: WaysCodeIsReached) -> None:
         self._graph = graph
@@ -172,11 +171,15 @@ class CodeReach:
         are the same nodes (``_classes_read_around``), under the same ways, registered names and instructed calls, keeps
         that answer: a refresh reads only some files again, and every node of the rest is the node it was, while working
         each of tens of thousands of members out again took about half a second of each refresh (card 2f5349326f11)."""
-        practice = operations[0].practice.key if operations and operations[0].practice is not None else ""
+        guidance = operations[0].practice if operations else None
+        practice = guidance.key if guidance is not None else ""
         answered = self._ANSWERS.setdefault(self._graph, {})
         under = self._answered_under()
         held = answered.get(practice)
-        before = held[1] if held is not None and held[0] == under else {}
+        kept_answers = held if held is not None and held.under == under else KeptAnswers(under)
+        if guidance is not None:
+            kept_answers = kept_answers.carried(self._graph.build.change_so_far(guidance), self._decorators_of) or kept_answers
+        before = kept_answers.answers
         names_by_class: dict[int, set[str]] = {}
         published_by_class: dict[int, set[str]] = {}
         owners: list[Node | None] = []
@@ -202,8 +205,42 @@ class CodeReach:
             answers[id(operation)] = ReachedMember(operation, operation.source.start_line, publishes, owner, around, reached)
             if reached:
                 found.append(operation)
-        answered[practice] = (under, answers)
+        answered[practice] = KeptAnswers(under, answers, self._decorators_read(operations, kept_answers.decorators))
         return found
+
+    def _decorators_read(self, operations: list[Node], kept: dict[int, tuple[Node, frozenset[str]]]) -> dict[int, tuple[Node, frozenset[str]]]:
+        """The decorators each member of operations, and each class read around its class, was answered under: those
+        read now, else those kept for the same node from an answer before, which it still answers."""
+        read = self._decorators
+        found: dict[int, tuple[Node, frozenset[str]]] = {}
+        nodes = [*operations, *(each for around in self._read_around.values() for each in around)]
+        for node in nodes:
+            key = id(node)
+            if key in found:
+                continue
+            if key in read:
+                found[key] = (node, frozenset(read[key]))
+            else:
+                entry = kept.get(key)
+                if entry is not None and entry[0] is node:
+                    found[key] = entry
+        return found
+
+    def carries(self, nodes: PracticeNodes) -> bool:
+        """Whether what the ways reached among the members of nodes' practice when last asked moves to the nodes the
+        refresh under way read again (*KeptAnswers*), under the same ways, registered names and instructed calls, so it
+        reaches what it reached; it moves them when it does. A reading that worked out a fact from what the ways reach,
+        as the TDD overlay does whether a test reaches each operation, keeps what it found on each node read again."""
+        practice = nodes.practice
+        answered = self._ANSWERS.get(self._graph, {})
+        held = answered.get(practice.key)
+        if held is None or held.under != self._answered_under():
+            return False
+        carried = held.carried(self._graph.build.change_so_far(practice), self._decorators_of)
+        if carried is None:
+            return False
+        answered[practice.key] = carried
+        return True
 
     def _answered_under(self) -> tuple:
         """What an answer about any member reads besides the member and the classes around it: the ways, the names the
@@ -416,6 +453,48 @@ class CodeReach:
         return self._texts[file]
 
 
+class KeptAnswers:
+    """What ``CodeReach.operations`` answered about one practice's members the last time it was asked: the ways,
+    registered names and instructed calls it was answered under, what it answered of each member by the member's id
+    (*ReachedMember*), and the decorators each member and each class read around a member's class held then, by the
+    node's id, with the node, since a refresh reads the decorators from the file's text, which no fact of a node keeps."""
+
+    def __init__(
+        self, under: tuple, answers: dict[int, ReachedMember] | None = None, decorators: dict[int, tuple[Node, frozenset[str]]] | None = None
+    ) -> None:
+        self.under = under
+        self.answers = answers or {}
+        self.decorators = decorators or {}
+
+    def carried(self, change, decorators_of) -> KeptAnswers | None:
+        """These answers, each moved to the nodes a refresh read again under the identities of those it read (change, a
+        *ChangeSoFar*): a refresh of one file reads each of its nodes again, and working out each member of that file,
+        and of every class extending or extended by one of its classes, again took a tenth of a second and more of a
+        refresh that added a comment (card 2f5349326f11). They move only when no node came or went, no class's bases
+        changed, and each node read again holds the decorators (decorators_of) its predecessor held when it was asked;
+        otherwise they stay as they are, so the members of the file read again are worked out again. An answer moved is
+        kept still only when the classes around the member's class are those it read (``ReachedMember.read_around``).
+        Themselves when there is nothing to move; none when they cannot move."""
+        if change is None or not change.pairs or not self.answers:
+            return self
+        if change.types or "bases" in change.facts:
+            return None
+        moved = {id(before): now for before, now in change.pairs}
+        decorators = dict(self.decorators)
+        for before, now in change.pairs:
+            entry = decorators.pop(id(before), None)
+            if entry is None or entry[0] is not before:
+                continue
+            if frozenset(decorators_of(now)) != entry[1]:
+                return None
+            decorators[id(now)] = (now, entry[1])
+        answers: dict[int, ReachedMember] = {}
+        for answer in self.answers.values():
+            moved_answer = answer.moved(moved)
+            answers[id(moved_answer.member)] = moved_answer
+        return KeptAnswers(self.under, answers, decorators)
+
+
 class ReachedMember:
     """What the ways reached of one member, as ``CodeReach.operations`` last answered it: the member and the line it
     started at, whether a decorator on it publishes it, its class and the classes read around that class, and whether a
@@ -428,6 +507,17 @@ class ReachedMember:
         self.owner = owner
         self.around = around
         self.reached = reached
+
+    def moved(self, moved: dict[int, Node]) -> ReachedMember:
+        """This answer of the nodes a refresh read again in place of those it answered of, by the id of the node each
+        replaces; itself when it answered of none of them. The member moved takes the line it starts at now."""
+        member = moved.get(id(self.member), self.member)
+        owner = moved.get(id(self.owner), self.owner) if self.owner is not None else None
+        around = tuple(moved.get(id(each), each) for each in self.around)
+        if member is self.member and owner is self.owner and all(now is then for now, then in zip(around, self.around)):
+            return self
+        line = member.source.start_line if member is not self.member else self.line
+        return ReachedMember(member, line, self.published, owner, around, self.reached)
 
     def is_of(self, member: Node) -> bool:
         """Whether this answers member: the same node, at the same line."""

@@ -100,8 +100,14 @@ class RuleReach:
     def setting_fact(self, node: Node, key: str, held: object, fact: object) -> None:
         """Note that node is about to hold fact under key in place of held: a fact set to another value on a node the
         graph held before the refresh, as a folder's imports are set again when one of its files is read again."""
-        if id(node) in self._records_before and held != fact and node.practice is not None:
+        if id(node) in self._records_before and node.practice is not None and held != fact and self._means_another(held, fact):
             self._facts_set.setdefault(node.practice, set()).add(key)
+
+    def _means_another(self, held: object, fact: object) -> bool:
+        """Whether fact means another value than held as the graph saves and compares them, as text: a folder's imports
+        set again as lists where a read made them tuples mean the same, and counting them as changed ran every reading
+        that reads them again after a comment was added to a file (card 2f5349326f11)."""
+        return _RECORD_TEXT.encode([held]) != _RECORD_TEXT.encode([fact])
 
     def so_far(self, practice: PracticeGuidance) -> ChangeSoFar:
         """What the refresh changed in practice by now, while its readings still read: each node it read again under
@@ -127,20 +133,30 @@ class RuleReach:
             pairs.append((before, node))
             facts |= self._facts_between(records[id(before)], self._record(node))
         types |= {node.type for node in went.values()}
-        return ChangeSoFar(pairs, types, facts, self._edge_kinds_so_far(practice), dropped_files)
+        edge_kinds, joined_kinds = self._edge_kinds_so_far(practice)
+        return ChangeSoFar(pairs, types, facts, edge_kinds, joined_kinds, dropped_files)
 
-    def _edge_kinds_so_far(self, practice: PracticeGuidance) -> set[str] | None:
+    def _edge_kinds_so_far(self, practice: PracticeGuidance) -> tuple[set[str] | None, set[str] | None]:
         """The kinds of practice's edges that came, went or changed their facts so far, from its log as ``_changed_keys``
-        reads it; none when no log holds them."""
+        reads it, and the kinds of those that came or went between other nodes, their facts left out, so an edge whose
+        facts alone changed, as the lines an invokes edge keeps after a comment moved them, counts among the first and
+        not the second; none for both when no log holds them."""
         log = practice.reading.in_graph.edge_index.logged_so_far()
         if log is None:
-            return None
+            return None, None
         first: dict[EdgeKey, str] = {}
         last: dict[EdgeKey, str] = {}
+        joins_first: dict[tuple, str] = {}
+        joins_last: dict[tuple, str] = {}
         for change, key, _edge in log:
             first.setdefault(key, change)
             last[key] = change
-        return {key[1] for key, change in last.items() if first[key] == change}
+            join = key[:3]
+            joins_first.setdefault(join, change)
+            joins_last[join] = change
+        changed = {key[1] for key, change in last.items() if first[key] == change}
+        joined = {join[1] for join, change in joins_last.items() if joins_first[join] == change}
+        return changed, joined
 
     def same_again(self, practice: PracticeGuidance) -> list[tuple[Node, Node]]:
         """Each node of practice the refresh dropped, with the node it read again under the same identity, in the same
@@ -297,17 +313,26 @@ class ChangeSoFar:
     """What a refresh changed in one practice while its readings still read (``RuleReach.so_far``), for a reading that
     works a fact out over the whole practice to tell whether what it reads changed: each node read again with the node
     of the same identity it replaces, the types of the nodes that came or went with no such pair, the names of the facts
-    that changed, the kinds of the edges that changed, none for every kind, and the files the nodes it dropped were
-    read from."""
+    that changed, the kinds of the edges that changed, none for every kind, the kinds of those that join other nodes now
+    (a reading that reads no edge facts asks only these), and the files the nodes it dropped were read from."""
 
     def __init__(
-        self, pairs: list[tuple[Node, Node]], types: set[str], facts: set[str], edge_kinds: set[str] | None, dropped_files: set[str]
+        self,
+        pairs: list[tuple[Node, Node]],
+        types: set[str],
+        facts: set[str],
+        edge_kinds: set[str] | None,
+        joined_kinds: set[str] | None,
+        dropped_files: set[str],
     ) -> None:
         self.pairs = pairs
         self.types = types
         self.facts = facts
         self.edge_kinds = edge_kinds
         self.dropped_files = dropped_files
+        # The kinds of the edges that came or went between other nodes, an edge whose facts alone changed left out; none
+        # for every kind, as edge_kinds.
+        self.joined_kinds = joined_kinds
 
     def reaches(self, types: frozenset[str], facts: frozenset[str], edge_kinds: frozenset[str]) -> bool:
         """Whether a node of one of types came or went, one of facts changed, or an edge of one of edge_kinds did."""

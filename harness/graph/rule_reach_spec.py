@@ -233,3 +233,85 @@ with description("a graph refreshed with one file whose nodes are read again as 
 
     with it("should hold the violations a fresh build of the changed files finds"):
         expect(_violations(self.held)).to(equal(_violations(self.fresh)))
+
+
+def _change_so_far(changed) -> "ChangeSoFar":
+    """What a refresh started over the shop changed so far, once changed has changed the shop's practice."""
+    held, reach = _reach_over_shop()
+    changed(held)
+    return reach.so_far(held.practice)
+
+
+def _facts_of_edge_changed(held: RuleFixture) -> None:
+    edge = _edge_to(held, "total")
+    held.practice.reading.in_graph.edge_index.record(edge.type, edge.parent, edge.child, {"line": [42]})
+
+
+def _edge_dropped(held: RuleFixture) -> None:
+    held.practice.reading.in_graph.edge_index.drop_edges([_edge_to(held, "total")])
+
+
+def _reach_kept_by_build(held: RuleFixture) -> "RuleReach":
+    """A reach of a refresh started over held's graph and kept by its build, as a refresh keeps it while its readings
+    read, so each fact set on a node is noted in it."""
+    from harness.graph.rule_reach import RuleReach
+
+    graph = held.practice.reading.graph
+    reach = graph.build._reach = RuleReach(graph)
+    return reach
+
+
+def _node_called(held: RuleFixture, name: str):
+    return next(node for node in held.practice.reading.in_graph.nodes() if node.name == name)
+
+
+# Card 2f5349326f11: a comment written mid-file moves the lines an invokes edge keeps, and a comment at the end of a file
+# sets its folder's imports again as lists where a read made them tuples; neither joins any nodes in another way, so a
+# reading that reads which nodes an edge joins, and no edge facts, need not work its facts out again.
+with description("what a refresh changed so far in a practice (ChangeSoFar)") as self:
+    with context("with an edge whose facts alone changed"):
+        with before.all:
+            self.change = _change_so_far(_facts_of_edge_changed)
+            self.kind = _edge_to(practice_from_files(_SHOP), "total").kind
+
+        with it("should count the edge's kind among the kinds whose edges changed"):
+            expect(self.change.edge_kinds).to(contain(self.kind))
+
+        with it("should not count it among the kinds whose edges join other nodes"):
+            expect(self.change.joined_kinds).to(be_empty)
+
+    with context("with an edge dropped"):
+        with before.all:
+            self.change = _change_so_far(_edge_dropped)
+            self.kind = _edge_to(practice_from_files(_SHOP), "total").kind
+
+        with it("should count the edge's kind among the kinds whose edges join other nodes"):
+            expect(self.change.joined_kinds).to(equal({self.kind}))
+
+    with context("with a fact set again to a value that means the same, a list in place of a tuple"):
+        with before.all:
+            def set_again(held: RuleFixture) -> None:
+                _node_called(held, "Ledger").set_fact("weights", [1, 2])
+
+            def made(held: RuleFixture) -> None:
+                _node_called(held, "Ledger").set_fact("weights", (1, 2))
+
+            held = practice_from_files(_SHOP)
+            made(held)
+            reach = _reach_kept_by_build(held)
+            set_again(held)
+            self.change = reach.so_far(held.practice)
+
+        with it("should not count the fact as changed"):
+            expect(self.change.facts).to(be_empty)
+
+    with context("with a fact set to another value"):
+        with before.all:
+            held = practice_from_files(_SHOP)
+            _node_called(held, "Ledger").set_fact("weights", (1, 2))
+            reach = _reach_kept_by_build(held)
+            _node_called(held, "Ledger").set_fact("weights", [1, 3])
+            self.change = reach.so_far(held.practice)
+
+        with it("should count the fact as changed"):
+            expect(self.change.facts).to(equal({"weights"}))

@@ -213,6 +213,32 @@ def _reached(files: dict[str, str]) -> tuple[list[str], list[str]]:
     return sorted(node.name for node in operations), sorted(node.name for node in classes)
 
 
+class _AskedAfterRefresh:
+    """What the ways reach after the project is read whole, asked once, and one file is written again and refreshed: the
+    files whose members were worked out again, the names of the members reached, and those working every member out
+    again reaches."""
+
+    def __init__(self, file: str, text: str) -> None:
+        fixture = RuleFixture(CleanEngineering, {**_FILES, ".context/config.json": json.dumps({"code_reach": _WAYS})})
+        reading = fixture.practice.reading
+        members = lambda: [*reading.in_graph.nodes("Operation"), *reading.in_graph.nodes("Property")]
+        CodeReach.of(reading.graph).reached_in(reading.in_graph)
+        (fixture.root / file).write_text(text, encoding="utf-8")
+        worked_out: list[str] = []
+        reaches = CodeReach._reaches_operation
+        CodeReach._reaches_operation = lambda reach, member, names: (worked_out.append(member.source.file), reaches(reach, member, names))[1]
+        try:
+            # The refresh's checks of unused code ask what the ways reach.
+            reading.graph.refresh([str(fixture.root / file)])
+            self.reached = sorted(node.name for node in CodeReach.of(reading.graph).operations(members()))
+        finally:
+            CodeReach._reaches_operation = reaches
+        self.worked_out = sorted(set(worked_out))
+        fresh = CodeReach(reading.graph, WaysCodeIsReached(_WAYS))
+        CodeReach._ANSWERS.pop(reading.graph, None)
+        self.fresh = sorted(node.name for node in fresh.operations(members()))
+
+
 with description("the ways a project reaches code") as self:
     with context("that its config names"):
         with before.all:
@@ -348,33 +374,42 @@ with description("the ways a project reaches code") as self:
                 (self.fixture.root / ".context" / "config.json").write_text(json.dumps({"code_reach": _WAYS}), encoding="utf-8")
 
     # Card 2f5349326f11: a refresh reads one file again, and every node of the rest is the node it was, so a member
-    # whose class and the classes around it are the same nodes keeps what the ways reached of it.
+    # whose class and the classes around it are the same nodes keeps what the ways reached of it; a node read again
+    # under the identity of one it replaces, holding the decorators that one held, takes its answer, so a comment added
+    # to a file works out none of its members again.
     with context("that its config names, asked again after a refresh of one file"):
-        with before.all:
-            fixture = RuleFixture(CleanEngineering, {**_FILES, ".context/config.json": json.dumps({"code_reach": _WAYS})})
-            reading = fixture.practice.reading
-            members = lambda: [*reading.in_graph.nodes("Operation"), *reading.in_graph.nodes("Property")]
-            CodeReach.of(reading.graph).reached_in(reading.in_graph)
-            (fixture.root / "shop.py").write_text(_SHOP + "\n# priced in cents\n", encoding="utf-8")
-            worked_out: list[str] = []
-            reaches = CodeReach._reaches_operation
-            CodeReach._reaches_operation = lambda reach, member, names: (worked_out.append(member.source.file), reaches(reach, member, names))[1]
-            try:
-                # The refresh's checks of unused code ask what the ways reach.
-                reading.graph.refresh([str(fixture.root / "shop.py")])
-                self.reached = sorted(node.name for node in CodeReach.of(reading.graph).operations(members()))
-            finally:
-                CodeReach._reaches_operation = reaches
-            self.worked_out = sorted(set(worked_out))
-            fresh = CodeReach(reading.graph, WaysCodeIsReached(_WAYS))
-            CodeReach._ANSWERS.pop(reading.graph, None)
-            self.fresh = sorted(node.name for node in fresh.operations(members()))
+        with context("that adds a comment above its classes, moving their lines"):
+            with before.all:
+                self.asked = _AskedAfterRefresh("shop.py", _SHOP.replace("@agent_toolset", "# a shop of one till\n@agent_toolset"))
 
-        with it("should work out again only the members of the file read again"):
-            expect(self.worked_out).to(equal(["shop.py"]))
+            with it("should work out no member again"):
+                expect(self.asked.worked_out).to(equal([]))
 
-        with it("should reach what working every member out again reaches"):
-            expect(self.reached).to(equal(self.fresh))
+            with it("should reach what working every member out again reaches"):
+                expect(self.asked.reached).to(equal(self.asked.fresh))
+
+        with context("that publishes one more of its operations"):
+            with before.all:
+                self.asked = _AskedAfterRefresh("shop.py", _SHOP.replace("    def tidy", "    @agent_tool\n    def tidy"))
+
+            with it("should work out again only the members of the file read again"):
+                expect(self.asked.worked_out).to(equal(["shop.py"]))
+
+            with it("should reach the operation published now"):
+                expect("tidy" in self.asked.reached).to(equal(True))
+
+            with it("should reach what working every member out again reaches"):
+                expect(self.asked.reached).to(equal(self.asked.fresh))
+
+        with context("that takes away the decorator a class was joined with its framework's base by"):
+            with before.all:
+                self.asked = _AskedAfterRefresh("probes.py", _PROBES.replace("@agent_toolset\n", ""))
+
+            with it("should no longer reach the member the framework called through that decorator"):
+                expect("for_call" in self.asked.reached).to(equal(False))
+
+            with it("should reach what working every member out again reaches"):
+                expect(self.asked.reached).to(equal(self.asked.fresh))
 
     # A graph that read no folder belongs to no project, so it reads no config, whatever folder the process runs in.
     with context("of a graph that read no folder"):
