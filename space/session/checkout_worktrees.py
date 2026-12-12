@@ -7,7 +7,6 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from space.session.session_checkout import names_ticket
 
 if TYPE_CHECKING:
     from space.session.sessions import Sessions
@@ -36,15 +35,6 @@ class CheckoutWorktrees:
         """The linked worktree of the branch called exactly name, as git lists them now; none when no linked worktree
         has it."""
         return self._read()[1].get(name)
-
-    def of_branch(self, name: str) -> Path | None:
-        """The linked worktree of the branch called name, else of the one branch whose name holds name as a whole word,
-        as git lists them now; none when no linked worktree has either."""
-        listed = self._read()[1]
-        if name in listed:
-            return listed[name]
-        matches = [folder for branch, folder in listed.items() if names_ticket(branch, name)]
-        return matches[0] if len(matches) == 1 else None
 
     def has(self, folder: Path) -> bool:
         """Whether folder is a linked worktree of this repository, as git lists them now: a folder a session's record

@@ -1,5 +1,6 @@
 """BDD development — a session opens each practice with its graph."""
 import json
+import logging
 import os
 import shutil
 import sys
@@ -2240,12 +2241,33 @@ with description("a session switched to without a name"):
 
 
 
-def open_beside(spec, ticket: str, branch: str) -> None:
+def open_beside(spec, ticket: str, branch: str, recorded: bool = True) -> None:
     """Another open ticket, ticket, working on branch in a worktree of its own kept in ``spec.others``, its branch
-    recorded as the board's open records it."""
+    recorded as the board's open records it, unless recorded is false: a chat the desktop app started has a worktree
+    before any open records it."""
     Sessions(spec.repo).create(ticket)
     spec.held.add_worktree(branch, spec.others / branch.replace("/", "-"))
-    Sessions(spec.repo).named(ticket).record.update(lambda fields: setattr(fields, "branch", branch), f"branch {branch}")
+    if recorded:
+        Sessions(spec.repo).named(ticket).record.update(lambda fields: setattr(fields, "branch", branch), f"branch {branch}")
+
+
+class LoggedWarnings(logging.Handler):
+    """The warnings one logger writes while the block runs, as text."""
+
+    def __init__(self, logger_name: str) -> None:
+        super().__init__(logging.WARNING)
+        self._logger = logging.getLogger(logger_name)
+        self.text = ""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.text += record.getMessage() + "\n"
+
+    def __enter__(self) -> "LoggedWarnings":
+        self._logger.addHandler(self)
+        return self
+
+    def __exit__(self, *failure) -> None:
+        self._logger.removeHandler(self)
 
 
 def linked(link: Path, folder: Path) -> None:
@@ -2307,6 +2329,49 @@ with description("a ticket's session whose own branch is checked out in no workt
         with it("should have no worktree of its own"):
             expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
 
+    # A ticket's name held more fully by another's is that ticket's even before its record names its branch.
+    with context("beside another open ticket whose name holds its own, that recorded no branch yet"):
+        with before.each:
+            open_beside(self, "alpha-2", "alpha-2", recorded=False)
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
+    with context("beside the desktop app's branch of another open ticket whose name holds its own, that recorded no branch yet"):
+        with before.each:
+            open_beside(self, "alpha-2", "claude/alpha-2-cef4bc", recorded=False)
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
+    # A ticket closed with its worktree kept still owns its branch: the open ticket would read and write in the closed
+    # one's folder.
+    with context("beside a closed ticket whose name holds its own, whose worktree its close kept"):
+        with before.each:
+            open_beside(self, "alpha-2", "alpha-2")
+            Sessions(self.repo).named("alpha-2").folder.move_to_closed()
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
+    with context("beside a closed ticket that recorded a branch holding its name, whose worktree its close kept"):
+        with before.each:
+            open_beside(self, "gamma", "claude/alpha-cef4bc")
+            Sessions(self.repo).named("gamma").folder.move_to_closed()
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
+    # A record nobody can read may name any branch as its own, so no branch that only holds the ticket's name is taken
+    # while one is unreadable.
+    with context("beside another open ticket whose record nobody can read"):
+        with before.each:
+            open_beside(self, "gamma", "claude/alpha-cef4bc")
+            (self.repo / ".sessions" / "gamma" / "session.json").write_text("{ half written", encoding="utf-8")
+
+        with it("should have no worktree of its own"):
+            expect(Sessions(self.repo).named("alpha").checkout.own_worktree).to(equal(None))
+
     with context("beside the desktop app's branch made for it, which no other open ticket owns"):
         with before.each:
             self.worktree = self.others / "claude-alpha-cef4bc"
@@ -2314,6 +2379,14 @@ with description("a ticket's session whose own branch is checked out in no workt
 
         with it("should take that branch's worktree as its own"):
             expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
+
+        # The desktop app's suffix is no ticket's name, even when a ticket is called by a word of it.
+        with context("beside an open ticket called by a word of the branch's suffix"):
+            with before.each:
+                Sessions(self.repo).create("cef4bc")
+
+            with it("should still take that branch's worktree as its own"):
+                expect(Sessions(self.repo).named("alpha").checkout.own_worktree.root).to(equal(self.worktree))
 
 
 # The Claude desktop app names a chat's worktree branch around its ticket's name, claude/<name>-<suffix>: a chat there
@@ -2359,6 +2432,37 @@ with description("a chat in a worktree the desktop app made") as self:
 
         with it("should work on that ticket"):
             expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+
+        with context("beside an open ticket called by a word of the branch's suffix"):
+            with before.each:
+                Sessions(self.repo).create("cef4bc")
+
+            with it("should still work on the ticket the branch starts with"):
+                expect(Sessions(self.worktree).current().name).to(equal("alpha"))
+
+        with context("beside another open ticket whose record nobody can read"):
+            with before.each:
+                Sessions(self.repo).create("gamma")
+                (self.repo / ".sessions" / "gamma" / "session.json").write_text("{ half written", encoding="utf-8")
+
+            with it("should work on no ticket, since that record may name the branch"):
+                expect(Sessions(self.worktree).current().name).not_to(equal("alpha"))
+
+            with it("should log which record nobody can read"):
+                with LoggedWarnings("space.session.sessions") as logged:
+                    Sessions(self.worktree).current()
+                expect(logged.text).to(contain(str(Path(".sessions") / "gamma" / "session.json")))
+
+    with context("on a branch a closed ticket recorded, whose worktree its close kept"):
+        with before.each:
+            Sessions(self.repo).create("gamma")
+            Sessions(self.repo).named("gamma").record.update(lambda fields: setattr(fields, "branch", "claude/alpha-cef4bc"), "branch")
+            Sessions(self.repo).named("gamma").folder.move_to_closed()
+            self.worktree = self.others / "claude-alpha-cef4bc"
+            self.held.add_worktree("claude/alpha-cef4bc", self.worktree)
+
+        with it("should not work on the open ticket whose name the branch holds"):
+            expect(Sessions(self.worktree).current().name).not_to(equal("alpha"))
 
 
 with description("a session read for a board") as self:

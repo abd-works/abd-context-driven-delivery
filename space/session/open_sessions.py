@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Callable, ClassVar
 from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.name import Name
 from space.session.session import MAIN_SESSION_NAME, Session
-from space.session.session_checkout import ticket_held_most_fully
 from space.session.session_record import SESSION_FILE
 from space.work_state import WorkState
 
@@ -118,24 +117,16 @@ class OpenSessions:
 
     def _ticket_of_worktree(self) -> Session | None:
         """The ticket whose own worktree these sessions serve: a chat there works on that ticket, whatever any chat
-        chose to open. The worktree's branch is the ticket's whose record names it, else the one's named as it, else
-        the one's whose name it holds most fully, as the desktop app's claude/alpha-2-cef4bc is alpha-2's beside alpha.
-        None in the repository's own folder, and in a worktree whose branch names no ticket, or two alike."""
+        chose to open: the open ticket the worktree's branch belongs to (*BranchOwners*), as the desktop app's
+        claude/alpha-2-cef4bc is alpha-2's beside alpha. None in the repository's own folder, and in a worktree whose
+        branch belongs to no open ticket, or cannot be told."""
         sessions = self._sessions
         repo = sessions.repo
         if not repo.is_linked_worktree or not repo.is_on_branch:
             # A worktree on no branch, such as one detached at a commit, names no ticket.
             return None
-        branch = repo.current_branch.name
-        tickets = sessions.listing.open_names()
-        recorded = sessions.listing.open_branches().get(branch)
-        if recorded is not None:
-            return sessions.named(recorded)
-        if branch in tickets:
-            return sessions.named(branch)
-        # The Claude desktop app names a branch around the ticket's name, such as claude/checkout-flow-cef4bc.
-        holding = ticket_held_most_fully(branch, tickets)
-        return sessions.named(holding) if holding is not None else None
+        owner = sessions.listing.branch_owners().owner_of(repo.current_branch.name)
+        return sessions.named(owner) if owner is not None and owner in sessions.listing.open_names() else None
 
     def switch(self, name: str, workpath: Path | None, create: bool, call: ToolCall | None) -> SwitchedSession:
         """Open the session called name for the call's chat; a name no session has is made only when create asks for

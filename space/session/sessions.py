@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from functools import cached_property
 from pathlib import Path
 
-from harness.installation.json_file import JsonFile, JsonFileUnreadable
+from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileUnreadable
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import tool_subject
 from harness.agent_tools.chat_pointer import ChatPointer
@@ -23,8 +24,11 @@ from harness.process.answer_reads import HeldForAnswer, ServedAnswers
 from space.session.open_sessions import OpenSessions
 from space.session.session import MAIN_SESSION_NAME, Session, SessionNotFoundError
 from space.session.session_record import SESSION_FILE, SessionFields
+from space.session.branch_owners import BranchOwners
 from space.session.checkout_worktrees import CheckoutWorktrees
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER, WorkState
+
+logger = logging.getLogger(__name__)
 
 BACKLOG_FOLDER = "_backlog"
 # Folders in `.sessions` whose names start with this are the ones the sessions share, such as the backlog.
@@ -231,8 +235,12 @@ class SessionListing:
         self._sessions = sessions
         # The open sessions' folders, listed once for each answer that asks.
         self._open_folders = HeldForAnswer[list[Path]]()
-        # The branch each open session's record names, read once for each answer that asks.
-        self._open_branches = HeldForAnswer[dict[str, str]]()
+        # Which session each branch belongs to, worked out once for each answer that asks.
+        self._branch_owners = HeldForAnswer[BranchOwners]()
+        # Each work session's session.json, read again only once it changes, by the session's folder.
+        self._records: dict[Path, HeldJsonFile] = {}
+        # The records found unreadable, each logged once until it reads again.
+        self._logged_unreadable: set[Path] = set()
 
     def work_folders(self) -> list[Path]:
         open_folders = self._open()
@@ -259,27 +267,45 @@ class SessionListing:
         """The names of the open work sessions in the repository's own .sessions."""
         return [folder.name for folder in self._open()]
 
-    def open_branches(self) -> dict[str, str]:
-        """The name of the open session whose record names each branch as its own, by that branch, read from their
-        session.json files alone: a session made to read its record would find its own branch, which asks this again. A
-        record nobody can read names no branch here; the board reports it by name where it lists that session."""
-        return dict(self._open_branches.get(self._sessions.answers.current, self._read_open_branches))
+    def branch_owners(self) -> BranchOwners:
+        """Which work session, open or closed, each branch belongs to, from the sessions' names and what their records
+        name, read from their session.json files alone: a session made to read its record would find its own branch,
+        which asks this again. A closed session whose close kept its worktree still owns its branch."""
+        return self._branch_owners.get(self._sessions.answers.current, self._read_branch_owners)
 
     def forget(self) -> None:
         """List the open sessions again at the next ask: a session's folder was just moved or removed."""
         self._open_folders.drop()
-        self._open_branches.drop()
+        self._branch_owners.drop()
 
-    def _read_open_branches(self) -> dict[str, str]:
+    def _read_branch_owners(self) -> BranchOwners:
         recorded: dict[str, str] = {}
-        for folder in self._open():
+        unreadable: list[str] = []
+        folders = self.work_folders()
+        for folder in folders:
             try:
-                branch = str(SessionFields(JsonFile(folder / SESSION_FILE).read()).branch or "")
-            except JsonFileUnreadable:
+                branch = str(SessionFields(self._record_of(folder).read()).branch or "")
+            except JsonFileUnreadable as failure:
+                self._log_unreadable(folder, failure)
+                unreadable.append(folder.name)
                 continue
+            self._logged_unreadable.discard(folder)
             if branch:
                 recorded[branch] = folder.name
-        return recorded
+        return BranchOwners((folder.name for folder in folders), recorded, unreadable)
+
+    def _record_of(self, folder: Path) -> HeldJsonFile:
+        record = self._records.get(folder)
+        if record is None:
+            record = self._records[folder] = HeldJsonFile(JsonFile(folder / SESSION_FILE))
+        return record
+
+    def _log_unreadable(self, folder: Path, failure: JsonFileUnreadable) -> None:
+        """Say once which record nobody can read, while no branch that only holds a ticket's name is given to any."""
+        if folder in self._logged_unreadable:
+            return
+        self._logged_unreadable.add(folder)
+        logger.warning("No branch that only holds a ticket's name is given to a session while %s cannot be read: %s", folder / SESSION_FILE, failure)
 
     def _open(self) -> list[Path]:
         """The open sessions' folders, in name order, listed once for the answer being given."""

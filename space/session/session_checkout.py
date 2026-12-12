@@ -3,9 +3,8 @@ chat a person assigned to it."""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING
 
 from space.repo.repo import Branch, Repo
 from harness.process.answer_reads import HeldForAnswer
@@ -17,24 +16,10 @@ if TYPE_CHECKING:
 _MAIN = "main"
 
 
-def names_ticket(branch: str, ticket: str) -> bool:
-    """Whether the branch called branch holds ticket's name as a whole word, as the Claude desktop app names a branch
-    around a ticket's name, such as claude/checkout-flow-cef4bc."""
-    return re.search(rf"(^|[/_-]){re.escape(ticket)}($|[/_-])", branch) is not None
-
-
-def ticket_held_most_fully(branch: str, tickets: Iterable[str]) -> str | None:
-    """The one of tickets whose name the branch called branch holds most fully: the longest name it holds as a whole
-    word, such as alpha-2 for claude/alpha-2-cef4bc beside alpha; none when it holds none, or two of the same length."""
-    held = [ticket for ticket in tickets if names_ticket(branch, ticket)]
-    longest = [ticket for ticket in held if len(ticket) == max(len(other) for other in held)]
-    return longest[0] if len(longest) == 1 else None
-
-
 class SessionCheckout:
     """*SessionCheckout* is where one session works in git, and the one reader and writer of what its session.json
     records about it (``branch``, ``worktree``, ``chat``): its own branch, named as the session, else recorded, else the
-    one branch holding its name as a whole word; the linked worktree that branch is open in; the session's one project,
+    one other branch that belongs to it (*BranchOwners*); the linked worktree that branch is open in; the session's one project,
     which is that worktree when it has one, else the checkout whose sessions hold it; and the chat a person assigned to
     it. Made once with its session, and asked again each time, since git and the record change."""
 
@@ -74,20 +59,15 @@ class SessionCheckout:
 
     @property
     def candidate_branches(self) -> list[Branch]:
-        """The branches whose name holds the session's name as a whole word, such as claude/chat-ui-defects-cef4bc, and
-        that no other open session owns. Another open session owns a branch its record names, and a branch whose name
-        holds that session's name more fully than this one's: alpha-2 and claude/alpha-2-cef4bc are alpha-2's, never
-        alpha's, and performance never claims repo-performance."""
+        """The branches that belong to this session without being named as it, such as the desktop app's
+        claude/chat-ui-defects-cef4bc (*BranchOwners*): never one another session, open or closed, records or holds more
+        fully, as alpha-2 and claude/alpha-2-cef4bc are alpha-2's, never alpha's."""
         if not self._has_own_branch:
             return []
         sessions = self._session.sessions
-        name = self._session.name
-        tickets = {name, *sessions.listing.open_names()}
-        holding = [branch for branch in sessions.worktrees.branch_names() if ticket_held_most_fully(branch, tickets) == name]
-        # The records are read only for a branch that could be this session's: most sessions have none.
-        recorded = sessions.listing.open_branches() if holding else {}
-        repo = self._main_clone
-        return [repo.branch_named(branch) for branch in holding if recorded.get(branch, name) == name]
+        owners = sessions.listing.branch_owners()
+        owned = [branch for branch in sessions.worktrees.branch_names() if owners.owner_of(branch) == self._session.name]
+        return [self._main_clone.branch_named(branch) for branch in owned]
 
     @property
     def own_worktree(self) -> Repo | None:
