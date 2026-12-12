@@ -99,6 +99,11 @@ class RuleReach:
         began, or on a node whose facts one of practice's answers as its own."""
         return bool(self._facts_set.get(practice))
 
+    def facts_set_of(self, practice: PracticeGuidance) -> frozenset[str]:
+        """The names of the facts a reading set to another value on a node practice held before the refresh, since the
+        refresh began (``facts_set_in``)."""
+        return frozenset(self._facts_set.get(practice, ()))
+
     def left(self, node: Node) -> bool:
         """Whether the change left node as it was: held before, in the same place, with the same facts."""
         return id(node) in self._places_before and id(node) not in self._moved
@@ -368,8 +373,13 @@ class ChangeSoFar:
         # for every kind, as edge_kinds.
         self.joined_kinds = joined_kinds
 
-    def reaches(self, types: frozenset[str], facts: frozenset[str], edge_kinds: frozenset[str]) -> bool:
-        """Whether a node of one of types came or went, one of facts changed, or an edge of one of edge_kinds did."""
-        if self.edge_kinds is None or self.edge_kinds & edge_kinds:
+    def reaches(self, types: frozenset[str], facts: frozenset[str], joined_kinds: frozenset[str], edge_fact_kinds: frozenset[str] = frozenset()) -> bool:
+        """Whether a node of one of types came or went, one of facts changed, an edge of one of joined_kinds came or went
+        between other nodes, or an edge of one of edge_fact_kinds changed at all, its facts included. A reading that
+        follows edges without reading their facts is not reached by an edge whose facts alone changed, as the lines a
+        class's ``dependsOn`` edge keeps move when a statement is added above them (card 2f5349326f11)."""
+        if self.edge_kinds is None or self.edge_kinds & edge_fact_kinds:
+            return True
+        if self.joined_kinds is None or self.joined_kinds & joined_kinds:
             return True
         return bool(self.types & types or self.facts & facts)

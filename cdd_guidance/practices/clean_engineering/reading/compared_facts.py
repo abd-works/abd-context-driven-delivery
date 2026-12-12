@@ -81,7 +81,7 @@ class ComparedFacts:
         for reads, made in parts:
             if change is None or reads.reached_by(change, written):
                 made().record()
-                written |= reads.writes
+                written |= reads.writes if change is None else self._changed(reads.writes, change)
             else:
                 reads.carry(change.pairs)
 
@@ -98,6 +98,17 @@ class ComparedFacts:
         if self._operations is None:
             self._operations = code_operations(self._reading.in_graph)
         return self._operations
+
+    def _changed(self, writes: frozenset[str], change: "ChangeSoFar") -> frozenset[str]:
+        """The facts of writes a part just recorded that may differ from what the graph held before the refresh: each the
+        refresh set to another value on a node held before, or that differs between a node read again and the one it
+        replaces. A later part that reads only facts found again as they were has nothing new to read, as the module
+        imports worked out again after a call to a class of the same module (card 2f5349326f11). When a node came or went
+        with no node it replaces, every fact written counts, since nothing tells what it held before."""
+        if change.types:
+            return writes
+        set_so_far = self._reading.graph.build.facts_set_so_far(self._reading.practice)
+        return frozenset(fact for fact in writes if fact in set_so_far or any(before.data.get(fact) != now.data.get(fact) for before, now in change.pairs))
 
     def _change(self, written: set[str]) -> "ChangeSoFar | None":
         """What the refresh under way changed in the practice, the facts the parts write left out, since each part's own

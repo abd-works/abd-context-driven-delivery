@@ -737,6 +737,11 @@ class GraphBuild:
         ``facts_set_on``)."""
         return self._reach is None or self._reach.facts_set_on(node)
 
+    def facts_set_so_far(self, practice: PracticeGuidance) -> frozenset[str]:
+        """The names of the facts a reading set to another value on a node practice held before the refresh under way,
+        so far (*RuleReach* ``facts_set_of``); none outside a refresh."""
+        return self._reach.facts_set_of(practice) if self._reach is not None else frozenset()
+
     def change_so_far(self, practice: PracticeGuidance) -> ChangeSoFar | None:
         """What the refresh under way changed in practice so far (*ChangeSoFar*); none for a whole read, which changes
         everything."""

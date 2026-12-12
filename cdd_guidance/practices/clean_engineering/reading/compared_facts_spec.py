@@ -251,6 +251,43 @@ with description("a refresh of one code file"):
         with it("should leave every compared fact as a fresh read finds it"):
             expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
 
+    with context("that adds a statement above a call to another class, so the lines its dependency keeps move"):
+        with before.all:
+            till = "from shop.cart import Cart\n\n\nclass Till:\n    def pay(self) -> int:\n        return Cart().run(1)\n"
+            moved = till.replace("        return Cart()", "        paid = 1\n        return Cart()", 1)
+            files = {"shop/cart.py": _COPIED["shop/cart.py"], "shop/till.py": till}
+            self.fixture = practice_from_files(files)
+            (self.fixture.root / "shop/till.py").write_text(moved, encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/till.py")
+            self.fresh = practice_from_files({**files, "shop/till.py": moved})
+
+        with it("should not run again a part that follows the dependencies without reading their lines, such as the one finding import cycles"):
+            expect(self.run).not_to(contain("FolderImportCycles"))
+
+        with it("should run again the part that reads the lines of each dependency"):
+            expect(self.run).to(contain("DependenciesToOwn"))
+
+        with it("should leave every compared fact as a fresh read finds it"):
+            expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
+    with context("that adds a call to a class of its own module, so the module imports what it imported before"):
+        with before.all:
+            files = {"shop/.context/module-context.md": "# shop\n", "shop/cart.py": _COPIED["shop/cart.py"], "shop/till.py": "class Till:\n    def pay(self) -> int:\n        return 1\n"}
+            calling = "from shop.cart import Cart\n\n\nclass Till:\n    def pay(self) -> int:\n        return Cart().run(1)\n"
+            self.fixture = practice_from_files(files)
+            (self.fixture.root / "shop/till.py").write_text(calling, encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/till.py")
+            self.fresh = practice_from_files({**files, "shop/till.py": calling})
+
+        with it("should run again the part that works out each module's imports"):
+            expect(self.run).to(contain("ModuleImports"))
+
+        with it("should not run again a part that reads only facts the parts run before it found as they were, such as the one comparing each module's card with its code"):
+            expect(self.run).not_to(contain("CardDrift"))
+
+        with it("should leave every compared fact as a fresh read finds it"):
+            expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
 
 with description("a graph read back from its saved file"):
     with context("with a class read from code that swaps an object's class, and a class its model document describes"):
