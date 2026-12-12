@@ -717,17 +717,20 @@ class GraphReads:
         with self.changing:
             if not self.holds_whole_read or not self._graph.build.stands_on_saved_file:
                 return
-            files = self._written_last_by_practice()
-        for file in files:
+            manifest, opened = self._graph.manifest, list(self._graph.practices.opened.values())
+        # Chosen without holding the graph's reads: asking each practice of each file written last whether it may read it
+        # takes a few tenths of a second on this repository, which every call waiting for the graph would wait out.
+        for file in self._written_last_by_practice(manifest, opened):
             with self.changing:
                 self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, lets_reads_go=True))
 
-    def _written_last_by_practice(self) -> list[Path]:
-        """The file each open practice may read that the graph's manifest says was written last, each once, the one
-        written last first: the file a person is working on is the one checked next."""
-        left = list(self._graph.practices.opened.values())
+    @staticmethod
+    def _written_last_by_practice(manifest: GraphManifest, opened: list[PracticeGuidance]) -> list[Path]:
+        """The file each practice of opened may read that manifest says was written last, each once, the one written
+        last first: the file a person is working on is the one checked next."""
+        left = list(opened)
         files: list[Path] = []
-        for file in self._graph.manifest.file_key.written_last_first():
+        for file in manifest.file_key.written_last_first():
             reading = [practice for practice in left if practice.reading.may_read([file])]
             if reading:
                 files.append(file)
