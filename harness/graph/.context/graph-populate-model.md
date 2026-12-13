@@ -108,7 +108,7 @@ worker process; the graph's tools work it out from the call they answer.
 - _read_views_first(rebuilt, manifest): None
 	// for a chat's call that must read the graph whole: the practices whose reading says read_first (Stories, UX) read alone, no rules, and held; then _read_rest on a thread of its own
 - _read_rest(manifest, since): None
-	// the whole read with the rules, saved, every practice from nothing of it (BuildTask beside_views), holding the reads only to make its order and take its answer; a call naming only the practices read first reads them as held meanwhile and an edit of their nodes is made on them (_taken_beside_views), every other call waits (_taken); then the files the Change Log's changes after since name read again (_changed_since_read_again)
+	// the whole read with the rules, saved, every practice from nothing of it (BuildTask beside_views), holding the reads only to make its order and take its answer; a call naming only the practices read first reads them as held meanwhile and an edit naming only their nodes is made on them (_taken_beside_views, unchanging and changed_in_place told its practices), every other call waits, letting the reads go if it held them (taken, _rest_waited_for); then the files the Change Log's changes after since name read again (_changed_since_read_again)
 + refreshed(paths, checked, apart=False): None
 	// refresh, and write the nodes read from paths at checked, as one change; the worker writes them when apart
 + apply_overlays(overlays, apart): Graph

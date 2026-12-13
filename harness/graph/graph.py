@@ -2808,7 +2808,8 @@ class Graph(GraphExplorer):
         by a forced load, which always rebuilds. Every rebuild merges into the
         serialized graph so other practices already cached stay put.
         """
-        with self.reads.changing:
+        # Taken as every load takes them, waiting for the rest of a whole read under way before choosing anything.
+        with self.reads.taken():
             self.scope = LoadScope(Path(database or folder).resolve())
             self.practices.choose({self.practices.named(key): (Path(folder) / root).resolve() for key, root in practices.items()})
             self.overlays = list(overlays or [])
@@ -2844,7 +2845,7 @@ class Graph(GraphExplorer):
         stands for the source files under it. Use it for the files being edited:
         it reads them as they are now and never touches the saved graph.
         """
-        with self.reads.changing:
+        with self.reads.taken():
             root = Path(folder).resolve()
             self.scope = LoadScope.of_paths(root, files)
             self.practices.choose({self.practices.named(key): root for key in practices})

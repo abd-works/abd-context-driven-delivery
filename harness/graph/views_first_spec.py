@@ -14,7 +14,7 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.change_log import NodeChange
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildStep
+from harness.graph.graph_build import BuildStep, ChangedMeanwhile
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -60,10 +60,12 @@ class _BuildsInProcess:
             self.rest_began.set()
             self._let_go.wait(_WAIT_SECONDS)
             return
-        reads = self._graph.reads.changing
-        with reads.let_go():
+        # As a worker's build lets the reads go (*WorkerBuild*): what other calls change meanwhile is read again after.
+        build, meanwhile, reads = self._graph.build, ChangedMeanwhile(), self._graph.reads.changing
+        with build.watched(meanwhile), reads.let_go():
             self.rest_began.set()
             self._let_go.wait(_WAIT_SECONDS)
+        build._changed_meanwhile_kept(meanwhile)
 
     def let_go(self) -> None:
         self._let_go.set()
@@ -76,10 +78,14 @@ def _shop(folder: Path) -> Graph:
     (folder / _STORY_MAP).write_text("# Sell Items\n\n## Sell Item\n", encoding="utf-8")
     (folder / "shop").mkdir()
     (folder / "shop" / "cart.py").write_text("class Cart:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+    return _opened(folder, "kept")
+
+
+def _opened(folder: Path, kept: str) -> Graph:
+    """A graph of Stories and Clean Engineering opened on folder, saving in its folder kept, with no saved graph there."""
     graph = Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in ("stories", "clean_engineering")])
-    kept = folder / "kept"
-    kept.mkdir()
-    graph.kept_in = kept
+    graph.kept_in = folder / kept
+    graph.kept_in.mkdir()
     graph.reads.open_saved(folder)
     return graph
 
@@ -154,45 +160,146 @@ class _DrawingOfTheShop:
         self.shown_first_after = self.graph.reads.shows_first(["stories"])
 
 
-class _EditOfTheShop:
+class _WaitsForTheRest:
+    """The threads that waited for the rest of the graph to be read while it was, each by its name: each wait of the
+    graph's *ViewsFirst* made once the practices read first are held, for what they do not hold."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._views_first = graph.reads._views_first
+        self._wait = self._views_first.wait
+        self._waited: dict[str, threading.Event] = {}
+        self._guard = threading.Lock()
+        self._views_first.wait = self._waited_for
+
+    def _waited_for(self, practices=None) -> None:
+        if self._views_first.shows(["stories"]) and not (practices is not None and self._views_first.shows(practices)):
+            self.of(threading.current_thread().name).set()
+        self._wait(practices)
+
+    def of(self, name: str) -> threading.Event:
+        """The event set once the thread called name waits for the rest."""
+        with self._guard:
+            return self._waited.setdefault(name, threading.Event())
+
+
+def _rest_threads_ended() -> None:
+    """Wait for every read of the rest to end, what it does after its build included, as saving the graph again."""
+    for thread in [thread for thread in threading.enumerate() if thread.name == "read-rest-of-graph"]:
+        thread.join(_WAIT_SECONDS)
+
+
+class _ChangesBesideTheRest:
     """A chat's view of Stories made current on the shop, the read of the rest held after it read the files; then, on a
-    thread of its own, an edit renaming the story, as a node tool makes it while nothing else changes the graph
-    (``GraphReads.unchanging``): the story map written and the change kept in the graph's Change Log; then, on another,
-    a refresh of the shop's code."""
+    thread of its own, an edit renaming the story in the graph, as a node tool makes it while nothing else changes the
+    graph (``GraphReads.unchanging``, ``changed_in_place``): the story map written and, when logged, the change kept
+    in the graph's Change Log; then, each on a thread of its own, the calls that are no view or edit of Stories: a
+    refresh of the shop's code, the check after the edit, which takes the graph's reads when they are free and refreshes
+    the story map, and a batch of edits naming Clean Engineering, which looks up the shop's class."""
+
+    def __init__(self, folder: Path, logged: bool = True) -> None:
+        self.folder = folder
+        self.graph = _shop(folder)
+        self.builds = _BuildsInProcess(self.graph, files_read_first=True)
+        self.waits = _WaitsForTheRest(self.graph)
+        self._logged = logged
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
+            self.graph.reads.current(True, ["stories"], [folder / _STORY_MAP])
+        self.builds.rest_began.wait(_WAIT_SECONDS)
+        self.edited = self._started("edit", self._renamed)
+        self.edited_before_the_rest = self.edited.wait(_EDIT_WAIT_SECONDS)
+        self.classes_in_batch: set[str] = set()
+        self.refreshed = self._started("refresh", self._code_refreshed)
+        self.checked = self._started("check", self._checked)
+        self.batched = self._started("batch", self._batched)
+        self.waited = {name: self.waits.of(name).wait(_WAIT_SECONDS) for name in ("refresh", "check", "batch")}
+        self.answered_before_the_rest = [event.is_set() for event in (self.refreshed, self.checked, self.batched)]
+
+    def _started(self, name: str, target) -> threading.Event:
+        done = threading.Event()
+
+        def run() -> None:
+            target()
+            done.set()
+
+        threading.Thread(target=run, name=name, daemon=True).start()
+        return done
+
+    def _renamed(self) -> None:
+        reads = self.graph.reads
+        with reads.unchanging(["stories"]):
+            reads.changed_in_place([self.folder / _STORY_MAP], self._renamed_in_graph, ["stories"])
+
+    def _renamed_in_graph(self) -> bool:
+        (self.folder / _STORY_MAP).write_text("# Sell Items\n\n## Sell One Item\n", encoding="utf-8")
+        if self._logged:
+            self.graph.changes.append(NodeChange("Story", "sell-items/sell-item", _STORY_MAP, "rename", {"name": "Sell One Item"}, practice="stories"))
+        story = next(node for node in self.graph.practices.opened["stories"].reading.in_graph.nodes() if node.name == "Sell Item")
+        story.name = "Sell One Item"
+        return True
+
+    def _code_refreshed(self) -> None:
+        self.graph.reads.refresh([str(self.folder / "shop" / "cart.py")], apart=False, checks=False)
+
+    def _checked(self) -> None:
+        # The check takes the reads as soon as they are free, as one takes them when it finds them free.
+        reads = self.graph.reads
+        with reads.changing:
+            reads.refreshed([str(self.folder / _STORY_MAP)], self.folder / "kept" / "checked.json")
+
+    def _batched(self) -> None:
+        reads = self.graph.reads
+        with reads.unchanging(["stories", "clean_engineering"]):
+            self.classes_in_batch = {node.name for node in self.graph.practices.opened["clean_engineering"].reading.in_graph.nodes("OoadClass")}
+
+    def rest_read(self) -> None:
+        self.builds.let_go()
+        for event in (self.edited, self.refreshed, self.checked, self.batched):
+            event.wait(_WAIT_SECONDS)
+        _rest_threads_ended()
+        self.whole_after = self.graph.reads.holds_whole_read
+        stories = self.graph.practices.opened["stories"].reading.in_graph
+        self.names_after = [node.name for node in stories.nodes()]
+        self.ids_after = _ids_of(self.graph, "stories")
+        self.graph.reads.saving.wait_until_saved()
+        self.saved_text = self.graph.saved_file.path.read_text(encoding="utf-8")
+
+    def read_whole_again(self) -> set[str]:
+        """The Stories nodes' identities a whole read of the shop as it is now gives, in a graph of its own."""
+        graph = _opened(self.folder, "again")
+        builds = _BuildsInProcess(graph)
+        builds.let_go()
+        graph.reads.current(True)
+        return _ids_of(graph, "stories")
+
+
+class _LoadBesideTheRest:
+    """A chat's view of Stories made current on the shop, the read of the rest held; then, on a thread of its own, a load
+    of Stories alone on the shop (``Graph.load_working_copy``), which chooses what the graph holds."""
 
     def __init__(self, folder: Path) -> None:
         self.folder = folder
         self.graph = _shop(folder)
-        self.builds = _BuildsInProcess(self.graph, files_read_first=True)
+        self.builds = _BuildsInProcess(self.graph)
+        self.waits = _WaitsForTheRest(self.graph)
         with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
             self.graph.reads.current(True, ["stories"], [folder / _STORY_MAP])
         self.builds.rest_began.wait(_WAIT_SECONDS)
-        self.edited = threading.Event()
-        self._edit = threading.Thread(target=self._renamed, daemon=True)
-        self._edit.start()
-        self.edited_before_the_rest = self.edited.wait(_EDIT_WAIT_SECONDS)
-        self.refreshed = threading.Event()
-        self._refresh = threading.Thread(target=self._code_refreshed, daemon=True)
-        self._refresh.start()
-        self.refreshed_before_the_rest = self.refreshed.wait(0.05)
+        self.chosen_before = list(self.graph.practices.roots_by_key)
+        self.loaded = threading.Event()
+        threading.Thread(target=self._loaded, name="load", daemon=True).start()
+        self.waited = self.waits.of("load").wait(_WAIT_SECONDS)
+        self.loaded_before_the_rest = self.loaded.is_set()
+        self.chosen_while_waiting = list(self.graph.practices.roots_by_key)
 
-    def _renamed(self) -> None:
-        reads = self.graph.reads
-        with reads.unchanging():
-            (self.folder / _STORY_MAP).write_text("# Sell Items\n\n## Sell One Item\n", encoding="utf-8")
-            self.graph.changes.append(NodeChange("Story", "sell-items/sell-item", _STORY_MAP, "rename", {"name": "Sell One Item"}, practice="stories"))
-        self.edited.set()
-
-    def _code_refreshed(self) -> None:
-        self.graph.reads.refresh([str(self.folder / "shop" / "cart.py")], apart=False, checks=False)
-        self.refreshed.set()
+    def _loaded(self) -> None:
+        self.graph.load_working_copy(str(self.folder), {"stories": "."})
+        self.loaded.set()
 
     def rest_read(self) -> None:
         self.builds.let_go()
-        self._edit.join(_WAIT_SECONDS)
-        self._refresh.join(_WAIT_SECONDS)
+        self.loaded.wait(_WAIT_SECONDS)
+        _rest_threads_ended()
         self.whole_after = self.graph.reads.holds_whole_read
-        self.names_after = {node.name for node in self.graph.practices.opened["stories"].reading.in_graph.nodes()}
 
 
 with description("a graph read whole for a chat's view with no saved graph to hold") as self:
@@ -266,28 +373,84 @@ with description("a graph read whole for a chat's view with no saved graph to ho
 
     # A node tool's edit of a story or a screen goes ahead on what was read first; the read of the rest then reads again
     # the files the Change Log says were changed since, so the graph holds the edit whatever its worker read.
+    # Every other call waits for the rest, whether or not it holds the graph's reads already, as the check after an edit
+    # holds them: a refresh made from a graph of Stories alone would be taken after the rest and saved as the whole graph.
     with context("that a story renamed while the rest is read, after the rest's read read its file"):
         with before.all:
-            self.edit = _EditOfTheShop(self.folder / "edited")
+            self.edit = _ChangesBesideTheRest(self.folder / "edited")
 
         with it("should answer the edit before the rest is read"):
             expect(self.edit.edited_before_the_rest).to(be_true)
 
-        with it("should keep a refresh of the code waiting"):
-            expect(self.edit.refreshed_before_the_rest).to(equal(False))
+        with it("should keep a refresh of the code waiting for the rest"):
+            expect(self.edit.waited["refresh"]).to(be_true)
+
+        with it("should keep the check after the edit, which holds the graph's reads, waiting for the rest"):
+            expect(self.edit.waited["check"]).to(be_true)
+
+        with it("should keep a batch naming Clean Engineering waiting for the rest"):
+            expect(self.edit.waited["batch"]).to(be_true)
+
+        with it("should answer none of them before the rest is read"):
+            expect(self.edit.answered_before_the_rest).to(equal([False, False, False]))
 
         with context("that the rest is read"):
             with before.all:
                 self.edit.rest_read()
 
-            with it("should hold the story under the name the edit gave it"):
-                expect(self.edit.names_after).to(contain("Sell One Item"))
+            with it("should hold the story under the name the edit gave it, once"):
+                expect([name for name in self.edit.names_after if name in ("Sell Item", "Sell One Item")]).to(equal(["Sell One Item"]))
 
             with it("should hold the whole working copy"):
                 expect(self.edit.whole_after).to(be_true)
 
             with it("should answer the refresh of the code"):
                 expect(self.edit.refreshed.is_set()).to(be_true)
+
+            with it("should answer the check after the edit"):
+                expect(self.edit.checked.is_set()).to(be_true)
+
+            with it("should find the shop's class for the batch naming Clean Engineering"):
+                expect(self.edit.classes_in_batch).to(contain("Cart"))
+
+            with it("should save the graph with the edit"):
+                expect(self.edit.saved_text).to(contain("Sell One Item"))
+
+            with it("should hold each Stories node under the identity a whole read gives it"):
+                expect(self.edit.ids_after).to(equal(self.edit.read_whole_again()))
+
+    # An edit made in place and kept in no Change Log, such as a move of a node's links, is read again from the files
+    # the build noted it wrote while its worker read (``GraphBuild.read_again_after_build``).
+    with context("that a story renamed in place, kept in no Change Log, while the rest is read after its read read its file"):
+        with before.all:
+            self.unlogged = _ChangesBesideTheRest(self.folder / "unlogged", logged=False)
+            self.unlogged.rest_read()
+
+        with it("should hold the story under the name the edit gave it, once"):
+            expect([name for name in self.unlogged.names_after if name in ("Sell Item", "Sell One Item")]).to(equal(["Sell One Item"]))
+
+    with context("that a load choosing the practices made while the rest is read"):
+        with before.all:
+            self.load = _LoadBesideTheRest(self.folder / "loaded")
+
+        with it("should keep the load waiting for the rest"):
+            expect(self.load.waited).to(be_true)
+
+        with it("should not answer the load before the rest is read"):
+            expect(self.load.loaded_before_the_rest).to(equal(False))
+
+        with it("should keep the practices the graph holds while it waits"):
+            expect(self.load.chosen_while_waiting).to(equal(self.load.chosen_before))
+
+        with context("that the rest is read"):
+            with before.all:
+                self.load.rest_read()
+
+            with it("should answer the load"):
+                expect(self.load.loaded.is_set()).to(be_true)
+
+            with it("should hold the whole working copy"):
+                expect(self.load.whole_after).to(be_true)
 
     with context("that a call for no chat made current"):
         with before.all:

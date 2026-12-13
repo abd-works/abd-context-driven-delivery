@@ -205,7 +205,8 @@ class BuildTask:
         changes the graph until it lets them go (``GraphReads.unchanging``). A read of the whole working copy and a run
         of the rules on a saved graph keep them, as the graph holds nothing whole to read until they end, but for a read
         beside the views (``beside_views``): the graph holds the practices read first whole meanwhile, and only their views
-        and edits take the reads (``GraphReads._taken``)."""
+        and the edits naming only them take the reads (``GraphReads._taken_beside_views``); every other call waits for
+        the rest (``GraphReads.taken``)."""
         return self.step is BuildStep.REFRESH or self.beside_views
 
     @classmethod

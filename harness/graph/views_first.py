@@ -41,6 +41,11 @@ class ViewsFirst:
         """Whether the practices read first are being read, or held while the rest is read."""
         return not self._whole.is_set()
 
+    @property
+    def reads_rest(self) -> bool:
+        """Whether the graph holds the practices read first while the rest is read (``shown`` to ``ended``)."""
+        return self._shown is not None
+
     def began(self, keys: list[str]) -> None:
         """The practices keyed keys are being read first: the graph holds no part of the working copy whole until
         ``ended``."""

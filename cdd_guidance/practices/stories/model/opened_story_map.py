@@ -453,7 +453,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         in_graph = StoryFilesMovedInGraph(self._session.graph, moved, (story_tests / old_path, story_tests / new_path), folder_moved.links_rewritten)
         held, read_again = in_graph.held, in_graph.read_again
         if held:
-            self._session.session_graph.changed_in_place([place for pair in held for place in pair], in_graph.made)
+            self._session.session_graph.changed_in_place([place for pair in held for place in pair], in_graph.made, [self._practice.key])
         if read_again:
             self._session.session_graph.read_again([place for pair in read_again for place in pair])
         return bool(moved)
@@ -480,7 +480,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         if not rewritten:
             return
         self._file_rewritten(self._path, text)
-        self._session.session_graph.changed_in_place([self._path], StoryLinksMovedInGraph(self._session.graph, self._path, rewritten).made)
+        self._session.session_graph.changed_in_place([self._path], StoryLinksMovedInGraph(self._session.graph, self._path, rewritten).made, [self._practice.key])
 
     def story_sections_moved(self, story: StoryNode, old_path: str, new_path: str) -> bool:
         """Move story's section out of each markdown scenarios file it shares with the other stories of the sub-epic its
@@ -516,7 +516,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         long_path(own.parent).mkdir(parents=True, exist_ok=True)
         texts.write(own, moved.own_file.splitlines(keepends=True))
         made = StorySectionMovedInGraph(in_graph, self._practice, paths[2], (heading[0], self._named_in_graph(own.resolve()), moved.own_heading_line), moved.examples_taken_out)
-        self._session.session_graph.changed_in_place([shared, own], made.made)
+        self._session.session_graph.changed_in_place([shared, own], made.made, [self._practice.key])
 
     def story_blocks_moved(self, story: StoryNode, old_path: str, new_path: str, format: str) -> bool:
         """Move story's block out of each story test of format, a code format, it shares with the other stories of the
@@ -559,7 +559,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         long_path(own.parent).mkdir(parents=True, exist_ok=True)
         block = [line if line.endswith(("\n", "\r")) else line + "\n" for line in lines[first - 1:last]]
         texts.write(own, [*header, *block])
-        self._session.session_graph.changed_in_place([shared, own], moved.made)
+        self._session.session_graph.changed_in_place([shared, own], moved.made, [self._practice.key])
 
     def _block_span(self, kind: type, name: str, node: Node, place: Location) -> tuple[int, int]:
         """The first and last line of the block a story test writes the story called name as at place, node's place
@@ -1205,7 +1205,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         graph reads no file for it: an edit changes the graph as it writes its lines, and a hand edit is told to the
         chat when an edit meets it, never read over in silence."""
         self._session.session_graph.current_of(self._practice.key, [self._path, *map_files_beside(self._path)], call)
-        with self.graph.reads.unchanging():
+        with self.graph.reads.unchanging([self._practice.key]):
             return self._shown if self._still_as_saved else self._made_from_graph()
 
     def shown_with_hand_edits(self) -> StoryMap:
@@ -1258,7 +1258,7 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         does, whose heading's anchor a file may number by how many are named alike."""
         if edit.kind is None or self._model is not self._shown or not is_story_map_file(self._path):
             return self._shown_as_held()
-        with self.graph.reads.unchanging():
+        with self.graph.reads.unchanging([self._practice.key]):
             return self._kept_for_next_call(self._showing(self._model)) if self._takes_in_place(edit) else self._shown_as_held()
 
     def _takes_in_place(self, edit: LinesEdit) -> bool:
@@ -1296,13 +1296,13 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         # The story map's module imports this one, so the map made from the graph is imported when it is shown.
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
-        with self.graph.reads.unchanging():
+        with self.graph.reads.unchanging([self._practice.key]):
             return self._showing(GraphStoryMap(self._practice.reading.story_tree, [self._path], self._session.checkout.root).story_map())
 
     def _showing(self, shown: StoryMap) -> StoryMap:
         """shown, as the map the session's knowledge graph holds its file as now, taken as the map last shown, which the
         next edit is made on and compared with."""
-        with self.graph.reads.unchanging():
+        with self.graph.reads.unchanging([self._practice.key]):
             shown.opened = self
             self._model = shown
             self._shown = shown

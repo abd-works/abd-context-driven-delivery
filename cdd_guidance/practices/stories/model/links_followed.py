@@ -115,7 +115,8 @@ class LinksFollowed:
         in_place = [path for path in rewritten if path not in read_again]
         if in_place:
             nodes = list({id(node): node for path in in_place for node in linking[path]}.values())
-            self._session.session_graph.changed_in_place(in_place, lambda: _links_followed_in(nodes, moved))
+            practices = list(dict.fromkeys(node.practice.key for node in nodes))
+            self._session.session_graph.changed_in_place(in_place, lambda: _links_followed_in(nodes, moved), practices)
         if read_again:
             self._session.session_graph.read_again(read_again)
         self._told_edited(edited, moved)

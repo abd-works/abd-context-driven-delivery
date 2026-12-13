@@ -159,7 +159,7 @@ class NodeBatch:
         log, taken = self._graph.changes, _WritesTaken()
         # Nothing else changes the graph until the batch's writes are in their files: a read of a file whose write the
         # batch still holds would take the batch's edits off the graph.
-        with self._graph.reads.unchanging():
+        with self._graph.reads.unchanging(self._practices_edited(edits)):
             WRITES_AFTER_ANSWER.of(log).write_waiting_before_an_edit()
             before = log.last_position
             with log.passes_held(taken.passed) as passes:
@@ -172,6 +172,19 @@ class NodeBatch:
                     self._told_failed_write(path, failure, taken.positions_writing(path), passes, after)
         kept = (before + 1, after) if after > before else (0, 0)
         return BatchAnswered(answered, self._named(writes.written), self._named([refused.path for refused in writes.refused] + list(writes.failed)), *kept)
+
+    def _practices_edited(self, edits: list[dict[str, Any]]) -> list[str] | None:
+        """The key of the practice whose nodes each edit changes, read from the node class its tool is published on
+        (``ModelNode.practice_class``), so a batch of Stories and UX edits is made beside the views while the rest of a
+        whole read is read, and one naming another practice waits for the rest (``GraphReads.unchanging``); none when an
+        edit's tool is published on no node class of a practice, or no server answers the edits."""
+        host = self._call.request.mcp_host
+        if host is None:
+            return None
+        kinds = [getattr(tool.toolset, "practice_class", None) if (tool := host.checkout_toolsets.enrolled(str(edit.get("tool", "")))) is not None else None for edit in edits]
+        if None in kinds:
+            return None
+        return list(dict.fromkeys(self._graph.practices.of(kind).key for kind in kinds))
 
     def _made_in_order(self, edits: list[dict[str, Any]]) -> list[EditAnswered]:
         """Each edit made in turn, all but the last without building its answer, up to the first that fails."""

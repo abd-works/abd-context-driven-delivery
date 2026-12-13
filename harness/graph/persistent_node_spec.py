@@ -94,7 +94,7 @@ class _Reads:
         self.held_as_changed: list[bool] = []
 
     @contextmanager
-    def unchanging(self):
+    def unchanging(self, practices=None):
         held, self.held = self.held, True
         try:
             yield

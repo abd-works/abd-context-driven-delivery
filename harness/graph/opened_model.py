@@ -200,7 +200,7 @@ class OpenedModel(ABC, Generic[Model]):
     def _taken_in_graph(self, edit: LinesEdit, paths: list[Path]) -> bool:
         """Have the knowledge graph take the edit's change on its nodes; whether it could."""
         in_graph = self.moved_in_graph(self._practice.reading.in_graph, self._file_in_graph)
-        return self._session.session_graph.changed_in_place(paths, lambda: edit.change(in_graph))
+        return self._session.session_graph.changed_in_place(paths, lambda: edit.change(in_graph), [self._practice.key])
 
     def _file_rewritten(self, path: Path, text: str) -> None:
         """Write path as text through the lines the knowledge graph keeps of the file (*NodeLines* ``rewrite_file`` on

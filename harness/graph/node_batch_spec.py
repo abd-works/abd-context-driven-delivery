@@ -41,13 +41,16 @@ class _FailuresHeard(WriteFailuresTold):
 
 
 class _Reads:
-    """The graph's reads, held unchanging by taking the change log's turn, as no file is read into this graph."""
+    """The graph's reads, held unchanging by taking the change log's turn, as no file is read into this graph; the
+    practices each block named kept."""
 
     def __init__(self, changes: ChangeLog) -> None:
         self._changes = changes
+        self.named: list[list[str] | None] = []
 
     @contextmanager
-    def unchanging(self):
+    def unchanging(self, practices=None):
+        self.named.append(practices)
         turns = self._changes.taking_turns
         turns.acquire()
         try:
@@ -65,6 +68,8 @@ class _EditedGraph:
         self.file_texts = FileTexts()
         self.failures_told = _FailuresHeard()
         self.answers_put_off = False
+        # The practices the graph holds, each named by its key.
+        self.practices = SimpleNamespace(of=lambda kind: SimpleNamespace(key=kind.key))
 
     def fidelity_formats_declaring(self, path: str, format: str) -> list[FidelityFormat]:
         """The fidelity format whose outputs name path: the markdown file the story map's, the drawing its drawio."""
@@ -82,6 +87,11 @@ class _Toolsets:
         self._root = root
         self.answered: list[str] = []
 
+    def enrolled(self, tool: str) -> SimpleNamespace:
+        """The tool published as tool: a Story's when it begins "story.", whose node class names Stories, else one
+        published on no node class of a practice."""
+        return SimpleNamespace(toolset=SimpleNamespace(practice_class=_StoriesPractice) if tool.startswith("story.") else SimpleNamespace())
+
     def answer(self, tool: str, call: ToolCall) -> object:
         self.answered.append(tool)
         if tool == "missing":
@@ -98,6 +108,12 @@ class _Toolsets:
         if CALLS_BEING_ANSWERED.current is not None:
             CALLS_BEING_ANSWERED.current.edited = {"story": call.arguments["name"]}
         return {"named": call.arguments["name"], "put_off": self._graph.answers_put_off}
+
+
+class _StoriesPractice:
+    """The practice a Story's node class names."""
+
+    key = "stories"
 
 
 class _Host:
@@ -168,6 +184,10 @@ with description("a batch of node edits made in one call"):
         with it("should no longer put off an edit's answer once it is made"):
             expect(self.graph.answers_put_off).to(equal(False))
 
+        # So a batch of Stories and UX edits is made while the rest of a whole read is read, and any other waits for it.
+        with it("should hold the graph unchanging for the practice of its edits' nodes"):
+            expect(self.graph.reads.named).to(equal([["stories"]]))
+
         with it("should name each file written once, from the project's root"):
             expect(self.answer.files_written).to(equal(["map.md", "map.drawio"]))
 
@@ -202,6 +222,9 @@ with description("a batch of node edits made in one call"):
 
         with it("should make no edit after it"):
             expect(self.toolsets.answered).to(equal(["story.rename", "missing"]))
+
+        with it("should hold the graph unchanging for no named practice, as one tool is published on no node class"):
+            expect(self.graph.reads.named).to(equal([None]))
 
         with it("should name its failure"):
             expect(self.answer.edits[-1].failure).to(equal("LookupError: no node at that path"))

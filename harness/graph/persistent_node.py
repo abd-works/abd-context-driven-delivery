@@ -68,7 +68,7 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
         log = read.persisted_on.changes
         if log.is_making:
             return edit(read, *arguments, **named)
-        with read.persisted_on.reads.unchanging():
+        with read.persisted_on.reads.unchanging([read.practice_key]):
             # The writes still waiting from an earlier edit may read files again, which replaces the graph's nodes of
             # them, so the node is found again once they are made; the drawings' are not waited for (*WritesAfterAnswer*).
             WRITES_AFTER_ANSWER.of(log).write_waiting_before_an_edit()
@@ -331,8 +331,9 @@ class PersistentNode(ModelNode):
         session = call.session
         held = session.paths.path_named(file)
         graph = session.session_graph
-        graph.current_of(graph.graph.practices.of(cls.practice_class).key, [held], call)
-        with graph.graph.reads.unchanging():
+        key = graph.graph.practices.of(cls.practice_class).key
+        graph.current_of(key, [held], call)
+        with graph.graph.reads.unchanging([key]):
             return cls._held_at(held, file, read_path, graph.graph)
 
     @classmethod
@@ -1080,7 +1081,7 @@ class PersistentNode(ModelNode):
         answers."""
         log = self.persisted_on.changes
         writes = WRITES_AFTER_ANSWER.of(log)
-        with self.persisted_on.reads.unchanging(), log.making():
+        with self.persisted_on.reads.unchanging([self.practice_key]), log.making():
             writes.write_waiting_before_an_edit()
             logged = change if replaying else log.append(self._with_places_kept(change))
             taken: list[bool] = []
@@ -1113,7 +1114,7 @@ class PersistentNode(ModelNode):
         875265a2c6b8). A graph its holder let go of meanwhile (*GraphLetGo*) is no failed write: the change waits in the
         log for the graph the holder makes next, and the thread logs that the drawing stopped (card 6c9326c23bcb)."""
         try:
-            with self.persisted_on.reads.unchanging():
+            with self.persisted_on.reads.unchanging([self.practice_key]):
                 self._written_after_answer(change, call, drawings)
         except GraphLetGo:
             raise
