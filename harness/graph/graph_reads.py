@@ -67,6 +67,11 @@ class JoinedRefresh:
         """The refresh has written every check's file, or failed."""
         self._answered.set()
 
+    @property
+    def is_answered(self) -> bool:
+        """Whether the refresh has written every check's file, or failed."""
+        return self._answered.is_set()
+
     def answer(self) -> None:
         """Wait until the refresh has answered, then pass on the failure of the build that carried it out, when it
         failed."""
@@ -798,7 +803,10 @@ class GraphReads:
         reads let go of (``BuildTask.lets_reads_go``), so every tool call reads and changes the graph meanwhile rather
         than wait out the build: the worker writes the checked file from the graph it built, which holds the files as
         the refresh read them, and when another call changed the graph meanwhile the refreshed files are read again
-        once the answer is taken, since the answer was made from the graph before that change."""
+        once the answer is taken, since the answer was made from the graph before that change. A check that joined a
+        refresh another check carries out waits for its answer with the reads let go, however many times it holds them,
+        as a session's check of a changed artifact holds them for its whole check: the check carrying it out takes the
+        reads back once its worker answers, and waited for ever behind the check waiting on it (card 9dff947f583e)."""
         if not joins:
             with self.changing:
                 self._refresh(paths, BuildTask(BuildStep.REFRESH, checked=CheckedFiles(paths, checked), apart=apart))
@@ -807,7 +815,17 @@ class GraphReads:
         self._graph.build.wait_for_worker()
         with self.changing:
             self._carry_out_joined(joined)
-        joined.answer()
+        self._answered_with_reads_let_go(joined)
+
+    def _answered_with_reads_let_go(self, joined: JoinedRefresh) -> None:
+        """Wait for joined to answer, letting the reads go while it has not: the check carrying it out takes them back
+        once its worker answers. A check whose own refresh answered it keeps them, so no other call takes the graph
+        before the check ends (#135)."""
+        if joined.is_answered:
+            joined.answer()
+            return
+        with self.changing.let_go():
+            joined.answer()
 
     def warm_worker(self) -> None:
         """Have the graph's kept worker hold the graph and read again, running the rules, the file each open practice

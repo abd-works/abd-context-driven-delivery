@@ -234,6 +234,37 @@ def burst_behind_joined_build(graph: Graph, checked: Path) -> JoinedBuildLetting
     return build
 
 
+def burst_holding_reads(graph: Graph, checked: Path) -> list[threading.Thread]:
+    """Refresh FIRST as an after-edit check whose build has the worker, and while it runs, each of WAITING as an
+    after-edit check that holds the graph's reads for its whole check, as a session's check of a changed artifact does,
+    and joins the next refresh, whose build lets the reads go; the threads of the checks, each given a few seconds to
+    end once the build is let go."""
+    build = JoinedBuildLettingReadsGo(graph)
+    changing = graph.reads.changing
+
+    def held_check(path: str) -> None:
+        while not changing.take_if_free():
+            time.sleep(0.001)
+        try:
+            graph.reads.refreshed([path], checked / f"{Path(path).stem}.json", joins=True)
+        finally:
+            changing.release()
+
+    def started(target, *args) -> threading.Thread:
+        thread = threading.Thread(target=target, args=args, daemon=True)
+        thread.start()
+        return thread
+
+    first = started(graph.reads.refreshed, [FIRST], checked / "cart.json", False, True)
+    build.started.wait(10)
+    waiting = [started(held_check, path) for path in WAITING]
+    build.waiting_for_worker.asked(1 + len(WAITING))
+    build.let_go()
+    for thread in [first, *waiting]:
+        thread.join(3)
+    return waiting
+
+
 # Defect #129: each after-edit check refreshed its file in a build of its own, and a burst of edits queued one build for
 # each behind the graph's lock; with the graph held over a whole checkout each build took minutes.
 with description("a graph's after-edit refreshes") as self:
@@ -293,6 +324,16 @@ with description("a graph's after-edit refreshes") as self:
 
         with it("should find each waiting check's file written as its check answers"):
             expect(self.build.answered).to(equal({path: True for path in WAITING}))
+
+    # Card 9dff947f583e: a check that joined a refresh another check carried out waited for it holding the reads it took
+    # for its whole check, so the check carrying it out never took them back once its worker answered, and every call on
+    # the live server's graph waited for ever.
+    with context("that joined a refresh another check carries out, each holding the graph's reads for its whole check"):
+        with before.all:
+            self.checks = burst_holding_reads(shop(self.folder / "holding-reads"), self.checked / "holding-reads")
+
+        with it("should end every check"):
+            expect([check.is_alive() for check in self.checks]).to(equal([False] * len(WAITING)))
 
     # Card 58bd7c1e8cd8 (defect #135): a check holds the graph for the whole check, yet its joined refresh let the graph
     # go while it waited for the worker, though no build had it, and a call waiting for the graph took it then, so the
