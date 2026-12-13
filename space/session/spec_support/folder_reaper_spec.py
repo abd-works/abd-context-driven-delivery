@@ -31,3 +31,21 @@ with description("a reaper whose spec process has ended") as self:
 
     with it("should leave a folder whose name is not one spec_support makes"):
         expect(self.other.exists()).to(be_true)
+
+
+with description("a reaper whose spec process left a folder holding files past Windows' path limit"):
+    with before.each:
+        self.project = Path(tempfile.mkdtemp(prefix="cdd-p-"))
+        deep = os.path.join(_extended(self.project), *["a-folder-deep-in-the-story-tests-of-a-project"] * 6)
+        os.makedirs(deep)
+        with open(os.path.join(deep, "scenarios.md"), "w", encoding="utf-8") as file:
+            file.write("held")
+        FolderReaper(io.StringIO(f"{self.project}\n")).run()
+
+    with it("should remove the folder and all it holds"):
+        expect(self.project.exists()).to(be_false)
+
+
+def _extended(folder: Path) -> str:
+    """folder as a path Windows reads past its 260 character limit."""
+    return f"\\\\?\\{folder.resolve()}" if os.name == "nt" else str(folder)

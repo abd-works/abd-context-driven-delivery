@@ -40,13 +40,22 @@ _LAUNCH = "--launch"
 
 
 def remove_folder(folder: Path) -> bool:
-    """Remove folder with all it holds, read-only files too, as git keeps its objects, and answer whether it is gone. A
-    file another process still holds stays, and so do the folders above it."""
-    for parent, _folders, files in os.walk(folder):
+    """Remove folder with all it holds, read-only files too, as git keeps its objects, and files past Windows' path
+    limit, as the specs of long story test paths make, and answer whether it is gone. A file another process still
+    holds stays, and so do the folders above it."""
+    path = _past_the_path_limit(folder)
+    for parent, _folders, files in os.walk(path):
         for name in files:
             os.chmod(os.path.join(parent, name), stat.S_IWRITE)
-    shutil.rmtree(folder, ignore_errors=True)
+    shutil.rmtree(path, ignore_errors=True)
     return not folder.exists()
+
+
+def _past_the_path_limit(folder: Path) -> str:
+    """folder as a path Windows reads past its 260 character limit; rmtree given a plain path leaves every file deeper."""
+    if sys.platform != "win32":
+        return str(folder)
+    return f"\\\\?\\{folder.resolve()}"
 
 
 class FolderReaper:
