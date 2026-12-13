@@ -13,12 +13,14 @@ import weakref
 from pathlib import Path
 
 from expects import contain, equal, expect, raise_error
-from mamba import description, it, context
+from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.graph_build import ANSWER_GONE_EXIT, BuildOrder, BuildStep, BuildTask
-from harness.graph.graph_worker import COLLECTIONS_BETWEEN_WHOLE, KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
+from harness.graph.graph_worker import KEPT_WORKER_DONE, CollectedBetweenOrders, KeptGraph, ProjectOverlayGone, _serve_kept, import_registering_module
 from harness.graph.saved_graph import SavedGraph, file_stamp
+from harness.graph.settled_heap import SETTLED_HEAP
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.project_guidelines import PACKAGE_PREFIX
 import cdd_guidance.practices  # noqa: F401 - registers the practices a kept worker makes a graph of its own of
 
@@ -181,18 +183,18 @@ class _Cycle:
         self.itself = self
 
 
-def _cycle_freed_after(kept_graph: list[bool]) -> bool:
-    """Whether garbage made of an object that refers to itself, kept by the worker until an order is answered and let
-    go of after it, is freed once the worker has collected after each order of kept_graph, each saying whether the
-    order was carried out on the graph the worker held."""
+def _cycle_freed_after_an_order_on_the_held_graph() -> bool:
+    """Whether garbage made of an object that refers to itself, kept by the worker until an order on the graph it held
+    is answered and let go of after it, is freed by the collection after the next such order. The heap is settled
+    first without walking it, so each collection walks only what the example made."""
+    SETTLED_HEAP.settle_held()
     collection = CollectedBetweenOrders().__enter__()
     cycle = _Cycle()
     watched = weakref.ref(cycle)
     try:
         collection.collect(kept_graph=True)
         del cycle
-        for kept in kept_graph:
-            collection.collect(kept_graph=kept)
+        collection.collect(kept_graph=True)
         return watched() is None
     finally:
         collection.__exit__(None, None, None)
@@ -200,7 +202,8 @@ def _cycle_freed_after(kept_graph: list[bool]) -> bool:
 
 def _frozen_after_collecting() -> int:
     """How many more objects than before the collection after an order on the held graph leaves out of the collections
-    after it."""
+    after it, the heap settled first without walking it."""
+    SETTLED_HEAP.settle_held()
     before = gc.get_freeze_count()
     collection = CollectedBetweenOrders().__enter__()
     try:
@@ -212,21 +215,15 @@ def _frozen_after_collecting() -> int:
 
 # Card 0691998bc64e: the collection after each one-file check walked every object of the graph the worker keeps, about
 # six million on this repository's graph, 2.5 s that the next check waited behind; the garbage of a check is a small part.
+# A collection that walks everything, after an order that made a graph of its own or after as many orders on the held
+# graph as it collects between walking it all, walks every object of the process: graph_worker_collections_heavy_spec.
 with description("the garbage a kept graph worker collects between orders"):
     with context("after an order carried out on the graph it held"):
         with it("should leave what it kept out of the collections after it"):
             expect(_frozen_after_collecting() > 0).to(equal(True))
 
         with it("should leave garbage among what it kept until a collection walks it all"):
-            expect(_cycle_freed_after([True])).to(equal(False))
-
-    with context("after an order that made a graph of its own"):
-        with it("should collect the garbage among what it kept"):
-            expect(_cycle_freed_after([False])).to(equal(True))
-
-    with context("after as many orders on the graph it held as it collects between walking it all"):
-        with it("should collect the garbage among what it kept"):
-            expect(_cycle_freed_after([True] * COLLECTIONS_BETWEEN_WHOLE)).to(equal(True))
+            expect(_cycle_freed_after_an_order_on_the_held_graph()).to(equal(False))
 
 
 def _kept_worker_given_the_whole_graph_after_its_answer(step: BuildStep, held: list[str] | None = None, from_saved_file: bool = False) -> tuple[bool, bool]:
@@ -255,6 +252,10 @@ def _kept_worker_given_the_whole_graph_after_its_answer(step: BuildStep, held: l
 # no file read again accounts for, made a graph of its own in the kept worker, with every cache cold: on a large
 # repository the TDD overlay walked every test file's calls again for most of a minute.
 with description("a kept graph worker given the whole graph again after its last answer"):
+    with before.all:
+        # The practices a worker makes a graph of its own of read their guidance once a process, 50 ms the first time.
+        PRACTICE_CATALOGUE.create_all(fidelity=None)
+
     with context("for a refresh, of the practices the graph it holds is of"):
         with it("should carry it out on the graph it holds, writing only what the refresh changed"):
             expect(_kept_worker_given_the_whole_graph_after_its_answer(BuildStep.REFRESH)).to(equal((False, True)))
