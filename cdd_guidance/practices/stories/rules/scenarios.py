@@ -655,7 +655,7 @@ class PersonStoriesShowThePersonActing(StepRule):
         story = context.practice.reading.story_tree.story_of(node)
         actors = self._actors_of(story)
         whens = [step for step in _with_ands(context.targets(node, "steps"), context) if self.phase(step) == "when"]
-        if not actors or not whens or any(self._acts(when, [*actors, *self._people(context)]) for when in whens):
+        if not actors or not whens or any(self._acts(when, [*actors, *context.worked_out(_people_served)]) for when in whens):
             return []
         said = "; ".join(repr(self.text(when)) for when in whens)
         return [Finding(node, f"Scenario {node.name!r} of the {actors[0]}'s story {story.name!r} has no When in which the "
@@ -667,16 +667,19 @@ class PersonStoriesShowThePersonActing(StepRule):
             return []
         return [str(actor).strip() for actor in story.get_fact(ACTORS_FACT) or [] if str(actor).strip()]
 
-    def _people(self, context: RuleCheckContext) -> list[str]:
-        """The actors of every user story on the story map: the people the product serves."""
-        stories = [story for story in context.nodes("Story") if story.get_fact(STORY_KIND_FACT) == StoryType.USER.value]
-        actors = (str(actor).strip() for story in stories for actor in story.get_fact(ACTORS_FACT) or [])
-        return list(dict.fromkeys(actor for actor in actors if actor))
-
     def _acts(self, when: Node, actors: list[str]) -> bool:
         marked = str(when.get_fact("actor") or "").strip().casefold()
         opening = _ARTICLE.sub("", _plain(self.text(when)))
         return any(marked == actor.casefold() or opening.startswith(actor.casefold()) for actor in actors)
+
+
+def _people_served(context: RuleCheckContext) -> list[str]:
+    """The actors of every user story on the story map: the people the product serves. Worked out once for a run of the
+    rules (``RuleCheckContext.worked_out``): asked of every scenario of a person's story, it walked every story each
+    time, 2.4 s of a story map edited by hand (card 2f5349326f11)."""
+    stories = [story for story in context.nodes("Story") if story.get_fact(STORY_KIND_FACT) == StoryType.USER.value]
+    actors = (str(actor).strip() for story in stories for actor in story.get_fact(ACTORS_FACT) or [])
+    return list(dict.fromkeys(actor for actor in actors if actor))
 
 
 class RepositoriesCalledOnlyByTheFlow(StepRule):
