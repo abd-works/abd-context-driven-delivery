@@ -98,6 +98,28 @@ with description("a story map read into the graph with a scenarios file beside i
             with it("should still keep each of those stories, after the stories of the map"):
                 expect([node.name for node in self.read.nodes("Story")]).to(equal(["Place Order", "Cancel Order", "Gift Order", "Wrap Order"]))
 
+        # Card 2f5349326f11: a step of a scenarios file whose stories only it holds, reworded by hand, read every story
+        # file of this repository again, 86 s, as if the map had changed.
+        with context("that has a step reworded by hand"):
+            with before.all:
+                scenarios = self.fixture.root / _SCENARIOS_FILE
+                scenarios.write_text(_scenarios_of("Gift Order", "Wrap Order").replace("the order holds one line", "the order holds a line"), encoding="utf-8")
+                self.files = self.fixture.practice.reading.read_with([scenarios])
+                self.fixture.practice.reading.graph.refresh([_SCENARIOS_FILE])
+
+            with it("should read the scenarios file alone"):
+                expect([path.relative_to(self.fixture.root.resolve()).as_posix() for path in self.files]).to(equal([_SCENARIOS_FILE]))
+
+            with it("should keep each of those stories, after the stories of the map"):
+                expect([node.name for node in self.read.nodes("Story")]).to(equal(["Place Order", "Cancel Order", "Gift Order", "Wrap Order"]))
+
+            with it("should give the story the reworded step"):
+                expect([node.name for node in self.read.nodes("Then")]).to(equal(["then the order holds a line", "then the order is cancelled"]))
+
+            with it("should keep placing them under no epic"):
+                tree = StoryTree(self.fixture.practice.reading)
+                expect([tree.epic_of(story) for story in self.read.nodes("Story") if story.get_fact("not_on_story_map")]).to(equal([None, None]))
+
 
 _ADD_BOOK = "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"
 

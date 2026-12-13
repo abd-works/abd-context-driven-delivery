@@ -27,7 +27,7 @@ from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, Step, StepType, Scenario
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
+from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, may_hold_scenarios, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
 from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, described_under, has_map_structure, is_outline, read_at, read_map, read_node
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import heading_lines, outline_level
@@ -575,6 +575,26 @@ class MarkdownStoryMap(StoryMap):
         holds no epic."""
         return self._read_at(Path(path), project, on_file)
 
+    def with_scenarios_of(self, path: "Path", project: "Path", files: List["Path"]) -> "MarkdownStoryMap":
+        """The story map in the markdown file at path, each story given the scenarios only those of files its
+        scenarios are written in give it (``read_file`` reads every scenarios file beside it), and a story the map does
+        not hold kept as one only they specify: what a refresh that reads some stories' files again takes those
+        stories' places and scenarios from, every other story keeping the parts the graph holds (*StoriesReadAgain*).
+        Reading all 160 scenarios files of this repository took 3 s of a story test refreshed by hand (card
+        2f5349326f11)."""
+        story_map = self.opened_from(path, project)
+        base = Path(project).resolve()
+        folders = StoryMapFiles(Path(path).resolve().parent).story_folders()
+        written = [Path(file).resolve() for file in files if may_hold_scenarios(Path(file))]
+        sections = [
+            section
+            for file in written
+            if any(folder in file.parents for folder in folders)
+            for section in ScenarioFileReading(long_path(file).read_text(encoding="utf-8"), path_from(base, file), MarkdownScenario).read()
+        ]
+        story_map._give_scenarios(sections)
+        return story_map
+
     def read_folder(self, folder: "Path", project: "Path", on_file: OnFile = None) -> Optional["MarkdownStoryMap"]:
         """The markdown story maps folder holds (``StoryMapFiles.markdown_below``), merged, with the scenarios files
         and the thin slice beside them, each node naming its file as a path from project; none when it holds none."""
@@ -620,16 +640,21 @@ class MarkdownStoryMap(StoryMap):
 
     def _attach_markdown(self, root: Path, on_file: Optional[Callable[[str], None]] = None, base: Optional[Path] = None) -> None:
         sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
-        placed = self.descendants.stories()
-        for story in placed:
-            story.load_scenarios(sections)
+        self._give_scenarios(sections)
         self._keep_tree_headings(sections)
-        # A story's path as read, worked out once: nothing read here moves a story the map places.
-        paths = [(story, story.path_by(None)) for story in placed]
-        self._keep_unplaced([section for section in sections if not any(section.names(story, path) for story, path in paths)])
         if not self.increments and StoryMapFiles(root).thin_slicing() is not None:
             # Each increment names its thin slice from base, as every other node of the map names its file.
             self.slicing = ThinSlice.from_folder(root, self, base or root)
+
+    def _give_scenarios(self, sections: List[StorySection]) -> None:
+        """Give each story of this map the scenarios of sections that specify it, and keep each story the rest specify
+        as one this map does not hold."""
+        placed = self.descendants.stories()
+        for story in placed:
+            story.load_scenarios(sections)
+        # A story's path as read, worked out once: nothing read here moves a story the map places.
+        paths = [(story, story.path_by(None)) for story in placed]
+        self._keep_unplaced([section for section in sections if not any(section.names(story, path) for story, path in paths)])
 
     def _keep_tree_headings(self, sections: List[StorySection]) -> None:
         """Keep on each epic or sub-epic of this map the heading a scenarios file is written under when that heading

@@ -100,6 +100,17 @@ class ProjectStoryFiles:
         (``_take_stories_only_code_holds``), so a story test read alone has the place its map gives it. With no story
         map among files, beside them or named by them, story tests in code under a project's story_tests are the map
         themselves (``_story_map_of_code``)."""
+        return self._merged_of(files, lambda path: self._story_map_file(path, self.project))
+
+    def stories_read_again(self, files: list[Path]) -> StoryMap:
+        """The story maps and story tests among files merged as ``story_map_of`` merges them, each map giving its
+        stories the scenarios of files alone (``with_scenarios_of``), never of every scenarios file beside it: what a
+        refresh that reads some stories' files again reads, every other story keeping the parts the graph holds
+        (*StoriesReadAgain*)."""
+        paths = [Path(item).resolve() for item in files]
+        return self._merged_of(files, lambda path: self._formats.for_file(path).with_scenarios_of(path, self.project, paths))
+
+    def _merged_of(self, files: list[Path], map_read: Callable[[Path], StoryMap]) -> StoryMap:
         paths = [Path(item).resolve() for item in files]
         tests = [path for path in paths if self.reader_of(path) is not None]
         if not self._maps_to_read(paths, tests):
@@ -108,7 +119,7 @@ class ProjectStoryFiles:
                 return from_code
         merged = StoryMap()
         for path in self._maps_to_read(paths, tests):
-            self._take_map(merged, self._story_map_file(path, self.project))
+            self._take_map(merged, map_read(path))
         for path in tests:
             self._take_story_test(merged, self._read_story_test(path))
         self._take_stories_only_code_holds(merged, tests)

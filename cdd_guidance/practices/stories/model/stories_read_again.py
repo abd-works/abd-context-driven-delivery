@@ -46,9 +46,10 @@ class StoriesReadAgain:
         (``_in_place_of_gone``). None when the refresh reads every story file again: a story map, a thin slice or a saved
         story graph among files, a file that is neither a story test in code nor a markdown file scenarios may be written
         in, such as a story test's server tier in TypeScript, a folder, or a file of another practice whose nodes Stories
-        links to (a domain model, a UX map's JSON), a story the map does not hold, a story only a story test holds, whose
-        node and epics that file itself gives, or a story the map holds that a gone file was headed in and no file read
-        writes now, whose notes and terms only that file gave."""
+        links to (a domain model, a UX map's JSON), a story the map does not hold, but one a scenarios file read holds
+        under no epic, which the read keeps there (``_unplaced_from``), a story only a story test holds, whose node and
+        epics that file itself gives, or a story the map holds that a gone file was headed in and no file read writes
+        now, whose notes and terms only that file gave."""
         maps = [path for path in files if is_story_map_file(path)]
         if maps and all(is_story_map_file(path) or Path(path).name in THIN_SLICING_FILES for path in files):
             return self._files_with_maps_and_slices(maps, files)
@@ -61,20 +62,32 @@ class StoriesReadAgain:
         mapped = self._stories_on_a_map()
         there = [path for path in files if long_path(path).is_file()]
         named = self._story_names_in(there, story_files)
-        if not named <= mapped.keys():
+        written = {self._relative(path) for path in files}
+        if not named - mapped.keys() <= {story.name for story in self._unplaced_from(written)}:
             return None
         parts = self._parts_by_story()
-        written = {self._relative(path) for path in files}
         gone = written - {self._relative(path) for path in there}
         if any(story.name not in named for story in self._headed_in(gone) if is_story_map_file(story.source.file or "")):
             return None
-        stories = {id(story): story for name in named for story in mapped[name]}
+        stories = {id(story): story for name in named for story in mapped.get(name, ())}
         stories.update((id(story), story) for story, held in parts.values() if held & written)
         stories.update((id(story), story) for story in self._headed_in(written))
         read = self._closed_over(stories, parts) | written
-        if any(node.type in _MAP_TYPES for node in self._in_graph.nodes() if node.source.file in read and node.source.file not in gone):
+        unplaced = {id(story) for story in self._unplaced_from(read)}
+        if any(node.type in _MAP_TYPES and id(node) not in unplaced for node in self._in_graph.nodes() if node.source.file in read and node.source.file not in gone):
             return None
         return sorted(self._root / file for file in read)
+
+    def _unplaced_from(self, files: set[str]) -> list["Node"]:
+        """The stories read from the scenarios files in markdown among files that no story map holds, each under no
+        epic: a read of those files alone keeps each such story it writes, under no epic, as a whole read keeps it
+        (``StoryRecording.write_stories_read_again``)."""
+        edges = self._reading.graph.edges
+        return [
+            story
+            for story in self._in_graph.nodes("Story")
+            if story.source.file in files and may_hold_scenarios(Path(story.source.file)) and edges.direct_parent(story) is None
+        ]
 
     def _in_place_of_gone(self, files: list[Path], story_files: "ProjectStoryFiles") -> list[Path]:
         """The story files that may have taken the place of each of files that is gone: each story file in the gone

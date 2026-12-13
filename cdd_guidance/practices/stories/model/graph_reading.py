@@ -404,9 +404,10 @@ class StoriesReading(PracticeReading):
         self._realizations = None
         self._realization_headings = None
         self._headed = None
-        story_map = self._story_map()
+        alone = StoriesReadAgain(self).reads_stories_alone([path for path in self.scope.named or [] if not self._draws_the_map_held(path)])
+        story_map = self._story_map(alone)
         report_progress("stories · record")
-        if StoriesReadAgain(self).reads_stories_alone([path for path in self.scope.named or [] if not self._draws_the_map_held(path)]):
+        if alone:
             story_map.record_stories_read_again(self.practice)
         else:
             story_map.record(self.practice, on_node=lambda detail: report_progress(f"stories · record · {detail}"))
@@ -556,12 +557,14 @@ class StoriesReading(PracticeReading):
                 if edge.child.type == "Given":
                     self.graph.edges.relate("given", background, edge.child)
 
-    def _story_map(self):
+    def _story_map(self, alone: bool):
+        """The story map a read records; alone, when the read records only the stories whose files it reads again
+        (``reads_stories_alone``)."""
         model = self._story_tests()
         if model.epics:
             return model
         report_progress("stories · markdown")
-        model = self._story_maps()
+        model = self._story_maps(alone)
         if not self._reads_markdown_scenarios:
             model.test_scenarios.drop()
             self._take_code_scenarios(model)
@@ -630,8 +633,9 @@ class StoriesReading(PracticeReading):
             files[relative] = path.read_text(encoding="utf-8")
         return files
 
-    def _story_maps(self):
-        """The story maps under the practice's root; with edited files, only the story maps among them."""
+    def _story_maps(self, alone: bool):
+        """The story maps under the practice's root; with edited files, only the story maps among them, and, alone,
+        each giving its stories the scenarios of the edited files alone (``stories_read_again``)."""
         on_file = lambda detail: report_progress(f"stories · markdown · {detail}")  # noqa: E731
         edited = self._files_to_read
         story_files = self._story_files(on_file)
@@ -639,7 +643,9 @@ class StoriesReading(PracticeReading):
             read = story_files.maps_alone([path for path in edited if is_story_map_file(path)])
             self._take_parts_held_elsewhere(read.epics, ())
             return read
-        return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+        if edited is None:
+            return story_files.story_map_in(self.root)
+        return story_files.stories_read_again(edited) if alone else story_files.story_map_of(edited)
 
     def _scanned(self, suffixes: set[str]) -> list[Path]:
         """The files with suffixes in the folders the practice's story files sit in: its root and, for a root that is a

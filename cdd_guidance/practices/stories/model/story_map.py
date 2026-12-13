@@ -1279,7 +1279,7 @@ class Step(CodeHeld):
         owner = owner or self._scenario_name
         # Read before the step is added: once on the graph, its parent is the node the graph's tree places it under,
         # which a step read again into a graph already placed has not got yet.
-        kind = "ands" if isinstance(self.parent, Step) else "steps"
+        kind = "ands" if isinstance(self._parent, Step) else "steps"
         node = recording.add(self, self._node_id(lines, owner), lines)
         if self.code_written is not None:
             recording.written_again(node, self.code_written, self.code_file)
@@ -1296,18 +1296,22 @@ class Step(CodeHeld):
     @property
     def _scenario_name(self) -> str:
         """The name of the scenario or background the step sits in, through the steps it continues."""
-        owner = self.parent
+        return getattr(self._held_in, "name", "") or ""
+
+    @property
+    def _held_in(self) -> "StoryNode | None":
+        """The scenario or background the step sits in, through the steps it continues, by the parents the map read
+        gave them: asking the graph for a recorded step's parent placed every practice's explorer tree, 4 s of a story
+        test refreshed on this repository (card 2f5349326f11)."""
+        owner = self._parent
         while isinstance(owner, Step):
-            owner = owner.parent
-        return getattr(owner, "name", "") or ""
+            owner = owner._parent
+        return owner
 
     def _same_named_before(self) -> int:
         """How many of its scenario's steps before it have its recorded name."""
-        owner = self.parent
-        while isinstance(owner, Step):
-            owner = owner.parent
         count = 0
-        for step in _step_lines(list(getattr(owner, "steps", []) or [])):
+        for step in _step_lines(list(getattr(self._held_in, "steps", []) or [])):
             if step is self:
                 return count
             if step.recorded_name == self.recorded_name and step.recorded_type == self.recorded_type:
@@ -2431,6 +2435,12 @@ class StoryMap(StoryNode, FormatAdapter):
     def opened_from(self, path: Path, project: Path) -> "StoryMap":
         """The story map an edit to the file at path writes back, each node naming the file from project: the file
         read by this format."""
+        return self.read_file(path, project)
+
+    def with_scenarios_of(self, path: Path, project: Path, files: List[Path]) -> "StoryMap":
+        """The story map in the file at path, each story given the scenarios files give it: what a refresh that reads
+        some stories' files again takes their places and scenarios from. This format reads the map as a whole read
+        does; the markdown map reads only those of files beside it."""
         return self.read_file(path, project)
     @classmethod
     @tool_subject

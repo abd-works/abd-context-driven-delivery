@@ -260,12 +260,27 @@ class StoryRecording:
         """Write only the stories whose parts a refresh dropped, each onto the story node the graph already holds and
         under the epic that node already sits under: a refresh of story tests and scenarios files drops every part of
         the stories they write, so those stories hold no part, while every other story keeps its scenarios,
-        backgrounds and examples, and its node, as the graph read them. Epics and increments stay as they are."""
+        backgrounds and examples, and its node, as the graph read them. A story no map holds, read from a scenarios file
+        the refresh read again, gave its node up with that file, and is written again under no epic, as a whole read
+        writes it. Epics and increments stay as they are."""
+        read_again = self._files_read_again()
+        for story in self.story_map.unplaced_stories:
+            if file_of(story) in read_again and not self._in_graph.holds(f"stories:Story:{file_of(story)}:{story.name}"):
+                story.record(self, None)
         for story in [*self.story_map.descendants.stories(), *self.story_map.unplaced_stories]:
             held = self._in_graph.node(f"stories:Story:{file_of(story)}:{story.name}")
             if held is None or self.graph.edges.direct_children(held):
                 continue
             story.record(self, self.graph.edges.direct_parent(held))
+
+    def _files_read_again(self) -> set[str]:
+        """The files the refresh under way reads, each named from the folder the graph reads."""
+        root = self._in_graph.source_root
+        edited = self.graph.scope.edited_files if self.graph is not None else None
+        if not root or not edited:
+            return set()
+        base = Path(root).resolve()
+        return {path.resolve().relative_to(base).as_posix() for path in edited if base in path.resolve().parents}
 
     def announce(self, story: "Story") -> None:
         self.story_at += 1
