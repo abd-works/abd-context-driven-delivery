@@ -20,7 +20,8 @@ _BUFFER_BYTES = 1 << 20
 _PIECE = 1 << 20
 # The decoder that decodes each part a read takes whole.
 _DECODER = json.JSONDecoder()
-# The white space JSON allows between its tokens.
+# The white space JSON allows between its tokens, as characters and as a run of them.
+_WHITE_SPACE = " \t\n\r"
 _SPACE = re.compile(r"[ \t\n\r]*")
 
 
@@ -157,18 +158,28 @@ class JsonPartsRead:
 
     def _parts_until_closed(self, found: list) -> bool:
         """Read the items of an array that are each decoded whole onto found, while the text holds each one whole and
-        followed by its comma or by the array's closing bracket, as the compact separators write it, in one loop: a saved
-        graph's 500,000 records went through four calls each, a third of opening it (card 2f5349326f11). True once the
-        closing bracket is read; False at anything else, such as white space or an item the text taken ends inside,
-        which ``_array`` reads its own way from where this loop stopped."""
+        followed by its comma or by the array's closing bracket, in one loop: a saved graph's 500,000 records went
+        through four calls each, a third of opening it (card 2f5349326f11). White space around an item, as
+        ``json.dumps`` writes with its own separators or indented, is stepped over in the loop: an item that starts with
+        it failed to decode, and a decode error counts the lines of all the text before it, so a graph written with
+        spaces took time by the square of its length to read, 2 to 3 s for 8,000 nodes (card b88d468e3b24). True once
+        the closing bracket is read; False at anything else, such as an item the text taken ends inside, which
+        ``_array`` reads its own way from where this loop stopped."""
         decode = _DECODER.raw_decode
+        space = _SPACE.match
         text, at = self._text, self._at
         length = len(text)
         while True:
+            if at < length and text[at] in _WHITE_SPACE:
+                at = space(text, at).end()
+            if at >= length:
+                break
             try:
                 value, end = decode(text, at)
             except json.JSONDecodeError:
                 break
+            if end < length and text[end] in _WHITE_SPACE:
+                end = space(text, end).end()
             if end >= length or text[end] not in ",]":
                 break
             found.append(value)

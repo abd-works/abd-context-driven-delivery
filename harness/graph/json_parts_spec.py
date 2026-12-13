@@ -4,6 +4,7 @@ and the order the server sends it: the file holds what json.dumps wrote, and no 
 
 import json
 import shutil
+import time
 from pathlib import Path
 
 from expects import be_above, be_below, equal, expect, raise_error
@@ -32,6 +33,25 @@ def _graph_document(nodes: int) -> dict:
             },
         },
     }
+
+
+# A document large enough that reading it takes milliseconds, and one read through decode errors takes most of a second.
+_NODES_TIMED = 3_000
+# How many times the read of the compact text a read of the spaced one may take: its text is longer and each item steps
+# over white space, while a read that goes through a decode error for each item takes a hundred times as long.
+_TIMES_AS_LONG = 4
+# How many times each read is timed, its fastest taken, so a pause of the machine does not decide the example.
+_TIMINGS = 3
+
+
+def _seconds_reading(text: str) -> float:
+    """The fastest of a few reads of text's whole document, read in one piece as a saved graph is read."""
+    timings = []
+    for _timing in range(_TIMINGS):
+        started = time.perf_counter()
+        JsonPartsRead.of_text(text, 4).document()
+        timings.append(time.perf_counter() - started)
+    return min(timings)
 
 
 class _CountedDecoder(json.JSONDecoder):
@@ -148,6 +168,20 @@ with description("a JSON document read a part at a time"):
 
         with it("should read an array whose items have white space around them"):
             expect(JsonPartsRead.of_text('[1 , {"b":2},"c" ,[3] ]', 1).document()).to(equal([1, {"b": 2}, "c", [3]]))
+
+    # Card b88d468e3b24: each item of an array written with spaces was read through a decode error, whose line and column
+    # count all the text before it, so the read took time by the square of its length: 8,000 nodes took 2 to 3 s, where
+    # the same document written without spaces took 7 ms.
+    with context("written with spaces, read from its text in one piece"):
+        with before.all:
+            self.large = _graph_document(_NODES_TIMED)
+            self.compact_seconds = _seconds_reading(json.dumps(self.large, separators=_SEPARATORS))
+
+        with it("should be read about as fast as one written without, with json.dumps' own separators"):
+            expect(_seconds_reading(json.dumps(self.large))).to(be_below(_TIMES_AS_LONG * self.compact_seconds))
+
+        with it("should be read about as fast as one written without, indented"):
+            expect(_seconds_reading(json.dumps(self.large, indent=2))).to(be_below(_TIMES_AS_LONG * self.compact_seconds))
 
     with context("read from its UTF-8 bytes in small pieces"):
         with it("should hold what json.loads reads, a character cut between two pieces read whole"):
