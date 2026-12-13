@@ -337,12 +337,12 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         with schema_sync_paused():
             self.model_documents.read()
             # The read works out the files it links again (``relinked_files``) once it has added every node.
-            CodeRead(self).read()
+            changed_on_root = CodeRead(self).read()
         ClassLinks(self).link()
         self.calls_changed = CallLinks(self).link()
         StatementLinks(self).link()
         FieldLinks(self).link()
-        ComparedFacts(self).record()
+        ComparedFacts(self, changed_on_root).record()
         self.keep_code_measures(list(self.scope.edited_files or []))
         self._exempt_test_code()
 

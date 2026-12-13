@@ -5,6 +5,7 @@ read (``GraphReading.read_working_copy``), so nothing one read finds stays on th
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from functools import lru_cache
@@ -61,6 +62,10 @@ _README = "readme"
 CARD_FACT = "described_in"
 # The classes a folder's production files import, kept on its node by each file's path from the source root.
 IMPORTED_CLASSES_BY_FILE = "imported_classes_by_file"
+# The classes each production file no folder read holds imports, kept on the practice's root by the file's path from the
+# source root, with the module that holds the file: the files an edited-file scope leaves out, and the files in no
+# folder, such as a script at the project's root.
+OUTSIDE_FACT = "imported_classes_outside"
 # The files of a folder that do not parse, kept on its node, each as its path from the source root (``UNREADABLE_FILE``)
 # and the reason (``UNREADABLE_REASON``) apart, so the path is never read back out of a sentence.
 UNREADABLE_SOURCES = "unreadable_sources"
@@ -101,9 +106,18 @@ class CodeRead:
         # The digest of the text each file this read parsed was parsed from, by its resolved path (*KeptDocumentation*).
         self._parsed_texts: dict[Path, bytes] = {}
 
-    def read(self) -> None:
+    def read(self) -> frozenset[str]:
         """Parse the files, add the folders, classes, and members they hold, join or add each class a model document
-        describes, then link the types and the folders."""
+        describes, then link the types and the folders. The facts of the practice's root the read changed: a refresh
+        tells the facts it changed on the nodes it held from those it did not, but the root is no node it reads again,
+        so the parts that read the root's facts are told here (*ComparedFacts*)."""
+        root = self._reading.in_graph.root
+        outside_before = _as_saved(root.get_fact(OUTSIDE_FACT) if root.has_fact(OUTSIDE_FACT) else {})
+        self._read()
+        outside_now = _as_saved(root.get_fact(OUTSIDE_FACT) if root.has_fact(OUTSIDE_FACT) else {})
+        return frozenset({OUTSIDE_FACT} if outside_now != outside_before else ())
+
+    def _read(self) -> None:
         self._parse()
         self._record_public_sources()
         OutsideScope(self._reading, self._files).keep_imports()
@@ -252,6 +266,12 @@ class KeptDocumentation:
             del self._kept[gone]
 
 
+def _as_saved(fact: object) -> str:
+    """The fact as the graph saves it, so a class reference read as a tuple and one read back from the saved graph as a
+    list compare as the same."""
+    return json.dumps(fact, sort_keys=True)
+
+
 def _digest_of(file: Path) -> bytes | None:
     """The digest of the text the file holds now; none for a file the disk cannot give as text."""
     try:
@@ -319,7 +339,7 @@ class OutsideScope:
             if not self._test_code.is_test_code(relative):
                 references = ScriptImports(text).class_references(file, self._root)
                 importers[relative] = {"module": self._module_folder_of(file.parent), "classes": sorted(references)}
-        self._in_graph.root.set_fact("imported_classes_outside", importers)
+        self._in_graph.root.set_fact(OUTSIDE_FACT, importers)
 
     def _files(self) -> list[Path]:
         if self._scope.edited_files is None:
@@ -815,6 +835,8 @@ class CodeFolders:
         spec of a lower module may import the one above it."""
         owner = self._nearest(str(Path(relative).parent).replace("\\", "/"), self._modules)
         if not owner:
+            if not self._test_code.is_test_code(relative):
+                self._record_outside(relative, module.imported_classes)
             return self._in_graph.root
         if not self._test_code.is_test_code(relative):
             self._imports[owner].extend(module.dependencies)
@@ -866,6 +888,14 @@ class CodeFolders:
         keeps what the folder's other files name."""
         kept = folder.get_fact(IMPORTED_CLASSES_BY_FILE) if folder.has_fact(IMPORTED_CLASSES_BY_FILE) else {}
         folder.set_fact(IMPORTED_CLASSES_BY_FILE, {**kept, relative: sorted(references)})
+
+    def _record_outside(self, relative: str, references: "list[ClassReference]") -> None:
+        """The classes a production file in no folder read imports, such as a script at the project's root, kept on the
+        practice's root beside those of the files an edited-file scope leaves out (``imported_classes_outside``), so a
+        class only such a file names is public on every read, whether the read parses the file or leaves it out."""
+        root = self._in_graph.root
+        kept = root.get_fact(OUTSIDE_FACT) if root.has_fact(OUTSIDE_FACT) else {}
+        root.set_fact(OUTSIDE_FACT, {**kept, relative: {"module": "", "classes": sorted(references)}})
 
     def _enclosing(self, relative: str) -> "Node | None":
         parent = str(Path(relative).parent).replace("\\", "/")

@@ -104,6 +104,39 @@ with description("module exposure"):
         with it("should still make public the class the file outside the scope imports"):
             expect(_public(self.fixture, "left")).to(equal({"left/graph.py:Node": {"named": ["shop"]}}))
 
+    with context("with a script at the project's root, in no folder read, that imports a class"):
+        with context("that is read with the whole working copy"):
+            with before.all:
+                self.fixture = practice_from_files({**_module_of("left", "graph.py", ("Node", "Edge")), "run.py": "from left.graph import Node\n"})
+
+            with it("should make public the class the root script imports"):
+                expect(_public(self.fixture, "left")).to(equal({"left/graph.py:Node": {"named": [""]}}))
+
+        with context("that a refresh of the imported module's file leaves unread"):
+            with before.all:
+                self.fixture = practice_from_files({**_module_of("left", "graph.py", ("Node", "Edge")), "run.py": "from left.graph import Node\n"})
+                self.fixture.practice.reading.graph.refresh(["left/graph.py"])
+
+            with it("should keep public the class the root script imports, as the whole read does"):
+                expect(_public(self.fixture, "left")).to(equal({"left/graph.py:Node": {"named": [""]}}))
+
+        with context("that a refresh reads again"):
+            with before.all:
+                self.fixture = practice_from_files({**_module_of("left", "graph.py", ("Node", "Edge")), "run.py": "from left.graph import Node\n"})
+                self.fixture.practice.reading.graph.refresh(["run.py"])
+
+            with it("should keep public the class the root script imports, as the whole read does"):
+                expect(_public(self.fixture, "left")).to(equal({"left/graph.py:Node": {"named": [""]}}))
+
+        with context("that a refresh reads again once it imports another class"):
+            with before.all:
+                self.fixture = practice_from_files({**_module_of("left", "graph.py", ("Node", "Edge")), "run.py": "from left.graph import Node\n"})
+                (self.fixture.root / "run.py").write_text("from left.graph import Edge\n", encoding="utf-8")
+                self.fixture.practice.reading.graph.refresh(["run.py"])
+
+            with it("should make public the class it imports now, and no longer the one before"):
+                expect(_public(self.fixture, "left")).to(equal({"left/graph.py:Edge": {"named": [""]}}))
+
     with context("with one name defined in two files of a module, both imported from outside"):
         with before.all:
             self.fixture = practice_from_files(
