@@ -980,3 +980,41 @@ manifest's project named as the copy, each edit read again in the process. Memor
 The first edit read with its rules took 5.0 s here against robot 19's 2.8-3.1 s on a clone with its own graph: most of
 it is the TDD overlay (`graph_overlay.read`, about half the profiled time) and the code-use checks working out each
 test's reach cold, robot 19's item 3. The start's warm could fill them.
+
+## Reading 1-3: a hand edit reads again only what it changed (2026-12-13, card 3f1a7a65122c)
+
+Measured on `C:\rd1`, a clone of this repository with its own graph and its own CDD home, each validate run in the
+process with the cdd server's settings for the collector (`gc.set_threshold(10_000, ...)`), warm: the same edit made
+three times, the first after a cold validate. Colours: <span style="color:green">green is better</span>.
+
+| What was timed | Before the card | Now | Change |
+|---|---|---|---|
+| Validate of `switch_format_on_and_synch_it_story.test.md` after one step was reworded | 11.5-12 s | 1.6-1.9 s | <span style="color:green">better</span> |
+| Files a refresh of that scenarios file reads again | 9 | 2 | <span style="color:green">better</span> |
+| Validate of `tools/.context/tools-model.md` after one card was reworded by hand | 5.4-5.7 s | 1.3-1.5 s | <span style="color:green">better</span> |
+| An add to a model document reworded by hand, with the graph.synch it asks for, on the slice of `read_again_budgets_heavy_spec` | 2.0 s | 0.6-0.7 s | <span style="color:green">better</span> |
+
+- f3f83152a (Reading 1): a step read again from code just as it was takes the links it had (*StepLinksBefore*, the
+  step's `link_read` digest; `RelinkedSteps.reaches_as_before`), and the compared facts are carried for a reworded
+  scenarios step; 53c54c1f9 carries them for a model card reworded by hand too.
+- aaf37832c (Reading 2): the `link_read` digest takes the story file's text as it is on disk now, from the kept code
+  files, so a refresh equals a whole build again (`graph_incremental_heavy_spec` 18 of 18).
+- 89f0af1d9 (Reading 2): a step reworded in one story's files reads again that story's files alone, not every story
+  whose story test imports the same examples module.
+- 0ef604394 (Reading 3): a model document reworded by hand reads again the code of only the classes whose card changed
+  (*DocumentCards*, each joined class's `card_read` digest); the others keep their code's node, joined again at the
+  card's place now. `PracticeNodes.holds_this` answers from the identities it holds, where catching up the nodes by file
+  walked every node of a type for each node let go of, about a second. TermLinks finds a model document's nodes by the
+  file, not by walking every node of the model, about 0.2 s. A refresh of the reworded model document equals a whole
+  build, measures aside, for a card reworded, a line added moving every card below it, a member added and a card
+  taken out (scratch comparison on the clone; `document_cards_spec` holds the same on a small project).
+- `read_again_budgets_heavy_spec` holds the add after a hand edit under 1 s (red at 92b1ccf7c, 2.0 s) and the scenarios
+  validate under 2 s on its slice.
+
+What is left, by its share of the scenarios validate's 1.6-1.9 s: the Stories read of the two files (0.45-0.8 s), BDD's
+read and links (0.22 s), Clean Engineering's (0.17-0.19 s), the links between documents (`DocumentLinks.link`, 0.16 s,
+harness/graph), Stories' `read_with` (0.12 s), the TDD overlay (0.11 s, its `CodeUnderTest.record` no longer runs) and
+the checks (0.09-0.13 s). Of the model document's 1.3-1.5 s, Clean Engineering's read is 0.32-0.35 s and writing the
+checked files' saved texts after the build (`GraphBuild._finish`, `SavedGraph.from_read`, harness/graph) 0.23-0.28 s.
+Without the server's collector settings the same validates vary by 0.3-0.5 s, a full collection of the graph landing
+in a different read each time.
