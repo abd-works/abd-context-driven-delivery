@@ -17,6 +17,7 @@ import threading
 import time
 from pathlib import Path
 
+from harness.process.left_behind_clearing import LEFT_BEHIND_CLEARING, RemovedFolder
 from harness.process.process import RunningProcess
 
 ANSWERS_PREFIX = "cdd-graph-answers-"
@@ -51,16 +52,14 @@ class GraphTempFolders:
         self._swept_once()
         return tempfile.TemporaryDirectory(prefix=self._named(BUILD_PREFIX), dir=self._root)
 
-    def sweep(self) -> list[Path]:
+    def sweep(self) -> list[RemovedFolder]:
         """Remove each answers or build folder under root that a process left behind: one whose process has ended, or
-        one that names no process and that nothing has written in for hours; answer the folders removed."""
-        removed = []
+        one that names no process and that nothing has written in for hours; answer the folders removed, each with the
+        bytes it held, which a cdd server's start logs (*LeftBehindClearing*)."""
         with os.scandir(self._root) as entries:
-            for entry in entries:
-                if entry.name.startswith(_PREFIXES) and entry.is_dir(follow_symlinks=False) and self._left_behind(entry):
-                    shutil.rmtree(entry.path, ignore_errors=True)
-                    removed.append(Path(entry.path))
-        return removed
+            left = [Path(entry.path) for entry in entries
+                    if entry.name.startswith(_PREFIXES) and entry.is_dir(follow_symlinks=False) and self._left_behind(entry)]
+        return [removed for removed in (RemovedFolder.removed(folder, _removed) for folder in left) if removed is not None]
 
     def _swept_once(self) -> None:
         with self._sweeping:
@@ -90,4 +89,12 @@ class GraphTempFolders:
         return int(pid) if mark and pid.isdigit() else None
 
 
+def _removed(folder: Path) -> bool:
+    shutil.rmtree(folder, ignore_errors=True)
+    return not folder.exists()
+
+
 GRAPH_TEMP_FOLDERS = GraphTempFolders()
+# A cdd server's start sweeps again what processes left since this one's first folder, such as the server it replaced,
+# which was still finishing its calls then (card eb3ecfb2cd64).
+LEFT_BEHIND_CLEARING.clear_with(GRAPH_TEMP_FOLDERS.sweep)

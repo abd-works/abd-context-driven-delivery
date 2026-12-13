@@ -5,13 +5,15 @@ stopped from outside on a restart leaves its graph's answers folder and the fold
 
 import os
 import shutil
+import tempfile
 import time
 from pathlib import Path
 
-from expects import be_false, be_true, expect
+from expects import be_false, be_true, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph_temp_folders import ANSWERS_PREFIX, BUILD_PREFIX, GraphTempFolders
+from harness.process.left_behind_clearing import LEFT_BEHIND_CLEARING, RemovedFolder
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
 
 # No process runs with an id this large, so a folder named for it is one an ended process left behind.
@@ -79,7 +81,23 @@ with description("the temp folders of a process's graph builds"):
             expect(self.other.exists()).to(be_true)
 
         with context("and folders left again since the first it made"):
+            with it("should answer each folder a later sweep removes, with the bytes it held"):
+                again = _folder(self.root, f"{BUILD_PREFIX}{_ENDED_PROCESS}-tuv654")
+                expect(self.folders.sweep()).to(equal([RemovedFolder(again, 2)]))
+
             with it("should leave them to the next process, sweeping once"):
                 again = _folder(self.root, f"{BUILD_PREFIX}{_ENDED_PROCESS}-qrs321")
                 self.folders.made(ANSWERS_PREFIX)
                 expect(again.exists()).to(be_true)
+
+
+with description("a cdd server's start clearing what ended processes left behind"):
+    with before.each:
+        self.left = _folder(Path(tempfile.gettempdir()), f"{ANSWERS_PREFIX}{_ENDED_PROCESS}-wxy987")
+
+    with after.each:
+        shutil.rmtree(self.left, ignore_errors=True)
+
+    with it("should remove the graph answers folder of a process that has ended"):
+        LEFT_BEHIND_CLEARING.clear()
+        expect(self.left.exists()).to(be_false)
