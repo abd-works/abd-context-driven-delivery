@@ -1973,7 +1973,7 @@ class Queue:
         file is still there; none otherwise."""
         handed_off = self._file.read().get(_HANDED_OFF, {})
         kept = Path(handed_off.get("file", ""))
-        if item not in handed_off.get("cards", []) or not handed_off.get("file") or not kept.is_file():
+        if item not in handed_off.get("cards", []) or not handed_off.get("file") or not JsonFile(kept).exists():
             return None
         return Queue(self._chat, kept, self._archive_folder, handed_off["handoff"])
 
@@ -2141,7 +2141,7 @@ class Queue:
         whose cards are all done, or one this chat took up already, loads nothing. Answers how many cards not done it
         loaded; 0 when it loaded none."""
         saved = _queue_kept_with(handoff)
-        if not saved.is_file():
+        if not JsonFile(saved).exists():
             return 0
         loaded = self._saved_queue(saved)
         still_to_do = [card for card in loaded["prompts"] if not Item(card, self).is_done]

@@ -2,18 +2,22 @@
 import json
 import os
 import sys
+import shutil
 import tempfile
+from unittest.mock import patch
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import contain, equal, expect
+from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.chat.chat import CHATS_FOLDER
+from harness.installation.json_file import JsonFile, JsonFileBusy
 from harness.mcp.spec_support import SpecChat, SpecServer
+from tools.prompt_queue.prompt_queue import Queue, QueueFileUnreadable
 
 TOOLSETS = tuple(f"tools.prompt_queue.prompt_queue:{toolset}" for toolset in ("Queue", "Bot", "Item", "ItemStep"))
 
@@ -181,3 +185,63 @@ with description("a chat's prompt queue through the cdd server") as self:
         with it("should build the other chat's queue with the bot's item, its steps and its theme"):
             card = self.loaded["prompts"][0]
             expect([card["text"], card["robot"], [step["text"] for step in card["steps"]], self.loaded["themes"]]).to(equal(["Run the heavy tier", "Spark", ["Run it", "Fix it"], {"Spark": "Runs the tiers"}]))
+
+
+
+# The queue's real file on a disk: its lock, its byte-order mark and a damaged file. The unit spec keeps the queue's files
+# in memory (tools/prompt_queue/in_memory_json_file.py), so the real file's behaviour is checked here.
+with description("a chat's prompt queue kept in its real file") as self:
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp(prefix="queue-real-file-"))
+        self.file = self.folder / "prompt-queue.json"
+        self.queue = Queue("chat-1", self.file)
+        self.queue.new_item("Write the scenarios", title="Write the scenarios")
+        self.queue.new_item("Run the unit tier", title="Run the unit tier")
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("is written whole, leaving no staged text beside it"):
+        expect(sorted(entry.name for entry in self.folder.iterdir() if entry.suffix == ".json")).to(equal(["prompt-queue.json"]))
+
+    with context("whose file another caller holds for a change"):
+        with it("refuses a change it waited for in vain, saying the file is held"):
+            another_caller = JsonFile(self.file).held()
+            with another_caller:
+                with patch("harness.installation.json_file._HOLD_SECONDS", 0):
+                    expect(lambda: self.queue.new_item("Run the heavy tier", title="Run the heavy tier")).to(raise_error(JsonFileBusy, contain("prompt-queue.json is held for a change")))
+
+    with context("whose file a person saved with a byte-order mark"):
+        with before.each:
+            self.file.write_text(self.file.read_text(encoding="utf-8"), encoding="utf-8-sig")
+
+        with it("holds the prompts the file holds"):
+            expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
+
+        with it("queues a new prompt after the prompts the file holds"):
+            self.queue.new_item("Run the heavy tier", title="Run the heavy tier")
+            expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier", "Run the heavy tier"]))
+
+    with context("whose file is cut off half way"):
+        with before.each:
+            self.damaged = self.file.read_text(encoding="utf-8")[:40]
+            self.file.write_text(self.damaged, encoding="utf-8")
+
+        with it("refuses to read it, naming the file"):
+            expect(lambda: self.queue.prompts).to(raise_error(QueueFileUnreadable, contain(str(self.file))))
+
+        with it("writes nothing over it, so what it holds stays for a person to repair"):
+            try:
+                self.queue.new_item("Run the heavy tier", title="Run the heavy tier")
+            except QueueFileUnreadable:
+                pass
+            expect(self.file.read_text(encoding="utf-8")).to(equal(self.damaged))
+
+    with context("whose file holds something other than an object"):
+        with it("refuses a file holding a list"):
+            self.file.write_text("[1, 2]", encoding="utf-8")
+            expect(lambda: self.queue.prompts).to(raise_error(QueueFileUnreadable))
+
+        with it("refuses an empty file"):
+            self.file.write_text("", encoding="utf-8")
+            expect(lambda: self.queue.prompts).to(raise_error(QueueFileUnreadable))

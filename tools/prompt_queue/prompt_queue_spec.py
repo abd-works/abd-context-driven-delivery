@@ -11,8 +11,22 @@ from expects import contain, expect, equal, match, raise_error
 
 from harness.chat.chat import CHATS_FOLDER
 from harness.installation.data_class import data_of
-from harness.installation.json_file import JsonFile, JsonFileBusy
+from harness.installation.json_file import JsonFile
+import tools.prompt_queue.prompt_queue as prompt_queue_module
+from tools.prompt_queue.in_memory_json_file import InMemoryJsonFile
 from harness.chat.chat import ChatNotConnectedError
+def stored_json(path):
+    return InMemoryJsonFile.json_of(path)
+
+
+def text_of(path) -> str:
+    return InMemoryJsonFile.text_of(path)
+
+
+def put_text(path, text: str) -> None:
+    InMemoryJsonFile.put_text(path, text)
+
+
 from tools.prompt_queue.prompt_queue import AnswerEmpty, DecisionNotWaiting, ChatIdNotAnId, ChatNotKnown, FullRunTiersUnknown, HumanStepIsThePersons, ItemTextEmpty, ItemTitleMissing, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedOverHandoffQueue, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
 
 
@@ -28,7 +42,15 @@ VIEWER_STATE = (
 )
 
 with describe(Queue):
+    # The queue's files are kept in memory: the real file's lock, swap and damaged-file behaviour are in prompt_queue_heavy_spec.py.
+    with before.all:
+        prompt_queue_module.JsonFile = InMemoryJsonFile
+
+    with after.all:
+        prompt_queue_module.JsonFile = JsonFile
+
     with before.each:
+        InMemoryJsonFile.forget_all()
         import tempfile
         from pathlib import Path
 
@@ -392,7 +414,7 @@ with describe(Queue):
             expect(self.queue.themes).to(equal({"Bolt": "Writes the scenarios"}))
 
         with it("keeps a copy of the cards it took off, as JSON in the chat's queue archive"):
-            archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("*.json")]
+            archived = [stored_json(saved) for saved in (self.folder / "queue-archive").glob("*.json")]
             expect([[prompt["text"] for prompt in copy["prompts"]] for copy in archived]).to(equal([["Write the scenarios"]]))
 
         with it("answers only that it worked"):
@@ -404,12 +426,12 @@ with describe(Queue):
     with context("that the lead clears the queue"):
         with before.each:
             self.queue.item(self.queue.prompts[0].id).done()
-            self.before_clear = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))
+            self.before_clear = stored_json((self.folder / "prompt-queue.json"))
             self.cleared = self.queue.clear()
             self.copies = sorted((self.folder / "queue-archive").glob("prompt-queue-*.json"))
 
         with it("keeps a copy of the whole queue file as it stood, named for when, in the chat's queue archive"):
-            expect([json.loads(saved.read_text(encoding="utf-8")) for saved in self.copies]).to(equal([self.before_clear]))
+            expect([stored_json(saved) for saved in self.copies]).to(equal([self.before_clear]))
 
         with it("names the copy prompt-queue and the time it was cleared"):
             expect(self.copies[0].name).to(match(r"^prompt-queue-\d{8}T\d{6}Z\.json$"))
@@ -435,7 +457,7 @@ with describe(Queue):
             expect(self.answer).to(equal({"ok": True}))
 
         with it("writes the whole queue file there, as it stands"):
-            expect(json.loads(self.saved.read_text(encoding="utf-8"))).to(equal(json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))))
+            expect(stored_json(self.saved)).to(equal(stored_json((self.folder / "prompt-queue.json"))))
 
     with context("that a queue is loaded from a saved file"):
         with before.each:
@@ -472,7 +494,7 @@ with describe(Queue):
 
         with it("keeps a copy of the queue it replaced in the chat's queue archive"):
             copies = list((self.folder / "queue-archive").glob("prompt-queue-*.json"))
-            expect([[card["text"] for card in json.loads(copy.read_text(encoding="utf-8"))["prompts"]] for copy in copies]).to(equal([["Write the scenarios", "Run the unit tier"]]))
+            expect([[card["text"] for card in stored_json(copy)["prompts"]] for copy in copies]).to(equal([["Write the scenarios", "Run the unit tier"]]))
 
     with it("loads the items an archive copy holds, such as prompts taken off the queue"):
         self.queue.prompts[0].done()
@@ -533,7 +555,7 @@ with describe(Queue):
                     expect([item.text for item in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier", "Run the e2e tier"]))
 
                 with it("keeps a copy of the cards it took off in the queue archive"):
-                    archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("*.json")]
+                    archived = [stored_json(saved) for saved in (self.folder / "queue-archive").glob("*.json")]
                     expect([item["text"] for record in archived for item in record["prompts"]]).to(equal(["Run the heavy tier"]))
 
             with context("that the lead clears the bot"):
@@ -547,7 +569,7 @@ with describe(Queue):
                     expect([item.text for item in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
 
                 with it("keeps a copy of every card it took off in the queue archive"):
-                    archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("*.json")]
+                    archived = [stored_json(saved) for saved in (self.folder / "queue-archive").glob("*.json")]
                     expect([item["text"] for record in archived for item in record["prompts"]]).to(equal(["Run the heavy tier", "Run the e2e tier"]))
 
                 with it("keeps the bot's theme, so the bot stays ready for new cards"):
@@ -666,12 +688,12 @@ with describe(Queue):
             self.queue.item(first).done()
             self.queue.item(second).assign("Spark")
             self.queue.item(second).set_steps([{"text": "Run the specs", "state": "done"}, {"text": "Fix the failures", "state": "in_progress"}])
-            self.before_handoff = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))
+            self.before_handoff = stored_json((self.folder / "prompt-queue.json"))
             self.section = self.queue.hand_off()
             self.copies = sorted((self.folder / "queue-archive").glob("prompt-queue-*.json"))
 
         with it("keeps a copy of the whole queue file as it stood in the chat's queue archive"):
-            expect([json.loads(saved.read_text(encoding="utf-8")) for saved in self.copies]).to(equal([self.before_handoff]))
+            expect([stored_json(saved) for saved in self.copies]).to(equal([self.before_handoff]))
 
         with it("takes no card off the queue, not even a done one"):
             expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
@@ -699,7 +721,7 @@ with describe(Queue):
 
     with it("keeps a copy of a prompt remove takes off, as JSON in the chat's queue archive"):
         self.queue.item(self.queue.prompts[1].id).remove()
-        archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("*.json")]
+        archived = [stored_json(saved) for saved in (self.folder / "queue-archive").glob("*.json")]
         expect([[prompt["text"] for prompt in copy["prompts"]] for copy in archived]).to(equal([["Run the unit tier"]]))
 
     with it("keeps its archive in the folder it is given, such as its session's folder"):
@@ -1232,14 +1254,14 @@ with describe(Queue):
             self.session_folder.mkdir(parents=True)
             self.handoff = Handoff(self.session_folder / "handoff-20261208T101500.md")
             self.handoff.path.write_text("# Handoff\n", encoding="utf-8")
-            self.before_handoff = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))
+            self.before_handoff = stored_json((self.folder / "prompt-queue.json"))
             self.saved = self.queue.keep_with_handoff(self.handoff)
             self.next_folder = self.folder / "next-chat"
             self.next_queue = Queue("chat-2", self.next_folder / "prompt-queue.json")
             self.next_queue.new_item("Read the handoff", title="Read the handoff")
 
         with it("saves the whole queue beside the handoff, named after it"):
-            expect([self.saved.name, json.loads(self.saved.read_text(encoding="utf-8"))]).to(equal(["handoff-20261208T101500.prompt-queue.json", self.before_handoff]))
+            expect([self.saved.name, stored_json(self.saved)]).to(equal(["handoff-20261208T101500.prompt-queue.json", self.before_handoff]))
 
         # Card 74d64f49ecf1: once handed off, only the chat that takes the handoff up works the cards.
         with it("takes every card and theme off the chat's own queue"):
@@ -1253,7 +1275,7 @@ with describe(Queue):
             expect(data_of(self.queue.show_whole())["is_message_note_due"]).to(equal(False))
 
         with it("keeps a copy of the chat's whole queue in its queue archive"):
-            copies = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("prompt-queue-*.json")]
+            copies = [stored_json(saved) for saved in (self.folder / "queue-archive").glob("prompt-queue-*.json")]
             expect(copies).to(equal([self.before_handoff]))
 
         # Card aa3e6c4e03fd: one copy is enough, since queue.load_from_file builds the whole queue again from it.
@@ -1271,7 +1293,7 @@ with describe(Queue):
                 self.queue.item(self.handed[1]).step(2).edit("Fix the failures: one left in story_map_spec.py, uncommitted")
 
             with it("keeps its steps on the card in the handoff's queue file"):
-                card = next(card for card in json.loads(self.saved.read_text(encoding="utf-8"))["prompts"] if card["id"] == self.handed[1])
+                card = next(card for card in stored_json(self.saved)["prompts"] if card["id"] == self.handed[1])
                 expect([step["text"] for step in card["steps"]]).to(equal(["Run the specs", "Fix the failures: one left in story_map_spec.py, uncommitted"]))
 
             with it("answers that the card went with the handoff, so the robot stops once it has written it"):
@@ -1286,7 +1308,7 @@ with describe(Queue):
                 expect(card.handed_off_state).to(equal("[step 2 of 2: Fix the failures: one left in story_map_spec.py, uncommitted]"))
 
         with it("refuses a robot's call on a card that went with a handoff whose queue file is gone, saying so and telling it to stop"):
-            self.saved.unlink()
+            InMemoryJsonFile.STORE.pop(str(self.saved))
             try:
                 self.queue.item(self.handed[1]).step(1).done()
                 refusal = ""
@@ -1307,12 +1329,12 @@ with describe(Queue):
                 expect(str(self.refused)).to(contain(self.handoff.name, "session.write_handoff"))
 
             with it("keeps the cards the handoff took in its queue file"):
-                expect(json.loads(self.saved.read_text(encoding="utf-8"))).to(equal(self.before_handoff))
+                expect(stored_json(self.saved)).to(equal(self.before_handoff))
 
         with it("saves the emptied queue to a file no handoff kept"):
             elsewhere = self.folder / "elsewhere.json"
             self.queue.save_to_file(str(elsewhere))
-            expect(json.loads(elsewhere.read_text(encoding="utf-8"))["prompts"]).to(equal([]))
+            expect(stored_json(elsewhere)["prompts"]).to(equal([]))
 
         # Card f2b2db7458cd: the cards a queue loads are its own again, so the band stops no robot working one.
         with it("takes the cards it loads back off the cards handed off"):
@@ -1340,7 +1362,7 @@ with describe(Queue):
                 expect(self.again).to(equal(None))
 
             with it("keeps the queue the first handoff saved beside it"):
-                expect(json.loads(self.saved.read_text(encoding="utf-8"))).to(equal(self.before_handoff))
+                expect(stored_json(self.saved)).to(equal(self.before_handoff))
 
             with it("leaves the chat's queue off"):
                 expect(self.queue.is_on).to(equal(False))
@@ -1360,7 +1382,7 @@ with describe(Queue):
 
         with it("keeps the next chat's replaced queue in its queue archive"):
             self.next_queue.take_up_handoff(self.handoff)
-            copies = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.next_folder / "queue-archive").glob("prompt-queue-*.json")]
+            copies = [stored_json(saved) for saved in (self.next_folder / "queue-archive").glob("prompt-queue-*.json")]
             expect([[card["text"] for card in copy["prompts"]] for copy in copies]).to(equal([["Read the handoff"]]))
 
         with it("loads it once, however often the next chat takes the handoff up"):
@@ -1535,7 +1557,7 @@ with describe(Queue):
             self.attached = Path(self.queue.prompts[0].attachments[0])
 
         def archived_card(self) -> dict:
-            return json.loads(next((self.folder / "queue-archive").glob("*.json")).read_text(encoding="utf-8"))["prompts"][0]
+            return stored_json(next((self.folder / "queue-archive").glob("*.json")))["prompts"][0]
 
         with it("deletes the file with its card when the card is removed"):
             self.queue.item(self.goal).remove()
@@ -1558,9 +1580,9 @@ with describe(Queue):
         with it("leaves a file the card names outside the chat's attachments folder"):
             outside = self.folder / "notes.txt"
             outside.write_text("keep me", encoding="utf-8")
-            record = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))
+            record = stored_json((self.folder / "prompt-queue.json"))
             record["prompts"][0]["attachments"].append(str(outside))
-            (self.folder / "prompt-queue.json").write_text(json.dumps(record), encoding="utf-8")
+            put_text(self.folder / "prompt-queue.json", json.dumps(record))
             self.queue.item(self.goal).remove()
             expect(outside.exists()).to(equal(True))
 
@@ -1638,7 +1660,7 @@ with describe(Queue):
         with it("writes the chat it waits on in the queue's file only while it waits"):
             self.queue.item(self.first).wait_on_chat(on_chat="chat-2")
             self.queue.item(self.first).stop_waiting()
-            held = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))["prompts"][0]
+            held = stored_json((self.folder / "prompt-queue.json"))["prompts"][0]
             expect(sorted(held)).to(equal(["id", "text", "title"]))
 
         with it("says in a handoff which chat the card waits on"):
@@ -1648,33 +1670,15 @@ with describe(Queue):
     # The stable and dev lanes' servers read one queue file, so a prompt is written in the keys both read.
     with it("writes a prompt in the keys the queue's file has always held, an optional one only when it has it"):
         self.queue.item(self.queue.prompts[0].id).assign("Bolt")
-        held = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))["prompts"]
+        held = stored_json((self.folder / "prompt-queue.json"))["prompts"]
         expect([sorted(card) for card in held]).to(equal([["id", "robot", "text", "title"], ["id", "text", "title"]]))
 
-    with context("whose file another caller holds for a change"):
-        with it("refuses a change it waited for in vain, saying the file is held"):
-            another_caller = JsonFile(self.folder / "prompt-queue.json").held()
-            with another_caller:
-                with patch("harness.installation.json_file._HOLD_SECONDS", 0):
-                    expect(lambda: self.queue.new_item("Run the heavy tier", title="Run the heavy tier")).to(raise_error(JsonFileBusy, contain("prompt-queue.json is held for a change")))
-
-    with context("whose file a person saved with a byte-order mark"):
-        with before.each:
-            file = self.folder / "prompt-queue.json"
-            file.write_text(file.read_text(encoding="utf-8"), encoding="utf-8-sig")
-
-        with it("holds the prompts the file holds"):
-            expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
-
-        with it("queues a new prompt after the prompts the file holds"):
-            self.queue.new_item("Run the heavy tier", title="Run the heavy tier")
-            expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier", "Run the heavy tier"]))
 
     with context("whose file is cut off half way"):
         with before.each:
             self.file = self.folder / "prompt-queue.json"
-            self.damaged = self.file.read_text(encoding="utf-8")[:40]
-            self.file.write_text(self.damaged, encoding="utf-8")
+            self.damaged = text_of(self.file)[:40]
+            put_text(self.file, self.damaged)
 
         with it("refuses to show the queue, naming the file"):
             expect(lambda: self.queue.prompts).to(raise_error(QueueFileUnreadable, contain(str(self.file))))
@@ -1687,38 +1691,38 @@ with describe(Queue):
                 self.queue.new_item("Run the heavy tier", title="Run the heavy tier")
             except QueueFileUnreadable:
                 pass
-            expect(self.file.read_text(encoding="utf-8")).to(equal(self.damaged))
+            expect(text_of(self.file)).to(equal(self.damaged))
 
     with context("whose file is empty"):
         with it("refuses to show the queue"):
-            (self.folder / "prompt-queue.json").write_text("", encoding="utf-8")
+            put_text(self.folder / "prompt-queue.json", "")
             expect(lambda: self.queue.prompts).to(raise_error(QueueFileUnreadable))
 
     with context("whose file holds a list in place of a queue"):
         with it("refuses to show the queue"):
-            (self.folder / "prompt-queue.json").write_text("[1, 2]", encoding="utf-8")
+            put_text(self.folder / "prompt-queue.json", "[1, 2]")
             expect(lambda: self.queue.prompts).to(raise_error(QueueFileUnreadable))
 
     with context("whose file holds prompts that are not a list of cards"):
         with it("refuses to show the queue, naming the file and what its prompts are"):
             file = self.folder / "prompt-queue.json"
-            file.write_text('{"prompts": null}', encoding="utf-8")
+            put_text(file, '{"prompts": null}')
             expect(lambda: self.queue.prompts).to(raise_error(QueueFileUnreadable, contain(str(file), "its prompts are NoneType, not a list of cards")))
 
         with it("refuses to queue a prompt after the letters of a text"):
-            (self.folder / "prompt-queue.json").write_text('{"prompts": "abc"}', encoding="utf-8")
+            put_text(self.folder / "prompt-queue.json", '{"prompts": "abc"}')
             expect(lambda: self.queue.new_item("Run the heavy tier", title="Run the heavy tier")).to(raise_error(QueueFileUnreadable, contain("its prompts are str, not a list of cards")))
 
     with context("whose file holds a card with no id"):
         with it("refuses a change to another card, naming the file and the card"):
             file = self.folder / "prompt-queue.json"
-            file.write_text('{"prompts": [{"id": "a", "text": "Write the scenarios"}, {"text": "Run the unit tier"}]}', encoding="utf-8")
+            put_text(file, '{"prompts": [{"id": "a", "text": "Write the scenarios"}, {"text": "Run the unit tier"}]}')
             expect(lambda: self.queue.item("a").done()).to(raise_error(QueueFileUnreadable, contain(str(file), "card 2 has no id", "Run the unit tier")))
 
     with context("whose file holds two cards with one id"):
         with it("refuses a change to that id, naming the file and the id the cards share"):
             file = self.folder / "prompt-queue.json"
-            file.write_text('{"prompts": [{"id": "a", "text": "Write the scenarios"}, {"id": "a", "text": "Run the unit tier"}]}', encoding="utf-8")
+            put_text(file, '{"prompts": [{"id": "a", "text": "Write the scenarios"}, {"id": "a", "text": "Run the unit tier"}]}')
             expect(lambda: self.queue.item("a").done()).to(raise_error(QueueFileUnreadable, contain(str(file), "cards 1 and 2 share the id 'a'")))
 
     with context("that is asked for by a chat id"):
@@ -1734,7 +1738,7 @@ with describe(Queue):
 
         with it("is kept in that chat's own folder"):
             Queue.of_chat("chat-2").new_item("Write the scenarios", title="Write the scenarios")
-            expect((CHATS_FOLDER.path / "chat-2" / "prompt-queue.json").is_file()).to(equal(True))
+            expect(InMemoryJsonFile(CHATS_FOLDER.path / "chat-2" / "prompt-queue.json").exists()).to(equal(True))
 
         with it("refuses a chat id that climbs out of the chats folder, naming it"):
             expect(lambda: Queue.of_chat("..\\escape-chat")).to(raise_error(ChatIdNotAnId, contain("escape-chat' is not a chat id")))
@@ -1769,7 +1773,7 @@ with describe(Queue):
 
         with it("queues on the calling chat's own queue the first time, before its folder is there"):
             Queue.load("chat-1", call=SimpleNamespace(chat_id="chat-1", session=None)).new_item("Write the scenarios", title="Write the scenarios")
-            expect((CHATS_FOLDER.path / "chat-1" / "prompt-queue.json").is_file()).to(equal(True))
+            expect(InMemoryJsonFile(CHATS_FOLDER.path / "chat-1" / "prompt-queue.json").exists()).to(equal(True))
 
         with it("writes no queue outside the chats folder for a chat id it refuses"):
             try:
@@ -1901,7 +1905,7 @@ with describe(Queue):
                 os.environ["CDD_CHATS_FOLDER"] = self.prior_chats
 
         def sent_messages(self) -> list[dict]:
-            return [json.loads(sent.read_text(encoding="utf-8")) for sent in sorted((self.other_chat / "waiting").glob("*.json"))]
+            return [stored_json(sent) for sent in sorted((self.other_chat / "waiting").glob("*.json"))]
 
         with context("that are selected, one done and one not"):
             with before.each:
@@ -1930,7 +1934,7 @@ with describe(Queue):
                 expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Run the unit tier"]))
 
             with it("keeps a copy of the sent cards in the queue archive"):
-                archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("*.json")]
+                archived = [stored_json(saved) for saved in (self.folder / "queue-archive").glob("*.json")]
                 expect([[prompt["text"] for prompt in copy["prompts"]] for copy in archived]).to(equal([["Write the scenarios", "Report the defect"]]))
 
         with context("whose first card has a file attached"):
@@ -1946,7 +1950,7 @@ with describe(Queue):
                 expect(self.sent_messages()[0]["text"]).to(contain(f"attachments: {self.attached}"))
 
         with it("names the theme of a card's robot that the queue spells otherwise, matching the name with no regard to case"):
-            kept = JsonFile(self.folder / "prompt-queue.json")
+            kept = InMemoryJsonFile(self.folder / "prompt-queue.json")
             held = kept.read()
             held["prompts"][1]["robot"] = "gizmo"
             kept.write({**held, "themes": {"Gizmo": "Files menu"}})
@@ -2015,7 +2019,7 @@ with describe(Queue):
             done = [{"id": f"done{place:08d}", "text": f"Done prompt {place}, with the whole of what was asked in it", "steps": steps, "attachments": [f"attachments/done{place}.png"], "is_done": True} for place in range(100)]
             open_steps = [{"text": "Write the failing spec", "state": "pending"}, {"text": "Fix the code", "state": "pending"}]
             open_prompts = [{"id": f"open{place:08d}", "text": f"Open prompt {place}", "steps": open_steps, "is_done": False} for place in range(3)]
-            (self.folder / "prompt-queue.json").write_text(json.dumps({"prompts": [*done, *open_prompts], "is_on": True}), encoding="utf-8")
+            put_text(self.folder / "prompt-queue.json", json.dumps({"prompts": [*done, *open_prompts], "is_on": True}))
             self.answer = data_of(self.queue)
 
         with it("answers under 20,000 characters, so the chat's tool result limit never refuses it"):
