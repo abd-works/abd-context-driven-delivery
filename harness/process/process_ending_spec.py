@@ -34,3 +34,37 @@ with description("a process ending itself") as self:
 
         with it("should end anyway"):
             expect(self.exit_codes).to(equal([0]))
+
+
+# A swap stops the server it swapped away from from outside, which may end its process at once with no step run before
+# it ends: a graph's catch-up there was thrown away at every restart (card 4f01d4c31b2c).
+with description("a process told it is about to be stopped") as self:
+    with before.each:
+        self.ran: list[str] = []
+        self.exit_codes: list[int] = []
+        self.ending = ProcessEnding(self.exit_codes.append)
+
+    with context("with steps registered to run when it is stopped"):
+        with before.each:
+            self.ending.when_stopping(lambda: self.ran.append("halted the catch-up"))
+            self.ending.when_stopping(lambda: self.ran.append("saved the graph"))
+            self.ending.before_ending(lambda: self.ran.append("ended"))
+            self.ending.stopping(limit_seconds=1)
+
+        with it("should run them in the order they were registered"):
+            expect(self.ran).to(equal(["halted the catch-up", "saved the graph"]))
+
+        with it("should not end the process"):
+            expect(self.exit_codes).to(equal([]))
+
+    with context("with a step that does not finish within the time limit"):
+        with before.each:
+            self.release = threading.Event()
+            self.ending.when_stopping(self.release.wait)
+            self.ending.when_stopping(lambda: self.ran.append("saved the graph"))
+            self.ending.stopping(limit_seconds=0.01)
+            self.stopped_waiting = list(self.ran)
+            self.release.set()
+
+        with it("should stop waiting for it"):
+            expect(self.stopped_waiting).to(equal([]))

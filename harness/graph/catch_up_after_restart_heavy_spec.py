@@ -20,16 +20,16 @@ from mamba import after, before, context, description, it
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.graph_manifest import content_hash
-from harness.graph.put_off_reads import PUT_OFF_BATCH
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+from harness.process.process_ending import PROCESS_ENDING
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
 _BOOKSHOP = Path(__file__).resolve().parents[2] / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
 # Code files added to the Bookshop before its graph is saved, so the files changed after are under a quarter of those the
 # graph reads, as a restart's are on a repository this size.
 _SHELVES = [f"src/bookshop/shelf_{index}.py" for index in range(40)]
-# More files changed while the server was down than one batch of the catch-up reads.
-_CHANGED = _SHELVES[: PUT_OFF_BATCH * 3]
+# More files changed while the server was down than the catch-up reads at once, so a call and a stop come between them.
+_CHANGED = _SHELVES[:15]
 # A code file the graph holds as saved, which a chat's check reads while the catch-up runs.
 _CHECKED = _SHELVES[-1]
 # How long the examples wait for the catch-up's first batch to reach the worker, and for the catch-up to end.
@@ -127,3 +127,87 @@ with description("a session's graph held as saved by a restarted server, with mo
                 key = self.reopened.manifest.file_key
                 kept = [path for path in _CHANGED if key.state_of(path).content_hash == content_hash(self.folder / path)]
                 expect(kept).to(equal(_CHANGED))
+
+
+def _catching_up(folder: Path, save_every_seconds: float | None = None) -> Graph:
+    """The graph a restarted server holds for folder, catching up in the background for a chat's call, saving every
+    save_every_seconds while it runs when given."""
+    graph = _graph()
+    graph.reads.open_saved(folder)
+    if save_every_seconds is not None:
+        graph.reads.put_off.save_every_seconds = save_every_seconds
+    with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
+        graph.reads.catch_up()
+    return graph
+
+
+def _read_some(graph: Graph, files: int) -> None:
+    """Wait until the catch-up has read files of those it put off and reads the next one in its worker."""
+    deadline = time.monotonic() + _READ_SECONDS
+    while time.monotonic() < deadline:
+        if len(graph.reads.put_off.waiting) <= len(_CHANGED) - files and graph.build.running_apart:
+            return
+        time.sleep(0.01)
+    raise TimeoutError(f"the catch-up did not read {files} files")
+
+
+def _kept_as_is(folder: Path) -> list[str]:
+    """The changed files the graph saved in folder keeps as they are now, as the next server opens it."""
+    reopened = _graph()
+    reopened.reads.open_saved(folder)
+    key = reopened.manifest.file_key
+    return [path for path in _CHANGED if key.keeps_as_is(folder / path)]
+
+
+# Card 4f01d4c31b2c: a server swapped out by cdd.restart stopped every worker, which failed the catch-up's build under
+# way, so the graph was marked stale and nothing was saved; and a catch-up of 23 minutes saved only at its end.
+with description("a session's graph catching up after a restart, when the server is told it is about to be stopped"):
+
+    with before.all:
+        self.folder = _saved_bookshop()
+        for path in _CHANGED:
+            _shelf(self.folder, path, 2)
+        self.stopped_at = None
+        self.graph = _catching_up(self.folder)
+        _read_some(self.graph, 2)
+        self.stopped_at = time.time()
+        PROCESS_ENDING.stopping()
+        self.left = sorted(Path(path).resolve().relative_to(self.folder.resolve()).as_posix() for path in self.graph.reads.put_off.waiting)
+        self.kept = _kept_as_is(self.folder)
+
+    with after.all:
+        self.graph.build.stop_worker()
+        shutil.rmtree(self.folder.parent, ignore_errors=True)
+
+    with it("should have files left to read when it was stopped"):
+        expect(len(self.left)).to(be_above(0))
+
+    with it("should save the graph as the stop comes"):
+        expect(_saved_file(self.folder).stat().st_mtime).to(be_above(self.stopped_at))
+
+    with it("should save each file the catch-up read as it is now"):
+        expect(sorted(self.kept)).to(equal(sorted(set(_CHANGED) - set(self.left))))
+
+    with it("should leave the graph not stale, as its worker's stop took nothing from it"):
+        expect(self.graph.reads.stale_because).to(equal(None))
+
+
+with description("a session's graph catching up after a restart for longer than the time between saves"):
+
+    with before.all:
+        self.folder = _saved_bookshop()
+        for path in _CHANGED:
+            _shelf(self.folder, path, 2)
+        self.graph = _catching_up(self.folder, save_every_seconds=0)
+        _read_some(self.graph, 3)
+        # Restarted before the catch-up ends: the process is ended with nothing more saved.
+        self.graph.reads.put_off.halt()
+        self.graph.reads.put_off.wait_until_read()
+        self.kept = _kept_as_is(self.folder)
+
+    with after.all:
+        self.graph.build.stop_worker()
+        shutil.rmtree(self.folder.parent, ignore_errors=True)
+
+    with it("should have saved the files it read before the restart, so the next server reads only the rest"):
+        expect(len(self.kept)).to(be_above(1))

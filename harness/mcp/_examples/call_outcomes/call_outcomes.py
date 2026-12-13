@@ -5,11 +5,13 @@ import ctypes
 import os
 import sys
 import time
+from pathlib import Path
 
 from harness.agent_tools.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.tool_call import ToolCall
 from harness.agent_tools.worker_process import KeptWorkerProcess, WorkerProcess
 from harness.mcp.mcp_annotations import idempotent, long_call, mcp
+from harness.process.process_ending import PROCESS_ENDING
 
 
 MONTH_END_SECONDS = 2
@@ -111,6 +113,14 @@ class CallOutcomes:
         """Audit the year in a worker process, which writes its process id to pid_file and runs for minutes."""
         with open(os.devnull, "w", encoding="utf-8") as errors:
             return f"audited with exit code {WorkerProcess(_YEAR_AUDIT).run([pid_file], errors)}"
+
+    @mcp
+    @agent_tool
+    def close_books_when_stopped(self, books_file: str) -> str:
+        """Have the server write the books to books_file when it is told it is about to be stopped, as each graph it
+        holds is saved then."""
+        PROCESS_ENDING.when_stopping(lambda: Path(books_file).write_text("closed", encoding="utf-8"))
+        return "the books close when the server is stopped"
 
     @mcp
     @long_call

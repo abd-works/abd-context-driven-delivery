@@ -3,16 +3,48 @@
 from __future__ import annotations
 
 import threading
+import time
+import weakref
 from typing import TYPE_CHECKING
+
+from harness.agent_tools.worker_process import WorkerStopped
 
 if TYPE_CHECKING:
     from harness.graph.graph_reads import GraphReads
 
 # How many files one read of what was put off takes. A call that needs the graph's worker waits for the read under way,
 # so a read of every file put off at once kept a validate waiting minutes behind a restart's catch-up: 83 files took 179
-# s in one refresh (card 01e03b756548). One file a read costs about 1.5 s more each in the worker; five cost little more
-# than one, and a call then waits for one short read, not the whole catch-up.
-PUT_OFF_BATCH = 5
+# s in one refresh (card 01e03b756548). Reading several files a refresh saves nothing: on this repository's catch-up of
+# 313 files, ten read one at a time took 2.2 s each on average, and four reads of five took 16 s each, 3.2 s a file,
+# one of them 37 s for one slow file. One file a read, a call waits out one file at most (card 4f01d4c31b2c).
+PUT_OFF_BATCH = 1
+# How long a catch-up after a restart reads before it saves the graph again: about 300 files take ten minutes and more,
+# and a restart before the save at its end threw all of it away, while a save takes about 4 s (card 4f01d4c31b2c).
+CATCH_UP_SAVE_SECONDS = 180.0
+
+
+class PutOffReadings:
+    """Every graph's put-off reads in this process, so a server told it is about to be stopped halts them all
+    (``halt_every``) before it stops their workers and saves each graph: a read started after that would run in a new
+    worker nobody stops, and keep a graph changing while it is saved. The process keeps one (``PUT_OFF_READINGS``)."""
+
+    def __init__(self) -> None:
+        self._readings: weakref.WeakSet[PutOffReads] = weakref.WeakSet()
+        self._guard = threading.Lock()
+
+    def keep(self, reads: PutOffReads) -> None:
+        with self._guard:
+            self._readings.add(reads)
+
+    def halt_every(self) -> None:
+        """Halt every graph's put-off reads (``PutOffReads.halt``)."""
+        with self._guard:
+            readings = list(self._readings)
+        for reads in readings:
+            reads.halt()
+
+
+PUT_OFF_READINGS = PutOffReadings()
 
 
 class PutOffReads:
@@ -28,7 +60,9 @@ class PutOffReads:
     off asking for them; files put off for a view, such as those a restarted server finds changed, ask for none, since a
     view shows no violations and the rules take minutes on a large graph. Files put off asking for the graph to be saved
     once read, as a catch-up does, have it saved once nothing put off is left to read (``GraphReads.save_caught_up``),
-    so the next restart catches up only what changed since."""
+    so the next restart catches up only what changed since, and every ``save_every_seconds`` while files are left, so a
+    restart before the end keeps what was read. A server about to be stopped halts the reads (``halt``); a read its stop
+    cut off, its worker stopped, is put back with the files not read and halts them too."""
 
     def __init__(self, reads: GraphReads) -> None:
         self._reads = reads
@@ -41,8 +75,14 @@ class PutOffReads:
         self._checks_taken = False
         # Whether a file put off asked for the graph to be saved once everything put off is read.
         self._saves = False
+        # How long the reads run before they save the graph again, while files asking for it are left; a spec gives none.
+        self.save_every_seconds = CATCH_UP_SAVE_SECONDS
+        self._saved_at = time.monotonic()
+        # Whether the server's stop halted the reads, which then take no file again in this process.
+        self._halted = False
         self._read = threading.Event()
         self._read.set()
+        PUT_OFF_READINGS.keep(self)
 
     @property
     def waiting(self) -> list[str]:
@@ -57,10 +97,17 @@ class PutOffReads:
             for path in paths:
                 self._waiting[path] = self._waiting.get(path, False) or checks
             self._saves = self._saves or saves
-            if not self._read.is_set():
+            if self._halted or not self._read.is_set():
                 return
             self._read.clear()
+            self._saved_at = time.monotonic()
         self._start()
+
+    def halt(self) -> None:
+        """Take no file again, as a server about to be stopped asks: the read under way ends as it ends, or as its
+        stopped worker ends it, and the files not read stay put off, for no read of this process."""
+        with self._guard:
+            self._halted = True
 
     def wait_until_read(self) -> None:
         """Wait until every file put off so far has been read into the graph, or its read failed."""
@@ -81,15 +128,19 @@ class PutOffReads:
         threading.Thread(target=self._run, name="put-off-reads", daemon=True).start()
 
     def _run(self) -> None:
-        """Refresh what is put off, a batch at a time, giving way to the calls waiting for the graph before each, until
-        nothing is; then save the graph when a file put off asked for it. A refresh that fails leaves the graph stale, so
-        the next read of it reads it whole again and says why; the failure is raised on this thread, and the files put
-        off since wait for the next call that puts one off."""
+        """Refresh what is put off, a batch at a time, giving way to the calls waiting for the graph before each, and
+        saving the graph now and then while a catch-up runs, until nothing is left or the reads are halted; then save the
+        graph when a file put off asked for it. A refresh that fails leaves the graph stale, so the next read of it reads
+        it whole again and says why; the failure is raised on this thread, and the files put off since wait for the next
+        call that puts one off. A refresh the server's stop cut off is put back, and the reads halt."""
         try:
             with self._reads.in_background():
                 while self._take():
                     self._reads.give_way()
                     self._reads.read_put_off(self._taken, checks=self._checks_taken)
+                    self._saved_now_and_then()
+        except WorkerStopped:
+            self._put_back()
         except BaseException:
             with self._guard:
                 self._taken = []
@@ -97,11 +148,15 @@ class PutOffReads:
             raise
 
     def _take(self) -> bool:
-        """Take the next batch of files put off; with none left, save the graph when a file put off asked for it, then
-        say every read is done, in the same step as finding none left, so a file put off from now on starts a thread of
-        its own. Files put off while the graph is saved are taken next."""
+        """Take the next batch of files put off; with none left, or the reads halted, save the graph when a file put off
+        asked for it and the reads were not halted, then say every read is done, in the same step as finding none left,
+        so a file put off from now on starts a thread of its own. Files put off while the graph is saved are taken next."""
         while True:
             with self._guard:
+                if self._halted:
+                    self._taken = []
+                    self._read.set()
+                    return False
                 batch = list(self._waiting)[:PUT_OFF_BATCH]
                 self._taken = batch
                 self._checks_taken = any([self._waiting.pop(path) for path in batch])
@@ -112,3 +167,23 @@ class PutOffReads:
                     self._read.set()
                     return False
             self._reads.save_caught_up()
+
+    def _saved_now_and_then(self) -> None:
+        """Save the graph when a file put off asked for it, files are left to read, and the reads have run
+        ``save_every_seconds`` since they last saved it."""
+        with self._guard:
+            due = self._saves and bool(self._waiting) and not self._halted and time.monotonic() - self._saved_at >= self.save_every_seconds
+        if not due:
+            return
+        self._reads.save_caught_up()
+        with self._guard:
+            self._saved_at = time.monotonic()
+
+    def _put_back(self) -> None:
+        """Put the files the read the server's stop cut off back first among those put off, halt the reads, and say
+        every read is done."""
+        with self._guard:
+            self._waiting = {**{path: self._checks_taken for path in self._taken}, **self._waiting}
+            self._taken = []
+            self._halted = True
+            self._read.set()

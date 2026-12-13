@@ -3,17 +3,21 @@ changed since the save is read after the call answers, a batch at a time, giving
 and the graph is saved again once they are read (card 01e03b756548). The main session's saved graph was hours and 241
 files behind, since a swapped-out server never saved it, and every restart and every check after it read them again."""
 
+import json
 import shutil
 import tempfile
 import threading
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.agent_tools.worker_process import WorkerStopped
 from harness.graph.graph import Graph
+from harness.graph.graph_manifest import GraphManifest
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
@@ -21,6 +25,8 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 _KEPT = [f"shop/{name}.py" for name in ("cart", "till", "shelf", "stock", "price", "offer", "order", "refund")]
 _CHANGED = "shop/basket.py"
 _ADDED = "shop/receipt.py"
+# A file kept as saved that changes while the graph's worker reads it.
+_TILL = "shop/till.py"
 # A call the cdd server answers for a chat, whose builds run in a worker.
 _FROM_A_CHAT = ToolCall(request=ToolRequest(answers_a_chat=True))
 # How long a thread waits for another to get where an example needs it.
@@ -163,6 +169,25 @@ def _background_takes_the_reads(graph: Graph):
     return other
 
 
+def _refreshed_until_stopped(graph: Graph, file: Path) -> tuple[str, str]:
+    """Refresh file in a worker that the server's stop ends, the graph saved while the worker reads; answer the content
+    hash the save kept for file, and the name of the failure the refresh passed on."""
+    saved: list[str] = []
+
+    def stopped_while_saved(_task, _state=None) -> None:
+        graph.reads.save_whole()
+        manifest = GraphManifest.from_record(json.loads(graph.saved_file.path.read_text(encoding="utf-8"))["manifest"])
+        saved.append(manifest.file_key.state_of(_TILL).content_hash)
+        raise WorkerStopped("harness.graph.graph_worker")
+
+    with patch.object(graph.build, "run", stopped_while_saved):
+        try:
+            graph.reads.refresh([str(file)], apart=True, checks=False)
+        except WorkerStopped as stopped:
+            return saved[0], type(stopped).__name__
+    return saved[0], "nothing"
+
+
 with description("a read of a graph run in the background, such as a catch-up after a restart"):
 
     with before.each:
@@ -205,23 +230,23 @@ with description("a graph caught up after a restart, saved once the catch-up is 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with context("while a build runs in a worker"):
+    with context("saved while a refresh's worker reads a file changed since"):
 
         with before.all:
-            build = self.graph.build
-            guard = build._builds_apart_guard
-            with guard:
-                build._builds_apart += 1
-            saving = threading.Thread(target=self.graph.reads.save_caught_up)
-            saving.start()
-            time.sleep(_SETTLE_SECONDS)
-            self.written_while_building = self.saved.stat().st_mtime_ns != self.before
-            with guard:
-                build._builds_apart -= 1
-            saving.join(5)
+            self.read_before = self.graph.manifest.file_key.state_of(_TILL).content_hash
+            _class_file(self.folder, _TILL, total=5)
+            self.saved_while_reading, self.stopped = _refreshed_until_stopped(self.graph, self.folder / _TILL)
 
-        with it("should not write the graph's file while the build runs"):
-            expect(self.written_while_building).to(equal(False))
+        with it("should save the file as the manifest kept it before, since the graph does not hold it yet"):
+            expect(self.saved_while_reading).to(equal(self.read_before))
 
-        with it("should write it once the build has ended"):
-            expect(self.saved.stat().st_mtime_ns != self.before).to(equal(True))
+        with context("whose worker the server's stop ended"):
+
+            with it("should pass on that the stop ended it"):
+                expect(self.stopped).to(equal("WorkerStopped"))
+
+            with it("should leave the graph not stale, since it took nothing from the worker"):
+                expect(self.graph.reads.stale_because).to(equal(None))
+
+            with it("should keep the file in its manifest as before, so the next check reads it again"):
+                expect(self.graph.manifest.file_key.state_of(_TILL).content_hash).to(equal(self.read_before))

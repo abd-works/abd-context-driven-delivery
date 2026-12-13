@@ -1,7 +1,9 @@
 """The files a chat's call put off reading, read after it answered in a worker (*PutOffReads*): after a restart they are
 every file changed since the graph was saved, which on this repository took minutes in one refresh, while a validate
-waited behind it (card 01e03b756548). They are read a batch at a time, giving way before each batch to the calls waiting
-for the graph, and the graph is saved once the catch-up after a restart is read."""
+waited behind it (card 01e03b756548). They are read one file at a time, giving way before each to the calls waiting for
+the graph, so a call waits out one file at most, not a batch holding a slow one (card 4f01d4c31b2c). The graph is saved
+once the catch-up after a restart is read, and every few minutes while it runs, so a restart keeps what it read; a
+server's stop halts it, and a read its stop cut off is put back."""
 
 import threading
 from contextlib import nullcontext
@@ -9,6 +11,7 @@ from contextlib import nullcontext
 from expects import equal, expect
 from mamba import before, context, description, it
 
+from harness.agent_tools.worker_process import WorkerStopped
 from harness.graph.put_off_reads import PUT_OFF_BATCH, PutOffReads
 
 
@@ -20,6 +23,8 @@ class _Reads:
         self.done: list[object] = []
         self._held = threading.Event()
         self._held.set()
+        # Whether the next read is cut off by a server's stop, as its worker was stopped.
+        self.stopped = False
 
     def hold_first_read(self) -> None:
         self._held.clear()
@@ -35,6 +40,8 @@ class _Reads:
 
     def read_put_off(self, paths: list[str], checks: bool) -> None:
         self._held.wait(5)
+        if self.stopped:
+            raise WorkerStopped("harness.graph.graph_worker")
         self.done.append((list(paths), checks))
 
     def save_caught_up(self) -> None:
@@ -45,9 +52,15 @@ def _files(count: int, prefix: str = "file") -> list[str]:
     return [f"{prefix}-{index}.md" for index in range(count)]
 
 
-def _read(reads: _Reads, *put_off: tuple[list[str], bool, bool]) -> list[object]:
+def _steps(done: list[object]) -> list[str]:
+    return [step if isinstance(step, str) else "read" for step in done]
+
+
+def _read(reads: _Reads, *put_off: tuple[list[str], bool, bool], save_every_seconds: float | None = None) -> list[object]:
     """What reads did once every file put off was read, each put off as (paths, checks, saves)."""
     later = PutOffReads(reads)
+    if save_every_seconds is not None:
+        later.save_every_seconds = save_every_seconds
     for paths, checks, saves in put_off:
         later.add(paths, checks=checks, saves=saves)
     later.wait_until_read()
@@ -59,17 +72,17 @@ with description("the files a chat's call put off reading"):
     with before.each:
         self.reads = _Reads()
 
-    with context("that are more than one batch"):
+    with context("that are several"):
 
         with before.each:
-            self.files = _files(PUT_OFF_BATCH + 2)
+            self.files = _files(3)
             self.done = _read(self.reads, (self.files, False, False))
 
-        with it("should read them a batch at a time, in the order they were put off"):
-            expect([paths for paths, _checks in (step for step in self.done if isinstance(step, tuple))]).to(equal([self.files[:PUT_OFF_BATCH], self.files[PUT_OFF_BATCH:]]))
+        with it("should read them one file at a time, in the order they were put off"):
+            expect([paths for paths, _checks in (step for step in self.done if isinstance(step, tuple))]).to(equal([[path] for path in self.files]))
 
-        with it("should give way to the calls waiting for the graph before each batch"):
-            expect([step if isinstance(step, str) else "read" for step in self.done]).to(equal(["gave way", "read", "gave way", "read"]))
+        with it("should give way to the calls waiting for the graph before each file"):
+            expect(_steps(self.done)).to(equal(["gave way", "read"] * 3))
 
         with it("should save nothing when no read asked for it"):
             expect("saved" in self.done).to(equal(False))
@@ -89,7 +102,45 @@ with description("the files a chat's call put off reading"):
             self.done = _read(self.reads, (_files(PUT_OFF_BATCH + 1), False, True))
 
         with it("should save the graph once, after the last batch"):
-            expect([step if isinstance(step, str) else "read" for step in self.done]).to(equal(["gave way", "read", "gave way", "read", "saved"]))
+            expect(_steps(self.done)).to(equal(["gave way", "read", "gave way", "read", "saved"]))
+
+        with context("that runs longer than the time between saves"):
+
+            with it("should save the graph after each batch that leaves files to read, and once at the end"):
+                done = _read(_Reads(), (_files(3), False, True), save_every_seconds=0)
+                expect(_steps(done)).to(equal(["gave way", "read", "saved", "gave way", "read", "saved", "gave way", "read", "saved"]))
+
+    with context("that a server's stop halts while a file is read"):
+
+        with before.each:
+            self.files = _files(3)
+            self.reads.hold_first_read()
+            self.later = PutOffReads(self.reads)
+            self.later.add(self.files, checks=False, saves=True)
+            self.later.halt()
+            self.reads.let_go()
+            self.later.wait_until_read()
+
+        with it("should read no file after the one under way"):
+            expect(_steps(self.reads.done)).to(equal(["gave way", "read"]))
+
+        with it("should still name the files it did not read as put off"):
+            expect(self.later.waiting).to(equal(self.files[1:]))
+
+    with context("whose read the server's stop cut off, its worker stopped"):
+
+        with before.each:
+            self.files = _files(3)
+            self.reads.stopped = True
+            self.later = PutOffReads(self.reads)
+            self.later.add(self.files, checks=False, saves=True)
+            self.later.wait_until_read()
+
+        with it("should read nothing more and save nothing"):
+            expect(_steps(self.reads.done)).to(equal(["gave way"]))
+
+        with it("should put the file it was reading back with the others"):
+            expect(self.later.waiting).to(equal(self.files))
 
     with context("with more put off while a batch is read"):
 

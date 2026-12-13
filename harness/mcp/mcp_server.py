@@ -28,6 +28,7 @@ from harness.agent_tools.agent_tools import AgentTool, AgentToolSet, ToolsetRefe
 from harness.agent_tools.chat_pointer import CHAT_ID_ARGUMENTS, ChatPointer
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.process.claude_chat_process import ClaudeChatProcess, is_desktop_spare
+from harness.process.process_ending import PROCESS_ENDING
 from harness.agent_tools.tool_call import CHAT_FOLDER_ARGUMENT, SESSION_OPENING, ToolCall, ToolRequest
 from harness.installation.destination import ChannelServer, RegisteredChannel, SkippedTool, SkippedTools, StandUp
 from harness.installation.data_class import SentValue, data_of
@@ -1327,8 +1328,11 @@ class HttpEndpoints:
 
     async def _answer_stop_when_idle(self, request: Request) -> JSONResponse:
         """Take no new calls and wait for the running ones to end, up to the wait asked for, then tell the chats whose
-        calls still run that they were cut off, stop every worker process the server started, and say how many still
-        run: the server's process is stopped next. Only a process on this machine may ask: a browser page is refused."""
+        calls still run that they were cut off, run what the process does when it is stopped (``PROCESS_ENDING``
+        ``stopping``), such as saving each graph as far as it has read, stop every worker process the server started,
+        and say how many calls still run: the server's process is stopped next, at once when another process stops it,
+        so a graph left to be saved as the process ends was not saved at all (card 4f01d4c31b2c). Only a process on
+        this machine may ask: a browser page is refused."""
         import anyio.to_thread
         from starlette.responses import JSONResponse
 
@@ -1342,6 +1346,7 @@ class HttpEndpoints:
         # After the cut-off calls' answers are sent, so the chat hears it was cut off, not that its build failed.
         from harness.agent_tools.worker_process import WORKER_PROCESSES
 
+        await anyio.to_thread.run_sync(PROCESS_ENDING.stopping)
         WORKER_PROCESSES.stop_every()
         return JSONResponse({"running_calls": still_running})
 

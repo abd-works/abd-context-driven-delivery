@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Callable, Iterator, TypeVar
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WaitedLock
+from harness.agent_tools.worker_process import WorkerStopped
 from harness.graph.change_log import ChangeLogUnreadable
 from harness.graph.explorer import GraphLoaded
 from harness.graph.file_lines import long_path
@@ -23,6 +24,7 @@ from harness.graph.graph_sources import GraphSources
 from harness.graph.load_scope import LoadScope
 from harness.graph.put_off_reads import PutOffReads
 from harness.graph.put_off_save import PutOffSave
+from harness.graph.reads_ahead import ReadsAhead
 from harness.graph.saved_graph import SavedGraphUnusable
 from harness.graph.settled_heap import SETTLED_HEAP
 
@@ -153,6 +155,8 @@ class GraphReads:
         self.put_off = PutOffReads(self)
         # The save of the graph's changes, put off until they stop or its file is read (``PutOffSave``).
         self.saving = PutOffSave(self, graph)
+        # The refreshes whose files the manifest keeps as read before the graph holds what they read.
+        self._ahead = ReadsAhead()
 
     @property
     def stale_because(self) -> GraphRebuilt | None:
@@ -485,10 +489,9 @@ class GraphReads:
         if later:
             self.put_off.add([str(path) for path in later], checks=False)
         if read:
-            # Kept before the refresh, which lets the graph's reads go while a worker builds: an edit made meanwhile
-            # keeps the file it wrote in the same manifest.
-            graph.manifest = graph.manifest.read_with_added(read)
-            self._refresh([str(path) for path in read], BuildTask(BuildStep.REFRESH, apart=apart, checks=False), graph.manifest)
+            # The refresh keeps it before it builds, which lets the graph's reads go while a worker builds: an edit made
+            # meanwhile keeps the file it wrote in the same manifest.
+            self._refresh([str(path) for path in read], BuildTask(BuildStep.REFRESH, apart=apart, checks=False), graph.manifest.read_with_added(read))
         return None
 
     def _read_now_or_later(self, changed: list[Path], named: list[Path] | None) -> tuple[list[Path], list[Path]]:
@@ -557,9 +560,18 @@ class GraphReads:
         if self.holds_whole_read:
             self.saving.add()
 
+    @property
+    def manifest_held(self) -> GraphManifest | None:
+        """The graph's manifest as true to what the graph holds now: the files of each refresh under way, which keeps
+        them as read before its worker has read them, kept as the manifest kept them before it (*ReadsAhead*), so a
+        save while a worker reads, such as a catch-up's or a swapped-out server's, never tells the next server the graph
+        holds files it does not (card 4f01d4c31b2c)."""
+        return self._ahead.held(self._graph.manifest)
+
     def save_whole(self) -> None:
         """Write the graph to its JSON file with its manifest when it holds the whole working copy as read, and nothing
-        when it holds less, or may hold half a failed refresh: a restarted server trusts what the file holds."""
+        when it holds less, or may hold half a failed refresh: a restarted server trusts what the file holds. A file a
+        refresh under way reads is saved as the manifest kept it before (``manifest_held``)."""
         with self.changing:
             if self.holds_whole_read:
                 self._graph.save_json()
@@ -597,19 +609,14 @@ class GraphReads:
             self.put_off.add(changed, checks=False, saves=True)
 
     def save_caught_up(self) -> None:
-        """Write the graph to its file once a catch-up has read every file it put off, waiting until no build runs in a
-        worker: a refresh keeps the files it reads in the graph's manifest before its worker answers, while the graph's
-        reads are let go, so a save then would say the graph holds them as they are now while it holds them as they
-        were. It is a run in the background (``BACKGROUND_RUNS``), since writing a whole graph takes a few seconds of
-        Python."""
+        """Write the graph to its file as far as a catch-up has read, once it has read every file it put off and every
+        few minutes before (*PutOffReads*), after giving way to the calls waiting for the graph. A build another call
+        runs in a worker meanwhile does not hold it back: the files that build reads are saved as they were before it
+        (``manifest_held``). It is a run in the background (``BACKGROUND_RUNS``), since writing a whole graph takes a
+        few seconds of Python."""
+        self.give_way()
         with BACKGROUND_RUNS.running("saving the graph caught up after a restart"):
-            while True:
-                with self.changing:
-                    if not self._graph.build.running_apart:
-                        self.saving.wait_until_saved()
-                        return
-                with THREAD_WAITS.waiting():
-                    time.sleep(_GIVE_WAY_LOOK_SECONDS)
+            self.saving.wait_until_saved()
 
     @contextmanager
     def in_background(self) -> Iterator[None]:
@@ -870,14 +877,15 @@ class GraphReads:
         if scope.named and graph.practices.chosen:
             refreshing = scope.also_naming(self._read_with(scope.named))
             if self._refreshed.hold(refreshing.named or [], graph.build.revision, task.checks):
+                if manifest is not None:
+                    graph.manifest = manifest
                 if task.checked is not None:
                     task.checked.write(graph)
                 return GraphLoaded(f"The {len(scope.named)} files are held as they are now, so nothing was refreshed.")
             report_progress(f"Refreshing {len(scope.named)} files")
             graph.scope = refreshing
             states = RefreshedFiles.states_of(refreshing.named or [])
-            graph.manifest = manifest if manifest is not None else self._read_again(graph.scope.named or [])
-            self._build_or_mark_stale(task)
+            self._built_reading_ahead(task, manifest if manifest is not None else self._read_again(graph.scope.named or []))
             self.changed_unsaved()
             self._refreshed.keep(states, graph.build.revision, task.checks)
             return GraphLoaded(f"Refreshed {len(scope.named)} files.")
@@ -887,11 +895,33 @@ class GraphReads:
             return GraphLoaded("No graph is open, so nothing was refreshed.")
         return GraphLoaded("None of those files is in the graph's folder, so nothing was refreshed.")
 
+    def _built_reading_ahead(self, task: BuildTask, manifest: GraphManifest | None) -> None:
+        """Have the graph keep manifest, which keeps the files its scope names as read, then carry the refresh task out:
+        until it ends, a save keeps those files as the manifest kept them before (*ReadsAhead*). When the server's stop
+        ended its worker, the graph took nothing from it, so they are put back so, and the failure passed on."""
+        graph = self._graph
+        reading = self._ahead.started(list(graph.scope.named or []), graph.manifest)
+        graph.manifest = manifest
+        try:
+            self._build_or_mark_stale(task)
+        except WorkerStopped:
+            graph.manifest = self._ahead.stopped(reading, graph.manifest)
+            raise
+        finally:
+            self._ahead.ended(reading)
+
     def _build_or_mark_stale(self, task: BuildTask) -> None:
         """Carry the refresh task out; when it fails, mark the graph stale with the reason before passing the failure on,
-        since a refresh that stopped part way may have changed some practices and not others."""
+        since a refresh that stopped part way may have changed some practices and not others. A build whose worker the
+        server's stop ended changed nothing, as a worker's answer is taken only once it comes, so the graph is not
+        stale then, and can be saved as far as it read (card 4f01d4c31b2c); a read of the whole working copy is, since
+        it opened every practice empty before its worker read."""
         try:
             self._graph.build.run(task)
+        except WorkerStopped as stopped:
+            if task.step is BuildStep.READ:
+                self._stale_because = GraphRebuilt.from_failure(stopped)
+            raise
         except Exception as failure:
             self._stale_because = GraphRebuilt.from_failure(failure)
             raise

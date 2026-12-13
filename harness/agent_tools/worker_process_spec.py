@@ -11,7 +11,7 @@ from mamba import before, description, it
 from harness.agent_tools import worker_process
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
-from harness.agent_tools.worker_process import KEPT_WORKER_DONE, KeptWorkerProcess, WorkerProcess
+from harness.agent_tools.worker_process import KEPT_WORKER_DONE, KeptWorkerProcess, WorkerProcess, WorkerStopped
 
 # How long the faked worker runs before it prints its line.
 RUN_SECONDS = 0.01
@@ -106,6 +106,47 @@ class RunningWorker(FakeWorker):
 LONG_SECONDS = 5
 
 
+class RunningKeptWorker(FakeKeptWorker):
+    """A kept worker process carrying out an order until it is stopped, in place of a real one."""
+
+    def __init__(self, *_args, **_kwargs) -> None:
+        super().__init__()
+        self.ended = threading.Event()
+
+    def write(self, text: str) -> None:
+        pass
+
+    def readline(self) -> str:
+        self.ended.wait(LONG_SECONDS)
+        return ""
+
+    def terminate(self) -> None:
+        self.dead = True
+        self.ended.set()
+
+
+def _stopped_while_carrying_out(kept: KeptWorkerProcess) -> list[object]:
+    """What kept answered for an order it was carrying out when every worker process was stopped with the server: the
+    order's exit code, or the name of the failure it raised."""
+    outcome: list[object] = []
+
+    def carry_out() -> None:
+        try:
+            outcome.append(kept.run(["order-1"]))
+        except WorkerStopped as stopped:
+            outcome.append(type(stopped).__name__)
+
+    with patch.object(worker_process.subprocess, "Popen", RunningKeptWorker):
+        running = threading.Thread(target=carry_out, daemon=True)
+        running.start()
+        deadline = time.monotonic() + LONG_SECONDS
+        while not kept.is_alive and time.monotonic() < deadline:
+            time.sleep(0.001)
+        worker_process.WORKER_PROCESSES.stop_every()
+        running.join(LONG_SECONDS)
+    return outcome
+
+
 # The cdd server stops every worker process it started before its own process is stopped, so a restart that cut off the
 # call running one leaves no build running on (issue 119).
 with description("worker processes stopped with the server"):
@@ -136,6 +177,9 @@ with description("worker processes stopped with the server"):
             kept.run(["order-1"])
             worker_process.WORKER_PROCESSES.stop_every()
         expect(kept.is_alive).to(equal(False))
+
+    with it("should tell the build whose order a kept worker was carrying out that the stop ended it, not that the order failed"):
+        expect(_stopped_while_carrying_out(KeptWorkerProcess("harness.graph.graph_worker"))).to(equal(["WorkerStopped"]))
 
 
 with description("a kept worker process"):

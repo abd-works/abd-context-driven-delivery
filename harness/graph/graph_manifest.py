@@ -199,6 +199,20 @@ class FileKey:
         the key never keeps a file no practice read."""
         return self._hashed_now(files)
 
+    def kept_as_by(self, before: FileKey, files: Iterable[Path]) -> FileKey:
+        """This key with each of files kept as before keeps it, and left out where before keeps none: a read of them
+        the graph has not taken yet, or never will, kept as read before it was (*ReadsAhead*). A file before kept and
+        a read then found gone is kept again, so the next check finds it removed and its nodes go."""
+        states = dict(self._states)
+        for path in [*self._files_among(files), *before._files_among(files)]:
+            name = self._name_of(path)
+            kept = before.state_of(name)
+            if kept is None:
+                states.pop(name, None)
+            else:
+                states[name] = kept
+        return FileKey(self._project, states, self._checked_ns)
+
     def _hashed_now(self, files: Iterable[Path]) -> FileKey:
         """This key with each of files hashed now, and each that is gone left out."""
         states = dict(self._states)
@@ -398,6 +412,10 @@ class GraphManifest:
         """This manifest after a graph reading one practice's files read files again, those added since too
         (``FileKey.read_with_added``)."""
         return GraphManifest(self.project, self.graph_key, self.file_key.read_with_added(files), self.git_key, self._hashed_since_open)
+
+    def kept_as_by(self, before: GraphManifest, files: Iterable[Path]) -> GraphManifest:
+        """This manifest with each of files kept as before keeps it (``FileKey.kept_as_by``)."""
+        return GraphManifest(self.project, self.graph_key, self.file_key.kept_as_by(before.file_key, files), self.git_key, self._hashed_since_open)
 
     def check(self, graph_key: GraphKey, files: Iterable[Path]) -> ManifestCheck:
         """Compare this manifest with a graph made now under graph_key from files, the candidate files listed now: the

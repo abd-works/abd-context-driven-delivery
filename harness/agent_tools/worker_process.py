@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import threading
+import weakref
 from typing import IO
 
 from harness.agent_tools.progress import report_progress
@@ -20,6 +21,15 @@ from harness.agent_tools.thread_waits import THREAD_WAITS
 
 # Windows' CREATE_NO_WINDOW: the worker opens no console window beside a windowless server.
 _CREATE_NO_WINDOW = 0x08000000
+
+
+class WorkerStopped(RuntimeError):
+    """A worker process was stopped with the server while it carried out an order: the order neither failed nor
+    finished, and the process that asked for it took nothing from it."""
+
+    def __init__(self, module: str) -> None:
+        super().__init__(f"the worker process running {module} was stopped with the cdd server before it answered")
+        self.module = module
 
 
 class WorkerProcesses:
@@ -30,6 +40,8 @@ class WorkerProcesses:
 
     def __init__(self) -> None:
         self._running: set[subprocess.Popen] = set()
+        # The processes ``stop_every`` stopped, so a build that waited on one is told the stop ended it (*WorkerStopped*).
+        self._stopped: weakref.WeakSet[subprocess.Popen] = weakref.WeakSet()
         self._lock = threading.Lock()
 
     def started(self, process: subprocess.Popen) -> subprocess.Popen:
@@ -46,8 +58,14 @@ class WorkerProcesses:
         """Stop every worker process still running."""
         with self._lock:
             running, self._running = self._running, set()
+            self._stopped.update(running)
         for process in running:
             process.terminate()
+
+    def stopped(self, process: subprocess.Popen) -> bool:
+        """Whether process ended because ``stop_every`` stopped it."""
+        with self._lock:
+            return process in self._stopped
 
 
 WORKER_PROCESSES = WorkerProcesses()
@@ -112,7 +130,8 @@ class KeptWorkerProcess:
 
     def run(self, arguments: list[str]) -> int:
         """Have the worker carry out the order arguments name, passing each line it prints on to report_progress;
-        answers the order's exit code, and a failure when the worker died while carrying it out."""
+        answers the order's exit code, and a failure when the worker died while carrying it out; raises
+        *WorkerStopped* when the server's stop ended it (``WorkerProcesses.stop_every``)."""
         process = self._running()
         assert process.stdin is not None and process.stdout is not None
         process.stdin.write(json.dumps(arguments) + "\n")
@@ -126,7 +145,10 @@ class KeptWorkerProcess:
                     report_progress(message)
         self._process = None
         WORKER_PROCESSES.ended(process)
-        return process.wait() or 1
+        exit_code = process.wait() or 1
+        if WORKER_PROCESSES.stopped(process):
+            raise WorkerStopped(self.module)
+        return exit_code
 
     def stop(self) -> None:
         """End the worker of the current generation, if one runs."""
