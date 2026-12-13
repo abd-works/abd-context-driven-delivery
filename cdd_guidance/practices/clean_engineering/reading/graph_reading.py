@@ -17,6 +17,7 @@ from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.edge import CAME
 from harness.graph.graph import Node
+from harness.graph.rule_reach import ChangeSoFar
 from harness.guidance.guidance import PracticeGuidance
 from harness.graph.node_metric import NodeMetric
 from harness.graph.practice_reading import PracticeReading, context_documents, files_read_under
@@ -47,7 +48,7 @@ from cdd_guidance.practices.clean_engineering.reading.named_nodes import NamedNo
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
-from cdd_guidance.practices.source_code import ClassReference, HoldsProjectTestCode, ScriptImports
+from cdd_guidance.practices.source_code import CODE_LANGUAGES, ClassReference, HoldsProjectTestCode, ScriptImports
 from cdd_guidance.practices.source_code.script_imports import path_aliases
 from cdd_guidance.practices.source_code.code_reach import KeptCodeFiles
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
@@ -219,6 +220,23 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         config, which chooses its tools, limits and test code. Any other file, such as a story map or a drawio in a
         ``.context``, it reads none of (#127)."""
         return any(self._may_read_file(Path(file)) for file in files)
+
+    def code_files_read_again(self, change: "ChangeSoFar") -> list[str] | None:
+        """The files the refresh under way names that the practice reads, each from its source root, when each is a
+        code file still there whose nodes the refresh dropped to read again, or one that gave no node before or now, as
+        a module of values alone does; none when the refresh names none, or names a model document, a module card, the
+        project's config, or a file gone or read for the first time, whose change a reading may read past what its nodes
+        hold. A file the practice reads nothing of, such as a scenarios file Stories reads with its story tests, is left
+        out: a step reworded in one worked out every compared fact and every test's reach again (card 3f1a7a65122c)."""
+        named = [path for path in self.scope.named or [] if self.may_read([Path(path)])]
+        held = self.in_graph.loading.from_root(named)
+        if not named or len(held) != len(named) or not all(Path(path).is_file() for path in named):
+            return None
+        suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
+        read_now = {node.source.file for node in self.in_graph.nodes_read_now()}
+        if any(Path(file).suffix not in suffixes or (file not in change.dropped_files and file in read_now) for file in held):
+            return None
+        return sorted(held)
 
     def warms_caches_with(self, file: Path) -> bool:
         """Whether file is production code in a language the practice reads: reading one again warms the parse, the

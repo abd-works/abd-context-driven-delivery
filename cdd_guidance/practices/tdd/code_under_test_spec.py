@@ -16,7 +16,7 @@ from harness.graph.rule_fixture import RuleFixture
 _CART = "class Cart:\n    def total(self) -> int:\n        return 1\n\n    def count(self) -> int:\n        return 2\n"
 _CART_SPEC = "from mamba import description, it\nfrom shop.cart import Cart\n\nwith description('a cart'):\n    with it('should total'):\n        Cart().total()\n"
 _NOTES = "# Notes\n\nThe [cart](../shop/cart.py) totals what is in it.\n"
-_SHOP = {"shop/cart.py": _CART, "shop/cart_spec.py": _CART_SPEC, "docs/notes.md": _NOTES}
+_SHOP = {"shop/cart.py": _CART, "shop/cart_spec.py": _CART_SPEC, "docs/notes.md": _NOTES, "docs/cart_story.test.md": "# Cart\n"}
 
 
 class _Refreshed:
@@ -24,7 +24,7 @@ class _Refreshed:
     times the code under test was worked out over the refresh, and whether a test reaches each operation, beside what a
     fresh read of the shop as it is now finds."""
 
-    def __init__(self, text: str, file: str = "shop/cart.py", opened_again: bool = False) -> None:
+    def __init__(self, text: str, file: str = "shop/cart.py", opened_again: bool = False, beside: tuple[str, ...] = ()) -> None:
         fixture = RuleFixture(CleanEngineering, _SHOP, beside=(Bdd,))
         graph = fixture.practice.reading.graph
         if opened_again:
@@ -37,7 +37,7 @@ class _Refreshed:
         record = graph_overlay.CodeUnderTest.record
         graph_overlay.CodeUnderTest.record = lambda under_test: (worked_out.append(1), record(under_test))[1]
         try:
-            graph.refresh([str(fixture.root / file)])
+            graph.refresh([str(fixture.root / named) for named in (file, *beside)])
         finally:
             graph_overlay.CodeUnderTest.record = record
         self.worked_out = len(worked_out)
@@ -76,6 +76,18 @@ with description("what the tests reach in the code under test, through a refresh
     with context("that adds a comment above its class, moving its lines"):
         with before.all:
             self.refreshed = _Refreshed("# the shop's cart\n" + _CART)
+
+        with it("should not work out again what the tests reach"):
+            expect(self.refreshed.worked_out).to(equal(0))
+
+        with it("should hold whether a test reaches each operation as a fresh read does"):
+            expect(self.refreshed.reached).to(equal(self.refreshed.fresh))
+
+    # Card 3f1a7a65122c: a step reworded in a scenarios file reads its story tests again with it, unchanged, and what
+    # every test reaches was worked out again, 1 s of a validate of this repository.
+    with context("that adds a comment above its class, beside its spec and a scenarios file read again unchanged"):
+        with before.all:
+            self.refreshed = _Refreshed("# the shop's cart\n" + _CART, beside=("shop/cart_spec.py", "docs/cart_story.test.md"))
 
         with it("should not work out again what the tests reach"):
             expect(self.refreshed.worked_out).to(equal(0))

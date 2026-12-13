@@ -60,6 +60,8 @@ class RelinkedFiles:
         in_graph = reading.in_graph
         read_now = in_graph.nodes_read_now()
         self._files: set[str] | None = None
+        # The files the read links for more than being read again (``links_past_its_read``); none on a whole read.
+        self._past_read: set[str] | None = None
         # The names a file must use to be linked again for what it names, on a refresh.
         self.changed_names: set[str] = set()
         # What the refresh changed that code can reach by; none on a whole read.
@@ -79,11 +81,20 @@ class RelinkedFiles:
         text_of = reading.code_index.answers.text_of
         worded = declared.names_found_by_word
         naming = {file for file in held - files if names_any(text_of(file), worded)} if worded else set()
-        self._files = files | ((loading.unlinked_files | declared.files_looking_up()) & held) | naming
+        self._past_read = ((loading.unlinked_files | declared.files_looking_up()) & held) | naming
+        self._files = files | self._past_read
 
     def links(self, file: str | None) -> bool:
         """Whether the read links what the code of file reaches: every file on a whole read."""
         return self._files is None or file in self._files
+
+    def links_past_its_read(self, file: str | None) -> bool:
+        """Whether the read links what the code of file reaches for more than reading file again: it lost an edge to a
+        node the read dropped, or it looks up or names a name the read changed; every file on a whole read. A reader that
+        knows file's text is as it was asks this, since the same text read again reaches what it reached: a step
+        reworded in a scenarios file read its story tests again unchanged, and the TDD overlay walked each again and
+        worked out what every test reaches, 1 s (card 3f1a7a65122c)."""
+        return self._past_read is None or file in self._past_read
 
     @property
     def files(self) -> set[str]:

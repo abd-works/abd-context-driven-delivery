@@ -112,14 +112,16 @@ class TddOverlay(GraphOverlay):
 
     def _code_unchanged(self, graph: Graph, clean: CleanEngineering) -> ChangeSoFar | None:
         """What the refresh under way changed in Clean Engineering, when it changed nothing the code under test reads
-        but what each test file calls and what the project's ways reach, which the overlay asks of each after: the
-        refresh names only code files that are no test or example code, each still there with nodes the graph held,
+        but what each test file calls and what the project's ways reach, which the overlay asks of each after: of the
+        files the refresh names, those Clean Engineering reads are code files read again (``code_files_read_again``),
         whose nodes are each read again under the identity of one it replaces, no node coming or going, no edge
         joining other nodes, and no fact the code under test reads changing, a body set to other text that is written
-        still or empty still left in; or the refresh read none of Clean Engineering's nodes again, as a story map edited
-        by hand changes only facts of its File node. None otherwise, and on a whole read: a comment added to one file
-        worked out what every test reaches again, over every operation of the repository, and a story map described by
-        hand did, 2 s (card 2f5349326f11)."""
+        still or empty still left in, and none at all when one of them is test or example code, whose bodies name the
+        classes a test names; or the refresh read none of Clean Engineering's nodes again, as a story map edited by hand
+        changes only facts of its File node. None otherwise, and on a whole read: a comment added to one file worked out
+        what every test reaches again, over every operation of the repository, and a story map described by hand did, 2 s
+        (card 2f5349326f11). A step reworded in a scenarios file reads its story tests again unchanged with it, which
+        worked out every test's reach again, 1 s (card 3f1a7a65122c)."""
         change = graph.build.change_so_far(clean)
         if change is None or change.types or change.joined_kinds is None or change.joined_kinds:
             return None
@@ -130,12 +132,11 @@ class TddOverlay(GraphOverlay):
             # Clean Engineering read nothing again, as when a document it holds alone changed, such as a story map.
             return change
         reading = clean.reading
-        named = reading.scope.named or []
-        held = reading.in_graph.loading.from_root(named)
-        if not named or len(held) != len(named) or not all(Path(path).is_file() for path in named):
+        held = reading.code_files_read_again(change)
+        if held is None:
             return None
         test_code = reading.test_code
-        if any(file not in change.dropped_files or not is_code_file(file) or test_code.is_test_code(file) or test_code.is_example_code(file) for file in held):
+        if changed and any(test_code.is_test_code(file) or test_code.is_example_code(file) for file in held):
             return None
         return change
 
@@ -525,8 +526,9 @@ class TestFileCalls:
         return any(self._read_reaches(read, file, text, kept) for read in reads)
 
     def _read_reaches(self, read, file: str, text: str, kept: WalkedTestFile) -> bool:
-        """Whether one read of Clean Engineering links the test file at file again or changed what its code reaches by."""
+        """Whether one read of Clean Engineering links the test file at file again for more than reading its text, which
+        is as it was walked, again (``links_past_its_read``), or changed what its code reaches by."""
         declared = read.declarations
         if declared is None:
             return False
-        return read.links(file) or names_any(text, declared.names_found_by_word) or declared.changes_reach(kept.unreached, kept.members)
+        return read.links_past_its_read(file) or names_any(text, declared.names_found_by_word) or declared.changes_reach(kept.unreached, kept.members)

@@ -9,7 +9,6 @@ back from its saved file holds them as saved."""
 from __future__ import annotations
 
 from functools import cached_property
-from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools.progress import report_progress
@@ -34,7 +33,6 @@ from cdd_guidance.practices.clean_engineering.reading.kept_bodies import KeptOpe
 from cdd_guidance.practices.clean_engineering.reading.passed_state import HandedDownParameters, ParameterEveryOperationTakes
 from cdd_guidance.practices.clean_engineering.reading.same_bodies import SameBodies
 from cdd_guidance.practices.clean_engineering.reading.second_registries import SecondRegistries
-from cdd_guidance.practices.source_code import CODE_LANGUAGES
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -138,18 +136,14 @@ class ComparedFacts:
         document, a module card or the project's config, whose change a part may read past what its nodes hold; and a
         refresh that warms the caches a later check reads with (``GraphBuild.warming``), as a start's warm reads a file
         again unchanged: with every part carried, the first body edit after a start compared every operation with each
-        part's kept answers empty, 1.8 s against 0.45 s for the one after (card 2f5349326f11)."""
+        part's kept answers empty, 1.8 s against 0.45 s for the one after (card 2f5349326f11). The files the refresh
+        names are told apart by ``GraphReading.code_files_read_again``."""
         reading = self._reading
         build = reading.graph.build
         change = build.change_so_far(reading.practice)
         if change is None or build.warming:
             return None
-        named = reading.scope.named or []
-        held = reading.in_graph.loading.from_root(named)
-        suffixes = {suffix for language in CODE_LANGUAGES for suffix in language.suffixes}
-        if not named or len(held) != len(named) or not all(Path(path).is_file() for path in named):
-            return None
-        if any(file not in change.dropped_files or PurePosixPath(file).suffix not in suffixes for file in held):
+        if reading.code_files_read_again(change) is None:
             return None
         change.facts -= written
         return change

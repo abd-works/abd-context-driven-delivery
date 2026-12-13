@@ -184,9 +184,10 @@ with description("compared facts"):
             expect(_unchanged(self.read["calls"])).to(equal([]))
 
 
-def _parts_run_by_refresh(fixture, file: str, warming: bool = False) -> list[str]:
-    """The names of the parts of the compared facts a refresh of file ran, in the order it ran them; one that warms the
-    caches a later check reads with when warming, as a start's warm of the kept worker does."""
+def _parts_run_by_refresh(fixture, file: str, warming: bool = False, beside: tuple[str, ...] = ()) -> list[str]:
+    """The names of the parts of the compared facts a refresh of file ran, in the order it ran them, with the files
+    beside named to it too; one that warms the caches a later check reads with when warming, as a start's warm of the
+    kept worker does."""
     run: list[str] = []
     held_warming = GraphBuild.warming
     if warming:
@@ -196,7 +197,7 @@ def _parts_run_by_refresh(fixture, file: str, warming: bool = False) -> list[str
     for part, record in recorders.items():
         part.record = lambda self, _record=record: (run.append(type(self).__name__), _record(self))[1]
     try:
-        fixture.practice.reading.graph.refresh([str(fixture.root / file)])
+        fixture.practice.reading.graph.refresh([str(fixture.root / named) for named in (file, *beside)])
     finally:
         GraphBuild.warming = held_warming
         for part, record in recorders.items():
@@ -229,6 +230,18 @@ with description("a refresh of one code file"):
 
         with it("should leave every compared fact as a fresh read finds it"):
             expect(_compared(self.fixture)).to(equal(_compared(self.fresh)))
+
+    # Card 3f1a7a65122c: a step reworded in a scenarios file reads its story tests again with it, unchanged, and every
+    # part ran, since the refresh named a file that is no code file; the practice reads nothing of a scenarios file.
+    with context("that changes nothing any compared fact reads, beside a scenarios file and a module of values alone"):
+        with before.all:
+            files = {**_COPIED, "shop/prices.py": "RATE = 2\n", "story_tests/pay/pay_story.test.md": "# Pay\n"}
+            self.fixture = practice_from_files(files)
+            (self.fixture.root / "shop/till.py").write_text(_COPIED["shop/till.py"] + "\n# paid in cents\n", encoding="utf-8")
+            self.run = _parts_run_by_refresh(self.fixture, "shop/till.py", beside=("shop/prices.py", "story_tests/pay/pay_story.test.md"))
+
+        with it("should run no part"):
+            expect(self.run).to(be_empty)
 
     with context("that assigns a collection of values outside any class"):
         with before.all:

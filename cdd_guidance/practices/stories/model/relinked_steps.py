@@ -69,6 +69,15 @@ class RelinkedSteps:
             return False
         return names_any(code(), self._names)
 
+    def reaches_as_before(self, unreached: Iterable[str], reached: "list[Node]", code: Callable[[], str]) -> bool:
+        """Whether code that looked up each of unreached and reached none by it, and reached each of reached, reaches
+        what it did before this read: Clean Engineering's read changed no name it reaches or looked up by, and code,
+        what its link reads, names no name it declares a different number of times now, as a step this read kept
+        unread is asked (``links_code_of``)."""
+        if self._declared is not None and self._declared.changes_reach(list(unreached) or None, reached):
+            return False
+        return not self._names or not names_any(code(), self._names)
+
     def _reached_by(self, node: "Node") -> "list[Node]":
         """The members of the code node's links reach: the operations a step invokes, the properties an example reads."""
         edges = node.graph.edges

@@ -25,6 +25,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, SpanReach
+from cdd_guidance.practices.clean_engineering.reading.kept_reads import text_digest
 from cdd_guidance.practices.clean_engineering.reading.relinked_files import keep_looked_up_unreached
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryPartsAsRead
@@ -40,6 +41,7 @@ from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
 from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
 from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
+from cdd_guidance.practices.stories.model.step_links_before import CALLS_REACH_FACT, LINK_READ_FACT, StepLinksBefore
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
@@ -125,6 +127,8 @@ class StoriesReading(PracticeReading):
     # the maps, by its id, and the parts only story tests hold under each epic, by the epic's names from the top
     # (``refresh_begins``).
     _map_alone: tuple[LoadScope, dict[str, dict], dict[tuple[str, ...], tuple[tuple[str, str], ...]]] | None = None
+    # The scope of the refresh under way, with what each step it drops reached in the code (``refresh_begins``).
+    _links_before: tuple[LoadScope, StepLinksBefore] | None = None
     # The kinds of edge from a node of the story map to a node of a story file: a refresh of the map alone leads each
     # from the node read again under the same identity (``carries_edges``), so no story file is read or linked again.
     linked_from_child_kinds = frozenset({"scenarios", "examples", "background", "invokes", "shownOn", "uses", "decomposedInto", "delivers", "retires"})
@@ -140,8 +144,13 @@ class StoriesReading(PracticeReading):
     given, when, and then types are each a Step), so each carries Step's rules; its check says which kind it judges."""
 
     def refresh_begins(self, files: list[Path]) -> None:
-        """Note whether the refresh of files reads the story maps among them alone (``reads_map_alone``), and if so the
-        facts the story files gave each node the maps were read into, which the read of the maps gives back."""
+        """Note what each step read from files reached in the code (*StepLinksBefore*), which a step read again just as
+        it was takes back; and whether the refresh of files reads the story maps among them alone (``reads_map_alone``),
+        and if so the facts the story files gave each node the maps were read into, which the read of the maps gives
+        back."""
+        read_from = self.in_graph.loading.from_root(files)
+        steps = [node for node in self.in_graph.naming_lines_where(read_from.__contains__) if node.type in STEP_TYPES and node.source.file in read_from]
+        self._links_before = (self.graph.scope, StepLinksBefore(steps))
         self._map_alone = None
         again = StoriesReadAgain(self)
         if not again.reads_map_alone(files):
@@ -436,7 +445,7 @@ class StoriesReading(PracticeReading):
         ExampleObservations(self.story_tree, relinked).link()
         ExampleReferences(self.story_tree).link()
         if clean is not None:
-            StoryLinks(self.story_tree, clean, relinked).link()
+            StoryLinks(self.story_tree, clean, relinked, self._step_links_before()).link()
         domain = self.domain_model
         models = [model for model in (domain, clean) if model is not None]
         # A domain term links to its heading in whichever model defines it: DDD's domain model or a Clean Engineering
@@ -449,6 +458,11 @@ class StoriesReading(PracticeReading):
         ModelledAreas(self.story_tree).record()
         self._record_read_fidelities()
         self._warn_of_old_path_folders()
+
+    def _step_links_before(self) -> StepLinksBefore:
+        """What the steps the refresh under way dropped reached in the code; nothing on any other read."""
+        held, self._links_before = self._links_before, None
+        return held[1] if held is not None and held[0] is self.graph.scope else StepLinksBefore()
 
     def _take_parts_held_elsewhere(self, epics: list, above: tuple[str, ...]) -> None:
         """Give each of epics, and every epic under them, the parts only story tests hold under the node it is read into
@@ -707,11 +721,14 @@ class StoryLinks:
     names its source holds) and from the graph's own edges, never from the parsed object behind a node: a refresh in a
     worker process holds the steps and examples it did not read again as plain nodes, and links them the same way."""
 
-    def __init__(self, tree: StoryTree, clean: PracticeReading, relinked: RelinkedSteps) -> None:
+    def __init__(self, tree: StoryTree, clean: PracticeReading, relinked: RelinkedSteps, before: StepLinksBefore) -> None:
         self.tree = tree
         self.stories = tree.stories
         self.clean = clean
         self.relinked = relinked
+        self.before = before
+        # The digest of each story file's text a step's code is in, by the file, taken once for the read.
+        self._file_digests: dict[str, str] = {}
         self.graph = tree.stories.graph
         self.lines = StepLines(tree)
 
@@ -791,12 +808,19 @@ class StoryLinks:
         return CALLS_REACH_UNREAD if called - resolved - seeds else CALLS_REACH_TEST
 
     def _link_step(self, step: "Node") -> None:
-        reach = self._reach_of(step)
-        called = [member for member in dict.fromkeys(reach.members) if member.type == "Operation" and member.name not in CONSTRUCTOR_NAMES]
-        code = CodeSpan.code_of(step.get_fact("body_text") or "")
-        step.set_fact("calls_reach", self._calls_reach(step, set(_MEMBER_CALL.findall(code)) | set(_FUNCTION_CALL.findall(code)), called))
-        matched = [member for member in called if self._is_tested_code(member)]
-        keep_looked_up_unreached(step, reach.looked_up_unreached(matched))
+        """Link step to the operations it invokes: those it invoked before, when it reads as it did and reaches as it
+        did (*StepLinksBefore*), else those its code reaches now (``_reached_now``)."""
+        body = step.get_fact("body_text") or ""
+        before = self._code_before(step) if body.strip() else ""
+        read = self._link_read(step, body, before)
+        kept = self.before.links_of(step, read, self.clean.in_graph)
+        if kept is not None and self.relinked.reaches_as_before(kept[0].unreached, kept[1], lambda: f"{body}\n{before}"):
+            matched, calls_reach, unreached = kept[1], kept[0].calls_reach, list(kept[0].unreached)
+        else:
+            matched, calls_reach, unreached = self._reached_now(step, body, before)
+        step.set_fact(LINK_READ_FACT, read)
+        step.set_fact(CALLS_REACH_FACT, calls_reach)
+        keep_looked_up_unreached(step, unreached)
         epic = self.tree.epic_of(step) if matched else None
         for operation in matched:
             self.graph.edges.relate("invokes", step, operation, self.lines.named_on(step, operation))
@@ -806,15 +830,33 @@ class StoryLinks:
                 self.graph.edges.relate("usedBy", module, epic)
                 self.graph.edges.relate("uses", epic, module)
 
-    def _reach_of(self, step: "Node") -> SpanReach:
+    def _reached_now(self, step: "Node", body: str, before: str) -> "tuple[list[Node], str, list[str]]":
+        """The operations of the code under test step's body invokes, what its calls reach, and what it looked up and
+        reached nothing by, worked out from its code now (``_reach_of``); before, the code that runs before it."""
+        reach = self._reach_of(step, body, before)
+        called = [member for member in dict.fromkeys(reach.members) if member.type == "Operation" and member.name not in CONSTRUCTOR_NAMES]
+        code = CodeSpan.code_of(body)
+        calls_reach = self._calls_reach(step, set(_MEMBER_CALL.findall(code)) | set(_FUNCTION_CALL.findall(code)), called)
+        matched = [member for member in called if self._is_tested_code(member)]
+        return matched, calls_reach, reach.looked_up_unreached(matched)
+
+    def _link_read(self, step: "Node", body: str, before: str) -> str:
+        """A digest of what step's link reads: the story file its code is in, that file's text, its body, and before,
+        the code that runs before it."""
+        file = story_file_of(step)
+        if file not in self._file_digests:
+            self._file_digests[file] = text_digest(self.clean.code_index.answers.text_of(self._code_file(file).relative) or "").hex()
+        return text_digest(f"{file}\n{self._file_digests[file]}\n{body}\n{before}").hex()
+
+    def _reach_of(self, step: "Node", body: str, before: str) -> SpanReach:
         """What step's body reaches, as Clean Engineering's code index reads its story file and joins its calls: through
         the class the code says each receiver is (built, typed, or answered by a call, the code of its scenario and of the
         steps before it making the locals and fields it uses) or the function its imports name, else, as Clean
-        Engineering does, the one class in reach that declares the name, which the edge keeps as a guess."""
-        body = step.get_fact("body_text") or ""
+        Engineering does, the one class in reach that declares the name, which the edge keeps as a guess; before, the code
+        that runs before it."""
         if not body.strip():
             return SpanReach()
-        return self._code_file(story_file_of(step)).reach_of(CodeSpan(CodeSpan.code_of(body), None, {}, self._code_before(step)))
+        return self._code_file(story_file_of(step)).reach_of(CodeSpan(CodeSpan.code_of(body), None, {}, before))
 
     def _code_before(self, step: "Node") -> str:
         """The code that runs before step's body: that of the steps before it in its scenario, its story's Background
@@ -823,10 +865,25 @@ class StoryLinks:
         scenario = self.tree.scenario_of(step)
         if scenario is None:
             return ""
-        story = self.tree.story_of(scenario)
-        lines = [*self.tree.background_steps(story), *self.tree.written_steps(scenario)]
-        earlier = [line.get_fact("body_text") or "" for line in lines[: next((index for index, line in enumerate(lines) if line is step), len(lines))]]
-        return "\n".join(CodeSpan.code_of(text) for text in [*earlier, self._story_code(scenario), _code_text(scenario)])
+        lines, codes, around = self._scenario_code(scenario)
+        earlier = codes[: next((index for index, line in enumerate(lines) if line is step), len(lines))]
+        return "\n".join([*earlier, *around])
+
+    def _scenario_code(self, scenario: "Node") -> "tuple[list[Node], list[str], tuple[str, str]]":
+        """The steps of scenario, its story's Background first, the code of each, and the code of its story test above
+        it and its own, worked out once for each scenario of the read: each step put together the code of every step
+        before it again, about 0.5 s of a validate after one step was reworded (card 3f1a7a65122c)."""
+        key = id(scenario)
+        if key not in self._scenario_codes:
+            lines = [*self.tree.background_steps(self.tree.story_of(scenario)), *self.tree.written_steps(scenario)]
+            codes = [CodeSpan.code_of(line.get_fact("body_text") or "") for line in lines]
+            self._scenario_codes[key] = (lines, codes, (CodeSpan.code_of(self._story_code(scenario)), CodeSpan.code_of(_code_text(scenario))))
+        return self._scenario_codes[key]
+
+    @cached_property
+    def _scenario_codes(self) -> "dict[int, tuple[list[Node], list[str], tuple[str, str]]]":
+        """The steps and code of each scenario, by its id, kept for this read (``_scenario_code``)."""
+        return {}
 
     def _story_code(self, scenario: "Node") -> str:
         """The code of scenario's story test above the scenario, the story's own lines among them, which make the
@@ -847,8 +904,16 @@ class StoryLinks:
     def _code_file(self, file: str) -> "CodeFile":
         """The file Stories read at file, named from its root, as Clean Engineering's code index reads it: the classes
         and functions it declares and those its imports name."""
-        path = (Path(self.stories.in_graph.source_root) / file).resolve()
-        return self.clean.code_index.file(Path(os.path.relpath(path, self._clean_root)).as_posix())
+        if file not in self._clean_paths:
+            path = (Path(self.stories.in_graph.source_root) / file).resolve()
+            self._clean_paths[file] = Path(os.path.relpath(path, self._clean_root)).as_posix()
+        return self.clean.code_index.file(self._clean_paths[file])
+
+    @cached_property
+    def _clean_paths(self) -> dict[str, str]:
+        """Each story file's path from Clean Engineering's root, by its path from Stories', worked out once for the read:
+        resolving it for each step was 4,500 resolves of a validate after one step was reworded (card 3f1a7a65122c)."""
+        return {}
 
     @cached_property
     def _clean_root(self) -> Path:

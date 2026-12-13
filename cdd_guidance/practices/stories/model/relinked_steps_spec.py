@@ -3,7 +3,7 @@ those whose code names what Clean Engineering read again or dropped, and those w
 document it read again. A refresh of one code file in the Bookshop project links a handful of steps, not all 70, and
 leaves the graph a whole read of the same files leaves: the same nodes, edges, and rule results."""
 
-from expects import be_below, equal, expect
+from expects import be_above, be_below, equal, expect
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
@@ -18,6 +18,7 @@ _ORDER = "src/bookshop/order.py"
 _ORDER_PAID = "ordering/order/order_paid.py"
 _DOMAIN_MODEL = ".context/domain-model.md"
 _SUBMIT_ORDER = "story_tests/check-out/place-order/submit-order/submit_order_story.test.py"
+_PACK_ORDER = "story_tests/fulfil-order/pack-order/pack_order_story.test.py"
 
 
 class _CountedSteps:
@@ -83,6 +84,27 @@ class _CodeBefore:
 
     def __exit__(self, *_exc) -> None:
         StoryLinks._code_before = self._kept
+
+
+class _ReachedNow:
+    """The file of each step whose calls the links from Stories to the code work out from its code while it holds."""
+
+    def __init__(self) -> None:
+        self.files: list[str] = []
+        self._kept = StoryLinks._reached_now
+
+    def __enter__(self) -> list[str]:
+        files, kept = self.files, self._kept
+
+        def counting(links, step, body, before):
+            files.append(step.source.file)
+            return kept(links, step, body, before)
+
+        StoryLinks._reached_now = counting
+        return files
+
+    def __exit__(self, *_exc) -> None:
+        StoryLinks._reached_now = self._kept
 
 
 class _ObservationsLinked:
@@ -231,6 +253,36 @@ with description("a Bookshop working copy whose graph is refreshed after an edit
 
         with it("should link only that story test's steps to the examples they observe"):
             expect(sorted(set(self.observing))).to(equal([_SUBMIT_ORDER]))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    # Card 3f1a7a65122c: a step reworded in a scenarios file read again every story file of its sub-epic, which share an
+    # examples module, and worked out the calls of each of their 694 steps from its code again, about 6 s of a validate.
+    # A step read again from code just as it was reaches what it reached.
+    with context("that writes a story test again just as it was"):
+        with before.all:
+            with _ReachedNow() as self.reached_now:
+                self.counted = _edited(self.project, _PACK_ORDER, "with when(", "with when(")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should link its steps again"):
+            expect(len(self.counted.code)).to(be_above(0))
+
+        with it("should work out no step's calls from its code again"):
+            expect(self.reached_now).to(equal([]))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    with context("that rewords a Then of a story test"):
+        with before.all:
+            with _ReachedNow() as self.reached_now:
+                _edited(self.project, _PACK_ORDER, 'with then("the Bookshop refuses with \\"order 1002 is not paid\\"")', 'with then("the Bookshop refuses, saying \\"order 1002 is not paid\\"")')
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should work out the calls of that story test's steps from their code again"):
+            expect(sorted(set(self.reached_now))).to(equal([_PACK_ORDER]))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.differences).to(equal({}))
