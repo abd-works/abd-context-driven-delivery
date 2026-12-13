@@ -13,7 +13,7 @@ A node's id is `{practice}:{type}:{file or folder}:{name}`, with the owning clas
 ## Graph
 
 The toolset the graph tools run on. A session holds one (`Session.graph`), with the session's practices in it; each project's cdd runtime also holds one for calls that work in no session. Annotated `@language_adapter(language="typescript")`, so the explorer app calls the same operations through the generated `GraphClientGenerated`. Each of its jobs is a part it makes once and keeps; its MCP operations are the one entry and hand each job to its part. It extends *GraphExplorer*, the `@hosted_only` class whose queries are published under the toolset name `graph` too. The call a tool answers stops here: a tool says whether its build runs apart, in a worker process (`call.request.answers_a_chat`), and hands its reads that word.
-
+------
 + practices: GraphPractices
 	// the practices it holds, those a load reads, and those open now
 + scope: LoadScope
@@ -60,7 +60,8 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 
 `@hosted_only`, extended by *Graph*: the explorer's queries, published as the graph's own tools under the toolset name
 `graph`. Each query makes a *Filter* for the *FilterRequest* its call sends, so no filter stays chosen on the server.
-
+------
+----
 + overlay_of(folder): Overlay
 	// @mcp. raises GraphFailure when the folder and its parents hold no practices/
 + practice_names(): list[str]
@@ -73,13 +74,16 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 	// @mcp. explorer_trees sends each root with the entries below it closed; explorer_branch sends one
 	// entry's next level, so the page reads only the levels a person opens
 
-## GraphReads (graph_reads.py)
+## GraphReads
+
+In `graph_reads.py`.
 
 What a graph reads, and when: the graph makes it once and keeps it (`graph.reads`). It holds the lock that runs a load,
 a refresh, and a write alone (`changing`), since calls in one session can arrive at once. `apart` says a build runs in a
 worker process; the graph's tools work it out from the call they answer.
 
 + GraphReads(graph)
+------
 + changing: RLock
 ----
 + open(folder): None
@@ -101,7 +105,7 @@ worker process; the graph's tools work it out from the call they answer.
 	// apply the overlays and load the open folder again with them; answers the graph
 
 ## GraphPractices (graph_practices.py)
-
+------
 + held: dict[str, PracticeGuidance]
 	// every practice the graph holds that reads into it, read or not
 + sharing: dict[str, PracticeGuidance]
@@ -118,7 +122,7 @@ worker process; the graph's tools work it out from the call they answer.
 + rebuild_trees()
 
 ## LoadScope (load_scope.py)
-
+------
 + folder: Path | None
 + named: list[Path] | None
 	// every file a load of edited files or a refresh names, gone or not; None for the whole folder
@@ -132,12 +136,13 @@ worker process; the graph's tools work it out from the call they answer.
 + folders: list[Path] | None
 
 ## GraphBuild (graph_build.py)
-
+------
+----
 + run(task: BuildTask, state=None), carry_out(order), changed()
 	// a task that runs apart (BuildTask(step, saves, checked, apart)) builds in a worker (WorkerBuild); the worker's answer is taken whole (practices.hold) or as changes (WorkerBuild, each practice's restore). HeldAnswer counts each change, so an order names the last answer while the graph still holds it
 
 ## PracticeNodes
-
+------
 + root, source_root, nodes(type=None), nodes_read_now(type=None), node(node_id), holds(node_id), node_types, offer_node_types(types), add(...), add_file(type, relative, name=""), hold(node), release(node), drop(dropped), put_in_source_order(), unused_node_id(type, name)
 	// add_file: the practice's node for a whole file or folder (a pattern's tier file, an aggregate's folder), the one held or a new one; one place for every pattern overlay
 	// it holds its nodes itself, by id, by type, and the relationship groups its tree puts edges under
@@ -151,7 +156,7 @@ worker process; the graph's tools work it out from the call they answer.
 	// nodes(saved), changes(changes), links(saved): one way to take saved state, for a restore and a worker's changes
 
 ## Inventory
-
+------
 + practices: dict[str, PracticeInventory]
 + overlays: list[str]
 + available_overlays: list[str]
@@ -160,13 +165,13 @@ worker process; the graph's tools work it out from the call they answer.
 ## AppliedOverlays
 
 Extends `Inventory`.
-
+------
 + message: str
 
 ## PracticeInventory
 
 One loaded practice as the explorer's inventory shows it, read from the graph that holds it (explorer.py).
-
+------
 + node_counts: dict[str, int]
 + edge_count: int
 + node_types: list[str]
@@ -183,6 +188,7 @@ A parsed object a practice reader added, or a plain node read back from `graph.j
 
 + Node(practice, identity: NodeIdentity, source)
 	// NodeIdentity(type, node_id, name): what a node is called, as one value
+------
 + practice: PracticeGuidance
 + type: str
 + node_id: str
@@ -231,6 +237,7 @@ One node's place in its practice's explorer tree, which the node makes once and 
 its `parent` and `children`; this part keeps whether its children are placed yet.
 
 + NodeTree(node)
+------
 ----
 + populate(parent=None): None
 	// for each edge kind by order, for each edge leaving the node:
@@ -258,7 +265,7 @@ Its edits are the ones every practice's model shares; a practice's node class bu
 such as `Epic.add_sub_epic(sub_epic)` on `add`, and a format's node class says how its lines are written
 (`written_lines`). Each edit changes the graph node it stands on, then writes the node's own lines in its file
 (`lines`), and answers; no file is rendered whole or read back, and no rule runs.
-
+------
 + practice_class: type | None
 	// class attribute: a practice's module sets itself on its model's base class when it is imported (`StoryNode.practice_class = Stories`), so the model never imports its practice
 + practice_kind: type
@@ -325,6 +332,7 @@ reading or rendering its whole file. Before a write it compares the file's modif
 kept, and reads that one file again when another hand changed it; it never reads the files related to it.
 
 + FileTexts()
+------
 ----
 + of(path: Path): list[str]
 	// the file's lines, read the first time it is asked for
@@ -344,12 +352,12 @@ part makes the owner its parent.
 Extends `list`. The objects an owner refers to without owning them, such as the stories an increment delivers. Appending
 records a relationship edge and leaves the object under its own parent; an owner that moves to another graph records
 its references there.
-
+------
 + owner: ModelNode
 + kind: str
 
 ## EdgeType
-
+------
 + kind: str
 + order: int
 + display: str
@@ -359,7 +367,7 @@ its references there.
 	// the order _EDGE_ORDER gives the kind; a kind only an overlay schema names sits at 2 when direct, 7 otherwise
 
 ## Edge
-
+------
 + kind: str
 + order: int
 + display: str
@@ -392,7 +400,7 @@ Where each kind's group sits under a node in the explorer tree, lowest first. `E
 ## Source
 
 The text the explorer's source view shows.
-
+------
 + file: str
 + start_line: int
 + end_line: int
@@ -408,7 +416,7 @@ The text the explorer's source view shows.
 + align_to_example_export(name, files): None
 
 ## Call
-
+------
 + line: int
 + order: int
 + operation: str
@@ -419,30 +427,29 @@ The text the explorer's source view shows.
 
 *FilterChoices* (`graph.filter_choices`) answers what the explorer's filter offers, made for one question and kept by no one.
 
-+ FilterChoices(graph, practices, node_types, practices_before=None)
-+ node_types, offered_node_types, relationships, rules: list[str]
-	// after a change of practice, the chosen node types the new practices still hold stay chosen, with every type of each practice added
 
 *Filter* is made for one request; no filter stays chosen on the graph between calls.
-
-+ Filter(graph, request: FilterRequest | None)
+------
++ node_types, offered_node_types, relationships, rules: list[str]
+	// after a change of practice, the chosen node types the new practices still hold stay chosen, with every type of each practice added
 + practices, node_types, relationships, rules, paths: list[str]; violations: bool; name: str
 ----
 + matches(node): bool
 + lists(file): bool
 + collect(roots): list[FilteredNode]
++ FilterChoices(graph, practices, node_types, practices_before=None)
++ Filter(graph, request: FilterRequest | None)
 
 ## A practice in the graph (PracticeReading)
 
 What one practice gives the graph is its reading part, a *PracticeReading* (`harness/graph/practice_reading.py`) the practice holds as `practice.reading`, of the kind its class names (`reading_type`); the base reads nothing and checks the rules in `{package}.rules`, so a practice that only checks rules names no kind of its own. Each practice's kind of reading lives in `{practice}/model/graph_reading.py`, or in its own `{practice}/reading/` package for Clean Engineering and DDD, whose class models other practices import.
 
-+ held_in(graph, nodes): None
-	// the graph hands the part itself and the practice's PracticeNodes
+
+`PracticeReading.checks()` is its part of the graph's `checks`, which adds each active overlay's `rules_for(practice)` to the practice's own, then each always-on supplement the practice holds (`practice.supplements`), whatever overlays the session chose (`PatternOverlays.checks_of`). A practice's schema reads the same overlays (`PatternOverlays.overlays_for(practice)`: the applied patterns', then its supplements'), so a supplement's `practices/<practice>/model/rules.yaml` gives its node types the supplement's rules, labelled with its name (`tdd.bdd.Spec.unit-tier-fakes-every-boundary`), and their prose comes from the supplement's sections. The build reads each supplement's overlay after the practices, as it reads each pattern's, so it records its facts on their nodes; `node.rules` keeps those whose `node_types` hold the node's type, its file language's, or the Clean Engineering type a pattern's schema anchors it to.
+------
 + graph: Graph | None
 	// the graph that holds this practice; none for a practice no graph holds
 + in_graph: PracticeNodes | None
-+ checks(): dict[str, PracticeGraphRule]
-	// graph_checks with the rules the graph's overlays add
 + package: str
 	// the practice's Python package, from PracticeCatalogue
 + reads_after: tuple[type[PracticeGuidance], ...]
@@ -455,18 +462,21 @@ What one practice gives the graph is its reading part, a *PracticeReading* (`har
 	// earlier_reads_heavy_spec records each read (EarlierReadsRecorder) and fails on anything it leaves out
 + node_types: tuple[str, ...]
 	// offered by the explorer before any node of them is read
++ graph_checks: dict[str, PracticeGraphRule]
+	// read once
+----
++ held_in(graph, nodes): None
+	// the graph hands the part itself and the practice's PracticeNodes
++ checks(): dict[str, PracticeGraphRule]
+	// graph_checks with the rules the graph's overlays add
 + read(): None
 	// offers node_types, then read_working_copy
 + read_working_copy(): None
 	// reads the practice's nodes, then links them to the nodes of the practices it reads after
-+ graph_checks: dict[str, PracticeGraphRule]
-	// read once
 + own_graph_checks(): dict[str, PracticeGraphRule]
 	// -> rules_in(f"{package}.rules")
 + rules_in(module_path: str): dict[str, PracticeGraphRule]
 	// a module function of practice_reading.py, not an operation: the module's BY_SLUG, else its RULES; a pattern's overlay reads its rules modules with it too
-
-`PracticeReading.checks()` is its part of the graph's `checks`, which adds each active overlay's `rules_for(practice)` to the practice's own, then each always-on supplement the practice holds (`practice.supplements`), whatever overlays the session chose (`PatternOverlays.checks_of`). A practice's schema reads the same overlays (`PatternOverlays.overlays_for(practice)`: the applied patterns', then its supplements'), so a supplement's `practices/<practice>/model/rules.yaml` gives its node types the supplement's rules, labelled with its name (`tdd.bdd.Spec.unit-tier-fakes-every-boundary`), and their prose comes from the supplement's sections. The build reads each supplement's overlay after the practices, as it reads each pattern's, so it records its facts on their nodes; `node.rules` keeps those whose `node_types` hold the node's type, its file language's, or the Clean Engineering type a pattern's schema anchors it to.
 
 ## GraphOverlay
 
@@ -490,7 +500,7 @@ What one pattern or one practice supplement gives the graph on top of the practi
 ## PracticeGraphRule
 
 One rule a practice checks on loaded nodes (`practice_rule.py`). A practice writes each rule as a subclass in its `rules` package.
-
+------
 + slug: str
 + node_types: tuple[str, ...]
 ----
@@ -514,7 +524,7 @@ One rule an overlay checks on several practices' nodes, such as TDD's `one-outco
 	Invariant: check reads only facts every named practice's reading records on its nodes
 
 ## RuleCheckContext
-
+------
 + practice: PracticeGuidance
 ----
 + node_data(node): dict
@@ -530,7 +540,7 @@ it fires.
 ## GraphRulesCollection
 
 A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that apply to one node, built by `GraphRulesCollection.from_node` from the slugs the practice's `model/schema.yaml` lists on the node's type (plus each active overlay's `schema.yaml` and `rules.yaml`). In the explorer tree it is the node's `rules` child.
-
+------
 + node: Node
 + slugs: list[str]
 + shown: list[GraphRule]
@@ -548,7 +558,7 @@ A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that ap
 
 One schema rule on one node; it holds the graph check that runs it (a *PracticeGraphRule*) when one exists, rather
 than being one, and is no guidance *Rule*: a rule an agent judges has no check and keeps only the prose.
-
+------
 + node: Node
 + slug: str
 + body: str
@@ -572,7 +582,7 @@ than being one, and is no guidance *Rule*: a rule an agent judges has no check a
 ## Violation
 
 One place a rule is broken (`violation.py`). The saved graph keeps it, the explorer shows it under the node's rule, and the Validate action's report and the board read it back.
-
+------
 + rule: str
 + practice: str
 + node_id: str

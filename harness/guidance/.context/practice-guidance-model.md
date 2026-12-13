@@ -264,7 +264,7 @@ model_for(target: FormatAdapter, model: ObjectModel): ObjectModel
 
 The one contract every format of every practice meets; each practice's domain root extends it (*StoryMap*,
 *CleanEngineeringModel*, *BoundedContextMap*, *BddModel*, *UxMap*, UX's *ViewFormat*).
-
+------
 ----
 parse(text: TextOrData, file: str = ''): Self
 render(model: ObjectModel, written: Written = Written()): str | dict[str, str]
@@ -282,6 +282,7 @@ draws_links_of(model: ObjectModel): bool
 What an adapter is handed of the file a render writes: previous (its text now, or each file's text by path for a
 format written as several files), folder (where the files it links to are), or None, and held (the model the knowledge
 graph holds of the file, or None).
+------
 ----
 model_written_over(adapter: FormatAdapter): ObjectModel
 	// held, else previous parsed by adapter: an adapter writing over a file keeps what it holds by this, never a
@@ -293,6 +294,7 @@ format, content, source, previous, folder, fidelity, drawn, written_over, held
 	// drawn: the model the session's knowledge graph holds of what is rendered, its parts carrying their links; none
 	// when the graph holds no node of it, or the format draws no link
 	// written_over: the file the render is written over; held: the model the graph holds of it, handed on as Written.held
+------
 ----
 written: Written
 from_files(fidelity, format, paths, source, previous, written_over): RenderRequest
@@ -309,6 +311,7 @@ a render that draws links drew none (`unlinked`), and a worker process writes it
 ## Reshaped (frozen)
 
 text, kept, added, changed, set_apart: int
+------
 ----
 left_to_move: list[str]
 	// each member kept, then how many lines were set apart
@@ -316,6 +319,7 @@ left_to_move: list[str]
 ## ExistingText
 
 ExistingText(text)
+------
 ----
 lines_not_in(text: str): list[str]
 	// the lines a text would lose; every reshaper's lost-line check
@@ -325,6 +329,7 @@ set_apart_below(rendered: str, comment: str): Reshaped
 ## OutlinedMember
 
 OutlinedMember(name, lead, start, end, indent = '')
+------
 ----
 lead_of(lines, start, indent, marks, floor = 0): int
 	// a module function of practice_formats.py, not an operation: the first comment or decorator line written directly above start
@@ -428,6 +433,7 @@ placement: RenderPlacement
 ## DeclaredFile
 
 DeclaredFile(declared: str)
+------
 ----
 pattern, glob, names_one_path, is_named, parts_of(path), named_with(parts), start_of(path)
 fixed_folder: str
@@ -445,6 +451,7 @@ written a file in the session stays the session's (`WrittenOutput.saved_beside`)
 at its banners stays in the Render action.
 
 RenderPlacement(declared: DeclaredOutputs)
+------
 ----
 owns(first, source): bool
 name_beside(first, source, format): str
@@ -464,6 +471,7 @@ place_for_scope(scope, format): RenderPlace | None
 ## RenderPlace (frozen)
 
 path: str, from_root: bool
+------
 ----
 under(root: Path): Path
 

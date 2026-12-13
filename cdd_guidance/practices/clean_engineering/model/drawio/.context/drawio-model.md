@@ -142,7 +142,7 @@ The toolset a caller types. Create writes a path. Scan judges layout. Repair fix
 ## ClassDiagramWriter : ClassView
 
 Writes one class-view diagram as Draw.io pages: one page, or one page per module, each drawn by its `page_type`.
-
+------
 ----
 + write(): str
 + page_type: type[ClassDiagramPageWriter]
@@ -152,7 +152,7 @@ Writes one class-view diagram as Draw.io pages: one page, or one page per module
 
 One Draw.io page of a class diagram: its cards placed (keeping those a person placed), then the cells drawn round groups
 of them, then the cards, then the arrows routed around the cards.
-
+------
 ----
 + write(graph: Element, positions: dict, previous_edges: dict): None
 + enclose(root_el: Element, cards: dict[str, DrawIOClass]): None

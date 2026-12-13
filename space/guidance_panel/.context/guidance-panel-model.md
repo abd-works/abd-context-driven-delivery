@@ -57,6 +57,7 @@ The *GuidancePanel* is the view model of the panel's pane. It is made with the g
 	// a panel never shows a part whose client it was not handed
 
 // Parts
+------
 + << association >> repos: ReposClientGenerated
 + << association >> sessions: SessionsClientGenerated
 + << association >> session: SessionClientGenerated

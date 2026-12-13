@@ -124,6 +124,7 @@ Raised when `translate_from` is given a node of another semantic type.
 What the file and the folder a module was read from say (`base_class_model.py`), which the module makes once and keeps (`module.source_facts`).
 
 + ModuleSourceFacts(module: Module)
+------
 ----
 + take_lines(text: str): None
 	// keeps the file's text on the module, and gives each class the lines it spans
@@ -192,6 +193,7 @@ What the file and the folder a module was read from say (`base_class_model.py`),
 Where each relationship drawn from a class lands (`base_class_model.py`), which the class makes once and keeps (`oclass.arrows`).
 
 + ClassArrows(oclass: OoadClass)
+------
 ----
 + place(relationship: Relationship): None
 	// puts the relationship on every property whose type names its target; a dependency joins the class's dependencies. Inheritance is not a property relationship
@@ -260,6 +262,7 @@ The part of a class's responsibility some of its members serve, named as the cla
 The relationship arrow a property stands for (`property.py`), which the property makes once and keeps (`prop.arrow`).
 
 + FieldArrow(field: Property)
+------
 ----
 + take(relationship: Relationship): None
 	// becomes the arrow a relationship drawn to the field's type is: its kind, cardinality, and origin
@@ -339,7 +342,7 @@ A rule that must stay true for one property or one operation. The text is the //
 ## MeasuredBody (Protocol)
 
 An operation's body as the rules measure it, whichever way its parser read it (`practices/source_code/source_text.py`): as a span of text in any language (*SourceText*) or as a Python function's syntax tree (*PythonFunctionBody*). An operation keeps the same measures from either (`CodeOperation.measure_body`).
-
+------
 ----
 + control_flow_depth(): int
 + unnamed_numbers(): list[str]
@@ -381,6 +384,7 @@ A span of source in any language, an operation body or a class, and what the rul
 The failures a span of source raises (`practices/source_code/source_text.py`), which its *SourceText* makes once and keeps (`span.failures`). What it catches the span answers itself, as every *MeasuredBody* does.
 
 + SpanFailures(span: SourceText)
+------
 ----
 + raises_on_empty(): bool
 	// a builtin failure raised on an empty value; a failure the program declares is a named refusal and is left out
@@ -392,6 +396,7 @@ The failures a span of source raises (`practices/source_code/source_text.py`), w
 The objects a brace-language span builds and reads (`operation_metrics.py`), which its *SourceText* makes once and keeps (`span.collaborators`).
 
 + SpanCollaborators(span: SourceText)
+------
 ----
 + reaches_peer_private(own_objects: frozenset[str] = frozenset(), own_members: frozenset[str] = frozenset()): bool
 	// a read of another object's `_` member; a member read off one of own_objects, or one its class declares (own_members), is its class's own
@@ -419,9 +424,9 @@ A Python function read from its syntax tree, and what the rules measure in it.
 
 + PythonFunctionBody(node: FunctionDef, owner: ClassDef | None)
 	// a method keeps the class that declares it; a module function has none
+------
 + << composition >> collaborators: FunctionCollaborators
 	// made once: the objects the function builds and reads
-------
 ----
 + control_flow_depth(): int
 + decorated(name: str): bool
@@ -443,9 +448,9 @@ A Python function read from its syntax tree, and what the rules measure in it.
 The objects a Python function builds and reads, read from its syntax tree (`operation_metrics.py`), which its *PythonFunctionBody* makes once and keeps (`function.collaborators`).
 
 + FunctionCollaborators(node: FunctionDef, owner: ClassDef | None)
+------
 + << composition >> own: OwnObjects
 	// made once from the node and its class: the names the function holds its own class's objects by, and the private members the class declares
-------
 ----
 + reaches_peer_private(): bool
 	// privacy in Python is per class: the class's own name, a parameter typed as it, the other operand of a comparison dunder, a local it builds from the class, and a loop over a field holding the class are all itself
@@ -509,7 +514,9 @@ The module card, `.context/module-context.md`, of one code folder.
 + folder_facts(): dict[str, object]
 	// every fact above by the name a Module keeps it under, with whether the folder holds .context/bounded-context.md, and the seam terms and dependencies the card names (card_seam_terms, card_dependencies)
 
-## ModuleMeta (module_context_files.py)
+## ModuleMeta
+
+In `module_context_files.py`.
 
 <<Value Object>> The Purpose, Seam, and Dependencies bullets of a modules-fidelity block, and the prose left beside them.
 
@@ -527,6 +534,7 @@ The module card, `.context/module-context.md`, of one code folder.
 <<Value Object>> The documentation of a folder's public source files (`module_context_files.py`).
 
 + PublicSources(documentation: list[str])
+------
 ----
 + count: int
 + internal_notes(): str
@@ -537,6 +545,7 @@ The module card, `.context/module-context.md`, of one code folder.
 <<Value Object>> The imports of one source file's text (`practices/source_code/script_imports.py`).
 
 + ScriptImports(source_text: str)
+------
 ----
 + class_references(file: Path, root: Path): list[ClassReference]
 	// each class it imports, re-exports, or reaches as module.Class, with the module it names it from
@@ -548,9 +557,10 @@ The module card, `.context/module-context.md`, of one code folder.
 ## ClassReference
 
 <<Value Object>> A class name a file names and the module it names it from (`practices/source_code/script_imports.py`), saved as `[source, name]`.
-
+------
 + source: str
 + name: str
+----
 + files(): list[str]
 	// the files the module may be, from the source root
 
@@ -559,6 +569,7 @@ The module card, `.context/module-context.md`, of one code folder.
 Resolves each class reference to the one class definition it names, following re-exports (`imported_classes.py`).
 
 + ImportedClasses(classes: list[Node], references: dict[str, list[ClassReference]])
+------
 ----
 + resolve(reference: ClassReference, importer: str): Node | None
 
@@ -567,6 +578,7 @@ Resolves each class reference to the one class definition it names, following re
 Records on each module what of its subtree leaves it: public class definitions by route, and its operations (`module_exposure.py`).
 
 + ModuleExposure(in_graph: PracticeNodes, classes: ProductionClasses, routes: PublicRoutes)
+------
 ----
 + record(): None
 	-> ClassNamers.by_class
@@ -578,6 +590,7 @@ Records on each module what of its subtree leaves it: public class definitions b
 The routes besides naming that make a class public: registered with a framework registry, or published as a toolset (`public_routes.py`).
 
 + PublicRoutes(registered: RegisteredClasses)
+------
 ----
 + of(node: Node, operations: list[Node]): dict[str, str]
 
@@ -608,6 +621,7 @@ What a class's source says (`source_facts.py`), which the class makes once and k
 What the source of a class read from code says (`source_facts.py`): only a *CodeClass* makes one, so only a class read from code is measured. A class read from a markdown model document has none of these measures, not even empty ones.
 
 + CodeClassSourceFacts(oclass: CodeClass)
+------
 ----
 + load(): None
 	// what every class's lines give, then the measures of its code in the CodeClass's declared fields: method_count, operation_shapes, property_names, constructs, prose_comment, prototype_swap
@@ -651,6 +665,7 @@ What an operation's source says (`source_facts.py`), which the operation makes o
 <<Value Object>> The hash two operations share when their whitespace-collapsed text is the same (`source_facts.py`).
 
 + BodyFingerprint(text: str)
+------
 ----
 + of_body(): str
 	// none for a body too short for two copies of it to be a duplication
@@ -730,11 +745,14 @@ The `markdown` format: a `#` heading per module and a `##` card per class, or a 
 + keep_card(card: str, heading: ClassHeading): None
 	// remembers the card this class was read from
 
-## ClassCard (markdown/class_card.py)
+## ClassCard
+
+In `markdown/class_card.py`.
 
 The one class-card notation Clean Engineering and DDD both read and write: the intent and constructor above `------`, the constructor only a signature named after the class, every other member line there kept on the class as `members_above_divider` to be reported, never read as a member, the properties between `------` and `----`, the operations below, each with the `->` calls and `//` notes under it, a private operation `- name()` read as `_name`, and the dependencies a card names. A card that writes no constructor line, as DDD's building blocks, starts at `------`.
 
 + ClassCard(body_lines: list[str], writes_constructor: bool = True)
+------
 ----
 + read_into(oclass: OoadClass): None
 + lines_of(oclass: OoadClass, properties: list[Property] | None = None): list[str]
@@ -743,11 +761,14 @@ The one class-card notation Clean Engineering and DDD both read and write: the i
 + property_in(line): Property | None
 + operation_in(line): Operation | None
 
-## SketchFence (markdown/class_card.py)
+## SketchFence
+
+In `markdown/class_card.py`.
 
 A sketch's fence under a class heading, read onto the class: member lines in the class-card notation, `-> call` lines, owned members, sketch operations and properties, and `refs:` entries; it answers a *FenceRead* of the `invariant:` lines and the `repo:` repositories, which DDD's building blocks take.
 
 + SketchFence(lines: list[str])
+------
 ----
 + read_into(oclass: OoadClass): FenceRead
 
@@ -756,6 +777,7 @@ A sketch's fence under a class heading, read onto the class: member lines in the
 A model document of bold class cards under modules and resource groups, each one level deeper, as it was read: its lines in place, with each module where it stood.
 
 + CardDocument(model: MarkdownCleanEngineeringModel, card_level: int)
+------
 ----
 + read(text: str, headings: list[tuple]): None
 + render(): str
@@ -1048,7 +1070,8 @@ A class as one language writes it. Only a class read from code is one, so only i
 	// the constructor's own parameters, else the class properties
 
 ## CodeProperty : Property
-
+------
+----
 + note_lines(): list[str]
 + lines(contract: bool): list[str]
 
@@ -1120,7 +1143,8 @@ Keeps the syntax tree its file was read into.
 ## PythonClass : CodeClass, PythonProperty : CodeProperty, PythonOperation : CodeOperation
 
 Python spelling. The stereotypes are decorators with no arguments: @aggregate_root.
-
+------
+----
 + PythonOperation.from_function(node: FunctionDef, text: str, owner: ClassDef | None): PythonOperation
 	// the whole operation from its own syntax tree: signature, body as written, and what the rules measure
 	-> PythonFunctionBody
@@ -1222,7 +1246,9 @@ Path nesting and dependency depth for ordering modules on a page.
 
 The diagram format draw.io extends. A modules view (`is_modules_view`: modules with no class members to show) stops at modules; a class view continues through properties and operations.
 
-## Box (harness/whiteboard)
+## Box
+
+In `harness/whiteboard`.
 
 The one rectangle a laid-out card, a draw.io cell, and a whiteboard element are placed in; the layout uses the
 framework's own.
@@ -1348,6 +1374,7 @@ The code measures the reader keeps of the files a read names, such as the files 
 
 + CheckedCodeMeasures(reading: GraphReading, files: list[Path], chosen: ChosenTools, tools: dict[str, type[MeasuringTool]])
 	Invariant: test code is not measured
+------
 ----
 + take(): None
 	// keeps each measure of each function, class and module read from the named files on its node; a measure no tool could take is kept as the reason, on the first node of the file it was asked of

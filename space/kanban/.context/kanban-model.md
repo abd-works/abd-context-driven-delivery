@@ -666,7 +666,7 @@ What a person chose to do with a ticket's work as it closes, made by `Ticket.clo
 ## StagePlace
 
 Where a move puts a ticket that stays on a stage: the stage, and whether in its Done or its In progress. The board sends it on each ticket for Move next and Move previous, so the page shows the card there the moment either is pressed.
-
+------
 + stage: Stage
 + is_done: bool
 
@@ -695,20 +695,21 @@ The moves and marks a person made on one ticket's stages, made once with the tic
 ## StageMark
 
 << enumeration >> The mark a person gives a ticket in a stage; its value is the word the log and session.json keep.
-
+------
 + DONE = "done"
 + IN_PROGRESS = "in-progress"
 
 ## Work
 
 A ticket's work on some fidelities of one stage: one fidelity's progress (*FidelityProgress*) or a stage's work taken together (*StageWork*), each a *Work*. Each answers the command a chat runs for every action of its stage on its fidelities, which the ticket's session's guidance selection writes: the one place a command and its `format=` are written.
-
+------
 + stage: Stage
 	// abstract
 + fidelities: list[FidelityGuidance]
 	// abstract: its one fidelity, or each of its fidelities
 + commands: dict[str, str]
 	// data field: the command for each action of its stage
+----
 + command(action: str): str
 	-> GuidanceSelection.command
 

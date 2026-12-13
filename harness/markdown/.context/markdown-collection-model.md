@@ -59,6 +59,8 @@ instructions
 
 ## RulesCollection (caller)
 
-inject_rules(payload: HookPayload)
 	# -> matches
 	# -> markdown
+------
+----
+inject_rules(payload: HookPayload)

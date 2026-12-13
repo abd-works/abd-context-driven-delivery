@@ -9,7 +9,7 @@ The files a session works with, as its pages list, read, show, and comment on th
 ## SessionExplorer
 
 Mixed into *Session*: the published graph tools a page browsing the session's files calls, each reading the session's graph itself.
-
+------
 ----
 + graph_trees(paths: list[str], node_filter: FilterRequest | None = None, call: ToolCall | None = None): ExplorerTrees
 	-> SessionPaths.in_project

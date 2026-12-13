@@ -275,7 +275,7 @@ The *SelectionPath* is the node a person is on and the path taken to reach it, s
 ## SessionFileTools
 
 Mixed into *Session*: the published tools that list, read, and write a session's files and put a file into a chat's context, each asking its *SessionFiles*. A toolset publishes the tools its class's bases declare under its own name, so they stay `session.*`.
-
+------
 ----
 + folder_files(): list[FileEntry]
 	-> SessionFiles.in_folder
@@ -291,7 +291,7 @@ Mixed into *Session*: the published tools that list, read, and write a session's
 ## SessionGuidanceTools
 
 Mixed into *Session*: the published tools that read and change its guidance selection, which the session holds (`session.guidance`, a *GuidanceSelection* that changes itself and raises its own version).
-
+------
 ----
 + guidance_selection(): GuidanceSelection
 	// the selection's parts change themselves: a stage, a practice, a fidelity, a format group, a collection of rules or one rule, each by its own tool, so the session has no toggle that takes a part and a name
@@ -299,7 +299,7 @@ Mixed into *Session*: the published tools that read and change its guidance sele
 ## SessionLogTools
 
 Mixed into *Session*: the published tools that mark and read its log's loops, add notes to it, and hand its work on, each asking its *SessionLog* or its *Handoffs*.
-
+------
 ----
 + mark_loop(call: ToolCall): str
 	-> ChatLog.next_loop
@@ -316,7 +316,7 @@ Mixed into *Session*: the published tools that mark and read its log's loops, ad
 ## SessionDecisionTools
 
 Mixed into *Session*: the published tools that list and write its Context Decision Records, which its *DecisionRecords* keep.
-
+------
 ----
 + read_cdr_format(): str
 + list_cdrs(): str

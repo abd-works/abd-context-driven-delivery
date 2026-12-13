@@ -154,14 +154,6 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 ## Integration
 
 + Integration()
-+ Integration.from_aggregate(target: Aggregate): Integration
-	// an arc to target, named by its context and its own name
-+ Integration.read_arcs(lines: list[str]): list[Integration]
-	// each `- target` line opens an arc and the `key: value` lines under it fill it
-+ Integration.targeting(text: str): Integration
-	// the arc to `→ Context · Aggregate · Entity (by Identity)`, or to one class alone: the one reading of the `·` text
-+ Integration.kept_by(dependency: Relationship): Integration | None
-	// the arc a class model's dependency keeps, when its details name a part of the arc's target
 ------
 + context: str
 	// the bounded context the arrow reaches
@@ -191,6 +183,14 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 + lines(): list[str]
 	// `- target`, then each field it has, indented: what every text format writes under `Integrations:`
 + read_field(line: str): None
++ Integration.from_aggregate(target: Aggregate): Integration
+	// an arc to target, named by its context and its own name
++ Integration.read_arcs(lines: list[str]): list[Integration]
+	// each `- target` line opens an arc and the `key: value` lines under it fill it
++ Integration.targeting(text: str): Integration
+	// the arc to `→ Context · Aggregate · Entity (by Identity)`, or to one class alone: the one reading of the `·` text
++ Integration.kept_by(dependency: Relationship): Integration | None
+	// the arc a class model's dependency keeps, when its details name a part of the arc's target
 
 ## BuildingBlock : Node
 
@@ -250,12 +250,6 @@ class-card notation (*ClassCard* and *SketchFence*), with DDD's own options: no 
 their order, a repository drawn inside its root's card, and the invariants it lists.
 
 + DomainClass(name: str, sequential_order: int, intent: str = "")
-+ DomainClass.named(name: str, stereotypes: list[str]): DomainClass
-	// the empty card of the building block its stereotypes name: specification, value object, repository, domain
-	// service (or service), factory, entity, or aggregate root (an entity); a plain DomainClass for none
-+ DomainClass.from_heading(heading: str): DomainClass
-+ DomainClass.from_code(oclass: OoadClass): DomainClass
-	// the card a class read from code or a class drawing is, holding its own members and intent, without its constructor
 ------
 + tactical: TacticalClass
 	// made once with the class: the one reading of which building block its stereotypes make it
@@ -273,6 +267,12 @@ their order, a repository drawn inside its root's card, and the invariants it li
 	// keeps its own words and takes earlier's where it has none: invariants, intent, member notes, each operation's calls, a call to another aggregate kept while an arrow still reaches the card its class is drawn in
 + write_into(module: Module, place: list[str]): OoadClass
 	// adds the card to module as that format's own class: its stereotypes, its intent, its members, and place as its module_path
++ DomainClass.named(name: str, stereotypes: list[str]): DomainClass
+	// the empty card of the building block its stereotypes name: specification, value object, repository, domain
+	// service (or service), factory, entity, or aggregate root (an entity); a plain DomainClass for none
++ DomainClass.from_heading(heading: str): DomainClass
++ DomainClass.from_code(oclass: OoadClass): DomainClass
+	// the card a class read from code or a class drawing is, holding its own members and intent, without its constructor
 
 ## Entity : DomainClass
 
@@ -336,6 +336,7 @@ their order, a repository drawn inside its root's card, and the invariants it li
 The `markdown` format.
 
 + MarkdownBoundedContextMap()
+------
 ----
 + parse(text: str): MarkdownBoundedContextMap
 	// fills this map and returns it
@@ -356,6 +357,7 @@ A context's `## Context | owner` section in markdown (`markdown/nodes.py`): what
 from the base *BoundedContext*, so a context read from any format writes as markdown.
 
 + ContextSection(context: BoundedContext)
+------
 ----
 + read(lines: list[str]): None
 	// its own lines: notes, module, group headings, and each aggregate, which reads its own section
@@ -365,6 +367,7 @@ from the base *BoundedContext*, so a context read from any format writes as mark
 ## AggregateSection
 
 + AggregateSection(aggregate: Aggregate)
+------
 ----
 + read(lines: list[str]): None
 	// each `####` card section, then the aggregate's own lines
@@ -382,6 +385,7 @@ the section's own card, then the repository a `**Name** «Repository»` line wri
 *CardSection*.
 
 + CardSection(card: DomainClass)
+------
 ----
 + read_body(body: list[str]): None
 	// its members in the class-card notation, then the invariants its **Invariants** lists
@@ -393,6 +397,7 @@ An aggregate's own lines, as markdown writes them under its `###` heading and a 
 (`aggregate_lines.py`): what it keeps true, its root line and members, its arcs under `Integrations:`, and its events.
 
 + AggregateLines(aggregate: Aggregate)
+------
 ----
 + read(lines: list[str]): None
 	// then the root card, when it holds cards, becomes the root
@@ -404,7 +409,7 @@ An aggregate's own lines, as markdown writes them under its `###` heading and a 
 ## SketchDddModel : BoundedContextMap
 
 The `sketch` format: the `domain driven design:` section of an integrated sketch.
-
+------
 ----
 + parse(text: str): SketchDddModel
 	// where each context starts, the prose it skips, and the event map; each context reads its own lines
@@ -416,7 +421,7 @@ The `sketch` format: the `domain driven design:` section of an integrated sketch
 ## SketchBoundedContext : BoundedContext
 
 A context read from a sketch (`sketch/sketch_nodes.py`); its aggregate_type is *SketchAggregate*.
-
+------
 ----
 + read_sketch_lines(lines: list[str]): None
 	// its lines of a sketch: holders, entities, notes, and each aggregate's fences
@@ -439,6 +444,7 @@ A context read from a sketch (`sketch/sketch_nodes.py`); its aggregate_type is *
 A context of any format as a sketch writes it: its heading, notes, module, then each aggregate under its holder.
 
 + SketchedContext(context: BoundedContext)
+------
 ----
 + lines(): list[str]
 	-> SketchedAggregate.lines
@@ -457,10 +463,11 @@ A context of any format as a sketch writes it: its heading, notes, module, then 
 A building block in a sketch's entity fence: its members, its operations with their calls, then its invariants.
 
 + SketchedCard(card: DomainClass)
-+ SketchedCard.read(heading: str, lines: list[str]): list[DomainClass]
-	// the card, then the repository the fence's `repo:` names; a *SketchFence* reads the fence onto the card
+------
 ----
 + lines(): list[str]
++ SketchedCard.read(heading: str, lines: list[str]): list[DomainClass]
+	// the card, then the repository the fence's `repo:` names; a *SketchFence* reads the fence onto the card
 
 ## DrawnBoundedContextMap : BoundedContextMap
 
@@ -497,7 +504,7 @@ context's `module_path`, whose purpose line is `bounded context`, read back as t
 to ten of the aggregate's `drawn_members`, where Clean Engineering's module lists six seam terms; it reads itself back as
 the aggregate its path names, with the root its members show, and each arrow it draws as an integration
 (`Integration.from_aggregate`).
-
+------
 ----
 + read_into(drawn: BoundedContextMap): None
 + read_integrations_into(drawn: BoundedContextMap): None
@@ -515,7 +522,7 @@ aggregates of one bounded context sit side by side in a larger container titled 
 custom`); the containers' styles name their kinds as the map's cells do. The containers lie behind the cards on the
 page itself and carry no class title, so every card keeps its place on the page, the shared router and layout scanners
 measure it where it stands, and the reader reads each card by the module its style names and nothing from a container.
-
+------
 ----
 + parse(text: str): DrawIOBoundedContextMap
 	-> DrawIOCleanEngineeringModel.parse

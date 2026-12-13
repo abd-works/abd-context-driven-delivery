@@ -54,7 +54,7 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 ## GraphExplorer
 
 `@hosted_only`, extended by *Graph*: the explorer's queries, published as the graph's own tools under the toolset name `graph`. Each query makes a *Filter* for the *FilterRequest* its call sends, so no filter stays chosen on the server between calls.
-
+------
 ----
 + overlay_of(folder: str): Overlay
 + practice_names(): list[str]
@@ -65,6 +65,7 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 + return_nodes(filter: FilterRequest | None = None): list[FilteredNode]
 + explorer_trees(filter: FilterRequest | None = None): list[ExplorerEntry]
 + explorer_branch(node_id: str, filter: FilterRequest | None = None): ExplorerEntry | None
+
 ---<<creates>>--> Filter
 ---<<creates>>--> FilterChoices
 

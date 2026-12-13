@@ -62,7 +62,7 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 	// raises ScreenNotOnMap when the map has no screen of that name
 
 ## ScreenNotOnMap : KeyError
-
+------
 + name: str
 
 ## Screen : UxNode
@@ -113,7 +113,7 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 ## ShownSteps
 
 The steps a screen or a control of a map kept as the knowledge graph's slice shows itself, beside its stories and scenarios (`shown_steps.py`): its `showsSteps` edges, each keeping its step's path, so a reworded step is found again at its place, and what else the edge held, such as where the screen is. A step no interaction of the screen or control carries out is refused (*StepNotShowable*), and so is any step in a nested map, which holds a step only in an interaction's pair.
-
+------
 + links: list[str]
 	// each step by a markdown link to its path; a stale link by the old id the slice names it by
 + unpaired: list[str]
@@ -127,7 +127,7 @@ The steps a screen or a control of a map kept as the knowledge graph's slice sho
 ## StoryLink
 
 A story or scenario a screen shows, or a step of an interaction's pair: the Stories node once it is on the screen's graph, so a renamed story keeps its screens; until then the link the formats store, which always carries its target: a file and heading, or an identity.
-
+------
 + kind: str
 	// Story, Scenario, or Step
 + node: Story | Scenario | Step | None
@@ -198,7 +198,7 @@ A control that runs story steps in the Story Demo's Play and Interactive modes.
 ## StoryStep
 
 A story step a control runs: its kind (given, when, then) and the step text Stories wrote. Frozen.
-
+------
 + kind: str
 + label: str
 ----
@@ -277,12 +277,13 @@ A structural peer of the screens on the map: a transition, a content type, or a 
 ## NavType : str
 
 + NavType.ACTION, NavType.TAB
-+ NavType.from_drawn(kept: str, dashed: bool): NavType
-	// the kind a drawn transition keeps by name, else a tab for a dashed line, else an action
 ------
 + is_tab: bool
 + is_named_on_label: bool
 	// every kind but an action and a tab, which a drawing writes before the trigger: `[top nav] Check out`
+----
++ NavType.from_drawn(kept: str, dashed: bool): NavType
+	// the kind a drawn transition keeps by name, else a tab for a dashed line, else an action
 
 ## Served
 
@@ -324,6 +325,7 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 One kind of *UxComponent* on the map. Appending records the map's edge to the component and renumbers the collection. *Transitions*, *ContentTypes*, and *NavComponents* each accept only their own type.
 
 + UxComponentCollection(owner: UxNode)
+------
 ----
 + append(component: UxComponent): None
 	// raises TypeError for a component of another kind
@@ -333,6 +335,7 @@ One kind of *UxComponent* on the map. Appending records the map's edge to the co
 Ordered paths to story or object-model JavaScript, each stored once.
 
 + ReferencePaths(paths: Iterable[str] | None = None)
+------
 ----
 + add(path: str): None
 + replace(paths: Iterable[str]): None
@@ -347,7 +350,7 @@ Each format class below is a *UxMap* subclass. It overrides `parse` and `save`, 
 ## JsonUxMap : UxMap
 
 The `json` format: the whole map as one JSON document; every other format can round-trip through it. Files: `ux-map.json`, `ux.json`.
-
+------
 ----
 + parse(content: str | dict): UxMap
 	-> from_document(document)
@@ -371,7 +374,7 @@ controls subclass the JSON controls, since the page carries the JSON document.
 ## HtmlUxMap : JsonUxMap
 
 The `html` format: the mockup review page, product screens on the left and the story explorer on the right, with the JSON map embedded in a `ux-map-json` comment. It is the JSON format inside a page: parse and render ask the JSON format for the document the page carries. Files: any `.html` page that carries the comment.
-
+------
 ----
 + parse(content: str): UxMap
 	-> carried_document(content), from_document
@@ -436,7 +439,7 @@ The `drawio` format: a Site Map page and a Detailed IA page, written through the
 ## MarkdownUxMap : UxMap
 
 The `markdown` format: the scope, then the invariants and notes as bullet lists under their own headings. It carries no screens. Files: `ux-context.md`.
-
+------
 ----
 + parse(content: str): UxMap
 	-> _read_context

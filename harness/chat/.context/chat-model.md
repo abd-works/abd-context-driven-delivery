@@ -57,8 +57,9 @@ Reach a Claude Code chat from outside it and send it a command. A chat is a fold
 ## WorkQueue <<interface>>
 
 The *WorkQueue* is what the framework knows of a chat's queue of work: whether it is on, and how to put a card on it. The prompt queue (tools/prompt_queue) implements it, and registers how to reach a chat's queue with *WorkQueueing* when it is imported, so harness/chat never imports it.
-
+------
 + is_on: bool
+----
 + new_item(text: str, title: str): dict
 	// {"ok": true, "id": ...}, the id of the card made
 

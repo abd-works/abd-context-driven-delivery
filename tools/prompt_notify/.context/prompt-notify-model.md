@@ -53,14 +53,18 @@ install_ide_toast_extension(): Path
 
 ## ToastFile
 The toast notice of one workspace folder, `.cursor/prompt-notify-toast.json`. Nothing about one hook event is kept on the shared *PromptNotify*; each toast is written through its own *ToastFile*.
-
+------
+----
 show(message: str, now: datetime): Path
 	// joins same-burst rule lines under one "rules :" prefix; never overwrites an earlier rule in that burst
 
-## NoticeWatcher (ide_toast, JavaScript)
+## NoticeWatcher
+
+In `ide_toast, JavaScript`.
 The IDE extension's side of a *ToastFile*: it polls each workspace folder's notice file and shows each new message.
 
 NoticeWatcher(watching: {folders, onMessage, onBroken, seen, fs, intervalMs})
+------
 ----
 deliver(file, raw)
 	// a half-written notice (its JSON object not yet closed) is no notice yet: the next poll reads it again

@@ -115,7 +115,7 @@ The spec, and the `markdown` format at the realization fidelity: a BDD realizati
 ## SketchBddModel : BddModel
 
 The `sketch` format.
-
+------
 ----
 + parse(text: str): BddModel
 	// an integrated sketch: only its BDD section
@@ -124,7 +124,7 @@ The `sketch` format.
 ## BehaviorHierarchyModel : BddModel
 
 The `markdown` format at the behavior fidelity: the plain-English behavior hierarchy that fidelity starts from and writes, a subject at the margin, each state indented under the block that holds it and each `it` line under its state, two spaces a level. *BddFormats* renders markdown through it at the behavior fidelity, so each fidelity's markdown reads back what that fidelity writes.
-
+------
 ----
 + parse(text: str): BddModel
 	// each node at the line that writes it; blank lines, comments and headings hold none
@@ -217,7 +217,7 @@ One `describe`, `context`, `it`, or `test` call, with the lines of its file it s
 ## GraphBddModel : BddModel
 
 The `graph` format, read only: a saved knowledge graph read into descriptions whose observations carry their realization.
-
+------
 ----
 + parse(text: str): GraphBddModel
 	// the behaviour tree is the graph's bdd nodes in each spec file's order
