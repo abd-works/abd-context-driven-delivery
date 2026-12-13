@@ -74,12 +74,19 @@ $runFolderPrefix = "cdd-run-"
 $staleRunHours = 24
 $script:batchCount = 0
 
+function Remove-RunFolder {
+    # Windows PowerShell 5.1 cannot remove a path past 260 characters ("Could not find a part of the path"), as the specs
+    # of long story test paths make; the \\?\ prefix lets it.
+    param([string]$Folder)
+    Remove-Item -LiteralPath "\\?\$Folder" -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 function Remove-StaleRunFolders {
     param([string]$Temp)
     $cutoff = (Get-Date).AddHours(-$staleRunHours)
     Get-ChildItem -LiteralPath $Temp -Directory -Filter "$runFolderPrefix*" -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTime -lt $cutoff } |
-        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+        ForEach-Object { Remove-RunFolder $_.FullName }
 }
 
 function Set-RunTemp {
@@ -538,7 +545,7 @@ try {
     Pop-Location
     $env:TEMP = $script:shellTemp
     $env:TMP = $script:shellTmp
-    Remove-Item -LiteralPath $script:runTemp -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-RunFolder $script:runTemp
 }
 
 # A run that stopped before counting its files proved nothing, so it fails.
