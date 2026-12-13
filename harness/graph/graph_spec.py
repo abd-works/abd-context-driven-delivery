@@ -1471,66 +1471,74 @@ with description("a graph opened on a folder"):
     with it("should open every practice on the session's root"):
         expect(self.graph.practices.named("clean_engineering").reading.in_graph.source_root).to(equal(str(self.folder.resolve())))
 
-    with context("that is refreshed with a file an action wrote"):
+    with context("with Clean Engineering alone open on it"):
         with before.each:
-            data_of(self.graph.refresh([str(self.source)]))
+            # The examples below read Clean Engineering's classes alone: every other practice's read and check of the
+            # folder crossed the disk for nothing, about 20 ms of each refresh, and took the examples over the unit
+            # budget under a loaded machine (card 8aaf12d6c750).
+            self.graph.practices.choose({self.graph.practices.named("clean_engineering"): self.folder.resolve()})
+            self.graph.practices.open_chosen()
 
-        with it("should read the classes of that file"):
-            expect(_class_names_in(self.graph)).to(equal(["Order"]))
-
-        with context("and refreshed again after the file changed"):
+        with context("that is refreshed with a file an action wrote"):
             with before.each:
-                self.source.write_text("class Invoice:\n    pass\n", encoding="utf-8")
                 data_of(self.graph.refresh([str(self.source)]))
 
-            with it("should hold only what the file holds now"):
-                expect(_class_names_in(self.graph)).to(equal(["Invoice"]))
-
-        with context("and a second file is written and refreshed"):
-            with before.each:
-                other = self.folder / "src" / "cart.py"
-                other.write_text("class Cart:\n    pass\n", encoding="utf-8")
-                data_of(self.graph.refresh([str(other)]))
-
-            with it("should keep the first file's classes and add the second's"):
-                expect(_class_names_in(self.graph)).to(equal(["Cart", "Order"]))
-
-        with context("and the file is deleted and refreshed"):
-            with before.each:
-                self.source.unlink()
-                data_of(self.graph.refresh([str(self.source)]))
-
-            with it("should drop its classes"):
-                expect(_class_names_in(self.graph)).to(equal([]))
-
-    with context("that is refreshed with the folder holding the files an action wrote"):
-        with before.each:
-            self.moved = self.folder / "src" / "cart.py"
-            self.moved.write_text("class Cart:\n    pass\n", encoding="utf-8")
-            data_of(self.graph.refresh([str(self.folder / "src")]))
-
-        with it("should read the classes of every file in it"):
-            expect(_class_names_in(self.graph)).to(equal(["Cart", "Order"]))
-
-        with context("and one file is moved out of the folder and the folder refreshed"):
-            with before.each:
-                history = self.folder / "history"
-                history.mkdir()
-                self.moved.rename(history / "cart.py")
-                data_of(self.graph.refresh([str(self.folder / "src")]))
-
-            with it("should hold only what the folder holds now"):
+            with it("should read the classes of that file"):
                 expect(_class_names_in(self.graph)).to(equal(["Order"]))
 
-        with context("and the whole folder is deleted and refreshed"):
-            with before.each:
-                import shutil
+            with context("and refreshed again after the file changed"):
+                with before.each:
+                    self.source.write_text("class Invoice:\n    pass\n", encoding="utf-8")
+                    data_of(self.graph.refresh([str(self.source)]))
 
-                shutil.rmtree(self.folder / "src")
+                with it("should hold only what the file holds now"):
+                    expect(_class_names_in(self.graph)).to(equal(["Invoice"]))
+
+            with context("and a second file is written and refreshed"):
+                with before.each:
+                    other = self.folder / "src" / "cart.py"
+                    other.write_text("class Cart:\n    pass\n", encoding="utf-8")
+                    data_of(self.graph.refresh([str(other)]))
+
+                with it("should keep the first file's classes and add the second's"):
+                    expect(_class_names_in(self.graph)).to(equal(["Cart", "Order"]))
+
+            with context("and the file is deleted and refreshed"):
+                with before.each:
+                    self.source.unlink()
+                    data_of(self.graph.refresh([str(self.source)]))
+
+                with it("should drop its classes"):
+                    expect(_class_names_in(self.graph)).to(equal([]))
+
+        with context("that is refreshed with the folder holding the files an action wrote"):
+            with before.each:
+                self.moved = self.folder / "src" / "cart.py"
+                self.moved.write_text("class Cart:\n    pass\n", encoding="utf-8")
                 data_of(self.graph.refresh([str(self.folder / "src")]))
 
-            with it("should drop the classes of every file that was in it"):
-                expect(_class_names_in(self.graph)).to(equal([]))
+            with it("should read the classes of every file in it"):
+                expect(_class_names_in(self.graph)).to(equal(["Cart", "Order"]))
+
+            with context("and one file is moved out of the folder and the folder refreshed"):
+                with before.each:
+                    history = self.folder / "history"
+                    history.mkdir()
+                    self.moved.rename(history / "cart.py")
+                    data_of(self.graph.refresh([str(self.folder / "src")]))
+
+                with it("should hold only what the folder holds now"):
+                    expect(_class_names_in(self.graph)).to(equal(["Order"]))
+
+            with context("and the whole folder is deleted and refreshed"):
+                with before.each:
+                    import shutil
+
+                    shutil.rmtree(self.folder / "src")
+                    data_of(self.graph.refresh([str(self.folder / "src")]))
+
+                with it("should drop the classes of every file that was in it"):
+                    expect(_class_names_in(self.graph)).to(equal([]))
 
     with context("that is refreshed with a file in a session's folder"):
         with before.each:
