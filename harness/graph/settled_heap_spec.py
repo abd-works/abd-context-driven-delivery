@@ -118,7 +118,7 @@ with describe("the heap settled after a graph is built"):
                 expect(self.collector.calls).to(equal(["freeze", "collect 0", "freeze", "collect 0", "freeze"]))
 
         # Card 0a45fcb26c4c: counting every frozen object (gc.get_freeze_count walks them all) took 0.09 s of each batch
-        # of the rules a catch-up pays, on this repository's graph of 2.9 million objects, whatever the batch ran.
+        # of the rules a catch-up runs, on this repository's graph of 2.9 million objects, whatever the batch ran.
         with describe("each settle of what is new"):
 
             with it("counts only what it freezes, never every object frozen"):
@@ -142,7 +142,7 @@ with describe("the heap settled after a graph is built"):
 
         with describe("then asked to settle what is new on a thread that may walk it"):
 
-            with it("settles the whole heap it owes"):
+            with it("settles the whole heap it was left to settle"):
                 self.collector.calls.clear()
                 self.walks = True
                 self.heap.settle_new()

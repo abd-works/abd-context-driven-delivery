@@ -12,7 +12,7 @@ class OverlaysRead:
     """The graph overlays a build read last, and the graph's revision once they had read it (*GraphBuild*
     ``revision``, which counts every change to the nodes, edges and facts the graph holds). An overlay records facts
     worked out over the whole graph, so read again on a graph that has not changed since it read, it records what it
-    recorded: a build that reads no file, as each batch of the rules a catch-up pays is, keeps what the overlays it
+    recorded: a build that reads no file, as each batch of the rules a catch-up runs is, keeps what the overlays it
     read before recorded, and reads only those it never read. Each batch read the TDD supplement's and the CDD
     architecture pattern's overlays over the whole graph again, about 0.1 s of a batch whose rules took 0.05 s
     (card 0a45fcb26c4c)."""

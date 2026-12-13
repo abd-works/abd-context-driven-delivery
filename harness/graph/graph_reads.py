@@ -26,7 +26,7 @@ from harness.graph.put_off_reads import PutOffReads
 from harness.graph.put_off_save import PutOffSave
 from harness.graph.save_turns import SAVE_TURNS, SaveGaveWay
 from harness.graph.reads_ahead import ReadsAhead
-from harness.graph.rules_owed import OWED_OF_READ, BatchSizes, OwedPayment, RulesOwed
+from harness.graph.rules_not_run import RULES_OF_READ_FILES_NOT_YET_RUN, BatchSizes, RulesBatchNotYetRun, RulesNotRun
 from harness.graph.saved_graph import SavedGraph, SavedGraphUnusable, SavedPractice
 from harness.graph.settled_heap import SETTLED_HEAP
 from harness.graph.views_first import ViewsFirst
@@ -876,8 +876,8 @@ class GraphReads:
     def catch_up(self) -> None:
         """After a restart, read every file changed since the graph was saved, in every practice, after this call
         answers (*PutOffReads*, no rules run on them), a batch at a time, giving way to the calls waiting for the graph,
-        then save the graph, so the next restart catches up only what changed after it (card 01e03b756548), and pay the
-        rules those reads, and those the saved graph owed, owe, a batch at a time (``pay_owed_batch``), even with no file changed. A graph held
+        then save the graph, so the next restart catches up only what changed after it (card 01e03b756548), and run the
+        rules those reads, and those the saved graph had not yet run, a batch at a time (``run_rules_batch_not_yet_run``), even with no file changed. A graph held
         as it was saved is otherwise made current only for the practice a view or a node load names, and its saved file
         written only as the server's process ends, which a swap cut short: the main session's file was hours and 241
         files behind, and every restart, and every check after it, read them again. Only for a chat's call, whose reads
@@ -897,53 +897,53 @@ class GraphReads:
             if check.rebuilt is not None:
                 return
             changed = [str(check.manifest.project / name) for name in check.files.files_to_read]
-            owes = self._owes_rules()
-        if changed or owes:
+            has_not_run = self._has_rules_not_run()
+        if changed or has_not_run:
             self.put_off.add(changed, checks=False, saves=True)
 
-    def pay_owed_batch(self, apart: bool = True) -> bool:
-        """Run the next batch of the rules the graph's refreshes that ran none owe (*RulesOwed*, *OwedPayment*), in the
+    def run_rules_batch_not_yet_run(self, apart: bool = True) -> bool:
+        """Run the next batch of the rules the graph's refreshes that ran none have not yet run (*RulesNotRun*, *RulesBatchNotYetRun*), in the
         graph's worker unless apart is off, as a refresh of no files that runs the rules: one check over the whole of a
         practice whose reads those refreshes changed, or the node rules of a few hundred nodes they reached, as the next
-        refresh with the rules would. A catch-up after a restart pays them a batch at a time once it has read its files
+        refresh with the rules would. A catch-up after a restart runs them a batch at a time once it has read its files
         (*PutOffReads*), in the background, giving way between batches to the calls waiting for the graph: the first
-        edit after a restart paid every node of 26 000 the catch-up reached (card b0242b16771f), and a payment of all of
+        edit after a restart ran every node of 26 000 the catch-up reached (card b0242b16771f), and a running of all of
         it in one refresh held the graph's worker a minute, so a check arriving meanwhile waited it out (card
-        c62eddea46ce). Whether it paid a batch: none for a graph that owes nothing, does not hold the whole working copy
-        as read, or whose batch stayed owed, as a build that failed leaves it, so a payment never runs for ever."""
+        c62eddea46ce). Whether it ran a batch: none for a graph that has no rule not yet run, does not hold the whole working copy
+        as read, or whose batch stayed not yet run, as a build that failed leaves it, so the running never goes on for ever."""
         graph = self._graph
         with self.taken():
             if not self.holds_whole_read:
                 return False
-            pays = OwedPayment.from_owed(self._roots_opened(), self._whole_checks_opened(), self._batch_sizes)
-            if pays is None:
+            rules_batch = RulesBatchNotYetRun.from_rules_not_run(self._roots_opened(), self._whole_checks_opened(), self._batch_sizes)
+            if rules_batch is None:
                 return False
-            report_progress(f"Running the rules the graph's reads with none owe, {pays.practice}")
+            report_progress(f"Running the rules not yet run, {rules_batch.practice}")
             graph.scope = graph.scope.refreshing([])
-            task = BuildTask(BuildStep.REFRESH, apart=apart, checks=True, stays_apart=True, pays=pays)
+            task = BuildTask(BuildStep.REFRESH, apart=apart, checks=True, stays_apart=True, rules_batch=rules_batch)
             started = time.monotonic()
             self._build_or_mark_stale(task)
             self.changed_unsaved()
             while again := sorted(str(file) for file in graph.build.read_again_after_build()):
                 self._refreshed_once(again, task.reading_again())
-            ran = OwedPayment.from_owed(self._roots_opened(), self._whole_checks_opened(), self._batch_sizes) != pays
-            self._batch_sizes.took(pays, time.monotonic() - started)
+            ran = RulesBatchNotYetRun.from_rules_not_run(self._roots_opened(), self._whole_checks_opened(), self._batch_sizes) != rules_batch
+            self._batch_sizes.took(rules_batch, time.monotonic() - started)
             return ran
 
-    def _owes_rules(self) -> bool:
-        """Whether the rules of a practice the graph holds open owe its refreshes that ran none (*RulesOwed*)."""
-        return any(RulesOwed(root).is_owed for root in self._roots_opened().values())
+    def _has_rules_not_run(self) -> bool:
+        """Whether the rules of a practice the graph holds open have not yet run its refreshes that ran none (*RulesNotRun*)."""
+        return any(RulesNotRun(root).any_not_run for root in self._roots_opened().values())
 
     def _whole_checks_opened(self) -> dict[str, frozenset[str]]:
         """The slugs of the checks over the whole practice of each practice the graph holds open, by the practice's key:
-        what a batch of a catch-up runs of the rules owed by name."""
+        what a batch of a catch-up runs of the rules not yet run by name."""
         return {
             key: frozenset(slug for slug, check in practice.reading.checks().items() if check.checks_whole_practice)
             for key, practice in self._graph.practices.opened.items()
         }
 
     def _roots_opened(self) -> dict[str, Node]:
-        """The root of each practice the graph holds open, by the practice's key, which keeps what its rules owe."""
+        """The root of each practice the graph holds open, by the practice's key, which keeps what its rules have not yet run."""
         return {key: practice.reading.in_graph.root for key, practice in self._graph.practices.opened.items()}
 
     def save_caught_up(self) -> None:
@@ -1144,7 +1144,7 @@ class GraphReads:
         with self.in_background():
             for file in self._written_last_by_practice(manifest, opened):
                 with self.taken():
-                    self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, warms=True, pays=OWED_OF_READ))
+                    self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, warms=True, rules_batch=RULES_OF_READ_FILES_NOT_YET_RUN))
 
     @staticmethod
     def _written_last_by_practice(manifest: GraphManifest, opened: list[PracticeGuidance]) -> list[Path]:
@@ -1184,9 +1184,9 @@ class GraphReads:
         checks = joined.checks
         try:
             if len(checks) == 1:
-                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart, pays=OWED_OF_READ), keeps_stale=True)
+                self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart, rules_batch=RULES_OF_READ_FILES_NOT_YET_RUN), keeps_stale=True)
                 return
-            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart, pays=OWED_OF_READ), keeps_stale=True)
+            self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart, rules_batch=RULES_OF_READ_FILES_NOT_YET_RUN), keeps_stale=True)
             for check in checks:
                 check.write(self._graph)
         except Exception as failure:

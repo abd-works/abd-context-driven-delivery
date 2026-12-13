@@ -16,7 +16,7 @@ from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.graph_build import GraphBuildFailed, WorkerBuild
 from harness.graph.graph_worker import TAKING_CHANGES
-from harness.graph.rules_owed import EVERY_OWED
+from harness.graph.rules_not_run import EVERY_RULE_NOT_YET_RUN
 from harness.graph.saved_graph import SavedGraph
 from harness.graph.spec_support import graph_state
 from harness.mcp import tool_calls
@@ -57,9 +57,9 @@ class _CountingReads(Graph):
         self.working_copy_reads = 0
         read = self.build._read_working_copy
 
-        def counted(reach=None, read_again=None, checks=True, pays=EVERY_OWED) -> None:
+        def counted(reach=None, read_again=None, checks=True, rules_batch=EVERY_RULE_NOT_YET_RUN) -> None:
             self.working_copy_reads += 1
-            read(reach, read_again, checks, pays)
+            read(reach, read_again, checks, rules_batch)
 
         self.build._read_working_copy = counted
 

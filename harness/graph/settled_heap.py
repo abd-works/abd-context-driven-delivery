@@ -35,14 +35,14 @@ class SettledHeap:
 
     A whole settle is one collection no call can come between, seconds on the cdd server's heap, so it is made only on
     a thread that may walk the heap now (walks, ``BackgroundRuns.may_walk_heap``): a run in the background, such as a
-    session's put-off reads taking a worker's answer, freezes what is new without walking it and owes the whole
+    session's put-off reads taking a worker's answer, freezes what is new without walking it and keeps the whole
     settle, which the next settle on a thread that may walk the heap makes (#219)."""
 
     def __init__(self, collector: Any = gc, walks: Callable[[], bool] = BACKGROUND_RUNS.may_walk_heap) -> None:
         self._collector = collector
         self._walks = walks
-        # Whether a whole settle was asked for on a thread that might not walk the heap then, and is owed.
-        self._whole_owed = False
+        # Whether a whole settle was asked for on a thread that might not walk the heap then, and is still to do.
+        self._whole_settle_not_yet_run = False
         # How many objects settles of what is new froze since the last whole settle, or the last restore settled without
         # walking, counted as each froze them: counting every frozen object (``get_freeze_count``) walks them all, 0.09 s
         # on this repository's graph after every worker's answer (card 0a45fcb26c4c).
@@ -73,10 +73,10 @@ class SettledHeap:
 
     def settle(self) -> None:
         """Collect what is no longer held, frozen objects included, then freeze everything still held; on a thread that
-        may not walk the heap now, freeze what is new without walking it and owe the whole settle, which frees what is
+        may not walk the heap now, freeze what is new without walking it and keep the whole settle to do, which frees what is
         garbage among it: collecting what one worker's answer of 20,000 nodes made held the interpreter 0.24 s (#219)."""
         if not self._walks():
-            self._whole_owed = True
+            self._whole_settle_not_yet_run = True
             self._collector.freeze()
             return
         collector = self._collector
@@ -84,7 +84,7 @@ class SettledHeap:
         collector.collect()
         collector.freeze()
         self._frozen_since_settle = 0
-        self._whole_owed = False
+        self._whole_settle_not_yet_run = False
 
     def settle_new(self) -> None:
         """Collect the youngest objects no longer held, those made since the collector last ran, then freeze everything
@@ -94,7 +94,7 @@ class SettledHeap:
         or one let go of after a collection kept it, waits for the next ``settle``, which this is once the objects
         frozen have grown by ``FROZEN_GROWTH_WORTH_SETTLING`` since the last. What it freezes is counted as the young
         objects still held once it has collected, every one made since the last freeze, so nothing walks the frozen."""
-        if self._whole_owed or self._frozen_since_settle > FROZEN_GROWTH_WORTH_SETTLING:
+        if self._whole_settle_not_yet_run or self._frozen_since_settle > FROZEN_GROWTH_WORTH_SETTLING:
             self.settle()
             return
         collector = self._collector

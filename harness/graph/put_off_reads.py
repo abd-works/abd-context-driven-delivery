@@ -22,9 +22,9 @@ PUT_OFF_BATCH = 1
 # How long a catch-up after a restart reads before it saves the graph again: about 300 files take ten minutes and more,
 # and a restart before the save at its end threw all of it away, while a save takes about 4 s (card 4f01d4c31b2c).
 CATCH_UP_SAVE_SECONDS = 180.0
-# How long a catch-up pays the rules its reads owe before it saves the graph again: a restart before the save threw away
-# every batch paid since, and the next restart paid them again (card c62eddea46ce), while a save takes about 4 s.
-PAYMENT_SAVE_SECONDS = 30.0
+# How long a catch-up runs the rules its reads have not yet run before it saves the graph again: a restart before the save threw away
+# every batch run since, and the next restart run them again (card c62eddea46ce), while a save takes about 4 s.
+RULES_RUN_SAVE_SECONDS = 30.0
 
 
 class PutOffReadings:
@@ -72,8 +72,8 @@ class PutOffReads:
     off asking for them; files put off for a view, such as those a restarted server finds changed, ask for none, since a
     view shows no violations and the rules take minutes on a large graph. Files put off asking for the graph to be saved
     once read, as a catch-up does, have it saved once nothing put off is left to read (``GraphReads.save_caught_up``),
-    so the next restart catches up only what changed since, then the rules their reads owe paid in the graph's worker a
-    batch at a time (``GraphReads.pay_owed_batch``), the graph saved now and then while they are paid and once they are,
+    so the next restart catches up only what changed since, then the rules their reads have not yet run run in the graph's worker a
+    batch at a time (``GraphReads.run_rules_batch_not_yet_run``), the graph saved now and then while they are run and once they are,
     and every ``save_every_seconds`` while files are left, so a
     restart before the end keeps what was read. A server about to be stopped halts the reads (``halt``); a read its stop
     cut off, its worker stopped, is put back with the files not read and halts them too; a stop called off lets them go
@@ -90,12 +90,12 @@ class PutOffReads:
         self._checks_taken = False
         # Whether a file put off asked for the graph to be saved once everything put off is read.
         self._saves = False
-        # Whether the reads, once nothing put off is left, pay the rules they owe, a batch at a time.
-        self._pays = False
+        # Whether the reads, once nothing put off is left, run the rules they have not yet run, a batch at a time.
+        self._runs_rules_not_yet_run = False
         # How long the reads run before they save the graph again, while files asking for it are left; a spec gives none.
         self.save_every_seconds = CATCH_UP_SAVE_SECONDS
-        # How long the payment of the rules owed runs before it saves the graph again; a spec gives none.
-        self.save_payment_every_seconds = PAYMENT_SAVE_SECONDS
+        # How long the running of the rules not yet run runs before it saves the graph again; a spec gives none.
+        self.save_rules_run_every_seconds = RULES_RUN_SAVE_SECONDS
         self._saved_at = time.monotonic()
         # Whether the server's stop halted the reads, which then take no file again in this process.
         self._halted = False
@@ -131,12 +131,12 @@ class PutOffReads:
     def resume(self) -> None:
         """Take files again, as a server whose stop was called off asks: the files left put off are read, the one a
         stopped worker cut off first, and the graph saved once they are read when a file put off asked for it, and the
-        payment of the rules owed the stop cut off goes on."""
+        running of the rules not yet run the stop cut off goes on."""
         with self._guard:
             if not self._halted:
                 return
             self._halted = False
-            if not (self._waiting or self._pays) or not self._read.is_set():
+            if not (self._waiting or self._runs_rules_not_yet_run) or not self._read.is_set():
                 return
             self._read.clear()
             self._saved_at = time.monotonic()
@@ -153,7 +153,7 @@ class PutOffReads:
         with self._guard:
             self._waiting = {}
             self._saves = False
-            self._pays = False
+            self._runs_rules_not_yet_run = False
             if not self._taken:
                 self._read.set()
         self._read.wait()
@@ -168,7 +168,7 @@ class PutOffReads:
         it whole again and says why; the failure is raised on this thread, and the files put off since wait for the next
         call that puts one off. A refresh the server's stop cut off is put back, and the reads halt. It is a run in the
         background (``BACKGROUND_RUNS``), so a save gives way to the calls beside it and the slow-call watch names it, and
-        each batch, save and payment of the rules owed takes the background's turn (``BACKGROUND_RUNS.one_at_a_time``):
+        each batch, save and running of the rules not yet run takes the background's turn (``BACKGROUND_RUNS.one_at_a_time``):
         right after a restart every open session catches up, and three sessions' catch-ups taking their workers' answers
         and saving their graphs at once in the server's interpreter held board.overview 3 s, and over 10 s on main (#217)."""
         try:
@@ -188,9 +188,9 @@ class PutOffReads:
 
     def _take(self) -> bool:
         """Take the next batch of files put off; with none left, or the reads halted, save the graph when a file put off
-        asked for it and the reads were not halted, and pay the rules its reads with none owe (``_caught_up``), then say
+        asked for it and the reads were not halted, and run the rules its reads with none have not yet run (``_caught_up``), then say
         every read is done, in the same step as finding none left, so a file put off from now on starts a thread of its
-        own. Files put off while the graph is saved or the rules are paid are taken next, and the payment goes on after
+        own. Files put off while the graph is saved or the rules are run are taken next, and the running goes on after
         them."""
         while True:
             with self._guard:
@@ -204,26 +204,26 @@ class PutOffReads:
                 if batch:
                     return True
                 saves, self._saves = self._saves, False
-                self._pays = self._pays or saves
-                if not self._pays:
+                self._runs_rules_not_yet_run = self._runs_rules_not_yet_run or saves
+                if not self._runs_rules_not_yet_run:
                     self._read.set()
                     return False
             self._caught_up(saves)
 
     def _caught_up(self, saves: bool) -> None:
-        """Save the graph a catch-up read, when saves asks, then pay, in the graph's worker, the rules its reads ran none
-        of owe, a batch at a time (``_paid``): otherwise the first edit after a restart paid them all, every node of
+        """Save the graph a catch-up read, when saves asks, then run, in the graph's worker, the rules its reads ran none
+        of have not yet run, a batch at a time (``_run``): otherwise the first edit after a restart run them all, every node of
         26 000 the catch-up's reads reached, while the person waited (card b0242b16771f). The save comes first, so a
         restart while the rules run keeps what was read."""
         if saves:
             self._saved()
-        self._paid()
+        self._run_rules_not_yet_run()
 
-    def _paid(self) -> None:
-        """Pay the rules owed a batch at a time (``GraphReads.pay_owed_batch``), giving way before each to the calls
-        waiting for the graph, so a check arriving meanwhile waits out one batch, not the minute the whole payment takes
-        on this repository (card c62eddea46ce); saving the graph every ``save_payment_every_seconds`` and once a payment ends,
-        so a restart part way starts from what was paid. It stops, to go on later, when files are put off meanwhile, which
+    def _run_rules_not_yet_run(self) -> None:
+        """Run the rules not yet run a batch at a time (``GraphReads.run_rules_batch_not_yet_run``), giving way before each to the calls
+        waiting for the graph, so a check arriving meanwhile waits out one batch, not the minute the whole running takes
+        on this repository (card c62eddea46ce); saving the graph every ``save_rules_run_every_seconds`` and once a running ends,
+        so a restart part way starts from what was run. It stops, to go on later, when files are put off meanwhile, which
         are read first, or the reads are halted."""
         unsaved = False
         while True:
@@ -232,26 +232,26 @@ class PutOffReads:
                     return
             self._reads.give_way()
             with BACKGROUND_RUNS.one_at_a_time():
-                paid = self._reads.pay_owed_batch()
-            if not paid:
+                run = self._reads.run_rules_batch_not_yet_run()
+            if not run:
                 break
-            unsaved = not self._saved_while_paying()
+            unsaved = not self._saved_while_running_rules()
         with self._guard:
-            self._pays = False
+            self._runs_rules_not_yet_run = False
         if unsaved:
             self._saved()
 
-    def _saved_while_paying(self) -> bool:
-        """Save the graph when the payment has run ``save_payment_every_seconds`` since the graph was last saved; whether
+    def _saved_while_running_rules(self) -> bool:
+        """Save the graph when the running has run ``save_rules_run_every_seconds`` since the graph was last saved; whether
         it saved."""
         with self._guard:
-            due = time.monotonic() - self._saved_at >= self.save_payment_every_seconds
+            due = time.monotonic() - self._saved_at >= self.save_rules_run_every_seconds
         if due:
             self._saved()
         return due
 
     def _saved(self) -> None:
-        """Save the graph as far as the catch-up has read and paid, taking the background's turn."""
+        """Save the graph as far as the catch-up has read and run, taking the background's turn."""
         with BACKGROUND_RUNS.one_at_a_time():
             self._reads.save_caught_up()
         with self._guard:

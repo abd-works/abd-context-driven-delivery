@@ -139,10 +139,10 @@ with describe("a refresh of a few files that runs no rules"):
             expect(self.overlay.reads).to(equal(1))
 
 
-# Card 0a45fcb26c4c: each batch of the rules a catch-up pays is a refresh of no file in the graph's worker, and it read
+# Card 0a45fcb26c4c: each batch of the rules a catch-up runs is a refresh of no file in the graph's worker, and it read
 # every overlay over the whole graph again, the TDD supplement's and the CDD architecture pattern's, about 0.1 s of a
 # batch whose rules took 0.05 s, though nothing they read had changed.
-with describe("a refresh of no file that runs the rules, as a batch of the rules owed is"):
+with describe("a refresh of no file that runs the rules, as a batch of the rules not yet run is"):
     with before.each:
         self.graph = Graph()
         self.graph.scope = LoadScope(Path.cwd()).refreshing([])
@@ -938,7 +938,7 @@ def _saved_again(graph: Graph) -> None:
 with describe("a graph build that saves the graph it built"):
     with before.each:
         self.graph = Graph()
-        self.graph.build._carry_out = lambda step, checks=True, pays=None: None
+        self.graph.build._carry_out = lambda step, checks=True, rules_batch=None: None
 
     with context("whose save the file refuses, as Windows refuses a swap while another process holds graph.json"):
         with before.each:

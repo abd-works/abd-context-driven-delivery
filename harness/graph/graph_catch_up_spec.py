@@ -17,7 +17,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRe
 from harness.agent_tools.worker_process import WorkerStopped
 from harness.graph.graph import Graph
 from harness.graph.graph_manifest import GraphManifest
-from harness.graph.rules_owed import RulesOwed
+from harness.graph.rules_not_run import RulesNotRun
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from space.session.spec_support.spec_folders import SPEC_FOLDERS
@@ -46,8 +46,8 @@ def _static_file(folder: Path, path: str) -> None:
     (folder / path).write_text(f"class {name}:\n    @staticmethod\n    def total() -> int:\n        return 4\n", encoding="utf-8")
 
 
-def _owed(graph: Graph) -> RulesOwed:
-    return RulesOwed(graph.practices.held["clean_engineering"].reading.in_graph.root)
+def _not_run(graph: Graph) -> RulesNotRun:
+    return RulesNotRun(graph.practices.held["clean_engineering"].reading.in_graph.root)
 
 
 def _graph() -> Graph:
@@ -105,12 +105,12 @@ with description("a graph held as it was saved, caught up after a restart"):
                 graph.reads.catch_up()
             expect(put_off.added).to(equal([]))
 
-    # Card b0242b16771f: a saved graph may owe rules a catch-up before it left unpaid.
-    with context("with no file changed since it was saved, and rules owed"):
+    # Card b0242b16771f: a saved graph may have rules not yet run that a catch-up before it left.
+    with context("with no file changed since it was saved, and rules not yet run"):
 
-        with it("should put off reading nothing, and ask for the graph saved and the rules paid"):
+        with it("should put off reading nothing, and ask for the graph saved and the rules run"):
             graph, put_off = _restarted(self.folder)
-            _owed(graph).add({"eliminate-duplication"}, set())
+            _not_run(graph).add({"eliminate-duplication"}, set())
             answering = CALLS_BEING_ANSWERED.answering(_FROM_A_CHAT)
             with answering:
                 graph.reads.catch_up()
@@ -275,23 +275,23 @@ with description("a graph caught up after a restart, saved once the catch-up is 
 
 
 def _counted_builds(graph: Graph) -> list[object]:
-    """Pay the rules graph owes, in this process, noting each build it ran."""
+    """Run the rules graph has not yet run, in this process, noting each build it ran."""
     builds: list[object] = []
     with patch.object(graph.build, "run", lambda task, state=None: builds.append(task)):
-        graph.reads.pay_owed_batch(apart=False)
+        graph.reads.run_rules_batch_not_yet_run(apart=False)
     return builds
 
 
-def _paid_in_batches(graph: Graph) -> int:
-    """Pay every rule graph owes, a batch at a time in this process, as a catch-up pays them; how many batches it paid."""
+def _run_in_batches(graph: Graph) -> int:
+    """Run every rule graph has not yet run, a batch at a time in this process, as a catch-up runs them; how many batches it ran."""
     batches = 0
-    while graph.reads.pay_owed_batch(apart=False):
+    while graph.reads.run_rules_batch_not_yet_run(apart=False):
         batches += 1
     return batches
 
 
-# Card b0242b16771f: the catch-up after a restart reads with no rules, and the first edit after it paid every rule owed.
-with description("a graph that owes its rules, as a catch-up's reads with none leave it"):
+# Card b0242b16771f: the catch-up after a restart reads with no rules, and the first edit after it run every rule not yet run.
+with description("a graph that has not yet run its rules, as a catch-up's reads with none leave it"):
 
     with before.all:
         self.folder = _saved_shop()
@@ -299,41 +299,41 @@ with description("a graph that owes its rules, as a catch-up's reads with none l
         self.graph = _graph()
         self.graph.reads.open_saved(self.folder)
         self.graph.reads.refresh([str(self.folder / _CHANGED)], apart=False, checks=False)
-        self.owed_before = sorted(_owed(self.graph).nodes)
-        self.checks_owed_before = sorted(_owed(self.graph).checks)
-        self.batches = _paid_in_batches(self.graph)
+        self.not_run_before = sorted(_not_run(self.graph).nodes)
+        self.checks_not_run_before = sorted(_not_run(self.graph).checks)
+        self.batches = _run_in_batches(self.graph)
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with it("should owe the rules of the nodes read with none"):
-        expect(any("basket" in node_id for node_id in self.owed_before)).to(equal(True))
+    with it("should have not yet run the rules of the nodes read with none"):
+        expect(any("basket" in node_id for node_id in self.not_run_before)).to(equal(True))
 
-    with it("should owe checks over the whole practice"):
-        expect(len(self.checks_owed_before) > 1).to(equal(True))
+    with it("should have not yet run checks over the whole practice"):
+        expect(len(self.checks_not_run_before) > 1).to(equal(True))
 
-    # Card c62eddea46ce: paid in one refresh, they held the graph's worker a minute on this repository.
-    with it("should pay them in batches, each check over the whole practice a batch of its own"):
-        expect(self.batches).to(equal(len(self.checks_owed_before) + 1))
+    # Card c62eddea46ce: run in one refresh, they held the graph's worker a minute on this repository.
+    with it("should run them in batches, each check over the whole practice a batch of its own"):
+        expect(self.batches).to(equal(len(self.checks_not_run_before) + 1))
 
-    with context("once it paid them"):
+    with context("once it run them"):
 
-        with it("should owe nothing"):
-            expect((sorted(_owed(self.graph).nodes), sorted(_owed(self.graph).checks))).to(equal(([], [])))
+        with it("should have no rule not yet run"):
+            expect((sorted(_not_run(self.graph).nodes), sorted(_not_run(self.graph).checks))).to(equal(([], [])))
 
         with it("should hold what the rules find in the file read with none"):
             nodes = self.graph.practices.held["clean_engineering"].reading.in_graph.nodes()
             found = {violation.rule for node in nodes if (node.source.file or "").endswith("basket.py") for violation in node.violations}
             expect("prefer-instance-operations" in found).to(equal(True))
 
-        with context("asked to pay again"):
+        with context("asked to run again"):
 
             with it("should build nothing"):
                 expect(_counted_builds(self.graph)).to(equal([]))
 
-    # Card 8df196c59ccd: a rule owed by its name that checks no whole practice ran as a batch of its own that ran nothing,
+    # Card 8df196c59ccd: a rule not yet run by its name that checks no whole practice ran as a batch of its own that ran nothing,
     # 32 Stories batches at about 0.2 s each.
-    with context("and a rule owed by its name that checks no whole practice, such as a node rule"):
+    with context("and a rule not yet run by its name that checks no whole practice, such as a node rule"):
 
         with before.all:
             self.node_rule_folder = _saved_shop()
@@ -343,18 +343,18 @@ with description("a graph that owes its rules, as a catch-up's reads with none l
             self.node_rule_graph.reads.refresh([str(self.node_rule_folder / _CHANGED)], apart=False, checks=False)
             checks = self.node_rule_graph.practices.held["clean_engineering"].reading.checks()
             self.node_rule = next(slug for slug, check in checks.items() if not check.checks_whole_practice)
-            _owed(self.node_rule_graph).add({self.node_rule}, set())
-            self.whole_checks_owed = len(_owed(self.node_rule_graph).checks) - 1
-            self.node_rule_batches = _paid_in_batches(self.node_rule_graph)
+            _not_run(self.node_rule_graph).add({self.node_rule}, set())
+            self.whole_checks_not_run = len(_not_run(self.node_rule_graph).checks) - 1
+            self.node_rule_batches = _run_in_batches(self.node_rule_graph)
 
         with after.all:
             shutil.rmtree(self.node_rule_folder, ignore_errors=True)
 
-        with it("should pay it with the practice's next batch, taking no batch of its own"):
-            expect(self.node_rule_batches).to(equal(self.whole_checks_owed + 1))
+        with it("should run it with the practice's next batch, taking no batch of its own"):
+            expect(self.node_rule_batches).to(equal(self.whole_checks_not_run + 1))
 
-        with it("should owe it no longer once paid"):
-            expect(self.node_rule in _owed(self.node_rule_graph).checks).to(equal(False))
+        with it("should have it not yet run no longer once run"):
+            expect(self.node_rule in _not_run(self.node_rule_graph).checks).to(equal(False))
 
 
 def _found_in(graph: Graph, path: str) -> set[str]:
@@ -363,11 +363,11 @@ def _found_in(graph: Graph, path: str) -> set[str]:
     return {violation.rule for node in nodes if node.source.file == path for violation in node.violations}
 
 
-# Card 369967716e8d: the first check after an edit after a restart paid every rule the catch-up's reads owed, the rules of
+# Card 369967716e8d: the first check after an edit after a restart run every rule the catch-up's reads not yet run, the rules of
 # 25,339 Clean Engineering nodes and 18 checks over the whole practice on this repository, so an edited_only validate of
-# two model files took 92 s. A check after an edit pays only the owed rules of the files it reads; the rest stay owed for
-# the catch-up to pay in the background (``GraphReads.pay_owed_batch``).
-with description("a graph that owes its rules, checked after an edit"):
+# two model files took 92 s. A check after an edit runs only the not yet run rules of the files it reads; the rest stay not yet run for
+# the catch-up to run in the background (``GraphReads.run_rules_batch_not_yet_run``).
+with description("a graph that has not yet run its rules, checked after an edit"):
 
     with before.all:
         self.folder = _saved_shop()
@@ -375,7 +375,7 @@ with description("a graph that owes its rules, checked after an edit"):
         self.graph = _graph()
         self.graph.reads.open_saved(self.folder)
         self.graph.reads.refresh([str(self.folder / _CHANGED)], apart=False, checks=False)
-        self.owed_before = sorted(_owed(self.graph).checks)
+        self.not_run_before = sorted(_not_run(self.graph).checks)
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -386,14 +386,14 @@ with description("a graph that owes its rules, checked after an edit"):
             _static_file(self.folder, _TILL)
             self.graph.reads.refreshed([str(self.folder / _TILL)], self.folder / "till-checked.json", joins=True)
 
-        with it("should still owe the rules of the nodes the catch-up read with none"):
-            expect(any("basket" in node_id for node_id in _owed(self.graph).nodes)).to(equal(True))
+        with it("should still have not yet run the rules of the nodes the catch-up read with none"):
+            expect(any("basket" in node_id for node_id in _not_run(self.graph).nodes)).to(equal(True))
 
-        with it("should still owe the checks over the whole practice the catch-up's reads owe"):
-            expect(sorted(_owed(self.graph).checks)).to(equal(self.owed_before))
+        with it("should still have not yet run the checks over the whole practice the catch-up's reads have not yet run"):
+            expect(sorted(_not_run(self.graph).checks)).to(equal(self.not_run_before))
 
-        with it("should owe no rule of the edited file's nodes"):
-            expect([node_id for node_id in _owed(self.graph).nodes if "till" in node_id]).to(equal([]))
+        with it("should have not yet run no rule of the edited file's nodes"):
+            expect([node_id for node_id in _not_run(self.graph).nodes if "till" in node_id]).to(equal([]))
 
         with it("should hold what the rules find in the edited file"):
             expect("prefer-instance-operations" in _found_in(self.graph, _TILL)).to(equal(True))
@@ -403,8 +403,8 @@ with description("a graph that owes its rules, checked after an edit"):
             with before.all:
                 self.graph.reads.refreshed([str(self.folder / _CHANGED)], self.folder / "basket-checked.json", joins=True)
 
-            with it("should owe no rule of that file's nodes"):
-                expect([node_id for node_id in _owed(self.graph).nodes if "basket" in node_id]).to(equal([]))
+            with it("should have not yet run no rule of that file's nodes"):
+                expect([node_id for node_id in _not_run(self.graph).nodes if "basket" in node_id]).to(equal([]))
 
             with it("should hold what the rules find in it"):
                 expect("prefer-instance-operations" in _found_in(self.graph, _CHANGED)).to(equal(True))

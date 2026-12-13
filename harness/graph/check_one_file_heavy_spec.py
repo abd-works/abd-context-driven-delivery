@@ -4,9 +4,9 @@ spec's own and opened from there as a start opens a session's saved graph, then 
 ``session.check_changed_artifact`` refreshes it (GitHub #187 and #192, card e0f2a0c3ad2f).
 
 The graph is read for the spec, never taken from the main session's saved graph: that one can lag the working copy by
-hundreds of files a running server has not caught up yet, and owe the rules of thousands of nodes its refreshes with no
-rules reached (*RulesOwed*), which the first check then paid, so its budget measured whatever the live server last left:
-on 2026-12-13 the main session's graph owed Clean Engineering's 18 checks over the whole practice and the rules of 14,572
+hundreds of files a running server has not caught up yet, and have not yet run the rules of thousands of nodes its refreshes with no
+rules reached (*RulesNotRun*), which the first check then run, so its budget measured whatever the live server last left:
+on 2026-12-13 the main session's graph had not yet run Clean Engineering's 18 checks over the whole practice and the rules of 14,572
 nodes, and lagged 206 files, and the first check took 5.5 to 6 s on it against 2.7 to 2.9 s on a clean copy (card
 d1f1c8813eb8).
 
@@ -30,7 +30,7 @@ from expects import be_above, be_below, be_true, equal, expect
 from mamba import after, before, description, it
 
 from harness.graph.graph import Graph
-from harness.graph.rules_owed import RulesOwed
+from harness.graph.rules_not_run import RulesNotRun
 from harness.process.process import RunningProcess
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -118,7 +118,7 @@ class _CheckOfOneFile:
     def _timed(self) -> None:
         self._saved_for_the_spec()
         self.held = self.held_nodes
-        self.owed_at_start = self._owed()
+        self.not_run_at_start = self._not_run()
         self.first_checked = self._held_as_saved()
         started = time.monotonic()
         self.graph.reads.warm_worker()
@@ -147,7 +147,7 @@ class _CheckOfOneFile:
         return [path for path in named if key.keeps_as_is(_REPOSITORY / path)][:2]
 
     def _saved_for_the_spec(self) -> None:
-        """Read the working copy whole in a worker, every rule run on it, so it owes the rules nothing, save it in the
+        """Read the working copy whole in a worker, every rule run on it, so it leaves no rule not yet run, save it in the
         spec's own folder, then open it from there in a new graph, as a start opens the session's saved graph."""
         self.graph.kept_in = self.kept
         self.graph.reads.open_saved(_REPOSITORY)
@@ -158,9 +158,9 @@ class _CheckOfOneFile:
         self.graph.kept_in = self.kept
         self.graph.reads.open_saved(_REPOSITORY)
 
-    def _owed(self) -> list[str]:
-        """The practices whose rules owe anything."""
-        return sorted(key for key, practice in self.graph.practices.opened.items() if RulesOwed(practice.reading.in_graph.root).is_owed)
+    def _not_run(self) -> list[str]:
+        """The practices whose rules have not yet run anything."""
+        return sorted(key for key, practice in self.graph.practices.opened.items() if RulesNotRun(practice.reading.in_graph.root).any_not_run)
 
     @property
     def held_nodes(self) -> int:
@@ -194,8 +194,8 @@ with description("the check after an edit of one file, on this repository's grap
     with it("should write the nodes read from the checked file"):
         expect(_CHECKED in self.run.checked_file.read_text(encoding="utf-8")).to(be_true)
 
-    with it("should owe the rules nothing as the check starts"):
-        expect(self.run.owed_at_start).to(equal([]))
+    with it("should leave no rule not yet run as the check starts"):
+        expect(self.run.not_run_at_start).to(equal([]))
 
     with it("should find two code files the saved graph holds as they are, for the first check"):
         expect(len(self.run.first_checked)).to(be_above(1))
