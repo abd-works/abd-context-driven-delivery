@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import shutil
+import threading
 import traceback
 import weakref
 from collections.abc import Callable, Iterator
@@ -662,12 +663,16 @@ class WorkerBuild:
         it waits for the worker, nor waits for the reads while it has the worker: every call waiting for the reads, such
         as a chat's node edit, waited behind each queued check's whole worker run before (card 71a2fc920b2c). A build
         that keeps the reads waits for the turn holding them, as the build that has the turn lets the turn go before it
-        takes the reads back."""
+        takes the reads back. A build run in the background, as a restart's catch-up reads, takes the turn only while no
+        call waits for the graph's reads or its worker (``GraphReads.must_give_way``), so a call waits out no more than
+        the build under way (card 01e03b756548)."""
         if self._meanwhile is None:
             self._worker_turn.acquire()
             return
-        while not self._worker_turn.acquire(blocking=False):
-            with self._graph.reads.changing.let_go():
+        reads = self._graph.reads
+        while reads.must_give_way or not self._worker_turn.acquire(blocking=False):
+            with reads.changing.let_go():
+                reads.give_way()
                 self._worker_turn.acquire()
                 self._worker_turn.release()
 
@@ -731,8 +736,10 @@ class GraphBuild:
         self._watching: list[ChangedMeanwhile] = []
         self._read_again_after_build: list[Path] = []
         self._answer = HeldAnswer(self._worker)
-        # Whether a worker is building for this graph now, while the call that asked for it waits.
-        self.running_apart = False
+        # How many builds a worker carries out for this graph now, or waits to: each while the call that asked for it
+        # waits.
+        self._builds_apart = 0
+        self._builds_apart_guard = threading.Lock()
         # How many nodes builds replaced since the heap was last settled whole.
         self._replaced_since_settle = 0
         # How many nodes the last refresh carried out in this process dropped, to read them again.
@@ -757,6 +764,16 @@ class GraphBuild:
             return
         with reads.let_go(), turn:
             pass
+
+    @property
+    def running_apart(self) -> bool:
+        """Whether a worker is building for this graph now, or a build waits for its turn of the worker."""
+        return self._builds_apart > 0
+
+    @property
+    def worker_waiters(self) -> frozenset[int]:
+        """The threads waiting now for the turn of the graph's worker."""
+        return self._worker_turn.waiters
 
     def stop_worker(self) -> None:
         """End the worker that holds this graph's last build, so a graph let go of frees the copy its worker holds at
@@ -933,12 +950,14 @@ class GraphBuild:
         # and every other tree is placed as before when a node's place in it is first read (card 6f44516a7acf).
         answer = self._answer.next_file()
         meanwhile = ChangedMeanwhile() if task.lets_reads_go else None
-        self.running_apart = True
+        with self._builds_apart_guard:
+            self._builds_apart += 1
         try:
             build = WorkerBuild(self.graph, self._worker, self._worker_turn, meanwhile, self._answer)
             build.carry_out(lambda: self._order(task, state), answer)
         finally:
-            self.running_apart = False
+            with self._builds_apart_guard:
+                self._builds_apart -= 1
         # Taking the answer changed what the graph holds, counted as a change: what is kept for the graph as it was, such
         # as the checked files' text (*CheckedTexts*), is not kept for it now.
         self._answer.changed()

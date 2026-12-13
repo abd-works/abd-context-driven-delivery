@@ -57,6 +57,8 @@ class _RecordingBuild:
         self.revision = 0
         # A recording build never builds in a worker, so a refresh beside it never reads in the server's turn.
         self.running_apart = False
+        # Nor does a call ever wait for its worker.
+        self.worker_waiters = frozenset()
 
     def changed(self) -> None:
         """What the graph holds changed; a recording build keeps no answer that could stop standing for it."""

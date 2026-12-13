@@ -1,0 +1,129 @@
+"""A restarted cdd server catches its session's graph up in the background (card 01e03b756548). It holds the graph as it
+was saved, reads every file changed since after the call that opened the session answers, a batch at a time in its kept
+worker, giving way to the calls waiting for the graph, and saves the graph once they are read.
+
+Seen on main, 2026-12-13: a validate waited 98.6 s for the graph's worker behind one put-off read of the 83 files changed
+since the graph was saved, which took 179 s, and the main session's saved graph was hours and 241 files behind, since
+no server swapped out by cdd.restart had saved it, so each restart, and the first check after it, read them again. These
+examples run real reads in a real kept worker for a chat's call, on a copy of the Bookshop project grown to hold enough
+code that the files changed are under the quarter a restart reads whole."""
+
+import shutil
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from expects import be_above, equal, expect
+from mamba import after, before, context, description, it
+
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
+from harness.graph.graph import Graph
+from harness.graph.graph_manifest import content_hash
+from harness.graph.put_off_reads import PUT_OFF_BATCH
+from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+
+_BOOKSHOP = Path(__file__).resolve().parents[2] / "cdd_guidance" / "practices" / "stories" / "model" / "fixtures" / "bookshop"
+# Code files added to the Bookshop before its graph is saved, so the files changed after are under a quarter of those the
+# graph reads, as a restart's are on a repository this size.
+_SHELVES = [f"src/bookshop/shelf_{index}.py" for index in range(40)]
+# More files changed while the server was down than one batch of the catch-up reads.
+_CHANGED = _SHELVES[: PUT_OFF_BATCH * 3]
+# A code file the graph holds as saved, which a chat's check reads while the catch-up runs.
+_CHECKED = _SHELVES[-1]
+# How long the examples wait for the catch-up's first batch to reach the worker, and for the catch-up to end.
+_STARTED_SECONDS = 60.0
+_READ_SECONDS = 600.0
+_FROM_A_CHAT = ToolRequest(answers_a_chat=True)
+
+
+def _graph() -> Graph:
+    return Graph([practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key in ("stories", "clean_engineering")])
+
+
+def _shelf(folder: Path, path: str, books: int) -> None:
+    name = Path(path).stem.title().replace("_", "")
+    (folder / path).write_text(f"class {name}:\n    def books(self) -> int:\n        return {books}\n", encoding="utf-8")
+
+
+def _saved_bookshop() -> Path:
+    """A copy of the Bookshop with its shelves, read whole and saved with its manifest, as a cdd server leaves a
+    session's graph."""
+    folder = Path(tempfile.mkdtemp(prefix="cdd-catch-up-after-restart-")) / "bookshop"
+    shutil.copytree(_BOOKSHOP, folder, ignore=shutil.ignore_patterns("graph.json"))
+    for path in _SHELVES:
+        _shelf(folder, path, 1)
+    graph = _graph()
+    graph.reads.open_saved(folder)
+    graph.current()
+    graph.save_json()
+    return folder
+
+
+def _saved_file(folder: Path) -> Path:
+    return folder / ".context" / "graph.json"
+
+
+def _checked_while_catching_up(graph: Graph, folder: Path) -> tuple[float, list[str]]:
+    """Check _CHECKED for a chat's call, as the check after an edit does, once the catch-up's first batch is in the
+    worker; answer the seconds the check took and the files the catch-up still had to read when it answered."""
+    deadline = time.monotonic() + _STARTED_SECONDS
+    while not graph.build.running_apart and time.monotonic() < deadline:
+        time.sleep(0.01)
+    checked = Path(tempfile.mkdtemp(prefix="cdd-catch-up-checked-")) / "checked.json"
+    started = time.perf_counter()
+    try:
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
+            graph.reads.refreshed([str(folder / _CHECKED)], checked, apart=True, joins=True)
+        return time.perf_counter() - started, graph.reads.put_off.waiting
+    finally:
+        shutil.rmtree(checked.parent, ignore_errors=True)
+
+
+with description("a session's graph held as saved by a restarted server, with more files changed since than one batch"):
+
+    with before.all:
+        self.folder = _saved_bookshop()
+        for path in _CHANGED:
+            _shelf(self.folder, path, 2)
+        self.restarted_at = time.time()
+        time.sleep(0.05)
+        self.graph = _graph()
+        self.graph.reads.open_saved(self.folder)
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
+            self.graph.reads.catch_up()
+        self.put_off_at_once = self.graph.reads.put_off.waiting
+
+    with after.all:
+        self.graph.reads.put_off.stop()
+        self.graph.build.stop_worker()
+        shutil.rmtree(self.folder.parent, ignore_errors=True)
+
+    with it("should put off reading every file changed since, to read after the call answers"):
+        expect(sorted(Path(path).resolve().relative_to(self.folder.resolve()).as_posix() for path in self.put_off_at_once)).to(equal(sorted(_CHANGED)))
+
+    with context("caught up in the background, while a chat's check of a file reads the graph"):
+
+        with before.all:
+            self.check_seconds, self.left_when_checked = _checked_while_catching_up(self.graph, self.folder)
+
+        with it("should answer the check while the catch-up still has files to read, having waited for one batch at most"):
+            expect(len(self.left_when_checked)).to(be_above(0))
+
+        with context("once every file changed since is read"):
+
+            with before.all:
+                waited = threading.Thread(target=self.graph.reads.put_off.wait_until_read, daemon=True)
+                waited.start()
+                waited.join(_READ_SECONDS)
+                self.reopened = _graph()
+                self.reopened.reads.open_saved(self.folder)
+
+            with it("should have saved the graph after the restart"):
+                expect(_saved_file(self.folder).stat().st_mtime).to(be_above(self.restarted_at))
+
+            with it("should have saved each changed file as it is now, so the next restart reads none of them again"):
+                key = self.reopened.manifest.file_key
+                kept = [path for path in _CHANGED if key.state_of(path).content_hash == content_hash(self.folder / path)]
+                expect(kept).to(equal(_CHANGED))

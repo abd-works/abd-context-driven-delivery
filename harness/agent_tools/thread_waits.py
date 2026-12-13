@@ -227,14 +227,51 @@ running Python (#213). Runs that restore a saved graph take turns
 BACKGROUND_RUNS = BackgroundRuns()
 
 
+class LockWaiters:
+    """The threads waiting now to take one lock, so a run in the background, such as a graph's catch-up after a restart,
+    lets them take it first (card 01e03b756548)."""
+
+    def __init__(self) -> None:
+        self._guard = threading.Lock()
+        self._threads: dict[int, int] = {}
+
+    @property
+    def now(self) -> frozenset[int]:
+        """The threads waiting now."""
+        with self._guard:
+            return frozenset(self._threads)
+
+    @contextmanager
+    def waiting(self) -> Iterator[None]:
+        """Name this thread as waiting while inside, and count the time as waiting (``THREAD_WAITS``)."""
+        thread = threading.get_ident()
+        with self._guard:
+            self._threads[thread] = self._threads.get(thread, 0) + 1
+        try:
+            with THREAD_WAITS.waiting():
+                yield
+        finally:
+            with self._guard:
+                self._threads[thread] -= 1
+                if not self._threads[thread]:
+                    del self._threads[thread]
+
+
 class WaitedTurn:
     """A lock taken in turn, never twice by one thread, whose wait counts as the thread waiting: a call that waits its
     turn for a graph's worker, or for the server's turn another call holds while it writes an order or takes an answer,
     holds no interpreter, so the slow-call watch counts the wait as waiting, not as the call running Python. A plain lock
-    there made calls that waited a minute for another call's worker read as holding every chat up (#197)."""
+    there made calls that waited a minute for another call's worker read as holding every chat up (#197). It names the
+    threads waiting for it (``waiters``)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
+        self._waiters = LockWaiters()
+
+    @property
+    def waiters(self) -> frozenset[int]:
+        """The threads waiting now to take the turn."""
+        return self._waiters.now
 
     def acquire(self, blocking: bool = True) -> bool:
         """Take the turn, waiting for another holder unless blocking is off; whether it was taken."""
@@ -242,7 +279,7 @@ class WaitedTurn:
             return True
         if not blocking:
             return False
-        with THREAD_WAITS.waiting():
+        with self._waiters.waiting():
             return self._lock.acquire()
 
     def release(self) -> None:
@@ -265,11 +302,13 @@ class WaitedLock:
     builds, such as the one a graph's reads hold while they change it (``GraphReads.changing``): a call that waits for
     another call's build holds no interpreter. A call waiting to take it tells its own caller, every
     ``WAIT_REPORT_SECONDS``, which call holds it and what that call last said it is doing (``waited_for``), so a client
-    waiting minutes for another call's whole read of the graph hears progress and does not give up on the call."""
+    waiting minutes for another call's whole read of the graph hears progress and does not give up on the call. It names
+    the threads waiting to take it (``waiters``)."""
 
     def __init__(self, report_seconds: float = WAIT_REPORT_SECONDS) -> None:
         self._lock = threading.RLock()
         self._report_seconds = report_seconds
+        self._waiters = LockWaiters()
         # How many times the thread holding the lock has taken it, and the call it was answering when it first did.
         self._depth = 0
         self._holder: ToolCall | None = None
@@ -282,9 +321,14 @@ class WaitedLock:
         """Take the lock, waiting for another holder, told to this thread's caller on every report interval
         (``waited_for``). A caller that took it releases it (``release``)."""
         if not self._lock.acquire(blocking=False):
-            with THREAD_WAITS.waiting():
+            with self._waiters.waiting():
                 self._waited_for_holder()
         self._taken()
+
+    @property
+    def waiters(self) -> frozenset[int]:
+        """The threads waiting now to take the lock."""
+        return self._waiters.now
 
     def _waited_for_holder(self) -> None:
         """Wait for the lock until it is taken, telling the caller what it waits on every report interval."""

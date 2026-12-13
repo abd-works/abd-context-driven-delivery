@@ -95,6 +95,10 @@ with description("a lock whose taking counts as waiting"):
             holder.join()
             expect(waited).to(be_above(WAIT_SECONDS * 0.5))
 
+        # Card 01e03b756548: a graph's catch-up after a restart gives way to every call that waits for the graph.
+        with it("should name the thread waiting to take it"):
+            expect(_waiters_seen(self.lock)).to(equal("the waiting thread"))
+
     # A render after a restart waited seven minutes on another call's whole read of the graph and heard nothing, so
     # Claude Code gave up on it after five (card c68d1011c2f3).
     with context("that another call holds while it reads for longer than a call waits between reports"):
@@ -110,6 +114,9 @@ with description("a lock whose taking counts as waiting"):
             expect(_heard_while_waiting(self.lock, holder)).to(contain("Waiting for another change of the graph to finish"))
 
     with context("that is free"):
+
+        with it("should name no thread waiting to take it"):
+            expect(self.lock.waiters).to(equal(frozenset()))
 
         with it("should tell the call that takes it nothing"):
             lock = WaitedLock(report_seconds=WAIT_SECONDS / 2)
@@ -185,7 +192,13 @@ with description("a turn whose wait counts as waiting"):
             holder.join()
             expect(held).to(equal(True))
 
+        with it("should name the thread waiting for it"):
+            expect(_waiters_seen(self.turn)).to(equal("the waiting thread"))
+
     with context("that is free"):
+
+        with it("should name no thread waiting for it"):
+            expect(self.turn.waiters).to(equal(frozenset()))
 
         with it("should count no wait to take it"):
             def take():
@@ -193,6 +206,21 @@ with description("a turn whose wait counts as waiting"):
                 self.turn.release()
 
             expect(_waited_while(take)).to(equal(0.0))
+
+
+def _waiters_seen(lock: WaitedLock | WaitedTurn) -> str:
+    """Who lock names as waiting while another thread holds it and a third waits to take it: the waiting thread, or
+    what it names instead."""
+    holder = _held_by_another_thread(lock, WAIT_SECONDS * 5)
+    waiter = threading.Thread(target=lambda: lock.__enter__() and lock.__exit__(None, None, None))
+    waiter.start()
+    deadline = time.monotonic() + WAIT_SECONDS * 4
+    while not lock.waiters and time.monotonic() < deadline:
+        time.sleep(WAIT_SECONDS / 10)
+    seen = lock.waiters
+    holder.join()
+    waiter.join()
+    return "the waiting thread" if seen == frozenset({waiter.ident}) else f"{seen} instead of {waiter.ident}"
 
 
 def _free_while_let_go(lock: WaitedLock) -> bool:

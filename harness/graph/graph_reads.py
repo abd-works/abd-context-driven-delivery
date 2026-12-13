@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterator, TypeVar
 
 from harness.agent_tools.progress import report_progress
-from harness.agent_tools.thread_waits import THREAD_WAITS, WaitedLock
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS, THREAD_WAITS, WaitedLock
 from harness.graph.change_log import ChangeLogUnreadable
 from harness.graph.explorer import GraphLoaded
 from harness.graph.file_lines import long_path
@@ -37,6 +38,8 @@ Read = TypeVar("Read")
 
 # Every whole read says why when it starts, in the server's log, so a restart that reads everything is never silent.
 _LOG = logging.getLogger(__name__)
+# How often a read run in the background looks whether the calls it gives way to still wait (``GraphReads.give_way``).
+_GIVE_WAY_LOOK_SECONDS = 0.01
 
 class JoinedRefresh:
     """The after-edit refreshes waiting for one graph, built where apart says, carried out as one: the first of them to
@@ -142,6 +145,10 @@ class GraphReads:
         self._unchecked: set[str] = set()
         # The files the last load of the practices' session roots read, each as it was then (``practice_roots``).
         self._roots_read = RefreshedFiles()
+        # The threads whose reads run in the background, giving way to every call (``in_background``), and how many
+        # times each is marked so.
+        self._background: dict[int, int] = {}
+        self._background_guard = threading.Lock()
         # The files calls asked the graph to read after answering (``read_later``).
         self.put_off = PutOffReads(self)
         # The save of the graph's changes, put off until they stop or its file is read (``PutOffSave``).
@@ -563,6 +570,83 @@ class GraphReads:
         with self.changing:
             return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
 
+    def catch_up(self) -> None:
+        """After a restart, read every file changed since the graph was saved, in every practice, after this call
+        answers (*PutOffReads*, no rules run on them), a batch at a time, giving way to the calls waiting for the graph,
+        then save the graph, so the next restart catches up only what changed after it (card 01e03b756548). A graph held
+        as it was saved is otherwise made current only for the practice a view or a node load names, and its saved file
+        written only as the server's process ends, which a swap cut short: the main session's file was hours and 241
+        files behind, and every restart, and every check after it, read them again. Only for a chat's call, whose reads
+        go to a worker; nothing for a graph that does not hold the whole working copy, or whose saved graph cannot be
+        compared with the working copy, which the next ``current`` then reads whole, saying why."""
+        if not answers_a_chat():
+            return
+        graph = self._graph
+        with self.changing:
+            if graph.scope.folder is None or not self.holds_whole_read:
+                return
+            self._choose_every_practice(graph.scope.folder)
+            if not self.holds_whole_read:
+                return
+            sources = GraphSources(graph)
+            check = graph.manifest.check(sources.key, sources.files)
+            if check.rebuilt is not None:
+                return
+            changed = [str(check.manifest.project / name) for name in check.files.files_to_read]
+        if changed:
+            self.put_off.add(changed, checks=False, saves=True)
+
+    def save_caught_up(self) -> None:
+        """Write the graph to its file once a catch-up has read every file it put off, waiting until no build runs in a
+        worker: a refresh keeps the files it reads in the graph's manifest before its worker answers, while the graph's
+        reads are let go, so a save then would say the graph holds them as they are now while it holds them as they
+        were. It is a run in the background (``BACKGROUND_RUNS``), since writing a whole graph takes a few seconds of
+        Python."""
+        with BACKGROUND_RUNS.running("saving the graph caught up after a restart"):
+            while True:
+                with self.changing:
+                    if not self._graph.build.running_apart:
+                        self.saving.wait_until_saved()
+                        return
+                with THREAD_WAITS.waiting():
+                    time.sleep(_GIVE_WAY_LOOK_SECONDS)
+
+    @contextmanager
+    def in_background(self) -> Iterator[None]:
+        """Run this thread's reads in the background while inside, as a catch-up's and a worker's warm are: they give
+        way to every call waiting for the graph's reads or its worker (``give_way``, ``must_give_way``)."""
+        thread = threading.get_ident()
+        with self._background_guard:
+            self._background[thread] = self._background.get(thread, 0) + 1
+        try:
+            yield
+        finally:
+            with self._background_guard:
+                self._background[thread] -= 1
+                if not self._background[thread]:
+                    del self._background[thread]
+
+    @property
+    def must_give_way(self) -> bool:
+        """Whether this thread runs its reads in the background and a call waits now for the graph's reads or its
+        worker: a thread that is not run in the background, other runs in the background left out, since two of them
+        giving way to each other would take turns for ever."""
+        with self._background_guard:
+            background = set(self._background)
+        if threading.get_ident() not in background:
+            return False
+        return bool((self.changing.waiters | self._graph.build.worker_waiters) - background)
+
+    def give_way(self) -> None:
+        """On a thread whose reads run in the background, let the graph's reads go while a call waits for them or for
+        the graph's worker (``must_give_way``), and take them back once none does: a call that waited behind a restart's
+        whole catch-up waited minutes (card 01e03b756548). Nothing on any other thread."""
+        if not self.must_give_way:
+            return
+        with self.changing.let_go(), THREAD_WAITS.waiting():
+            while self.must_give_way:
+                time.sleep(_GIVE_WAY_LOOK_SECONDS)
+
     def read_put_off(self, paths: list[str], checks: bool) -> GraphLoaded:
         """Read again the files at paths a chat's call put off until after it answered (*PutOffReads*), running the
         rules on them when checks is on, in a worker however few they are, which builds with the graph's reads let go of
@@ -677,16 +761,18 @@ class GraphReads:
         the saved file and read with every cache cold, about 13 s on this repository against about 3 s for the check
         after it (card 2f5349326f11). Each refresh lets the graph's reads go while the worker reads, as a check does, so
         every call reads and changes the graph meanwhile, and a check that arrives between two of them is carried out
-        between them."""
+        between them. The warm runs in the background (``in_background``): a call waiting for the graph's worker takes it
+        before the next refresh of the warm."""
         with self.changing:
             if not self.holds_whole_read or not self._graph.build.stands_on_saved_file:
                 return
             manifest, opened = self._graph.manifest, list(self._graph.practices.opened.values())
         # Chosen without holding the graph's reads: asking each practice of each file written last whether it may read it
         # takes a few tenths of a second on this repository, which every call waiting for the graph would wait out.
-        for file in self._written_last_by_practice(manifest, opened):
-            with self.changing:
-                self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, warms=True))
+        with self.in_background():
+            for file in self._written_last_by_practice(manifest, opened):
+                with self.changing:
+                    self._refresh([str(file)], BuildTask(BuildStep.REFRESH, apart=True, warms=True))
 
     @staticmethod
     def _written_last_by_practice(manifest: GraphManifest, opened: list[PracticeGuidance]) -> list[Path]:

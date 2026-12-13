@@ -196,6 +196,15 @@ def _placed_beside_the_worker_warm(session) -> list[bool]:
     return placed_while
 
 
+def _caught_up_after_the_worker_warm(session) -> list[str]:
+    """What happened, in order, as a start warmed session's graph: the kept worker's warm and the catch-up of the files
+    changed since the graph was saved (``GraphReads.catch_up``)."""
+    happened: list[str] = []
+    with patch.object(GraphReads, "catch_up", autospec=True, side_effect=lambda _reads: happened.append("caught up")):
+        _warmed_open_in_a_live_chat(session, lambda _reads: happened.append("worker warmed"))
+    return happened
+
+
 def _tree_read_while_the_answer_is_taken(session) -> tuple[bool, int]:
     """Whether a call reading a node's place in the explorer trees, while the graph takes the answer of the worker the
     warm warms, waited, counted as waiting; and how many trees were placed while the answer was taken."""
@@ -523,6 +532,15 @@ with description("a session's graph"):
     # Card b14fc4051d25: the warm placed every explorer tree, 6.2-6.4 s on this repository, and only then warmed the
     # kept worker, which mostly waits on the worker process, so the warm after a start took 34 s where it took 27-29 s.
     with context("warmed as a start warms it, while a live chat working in its checkout has it open"):
+        # Card 01e03b756548: a graph held as saved was made current only for the practice each view named, and saved
+        # only as the server's process ended, which a swap cut short, so each restart read again the same files and more.
+        with context("with files changed since its graph was saved"):
+            with before.all:
+                self.happened = _read_once(_caught_up_after_the_worker_warm)
+
+            with it("should catch them up once its kept worker is warmed"):
+                expect(self.happened).to(equal(["worker warmed", "caught up"]))
+
         with context("with its explorer trees still to place"):
             with before.all:
                 self.placed_while = _read_once(_placed_beside_the_worker_warm)

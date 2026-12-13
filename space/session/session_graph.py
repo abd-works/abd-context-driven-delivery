@@ -268,7 +268,8 @@ class SessionGraph(WriteFailuresTold):
         placed every tree on its own thread, about 8 s of Python on this repository that every other call waited behind
         (#216); placed before the worker was warmed, they added their 6 s to the warm's 27-29 s, though the worker's
         warm mostly waits on the worker process (card b14fc4051d25). The graph takes each of the worker's answers holding
-        the trees' lock (``GraphPractices.take``), so no tree is placed from nodes half changed."""
+        the trees' lock (``GraphPractices.take``), so no tree is placed from nodes half changed. Then every file changed
+        since the graph was saved is read, in the background, and the graph saved again (``_caught_up``)."""
         with BACKGROUND_RUNS.running(f"warm-graph-{self._session.name}, making the {self._session.name} session's graph current"):
             with BACKGROUND_RUNS.one_at_a_time():
                 self._warmed_here(call)
@@ -277,6 +278,21 @@ class SessionGraph(WriteFailuresTold):
                 self.graph.practices.place_each_tree()
             with THREAD_WAITS.waiting():
                 worker.join()
+            self._caught_up(call)
+
+    def _caught_up(self, call: ToolCall | None) -> None:
+        """Have the graph read every file changed since it was saved, after the warm and in the background, a batch at a
+        time and giving way to every call, then save it (``GraphReads.catch_up``), as the call that opened the session
+        would: a graph held as saved was otherwise made current only for the practice each view names, and saved only as
+        the server's process ended, which a swap cut short, so each restart, and every check after it, read again the
+        same files and more (card 01e03b756548). A failure no call is waiting to hear is written to the session's error
+        log, then raised."""
+        try:
+            with CALLS_BEING_ANSWERED.answering(self._warm_call):
+                self.graph.reads.catch_up()
+        except Exception as failure:
+            self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph catch-up")
+            raise
 
     def _worker_warmed(self, call: ToolCall | None) -> None:
         """Warm the graph's kept worker (``GraphReads.warm_worker``), in the worker process, so the first check after a
