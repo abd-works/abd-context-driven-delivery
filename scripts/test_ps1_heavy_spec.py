@@ -7,7 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from expects import contain, equal, expect
+from expects import be_below_or_equal, contain, equal, expect
 from mamba import after, before, context, description, it
 
 TEST_SCRIPT = Path(__file__).resolve().parent / "test.ps1"
@@ -124,3 +124,36 @@ with description("a spec file named by its whole path to test.ps1 -Path") as sel
 
     with it("should exit 0"):
         expect(self.run.returncode).to(equal(0))
+
+
+# A spec that records how long its temporary folder's path is, where a fixture made there starts.
+DEPTH_SPEC = ('import os\nimport tempfile\nfrom pathlib import Path\nfrom mamba import description, it\n\nwith description("a spec that records its temporary folder"):\n'
+              '    with it("should pass"):\n        Path(os.environ["DEPTH_FILE"]).write_text(tempfile.gettempdir(), encoding="utf-8")\n')
+# The run folder is cdd-run- and four characters; a batch's folder directly under it is a letter and its number.
+RUN_FOLDER_AND_BATCH_FOLDER = len("\\cdd-run-xxxx") + len("\\bN")
+
+
+with description("the temporary folder a spec of a run gets") as self:
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="test-ps1-depth-"))
+        planted = {"scripts/test.ps1": TEST_SCRIPT.read_text(encoding="utf-8"),
+                   "scripts/unit_guard/budget_formatter.py": UNIT_GUARD.read_text(encoding="utf-8"),
+                   "depth/depth_spec.py": DEPTH_SPEC}
+        for name, text in planted.items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(text, encoding="utf-8")
+        self.temp = self.root / "temp"
+        self.temp.mkdir()
+        self.depth_file = self.root / "depth.txt"
+        environment = {**UNRECORDED, "TEMP": str(self.temp), "TMP": str(self.temp), "DEPTH_FILE": str(self.depth_file),
+                       "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}"}
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.root / "scripts" / "test.ps1"),
+                   "-Path", "depth/depth_spec.py"]
+        self.run = subprocess.run(command, cwd=self.root, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=RUN_SECONDS, check=False)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should lie one short folder below the run's folder, so a fixture path is as short as in a plain run"):
+        expect(len(self.depth_file.read_text(encoding="utf-8"))).to(be_below_or_equal(len(str(self.temp)) + RUN_FOLDER_AND_BATCH_FOLDER))

@@ -72,6 +72,7 @@ $excludedDirs = [System.Collections.Generic.HashSet[string]]::new(
 # started still held a file in it, or because the run was killed, is removed by a later run once it is a day old.
 $runFolderPrefix = "cdd-run-"
 $staleRunHours = 24
+$script:batchCount = 0
 
 function Remove-StaleRunFolders {
     param([string]$Temp)
@@ -87,9 +88,9 @@ function Set-RunTemp {
     $script:shellTmp = $env:TMP
     $temp = [IO.Path]::GetTempPath()
     Remove-StaleRunFolders $temp
-    # Eight characters of the guid keep the folder apart from another run's and keep a spec's deepest file, such as a
+    # Four characters of the guid keep the folder apart from another run's and keep a spec's deepest file, such as a
     # story test copied into a throwaway project, under Windows' 260 character path limit.
-    $script:runTemp = Join-Path $temp ($runFolderPrefix + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    $script:runTemp = Join-Path $temp ($runFolderPrefix + [guid]::NewGuid().ToString("N").Substring(0, 4))
     New-Item -ItemType Directory -Force $script:runTemp | Out-Null
     # Python's tempfile reads TEMP and TMP, and .NET's GetTempPath reads TMP, so both point every spec at the run's folder.
     $env:TEMP = $script:runTemp
@@ -304,11 +305,13 @@ function Get-Batches {
 
 function Start-SpecBatch {
     param([string]$Executable, [string[]]$Arguments, [string]$Key, [string[]]$Relatives, [string]$OutputFolder)
-    $env:CDD_HOME = Join-Path $OutputFolder ("home-" + [guid]::NewGuid().ToString("N"))
+    $env:CDD_HOME = Join-Path $OutputFolder ("h" + [guid]::NewGuid().ToString("N").Substring(0, 6))
     New-Item -ItemType Directory -Force $env:CDD_HOME | Out-Null
     $env:CDD_CHATS_FOLDER = Join-Path $env:CDD_HOME "chats"
     # Each batch gets a temporary folder of its own, so what its specs leave there is seen and named by the batch.
-    $temp = Join-Path $OutputFolder ("temp-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+    # Directly under the run's folder, with a short name, so a spec's deepest fixture path is no longer than in a plain run.
+    $script:batchCount += 1
+    $temp = Join-Path $script:runTemp ("b" + $script:batchCount)
     New-Item -ItemType Directory -Force $temp | Out-Null
     $env:TEMP = $temp
     $env:TMP = $temp
@@ -382,7 +385,7 @@ function Invoke-Reported {
     if ($Files.Count -eq 0) {
         return
     }
-    $outputFolder = Join-Path ([IO.Path]::GetTempPath()) ("cdd-spec-run-" + [guid]::NewGuid().ToString("N"))
+    $outputFolder = Join-Path ([IO.Path]::GetTempPath()) ("o" + [guid]::NewGuid().ToString("N").Substring(0, 4))
     New-Item -ItemType Directory -Force $outputFolder | Out-Null
     $seconds = Read-SpecSeconds
     $batches = Get-Batches ([string[]]@($Files | ForEach-Object { Get-RelativePath $_ })) $seconds
