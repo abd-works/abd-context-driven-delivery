@@ -47,6 +47,7 @@ Nothing is renamed. Each rename is queued only after you say which word to use. 
 | `dropped_work` | **proposed:** `work_not_merged` | work a closed ticket left unmerged | 7 lines / 5 files, pattern `dropped_work`: `space/kanban/ticket.py:706` |
 | "tick", "ticks" | marks done / accepts (Source: as for tools: `queue-instructions.md:36`, `tools-model.md:258`) | UI checked boxes, clock beats | 10 lines / 7 files, pattern `\b(tick\|ticks\|ticked)\b` (-i): `space/kanban/app/src/kanban/board/board-page.spec.ts` |
 | "binding" | **proposed:** "attached" | a session tied to the MCP host | 1 line / 1 file, pattern `binding` (-i): `space/session/session_spec.py:1195` |
+| "settle" | **proposed:** "wait until the screen stops changing" for tests | waiting in `space` code and specs | 37 lines / 8 files, pattern `settle` (-i) in `space`: `space/session/validation/validation_reports_spec.py` (13), `space/kanban/app/tests/step-capture.ts` (7) |
 
 ## tools
 
@@ -77,16 +78,18 @@ Nothing is renamed. Each rename is queued only after you say which word to use. 
 
 | Term | Plain-English equivalent | What it means | Where (lines / files, examples) |
 |---|---|---|---|
-| "tick", "ticks" | marks done / accepts (Source: as for tools: `queue-instructions.md:36`, `tools-model.md:258`) | | 26 lines / 4 files in `.context`, pattern `\b(tick\|ticks\|ticked)\b` (-i): `.context/story-map-hand-edits.md` |
+| "tick", "ticks" | marks done / accepts (Source: as for tools: `queue-instructions.md:36`, `tools-model.md:258`) | | 26 lines / 4 files in the root `.context` only (pathspec `.context`), pattern `\b(tick\|ticks\|ticked)\b` (-i): `.context/story-map-hand-edits.md` |
+| "tick", "ticks" | marks done / accepts (Source: as for tools) | | 44 lines / 7 files in every `.context` folder of the repository (pathspec `:(glob)**/.context/**`, so `tools/.context` and the others as well as the root), pattern `\b(tick\|ticks\|ticked)\b` (-i) |
 | "tick", "ticks" | marks done / accepts (Source: as for tools) | | 23 lines / 8 files in `story_tests`, pattern `\b(tick\|ticks\|ticked)\b` (-i): `accept_review_in_right_panel_story.test.md` |
 | "owed", "paid", "pays" in queue steps and commit messages | **proposed:** `RulesNotRun`, `RulesBatchNotYetRun` (names on card 2cfa978669ca; in no code or `.context` yet) | the graph's rules not yet run, run in batches | queue card c62eddea46ce (steps), card 2cfa978669ca: read from `queue.show`, no `git grep` reaches the queue (its steps name `pay_owed_batch`, `RulesOwed.paid_for`, `BuildTask.pays`) |
-| "owed" in commit messages | `RulesNotRun` | | 8 of the last 400 commits at d06637062, `git log -400 --oneline -i -E --grep='\bowed\b' \| wc -l` |
+| "owed" in commit messages | `RulesNotRun` | | 8 of the last 400 commits at d06637062, `git log -400 d06637062 --oneline -i -E --grep='\bowed\b' \| wc -l` |
+| "settle" in `scripts` (all of it) | **proposed:** `HeapCollectedBetweenSubjects` for the unit guard; elsewhere name what is waited for | the unit guard's heap collection and other waiting in `scripts` | 23 lines / 3 files, pattern `settle` (-i) in `scripts`: `scripts/unit_guard/budget_formatter.py` (15), `budget_formatter_spec.py` (6) |
 | "settles" in the unit guard (`SettledBetweenSubjects`) | **proposed:** `HeapCollectedBetweenSubjects` | runs `gc.collect()` and `gc.freeze()` as each subject starts | `scripts/unit_guard/.context/module-context.md:4,7`, pattern `SettledBetweenSubjects` in `scripts`: 5 lines / 2 files; commit messages call it "the heap settle" |
 | "pays" (comment) | "costs", or name the time | | `scripts/test.ps1:226`, pattern `pays\b` in `scripts` |
-| "pays" in commit messages | "costs" | | 8 of the last 400 commits at d06637062, `git log -400 --oneline -i -E --grep='\bpays\b' \| wc -l` |
-| "paid" in commit messages | "run" | | 9 of the last 400 commits at d06637062, same command with `\bpaid\b` |
-| "catch-up" in commit messages | "the read after a restart" | | 13 of the last 400 commits at d06637062, same command with `catch-up` |
-| "warm" in commit messages | "restore" | | 80 of the last 400 commits at d06637062, same command with `\bwarm` |
+| "pays" in commit messages | "costs" | | 8 of the last 400 commits at d06637062, `git log -400 d06637062 --oneline -i -E --grep='\bpays\b' \| wc -l` |
+| "paid" in commit messages | "run" | | 9 of the last 400 commits at d06637062, same command (with `d06637062` after `-400`) with `\bpaid\b` |
+| "catch-up" in commit messages | "the read after a restart" | | 13 of the last 400 commits at d06637062, same command (with `d06637062` after `-400`) with `catch-up` |
+| "warm" in commit messages | "restore" | | 80 of the last 400 commits at d06637062, same command (with `d06637062` after `-400`) with `\bwarm` |
 | "Ledger-N" | "Defect N" | | see space |
 | "kept" (`KeptWorkers`) | **proposed:** `Cached*` | | `.context` markdown, pattern `Kept[A-Z]`: 15 lines / 10 files |
 
