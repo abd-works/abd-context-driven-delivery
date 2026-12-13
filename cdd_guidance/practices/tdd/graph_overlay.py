@@ -105,7 +105,7 @@ class TddOverlay(GraphOverlay):
         if not texts:
             return
         change = self._code_unchanged(graph, clean)
-        if change is not None and self._test_file_calls.kept_through(change.pairs, clean.reading, texts.read) and CodeReach.of(graph).carries(clean.reading.in_graph):
+        if change is not None and self._test_file_calls.kept_through(change.pairs, clean.reading, texts.read) and self._reaches_as_before(graph, clean, change):
             _CODE_UNDER_TEST_READS.carry(change.pairs)
             return
         CodeUnderTest(graph, clean, texts.read, self._test_file_calls).record()
@@ -116,14 +116,19 @@ class TddOverlay(GraphOverlay):
         refresh names only code files that are no test or example code, each still there with nodes the graph held,
         whose nodes are each read again under the identity of one it replaces, no node coming or going, no edge
         joining other nodes, and no fact the code under test reads changing, a body set to other text that is written
-        still or empty still left in. None otherwise, and on a whole read: a comment added to one file worked out what
-        every test reaches again, over every operation of the repository (card 2f5349326f11)."""
+        still or empty still left in; or the refresh read none of Clean Engineering's nodes again, as a story map edited
+        by hand changes only facts of its File node. None otherwise, and on a whole read: a comment added to one file
+        worked out what every test reaches again, over every operation of the repository, and a story map described by
+        hand did, 2 s (card 2f5349326f11)."""
         change = graph.build.change_so_far(clean)
         if change is None or change.types or change.joined_kinds is None or change.joined_kinds:
             return None
         changed = change.facts & _CODE_UNDER_TEST_READS.facts
         if changed - {_BODY_TEXT} or (changed and not self._bodies_written_alike(change.pairs)):
             return None
+        if not change.pairs and not change.dropped_files:
+            # Clean Engineering read nothing again, as when a document it holds alone changed, such as a story map.
+            return change
         reading = clean.reading
         named = reading.scope.named or []
         held = reading.in_graph.loading.from_root(named)
@@ -133,6 +138,16 @@ class TddOverlay(GraphOverlay):
         if any(file not in change.dropped_files or not is_code_file(file) or test_code.is_test_code(file) or test_code.is_example_code(file) for file in held):
             return None
         return change
+
+    def _reaches_as_before(self, graph: Graph, clean: CleanEngineering, change: ChangeSoFar) -> bool:
+        """Whether the project's ways reach what they reached when the code under test was last worked out: always when
+        the refresh read none of Clean Engineering's nodes again, though nothing was worked out yet since the graph was
+        opened from its saved file, whose facts hold what was; else when what they reached moves to the nodes read again
+        (``CodeReach.carries``). The first story map edited by hand after a restart worked out every test's reach again,
+        2 s (card 2f5349326f11)."""
+        if not change.pairs and not change.dropped_files:
+            return True
+        return CodeReach.of(graph).carries(clean.reading.in_graph)
 
     def _bodies_written_alike(self, pairs: list[tuple[Node, Node]]) -> bool:
         """Whether each node read again with another body is written still, or empty still, as its predecessor was: the
