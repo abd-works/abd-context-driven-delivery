@@ -19,6 +19,7 @@ for _cat in ("tools", "cdd_guidance/practices", "cdd_guidance/actions"):
 
 import cdd_guidance.practices  # noqa: F401
 import cdd_guidance.patterns  # noqa: F401  (registers lern_domain_driven, which a session can overlay)
+from cdd_guidance.practices.ux.model.claude_design import project_story_canvas
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import FixturesNotBuilt
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from cdd_guidance.practices.ux.ux import Ux, UxOutsideSession, ViewNotRendered
@@ -45,6 +46,28 @@ class UxJsonSample:
         screen.apply_layout("stack")
         ux_map.append_screen(screen)
         return JsonUxMap.create().render(ux_map)
+
+
+class _FixturesThatBuild:
+    """A pattern's fixtures builder whose runtime check passes."""
+
+    def check(self) -> None:
+        return None
+
+
+class _CanvasDrawn:
+    """A story canvas that records, in drawn, whether the classes its steps name were read when it rendered."""
+
+    def __init__(self, drawn: list, made: dict) -> None:
+        self._drawn = drawn
+        self._classes_read = made["classes_read"]
+
+    def render(self) -> "_CanvasDrawn":
+        self._drawn.append(self._classes_read)
+        return self
+
+    def summary(self) -> str:
+        return "rendered"
 
 
 with description("Ux fidelity and format defaults"):
@@ -272,9 +295,38 @@ with description("Ux ensure_javascript tool"):
 
             with it("should stop before it makes the session's graph current, so a render that stops reads no graph"):
                 made_current = []
-                self.session.session_graph.current = lambda call=None: made_current.append(call)
+                self.session.session_graph.current_drawing = lambda practices, call=None: made_current.append(call)
                 expect(lambda: self.ux.render_story_canvas()).to(raise_error(FixturesNotBuilt))
                 expect(made_current).to(equal([]))
+
+            # With no saved graph, Stories and UX are read first and the classes the steps name with the rest after them.
+            with context("while the classes its steps name are still being read with the rest of the graph"):
+                with before.each:
+                    self.drawn = []
+                    self.after_rest = []
+                    self.rest_held = False
+                    self.ux._canvas_fixtures = lambda root: _FixturesThatBuild()
+                    graph = self.session.session_graph
+                    graph.current_drawing = lambda practices, call=None: self.rest_held
+                    graph.after_rest = self.after_rest.append
+                    self.kept_canvas = project_story_canvas.ProjectStoryCanvas
+                    project_story_canvas.ProjectStoryCanvas = lambda **made: _CanvasDrawn(self.drawn, made)
+                    self.ux.render_story_canvas()
+
+                with after.each:
+                    project_story_canvas.ProjectStoryCanvas = self.kept_canvas
+
+                with it("should render the canvas from Stories and UX, its classes left out"):
+                    expect(self.drawn).to(equal([False]))
+
+                with context("that the rest of the graph is read"):
+                    with before.each:
+                        self.rest_held = True
+                        for then in self.after_rest:
+                            then()
+
+                    with it("should render the canvas again with its classes"):
+                        expect(self.drawn).to(equal([False, True]))
 
 
 with description("the UX practice's render_story_canvas on MCP"):

@@ -40,6 +40,11 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
 
 _EXPLORER_TEMPLATE = Path(__file__).with_name("explorer.dc.html")
+# What the explorer says under its buttons while the graph holds only Stories and UX, so a reader knows why no step opens
+# a class: the canvas is rendered again with them once the rest of the graph is read.
+EXPLORER_CLASSES_STILL_READ = "Classes are still being read: this canvas is rendered again with them shortly."
+_CLASSES_NOTICE = ('<div class="sm-reading" style="padding: 6px 12px; border-bottom: 1px solid #2A2A2A; color: #9B9BA8; '
+                   f'font-size: 12px">{EXPLORER_CLASSES_STILL_READ}</div>')
 _FNV_OFFSET = 0xCBF29CE484222325
 _FNV_PRIME = 0x100000001B3
 _SIXTY_FOUR_BITS = (1 << 64) - 1
@@ -196,6 +201,8 @@ class StoryCanvasSetup:
     # The file the UX map was read from, named from the UX practice's root, whose nodes the canvas's graph carries;
     # none carries every UX map the graph holds.
     ux_file: Optional[str] = None
+    # Whether the graph held the classes the steps name; the explorer says they are still being read when it did not.
+    classes_read: bool = True
 
     def __post_init__(self) -> None:
         self.sources = dict(self.sources or {})
@@ -229,6 +236,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         self.screen_map = self._screen_map(setup.ux_map)
         self.sources = dict(setup.sources)
         self.ux_file = setup.ux_file
+        self.classes_read = setup.classes_read
         self.canvas = DesignCanvas(setup.title or "Story Map", setup.project)
 
     def drawn_from_graph(self) -> "ClaudeDesignStoryMap":
@@ -414,6 +422,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return (template.replace("__STYLESHEETS__", "\n".join(heads))
                 .replace("__IMPORTS__", "\n".join(self._imports()))
                 .replace("__TESTS_SCRIPT__", json.dumps(self.tests_script))
+                .replace("__CLASSES_NOTICE__", "" if self.classes_read else _CLASSES_NOTICE)
                 .replace("__DATA__", json.dumps(tree, ensure_ascii=False)))
 
     def _epic_entry(self, epic: ClaudeDesignEpic) -> dict:

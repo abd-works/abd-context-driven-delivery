@@ -4,6 +4,7 @@ answers (``GraphReads``)."""
 from __future__ import annotations
 
 import threading
+from typing import Callable
 
 from harness.agent_tools.thread_waits import THREAD_WAITS
 
@@ -17,7 +18,9 @@ class ViewsFirst:
 
     Between the two reads (``began`` to ``ended``) the read is under way: a view naming only the practices read first
     is answered from what the graph holds (``shows``), and every other call waits for the whole read (``wait``), since
-    a graph holding part of the working copy would answer it rules found against nothing and links to nodes not read."""
+    a graph holding part of the working copy would answer it rules found against nothing and links to nodes not read.
+    A view drawn from the practices read first that also draws what they link to of the rest, as the design canvas draws
+    the classes its steps name, asks to be drawn again once the rest is read (``after_rest``)."""
 
     def __init__(self) -> None:
         # The keys of the practices the read under way reads first.
@@ -28,6 +31,10 @@ class ViewsFirst:
         self._held.set()
         self._whole = threading.Event()
         self._whole.set()
+        # What waits for the rest of the read under way, called once it is read; kept under the lock, so nothing is
+        # kept after the read ended and never called.
+        self._after_rest: list[Callable[[], None]] = []
+        self._kept = threading.Lock()
 
     @property
     def under_way(self) -> bool:
@@ -46,11 +53,24 @@ class ViewsFirst:
         self._shown = self._first
         self._held.set()
 
-    def ended(self) -> None:
-        """The rest is read, or a read failed: every call reads the graph as it then holds it."""
-        self._shown = None
-        self._held.set()
-        self._whole.set()
+    def ended(self) -> list[Callable[[], None]]:
+        """The rest is read, or a read failed: every call reads the graph as it then holds it. What waited for the rest
+        (``after_rest``), for the read to call once it has read the rest."""
+        with self._kept:
+            waiting, self._after_rest = self._after_rest, []
+            self._shown = None
+            self._held.set()
+            self._whole.set()
+        return waiting
+
+    def after_rest(self, then: Callable[[], None]) -> bool:
+        """Keep then for the read under way to call once it has read the rest; whether it was kept, which it is not when
+        no read is under way."""
+        with self._kept:
+            if not self.under_way:
+                return False
+            self._after_rest.append(then)
+            return True
 
     def shows(self, practices: list[str]) -> bool:
         """Whether the graph holds every practice keyed practices, read first, while the rest is read."""

@@ -175,12 +175,14 @@ running Python (#213). Runs that restore a saved graph take turns
         finally:
             self._turn.release()
 
-    def joined(self, run: threading.Thread, still_waiting: Callable[[], None], report_seconds: float) -> None:
+    def joined(self, run: threading.Thread, still_waiting: Callable[[], None], report_seconds: float,
+               needed: Callable[[], bool] = lambda: True) -> None:
         """Wait for run, a thread running in the background, to end, calling still_waiting every report_seconds while it
         runs on; stop waiting once run waits for the background's turn (``one_at_a_time``), since what it waits behind is
-        another session's restore, which the caller does not need: the caller makes its own graph current itself (#211)."""
+        another session's restore, which the caller does not need: the caller makes its own graph current itself (#211);
+        and once needed says the caller no longer needs run to end, looked at as often as the turn is."""
         reported = time.monotonic()
-        while run.is_alive() and not self._waits_its_turn(run):
+        while run.is_alive() and not self._waits_its_turn(run) and needed():
             run.join(min(TURN_LOOK_SECONDS, report_seconds))
             if run.is_alive() and time.monotonic() - reported >= report_seconds:
                 still_waiting()

@@ -98,6 +98,13 @@ worker process; the graph's tools work it out from the call they answer.
 + refresh(paths, apart): GraphLoaded
 + hold_whole(apart=False): None
 	// load the whole working copy when the graph holds only some files; waits for a whole read under way that read some practices first
++ current(apart, practices=None, files=None, drawn=None): GraphRebuilt
+	// drawn: the practices a view draws with what they link to of the rest (the design canvas: Stories, UX and the classes its steps name); made current as for no practice named, but answered once those are held while a whole read reads them first
++ reads_some_first: bool
++ shows_first(practices): bool
+	// whether the graph holds practices, read first, while the rest is read
++ after_rest(then): None
+	// then called once the rest is read, on the thread that read it; at once on a thread of its own when no such read is under way; never when the read fails
 - _read_views_first(rebuilt, manifest): None
 	// for a chat's call that must read the graph whole: the practices whose reading says read_first (Stories, UX) read alone, no rules, and held; then _read_rest on a thread of its own
 - _read_rest(manifest): None
@@ -115,7 +122,11 @@ The practices a whole read for a chat's call reads first, held while the rest is
 ------
 + under_way: bool
 ----
-+ began(keys), shown(), ended()
++ began(keys), shown()
++ ended(): list[Callable]
+	// what waited for the rest, for the read to call once it has read it
++ after_rest(then): bool
+	// keep then for the read under way; false when none is
 + shows(practices): bool
 	// whether the graph holds every practice named, read first, while the rest is read
 + wait(practices=None): None

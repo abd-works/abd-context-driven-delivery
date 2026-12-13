@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from harness.agent_tools.agent_tools import AgentTool, agent_tool, agent_toolset
+from harness.agent_tools.thread_waits import BACKGROUND_RUNS
 from harness.agent_tools.tool_call import ToolCall
 from harness.design_canvas.versions import DESIGN_CANVAS_FOLDER
 from harness.guidance.guidance import PracticeGuidance
@@ -245,7 +246,10 @@ class Ux(PracticeGuidance):
         mounts), the story map and the story explorer, then the walk of the screens (walk.md); no project script. Stops, rendering nothing and reading no graph, when the fixtures cannot be built. Returns where it
         rendered and what the walk found missing.
         new_version: true to render into the next version, beside the latest, even when versions.json keeps one canvas
-        (keep_one), so the live canvas stays as it is and the new version is published as a new canvas."""
+        (keep_one), so the live canvas stays as it is and the new version is published as a new canvas.
+        With no saved graph, the graph reads Stories and UX before the rest: the canvas is then drawn from them as soon
+        as they are read, its steps opening no class and the canvas saying the classes are still being read, and rendered
+        again into the same version with them once the rest of the graph is read, which the session log names."""
         from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import ProjectStoryCanvas
 
         if self.session is None:
@@ -253,11 +257,27 @@ class Ux(PracticeGuidance):
         root = self.session.checkout.root
         fixtures = self._canvas_fixtures(root)
         fixtures.check()
-        self.session.session_graph.current(call)
+        graph = self.session.session_graph
+        classes_read = graph.current_drawing(["stories", self.key], call)
         canvas = ProjectStoryCanvas(project_root=root, ux_root=Path(self._session_output.folder),
                                     stories_root=Path(self.session.practices["stories"].folder),
-                                    graph=self.session.graph, fixtures=fixtures, new_version=new_version)
-        return canvas.render().summary()
+                                    graph=self.session.graph, fixtures=fixtures, new_version=new_version, classes_read=classes_read)
+        summary = canvas.render().summary()
+        if not classes_read:
+            graph.after_rest(lambda: self._rendered_with_classes(call))
+        return summary
+
+    def _rendered_with_classes(self, call: ToolCall | None) -> None:
+        """Render the story canvas again, into the version drawn while the classes its steps name were still being read,
+        now the rest of the graph is read, and say so in the session log, where a failure is written too, then raised."""
+        log = self.session.log.by(call.request.chat if call is not None else None)
+        with BACKGROUND_RUNS.running("rendering the design canvas again with the classes its steps name"):
+            try:
+                summary = self.render_story_canvas(call=call)
+            except Exception as failure:
+                log.failure(failure, tool="ux.render_story_canvas")
+                raise
+        log.graph_event(f"rendered the design canvas again with the classes its steps name, the rest of the graph read: {summary.splitlines()[0] if summary else ''}")
 
     @property
     def story_canvas_render(self) -> AgentTool:

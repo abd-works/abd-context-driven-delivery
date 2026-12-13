@@ -101,6 +101,40 @@ class _ViewOfTheShop:
         self.saved = self.graph.saved_file.path.is_file()
 
 
+class _DrawingOfTheShop:
+    """A chat's view of Stories made current on the shop, the read of the rest held; then, on a thread of its own, a
+    view that draws Stories and what it links to of the rest when the graph holds it, as the design canvas draws the
+    classes its steps name, which asks to be called once the rest is read."""
+
+    def __init__(self, folder: Path) -> None:
+        self.graph = _shop(folder)
+        self.builds = _BuildsInProcess(self.graph)
+        self.called: list[str] = []
+        with CALLS_BEING_ANSWERED.answering(ToolCall(request=_FROM_A_CHAT)):
+            self.graph.reads.current(True, ["stories"], [folder / _STORY_MAP])
+        self.builds.rest_began.wait(_WAIT_SECONDS)
+        self._answered = threading.Event()
+        threading.Thread(target=self._drawn, daemon=True).start()
+        self.answered_before_the_rest = self._answered.wait(_WAIT_SECONDS)
+        self.shown_first = self.graph.reads.shows_first(["stories"])
+        self._drawn_again = threading.Event()
+        self.graph.reads.after_rest(self._again)
+        self.called_before_the_rest = list(self.called)
+
+    def _again(self) -> None:
+        self.called.append("drawn again")
+        self._drawn_again.set()
+
+    def _drawn(self) -> None:
+        self.graph.reads.current(True, drawn=["stories"])
+        self._answered.set()
+
+    def rest_read(self) -> None:
+        self.builds.let_go()
+        self._drawn_again.wait(_WAIT_SECONDS)
+        self.shown_first_after = self.graph.reads.shows_first(["stories"])
+
+
 with description("a graph read whole for a chat's view with no saved graph to hold") as self:
     with before.all:
         self.folder = Path(SPEC_FOLDERS.made(prefix="views-first-"))
@@ -145,6 +179,30 @@ with description("a graph read whole for a chat's view with no saved graph to ho
 
             with it("should save the graph read whole"):
                 expect(self.view.saved).to(be_true)
+
+    # The design canvas draws Stories and UX, and the classes its steps name once the graph holds them.
+    with context("that a view drawing Stories and what it links to of the rest made current, while the rest is read"):
+        with before.all:
+            self.drawing = _DrawingOfTheShop(self.folder / "drawn")
+
+        with it("should be answered before the rest is read"):
+            expect(self.drawing.answered_before_the_rest).to(be_true)
+
+        with it("should be told the graph holds Stories alone, read first"):
+            expect(self.drawing.shown_first).to(be_true)
+
+        with it("should not yet call what waits for the rest"):
+            expect(self.drawing.called_before_the_rest).to(equal([]))
+
+        with context("that the rest is read"):
+            with before.all:
+                self.drawing.rest_read()
+
+            with it("should call what waited for the rest, once"):
+                expect(self.drawing.called).to(equal(["drawn again"]))
+
+            with it("should be told the graph holds the rest"):
+                expect(self.drawing.shown_first_after).to(equal(False))
 
     with context("that a call for no chat made current"):
         with before.all:

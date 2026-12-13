@@ -1,6 +1,7 @@
 """The views a session opens on, shown before the rest of the graph is read, on a real-size project: a copy of this
 repository's files at HEAD with no saved graph, made current for a chat's call that names Stories, as the story editor
-names it, then for one that names UX, then for one that names no practice, which waits for the whole read.
+names it, then for one that names UX, then for the design canvas's, which draws Stories and UX and the classes its steps name once
+the graph holds them, then for one that names no practice, which waits for the whole read.
 
 With no saved graph to hold, the whole read of this repository took 152-194 s before any view showed (card
 bc66e38cdd21). Read alone, with no rules, Stories and UX took 15.9 s, every practice 155.8 s and the rules 10.7 s after
@@ -10,6 +11,7 @@ first, and the rest of the graph, with its rules, after the call answers (card 6
 
 import os
 import shutil
+import threading
 import time
 from pathlib import Path
 
@@ -29,6 +31,9 @@ _FROM_A_CHAT = ToolRequest(answers_a_chat=True)
 _VIEWS_BUDGET_SECONDS = 20.0
 # A view of a practice read first, asked for while the rest is read, answers from what the graph holds.
 _VIEW_BESIDE_THE_REST_SECONDS = 1.0
+# How long the read of the rest may take before the design canvas is called back to draw the classes: the whole read
+# took 152-194 s.
+_REST_READ_SECONDS = 600.0
 # Fewer nodes than this repository's graph holds by far: a graph holding fewer was not read whole.
 _NODES_OF_THE_REPOSITORY = 50_000
 
@@ -69,10 +74,17 @@ class _ViewsOfTheRepository:
             reads.current(True, ["ux"], [self.copy / "harness" / ".context" / "ux" / "ux.json"])
             self.ux_seconds = time.monotonic() - started
             self.ux_first = _ids_of(self.graph, "ux")
+            started = time.monotonic()
+            reads.current(True, drawn=["stories", "ux"])
+            self.canvas_seconds = time.monotonic() - started
+            self.canvas_drawn_first = reads.shows_first(["stories", "ux"])
+            self._canvas_called_back = threading.Event()
+            reads.after_rest(self._canvas_called_back.set)
             self.whole_while_viewed = reads.holds_whole_read
 
     def _read_whole(self) -> None:
         self.graph.reads.current(True)
+        self.canvas_called_back = self._canvas_called_back.wait(_REST_READ_SECONDS)
         self.whole_after = self.graph.reads.holds_whole_read
         self.held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
         self.stories_whole = _ids_of(self.graph, "stories")
@@ -101,6 +113,15 @@ with description("a chat's view of Stories on this repository with no saved grap
 
     with it("should show UX at once while the rest of the graph is read"):
         expect(self.run.ux_seconds).to(be_below(_VIEW_BESIDE_THE_REST_SECONDS))
+
+    with it("should draw the design canvas from Stories and UX at once while the rest is read"):
+        expect(self.run.canvas_seconds).to(be_below(_VIEW_BESIDE_THE_REST_SECONDS))
+
+    with it("should tell the design canvas the classes its steps name are still being read"):
+        expect(self.run.canvas_drawn_first).to(be_true)
+
+    with it("should call the design canvas back once the rest is read, to draw the classes"):
+        expect(self.run.canvas_called_back).to(be_true)
 
     with it("should not hold the whole working copy while the rest is read"):
         expect(self.run.whole_while_viewed).to(equal(False))

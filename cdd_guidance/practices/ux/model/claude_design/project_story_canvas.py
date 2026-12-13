@@ -58,6 +58,10 @@ FIXTURES_FILE = "fixtures/canvas-fixtures.js"
 SCREENS_FOLDER = "screens"
 UX_MAP_FILE = "ux.json"
 WALK_FILE = "walk.md"
+# What a render drawn while the graph holds only Stories and UX says first, since its steps open no class yet.
+CLASSES_STILL_READ = ("Drawn while the classes its steps name are still being read with the rest of the graph, so no step opens a "
+                      "class yet: the canvas is rendered again, into this version, with them once the rest is read. Wait for that "
+                      "render, which the session log names, before publishing or reviewing it.")
 
 
 class CanvasFixtures(Protocol):
@@ -181,6 +185,8 @@ class RenderedStoryCanvas:
     """Each key of a copied page's step or Givens actions that the UX map no longer links, by its page
     (``StepPaths.stale_in_pages``): a story renamed or moved since the page was keyed, whose actions the page no longer
     runs until it is keyed by the new path."""
+    classes_read: bool = True
+    """Whether the graph held the classes the canvas's steps name when it was drawn (``ProjectStoryCanvas.classes_read``)."""
 
     @property
     def unshot(self) -> List[Screen]:
@@ -208,8 +214,13 @@ class RenderedStoryCanvas:
         before gets exactly the files that changed since, after its live canvas.json is read for people's edits; a new
         one is published whole under the version's own title (``CanvasVersion.title``, such as
         ``ux-mockup.version-7``)."""
-        return "\n".join([*self._stale_lines(), *self._lost_lines(), *self._walk_lines(), *self._unshot_lines(), *self._warning_lines(),
+        return "\n".join([*self._reading_lines(), *self._stale_lines(), *self._lost_lines(), *self._walk_lines(), *self._unshot_lines(), *self._warning_lines(),
                           *self._difference_lines(), *self._dropped_lines(), *self._publish_lines()])
+
+    def _reading_lines(self) -> List[str]:
+        """That the classes were still being read when it was drawn, first, so nobody publishes or reviews a canvas whose
+        steps open no class."""
+        return [] if self.classes_read else [CLASSES_STILL_READ]
 
     def _dropped_lines(self) -> List[str]:
         """Each page the render took out, since no screen of the UX map draws it any more."""
@@ -317,6 +328,9 @@ class ProjectStoryCanvas:
     # Start the next version for this render, beside the latest, even when versions.json keeps one canvas, so the live
     # one stays as people see it and the new one is published as a new canvas.
     new_version: bool = False
+    # Whether the graph holds the classes the steps name: not while a whole read with no saved graph reads Stories and UX
+    # first and the rest after (*ViewsFirst*), when the canvas says so and is rendered again once the rest is read.
+    classes_read: bool = True
     _story_graphs: Dict[str, StoryCanvasGraph] = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -355,7 +369,8 @@ class ProjectStoryCanvas:
         version.record_walk(report)
         version.record_sources(self._drawn_from(canvas))
         return RenderedStoryCanvas(version, written, report, Path(walk_file), ux_map, UxGraphSlice(self.graph).links_of(self._ux_file_in_graph),
-                                   self.ux_root, links_lost, canvas.screen_map.unwritten_links, dropped, step_paths.stale_in_pages(kept))
+                                   self.ux_root, links_lost, canvas.screen_map.unwritten_links, dropped, step_paths.stale_in_pages(kept),
+                                   self.classes_read)
 
     def _drawn_from(self, canvas: ClaudeDesignStoryMap) -> List[Path]:
         """The files canvas was drawn from, which the version records so it can say when one changed after: the UX map,
@@ -501,7 +516,8 @@ class ProjectStoryCanvas:
         """The story canvas of the graph's story map with the screens of ux_map, drawn into version when one is given,
         with each story's and scenario's place for the explorer's open request (``sources``)."""
         setup = StoryCanvasSetup(self.story_graph(ux_map.scope), workspace=str(version.folder) if version is not None else None, ux_map=ux_map,
-                                 title=version.title if version is not None else "", ux_file=self._ux_file_in_graph)
+                                 title=version.title if version is not None else "", ux_file=self._ux_file_in_graph,
+                                 classes_read=self.classes_read)
         canvas = ClaudeDesignStoryMap(setup).drawn_from_graph()
         canvas.sources = self.sources(canvas)
         return canvas
